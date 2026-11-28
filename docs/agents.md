@@ -1228,6 +1228,14 @@ capability** — there is no accountant button.
   requires `clientOnWhatsapp` (above). Everything conversational is the
   model's judgment; only side-effecting steps are code-gated.
   `documentFetch/flow.ts` loads state + acts.
+- **Prompt layout**: the fixed fetch rules (what `client_agreed` / `start_login`
+  / `cancel` mean, the several-documents rule, the code-step channel rule) are
+  in the system prompt (`prompt.md`, the "DOCUMENT FETCH" block), so the prompt
+  cache covers them; they say they apply only when a DOCUMENT FETCH section is
+  in the input. `buildDocumentFetchSection` writes only the per-client state
+  into the input: one block per site (documents, status, code channel, state
+  note, allowed actions). No site → no section (openspec
+  `planner-prompt-caching`).
 - **Where the browser lives — secret isolation**: NOT in the worker. Real
   fetches run in the browser-runner sidecar (`src/browserRunner.ts`, own
   process/container), which holds no platform secrets — its env

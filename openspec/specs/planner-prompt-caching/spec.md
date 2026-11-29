@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the planner's request is laid out so that provider prompt caches can serve its fixed instructions: the instructions and tool definitions carry nothing that differs between clients or calls, and every per-request fact is given in a platform-written section at the start of the input.
+Defines how the planner's request is laid out so that provider prompt caches can serve its fixed instructions: the instructions and tool definitions carry nothing that differs between clients or calls, every per-request fact is given in a platform-written section of the input, and the input is ordered by how often each part changes, so the cache can also serve the earlier conversation of a client.
 
 ## Requirements
 
@@ -21,27 +21,45 @@ The planner's system instructions SHALL be byte-identical for every planner call
 - **WHEN** the planner runs for one client on Monday and again on Tuesday
 - **THEN** the two system instructions differ only in the calendar at their end, and the text before the calendar is identical
 
-### Requirement: Per-request facts open the input
-The planner's input SHALL begin with a platform-written section, fenced like the other platform sections, that states: the accountant's name, the client's name and WhatsApp number, the engagement start date, the current date and time in UTC and in the accountant's local timezone (naming the timezone), and the time since the last message (or that none was sent yet). The section SHALL NOT contain the upcoming-dates calendar. The instructions SHALL point to this section wherever they refer to those facts (the agent's identity, the goal, the self-introduction, the "later than now" rule for `send_at`). The calendar rule in the instructions SHALL point to the calendar at the end of the instructions. The day the calendar marks as today SHALL be the same day as the local date stated in the opening section.
+### Requirement: Per-request facts are given in a platform-written section of the input
+The planner's input SHALL contain a platform-written section, fenced like the other platform sections, that states: the accountant's name, the client's name and WhatsApp number, the engagement start date, the current date and time in UTC and in the accountant's local timezone (naming the timezone), and the time since the last message (or that none was sent yet). The section SHALL be the first section of the per-run part of the input, after the old conversation (see "The planner's input is ordered by how often each part changes"). The section SHALL NOT contain the upcoming-dates calendar. The instructions SHALL point to this section by its name wherever they refer to those facts (the agent's identity, the goal, the self-introduction, the "later than now" rule for `send_at`). The calendar rule in the instructions SHALL point to the calendar at the end of the instructions. The day the calendar marks as today SHALL be the same day as the local date stated in this section.
 
 #### Scenario: Self-introduction uses the accountant's name
 - **WHEN** the client asks who is writing
-- **THEN** the planner introduces itself as the digital assistant of the accountant's office using the name given in the opening section, never a personal name
+- **THEN** the planner introduces itself as the digital assistant of the accountant's office using the name given in the per-request section, never a personal name
 
 #### Scenario: send_at still comes from the calendar
 - **WHEN** the planner schedules a follow-up
-- **THEN** the date it writes is a line copied from the calendar at the end of the instructions, later than the local time stated in the opening section
+- **THEN** the date it writes is a line copied from the calendar at the end of the instructions, later than the local time stated in the per-request section
 
 #### Scenario: A run just after local midnight
 - **WHEN** the planner runs at 00:05 local time
-- **THEN** the calendar's first line is the new day, marked as today, and the opening section states the same local date
+- **THEN** the calendar's first line is the new day, marked as today, and the per-request section states the same local date
+
+#### Scenario: The section comes after the old conversation
+- **WHEN** the planner runs for a client who already exchanged messages with the agent
+- **THEN** the per-request section appears after the old conversation section and before every other per-run section
 
 ### Requirement: The fence token is stated in the input, not in the instructions
-The untrusted-data rule in the instructions SHALL identify the request's fence token as the code inside the square brackets of the first line of the input, and SHALL NOT embed the token itself. The first line of the input SHALL be the opening fence of the per-request section and SHALL carry that token.
+The untrusted-data rule in the instructions SHALL identify the request's fence token as the code inside the square brackets of the first line of the input, and SHALL NOT embed the token itself. The first line of the input SHALL be the opening fence of the first section of the input and SHALL carry that token. Every section of one planner input SHALL carry the same token.
+
+The planner's token SHALL be fixed per client: every planner run for one client carries the same token, and two clients carry different tokens. The token SHALL be derived from the client's id with a server-side secret, so that it cannot be computed from anything a client knows. The token SHALL NOT be stored in the database and SHALL NOT be shown on any screen other than inside a recorded prompt. Other stages keep their own tokens and are not affected.
 
 #### Scenario: Forged fence inside a client message
 - **WHEN** a client message contains a line that looks like a section boundary with a different code
 - **THEN** the planner treats that line as raw data, because only lines bearing the code from the first line of the input are boundaries
+
+#### Scenario: Two runs for one client
+- **WHEN** the planner runs twice for the same client
+- **THEN** both inputs carry the same token on every section boundary
+
+#### Scenario: Two clients
+- **WHEN** the planner runs for two different clients
+- **THEN** the two inputs carry different tokens
+
+#### Scenario: Client with no messages yet
+- **WHEN** the planner runs for a client with no delivered message
+- **THEN** the first line of the input is still an opening fence that carries the client's token
 
 ### Requirement: Cache hits on consecutive OpenAI planner calls
 When two planner calls that offer the same tool set run on an OpenAI model within the provider's cache lifetime, the second call's recorded cached tokens SHALL cover the fixed instructions and tool definitions (at least 15,000 tokens with the current prompt), whichever client each call is for.
@@ -68,3 +86,92 @@ The rules of the document fetch that do not depend on the client or on the call 
 #### Scenario: Fetch behavior is unchanged
 - **WHEN** a client with a fetch site agrees to the fetch and is active on WhatsApp
 - **THEN** the planner answers with the same fetch action and the same kind of message as before the rules moved
+
+### Requirement: The planner's input is ordered by how often each part changes
+The planner's input SHALL consist of three parts, in this order:
+
+1. **The old conversation**: every delivered message of the client's thread up to and including the agent's last delivered outbound message, oldest first. When the agent has not delivered any message yet, this part holds no message.
+2. **The per-run part**: every other section of the input (per-request facts, required documents, files, client identity, submitted questionnaire, intake status, collection deadline, WhatsApp channel, document fetch, unsent drafts, team questions, verification results), each present under the same rules as before this change.
+3. **The new client messages**: every delivered message after the agent's last delivered outbound message, oldest first, followed by the closing line that tells the model to decide now. When there is none, the section says so.
+
+Nothing SHALL come after the new client messages except that closing line. Message numbers SHALL run continuously across the old conversation and the new client messages. The instructions SHALL name the two message sections and state that together they are the message thread, and that the new client messages are the ones waiting for an answer.
+
+#### Scenario: Client replied after the agent's last message
+- **WHEN** the thread holds 8 messages ending with the agent's message, and the client then sends message 9
+- **THEN** the input shows messages 1–8 in the old conversation, then the per-run sections, then message 9 as the last section
+
+#### Scenario: Follow-up run with no new client message
+- **WHEN** the planner runs for a scheduled follow-up and the last delivered message is the agent's own
+- **THEN** the old conversation holds the whole thread and the new-messages section states that no new message arrived
+
+#### Scenario: First contact
+- **WHEN** the planner runs for a client with no delivered message
+- **THEN** the old conversation section states that there are no messages yet, and the new-messages section states the same
+
+#### Scenario: Client wrote before the agent ever did
+- **WHEN** the client's thread holds only inbound messages
+- **THEN** the old conversation holds no message and all of the client's messages appear in the new-messages section
+
+### Requirement: The old conversation is byte-identical between runs
+The text of the old conversation in one planner run SHALL appear unchanged, byte for byte, as the beginning of the input of every later run for the same client, as long as no earlier message changed state. A message in the old conversation SHALL show only: its number, its delivery time, its channel, its sender, its message id (inbound), its subject (email), its text (or the withheld / waiting-for-safety-check marker), and the security note for instruction-like text. It SHALL NOT show anything about attached files, and it SHALL NOT show any fact that depends on the time of the run or on the state of a document.
+
+A change of state of an earlier message (a message that was waiting for its safety check and is now shown or withheld) MAY change the old conversation once. This SHALL affect only the cost of the next run, never its content rules.
+
+#### Scenario: A new exchange is appended
+- **WHEN** a run's old conversation holds messages 1–8, and the next run's old conversation holds messages 1–10
+- **THEN** the text of messages 1–8 in the second input is identical to the first, and starts at the same first byte of the input
+
+#### Scenario: A file is verified between two runs
+- **WHEN** a file the client sent with message 5 is analysed and matched between two runs
+- **THEN** the text of message 5 in the old conversation is the same in both runs, and the new analysis appears only in the FILES section
+
+#### Scenario: The clock moves
+- **WHEN** two runs for one client happen an hour apart with no new message
+- **THEN** the old conversation is identical in both inputs
+
+### Requirement: Files are listed in their own section of the per-run part
+The planner's input SHALL carry a FILES section in the per-run part that lists every file the client sent and every file the platform could not store, each with the number of the message it came with. For each stored file the section SHALL show what the thread showed before this change: the file id, the name, the pages of a file cut from a larger one, the type and size, and the content-analysis line (including the split, quarantined, fetched-by-the-platform and not-analysed forms, the matched document, and the self-evident marker). For each file that could not be stored it SHALL show the same "not available, ask again" line as before. The section SHALL be absent when the client has no file of either kind. The instructions SHALL point to this section wherever they refer to a message's attachments.
+
+#### Scenario: Message with two files
+- **WHEN** the client sent two files with message 5
+- **THEN** message 5 shows its text only, and the FILES section lists both files, each naming message 5, with their content analysis
+
+#### Scenario: Lost file
+- **WHEN** a file the client sent with message 7 could not be downloaded after every attempt
+- **THEN** the FILES section lists it under message 7 as not available, and the planner asks the client to send it again
+
+#### Scenario: Client with no files
+- **WHEN** the client never sent a file
+- **THEN** the input has no FILES section
+
+#### Scenario: Evidence quotes still work
+- **WHEN** the planner cites a file id and a message id as evidence for tying a file to a document
+- **THEN** both ids are present in the input (the file id in the FILES section, the message id in a message section) and the code checks accept them as before
+
+### Requirement: The planner never sends its section code to anyone
+A planner answer whose outgoing text (a message to the client, a WhatsApp template variable, or a question to the client's team) contains the client's fence token SHALL be refused by the code checks of that turn, in the same way as any other refused call: the call is answered with a refusal result, nothing is sent, and the refusal is recorded in the trace.
+
+#### Scenario: Message that repeats the code
+- **WHEN** the planner calls the send tool with a text that contains the client's fence token
+- **THEN** the call is refused, no message is drafted, and the trace row of that turn names the reason
+
+#### Scenario: Normal message
+- **WHEN** the planner calls the send tool with a text that does not contain the token
+- **THEN** this check does not change the outcome
+
+### Requirement: Cache hits on consecutive Anthropic planner runs for one client
+When two planner runs for the same client run on an Anthropic model within the cache lifetime of the admin setting, and no earlier message changed state between them, the second run's recorded cached tokens on its first turn SHALL cover the tool definitions, the instructions and the first run's old conversation.
+
+When one planner run takes more than one model turn on an Anthropic model, every turn after the first SHALL record cached tokens that cover the whole request of the turn before it.
+
+#### Scenario: Two runs four minutes apart
+- **WHEN** a client's message triggers a planner run, the agent answers, and the client's next message triggers another run four minutes later
+- **THEN** the first turn of the second run records cached tokens at least the size of the tools, the instructions and the first run's old conversation
+
+#### Scenario: Three-turn run
+- **WHEN** a planner run takes three model turns
+- **THEN** turn 2 records cached tokens that cover everything turn 1 sent, and turn 3 records cached tokens that cover everything turn 2 sent
+
+#### Scenario: Another client in between
+- **WHEN** the planner runs for client A, then for client B, then again for client A within the cache lifetime
+- **THEN** the second run for client A still reads client A's old conversation from the cache

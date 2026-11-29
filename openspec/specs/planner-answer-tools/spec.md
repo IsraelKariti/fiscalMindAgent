@@ -170,11 +170,33 @@ There SHALL be no whole-answer retry: a refused call is answered with its refusa
 - **THEN** the next request carries one user turn stating the ending rule and naming the four terminal tools, and the model answers again with the same tools offered
 
 ### Requirement: The trace shows tools and calls
-An LLM call record of this stage SHALL store the offered tools and the loop rule (the terminal tools and the turn cap) in the request, and as the response the list of calls, each with its tool name, parameters, the turn that made it and the result text it was answered with, plus the text the model wrote per turn. The admin call modal SHALL show the tool list where it shows the response schema for other stages, SHALL state the loop rule, SHALL show each call with its name, parameters and result, and SHALL show the number of turns with a "turn N of M" mark on every call. The `#/llm-stages` page SHALL list the stage's tools and state the loop rule.
+An LLM call record of this stage SHALL store the offered tools and the loop rule (the terminal tools, the turn cap and the corrective note sent after a turn without calls) in the request, and as the response the list of calls, each with its tool name, parameters, the turn that made it and the result text it was answered with, plus the text the model wrote per turn. The admin call modal SHALL show the tool list where it shows the response schema for other stages, SHALL state the loop rule, SHALL show each call with its name, parameters and result, and SHALL show the number of turns with a "turn N of M" mark on every call. The `#/llm-stages` page SHALL list the stage's tools and state the loop rule.
+
+For a call of more than one turn, the admin call modal SHALL show the turns in order, and for every turn first the query that turn received and then the answer that turn gave. The query of turn 1 SHALL be the prompt. The query of a later turn SHALL be what was sent back after the turn before it: the result text of every call of that turn, each labelled with its tool name and in call order, or the corrective note when that turn made no call. The answer of a turn SHALL be its calls with their parameters and the text the model wrote in that turn. The results of the last turn SHALL stay under their calls and SHALL be marked as not sent back to the model. The system instruction and the tool list SHALL appear once, above the turns. A call of one turn SHALL look as it did before this change. A record that does not store the corrective note SHALL show, as the query after a turn without calls, a fixed line saying that the note was sent and its text was not recorded.
 
 #### Scenario: Admin opens a run of three turns
 - **WHEN** an admin opens the call modal of a planner run that tied a file, then asked the team, then sent
-- **THEN** the modal shows three turns, each call with "turn N of 3", and under the `tie_file` call the verdict text the model was given
+- **THEN** the modal shows three turns, each call with "turn N of 3", and the verdict text the model was given for the `tie_file` call is shown as the query of turn 2
+
+#### Scenario: Every turn shows its query
+- **WHEN** an admin opens a call whose turn 1 called `state_vehicle` and was refused, whose turn 2 called `state_vehicle` again and was accepted, and whose turn 3 called `send_whatsapp_text`
+- **THEN** the modal shows, in this order: the turn 1 query (the prompt), the turn 1 call, the turn 2 query (the refusal text, labelled `state_vehicle`), the turn 2 call, the turn 3 query (the "stated" text, labelled `state_vehicle`), the turn 3 call, and the result of `send_whatsapp_text` under that call, marked as not sent back to the model
+
+#### Scenario: A turn of several calls
+- **WHEN** turn 1 of a call made two calls and turn 2 followed
+- **THEN** the turn 2 query shows two result texts, in the order of the calls, each labelled with its tool name
+
+#### Scenario: A turn without calls
+- **WHEN** turn 1 of a call recorded after this change wrote text only and turn 2 followed
+- **THEN** the turn 1 answer shows that text, and the turn 2 query shows the corrective note the model was sent
+
+#### Scenario: A turn without calls in an older record
+- **WHEN** an admin opens a call recorded before this change whose turn 1 wrote text only
+- **THEN** the turn 2 query shows the fixed line saying the corrective note was sent and its text was not recorded
+
+#### Scenario: A call of one turn
+- **WHEN** an admin opens a call that ended in its first turn, or a call of a stage that answers with a form
+- **THEN** the modal shows one query pane and the answer, with no turn sections, as before this change
 
 #### Scenario: Old call records
 - **WHEN** an admin opens a planner call recorded before this change
@@ -182,11 +204,11 @@ An LLM call record of this stage SHALL store the offered tools and the loop rule
 
 #### Scenario: Admin opens a continued OpenAI call
 - **WHEN** an admin opens the LLM call modal of a planner run that an OpenAI model answered in three turns
-- **THEN** the calls heading says three turns, each call carries "turn N of 3" and its result text, and the request pane states the loop rule: the run ends on a terminal tool, twelve turns at most
+- **THEN** the modal says three turns, each call carries "turn N of 3", each result text is shown as the query of the next turn, and the request pane states the loop rule: the run ends on a terminal tool, twelve turns at most
 
 #### Scenario: Admin opens a planner call
 - **WHEN** an admin opens the LLM call modal of a planner run made after this change
-- **THEN** the request pane lists the offered tools and the response pane lists the calls the model made, each with its parameters and the result it was given
+- **THEN** the request pane lists the offered tools and the response lists the calls the model made, each with its parameters and the result it was given
 
 ### Requirement: A file tie is verified before the model continues
 When an accepted `tie_file`, `mark_collected` with a proving file, or `add_instance` with accepted `file_ids` ties a file to a row, the system SHALL verify that document before answering the call, inside the same planner run and under the same client lock, and SHALL return the verdict as the call's result: approved (with the facts the check read that matter for the reply, such as the balance and the as-of date); rejected, with every failure reason in Hebrew and the row reopened; claimed (no file, waits for the accountant); or could not verify (error or kill switch), in which case the result SHALL say the file is received and not yet checked. Several ties of one turn SHALL be verified together as one batch and each call answered with its own verdict. The reply the model then writes SHALL report a rejected file as rejected with its reason and SHALL NOT describe it as received or still being checked.

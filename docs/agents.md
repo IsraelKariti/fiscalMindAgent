@@ -242,7 +242,11 @@ monday WorkForm is the only source of which documents a declaration needs):
   declaration", by **`replaced_by`**, migration 075, which `applyRetirements`
   derives from the same answer via `retirementReplacement.ts`; NULL on older
   rows = the documents group) and are hidden from the planner's REQUIRED
-  DOCUMENTS section entirely; the accountant can reopen them to pending. Every instance (resolution or
+  DOCUMENTS section entirely; the accountant can reopen them to pending. A
+  `not_required` row stays in that section (the model reopens it by id and
+  names it in the attestation summary) but prints only id, name and status —
+  no stored description and no "דרישות הסוג" type paragraph (openspec
+  `slim-not-required-rows`). Every instance (resolution or
   addition) also carries **`already_provided`**: when the client says the
   office already holds a document — from a prior office-made declaration or
   any earlier delivery — the row is born `claimed` (trust the client; the

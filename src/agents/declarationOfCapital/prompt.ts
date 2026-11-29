@@ -343,6 +343,13 @@ export function buildDocumentsSection(
     return `${fence(token, 'REQUIRED DOCUMENTS')}\n(none configured)\n${endFence(token, 'REQUIRED DOCUMENTS')}`;
   }
   const lines = live.map((doc) => {
+    // A document the client does not have (openspec `slim-not-required-rows`)
+    // is never requested, so its description and type requirements are text
+    // the model cannot use. The row stays: the model reopens it by id on a
+    // client correction and names it in the attestation summary.
+    if (doc.status === 'not_required') {
+      return `[id: ${doc.id}] ${sanitizeInline(doc.name, 200)} | status: ${doc.status}`;
+    }
     const description = doc.description ? ` — ${sanitizeInline(doc.description, 500)}` : '';
     const catalogType = doc.type_key ? getCatalogType(doc.type_key) : undefined;
     const extras: string[] = [];

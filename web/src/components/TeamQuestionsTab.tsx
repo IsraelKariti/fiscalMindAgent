@@ -29,13 +29,19 @@ export function TeamQuestionsTab({
 }) {
   const { t } = useT();
   const open = questions.filter((q) => q.closedAt === null).length;
+  // One question: its time sits in the header and its card repeats neither the
+  // time nor the chip. Several questions: each card keeps its own.
+  const only = questions.length === 1 ? questions[0] : undefined;
+  const single = only !== undefined;
   return (
     <section className="panel team-questions-panel">
       <div className="panel-header">
-        <h3>
+        <h3 className="team-questions-heading">
           {t.teamQuestionsTitle}
-          {questions.length > 0 && <span className="panel-count muted"> · {open > 0 ? t.teamQuestionsOpenCount(open) : t.teamQuestionsAllClosed}</span>}
+          {open > 0 && <span className="team-question-open-chip">{t.teamQuestionOpenChip}</span>}
+          {questions.length > 0 && open === 0 && <span className="panel-count muted"> · {t.teamQuestionsAllClosed}</span>}
         </h3>
+        {only && <span className="team-questions-asked-at muted">{formatTimestamp(only.askedAt)}</span>}
       </div>
       {questions.length === 0 ? (
         <p className="muted team-questions-empty">{t.teamQuestionsEmpty}</p>
@@ -46,6 +52,7 @@ export function TeamQuestionsTab({
               key={q.id}
               clientId={clientId}
               question={q}
+              single={single}
               quoted={q.evidenceMessageId ? (emails.find((e) => e.id === q.evidenceMessageId) ?? null) : null}
               readOnly={readOnly}
               onFocusMessage={onFocusMessage}
@@ -61,6 +68,7 @@ export function TeamQuestionsTab({
 function TeamQuestionCard({
   clientId,
   question: q,
+  single,
   quoted,
   readOnly,
   onFocusMessage,
@@ -68,6 +76,8 @@ function TeamQuestionCard({
 }: {
   clientId: string;
   question: TeamQuestion;
+  /** The only question of the tab: the header already shows its time and chip. */
+  single: boolean;
   quoted: Email | null;
   readOnly: boolean;
   onFocusMessage: (messageId: string) => void;
@@ -110,8 +120,8 @@ function TeamQuestionCard({
         </div>
       )}
       <div className="team-question-meta muted">
-        {t.teamQuestionAskedMeta(q.toName, formatTimestamp(q.askedAt))}
-        {isOpen && <span className="team-question-open-chip">{t.teamQuestionOpenChip}</span>}
+        {single ? t.teamQuestionAskedTo(q.toName) : t.teamQuestionAskedMeta(q.toName, formatTimestamp(q.askedAt))}
+        {isOpen && !single && <span className="team-question-open-chip">{t.teamQuestionOpenChip}</span>}
       </div>
       {!isOpen && (
         <div className="team-question-closed">

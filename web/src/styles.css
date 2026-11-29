@@ -5672,6 +5672,18 @@ pre.doc-text {
   outline-offset: 1px;
 }
 
+.team-questions-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.team-questions-asked-at {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+}
+
 .team-questions-empty {
   margin: 0;
   padding: 18px 20px 22px;

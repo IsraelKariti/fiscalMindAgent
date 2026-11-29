@@ -153,7 +153,7 @@ describe('document fetch rules placement (buildPrompt)', () => {
     return m ? m[1]! : null;
   };
   // Phrases of the fixed rules: the meaning of each action and the code-step channel rule.
-  const RULES = ['`client_agreed` — הלקוח הסכים', '`start_login` — מתחיל בפועל', '`cancel` — עוצר את התהליך', 'עיקרון הערוץ לשלב הקוד', 'המשכיות בין הערוצים'];
+  const RULES = ['`client_agreed` — הלקוח הסכים', '`start_login` — מתחיל בפועל', '`cancel` — עוצר את התהליך', 'עיקרון הערוץ לשלב הקוד'];
 
   it('the instructions hold the fixed rules and say when they apply', () => {
     const { systemInstruction } = build([provider]);

@@ -1,10 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPrompt, buildRunContextSection, buildSystemPrompt, PLATFORM_SECTIONS, PROMPT_PLACEHOLDERS } from '../src/agents/declarationOfCapital/prompt.js';
+import { buildPrompt, buildRunContextSection, buildSystemPrompt, PLATFORM_SECTIONS, PROMPT_PLACEHOLDERS, UPCOMING_DATES_RULE } from '../src/agents/declarationOfCapital/prompt.js';
 import type { DocumentFetchPromptInput } from '../src/agents/declarationOfCapital/prompt.js';
 import type { ClientRow, EmailRow, UserRow } from '../src/db/types.js';
 
-// openspec planner-prompt-caching: the system prompt is identical across clients and calls;
+// openspec planner-prompt-caching: the system prompt is identical across clients and calls of
+// one local day (its last part is the send_at calendar, which changes at local midnight);
 // every per-request fact opens the input in the RUN CONTEXT section.
 
 const TOKEN = 'tok123';
@@ -31,7 +32,7 @@ const sentMessage = (at: string): EmailRow =>
   ({ id: 'm1', direction: 'outbound', channel: 'whatsapp', body: 'היי', sent_at: new Date(at), created_at: new Date(at) }) as unknown as EmailRow;
 
 describe('RUN CONTEXT prompt section (buildRunContextSection)', () => {
-  it('states the accountant, the client, the engagement start, the clock and the calendar', () => {
+  it('states the accountant, the client, the engagement start and the clock, and no calendar', () => {
     const now = new Date('2026-11-11T00:28:00Z');
     const section = buildRunContextSection(TOKEN, client('ניב תמיר', '+972501234567'), accountant('פלתיאל אפרתי'), [sentMessage('2026-11-10T23:28:00Z')], now);
     assert.ok(section.startsWith(`--- ${PLATFORM_SECTIONS.runContext} [${TOKEN}] ---\n`));
@@ -42,8 +43,8 @@ describe('RUN CONTEXT prompt section (buildRunContextSection)', () => {
     assert.match(section, /^תאריך ושעה נוכחיים \(UTC\): 2026-11-11T00:28:00\.000Z$/m);
     assert.match(section, /^תאריך ושעה מקומיים אצל רואה החשבון \([A-Za-z_/]+\): 2026-11-11 \d\d:\d\d \(Wed\)$/m);
     assert.match(section, /^זמן שעבר מההודעה האחרונה: /m);
-    assert.match(section, /לוח התאריכים לשבועות הקרובים/);
-    assert.match(section, /2026-11-12/); // a calendar line of the coming days
+    assert.doesNotMatch(section, /לוח התאריכים/);
+    assert.doesNotMatch(section, /2026-11-12/); // no calendar line of the coming days
   });
 
   it('says when no message was sent yet', () => {
@@ -61,23 +62,73 @@ describe('planner prompt layout (buildPrompt)', () => {
     assert.match(contents, new RegExp(`^--- ${PLATFORM_SECTIONS.runContext} \\[[0-9a-f]{8}\\] ---\n`));
   });
 
-  it('the system prompt is byte-identical for different clients, accountants and clock values', () => {
-    const a = prompt('ניב תמיר', '+972501234567', 'פלתיאל אפרתי', new Date('2026-11-11T00:28:00Z')).systemInstruction;
-    const b = prompt('דנה לוי', '+972529876543', 'משרד כהן', new Date('2026-12-24T15:03:00Z')).systemInstruction;
+  /** The system prompt cut at the calendar's rule sentence: the fixed text, and the calendar lines. */
+  const splitAtCalendar = (systemInstruction: string): { fixed: string; calendar: string[] } => {
+    const at = systemInstruction.indexOf(UPCOMING_DATES_RULE);
+    assert.ok(at > 0, 'the system prompt holds the calendar rule');
+    assert.equal(systemInstruction.lastIndexOf(UPCOMING_DATES_RULE), at, 'the calendar appears once');
+    return { fixed: systemInstruction.slice(0, at), calendar: systemInstruction.slice(at + UPCOMING_DATES_RULE.length).trim().split('\n') };
+  };
+  /** The local date RUN CONTEXT states. */
+  const localDateOf = (contents: string): string => {
+    const m = contents.match(/^תאריך ושעה מקומיים אצל רואה החשבון \([A-Za-z_/]+\): (\d{4}-\d\d-\d\d) /m);
+    assert.ok(m, 'RUN CONTEXT states the local date');
+    return m[1]!;
+  };
+
+  it('the system prompt is byte-identical for different clients and accountants at different hours of one day', () => {
+    const morning = new Date('2026-11-11T08:00:00Z');
+    const a = prompt('ניב תמיר', '+972501234567', 'פלתיאל אפרתי', morning).systemInstruction;
+    const b = prompt('דנה לוי', '+972529876543', 'משרד כהן', new Date('2026-11-11T15:03:00Z')).systemInstruction;
     assert.equal(a, b);
-    assert.equal(buildSystemPrompt(2025), a);
+    assert.equal(buildSystemPrompt(2025, morning), a);
+  });
+
+  it('on two days the system prompt differs only in the calendar at its end', () => {
+    const a = splitAtCalendar(prompt('ניב תמיר', '+972501234567', 'פלתיאל אפרתי', new Date('2026-11-11T08:00:00Z')).systemInstruction);
+    const b = splitAtCalendar(prompt('ניב תמיר', '+972501234567', 'פלתיאל אפרתי', new Date('2026-12-24T15:03:00Z')).systemInstruction);
+    assert.equal(a.fixed, b.fixed);
+    assert.notDeepEqual(a.calendar, b.calendar);
+  });
+
+  it('the calendar is the last part: 42 dated lines, the first is the local day of RUN CONTEXT marked as today', () => {
+    const { systemInstruction, contents } = prompt('ניב תמיר', '+972501234567', 'פלתיאל אפרתי', new Date('2026-11-11T08:00:00Z'));
+    const { calendar } = splitAtCalendar(systemInstruction);
+    assert.equal(calendar.length, 42);
+    for (const line of calendar) assert.match(line, /^\d{4}-\d\d-\d\d יום /);
+    assert.ok(calendar[0]!.startsWith(`${localDateOf(contents)} יום `));
+    assert.match(calendar[0]!, / — היום/);
+    assert.ok(systemInstruction.endsWith(calendar[41]!));
+    assert.ok(!contents.includes(UPCOMING_DATES_RULE), 'the input does not repeat the calendar');
+  });
+
+  it('around local midnight the calendar starts on the day RUN CONTEXT states', () => {
+    // Every half hour of two days: whichever instant is 00:05-00:35 local, the two dates agree.
+    const days = new Set<string>();
+    for (let i = 0; i < 96; i++) {
+      const now = new Date(Date.parse('2026-11-11T00:05:00Z') + i * 30 * 60_000);
+      const { systemInstruction, contents } = prompt('ניב תמיר', '+972501234567', 'פלתיאל אפרתי', now);
+      const today = splitAtCalendar(systemInstruction).calendar[0]!;
+      assert.ok(today.startsWith(`${localDateOf(contents)} יום `), `calendar and clock disagree at ${now.toISOString()}`);
+      days.add(today.slice(0, 10));
+    }
+    assert.ok(days.size >= 2, 'the calendar moved to the next day at local midnight');
   });
 
   it('the system prompt carries no per-request fact and no fence token', () => {
     const { systemInstruction } = prompt('ניב תמיר', '+972501234567', 'פלתיאל אפרתי', new Date('2026-11-11T00:28:00Z'));
-    for (const forbidden of ['ניב תמיר', '+972501234567', 'פלתיאל אפרתי', '2026-11-11', '2026-11-05', 'T00:28']) {
+    const { fixed } = splitAtCalendar(systemInstruction);
+    for (const forbidden of ['ניב תמיר', '+972501234567', 'פלתיאל אפרתי', '2026-11-05', 'T00:28', '00:28', '02:28']) {
       assert.ok(!systemInstruction.includes(forbidden), `system prompt must not contain ${forbidden}`);
     }
+    assert.ok(!fixed.includes('2026-11-11'), 'the text before the calendar carries no date of the run');
     assert.doesNotMatch(systemInstruction, /\[[0-9a-f]{8}\]/);
     assert.doesNotMatch(systemInstruction, /\{\{\w+\}\}/, 'every placeholder rendered');
     assert.match(systemInstruction, /31\.12\.2025/);
     assert.match(systemInstruction, /בשורה הראשונה של הקלט/); // the doctrine names the token by position
     assert.ok((systemInstruction.match(/RUN CONTEXT/g) ?? []).length >= 5, 'the rules point at RUN CONTEXT');
+    assert.match(fixed, /לוח התאריכים שבסוף ההנחיות/); // the rules point at the calendar's new place
+    assert.doesNotMatch(fixed, /לוח התאריכים שבמקטע RUN CONTEXT/);
     assert.deepEqual([...PROMPT_PLACEHOLDERS], ['tax_year']);
   });
 });

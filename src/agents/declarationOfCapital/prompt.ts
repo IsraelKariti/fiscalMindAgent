@@ -87,9 +87,10 @@ function formatLocalDateTime(d: Date, timeZone: string): string {
 /**
  * Placeholders substituted into the system-prompt template at call time.
  * Only values that are the same for every client and every call belong here:
- * the rendered system prompt must be byte-identical across calls so the
+ * the rendered template must be byte-identical across calls so the
  * provider's prompt cache can serve it (openspec `planner-prompt-caching`).
- * Per-request facts go to the RUN CONTEXT section of the input instead.
+ * Per-request facts go to the RUN CONTEXT section of the input instead; the
+ * one part that changes daily (the calendar) is appended last by buildSystemPrompt.
  * Keep this list in sync with the placeholder docs shown in the dashboard's prompt editor.
  */
 export const PROMPT_PLACEHOLDERS = ['tax_year'] as const;
@@ -116,22 +117,40 @@ export function renderPromptTemplate(template: string, vars: Record<PromptPlaceh
   return renderTemplate(template, vars);
 }
 
+/** The sentence that opens the calendar block — the rule that `send_at` dates are copied, never computed. */
+export const UPCOMING_DATES_RULE =
+  'לוח התאריכים לשבועות הקרובים - את התאריך של `send_at` קבע אך ורק על ידי העתקת שורה מהלוח הזה. לעולם אל תחשב תאריך בעצמך (למשל "עוד יומיים" או "יום ראשון הקרוב") - אתר את היום המבוקש בלוח והעתק את התאריך שלו:';
+
 /**
- * The planner's system prompt: the template, the scheduling contract and the
- * untrusted-data doctrine. Byte-identical for every client and every call of
- * a declaration year — nothing per client or per call goes in here (openspec
- * `planner-prompt-caching`; gpt-6 caches the instructions only on an exact
- * match). The per-request facts live in buildRunContextSection.
+ * The calendar `send_at` dates are copied from: the rule sentence, then one
+ * line per day starting at the local day of `now`. The same text for every
+ * client and every call of one local day, so it sits in the system prompt
+ * (openspec `planner-prompt-caching`).
+ */
+export function buildUpcomingDatesBlock(now: Date): string {
+  return `${UPCOMING_DATES_RULE}\n${formatUpcomingDates(now, env.ACCOUNTANT_TIMEZONE)}`;
+}
+
+/**
+ * The planner's system prompt: the template, the scheduling contract, the
+ * untrusted-data doctrine and the calendar. Byte-identical for every client
+ * and every call of a declaration year on one local day — nothing per client
+ * or per call goes in here (openspec `planner-prompt-caching`; gpt-6 caches
+ * the instructions only on an exact match). The calendar changes at local
+ * midnight and is the LAST part, so the text before it never changes. The
+ * per-request facts live in buildRunContextSection.
  */
 export function buildSystemPrompt(
   /** The client's declaration year (capitalClientTaxYear); defaults to the last concluded year. */
-  taxYear?: number,
+  taxYear: number | undefined,
+  /** The run's clock — the same instant RUN CONTEXT states, so "today" agrees in both. */
+  now: Date,
 ): string {
   const rendered = renderPromptTemplate(PROMPT_TEMPLATE, {
-    tax_year: String(taxYear ?? new Date().getFullYear() - 1),
+    tax_year: String(taxYear ?? now.getFullYear() - 1),
   });
   // The doctrine is appended AFTER the template so no template edit can drop it.
-  return `${rendered}\n\n${KEEPALIVE_CONTRACT}\n\n${buildUntrustedDataDoctrine(Object.values(PLATFORM_SECTIONS))}`;
+  return `${rendered}\n\n${KEEPALIVE_CONTRACT}\n\n${buildUntrustedDataDoctrine(Object.values(PLATFORM_SECTIONS))}\n\n${buildUpcomingDatesBlock(now)}`;
 }
 
 /** The accountant's display name as the planner prompt shows it (same chain as closingMessage.ts). */
@@ -142,7 +161,8 @@ function accountantDisplayName(accountant: UserRow | null): string {
 /**
  * RUN CONTEXT — the per-request facts the system prompt used to carry as
  * placeholders: who the accountant and the client are, when the engagement
- * started, the clock, and the calendar `send_at` dates are copied from.
+ * started and the clock. (The calendar `send_at` dates are copied from is
+ * the last part of the system prompt — buildUpcomingDatesBlock.)
  * Always the FIRST section of the input: its opening fence is the first line
  * of the input, which is how the doctrine names the fence token.
  */
@@ -159,9 +179,6 @@ export function buildRunContextSection(token: string, client: ClientRow, account
     `תאריך ושעה נוכחיים (UTC): ${now.toISOString()}`,
     `תאריך ושעה מקומיים אצל רואה החשבון (${env.ACCOUNTANT_TIMEZONE}): ${formatLocalDateTime(now, env.ACCOUNTANT_TIMEZONE)}`,
     `זמן שעבר מההודעה האחרונה: ${sinceLast}`,
-    '',
-    'לוח התאריכים לשבועות הקרובים - את התאריך של `send_at` קבע אך ורק על ידי העתקת שורה מהלוח הזה. לעולם אל תחשב תאריך בעצמך (למשל "עוד יומיים" או "יום ראשון הקרוב") - אתר את היום המבוקש בלוח והעתק את התאריך שלו:',
-    formatUpcomingDates(now, env.ACCOUNTANT_TIMEZONE),
   ];
   return `${fence(token, name)}\n${lines.join('\n')}\n${endFence(token, name)}`;
 }
@@ -795,7 +812,7 @@ export function buildPrompt(
     buildThreadTranscript(token, history, files, lostFiles, selfEvidentFiles),
   ].filter((s) => s !== '');
   return {
-    systemInstruction: buildSystemPrompt(taxYear),
+    systemInstruction: buildSystemPrompt(taxYear, now),
     contents: sections.join('\n\n'),
   };
 }

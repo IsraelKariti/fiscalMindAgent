@@ -865,7 +865,9 @@ chag, or an erev chag rolls forward day by day to the first allowed day at
 the same wall-clock time. Chag days come from `@hebcal/core` (Israel
 calendar, yom tov only — chol hamoed/Chanukah/Purim stay open) via
 `src/agents/shared/jewishHolidays.ts`, which also feeds the חג/ערב חג marks
-in the RUN CONTEXT calendar of the planner's input. New scheduling planners must
+in the calendar at the end of the planner's system prompt (it changes at local
+midnight, so every call of one day reads it from the provider cache — openspec
+`planner-prompt-caching`). New scheduling planners must
 apply the same guard.
 
 **Immediate replies** (openspec `reply-send-asap`): a follow_up may answer

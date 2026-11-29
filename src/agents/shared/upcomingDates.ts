@@ -23,7 +23,7 @@ function localDateAsUtcMs(now: Date, timeZone: string): number {
 }
 
 /**
- * A dated calendar for the scheduling prompts (the planner's RUN CONTEXT section): one line
+ * A dated calendar for the scheduling prompts (the last part of the planner's system prompt): one line
  * per day, ISO date + Hebrew weekday, with today and weekend days marked.
  * LLMs reliably copy absolute dates but miscompute relative ones ("next
  * Sunday" came out as Monday in a live draft) — this list turns every

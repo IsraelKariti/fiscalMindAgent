@@ -143,7 +143,7 @@ const STAGES: StageStatic[] = [
     gate: 'validate_message',
     prompts: [
       {
-        variant: 'template + untrusted-data doctrine',
+        variant: 'template + untrusted-data doctrine (at call time the send_at calendar of the coming 42 days is appended last; it changes at local midnight)',
         systemPrompt: `${PROMPT_TEMPLATE}\n\n${buildUntrustedDataDoctrine(Object.values(PLATFORM_SECTIONS))}`,
       },
     ],
@@ -153,7 +153,7 @@ const STAGES: StageStatic[] = [
         parts: [
           {
             kind: 'text',
-            body: '--- RUN CONTEXT [{{token}}] --- (accountant, client + WhatsApp number, engagement start, clock, the send_at calendar — first so the system prompt stays identical across calls and cacheable) … --- REQUIRED DOCUMENTS [{{token}}] --- … --- SUBMITTED QUESTIONNAIRE [{{token}}] --- … --- INTAKE STATUS [{{token}}] --- … --- UNSENT DRAFTS [{{token}}] --- (only when the agent has undelivered drafts) … --- VERIFICATION RESULTS [{{token}}] --- (only in the follow-up cycle after a verification batch: each file of this turn with APPROVED / REJECTED + reasons / HANDED TO THE OFFICE / NOT VERIFIED YET) … --- MESSAGE THREAD [{{token}}] --- …\n\nDecide the next action now.',
+            body: '--- RUN CONTEXT [{{token}}] --- (accountant, client + WhatsApp number, engagement start, clock — first so the system prompt stays identical across the calls of one day and cacheable) … --- REQUIRED DOCUMENTS [{{token}}] --- … --- SUBMITTED QUESTIONNAIRE [{{token}}] --- … --- INTAKE STATUS [{{token}}] --- … --- UNSENT DRAFTS [{{token}}] --- (only when the agent has undelivered drafts) … --- VERIFICATION RESULTS [{{token}}] --- (only in the follow-up cycle after a verification batch: each file of this turn with APPROVED / REJECTED + reasons / HANDED TO THE OFFICE / NOT VERIFIED YET) … --- MESSAGE THREAD [{{token}}] --- …\n\nDecide the next action now.',
           },
         ],
       },

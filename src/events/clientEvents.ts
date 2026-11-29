@@ -12,9 +12,10 @@ const CLIENT_UPDATED_CHANNEL = 'client_updated';
 
 /**
  * Cross-process "this instance's client roster changed" signal: a client was enrolled or
- * deleted (import scans, daily auto-enrolls, manual add/delete). Forwarded to the browser
- * over SSE so the workspace sidebar refills the moment enrollment happens — including
- * enrollments made by the worker process or another tab.
+ * deleted (import scans, daily auto-enrolls, manual add/delete), or a message was sent or
+ * received (the sidebar is ordered by the last message, openspec `client-list-order`).
+ * Forwarded to the browser over SSE so the workspace sidebar reloads the moment it happens —
+ * including changes made by the worker process or another tab.
  */
 const INSTANCE_CLIENTS_CHANNEL = 'instance_clients_updated';
 

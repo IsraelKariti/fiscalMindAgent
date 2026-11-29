@@ -138,10 +138,28 @@ export async function getByIdForInstance(
   return rows[0] ?? null;
 }
 
-/** The instance's live roster; `includeTest` adds the admin's test clients (view-as only). */
-export async function listForInstance(agentInstanceId: string, opts: { includeTest?: boolean } = {}): Promise<ClientRow[]> {
+/**
+ * The sidebar order (openspec `client-list-order`): the last message really
+ * sent or received, newest first; a client with none is placed by the time it
+ * was added. Same "last message" as emails.lastMessageAtByClient.
+ */
+const LAST_MESSAGE_ORDER = `COALESCE(
+      (SELECT MAX(COALESCE(e.sent_at, e.created_at)) FROM emails e
+       WHERE e.client_id = c.id AND e.status IN ('sent', 'received')),
+      c.created_at) DESC, c.created_at DESC, c.id`;
+
+/**
+ * The instance's live roster; `includeTest` adds the admin's test clients
+ * (view-as only). Newest client first by default; `order: 'lastMessage'` is the
+ * workspace sidebar's order.
+ */
+export async function listForInstance(
+  agentInstanceId: string,
+  opts: { includeTest?: boolean; order?: 'lastMessage' } = {},
+): Promise<ClientRow[]> {
   const { rows } = await pool.query<ClientRow>(
-    `SELECT * FROM clients WHERE agent_instance_id = $1 AND ${opts.includeTest ? LIVE : ROSTER} ORDER BY created_at DESC`,
+    `SELECT c.* FROM clients c WHERE c.agent_instance_id = $1 AND ${opts.includeTest ? LIVE : ROSTER}
+     ORDER BY ${opts.order === 'lastMessage' ? LAST_MESSAGE_ORDER : 'c.created_at DESC'}`,
     [agentInstanceId],
   );
   return rows;

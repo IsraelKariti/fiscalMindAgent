@@ -11,7 +11,7 @@ import * as waSenders from '../db/queries/waSenders.js';
 import { formatFrom, resolveSenderMailbox } from '../agents/instanceEmail.js';
 import { sendEmail } from '../resend/send.js';
 import { sendWhatsAppTemplate, sendWhatsAppText } from '../twilio/send.js';
-import { publishClientUpdated } from '../events/clientEvents.js';
+import { publishClientUpdated, publishInstanceClientsUpdated } from '../events/clientEvents.js';
 import { removeFutureEmail } from '../orchestration/removeFutureEmail.js';
 import { setFutureEmail } from '../orchestration/setFutureEmail.js';
 import { requestReplanAfterSend } from '../orchestration/requestReplan.js';
@@ -118,6 +118,8 @@ export async function onScheduledSend(job: Job<{ clientId: string; emailId: stri
       // removeFutureEmail already ticked the page, but before the wait was
       // queued; tick again so the next read sees it (openspec `after-send-wait-state`).
       publishClientUpdated(clientId);
+      // The sidebar orders clients by the last message (openspec `client-list-order`).
+      if (client.agent_instance_id) publishInstanceClientsUpdated(client.agent_instance_id);
     } else if (sent === 'not_sent') {
       await removeFutureEmail(clientId, 'send_settled');
       await setFutureEmail(clientId, 'agent_message_sent');

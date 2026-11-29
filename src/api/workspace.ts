@@ -143,7 +143,7 @@ workspaceRouter.get(
     }
     // The admin's view-as also lists the admin's test clients (openspec `admin-test-client`).
     res.json({
-      clients: await withRosterCost(req, await withOpenTeamQuestion((await clients.listForInstance(req.agentInstance!.id, clientScope(req))).map(toWorkspaceClient))),
+      clients: await withRosterCost(req, await withOpenTeamQuestion((await clients.listForInstance(req.agentInstance!.id, { ...clientScope(req), order: 'lastMessage' })).map(toWorkspaceClient))),
     });
   }),
 );
@@ -172,8 +172,9 @@ async function readableClient(req: Parameters<RequestHandler>[0], id: string | n
 }
 
 // SSE stream of "this instance's client roster changed" ticks (import scan, daily
-// auto-enroll, add/delete from another tab), relayed from Redis pub/sub so enrollments
-// made by the worker process arrive too. The events carry no data — the browser
+// auto-enroll, add/delete from another tab, and a message sent or received — the
+// list is ordered by the last message, openspec `client-list-order`), relayed from
+// Redis pub/sub so changes made by the worker process arrive too. The events carry no data — the browser
 // refetches the list — so a dropped connection loses nothing.
 workspaceRouter.get(
   '/events',

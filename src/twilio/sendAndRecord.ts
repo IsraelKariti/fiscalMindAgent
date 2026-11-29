@@ -4,6 +4,18 @@ import { sendWhatsAppText, sendWhatsAppTemplate } from './send.js';
 import type { EmailRow } from '../db/types.js';
 
 /**
+ * Tells open workspaces to reload the client list, which is ordered by the last
+ * message (openspec `client-list-order`). The events module is loaded only here,
+ * at call time: it opens the Redis connection, which a caller that never sends
+ * (a unit test with its own `deps`) must not open.
+ */
+async function publishRosterTick(agentInstanceId: string | null | undefined): Promise<void> {
+  if (!agentInstanceId) return;
+  const { publishInstanceClientsUpdated } = await import('../events/clientEvents.js');
+  publishInstanceClientsUpdated(agentInstanceId);
+}
+
+/**
  * Persist an outbound WhatsApp message as a draft, send it, then mark it sent —
  * the same order the send worker uses, so the message shows in the client's
  * timeline. A Twilio failure leaves the row in 'draft' status (visible, never
@@ -28,6 +40,7 @@ export async function sendWhatsAppTextAndRecord(
   });
   const { sid } = await sendWhatsAppText({ from: args.from, to: args.to, body: args.body });
   await emails.markSent(draft.id, { messageId: sid, sentAt: new Date() });
+  await publishRosterTick(args.agentInstanceId);
   recordAudit({
     actorType: 'agent',
     action: 'wa.text_sent',
@@ -64,7 +77,9 @@ export async function sendWhatsAppTemplateAndRecord(
     insertDraft: typeof emails.insertDraft;
     markSent: typeof emails.markSent;
     audit: typeof recordAudit;
-  } = { send: sendWhatsAppTemplate, insertDraft: emails.insertDraft, markSent: emails.markSent, audit: recordAudit },
+    /** Absent in tests that pass their own deps: no list reload is signalled. */
+    publishRosterTick?: typeof publishRosterTick;
+  } = { send: sendWhatsAppTemplate, insertDraft: emails.insertDraft, markSent: emails.markSent, audit: recordAudit, publishRosterTick },
 ): Promise<EmailRow> {
   const { sid } = await deps.send({ from: args.from, to: args.to, contentSid: args.contentSid, variables: args.variables });
   const row = await deps.insertDraft(clientId, {
@@ -76,6 +91,7 @@ export async function sendWhatsAppTemplateAndRecord(
     waContentVariables: args.variables,
   });
   await deps.markSent(row.id, { messageId: sid, sentAt: new Date() });
+  await deps.publishRosterTick?.(args.agentInstanceId);
   deps.audit({
     actorType: 'agent',
     action: 'wa.template_sent',

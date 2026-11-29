@@ -149,6 +149,8 @@ async function storeInboundMessage(
     sentAt: new Date(),
   });
   const messageRow = inserted ?? (await emails.getByMessageIdForClient(client.id, params.MessageSid));
+  // The sidebar orders clients by the last message (openspec `client-list-order`).
+  if (inserted && client.agent_instance_id) publishInstanceClientsUpdated(client.agent_instance_id);
   return { inserted, messageRow };
 }
 

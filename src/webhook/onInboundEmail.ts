@@ -6,7 +6,7 @@ import { withClientLock } from '../db/withClientLock.js';
 import { env } from '../config/env.js';
 import { resend } from '../resend/client.js';
 import { parseEmailAddress, stripQuotedReply } from '../util/email.js';
-import { publishClientUpdated } from '../events/clientEvents.js';
+import { publishClientUpdated, publishInstanceClientsUpdated } from '../events/clientEvents.js';
 import { removeFutureEmail } from '../orchestration/removeFutureEmail.js';
 import { loadAgentContext } from '../agents/resolve.js';
 import { isKillSwitchOn } from '../agents/killSwitch.js';
@@ -126,6 +126,8 @@ async function handleClientEmail(data: ResendInboundData, resendId: string, clie
     sentAt: new Date(data.created_at),
   });
   const emailRow = inserted ?? (await emails.getByMessageIdForClient(client.id, messageId));
+  // The sidebar orders clients by the last message (openspec `client-list-order`).
+  if (inserted && client.agent_instance_id) publishInstanceClientsUpdated(client.agent_instance_id);
 
   const agent = await loadAgentContext(client);
   if (inserted && agent.definition.conversationModel === 'scheduled_follow_up') {

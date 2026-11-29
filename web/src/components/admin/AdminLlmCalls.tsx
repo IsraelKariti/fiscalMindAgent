@@ -38,11 +38,11 @@ type TileKey = 'inputTokens' | 'outputTokens' | 'thinkingTokens' | 'cachedTokens
 /** The five token kinds of a tiles row: count and price each. The input count is only the tokens billed at the input price. */
 function tileParts(counts: TileCounts, prices: TilePrices): { key: TileKey; count: number; rate: number | null }[] {
   return [
-    { key: 'inputTokens', count: fullPriceInputTokens(counts), rate: prices.inputPricePerToken },
-    { key: 'outputTokens', count: counts.outputTokens, rate: prices.outputPricePerToken },
-    { key: 'thinkingTokens', count: counts.thinkingTokens, rate: prices.thinkingPricePerToken },
     { key: 'cachedTokens', count: counts.cachedTokens, rate: prices.cachedPricePerToken },
     { key: 'cacheWriteTokens', count: counts.cacheWriteTokens ?? 0, rate: prices.cacheWritePricePerToken ?? null },
+    { key: 'inputTokens', count: fullPriceInputTokens(counts), rate: prices.inputPricePerToken },
+    { key: 'thinkingTokens', count: counts.thinkingTokens, rate: prices.thinkingPricePerToken },
+    { key: 'outputTokens', count: counts.outputTokens, rate: prices.outputPricePerToken },
   ];
 }
 

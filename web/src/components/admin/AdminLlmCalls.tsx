@@ -11,6 +11,7 @@ import { displayClientName, formatTimestamp, formatUsd, humanizePurpose, LOCALE 
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
 import { callDetailsText, callLinkOf, withNamedIds } from '../callLink';
+import { callTurnsOf, type AnswerItem } from '../callTurns';
 import { DocumentPane, isTwoPane, useDocumentOf } from '../DocumentPane';
 import { Dropdown } from '../Dropdown';
 import { MarkdownPane } from '../MarkdownPane';
@@ -181,9 +182,6 @@ function declaredToolsOf(tools: unknown): DeclaredTool[] {
   });
 }
 
-/** One item of a tool-call answer: a call (with its turn and the result it was answered with) or the text the model wrote in a turn. */
-type AnswerItem = { kind: 'call'; name: string; args: unknown; turn?: number; result?: string } | { kind: 'text'; turn?: number; text: string };
-
 /**
  * The items of a tool-call answer: a JSON list of calls ({name, args, turn?,
  * result?}) and, since the loop, text turns ({turn, text}); null when the
@@ -208,12 +206,13 @@ function answerItemsOf(responseText: string): AnswerItem[] | null {
   }
 }
 
-/** The loop rule a logged request carried (`request.continuation`): the terminal tools and the turn cap; older rows name the closing tool (`untilTool`). */
-function continuationOf(value: unknown): { terminalTools: string[]; maxTurns: number } | null {
-  const c = value as { untilTool?: unknown; terminalTools?: unknown; maxTurns?: unknown } | null | undefined;
+/** The loop rule a logged request carried (`request.continuation`): the terminal tools, the turn cap and (newer rows) the corrective note sent after a turn without calls; older rows name the closing tool (`untilTool`). */
+function continuationOf(value: unknown): { terminalTools: string[]; maxTurns: number; correctiveNote: string | null } | null {
+  const c = value as { untilTool?: unknown; terminalTools?: unknown; maxTurns?: unknown; correctiveNote?: unknown } | null | undefined;
   if (!c || typeof c !== 'object' || typeof c.maxTurns !== 'number') return null;
-  if (Array.isArray(c.terminalTools)) return { terminalTools: c.terminalTools.map(String), maxTurns: c.maxTurns };
-  if (typeof c.untilTool === 'string') return { terminalTools: [c.untilTool], maxTurns: c.maxTurns };
+  const correctiveNote = typeof c.correctiveNote === 'string' ? c.correctiveNote : null;
+  if (Array.isArray(c.terminalTools)) return { terminalTools: c.terminalTools.map(String), maxTurns: c.maxTurns, correctiveNote };
+  if (typeof c.untilTool === 'string') return { terminalTools: [c.untilTool], maxTurns: c.maxTurns, correctiveNote };
   return null;
 }
 
@@ -296,7 +295,40 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
   const toolCalls = answerItems;
   // A tool loop (every turn's calls answered with their results, until a terminal call): the rule in the request, the turn on every item.
   const continuation = continuationOf(call?.request?.continuation);
-  const turnCount = answerItems ? Math.max(0, ...answerItems.map((tc) => tc.turn ?? 0)) : 0;
+  // A call of several turns is shown turn by turn: the query each turn received, then its answer (openspec `planner-answer-tools`).
+  const turns = answerItems ? callTurnsOf(query, answerItems, continuation?.correctiveNote ?? null, call?.turnUsage?.length ?? 0) : [];
+  const turnCount = answerItems ? turns.length : 0;
+  const byTurn = turnCount > 1;
+
+  // One item of a tool-call answer. `result`: under the call as the text the model was answered with ('sent', the
+  // one-turn layout), marked as never sent back (the last turn of several), or left to the next turn's query ('none').
+  const renderItem = (tc: AnswerItem, key: number, result: 'sent' | 'unsent' | 'none') => (
+    <div key={key} className="llm-stage-tool">
+      <div dir="ltr" style={{ textAlign: 'left' }}>
+        <span className="badge badge-neutral mono">{tc.kind === 'call' ? tc.name : t.adminLlmCallTextTurn}</span>
+        {turnCount > 1 && tc.turn !== undefined && (
+          <span className="badge badge-neutral llm-call-turn" style={{ marginInlineStart: 8 }}>
+            {t.adminLlmCallTurn(tc.turn, turnCount)}
+          </span>
+        )}
+      </div>
+      {tc.kind === 'call' ? (
+        <>
+          {/* Names beside the ids (openspec `conversation-trace`): `document_name` after `document_id`, the ids untouched. */}
+          <CallPane tone="response" text={JSON.stringify(withNamedIds(tc.args, call?.names), null, 2)} ltr copyTitle={t.copyText} />
+          {/* The result the model was answered with (openspec `planner-answer-tools`); older rows have none. */}
+          {result !== 'none' && tc.result !== undefined && (
+            <div className="llm-call-result">
+              <span className="muted">{result === 'sent' ? t.adminLlmCallResult : t.adminLlmCallResultUnsent}</span>
+              <CallPane tone="input" text={tc.result} copyTitle={t.copyText} />
+            </div>
+          )}
+        </>
+      ) : (
+        <CallPane tone="response" text={tc.text} copyTitle={t.copyText} />
+      )}
+    </div>
+  );
 
   return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
@@ -438,8 +470,13 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                 </>
               )}
 
-              <h3>{t.adminLlmCallQuery}</h3>
-              <CallPane tone="input" text={query} copyTitle={t.copyText} />
+              {/* A call of several turns shows the prompt as the query of turn 1, below. */}
+              {!byTurn && (
+                <>
+                  <h3>{t.adminLlmCallQuery}</h3>
+                  <CallPane tone="input" text={query} copyTitle={t.copyText} />
+                </>
+              )}
 
               {schema !== undefined && (
                 <details>
@@ -505,34 +542,45 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
               </h3>
               {response === null ? (
                 <p className="muted">{t.adminLlmCallNoResponse}</p>
-              ) : toolCalls ? (
-                toolCalls.map((tc, i) => (
-                  <div key={i} className="llm-stage-tool">
-                    <div dir="ltr" style={{ textAlign: 'left' }}>
-                      <span className="badge badge-neutral mono">{tc.kind === 'call' ? tc.name : t.adminLlmCallTextTurn}</span>
-                      {turnCount > 1 && tc.turn !== undefined && (
-                        <span className="badge badge-neutral llm-call-turn" style={{ marginInlineStart: 8 }}>
-                          {t.adminLlmCallTurn(tc.turn, turnCount)}
-                        </span>
-                      )}
-                    </div>
-                    {tc.kind === 'call' ? (
-                      <>
-                        {/* Names beside the ids (openspec `conversation-trace`): `document_name` after `document_id`, the ids untouched. */}
-                        <CallPane tone="response" text={JSON.stringify(withNamedIds(tc.args, call?.names), null, 2)} ltr copyTitle={t.copyText} />
-                        {/* The result the model was answered with (openspec `planner-answer-tools`); older rows have none. */}
-                        {tc.result !== undefined && (
-                          <div className="llm-call-result">
-                            <span className="muted">{t.adminLlmCallResult}</span>
-                            <CallPane tone="input" text={tc.result} copyTitle={t.copyText} />
+              ) : byTurn ? (
+                turns.map((turn) => (
+                  <section key={turn.turn} className="llm-turn">
+                    <h4 className="llm-turn-head">{t.adminLlmCallTurn(turn.turn, turnCount)}</h4>
+                    {/* What this turn received on top of everything above it. */}
+                    <span className="llm-turn-part">{t.adminLlmCallTurnQuery}</span>
+                    {turn.turn > 1 && <p className="muted llm-sent-note">{t.adminLlmCallTurnAlsoAbove}</p>}
+                    {turn.query.kind === 'prompt' ? (
+                      <CallPane tone="input" text={turn.query.text} copyTitle={t.copyText} />
+                    ) : turn.query.kind === 'results' ? (
+                      turn.query.results.map((r, i) => (
+                        <div key={i} className="llm-stage-tool">
+                          <div dir="ltr" style={{ textAlign: 'left' }}>
+                            <span className="badge badge-neutral mono">{r.name}</span>
+                            <span className="muted" style={{ marginInlineStart: 8 }}>
+                              {t.adminLlmCallResult}
+                            </span>
                           </div>
-                        )}
-                      </>
+                          {r.text !== null ? <CallPane tone="input" text={r.text} copyTitle={t.copyText} /> : <p className="muted">{t.adminLlmCallResultNotRecorded}</p>}
+                        </div>
+                      ))
+                    ) : turn.query.text !== null ? (
+                      <div className="llm-stage-tool">
+                        <span className="muted">{t.adminLlmCallNote}</span>
+                        <CallPane tone="input" text={turn.query.text} ltr copyTitle={t.copyText} />
+                      </div>
                     ) : (
-                      <CallPane tone="response" text={tc.text} copyTitle={t.copyText} />
+                      <p className="muted">{t.adminLlmCallNoteNotRecorded}</p>
                     )}
-                  </div>
+                    <span className="llm-turn-part">{t.adminLlmCallTurnAnswer}</span>
+                    {turn.answer.length === 0 ? (
+                      <p className="muted">{t.adminLlmCallTurnNoAnswer}</p>
+                    ) : (
+                      turn.answer.map((tc, i) => renderItem(tc, i, turn.resultsSent ? 'none' : 'unsent'))
+                    )}
+                  </section>
                 ))
+              ) : toolCalls ? (
+                toolCalls.map((tc, i) => renderItem(tc, i, 'sent'))
               ) : (
                 <CallPane tone="response" text={response.text} ltr={response.isJson} copyTitle={t.copyText} />
               )}

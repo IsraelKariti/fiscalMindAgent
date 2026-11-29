@@ -213,6 +213,10 @@ describe('requestForLog carries the sent copy next to the declared config', () =
     assert.equal('sent' in requestForLog(request), false);
     assert.equal('sent' in requestForLog(request, null), false);
   });
+  it('keeps the loop rule with its corrective note (the call modal shows it as a turn query)', () => {
+    const continuation = { terminalTools: ['send_whatsapp_text'], maxTurns: 12, correctiveNote: 'SYSTEM NOTE: no tool call' };
+    assert.deepEqual(requestForLog({ ...request, continuation }).continuation, continuation);
+  });
 });
 
 describe('the trace steps per provider', () => {

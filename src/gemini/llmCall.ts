@@ -158,7 +158,7 @@ export async function runLlmCall(spec: LlmCallSpec, opts: RunLlmCallOptions = {}
     model: primary,
     contents: spec.contents,
     config: requestConfigOf(spec),
-    ...(spec.execute ? { continuation: { terminalTools: spec.terminalTools ?? [], maxTurns: MAX_TOOL_TURNS } } : {}),
+    ...(spec.execute ? { continuation: { terminalTools: spec.terminalTools ?? [], maxTurns: MAX_TOOL_TURNS, correctiveNote: spec.correctiveNote ?? DEFAULT_CORRECTIVE_NOTE } } : {}),
     // The admin's cache lifetime (openspec `llm-model-settings`), read once
     // per call; a pinned model (the evals harness, the probe) runs without the
     // settings table and takes the default.

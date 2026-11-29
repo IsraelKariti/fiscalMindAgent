@@ -6365,6 +6365,25 @@ pre.doc-text {
   }
 }
 
+/* The call modal, a call of several turns: one section per turn, the query it received and then its answer (openspec `planner-answer-tools`). */
+.llm-turn {
+  margin-block-start: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+  border-radius: 8px;
+}
+.llm-turn-head {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.llm-turn-part {
+  display: block;
+  margin-block: 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 /* The call modal: the result text a planner call was answered with (openspec `planner-answer-tools`), under the call's parameters. */
 .llm-call-result {
   margin-block-start: 6px;

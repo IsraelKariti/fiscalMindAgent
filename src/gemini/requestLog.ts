@@ -49,6 +49,8 @@ function contentsForLog(contents: unknown): unknown {
 export interface ToolContinuation {
   terminalTools: string[];
   maxTurns: number;
+  /** The user turn sent after a turn without calls (openspec `planner-answer-tools`): stored so the call modal can show it as that turn's query. Absent on older rows and on the stage list. */
+  correctiveNote?: string;
 }
 
 /** Structural view of the request — every Gemini-shaped request satisfies it. */

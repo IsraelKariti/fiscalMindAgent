@@ -897,7 +897,7 @@ export interface LlmCallDetail extends LlmCallSummary {
     model?: string;
     systemInstruction?: string;
     contents?: unknown;
-    /** The loop rule of a tool-call stage (the planner): the terminal tools and the turn cap (older rows: the closing tool). */
+    /** The loop rule of a tool-call stage (the planner): the terminal tools, the turn cap and, on newer rows, the corrective note (older rows: the closing tool). */
     continuation?: unknown;
     config?: Record<string, unknown>;
     /**

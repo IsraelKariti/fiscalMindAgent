@@ -1,6 +1,7 @@
 import { pool } from '../src/db/pool.js';
 import * as clients from '../src/db/queries/clients.js';
 import * as llmCalls from '../src/db/queries/llmCalls.js';
+import { turnUsagesOf } from '../src/gemini/turnUsage.js';
 
 /**
  * Prints one LLM call as JSON, from a call link copied in the call detail
@@ -63,6 +64,8 @@ async function main(): Promise<number> {
         cacheWritePricePerToken: row.cache_write_price_per_token,
         cacheTtl: row.cache_ttl,
         rawUsage: row.raw_usage,
+        // The token counts of every model turn (openspec `token-tiles-cost-and-per-turn`).
+        turnUsage: turnUsagesOf(row.provider, row.raw_usage, row.cache_ttl),
         cost: row.cost,
         request: row.request,
         response: row.response,

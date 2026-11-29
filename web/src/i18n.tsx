@@ -1363,6 +1363,7 @@ const he = {
   cacheTtl1h: 'שעה',
   adminLlmCallRawUsage: 'דיווח השימוש הגולמי מהספק',
   adminLlmCallRawUsageTurn: 'תור',
+  adminLlmCallTurnCost: 'עלות התור',
   adminLlmCallRawUsageNone: 'לא נשמר דיווח שימוש גולמי לקריאה זו.',
   totalCost: 'עלות כוללת',
   adminDetailNote:

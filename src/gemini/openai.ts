@@ -82,6 +82,31 @@ function extractText(output: unknown): string {
 }
 
 /**
+ * OpenAI's usage block in the Gemini convention the call log uses. Pure, and
+ * shared with turnUsage.ts so a turn's tiles and the stored sums use one
+ * mapping (openspec `token-tiles-cost-and-per-turn`).
+ */
+export function openAiUsageMetadata(usage: OpenAiResponseData['usage'] | null | undefined): {
+  promptTokenCount: number;
+  candidatesTokenCount: number;
+  thoughtsTokenCount: number;
+  cachedContentTokenCount: number;
+} {
+  const outputTokens = usage?.output_tokens ?? 0;
+  const reasoningTokens = usage?.output_tokens_details?.reasoning_tokens ?? 0;
+  return {
+    promptTokenCount: usage?.input_tokens ?? 0,
+    // OpenAI's output_tokens includes reasoning; Gemini reports them apart,
+    // and usageFromResponse/pricing assume the disjoint convention.
+    candidatesTokenCount: Math.max(0, outputTokens - reasoningTokens),
+    thoughtsTokenCount: reasoningTokens,
+    // Like Gemini's cachedContentTokenCount, OpenAI's cached_tokens are a
+    // subset of input_tokens — the convention usageFromResponse assumes.
+    cachedContentTokenCount: usage?.input_tokens_details?.cached_tokens ?? 0,
+  };
+}
+
+/**
  * Serves a Gemini-shaped generateContent request via OpenAI's Responses API,
  * returning a GenerateContentResponse-compatible object, so the agents' call
  * sites stay provider-agnostic. Covers exactly what they use: text +
@@ -155,28 +180,13 @@ export async function generateContentOpenAI(request: GeminiRequest): Promise<Gen
   const data = (await res.json()) as OpenAiResponseData;
   const output = Array.isArray(data.output) ? data.output : [];
   const calls = callsFromOpenAiOutput(output);
-  const usage = {
-    inputTokens: data.usage?.input_tokens ?? 0,
-    outputTokens: data.usage?.output_tokens ?? 0,
-    cachedTokens: data.usage?.input_tokens_details?.cached_tokens ?? 0,
-    reasoningTokens: data.usage?.output_tokens_details?.reasoning_tokens ?? 0,
-  };
   const text = extractText(output);
   return {
     text: text || undefined,
     ...(calls.length > 0 ? { functionCalls: calls } : {}),
     // The response id the loop's next turn continues from (toolLoop.ts).
     responseId: data.id,
-    usageMetadata: {
-      promptTokenCount: usage.inputTokens,
-      // OpenAI's output_tokens includes reasoning; Gemini reports them apart,
-      // and usageFromResponse/pricing assume the disjoint convention.
-      candidatesTokenCount: Math.max(0, usage.outputTokens - usage.reasoningTokens),
-      thoughtsTokenCount: usage.reasoningTokens,
-      // Like Gemini's cachedContentTokenCount, OpenAI's cached_tokens are a
-      // subset of input_tokens — the convention usageFromResponse assumes.
-      cachedContentTokenCount: usage.cachedTokens,
-    },
+    usageMetadata: openAiUsageMetadata(data.usage),
     // The provider's usage block as returned, for the call row (openspec `llm-call-cache-usage`).
     ...(data.usage ? { rawUsage: [data.usage] } : {}),
   } as GenerateContentResponse;

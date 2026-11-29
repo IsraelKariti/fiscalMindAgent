@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { describeLlmStages } from '../gemini/llmStages.js';
+import { turnUsagesOf } from '../gemini/turnUsage.js';
 import type { RequestHandler } from 'express';
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as auditEvents from '../db/queries/auditEvents.js';
@@ -382,6 +383,8 @@ export const adminGetLlmCall: RequestHandler = async (req, res) => {
       response: row.response,
       // The provider's usage block(s) as returned, one per model turn; null when none was recorded.
       rawUsage: row.raw_usage,
+      // The token counts of every model turn, worked out from the raw usage (openspec `token-tiles-cost-and-per-turn`).
+      turnUsage: turnUsagesOf(row.provider, row.raw_usage, row.cache_ttl),
       names: await callNames(row.client_id),
     },
   });

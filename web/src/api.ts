@@ -878,10 +878,21 @@ export interface LlmCallSummary {
 /** The lifetime an Anthropic request asks the prompt cache for (openspec `llm-model-settings`). */
 export type CacheTtl = '5m' | '1h';
 
+/** One model turn's token counts, in the convention of a call: inputTokens is the whole prompt (cached and cache-write inside it). */
+export interface TurnTokenCounts {
+  inputTokens: number;
+  outputTokens: number;
+  thinkingTokens: number;
+  cachedTokens: number;
+  cacheWriteTokens: number;
+}
+
 /** One call with the exact request payload and the raw response (GET /admin/llm-calls/:id). */
 export interface LlmCallDetail extends LlmCallSummary {
   /** The provider's usage block(s) as returned, one per model turn; null when none was recorded (failed calls, older rows). */
   rawUsage: unknown[] | null;
+  /** The token counts of every model turn, in turn order, worked out from rawUsage; null when none was recorded. */
+  turnUsage?: TurnTokenCounts[] | null;
   request: {
     model?: string;
     systemInstruction?: string;

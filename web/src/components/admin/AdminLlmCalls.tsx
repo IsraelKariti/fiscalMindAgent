@@ -30,6 +30,94 @@ function perMillion(rate: number | null): string {
   return rate === null ? '—' : `$${(rate * 1_000_000).toFixed(3)}`;
 }
 
+/** Token counts of a call or of one of its turns; inputTokens is the whole prompt. */
+type TileCounts = { inputTokens: number; outputTokens: number; thinkingTokens: number; cachedTokens: number; cacheWriteTokens?: number | null };
+type TilePrices = Pick<LlmCallSummary, 'inputPricePerToken' | 'outputPricePerToken' | 'thinkingPricePerToken' | 'cachedPricePerToken' | 'cacheWritePricePerToken'>;
+type TileKey = 'inputTokens' | 'outputTokens' | 'thinkingTokens' | 'cachedTokens' | 'cacheWriteTokens';
+
+/** The five token kinds of a tiles row: count and price each. The input count is only the tokens billed at the input price. */
+function tileParts(counts: TileCounts, prices: TilePrices): { key: TileKey; count: number; rate: number | null }[] {
+  return [
+    { key: 'inputTokens', count: fullPriceInputTokens(counts), rate: prices.inputPricePerToken },
+    { key: 'outputTokens', count: counts.outputTokens, rate: prices.outputPricePerToken },
+    { key: 'thinkingTokens', count: counts.thinkingTokens, rate: prices.thinkingPricePerToken },
+    { key: 'cachedTokens', count: counts.cachedTokens, rate: prices.cachedPricePerToken },
+    { key: 'cacheWriteTokens', count: counts.cacheWriteTokens ?? 0, rate: prices.cacheWritePricePerToken ?? null },
+  ];
+}
+
+/** What a tile's tokens cost, as text: count times price; "$0" for nothing, a dash when the price was not recorded. */
+function tileCostText(count: number, rate: number | null): string {
+  if (rate === null) return '—';
+  return count === 0 ? '$0' : formatUsd(count * rate);
+}
+
+/** One turn's cost: the sum of its five tile costs; null when a kind with tokens has no price. */
+function turnCost(counts: TileCounts, prices: TilePrices): number | null {
+  let sum = 0;
+  for (const part of tileParts(counts, prices)) {
+    if (part.count === 0) continue;
+    if (part.rate === null) return null;
+    sum += part.count * part.rate;
+  }
+  return sum;
+}
+
+/**
+ * One row of six tiles (openspec `token-tiles-cost-and-per-turn`): the five
+ * token kinds, each with its count, what those tokens cost and the price per
+ * million, then the cost of the whole row. Used for the whole call and for
+ * each turn of a multi-turn call.
+ */
+function TokenTiles({
+  counts,
+  prices,
+  cost,
+  costLabel,
+  costNote,
+  cacheTtl,
+  small,
+}: {
+  counts: TileCounts;
+  prices: TilePrices;
+  cost: number | null;
+  costLabel: string;
+  costNote?: string;
+  /** The cache lifetime line of the cache-write tile; left out on turn rows. */
+  cacheTtl?: LlmCallSummary['cacheTtl'];
+  small?: boolean;
+}) {
+  const { t } = useT();
+  return (
+    <div className={`llm-meta-tiles${small ? ' llm-meta-tiles-small' : ''}`}>
+      {tileParts(counts, prices).map((part) => (
+        <div key={part.key} className="llm-meta-tile">
+          <span className="stat-label">{t[part.key]}</span>
+          <span className="llm-meta-value">{part.count.toLocaleString(LOCALE)}</span>
+          <span className="llm-meta-cost" dir="ltr">
+            {tileCostText(part.count, part.rate)}
+          </span>
+          <span className="llm-meta-sub" dir="ltr">
+            {perMillion(part.rate)} {t.adminLlmCallPerMillion}
+          </span>
+          {part.key === 'cacheWriteTokens' && cacheTtl !== undefined && (
+            <span className="llm-meta-sub">
+              {t.cacheTtlLabel}: {cacheTtl === '1h' ? t.cacheTtl1h : cacheTtl === '5m' ? t.cacheTtl5m : '—'}
+            </span>
+          )}
+        </div>
+      ))}
+      <div className="llm-meta-tile llm-meta-tile-total">
+        <span className="stat-label">{costLabel}</span>
+        <span className="llm-meta-value" dir="ltr">
+          {cost !== null ? formatUsd(cost) : '—'}
+        </span>
+        {costNote && <span className="llm-meta-sub">{costNote}</span>}
+      </div>
+    </div>
+  );
+}
+
 /**
  * The text of one request turn as the model saw it: its text parts joined,
  * binary parts as their logged placeholder ({mimeType, sizeBytes}).
@@ -291,42 +379,19 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                 </div>
               </dl>
 
-              {/* Tokens by kind, each with the price it was billed at, plus the total. */}
-              <div className="llm-meta-tiles">
-                {(
-                  [
-                    // Only the tokens billed at the input price: the stored total also holds the cache-read and cache-write tokens, which have their own tiles.
-                    [t.inputTokens, fullPriceInputTokens(call), call.inputPricePerToken],
-                    [t.outputTokens, call.outputTokens, call.outputPricePerToken],
-                    [t.thinkingTokens, call.thinkingTokens, call.thinkingPricePerToken],
-                    [t.cachedTokens, call.cachedTokens, call.cachedPricePerToken],
-                  ] as const
-                ).map(([label, count, rate]) => (
-                  <div key={label} className="llm-meta-tile">
-                    <span className="stat-label">{label}</span>
-                    <span className="llm-meta-value">{count.toLocaleString(LOCALE)}</span>
-                    <span className="llm-meta-sub" dir="ltr">
-                      {perMillion(rate)} {t.adminLlmCallPerMillion}
+              {/* Tokens by kind, each with its price and its cost, plus the total: six tiles on one line. */}
+              <TokenTiles counts={call} prices={call} cost={call.cost} costLabel={t.totalCost} costNote={t.adminLlmCallPricesTitle} cacheTtl={call.cacheTtl} />
+              {/* A call of several model turns: the same six tiles for each turn (openspec `token-tiles-cost-and-per-turn`). */}
+              {call.turnUsage &&
+                call.turnUsage.length > 1 &&
+                call.turnUsage.map((turn, i) => (
+                  <div key={i} className="llm-turn-tiles">
+                    <span className="llm-turn-label">
+                      {t.adminLlmCallRawUsageTurn} {i + 1}
                     </span>
+                    <TokenTiles counts={turn} prices={call} cost={turnCost(turn, call)} costLabel={t.adminLlmCallTurnCost} small />
                   </div>
                 ))}
-                {/* Tokens written into the provider's cache, their own rate, and the lifetime the call asked for (openspec `llm-call-cache-usage`). */}
-                <div className="llm-meta-tile">
-                  <span className="stat-label">{t.cacheWriteTokens}</span>
-                  <span className="llm-meta-value">{(call.cacheWriteTokens ?? 0).toLocaleString(LOCALE)}</span>
-                  <span className="llm-meta-sub" dir="ltr">
-                    {perMillion(call.cacheWritePricePerToken ?? null)} {t.adminLlmCallPerMillion}
-                  </span>
-                  <span className="llm-meta-sub">
-                    {t.cacheTtlLabel}: {call.cacheTtl === '1h' ? t.cacheTtl1h : call.cacheTtl === '5m' ? t.cacheTtl5m : '—'}
-                  </span>
-                </div>
-                <div className="llm-meta-tile llm-meta-tile-total">
-                  <span className="stat-label">{t.totalCost}</span>
-                  <span className="llm-meta-value" dir="ltr">{call.cost !== null ? formatUsd(call.cost) : '—'}</span>
-                  <span className="llm-meta-sub">{t.adminLlmCallPricesTitle}</span>
-                </div>
-              </div>
               {call.error && (
                 <div className="error-banner" dir="ltr">
                   {t.adminLlmCallErrorLabel}: {call.error}

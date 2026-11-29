@@ -5399,11 +5399,49 @@ pre.doc-text {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   margin-bottom: 14px;
 }
+/* Six tiles on one line: the five token kinds and the cost (openspec `token-tiles-cost-and-per-turn`). */
 .llm-meta-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 16px;
+}
+.llm-meta-tiles .llm-meta-tile {
+  min-width: 0;
+}
+/* A window too narrow for six tiles: wrap. */
+@media (max-width: 900px) {
+  .llm-meta-tiles {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+}
+/* One turn of a multi-turn call: a label, then the same six tiles, smaller. */
+.llm-turn-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.llm-meta-tiles-small {
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.llm-meta-tiles-small .llm-meta-tile {
+  padding: 7px 10px;
+}
+.llm-meta-tiles-small .llm-meta-value {
+  font-size: 1.05rem;
+}
+.llm-meta-tiles-small .stat-label,
+.llm-meta-tiles-small .llm-meta-sub {
+  font-size: 11px;
+}
+/* What a tile's tokens cost. */
+.llm-meta-cost {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .llm-meta-tile {
   display: flex;

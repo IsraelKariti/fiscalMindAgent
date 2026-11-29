@@ -87,9 +87,6 @@ export function normalizeMigdalTitle(text: string): string {
 
 /** The year dropdown's "every year" option (annual report types only). */
 export const ALL_YEARS_LABEL = 'כל השנים';
-/** The tax-certificate report type, and the prefix of every row title it lists. */
-export const TAX_CERTIFICATE_LABEL = 'אישור מס';
-
 /**
  * How a search was narrowed to the tax year: 'year' = the year was selected in
  * the dropdown; 'all_years' = the dropdown lacks the year, "כל השנים" was
@@ -124,19 +121,6 @@ export function titleCarriesYear(title: string, taxYear: number): boolean {
     if (!isDigit(title.charAt(at - 1)) && !isDigit(title.charAt(at + year.length))) return true;
   }
   return false;
-}
-
-/**
- * Sorts one product option of the tax-certificate type into a document kind
- * (openspec `migdal-fetch`). That list holds the account's own product names
- * (seen live: "מקפת אישית", "מגדל השתלמות", "בריאות"), not the fixed labels of
- * the annual types. Study fund first, so a name holding both words is a study
- * fund; null = never searched (כל המוצרים, health, an unknown product). Pure.
- */
-export function classifyTaxCertificateProduct(label: string): MigdalKind | null {
-  if (/השתלמות/.test(label)) return 'study_fund_annual';
-  if (/מקפת|פנסיה|גמל/.test(label)) return 'pension_annual';
-  return null;
 }
 
 /**
@@ -192,11 +176,6 @@ export function selectMigdalRows(
  *    a[aria-label="להורדת המסמך"] (title link + PDF icon); empty answer "לא
  *    מצאנו נתונים לתצוגה". Year rule: the tax year when offered, else "כל
  *    השנים" with rows kept by the year in their title.
- *    Tax certificate (seen live 2026-11-28): type 32 "אישור מס" lists the
- *    account's product names (כל המוצרים / בריאות / מגדל השתלמות / מקפת
- *    אישית) and years 2025 … 2019 with no "כל השנים"; titles read "אישור מס
- *    לשנת 2025 עבור מקפת אישית". It runs after the four annual rounds, one
- *    search per pension / study-fund product, only when the year is offered.
  * 3. Download: clicking the title link POSTs imagedocumentinfo + imagedocument
  *    and saves a normal browser download "<title>.pdf" — captured via the
  *    download event. No popup, no new tab.
@@ -293,15 +272,13 @@ export const migdalProvider: DocumentFetchProvider = {
       const outcome = await runRound(page, round, taxYear, seen, docs, i + 1);
       if (outcome !== 'no_product') answeredRounds++;
     }
-    // The tax certificate, after the annual rounds (openspec `migdal-fetch`).
-    if ((await runTaxCertificate(page, taxYear, wanted, seen, docs)) !== 'no_product') answeredRounds++;
 
     if (docs.length === 0) {
       if (answeredRounds === 0) {
         throw new Error('no round could run: no report type offered a pension or study-fund product');
       }
       throw new NoDocumentsOnSiteError(
-        `the site lists no annual report or tax certificate for ${taxYear} under pension or study fund (every search answered empty)`,
+        `the site lists no annual report for ${taxYear} under pension or study fund (every search answered empty)`,
       );
     }
     return docs;
@@ -460,68 +437,6 @@ async function runRound(
   await page.selectOption(YEAR_SELECT, { label: choice.label });
 
   return searchAndCapture(page, { tag, kind: round.kind, taxYear, mode: choice.mode, shot: `migdal-07-round-${roundNumber}`, seen, docs });
-}
-
-/**
- * The tax certificate (openspec `migdal-fetch`): type "אישור מס", then one
- * search per product the account lists that sorts into a wanted kind. Its year
- * dropdown has no "כל השנים", so the step runs only when the tax year is
- * offered. 'no_product' = no pension or study-fund product is listed;
- * 'no_year' = the year is not offered (nothing searched, never another year);
- * 'searched' = at least one search ran (its rows, if any, are in `docs`).
- */
-async function runTaxCertificate(
-  page: Page,
-  taxYear: number,
-  wanted: Set<string>,
-  seen: Set<string>,
-  docs: FetchedDocument[],
-): Promise<'searched' | 'no_product' | 'no_year'> {
-  const year = String(taxYear);
-  await humanPause(page, 1_000, 4_000);
-  // The type list is global — a missing label is a site change, so this throws.
-  await page.selectOption(TYPE_SELECT, { label: TAX_CERTIFICATE_LABEL });
-
-  const products = await waitForProductOptions(page);
-  const sorted: { label: string; kind: MigdalKind }[] = [];
-  for (const label of products) {
-    const kind = classifyTaxCertificateProduct(label);
-    if (kind && wanted.has(kind)) sorted.push({ label, kind });
-  }
-  logger.info('migdal fetch: tax certificate products', {
-    products,
-    searched: sorted.map((p) => `${p.label} → ${p.kind}`),
-    skipped: products.filter((label) => !sorted.some((p) => p.label === label)),
-  });
-  if (sorted.length === 0) return 'no_product';
-
-  // This type's year dropdown renders with the type (no priming search).
-  const rendered = await page
-    .locator(YEAR_SELECT)
-    .waitFor({ state: 'visible', timeout: OPTIONS_LOAD_MS })
-    .then(() => true)
-    .catch(() => false);
-  const years = rendered ? await optionLabels(page, YEAR_SELECT) : [];
-  if (!years.includes(year)) {
-    logger.info('migdal fetch: tax certificate skipped, the year is not offered for this type', { year, years });
-    return 'no_year';
-  }
-
-  for (const [i, product] of sorted.entries()) {
-    await humanPause(page, 1_000, 3_000);
-    await page.selectOption(PRODUCT_SELECT, { label: product.label });
-    await page.selectOption(YEAR_SELECT, { label: year });
-    await searchAndCapture(page, {
-      tag: `${TAX_CERTIFICATE_LABEL} / ${product.label}`,
-      kind: product.kind,
-      taxYear,
-      mode: 'year',
-      shot: `migdal-08-tax-${i + 1}`,
-      seen,
-      docs,
-    });
-  }
-  return 'searched';
 }
 
 /**

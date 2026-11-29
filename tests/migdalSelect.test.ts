@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   MIGDAL_ROUNDS,
   chooseYearOption,
-  classifyTaxCertificateProduct,
   isMigdalFormPost,
   listOutcomeOf,
   normalizeMigdalTitle,
@@ -172,7 +171,7 @@ describe('migdal year rule', () => {
 
   it('finds the year anywhere in the title, whatever the wording around it', () => {
     assert.equal(titleCarriesYear('דוח שנתי לעמית - לשנת 2016', 2016), true);
-    assert.equal(titleCarriesYear('אישור מס לשנת 2016 עבור מקפת אישית', 2016), true);
+    assert.equal(titleCarriesYear('דוח שנתי מקוצר לשנת 2016 עבור מקפת אישית', 2016), true);
     assert.equal(titleCarriesYear('דוח שנתי 2016 לעמית - מקפת אישית', 2016), true);
     assert.equal(titleCarriesYear('2016 - דוח שנתי לעמית', 2016), true);
     assert.equal(titleCarriesYear('דוח ליום 31.12.2016', 2016), true);
@@ -187,43 +186,25 @@ describe('migdal year rule', () => {
   });
 });
 
-// The tax certificate lists the account's own product names (seen live
-// 2026-11-28), so each is sorted by its name.
-describe('migdal tax certificate', () => {
-  it('sorts a product name into pension, study fund or nothing', () => {
-    assert.equal(classifyTaxCertificateProduct('מקפת אישית'), 'pension_annual');
-    assert.equal(classifyTaxCertificateProduct('מגדל השתלמות'), 'study_fund_annual');
-    assert.equal(classifyTaxCertificateProduct('קופת גמל להשקעה'), 'pension_annual');
-    assert.equal(classifyTaxCertificateProduct('בריאות'), null);
-    assert.equal(classifyTaxCertificateProduct('כל המוצרים'), null);
-    assert.equal(classifyTaxCertificateProduct('ביטוח חיים'), null);
+// The tax certificate is a part of the short annual report, never a file of
+// its own (openspec `migdal-fetch`): the fetch is the four annual rounds only
+// and the wording always says annual reports.
+describe('migdal delivery wording', () => {
+  it('describes both document types without a tax certificate', () => {
+    for (const doc of getProviderSpec('migdal').documents) {
+      assert.match(doc.documentDescriptionHe, /^דוח שנתי מלא ודוח שנתי מקוצר — /);
+      assert.doesNotMatch(doc.documentDescriptionHe, /אישור מס/);
+    }
   });
 
-  it('takes the certificate of the year and tags it by the product kind', () => {
-    const rows = [row(0, 'אישור מס לשנת 2024 עבור מקפת אישית')];
-    assert.deepEqual(selectMigdalRows(rows, 2024, 'pension_annual', new Set()), [
-      { index: 0, title: 'אישור מס לשנת 2024 עבור מקפת אישית', kind: 'pension_annual' },
-    ]);
-    assert.equal(selectMigdalRows(rows, 2025, 'pension_annual', new Set()).length, 0);
-  });
-
-  it('describes both document types with the tax certificate', () => {
-    for (const doc of getProviderSpec('migdal').documents) assert.match(doc.documentDescriptionHe, /דוח שנתי מלא, דוח שנתי מקוצר ואישור מס/);
-  });
-
-  it('calls the files documents when a tax certificate is among them, annual reports otherwise', () => {
+  it('always calls the files annual reports', () => {
     const spec = getProviderSpec('migdal');
-    const report = { buffer: Buffer.alloc(0), filename: 'a.pdf', contentType: 'application/pdf', title: 'דוח שנתי לעמית- מקפת אישית - לשנת 2024', kind: 'pension_annual' };
-    const certificate = { ...report, filename: 'c.pdf', title: 'אישור מס לשנת 2024 עבור מקפת אישית' };
-    assert.equal(spec.delivery.fileLabel(certificate, 2024), 'אישור מס לשנת 2024 עבור מקפת אישית — מגדל 2024');
-    assert.match(spec.delivery.waConfirmation([report, certificate], true), /2 מסמכים של הפנסיה שלך ממגדל/);
-    assert.match(spec.delivery.emailSubject([report, certificate], 2024), /^מסמכים \(פנסיה\) - מגדל - 2024$/);
-    assert.ok(spec.delivery.emailBodyLines([report, certificate], 2024)[0]!.includes('2 המסמכים של הפנסיה'));
-    assert.ok(spec.delivery.emailBodyLines([report, certificate], 2024).some((l) => l.includes('אישור מס לשנת 2024 עבור מקפת אישית')));
-    assert.match(spec.delivery.waConfirmation([certificate], false), /את המסמך של הפנסיה שלך ממגדל/);
-    assert.match(spec.delivery.emailSubject([certificate], 2024), /^מסמך \(פנסיה\)/);
-    // Reports only: the annual-report wording stays.
-    assert.match(spec.delivery.waConfirmation([report], true), /את הדוח השנתי של הפנסיה שלך ממגדל/);
-    assert.match(spec.delivery.emailSubject([report], 2024), /^דוח שנתי \(פנסיה\)/);
+    const full = { buffer: Buffer.alloc(0), filename: 'a.pdf', contentType: 'application/pdf', title: 'דוח שנתי לעמית- מקפת אישית - לשנת 2024', kind: 'pension_annual' };
+    const short = { ...full, filename: 'b.pdf', title: 'דוח שנתי מקוצר לעמית -מקפת אישית - לשנת 2024' };
+    assert.match(spec.delivery.waConfirmation([full, short], true), /2 דוחות שנתיים של הפנסיה שלך ממגדל/);
+    assert.match(spec.delivery.emailSubject([full, short], 2024), /^דוחות שנתיים \(פנסיה\) - מגדל - 2024$/);
+    assert.ok(spec.delivery.emailBodyLines([full, short], 2024)[0]!.includes('2 הדוחות השנתיים של הפנסיה'));
+    assert.match(spec.delivery.waConfirmation([full], true), /את הדוח השנתי של הפנסיה שלך ממגדל/);
+    assert.match(spec.delivery.emailSubject([full], 2024), /^דוח שנתי \(פנסיה\)/);
   });
 });

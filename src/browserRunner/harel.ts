@@ -86,7 +86,7 @@ interface ReportRow {
  *
  * 1. Login: harel-group.co.il PortalOTP page auto-opens an `.otp-login` modal —
  *    #uid (ת"ז), #phone, an otpChannel radio pair (#otp-channel-sms = נייד, the
- *    site default; #otp-channel-email = מייל, what we select), המשך button.
+ *    site default and what we confirm; #otp-channel-email = מייל), המשך button.
  *    Submitting sends the code and swaps the modal to a single #otp field
  *    (autocomplete one-time-code) + המשך. Success navigates to
  *    /personal-info/my-harel/Pages/client-view.aspx.
@@ -145,31 +145,30 @@ export const harelProvider: DocumentFetchProvider = {
     await typeHuman(page, page.locator('#uid'), idNumber);
     await page.keyboard.press('Tab');
 
-    // Code channel: email (the מייל radio). The site defaults to נייד/SMS, so
-    // this must be checked explicitly. Harel sends to the address already on
-    // file for that ת"ז — selecting מייל adds no field, and #phone stays
-    // required, so the phone below is still filled either way.
+    // Code channel: SMS (the נייד radio, openspec `harel-otp-by-sms`). It is the
+    // site default, but the default is never trusted: the radio is confirmed
+    // checked before the form goes out. The other radio (#otp-channel-email =
+    // מייל) sends the code to the address Harel holds for that ת"ז.
     //
     // The radio may be a styled control whose real <input> fails Playwright's
     // actionability checks, so after a plain check() the label and a DOM-level
     // click are tried too. If none of them stick, the login is aborted: the
-    // client-facing copy promises an email, so silently falling through to the
-    // SMS default (which a swallowed check() failure used to do) is worse than
-    // failing the fetch.
-    const emailRadio = page.locator('#otp-channel-email');
-    const emailChecked = (): Promise<boolean> => emailRadio.isChecked().catch(() => false);
-    if (!(await emailChecked())) {
-      await emailRadio.check({ timeout: 5_000 }).catch(() => undefined);
+    // client-facing copy promises an SMS, so letting the code go out by email
+    // is worse than failing the fetch.
+    const smsRadio = page.locator('#otp-channel-sms');
+    const smsChecked = (): Promise<boolean> => smsRadio.isChecked().catch(() => false);
+    if (!(await smsChecked())) {
+      await smsRadio.check({ timeout: 5_000 }).catch(() => undefined);
     }
-    if (!(await emailChecked())) {
-      await page.locator('label[for="otp-channel-email"]').click({ timeout: 5_000 }).catch(() => undefined);
+    if (!(await smsChecked())) {
+      await page.locator('label[for="otp-channel-sms"]').click({ timeout: 5_000 }).catch(() => undefined);
     }
-    if (!(await emailChecked())) {
-      await emailRadio.evaluate((el) => (el as { click(): void }).click()).catch(() => undefined);
+    if (!(await smsChecked())) {
+      await smsRadio.evaluate((el) => (el as { click(): void }).click()).catch(() => undefined);
     }
-    if (!(await emailChecked())) {
-      await debugShot(page, 'harel-02-email-channel-failed');
-      throw new Error('Harel: could not select the email OTP channel (מייל radio) — aborting instead of letting the code go out by SMS');
+    if (!(await smsChecked())) {
+      await debugShot(page, 'harel-02-sms-channel-failed');
+      throw new Error('Harel: could not confirm the SMS OTP channel (נייד radio) — aborting instead of letting the code go out by email');
     }
     await typeHuman(page, page.locator('#phone'), phoneNumber);
     await page.keyboard.press('Tab');

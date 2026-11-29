@@ -1325,7 +1325,7 @@ capability** — there is no accountant button.
   (`DocumentFetchProvider` in `providerTypes.ts`) so other sites can be added;
   today `israel_tax_authority` (Form 106), `altshuler_shaham` (pension/study-fund
   annual report + tax certs), `harel` (study-fund + pension annual reports in
-  one email-OTP login, openspec `harel-fetch`: two filter rounds on the
+  one SMS-OTP login, openspec `harel-fetch`: two filter rounds on the
   reports app, תחום גמל והשתלמות then פנסיה — options picked by label via
   the pure `resolveHarelSectors`, tested in `tests/harelSectors.test.ts` —
   each round downloads every row for the year across all result pages and

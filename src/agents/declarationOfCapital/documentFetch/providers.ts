@@ -303,7 +303,7 @@ function harelDocName(doc: FetchedDocument): string {
 }
 
 /**
- * Harel (הראל ביטוח ופיננסים). One email-OTP login pulls the tax year's annual
+ * Harel (הראל ביטוח ופיננסים). One SMS-OTP login pulls the tax year's annual
  * documents for EVERY study fund and pension the client holds there — the
  * personal area's דוחות תקופתיים list filtered per תחום (גמל והשתלמות, then
  * פנסיה) + שנתי + the year, both rounds in the same session (openspec
@@ -317,9 +317,10 @@ function harelDocName(doc: FetchedDocument): string {
 const harelSpec: FetchProviderSpec = {
   id: 'harel',
   siteNameHe: 'הראל',
-  // The login modal offers נייד/SMS (its default) or מייל; the runner selects
-  // מייל, so the code goes to the address Harel holds for that ת"ז.
-  otpChannel: 'email',
+  // The login modal offers נייד/SMS (its default) or מייל; the runner confirms
+  // נייד, so the code goes by SMS to the client's phone (openspec
+  // `harel-otp-by-sms`).
+  otpChannel: 'sms',
   takesAllDocuments: true,
 
   documents: [
@@ -348,11 +349,11 @@ const harelSpec: FetchProviderSpec = {
   },
 
   messages: {
-    otpSent: 'הקוד נשלח אליך הרגע מהראל לתיבת האימייל שלך 📧 הוא תקף לדקות ספורות — אנא שלח/י לי אותו כאן ברגע שהוא מגיע.',
+    otpSent: 'הקוד נשלח אליך הרגע מהראל ב-SMS 📱 הוא תקף לדקות ספורות — אנא שלח/י לי אותו כאן ברגע שהוא מגיע.',
     loginFailed: 'מצטער, לא הצלחתי להתחבר לאתר הראל כרגע. נוכל לנסות שוב מאוחר יותר.',
     busy: 'אני מטפל כרגע בכמה בקשות במקביל — ננסה שוב בעוד מספר דקות.',
     otpExpired: 'הקוד הגיע מאוחר מדי ופג תוקפו. נוכל להתחיל את התהליך מחדש מתי שנוח לך.',
-    otpRejected: 'הקוד לא התקבל. אנא בדוק/י ושלח/י שוב את הקוד שקיבלת באימייל מהראל.',
+    otpRejected: 'הקוד לא התקבל. אנא בדוק/י ושלח/י שוב את הקוד שקיבלת ב-SMS מהראל.',
     otpGaveUp: 'לא הצלחנו לאמת את הקוד. נוכל לנסות את התהליך שוב מאוחר יותר.',
     downloadFailed: 'הזדהיתי בהצלחה אך לא הצלחתי להוריד את הדוח כרגע. נוכל לנסות שוב מאוחר יותר.',
     noDocumentsOnSite:

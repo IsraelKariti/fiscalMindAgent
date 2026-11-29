@@ -12,9 +12,15 @@ export interface TurnTokenCounts {
   outputTokens: number;
   thinkingTokens: number;
   cachedTokens: number;
-  /** Both cache lifetimes together: the row holds one cache-write price. */
+  /** Both cache lifetimes together. */
   cacheWriteTokens: number;
+  /** The cache-write tokens of each lifetime; their sum is cacheWriteTokens. */
+  cacheWrite5mTokens: number;
+  cacheWrite1hTokens: number;
 }
+
+/** A turn with no tokens: an unknown usage shape reads as this. */
+const NO_TOKENS: TurnTokenCounts = { inputTokens: 0, outputTokens: 0, thinkingTokens: 0, cachedTokens: 0, cacheWriteTokens: 0, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0 };
 
 const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
@@ -34,6 +40,8 @@ export function turnUsageOf(provider: string, rawBlock: unknown, cacheTtl: Cache
         thinkingTokens: count(meta.thoughtsTokenCount),
         cachedTokens: count(meta.cachedContentTokenCount),
         cacheWriteTokens: count(meta.cacheWrite5mTokenCount) + count(meta.cacheWrite1hTokenCount),
+        cacheWrite5mTokens: count(meta.cacheWrite5mTokenCount),
+        cacheWrite1hTokens: count(meta.cacheWrite1hTokenCount),
       };
     }
     if (provider === 'openai') {
@@ -44,11 +52,13 @@ export function turnUsageOf(provider: string, rawBlock: unknown, cacheTtl: Cache
         thinkingTokens: count(meta.thoughtsTokenCount),
         cachedTokens: count(meta.cachedContentTokenCount),
         cacheWriteTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
       };
     }
   } catch {
     // An unknown shape: fall through to zeros.
-    return { inputTokens: 0, outputTokens: 0, thinkingTokens: 0, cachedTokens: 0, cacheWriteTokens: 0 };
+    return { ...NO_TOKENS };
   }
   // Gemini: the block is its own usageMetadata, read with the fields usageFromResponse reads.
   return {
@@ -57,6 +67,8 @@ export function turnUsageOf(provider: string, rawBlock: unknown, cacheTtl: Cache
     thinkingTokens: count(block.thoughtsTokenCount),
     cachedTokens: count(block.cachedContentTokenCount),
     cacheWriteTokens: count(block.cacheWrite5mTokenCount) + count(block.cacheWrite1hTokenCount),
+    cacheWrite5mTokens: count(block.cacheWrite5mTokenCount),
+    cacheWrite1hTokens: count(block.cacheWrite1hTokenCount),
   };
 }
 

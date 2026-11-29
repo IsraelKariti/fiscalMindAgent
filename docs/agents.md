@@ -874,6 +874,38 @@ midnight, so every call of one day reads it from the provider cache — openspec
 `planner-prompt-caching`). New scheduling planners must
 apply the same guard.
 
+**Planner input order and prompt caching** (openspec `planner-prompt-caching`,
+`llm-call-cache-usage`). A provider cache matches from the first byte forward,
+so `buildPrompt` orders the input by how often each part changes:
+
+1. `MESSAGE THREAD - EARLIER MESSAGES` — every delivered message up to and
+   including the agent's last delivered one (`splitThreadAtLastOutbound`),
+   text only. It only grows at its end, so a later run repeats it byte for
+   byte. Nothing that changes after delivery may be printed here.
+2. The per-run sections — RUN CONTEXT (clock), REQUIRED DOCUMENTS, FILES,
+   identity, questionnaire, intake, deadline, WhatsApp, document fetch, unsent
+   drafts, team questions, verification results. FILES (`buildFilesSection`)
+   holds what used to sit under each message: the stored files with their
+   content analysis and the files that could not be stored, by message number.
+3. `MESSAGE THREAD - NEW MESSAGES` — what the client wrote after the agent's
+   last message, then "Decide the next action now.". The model reads what it
+   must answer last.
+
+The input stays one string for every provider. `Prompt.inputBlocks` carries
+the block cuts (one block per earlier message, then one block for the rest)
+and the index of the last earlier block. Only the Anthropic adapter uses it:
+`cacheMarksOf` (wireRequest.ts) puts up to three marks on a planner request —
+the instructions and the end of the earlier conversation with the admin's
+lifetime, and the end of the newest message of the tool loop with 5 minutes
+(it moves every turn, so turn N+1 reads everything turn N sent). A stored
+copy ends at a block border and a mark looks back at most 20 blocks, which is
+why the earlier conversation is one block per message and why its closing
+fence is in the block after it. OpenAI and Gemini cache by prefix on their
+own and need no mark. Because one call can write with both lifetimes,
+`llm_calls` keeps the cache-write tokens and their rate per lifetime
+(migration 086: `cache_write_5m_*`, `cache_write_1h_*`; `cache_write_tokens`
+stays the total and `cache_ttl` the lifetime asked for on the instructions).
+
 **Immediate replies** (openspec `reply-send-asap`): a follow_up may answer
 `send_at: "asap"` instead of a time — the prompt allows it only for a reply
 to a client who is active right now and waiting (including the reply after
@@ -921,9 +953,9 @@ caption / email attachment name —, `attempts`, `error`), so it shows in the
 admin trace like any code step. The planner is told too: `plan.ts` loads the
 client's `file.ingest_failed` rows, drops those whose attachment id is now in
 `document_files` (a Twilio redelivery or a manual re-ingest stored it), and
-`buildThreadTranscript` prints under that message "Attachments the client
-sent … the platform could NOT store … ask the client to send them again"
-(`lostFiles.ts`). Before this, a lost download was one `logger.error` line
+`buildFilesSection` prints under that message's number, in the FILES section
+of the input, "Attachments the client sent … the platform could NOT store …
+ask the client to send them again" (`lostFiles.ts`). Before this, a lost download was one `logger.error` line
 and the model guessed from the caption that "the file did not arrive".
 
 Dispatch seams: `src/orchestration/setFutureEmail.ts` (generic dispatcher),
@@ -1482,9 +1514,13 @@ hostile on its way into any LLM prompt. Three layers, all mandatory when
 touching prompt builders or planners:
 
 - **Structural** (`src/agents/shared/promptSafety.ts`): every data section is
-  delimited by per-call nonce fences (`--- NAME [a1b2c3d4] ---` via
+  delimited by nonce fences (`--- NAME [a1b2c3d4] ---` via
   `makeFenceToken`/`fence`/`endFence`) so content can't forge a boundary it
-  can't name; every untrusted string passes `sanitizeUntrusted`/`sanitizeInline`
+  can't name. The token is random per call for every stage except the
+  planner, whose token is fixed per client (`plannerFenceToken`: HMAC of the
+  client id with `SECRET_ENC_KEY`, never stored) so the start of its input
+  repeats and the provider cache can serve it; the planner's gate refuses an
+  outgoing text that contains the token (`fenceTokenFault`); every untrusted string passes `sanitizeUntrusted`/`sanitizeInline`
   (strips bidi/zero-width/control chars, defangs `---`/`===`/``` ``` ``` runs,
   caps length); an untrusted-data doctrine (`buildUntrustedDataDoctrine`) is
   appended to every agent's system instruction **outside** any

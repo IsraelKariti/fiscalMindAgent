@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildThreadTranscript } from '../src/agents/declarationOfCapital/prompt.js';
+import { buildFilesSection } from '../src/agents/declarationOfCapital/prompt.js';
 import { lostFilesByMessage } from '../src/agents/declarationOfCapital/lostFiles.js';
 import type { DocumentFileRow, EmailRow } from '../src/db/types.js';
 
@@ -91,7 +91,7 @@ describe('lostFilesByMessage', () => {
 describe('thread transcript with a lost file', () => {
   it('tells the model the file is not available and to ask for it again', () => {
     const lost = lostFilesByMessage([failedStep()], []);
-    const out = buildThreadTranscript(TOKEN, [inbound], [], lost);
+    const out = buildFilesSection(TOKEN, [inbound], [], lost);
     assert.match(out, /could NOT store — they were never received; ask the client to send them again:/);
     assert.match(out, /- contract\.pdf \(application\/pdf\) — download failed after 3 attempts; this file is NOT available/);
     assert.doesNotMatch(out, /Attachments received and stored/);
@@ -99,20 +99,20 @@ describe('thread transcript with a lost file', () => {
 
   it('names the position when the message carried no file name', () => {
     const lost = lostFilesByMessage([failedStep({ fileNameHint: null, index: 1, attempts: 1 })], []);
-    const out = buildThreadTranscript(TOKEN, [inbound], [], lost);
+    const out = buildFilesSection(TOKEN, [inbound], [], lost);
     assert.match(out, /- file #2 \(application\/pdf\) — download failed after 1 attempt; this file is NOT available/);
   });
 
   it('shows the stored file and no lost note once the same attachment was stored', () => {
     const lost = lostFilesByMessage([failedStep()], [storedFile.provider_attachment_id]);
-    const out = buildThreadTranscript(TOKEN, [inbound], [storedFile], lost);
+    const out = buildFilesSection(TOKEN, [inbound], [storedFile], lost);
     assert.match(out, /Attachments received and stored:/);
     assert.match(out, /\[file id: file-1\]/);
     assert.doesNotMatch(out, /could NOT store/);
   });
 
   it('prints nothing extra when nothing was lost', () => {
-    const out = buildThreadTranscript(TOKEN, [inbound], [storedFile]);
+    const out = buildFilesSection(TOKEN, [inbound], [storedFile]);
     assert.doesNotMatch(out, /could NOT store/);
   });
 });

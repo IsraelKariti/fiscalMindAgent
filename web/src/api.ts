@@ -860,8 +860,13 @@ export interface LlmCallSummary {
   cachedPricePerToken: number | null;
   /** Tokens the call wrote into the provider's prompt cache — a subset of inputTokens; 0 on other providers and older rows. */
   cacheWriteTokens: number;
-  /** The cache-write rate that applied; null when the call asked for no cache. */
+  /** The cache-write rate of the lifetime in cacheTtl; null when the call asked for no cache. */
   cacheWritePricePerToken: number | null;
+  /** Cache-write tokens and rates per lifetime: one call can write with both. Absent on answers of an older server. */
+  cacheWrite5mTokens?: number;
+  cacheWrite1hTokens?: number;
+  cacheWrite5mPricePerToken?: number | null;
+  cacheWrite1hPricePerToken?: number | null;
   /** The cache lifetime the call asked for; null when it asked for none. */
   cacheTtl: CacheTtl | null;
   cost: number | null;
@@ -885,6 +890,9 @@ export interface TurnTokenCounts {
   thinkingTokens: number;
   cachedTokens: number;
   cacheWriteTokens: number;
+  /** The written tokens of each lifetime; their sum is cacheWriteTokens. */
+  cacheWrite5mTokens?: number;
+  cacheWrite1hTokens?: number;
 }
 
 /** One call with the exact request payload and the raw response (GET /admin/llm-calls/:id). */

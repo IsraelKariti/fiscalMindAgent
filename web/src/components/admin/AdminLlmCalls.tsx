@@ -15,7 +15,7 @@ import { callTurnsOf, type AnswerItem } from '../callTurns';
 import { DocumentPane, isTwoPane, useDocumentOf } from '../DocumentPane';
 import { Dropdown } from '../Dropdown';
 import { MarkdownPane } from '../MarkdownPane';
-import { fullPriceInputTokens } from '../tokens';
+import { cacheWriteCost, cacheWriteLines, fullPriceInputTokens, type CacheWriteLine } from '../tokens';
 import { MODEL_LABELS } from './shared';
 
 const PAGE_SIZE = 50;
@@ -32,25 +32,53 @@ function perMillion(rate: number | null): string {
 }
 
 /** Token counts of a call or of one of its turns; inputTokens is the whole prompt. */
-type TileCounts = { inputTokens: number; outputTokens: number; thinkingTokens: number; cachedTokens: number; cacheWriteTokens?: number | null };
-type TilePrices = Pick<LlmCallSummary, 'inputPricePerToken' | 'outputPricePerToken' | 'thinkingPricePerToken' | 'cachedPricePerToken' | 'cacheWritePricePerToken'>;
+type TileCounts = {
+  inputTokens: number;
+  outputTokens: number;
+  thinkingTokens: number;
+  cachedTokens: number;
+  cacheWriteTokens?: number | null;
+  cacheWrite5mTokens?: number | null;
+  cacheWrite1hTokens?: number | null;
+};
+type TilePrices = Pick<
+  LlmCallSummary,
+  | 'inputPricePerToken'
+  | 'outputPricePerToken'
+  | 'thinkingPricePerToken'
+  | 'cachedPricePerToken'
+  | 'cacheWritePricePerToken'
+  | 'cacheWrite5mPricePerToken'
+  | 'cacheWrite1hPricePerToken'
+  | 'cacheTtl'
+>;
 type TileKey = 'inputTokens' | 'outputTokens' | 'thinkingTokens' | 'cachedTokens' | 'cacheWriteTokens';
 
+/** One token kind of a tiles row. The cache-write kind carries a line per lifetime: a call can write with both, each at its own rate. */
+type TilePart = { key: TileKey; count: number; rate: number | null; lines?: CacheWriteLine[] };
+
 /** The five token kinds of a tiles row: count and price each. The input count is only the tokens billed at the input price. */
-function tileParts(counts: TileCounts, prices: TilePrices): { key: TileKey; count: number; rate: number | null }[] {
+function tileParts(counts: TileCounts, prices: TilePrices): TilePart[] {
   return [
     { key: 'cachedTokens', count: counts.cachedTokens, rate: prices.cachedPricePerToken },
-    { key: 'cacheWriteTokens', count: counts.cacheWriteTokens ?? 0, rate: prices.cacheWritePricePerToken ?? null },
+    { key: 'cacheWriteTokens', count: counts.cacheWriteTokens ?? 0, rate: prices.cacheWritePricePerToken ?? null, lines: cacheWriteLines(counts, prices) },
     { key: 'inputTokens', count: fullPriceInputTokens(counts), rate: prices.inputPricePerToken },
     { key: 'thinkingTokens', count: counts.thinkingTokens, rate: prices.thinkingPricePerToken },
     { key: 'outputTokens', count: counts.outputTokens, rate: prices.outputPricePerToken },
   ];
 }
 
-/** What a tile's tokens cost, as text: count times price; "$0" for nothing, a dash when the price was not recorded. */
-function tileCostText(count: number, rate: number | null): string {
-  if (rate === null) return '—';
-  return count === 0 ? '$0' : formatUsd(count * rate);
+/** What a tile's tokens cost: count times price, or the sum of its lifetime lines; null when a price was not recorded. */
+function tilePartCost(part: TilePart): number | null {
+  if (part.lines && part.lines.length > 0) return cacheWriteCost(part.lines);
+  return part.rate === null ? null : part.count * part.rate;
+}
+
+/** The same as text: "$0" for nothing, a dash when the price was not recorded. */
+function tileCostText(part: TilePart): string {
+  const cost = tilePartCost(part);
+  if (cost === null) return '—';
+  return part.count === 0 ? '$0' : formatUsd(cost);
 }
 
 /** One turn's cost: the sum of its five tile costs; null when a kind with tokens has no price. */
@@ -58,8 +86,9 @@ function turnCost(counts: TileCounts, prices: TilePrices): number | null {
   let sum = 0;
   for (const part of tileParts(counts, prices)) {
     if (part.count === 0) continue;
-    if (part.rate === null) return null;
-    sum += part.count * part.rate;
+    const cost = tilePartCost(part);
+    if (cost === null) return null;
+    sum += cost;
   }
   return sum;
 }
@@ -96,15 +125,29 @@ function TokenTiles({
           <span className="stat-label">{t[part.key]}</span>
           <span className="llm-meta-value">{part.count.toLocaleString(LOCALE)}</span>
           <span className="llm-meta-cost" dir="ltr">
-            {tileCostText(part.count, part.rate)}
+            {tileCostText(part)}
           </span>
-          <span className="llm-meta-sub" dir="ltr">
-            {perMillion(part.rate)} {t.adminLlmCallPerMillion}
-          </span>
-          {part.key === 'cacheWriteTokens' && cacheTtl !== undefined && (
-            <span className="llm-meta-sub">
-              {t.cacheTtlLabel}: {cacheTtl === '1h' ? t.cacheTtl1h : cacheTtl === '5m' ? t.cacheTtl5m : '—'}
-            </span>
+          {part.lines && part.lines.length > 0 ? (
+            // Written tokens: one line per lifetime, each with its count and its own price.
+            part.lines.map((line) => (
+              <span key={line.ttl} className="llm-meta-sub">
+                {line.ttl === '1h' ? t.cacheTtl1h : t.cacheTtl5m}: <span dir="ltr">{line.tokens.toLocaleString(LOCALE)}</span> ·{' '}
+                <span dir="ltr">
+                  {perMillion(line.rate)} {t.adminLlmCallPerMillion}
+                </span>
+              </span>
+            ))
+          ) : (
+            <>
+              <span className="llm-meta-sub" dir="ltr">
+                {perMillion(part.rate)} {t.adminLlmCallPerMillion}
+              </span>
+              {part.key === 'cacheWriteTokens' && cacheTtl !== undefined && (
+                <span className="llm-meta-sub">
+                  {t.cacheTtlLabel}: {cacheTtl === '1h' ? t.cacheTtl1h : cacheTtl === '5m' ? t.cacheTtl5m : '—'}
+                </span>
+              )}
+            </>
           )}
         </div>
       ))}

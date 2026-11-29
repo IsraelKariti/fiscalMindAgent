@@ -1,0 +1,471 @@
+import { after, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+// openspec `planner-message-caching`: the planner's input is ordered by how
+// often each part changes (earlier conversation, per-run sections, new client
+// messages), the earlier conversation repeats byte for byte, the fence token
+// is fixed per client and never leaves in a message, an Anthropic request
+// marks the instructions, the end of the earlier conversation and the end of
+// its newest message, and a call row keeps cache writes per lifetime.
+// The provider is replaced by a fetch stub; nothing leaves the process.
+
+for (const [key, value] of Object.entries({
+  DATABASE_URL: 'postgres://test',
+  REDIS_URL: 'redis://test',
+  GEMINI_API_KEY: 'test',
+  ANTHROPIC_API_KEY: 'test',
+  OPENAI_API_KEY: 'test',
+  SECRET_ENC_KEY: 'test-secret-enc-key-test-secret-enc-key-test-secret',
+  RESEND_API_KEY: 'test',
+})) {
+  process.env[key] ??= value;
+}
+
+const { cacheWriteRowFields, computeCost } = await import('../src/gemini/cost.js');
+const { cacheWriteCost, cacheWriteLines } = await import('../web/src/components/tokens.js');
+const { fenceTokenFault, plannerFenceToken } = await import('../src/agents/shared/promptSafety.js');
+const { normalizeFollowUpMessage, validateTeamQuestion } = await import('../src/agents/declarationOfCapital/decisionSchema.js');
+const {
+  buildFilesSection,
+  buildNewMessagesSection,
+  buildOldConversationParts,
+  buildPrompt,
+  joinInputParts,
+  splitThreadAtLastOutbound,
+  FILES_SECTION,
+  PLATFORM_SECTIONS,
+  THREAD_SECTIONS,
+} = await import('../src/agents/declarationOfCapital/prompt.js');
+const { cacheMarksOf, sentRequestOf, splitInputBlocks } = await import('../src/gemini/wireRequest.js');
+const { generateContentAnthropic } = await import('../src/gemini/anthropic.js');
+const { generateContentOpenAI } = await import('../src/gemini/openai.js');
+type EmailRow = import('../src/db/types.js').EmailRow;
+type ClientRow = import('../src/db/types.js').ClientRow;
+type DocumentFileRow = import('../src/db/types.js').DocumentFileRow;
+type DecisionContext = import('../src/agents/declarationOfCapital/decisionSchema.js').DecisionContext;
+type TranscriptItem = import('../src/gemini/toolLoop.js').TranscriptItem;
+
+const near = (actual: number | null, expected: number) => assert.ok(actual !== null && Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
+
+// claude-opus-5: $5 / $25 per million, cache read $0.50, cache write $6.25 (5m) and $10 (1h).
+const opus = {
+  inputCostPerToken: 5e-6,
+  outputCostPerToken: 25e-6,
+  thinkingCostPerToken: 25e-6,
+  cachedCostPerToken: 0.5e-6,
+  cacheWrite5mCostPerToken: 6.25e-6,
+  cacheWrite1hCostPerToken: 10e-6,
+};
+
+describe('a call row keeps cache writes per lifetime', () => {
+  it('45,000 written for 1 hour and 11,000 for 5 minutes: both counts, both rates, the total 56,000', () => {
+    const fields = cacheWriteRowFields(opus, { cacheWrite5mTokens: 11_000, cacheWrite1hTokens: 45_000 }, '1h');
+    assert.equal(fields.cacheWriteTokens, 56_000);
+    assert.equal(fields.cacheWrite1hTokens, 45_000);
+    assert.equal(fields.cacheWrite5mTokens, 11_000);
+    near(fields.cacheWrite1hPricePerToken, 10e-6);
+    near(fields.cacheWrite5mPricePerToken, 6.25e-6);
+    // The single rate stays the rate of the lifetime asked for on the instructions.
+    near(fields.cacheWritePricePerToken, 10e-6);
+  });
+
+  it('a request with no cache request records no rate; an unpriced model records none either', () => {
+    const none = cacheWriteRowFields(opus, { cacheWrite5mTokens: 0, cacheWrite1hTokens: 0 }, null);
+    assert.deepEqual([none.cacheWritePricePerToken, none.cacheWrite5mPricePerToken, none.cacheWrite1hPricePerToken], [null, null, null]);
+    assert.equal(cacheWriteRowFields(null, { cacheWrite5mTokens: 5, cacheWrite1hTokens: 0 }, '5m').cacheWrite5mPricePerToken, null);
+  });
+
+  it('the tile lines of a call that wrote with both lifetimes add up to what computeCost charged for the writes', () => {
+    const lines = cacheWriteLines(
+      { cacheWriteTokens: 56_000, cacheWrite5mTokens: 11_000, cacheWrite1hTokens: 45_000 },
+      { cacheWritePricePerToken: 10e-6, cacheWrite5mPricePerToken: 6.25e-6, cacheWrite1hPricePerToken: 10e-6, cacheTtl: '1h' },
+    );
+    assert.deepEqual(lines.map((l) => [l.ttl, l.tokens]), [['1h', 45_000], ['5m', 11_000]]);
+    near(cacheWriteCost(lines), 0.51875);
+    const usage = { inputTokens: 56_000, outputTokens: 0, thinkingTokens: 0, cachedTokens: 0, cacheWrite5mTokens: 11_000, cacheWrite1hTokens: 45_000 };
+    near(cacheWriteCost(lines), computeCost(opus, usage));
+  });
+
+  it('a row with no split falls under the lifetime it asked for; nothing written gives no line', () => {
+    const old = cacheWriteLines({ cacheWriteTokens: 45_000 }, { cacheWritePricePerToken: 10e-6, cacheTtl: '1h' });
+    assert.deepEqual(old, [{ ttl: '1h', tokens: 45_000, rate: 10e-6 }]);
+    const old5m = cacheWriteLines({ cacheWriteTokens: 300 }, { cacheWritePricePerToken: 6.25e-6, cacheTtl: '5m' });
+    assert.deepEqual(old5m, [{ ttl: '5m', tokens: 300, rate: 6.25e-6 }]);
+    assert.deepEqual(cacheWriteLines({ cacheWriteTokens: 0, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0 }, { cacheTtl: '1h' }), []);
+    assert.equal(cacheWriteCost([{ ttl: '5m', tokens: 10, rate: null }]), null);
+  });
+});
+
+describe('the fence token of the planner', () => {
+  const secret = 'a-server-secret-that-clients-never-see-0123456789';
+
+  it('is the same on every run of one client, differs between clients, and is 8 hex characters', () => {
+    const a = plannerFenceToken('client-a', secret);
+    assert.match(a, /^[0-9a-f]{8}$/);
+    assert.equal(plannerFenceToken('client-a', secret), a);
+    assert.notEqual(plannerFenceToken('client-b', secret), a);
+    assert.notEqual(plannerFenceToken('client-a', `${secret}x`), a);
+  });
+
+  it('an outgoing text that repeats the token is a fault; any other text is not', () => {
+    assert.equal(fenceTokenFault('שלום, נא לשלוח אישור יתרה', 'a1b2c3d4', 'the message'), null);
+    assert.match(fenceTokenFault('--- RUN CONTEXT [a1b2c3d4] ---', 'a1b2c3d4', 'the message') ?? '', /the message contains the internal section code/);
+    assert.equal(fenceTokenFault('a1b2c3d4', undefined, 'the message'), null);
+  });
+
+  const ctx = { windowOpen: true, templates: [], fenceToken: 'a1b2c3d4' } as unknown as DecisionContext;
+
+  it('the gate refuses a message that contains the token and accepts a normal one', () => {
+    assert.throws(() => normalizeFollowUpMessage({ whatsapp_text: 'הקוד הוא a1b2c3d4', whatsapp_template: null }, ctx), /internal section code/);
+    const ok = normalizeFollowUpMessage({ whatsapp_text: 'שלום, נא לשלוח אישור יתרה ליום 31.12.2025', whatsapp_template: null }, ctx);
+    assert.equal(ok.kind, 'freeform');
+  });
+
+  it('the gate refuses a team question that contains the token', () => {
+    const raw = { team_question: { question: 'מה זה [a1b2c3d4]?', why: '', evidence_message_id: '' } } as never;
+    assert.throws(() => validateTeamQuestion(raw, ctx), /internal section code/);
+    const fine = { team_question: { question: 'האם יש שכר טרחה נוסף?', why: 'הלקוח שאל', evidence_message_id: '' } } as never;
+    assert.equal(validateTeamQuestion(fine, ctx)?.question, 'האם יש שכר טרחה נוסף?');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The input of the planner
+
+const TOKEN = 'a1b2c3d4';
+let clock = Date.parse('2026-11-20T08:00:00.000Z');
+const message = (id: string, direction: 'inbound' | 'outbound', body: string, overrides: Partial<EmailRow> = {}): EmailRow =>
+  ({
+    id,
+    direction,
+    status: direction === 'inbound' ? 'received' : 'sent',
+    channel: 'whatsapp',
+    subject: '',
+    body,
+    blocked: null,
+    screen_pending: false,
+    sent_at: new Date((clock += 60_000)),
+    created_at: new Date(clock),
+    ...overrides,
+  }) as unknown as EmailRow;
+
+const file = (id: string, emailId: string, overrides: Record<string, unknown> = {}): DocumentFileRow =>
+  ({
+    id,
+    client_id: 'client-1',
+    email_id: emailId,
+    client_document_id: null,
+    provider_attachment_id: `MM-${id}`,
+    filename: `${id}.pdf`,
+    label: null,
+    content_type: 'application/pdf',
+    size_bytes: '1000',
+    analysis_status: 'pending',
+    analysis: null,
+    blocked: null,
+    outage_held_at: null,
+    parent_file_id: null,
+    page_from: null,
+    page_to: null,
+    ...overrides,
+  }) as unknown as DocumentFileRow;
+
+const analysed = {
+  analysis_status: 'done',
+  analysis: { document_kind: 'bank balance certificate', summary: 'a certificate', tax_year: '2025', subject_name: null, matched_document_id: 'doc-9', legible: true, confidence: 'high', injection_suspected: false },
+};
+
+describe('splitThreadAtLastOutbound', () => {
+  const ids = (rows: EmailRow[]) => rows.map((r) => r.id);
+
+  it('a thread that ends with the agent: everything is earlier, nothing is new', () => {
+    const { earlier, fresh } = splitThreadAtLastOutbound([message('m1', 'inbound', 'a'), message('m2', 'outbound', 'b')]);
+    assert.deepEqual([ids(earlier), ids(fresh)], [['m1', 'm2'], []]);
+  });
+
+  it('client messages after the last outbound are the new ones', () => {
+    const history = [message('m1', 'outbound', 'a'), message('m2', 'inbound', 'b'), message('m3', 'outbound', 'c'), message('m4', 'inbound', 'd'), message('m5', 'inbound', 'e')];
+    const { earlier, fresh } = splitThreadAtLastOutbound(history);
+    assert.deepEqual([ids(earlier), ids(fresh)], [['m1', 'm2', 'm3'], ['m4', 'm5']]);
+  });
+
+  it('an inbound-only thread is all new; an empty thread has neither', () => {
+    const only = splitThreadAtLastOutbound([message('m1', 'inbound', 'a'), message('m2', 'inbound', 'b')]);
+    assert.deepEqual([ids(only.earlier), ids(only.fresh)], [[], ['m1', 'm2']]);
+    assert.deepEqual(splitThreadAtLastOutbound([]), { earlier: [], fresh: [] });
+  });
+});
+
+describe('the FILES section', () => {
+  const history = [message('m1', 'outbound', 'נא לשלוח אישור'), message('m2', 'inbound', 'מצורף')];
+  const lost = new Map([['m2', [{ index: 2, contentType: 'application/pdf', fileNameHint: 'lost.pdf', attempts: 3 }]]]) as never;
+
+  it('lists two stored files and one lost file under the number of their message; the message shows text only', () => {
+    const section = buildFilesSection(TOKEN, history, [file('f1', 'm2', analysed), file('f2', 'm2')], lost);
+    assert.ok(section.startsWith(`--- ${FILES_SECTION} [${TOKEN}] ---\n`));
+    assert.ok(section.endsWith(`--- END ${FILES_SECTION} [${TOKEN}] ---`));
+    assert.match(section, /Message #2 \[message id: m2\]:\nAttachments received and stored:/);
+    assert.match(section, /\[file id: f1\] f1\.pdf \(application\/pdf, 1000 bytes\)\n {4}content analysis \(from the file's actual contents\): verified content: bank balance certificate/);
+    assert.match(section, /\[file id: f2\] f2\.pdf/);
+    assert.match(section, /lost\.pdf \(application\/pdf\) — download failed after 3 attempts; this file is NOT available/);
+    const thread = buildOldConversationParts(TOKEN, history).join('');
+    assert.doesNotMatch(thread, /file id|Attachments|content analysis/);
+  });
+
+  it('a client with no file has no section', () => {
+    assert.equal(buildFilesSection(TOKEN, history, []), '');
+  });
+});
+
+describe('the two thread sections', () => {
+  const history = [message('m1', 'outbound', 'שלום'), message('m2', 'inbound', 'היי'), message('m3', 'outbound', 'מה שלומך')];
+
+  it('the earlier conversation is one part per message; the first line carries the token; no part holds the closing fence', () => {
+    const parts = buildOldConversationParts(TOKEN, history);
+    assert.equal(parts.length, 3);
+    assert.equal(parts[0]!.split('\n')[0], `--- ${THREAD_SECTIONS.earlier} [${TOKEN}] ---`);
+    assert.match(parts[0]!, /\n\[#1\] /);
+    assert.ok(parts[1]!.startsWith('\n\n[#2] '));
+    assert.ok(parts[2]!.startsWith('\n\n[#3] '));
+    assert.ok(parts[2]!.endsWith('מה שלומך'), 'a part ends exactly where its message ends');
+    assert.ok(!parts.join('').includes('--- END'));
+  });
+
+  it('the new messages are numbered on from the earlier ones, and the decision line comes last', () => {
+    const section = buildNewMessagesSection(TOKEN, [message('m4', 'inbound', 'שלחתי'), message('m5', 'inbound', 'עוד משהו')], 3);
+    assert.ok(section.startsWith(`--- ${THREAD_SECTIONS.fresh} [${TOKEN}] ---\n[#4] `));
+    assert.match(section, /\n\n\[#5\] /);
+    assert.ok(section.endsWith(`--- END ${THREAD_SECTIONS.fresh} [${TOKEN}] ---\n\nDecide the next action now.`));
+  });
+
+  it('says so when there is no message yet, and when the client wrote nothing new', () => {
+    assert.equal(buildOldConversationParts(TOKEN, []).join(''), `--- ${THREAD_SECTIONS.earlier} [${TOKEN}] ---\n(no messages yet)`);
+    assert.match(buildNewMessagesSection(TOKEN, [], 0), /\n\(no messages yet\)\n/);
+    assert.match(buildNewMessagesSection(TOKEN, [], 3), /\n\(no new message from the client since your last message\)\n/);
+  });
+});
+
+describe('the input of the planner (buildPrompt)', () => {
+  const client = { id: 'client-1', name: 'דנה לוי', email_address: '', wa_phone: '+972500000000', phone: null, created_at: new Date('2026-11-01T00:00:00.000Z'), agent_fields: {} } as unknown as ClientRow;
+  const token = plannerFenceToken('client-1', process.env.SECRET_ENC_KEY!);
+  const eight = [1, 2, 3, 4].flatMap((n) => [message(`in${n}`, 'inbound', `הודעת לקוח ${n}`), message(`out${n}`, 'outbound', `תשובה ${n}`)]);
+  const draft = message('d1', 'outbound', 'טיוטה שלא נשלחה', { status: 'draft' } as never);
+  const question = { id: 'q1', question: 'האם יש שכר טרחה?', reason: '', to_name: 'דנה', to_match: 'staff', asked_at: new Date('2026-11-20T09:00:00.000Z'), closed_at: null } as never;
+  const build = (history: EmailRow[], files: DocumentFileRow[], now: Date) =>
+    buildPrompt(client, null, history, [], files, now, undefined, [], 2025, undefined, [draft], [], false, null, new Map(), new Map(), [question]);
+
+  it('orders the sections: earlier conversation, per-run sections (RUN CONTEXT first), new messages last', () => {
+    const history = [...eight, message('in5', 'inbound', 'הודעה חדשה')];
+    const { contents } = build(history, [file('f1', 'in2', analysed)], new Date('2026-11-21T10:00:00.000Z'));
+    const order = [
+      `--- ${THREAD_SECTIONS.earlier} [${token}] ---`,
+      `--- END ${THREAD_SECTIONS.earlier} [${token}] ---`,
+      `--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`,
+      `--- ${FILES_SECTION} [${token}] ---`,
+      '--- UNSENT DRAFTS',
+      `--- ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`,
+      `--- ${THREAD_SECTIONS.fresh} [${token}] ---`,
+      '[#9] ',
+      `--- END ${THREAD_SECTIONS.fresh} [${token}] ---`,
+      'Decide the next action now.',
+    ].map((marker) => contents.indexOf(marker));
+    assert.ok(order.every((at) => at >= 0), JSON.stringify(order));
+    assert.deepEqual([...order].sort((a, b) => a - b), order);
+    assert.equal(order[0], 0, 'the first line of the input is the opening fence of the earlier conversation');
+    assert.ok(contents.endsWith('Decide the next action now.'));
+    // The draft sits between the two thread sections and in neither of them.
+    assert.equal(contents.split('טיוטה שלא נשלחה').length, 2);
+  });
+
+  it('the blocks rebuild the input; the boundary is the last earlier message; the rest is one block', () => {
+    const history = [...eight, message('in5', 'inbound', 'הודעה חדשה')];
+    const { contents, inputBlocks } = build(history, [], new Date('2026-11-21T10:00:00.000Z'));
+    const blocks = splitInputBlocks(contents, inputBlocks);
+    assert.equal(blocks.join(''), contents);
+    assert.equal(blocks.length, 9);
+    assert.equal(inputBlocks.cacheBoundary, 7);
+    assert.ok(blocks[7]!.endsWith('תשובה 4'));
+    assert.ok(blocks[8]!.startsWith(`\n--- END ${THREAD_SECTIONS.earlier} [${token}] ---\n\n--- ${PLATFORM_SECTIONS.runContext}`));
+  });
+
+  it('no earlier message: no boundary, and the first line still carries the token', () => {
+    const first = build([], [], new Date('2026-11-21T10:00:00.000Z'));
+    assert.equal(first.inputBlocks.cacheBoundary, null);
+    assert.equal(first.contents.split('\n')[0], `--- ${THREAD_SECTIONS.earlier} [${token}] ---`);
+    const inboundOnly = build([message('x1', 'inbound', 'שלום')], [], new Date('2026-11-21T10:00:00.000Z'));
+    assert.equal(inboundOnly.inputBlocks.cacheBoundary, null);
+    assert.match(inboundOnly.contents, new RegExp(`--- ${THREAD_SECTIONS.fresh.replace(/[()+]/g, '\\$&')} \\[${token}\\] ---\\n\\[#1\\] `));
+  });
+
+  it('byte-stable: a later clock, a newly analysed file and two more messages leave the first 8 blocks identical', () => {
+    const first = build(eight, [file('f1', 'in2')], new Date('2026-11-21T10:00:00.000Z'));
+    const later = build(
+      [...eight, message('in5', 'inbound', 'הודעה חדשה'), message('out5', 'outbound', 'תשובה 5')],
+      [file('f1', 'in2', analysed), file('f2', 'in5')],
+      new Date('2026-11-21T11:30:00.000Z'),
+    );
+    const a = splitInputBlocks(first.contents, first.inputBlocks);
+    const b = splitInputBlocks(later.contents, later.inputBlocks);
+    assert.equal(first.inputBlocks.cacheBoundary, 7);
+    assert.equal(later.inputBlocks.cacheBoundary, 9);
+    assert.deepEqual(b.slice(0, 8), a.slice(0, 8));
+    assert.ok(later.contents.startsWith(a.slice(0, 8).join('')), 'the earlier conversation of the first run opens the later input');
+    assert.notEqual(a[8], b[8]);
+  });
+
+  it('two clients get different tokens on every section', () => {
+    const other = buildPrompt({ ...client, id: 'client-2' } as ClientRow, null, eight, [], [], new Date('2026-11-21T10:00:00.000Z'));
+    const otherToken = plannerFenceToken('client-2', process.env.SECRET_ENC_KEY!);
+    assert.notEqual(otherToken, token);
+    assert.ok(other.contents.startsWith(`--- ${THREAD_SECTIONS.earlier} [${otherToken}] ---`));
+    assert.ok(!other.contents.includes(token));
+  });
+
+  it('joinInputParts gives the offsets where each later part starts', () => {
+    assert.deepEqual(joinInputParts(['ab', 'cde', 'f']), { contents: 'abcdef', cuts: [2, 5] });
+    assert.deepEqual(joinInputParts(['only']), { contents: 'only', cuts: [] });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The marks on the wire
+
+const tools = [{ functionDeclarations: [{ name: 'send_whatsapp_text', description: 'send', parametersJsonSchema: { type: 'object', properties: {}, required: [] } }] }];
+const continuation = { terminalTools: ['send_whatsapp_text'], maxTurns: 12 };
+const input = 'OLD-1|OLD-2|STATE+NEW';
+const inputBlocks = { cuts: [6, 12], cacheBoundary: 1 };
+
+describe('cacheMarksOf', () => {
+  it('a single-answer stage marks only its instructions', () => {
+    assert.deepEqual(cacheMarksOf('anthropic', { model: 'm', cacheTtl: '1h', contents: 'x', config: { systemInstruction: 'rules' } }), [{ at: 'system', ttl: '1h' }]);
+  });
+
+  it('planner turn with an earlier conversation: three marks, admin lifetime twice then 5 minutes', () => {
+    const request = { model: 'm', cacheTtl: '1h' as const, contents: input, inputBlocks, continuation, config: { systemInstruction: 'rules', tools } };
+    assert.deepEqual(cacheMarksOf('anthropic', request), [
+      { at: 'system', ttl: '1h' },
+      { at: 'input', block: 1, ttl: '1h' },
+      { at: 'last_message', ttl: '5m' },
+    ]);
+    assert.deepEqual(sentRequestOf('anthropic', request)!.cacheMarks, cacheMarksOf('anthropic', request));
+  });
+
+  it('with the setting at 5 minutes every mark asks for 5 minutes', () => {
+    const request = { model: 'm', contents: input, inputBlocks, continuation, config: { systemInstruction: 'rules', tools } };
+    assert.deepEqual(cacheMarksOf('anthropic', request).map((m) => m.ttl), ['5m', '5m', '5m']);
+  });
+
+  it('no earlier message: two marks; a boundary on the last block is ignored', () => {
+    const none = { model: 'm', cacheTtl: '1h' as const, contents: input, inputBlocks: { cuts: [6, 12], cacheBoundary: null }, continuation, config: { systemInstruction: 'rules', tools } };
+    assert.deepEqual(cacheMarksOf('anthropic', none).map((m) => m.at), ['system', 'last_message']);
+    const last = { ...none, inputBlocks: { cuts: [6, 12], cacheBoundary: 2 } };
+    assert.deepEqual(cacheMarksOf('anthropic', last).map((m) => m.at), ['system', 'last_message']);
+  });
+
+  it('a longer lifetime never follows a shorter one, and there are never more than four marks', () => {
+    for (const cacheTtl of ['5m', '1h'] as const) {
+      const marks = cacheMarksOf('anthropic', { model: 'm', cacheTtl, contents: input, inputBlocks, continuation, config: { systemInstruction: 'rules', tools } });
+      assert.ok(marks.length <= 4);
+      const rank = marks.map((m) => (m.ttl === '1h' ? 1 : 0));
+      assert.deepEqual([...rank].sort((a, b) => b - a), rank);
+    }
+  });
+
+  it('other providers carry no mark', () => {
+    const request = { model: 'm', cacheTtl: '1h' as const, contents: input, inputBlocks, continuation, config: { systemInstruction: 'rules', tools } };
+    assert.deepEqual(cacheMarksOf('openai', request), []);
+    assert.deepEqual(cacheMarksOf('gemini', request), []);
+    assert.equal(sentRequestOf('openai', request)!.cacheMarks, undefined);
+  });
+
+  it('splitInputBlocks ignores cuts that would make an empty block', () => {
+    assert.deepEqual(splitInputBlocks('abcdef', { cuts: [0, 2, 2, 6, 9], cacheBoundary: null }), ['ab', 'cdef']);
+    assert.deepEqual(splitInputBlocks('abc', undefined), ['abc']);
+  });
+});
+
+describe('the marks on the wire', () => {
+  const captured: { url: string; body: Record<string, unknown> }[] = [];
+  let reply: unknown = {};
+  const realFetch = globalThis.fetch;
+  before(() => {
+    globalThis.fetch = (async (url: unknown, init?: { body?: unknown }) => {
+      captured.push({ url: String(url), body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+      return new Response(JSON.stringify(reply), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+  });
+  after(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  const anthropicReply = {
+    id: 'msg_1',
+    type: 'message',
+    role: 'assistant',
+    model: 'm',
+    content: [{ type: 'tool_use', id: 'tu_1', name: 'send_whatsapp_text', input: {} }],
+    stop_reason: 'tool_use',
+    stop_sequence: null,
+    usage: { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+  };
+  type Block = { type: string; text?: string; cache_control?: { type: string; ttl: string } };
+  type Message = { role: string; content: Block[] | string };
+  const marksOf = (body: Record<string, unknown>): string[] => {
+    const found: string[] = [];
+    for (const block of body.system as Block[]) if (block.cache_control) found.push(`system:${block.cache_control.ttl}`);
+    (body.messages as Message[]).forEach((m, i) => {
+      if (typeof m.content === 'string') return;
+      m.content.forEach((block, j) => {
+        if (block.cache_control) found.push(`m${i}.b${j}:${block.cache_control.ttl}`);
+      });
+    });
+    return found;
+  };
+  const request = { model: 'm', cacheTtl: '1h' as const, contents: input, inputBlocks, continuation, config: { systemInstruction: 'the fixed rules', tools, httpOptions: { timeout: 60_000 } } };
+
+  it('Anthropic turn 1: the input is three text blocks; marks on the instructions, the end of the earlier conversation and the last block', async () => {
+    captured.length = 0;
+    reply = anthropicReply;
+    await generateContentAnthropic(request as never);
+    const body = captured[0]!.body;
+    const messages = body.messages as Message[];
+    assert.equal(messages.length, 1);
+    assert.deepEqual((messages[0]!.content as Block[]).map((b) => b.text), ['OLD-1|', 'OLD-2|', 'STATE+NEW']);
+    assert.deepEqual(marksOf(body), ['system:1h', 'm0.b1:1h', 'm0.b2:5m']);
+  });
+
+  it('Anthropic turn 3: the moving mark sits on the newest tool results only; the earlier marks stay', async () => {
+    captured.length = 0;
+    reply = anthropicReply;
+    const transcript: TranscriptItem[] = [
+      { kind: 'model', turn: 1, calls: [{ id: 'tu_1', name: 'tie_file', args: {} }], text: '' },
+      { kind: 'results', turn: 1, results: [{ id: 'tu_1', name: 'tie_file', output: 'APPROVED' }] },
+      { kind: 'model', turn: 2, calls: [{ id: 'tu_2', name: 'tie_file', args: {} }, { id: 'tu_3', name: 'tie_file', args: {} }], text: '' },
+      { kind: 'results', turn: 2, results: [{ id: 'tu_2', name: 'tie_file', output: 'APPROVED' }, { id: 'tu_3', name: 'tie_file', output: 'APPROVED' }] },
+    ];
+    await generateContentAnthropic({ ...request, transcript } as never);
+    const body = captured[0]!.body;
+    assert.equal((body.messages as Message[]).length, 5);
+    assert.deepEqual(marksOf(body), ['system:1h', 'm0.b1:1h', 'm4.b1:5m']);
+    assert.ok(marksOf(body).length <= 4);
+  });
+
+  it('Anthropic single-answer stage: the input stays a plain string and only the instructions are marked', async () => {
+    captured.length = 0;
+    reply = { ...anthropicReply, content: [{ type: 'text', text: '{}' }], stop_reason: 'end_turn' };
+    await generateContentAnthropic({ model: 'm', cacheTtl: '1h', contents: 'one file', config: { systemInstruction: 'the fixed rules', httpOptions: { timeout: 60_000 } } } as never);
+    const body = captured[0]!.body;
+    assert.deepEqual(body.messages, [{ role: 'user', content: 'one file' }]);
+    assert.deepEqual(marksOf(body), ['system:1h']);
+  });
+
+  it('OpenAI gets the same text in one piece and no extra field', async () => {
+    captured.length = 0;
+    reply = { id: 'resp_1', output: [], usage: { input_tokens: 5, output_tokens: 1 } };
+    await generateContentOpenAI(request as never);
+    const body = captured[0]!.body;
+    assert.deepEqual(body.input, [{ role: 'user', content: [{ type: 'input_text', text: input }] }]);
+    assert.equal(JSON.stringify(body).includes('inputBlocks'), false);
+    assert.equal(JSON.stringify(body).includes('cache_control'), false);
+  });
+});

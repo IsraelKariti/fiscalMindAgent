@@ -15,6 +15,76 @@ import { emptySchemaChanges, schemaChanged, toAnthropicSchema, type SchemaChange
 import { declaredToolsOf } from './requestLog.js';
 import { toAnthropicTools, toOpenAiTools } from './toolTransport.js';
 
+/**
+ * How a stage's input text is cut into blocks for a provider that caches only
+ * where a request marks a block end (Anthropic; openspec
+ * `planner-prompt-caching`). `cuts` are the character offsets where a new
+ * block starts, ascending; `cacheBoundary` is the index of the block that
+ * ends the reusable start of the input (the planner's earlier conversation),
+ * or null when there is none. The text is one string for every provider.
+ */
+export interface InputBlocks {
+  cuts: number[];
+  cacheBoundary: number | null;
+}
+
+/** The lifetime of the mark that moves along a tool loop: its turns are seconds apart and nothing after it is reused by a later call. */
+export const LOOP_CACHE_TTL: CacheTtl = '5m';
+
+/** One prompt-cache mark of an Anthropic request: where it sits and the lifetime it asks for. */
+export interface CacheMark {
+  /** 'system': the instructions (covers the tools too). 'input': the block of the input at `block`. 'last_message': the last block of the newest message of the request. */
+  at: 'system' | 'input' | 'last_message';
+  /** The index of the marked input block ('input' only). */
+  block?: number;
+  ttl: CacheTtl;
+}
+
+/** The input text as its blocks: cut at every valid offset, never an empty block. */
+export function splitInputBlocks(contents: string, blocks: InputBlocks | undefined): string[] {
+  if (!blocks || contents === '') return [contents];
+  const parts: string[] = [];
+  let from = 0;
+  for (const cut of blocks.cuts) {
+    if (!Number.isInteger(cut) || cut <= from || cut >= contents.length) continue;
+    parts.push(contents.slice(from, cut));
+    from = cut;
+  }
+  parts.push(contents.slice(from));
+  return parts;
+}
+
+/**
+ * The cache marks an Anthropic request carries, in request order (openspec
+ * `llm-call-cache-usage`); none for any other provider. One source for the
+ * adapter (what it sends) and the call row's sent copy (what it says).
+ *
+ *  - the instructions, with the admin's lifetime — every request that has them;
+ *  - the end of the input's reusable start, with the admin's lifetime — when
+ *    the stage declared one (`inputBlocks.cacheBoundary`);
+ *  - the end of the newest message, always 5 minutes — a tool-loop stage only:
+ *    the next turn of the same run reads everything this turn sent.
+ *
+ * At most three marks (the provider allows four), and a longer lifetime never
+ * follows a shorter one: admin, admin, 5 minutes.
+ */
+export function cacheMarksOf(provider: string, request: TranslatableRequest): CacheMark[] {
+  if (provider !== 'anthropic') return [];
+  const marks: CacheMark[] = [];
+  const systemTtl = sentCacheTtlOf(provider, request);
+  if (systemTtl) marks.push({ at: 'system', ttl: systemTtl });
+  const boundary = request.inputBlocks?.cacheBoundary;
+  if (typeof request.contents === 'string' && typeof boundary === 'number') {
+    const count = splitInputBlocks(request.contents, request.inputBlocks).length;
+    // The boundary must leave at least one block after it: the newest part of the input is never the reusable start.
+    if (Number.isInteger(boundary) && boundary >= 0 && boundary < count - 1) {
+      marks.push({ at: 'input', block: boundary, ttl: request.cacheTtl ?? DEFAULT_CACHE_TTL });
+    }
+  }
+  if (request.continuation) marks.push({ at: 'last_message', ttl: LOOP_CACHE_TTL });
+  return marks;
+}
+
 /** One tool as the provider received it, in one shape for every provider (the modal reads this). */
 export interface SentTool {
   name: string;
@@ -36,6 +106,8 @@ export interface SentRequest {
   omitted: string[];
   /** The prompt-cache mark the adapter put on the system instructions (Anthropic); absent when it sent none. */
   cacheControl?: { type: 'ephemeral'; ttl: CacheTtl };
+  /** Every prompt-cache mark the adapter sent, in request order (Anthropic); absent when it sent none. */
+  cacheMarks?: CacheMark[];
 }
 
 /**
@@ -67,6 +139,12 @@ export interface TranslatableRequest {
   model: string;
   /** The admin's cache lifetime at call time (llmCall.ts sets it); absent = the default. */
   cacheTtl?: CacheTtl;
+  /** The input (a string for the stages that cut it into blocks). */
+  contents?: unknown;
+  /** The block cuts of the input and the end of its reusable start; absent = one block, nothing marked. */
+  inputBlocks?: InputBlocks;
+  /** The loop rule of a tool-loop stage; its presence is what makes the newest message carry a mark. */
+  continuation?: unknown;
   config?: {
     systemInstruction?: unknown;
     temperature?: unknown;
@@ -91,6 +169,8 @@ export function translationOf(provider: string, request: TranslatableRequest): T
   if (provider === 'anthropic') {
     const cacheTtl = sentCacheTtlOf(provider, request);
     if (cacheTtl) sent.cacheControl = { type: 'ephemeral', ttl: cacheTtl };
+    const marks = cacheMarksOf(provider, request);
+    if (marks.length > 0) sent.cacheMarks = marks;
     if (cfg.responseJsonSchema !== undefined) sent.responseJsonSchema = toAnthropicSchema(cfg.responseJsonSchema, changes);
     if (tools.length > 0) {
       // Tools go out without `strict` (toAnthropicTools): the schema is a

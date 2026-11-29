@@ -6,13 +6,18 @@ import { restoreOmittedNulls } from './anthropicSchema.js';
 import { declaredToolsOf } from './requestLog.js';
 import { anthropicTranscriptMessages, callsFromAnthropicContent, toAnthropicTools } from './toolTransport.js';
 import type { TranscriptItem } from './toolLoop.js';
-import { sentCacheTtlOf, sentRequestOf } from './wireRequest.js';
+import { cacheMarksOf, sentCacheTtlOf, sentRequestOf, splitInputBlocks, type CacheMark, type InputBlocks } from './wireRequest.js';
+import type { ToolContinuation } from './requestLog.js';
 import type { CacheTtl } from './cost.js';
 
 type GeminiRequest = Parameters<typeof genaiClient.models.generateContent>[0] & {
   transcript?: readonly TranscriptItem[];
   /** The admin's cache lifetime at call time (llmCall.ts); absent = the default. */
   cacheTtl?: CacheTtl;
+  /** The block cuts of a string input and the end of its reusable start (the planner). */
+  inputBlocks?: InputBlocks;
+  /** The loop rule of a tool-loop stage: its presence puts the moving mark on the newest message. */
+  continuation?: ToolContinuation;
 };
 
 /**
@@ -98,9 +103,16 @@ function partToBlock(part: Part): Anthropic.ContentBlockParam {
   throw new Error('unsupported Gemini part for Anthropic translation');
 }
 
-/** Our callers pass either a bare string or an array of {role, parts} turns. */
-function toMessages(contents: GeminiRequest['contents']): Anthropic.MessageParam[] {
-  if (typeof contents === 'string') return [{ role: 'user', content: contents }];
+/**
+ * Our callers pass either a bare string or an array of {role, parts} turns.
+ * A string with block cuts becomes one user message of several text blocks
+ * (the same text, cut where the cache can reuse its start).
+ */
+function toMessages(contents: GeminiRequest['contents'], inputBlocks?: InputBlocks): Anthropic.MessageParam[] {
+  if (typeof contents === 'string') {
+    if (!inputBlocks) return [{ role: 'user', content: contents }];
+    return [{ role: 'user', content: splitInputBlocks(contents, inputBlocks).map((text) => ({ type: 'text' as const, text })) }];
+  }
   if (!Array.isArray(contents)) throw new Error('unsupported Gemini contents shape for Anthropic translation');
   return contents.map((turn) => {
     if (typeof turn === 'string') return { role: 'user' as const, content: turn };
@@ -110,6 +122,35 @@ function toMessages(contents: GeminiRequest['contents']): Anthropic.MessageParam
       content: (content.parts ?? []).map(partToBlock),
     };
   });
+}
+
+/** A content block that can carry a cache mark (every block a user message of ours holds). */
+type MarkableBlock = Exclude<Anthropic.ContentBlockParam, Anthropic.ThinkingBlockParam | Anthropic.RedactedThinkingBlockParam>;
+
+/** The message with one of its blocks marked (a string content becomes one text block); the other blocks are untouched. */
+function withMarkedBlock(message: Anthropic.MessageParam, index: number, mark: CacheMark): Anthropic.MessageParam {
+  const cache_control = { type: 'ephemeral' as const, ttl: mark.ttl };
+  if (typeof message.content === 'string') return { ...message, content: [{ type: 'text', text: message.content, cache_control }] };
+  const at = index < 0 ? message.content.length + index : index;
+  return { ...message, content: message.content.map((block, i) => (i === at ? ({ ...(block as MarkableBlock), cache_control } as Anthropic.ContentBlockParam) : block)) };
+}
+
+/**
+ * Puts the input mark and the moving mark on the messages (openspec
+ * `llm-call-cache-usage`, wireRequest.ts `cacheMarksOf`): the first on its
+ * block of the input, the second on the last block of the newest message —
+ * the input on turn 1, the tool results (or the corrective note) afterwards.
+ * The newest message of a request is always ours (a user message), so its
+ * last block can always carry a mark.
+ */
+export function withCacheMarks(messages: Anthropic.MessageParam[], marks: readonly CacheMark[]): Anthropic.MessageParam[] {
+  const out = [...messages];
+  const input = marks.find((m) => m.at === 'input');
+  if (input && out.length > 0 && input.block !== undefined) out[0] = withMarkedBlock(out[0]!, input.block, input);
+  const last = marks.find((m) => m.at === 'last_message');
+  const lastIndex = out.length - 1;
+  if (last && lastIndex >= 0 && out[lastIndex]!.role === 'user') out[lastIndex] = withMarkedBlock(out[lastIndex]!, -1, last);
+  return out;
 }
 
 /**
@@ -141,12 +182,17 @@ export async function generateContentAnthropic(request: GeminiRequest): Promise<
     {
       model: request.model,
       max_tokens: MAX_TOKENS,
-      messages: [...toMessages(request.contents), ...anthropicTranscriptMessages(request.transcript ?? [])],
       // Prompt caching is opt-in on Anthropic. The mark on the system block
       // caches everything before it too (tools render first), so a repeat call
-      // within the lifetime reads tools + system at the cache-read rate. The
-      // per-call text (messages) stays after the mark. Prompts under the
-      // model's minimum cacheable size are simply not cached.
+      // within the lifetime reads tools + system at the cache-read rate. A
+      // stage that cut its input marks the end of the input's reusable start,
+      // and a tool loop marks the end of its newest message, so the next turn
+      // reads everything this one sent. Prompts under the model's minimum
+      // cacheable size are simply not cached.
+      messages: withCacheMarks(
+        [...toMessages(request.contents, request.inputBlocks), ...anthropicTranscriptMessages(request.transcript ?? [])],
+        cacheMarksOf('anthropic', request),
+      ),
       ...(systemInstruction
         ? {
             system: [

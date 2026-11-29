@@ -17,7 +17,7 @@ import {
 import { toolCallsOf, type LoggedToolCall } from './requestLog.js';
 import { runToolLoop, type LoopEnding, type TranscriptCall, type TranscriptItem, type TurnAnswer, type TurnExecutor } from './toolLoop.js';
 import { callsFromGeminiParts, toolRequestConfig, type LlmToolSpec } from './toolTransport.js';
-import { fallbackLogOf, fallbackStepOf, traceStepsEnabled, translationOf } from './wireRequest.js';
+import { fallbackLogOf, fallbackStepOf, traceStepsEnabled, translationOf, type InputBlocks } from './wireRequest.js';
 import { getHolds, openHold, ProviderHeldError } from './providerOutage.js';
 import { holdsAfterFailures, routeUnderHold, type CallFailure } from './outageRules.js';
 import { recordAudit } from '../audit/audit.js';
@@ -54,6 +54,8 @@ export interface LlmCallSpec {
   systemInstruction?: string;
   /** The user turn(s): untrusted client data only, fenced/sanitized by the builder. */
   contents: GeminiRequest['contents'];
+  /** The block cuts of a string `contents` and the end of its reusable start (openspec `planner-prompt-caching`); the planner sets it. */
+  inputBlocks?: InputBlocks;
   /** JSON schema the answer must satisfy (zod-to-json-schema output, $schema removed). */
   responseJsonSchema?: Record<string, unknown>;
   /** The tools the model may answer with (tool choice left to the model, parallel calls allowed). */
@@ -157,6 +159,7 @@ export async function runLlmCall(spec: LlmCallSpec, opts: RunLlmCallOptions = {}
   const request: LlmRequest = {
     model: primary,
     contents: spec.contents,
+    ...(spec.inputBlocks ? { inputBlocks: spec.inputBlocks } : {}),
     config: requestConfigOf(spec),
     ...(spec.execute ? { continuation: { terminalTools: spec.terminalTools ?? [], maxTurns: MAX_TOOL_TURNS, correctiveNote: spec.correctiveNote ?? DEFAULT_CORRECTIVE_NOTE } } : {}),
     // The admin's cache lifetime (openspec `llm-model-settings`), read once

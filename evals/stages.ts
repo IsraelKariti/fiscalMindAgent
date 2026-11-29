@@ -10,7 +10,7 @@ import {
 import { validateInjectionScan } from '../src/agents/shared/injectionScanRules.js';
 import { matchInjectionRegex } from '../src/agents/shared/injectionRegex.js';
 import { toModelFile, type ModelFile } from '../src/agents/shared/modelFile.js';
-import { sanitizeInline, sanitizeUntrusted } from '../src/agents/shared/promptSafety.js';
+import { plannerFenceToken, sanitizeInline, sanitizeUntrusted } from '../src/agents/shared/promptSafety.js';
 import { buildFormIntakeCall } from '../src/agents/declarationOfCapital/formIntakeCall.js';
 import {
   validateFormResolutions,
@@ -1108,6 +1108,7 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
       documentKeys: p.documentTypes.filter((d) => d.pending).map((d) => d.key),
     })),
     intake,
+    fenceToken: plannerFenceToken(client.id, env.SECRET_ENC_KEY),
   };
   const teamQuestions = teamQuestionRows(c);
   const openQuestion = teamQuestions.find((q) => q.closed_at === null);
@@ -1199,7 +1200,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       teamQuestions,
       companySites,
     );
-    const { spec } = buildDecisionCall({ systemInstruction: prompt.systemInstruction, contents: prompt.contents, ctx: decisionCtx, execute: cannedExecutor(c) });
+    const { spec } = buildDecisionCall({ systemInstruction: prompt.systemInstruction, contents: prompt.contents, inputBlocks: prompt.inputBlocks, ctx: decisionCtx, execute: cannedExecutor(c) });
     // The planner runs a tool loop (openspec `planner-answer-tools`); the judge reads the calls of every turn with their results.
     return { spec, parse: (res) => ({ calls: res.toolCalls, texts: res.texts, turns: res.turns, ended: res.ended ?? 'terminal' }) };
   },

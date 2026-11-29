@@ -85,7 +85,7 @@ describe('VERIFICATION RESULTS prompt section (buildVerificationResultsSection)'
     const now = new Date('2026-09-19T10:00:00Z');
     const withResults = buildPrompt(client, null, [], [], [], now, undefined, [], 2025, undefined, [], [result({})]).contents;
     assert.ok(withResults.indexOf('VERIFICATION RESULTS') > -1);
-    assert.ok(withResults.indexOf('VERIFICATION RESULTS') < withResults.indexOf('MESSAGE THREAD'));
+    assert.ok(withResults.indexOf('VERIFICATION RESULTS') < withResults.indexOf('MESSAGE THREAD - NEW MESSAGES'));
     const without = buildPrompt(client, null, [], [], [], now, undefined, [], 2025).contents;
     assert.equal(without.includes('VERIFICATION RESULTS'), false);
   });

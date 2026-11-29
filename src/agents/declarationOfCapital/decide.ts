@@ -2,6 +2,7 @@ import { logger } from '../../util/logger.js';
 import type { GeminiUsage, LlmCallLogContext } from '../../gemini/generate.js';
 import { runLlmCall, type LlmCallSpec, type TurnExecutor } from '../../gemini/llmCall.js';
 import type { LoopEnding } from '../../gemini/toolLoop.js';
+import type { InputBlocks } from '../../gemini/wireRequest.js';
 import type { DecisionContext } from './decisionSchema.js';
 import { decisionToolsKey, endingCorrectionNote, TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson, type ToolCall } from './decisionTools.js';
 
@@ -46,13 +47,15 @@ export interface DecisionCallInput {
   systemInstruction: string;
   /** The fenced data sections (checklist, questionnaire, thread). */
   contents: string;
+  /** The block cuts of `contents` and the end of the earlier conversation (prompt.ts): where the provider's cache can reuse the input. */
+  inputBlocks?: InputBlocks;
   ctx: DecisionContext;
   /** Judges and executes the calls of one turn (plan.ts `executeTurn`; the evals harness plays canned results). */
   execute: TurnExecutor;
 }
 
 /** The exact planner request — shared with the evals harness so it tests what the app sends. */
-export function buildDecisionCall({ systemInstruction, contents, ctx, execute }: DecisionCallInput): {
+export function buildDecisionCall({ systemInstruction, contents, inputBlocks, ctx, execute }: DecisionCallInput): {
   spec: LlmCallSpec;
   tools: DecisionToolJson[];
 } {
@@ -62,6 +65,7 @@ export function buildDecisionCall({ systemInstruction, contents, ctx, execute }:
       purpose: 'planner',
       systemInstruction,
       contents,
+      ...(inputBlocks ? { inputBlocks } : {}),
       tools,
       execute,
       terminalTools: [...TERMINAL_TOOL_NAMES],
@@ -85,9 +89,11 @@ export async function decide(
   opts: {
     /** Per-call llm_calls attribution; the run logs one row. */
     log?: LlmCallLogContext;
+    /** The block cuts of `contents` (buildPrompt). */
+    inputBlocks?: InputBlocks;
   } = {},
 ): Promise<DecideResult> {
-  const { spec } = buildDecisionCall({ systemInstruction, contents, ctx, execute });
+  const { spec } = buildDecisionCall({ systemInstruction, contents, inputBlocks: opts.inputBlocks, ctx, execute });
   const result = await runLlmCall(spec, { log: opts.log });
   logger.info('planner run finished', { model: result.model, turns: result.turns, ended: result.ended, ...result.usage });
   return {

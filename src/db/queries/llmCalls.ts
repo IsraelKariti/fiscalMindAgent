@@ -41,7 +41,13 @@ export interface LlmCallRow {
   cache_write_tokens: number;
   /** The cache-write rate that applied; NULL when the request asked for no cache. */
   cache_write_price_per_token: number | null;
-  /** The cache lifetime the request asked for; NULL when it asked for none. */
+  /** Cache-write tokens per lifetime (086); their sum is cache_write_tokens. Older rows: all under their cache_ttl. */
+  cache_write_5m_tokens: number;
+  cache_write_1h_tokens: number;
+  /** The cache-write rate of each lifetime at call time (086); NULL when the request asked for no cache. */
+  cache_write_5m_price_per_token: number | null;
+  cache_write_1h_price_per_token: number | null;
+  /** The cache lifetime the request asked for on its instructions; NULL when it asked for none. */
   cache_ttl: '5m' | '1h' | null;
   /** The provider's usage block(s) as returned, one per model turn; NULL on failed calls and older rows. */
   raw_usage: unknown[] | null;
@@ -84,6 +90,11 @@ export interface InsertLlmCall {
   cachedTokens: number;
   cacheWriteTokens: number;
   cacheWritePricePerToken: number | null;
+  /** Cache-write tokens and rates per lifetime (086); the two counts add up to cacheWriteTokens. */
+  cacheWrite5mTokens: number;
+  cacheWrite1hTokens: number;
+  cacheWrite5mPricePerToken: number | null;
+  cacheWrite1hPricePerToken: number | null;
   cacheTtl: '5m' | '1h' | null;
   rawUsage: unknown[] | null;
   inputPricePerToken: number | null;
@@ -125,8 +136,9 @@ export async function insert(call: InsertLlmCall): Promise<void> {
        input_price_per_token, output_price_per_token, thinking_price_per_token, cached_price_per_token,
        cost, request, response, app_version,
        fallback_from_model, fallback_from_provider, fallback_reason,
-       cache_write_tokens, cache_write_price_per_token, cache_ttl, raw_usage
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31)`,
+       cache_write_tokens, cache_write_price_per_token, cache_ttl, raw_usage,
+       cache_write_5m_tokens, cache_write_1h_tokens, cache_write_5m_price_per_token, cache_write_1h_price_per_token
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35)`,
     [
       call.userId,
       call.agentInstanceId,
@@ -159,6 +171,10 @@ export async function insert(call: InsertLlmCall): Promise<void> {
       call.cacheWritePricePerToken,
       call.cacheTtl,
       call.rawUsage ? JSON.stringify(call.rawUsage) : null,
+      call.cacheWrite5mTokens,
+      call.cacheWrite1hTokens,
+      call.cacheWrite5mPricePerToken,
+      call.cacheWrite1hPricePerToken,
     ],
   );
 }
@@ -200,6 +216,8 @@ export async function list(filters: LlmCallFilters): Promise<LlmCallListRow[]> {
             lc.thinking_price_per_token, lc.cached_price_per_token,
             lc.cost, lc.app_version, lc.fallback_from_model, lc.fallback_from_provider, lc.fallback_reason,
             lc.cache_write_tokens::float8 AS cache_write_tokens, lc.cache_write_price_per_token, lc.cache_ttl,
+            lc.cache_write_5m_tokens::float8 AS cache_write_5m_tokens, lc.cache_write_1h_tokens::float8 AS cache_write_1h_tokens,
+            lc.cache_write_5m_price_per_token, lc.cache_write_1h_price_per_token,
             c.name AS client_name
      FROM llm_calls lc
      LEFT JOIN clients c ON c.id = lc.client_id
@@ -232,6 +250,8 @@ export async function getById(id: string): Promise<LlmCallRow | null> {
             lc.thinking_price_per_token, lc.cached_price_per_token,
             lc.cost, lc.app_version, lc.fallback_from_model, lc.fallback_from_provider, lc.fallback_reason,
             lc.cache_write_tokens::float8 AS cache_write_tokens, lc.cache_write_price_per_token, lc.cache_ttl, lc.raw_usage,
+            lc.cache_write_5m_tokens::float8 AS cache_write_5m_tokens, lc.cache_write_1h_tokens::float8 AS cache_write_1h_tokens,
+            lc.cache_write_5m_price_per_token, lc.cache_write_1h_price_per_token,
             lc.request, lc.response
      FROM llm_calls lc
      LEFT JOIN document_files df ON df.id = lc.document_file_id

@@ -5,7 +5,7 @@ import { logger } from '../util/logger.js';
 // sites import prices and cost math from one place.
 import { cacheWriteRatesOf } from './cost.js';
 
-export { cacheWriteRate, cacheWriteRatesOf, computeCost } from './cost.js';
+export { cacheWriteRate, cacheWriteRatesOf, cacheWriteRowFields, computeCost } from './cost.js';
 export type { CacheTtl } from './cost.js';
 
 // Google publishes Gemini prices only as an HTML docs page, so we read them from

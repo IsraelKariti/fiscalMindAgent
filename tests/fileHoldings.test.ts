@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildAnalysisCall } from '../src/agents/declarationOfCapital/analyzeFile.js';
-import { buildThreadTranscript } from '../src/agents/declarationOfCapital/prompt.js';
+import { buildFilesSection } from '../src/agents/declarationOfCapital/prompt.js';
 import { CAPITAL_DOCUMENT_CATALOG, isEmployerBound, isInstitutionBound } from '../src/agents/declarationOfCapital/catalog.js';
 import type { DocumentFileRow, EmailRow, FileAnalysis } from '../src/db/types.js';
 
@@ -53,7 +53,7 @@ const lineFor = (a: FileAnalysis): string => {
     page_from: null,
     page_to: null,
   } as unknown as DocumentFileRow;
-  const line = buildThreadTranscript(TOKEN, [inbound], [file])
+  const line = buildFilesSection(TOKEN, [inbound], [file])
     .split('\n')
     .find((l) => l.includes('content analysis'));
   assert.ok(line);

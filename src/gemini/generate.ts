@@ -3,7 +3,7 @@ import { APP_VERSION } from '../config/appVersion.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { genaiClient } from './client.js';
 import { providerForModel } from './modelSettings.js';
-import { cacheWriteRate, computeCost, getPricingForModel, type CacheTtl } from './pricing.js';
+import { cacheWriteRowFields, computeCost, getPricingForModel, type CacheTtl } from './pricing.js';
 import { requestForLog, responseForLog, type ToolContinuation } from './requestLog.js';
 import type { TranscriptItem } from './toolLoop.js';
 import { geminiContentsOf, geminiTranscriptContents } from './toolTransport.js';
@@ -11,7 +11,7 @@ import { generateContentAnthropic } from './anthropic.js';
 import { generateContentOpenAI, OpenAiApiError } from './openai.js';
 import * as llmCalls from '../db/queries/llmCalls.js';
 import { assertWithinBudget, LlmBudgetExceededError, noteSpend } from './budget.js';
-import { restoreStepOf, sentCacheTtlOf, traceStepsEnabled, translateStepOf, translationOf, type Translation } from './wireRequest.js';
+import { restoreStepOf, sentCacheTtlOf, traceStepsEnabled, translateStepOf, translationOf, type InputBlocks, type Translation } from './wireRequest.js';
 import { recordAudit } from '../audit/audit.js';
 import { appendFile } from 'node:fs/promises';
 import { logger } from '../util/logger.js';
@@ -73,6 +73,13 @@ export type LlmRequest = GeminiRequest & {
    * sentCacheTtlOf).
    */
   cacheTtl?: CacheTtl;
+  /**
+   * The block cuts of a string input and the end of its reusable start
+   * (openspec `planner-prompt-caching`), set by the planner. Only the
+   * Anthropic adapter reads it (wireRequest.ts, cacheMarksOf); every other
+   * provider gets the same text as one piece.
+   */
+  inputBlocks?: InputBlocks;
 };
 
 /**
@@ -165,8 +172,8 @@ export async function recordLlmCall(
       outputTokens: usage.outputTokens,
       thinkingTokens: usage.thinkingTokens,
       cachedTokens: usage.cachedTokens,
-      cacheWriteTokens: usage.cacheWrite5mTokens + usage.cacheWrite1hTokens,
-      cacheWritePricePerToken: pricing && cacheTtl ? cacheWriteRate(pricing, cacheTtl) : null,
+      // One call can write with both lifetimes (the moving mark is always 5 minutes): a count and a rate for each.
+      ...cacheWriteRowFields(pricing, usage, cacheTtl),
       cacheTtl,
       rawUsage: 'response' in outcome ? rawUsageOf(outcome.response) : null,
       inputPricePerToken: pricing?.inputCostPerToken ?? null,
@@ -270,9 +277,10 @@ export async function generateWithRetryDetailed(
   // The Gemini SDK gets the request without the loop keys, the transcript
   // replayed as turns after the prompt (toolTransport.ts); the adapters read
   // the transcript themselves.
-  const { continuation: _continuation, cacheTtl: _cacheTtl, transcript, ...providerRequest } = timedRequest;
+  const { continuation: _continuation, cacheTtl: _cacheTtl, inputBlocks: _inputBlocks, transcript, ...providerRequest } = timedRequest;
   void _continuation;
   void _cacheTtl;
+  void _inputBlocks;
   const geminiRequest: GeminiRequest =
     transcript && transcript.length > 0
       ? { ...providerRequest, contents: [...geminiContentsOf(providerRequest.contents), ...geminiTranscriptContents(transcript)] }

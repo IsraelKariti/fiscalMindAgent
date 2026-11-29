@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { check, type GateCheck } from '../shared/gateChecks.js';
+import { fenceTokenFault } from '../shared/promptSafety.js';
 import { isWallClockDateTime } from '../../util/time.js';
 import { ASAP_SEND_AT } from '../shared/sendAtGuard.js';
 import { renderTemplateBody } from '../../twilio/renderTemplate.js';
@@ -559,6 +560,14 @@ export interface DecisionContext {
   intake?: IntakeDecisionState;
   /** The client's question still waiting for the team (openspec `team-questions`): a second `ask_team` is rejected while it is open. */
   openTeamQuestion?: { id: string; question: string; askedAt: Date } | null;
+  /** The client's fence token (openspec `planner-prompt-caching`): an outgoing text that contains it is refused. Absent = no check. */
+  fenceToken?: string;
+}
+
+/** Refuses an outgoing text that repeats the client's fence token: the token is fixed per client, so it must never reach anyone. */
+function assertNoFenceToken(text: string, ctx: DecisionContext, what: string): void {
+  const fault = fenceTokenFault(text, ctx.fenceToken, what);
+  if (fault) throw new Error(fault);
 }
 
 /**
@@ -627,6 +636,7 @@ export function normalizeFollowUpMessage(raw: FollowUpMessageInput, ctx: Decisio
     if (!ctx.windowOpen) {
       throw new Error(`follow_up chose free-form whatsapp outside the 24h window: ${JSON.stringify(raw)}`);
     }
+    assertNoFenceToken(raw.whatsapp_text!, ctx, 'the message');
     return { channel: 'whatsapp', kind: 'freeform', body: raw.whatsapp_text! };
   }
   if (raw.whatsapp_template != null) {
@@ -647,6 +657,7 @@ export function normalizeFollowUpMessage(raw: FollowUpMessageInput, ctx: Decisio
         `follow_up template ${template.content_sid} expects ${template.variable_count} variables, got ${variables.length}`,
       );
     }
+    assertNoFenceToken(variables.join(' '), ctx, 'a template variable');
     return {
       channel: 'whatsapp',
       kind: 'template',
@@ -1457,6 +1468,7 @@ export function validateTeamQuestion(raw: DecisionResponse, ctx: DecisionContext
       `ask_team: a question for the team is already open since ${ctx.openTeamQuestion.askedAt.toISOString().slice(0, 16).replace('T', ' ')} ("${ctx.openTeamQuestion.question.slice(0, 120)}") — do not ask again; tell the client the office is still checking if they ask, and continue with the rest`,
     );
   }
+  assertNoFenceToken(`${ask.question} ${ask.why}`, ctx, 'ask_team: the question');
   const cited = ask.evidence_message_id.trim();
   if (cited !== '' && ctx.intake && !ctx.intake.inboundTexts.has(cited)) {
     throw new Error(`ask_team: evidence_message_id "${cited}" is not an inbound message of this thread — cite a real message id or ''`);

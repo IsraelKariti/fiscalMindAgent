@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildThreadTranscript } from '../src/agents/declarationOfCapital/prompt.js';
+import { buildFilesSection } from '../src/agents/declarationOfCapital/prompt.js';
 import type { DocumentFileRow, EmailRow } from '../src/db/types.js';
 
 const TOKEN = 'tok123';
@@ -56,7 +56,7 @@ describe('a split multi-document PDF in the planner transcript', () => {
     file({ id: 'child-a', filename: 'scan-p1-3.pdf', parent_file_id: 'parent', page_from: 1, page_to: 3, analysis: analysis('bank balance', 'doc-bank') }),
     file({ id: 'child-b', filename: 'scan-p4-5.pdf', parent_file_id: 'parent', page_from: 4, page_to: 5, analysis: analysis('id card', 'doc-id') }),
   ];
-  const transcript = buildThreadTranscript(TOKEN, [inbound], files);
+  const transcript = buildFilesSection(TOKEN, [inbound], files);
 
   it('marks the parent as split into its children and forbids using it', () => {
     const parentLine = transcript.split('\n').find((l) => l.includes('split it into'));
@@ -74,7 +74,7 @@ describe('a split multi-document PDF in the planner transcript', () => {
   });
 
   it('leaves an ordinary file line unchanged', () => {
-    const plain = buildThreadTranscript(TOKEN, [inbound], [file({ id: 'solo', analysis: analysis('id card', 'doc-id') })]);
+    const plain = buildFilesSection(TOKEN, [inbound], [file({ id: 'solo', analysis: analysis('id card', 'doc-id') })]);
     assert.ok(plain.includes('[file id: solo] scan.pdf (application/pdf, 5000 bytes)'), plain);
   });
 });

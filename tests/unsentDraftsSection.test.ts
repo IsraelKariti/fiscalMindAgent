@@ -2,7 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildPrompt,
-  buildThreadTranscript,
+  buildNewMessagesSection,
+  buildOldConversationParts,
   buildUnsentDraftsSection,
 } from '../src/agents/declarationOfCapital/prompt.js';
 import type { ClientRow, EmailRow } from '../src/db/types.js';
@@ -70,7 +71,7 @@ describe('UNSENT DRAFTS prompt section (buildUnsentDraftsSection)', () => {
   });
 
   it('never leaks into the delivered thread', () => {
-    const thread = buildThreadTranscript(TOKEN, []);
+    const thread = buildOldConversationParts(TOKEN, []).join('') + buildNewMessagesSection(TOKEN, [], 0);
     assert.ok(!thread.includes('UNSENT'), thread);
   });
 });
@@ -94,18 +95,18 @@ describe('buildPrompt with unsent drafts', () => {
       sent_at: new Date('2026-09-18T14:41:53.000Z'),
     }),
   ];
-  /** The fence token is random per call — normalise it so two prompts compare. */
+  /** The new-messages section of a prompt, the fence token normalised. */
   const threadOf = (contents: string): string =>
-    contents.slice(contents.indexOf('--- MESSAGE THREAD')).replace(/\[[0-9a-f]{8}\]/g, '[T]');
+    contents.slice(contents.indexOf('--- MESSAGE THREAD - NEW MESSAGES')).replace(/\[[0-9a-f]{8}\]/g, '[T]');
 
-  it('places the block directly before the thread and leaves the thread untouched', () => {
+  it('places the block directly before the new messages and leaves them untouched', () => {
     const without = buildPrompt(client, null, history, [], [], now).contents;
     const withDrafts = buildPrompt(client, null, history, [], [], now, undefined, [], undefined, undefined, [
       draft({}),
     ]).contents;
     assert.ok(!without.includes('UNSENT DRAFTS'), without);
     const blockEnd = withDrafts.indexOf('--- END UNSENT DRAFTS');
-    const threadStart = withDrafts.indexOf('--- MESSAGE THREAD');
+    const threadStart = withDrafts.indexOf('--- MESSAGE THREAD - NEW MESSAGES');
     assert.ok(blockEnd > -1 && blockEnd < threadStart, withDrafts);
     // Nothing but the END fence line and a blank line sits between the two.
     assert.equal(withDrafts.slice(blockEnd, threadStart).split('\n').length, 3);

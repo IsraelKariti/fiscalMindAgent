@@ -22,17 +22,17 @@ const { anthropicUsageMetadata } = await import('../src/gemini/anthropic.js');
 const { usageFromResponse } = await import('../src/gemini/generate.js');
 const { runToolLoop } = await import('../src/gemini/toolLoop.js');
 
-const zeros = { inputTokens: 0, outputTokens: 0, thinkingTokens: 0, cachedTokens: 0, cacheWriteTokens: 0 };
+const zeros = { inputTokens: 0, outputTokens: 0, thinkingTokens: 0, cachedTokens: 0, cacheWriteTokens: 0, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0 };
 
 describe('turnUsageOf', () => {
   it('Anthropic turn that read the cache: the input total holds the cached tokens', () => {
     const block = { input_tokens: 10_089, output_tokens: 813, cache_read_input_tokens: 45_103, cache_creation_input_tokens: 0, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 } };
-    assert.deepEqual(turnUsageOf('anthropic', block, '1h'), { inputTokens: 55_192, outputTokens: 813, thinkingTokens: 0, cachedTokens: 45_103, cacheWriteTokens: 0 });
+    assert.deepEqual(turnUsageOf('anthropic', block, '1h'), { inputTokens: 55_192, outputTokens: 813, thinkingTokens: 0, cachedTokens: 45_103, cacheWriteTokens: 0, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0 });
   });
 
   it('Anthropic turn that wrote the cache: both lifetimes land in one cache-write count', () => {
     const block = { input_tokens: 7_000, output_tokens: 300, cache_read_input_tokens: 0, cache_creation_input_tokens: 45_000, cache_creation: { ephemeral_5m_input_tokens: 40_000, ephemeral_1h_input_tokens: 5_000 } };
-    assert.deepEqual(turnUsageOf('anthropic', block, '5m'), { inputTokens: 52_000, outputTokens: 300, thinkingTokens: 0, cachedTokens: 0, cacheWriteTokens: 45_000 });
+    assert.deepEqual(turnUsageOf('anthropic', block, '5m'), { inputTokens: 52_000, outputTokens: 300, thinkingTokens: 0, cachedTokens: 0, cacheWriteTokens: 45_000, cacheWrite5mTokens: 40_000, cacheWrite1hTokens: 5_000 });
   });
 
   it('Anthropic block without the lifetime breakdown counts the write under the asked lifetime', () => {
@@ -42,12 +42,12 @@ describe('turnUsageOf', () => {
 
   it('OpenAI turn: reasoning tokens leave the output count, cached stay inside the input total', () => {
     const block = { input_tokens: 9_000, output_tokens: 700, input_tokens_details: { cached_tokens: 4_000 }, output_tokens_details: { reasoning_tokens: 500 } };
-    assert.deepEqual(turnUsageOf('openai', block, null), { inputTokens: 9_000, outputTokens: 200, thinkingTokens: 500, cachedTokens: 4_000, cacheWriteTokens: 0 });
+    assert.deepEqual(turnUsageOf('openai', block, null), { inputTokens: 9_000, outputTokens: 200, thinkingTokens: 500, cachedTokens: 4_000, cacheWriteTokens: 0, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0 });
   });
 
   it('Gemini turn: its own usageMetadata fields', () => {
     const block = { promptTokenCount: 8_000, candidatesTokenCount: 120, thoughtsTokenCount: 60, cachedContentTokenCount: 2_000 };
-    assert.deepEqual(turnUsageOf('gemini', block, null), { inputTokens: 8_000, outputTokens: 120, thinkingTokens: 60, cachedTokens: 2_000, cacheWriteTokens: 0 });
+    assert.deepEqual(turnUsageOf('gemini', block, null), { inputTokens: 8_000, outputTokens: 120, thinkingTokens: 60, cachedTokens: 2_000, cacheWriteTokens: 0, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0 });
   });
 
   it('an empty or unknown block reads as zeros and never throws', () => {
@@ -82,7 +82,7 @@ describe('turnUsagesOf', () => {
     );
     const turns = turnUsagesOf('anthropic', loop.rawUsage, '5m')!;
     assert.equal(turns.length, 2);
-    assert.deepEqual(turns[0], { inputTokens: 52_000, outputTokens: 300, thinkingTokens: 0, cachedTokens: 0, cacheWriteTokens: 45_000 });
+    assert.deepEqual(turns[0], { inputTokens: 52_000, outputTokens: 300, thinkingTokens: 0, cachedTokens: 0, cacheWriteTokens: 45_000, cacheWrite5mTokens: 45_000, cacheWrite1hTokens: 0 });
     const sum = (key: keyof (typeof turns)[number]) => turns.reduce((total, t) => total + t[key], 0);
     assert.equal(sum('inputTokens'), loop.usage.inputTokens);
     assert.equal(sum('outputTokens'), loop.usage.outputTokens);

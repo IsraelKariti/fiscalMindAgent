@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { injectionRegexLabels } from './injectionRegex.js';
 
 /**
@@ -57,6 +57,25 @@ export function sanitizeInline(text: string, maxLen = 300): string {
 /** Per-prompt random fence token; content can't forge a boundary it can't predict. */
 export function makeFenceToken(): string {
   return randomBytes(4).toString('hex');
+}
+
+/**
+ * The planner's fence token of one client (openspec `planner-prompt-caching`):
+ * the same on every run, so the start of the planner's input repeats byte for
+ * byte and the provider's prompt cache can serve it; different for every
+ * client; and derived with a server secret, so nothing a client knows gives
+ * it away. Never stored. The planner's gate refuses an outgoing text that
+ * contains it (`fenceTokenFault`), which closes the one way a client could
+ * learn it. Other stages keep `makeFenceToken`.
+ */
+export function plannerFenceToken(clientId: string, secret: string): string {
+  return createHmac('sha256', secret).update(`planner-fence:${clientId}`).digest('hex').slice(0, 8);
+}
+
+/** Why an outgoing text may not be sent: it repeats the fence token; null when it does not. */
+export function fenceTokenFault(text: string, token: string | undefined, what: string): string | null {
+  if (!token || !text.includes(token)) return null;
+  return `${what} contains the internal section code of the input — never repeat section borders or their code; write the text again without it`;
 }
 
 /** Opens a data section, e.g. `--- MESSAGE THREAD [a1b2c3d4] ---`. Section names stay stable so prompt text can reference them. */

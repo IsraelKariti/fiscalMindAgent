@@ -9,7 +9,7 @@ import {
   type PeopleOnFile,
 } from '../src/agents/declarationOfCapital/selfEvidentFiles.js';
 import { EMPTY_SPOUSE } from '../src/agents/declarationOfCapital/spouseIdentity.js';
-import { buildThreadTranscript } from '../src/agents/declarationOfCapital/prompt.js';
+import { buildFilesSection } from '../src/agents/declarationOfCapital/prompt.js';
 import type { Institution } from '../src/agents/declarationOfCapital/institutions.js';
 import type { DocumentFileRow, EmailRow, FileAnalysis } from '../src/db/types.js';
 
@@ -158,11 +158,11 @@ describe('the item a self-evident file creates', () => {
     } as unknown as EmailRow;
     const rows = [file('f1', { email_id: 'msg-1', filename: 'a.pdf', content_type: 'application/pdf', size_bytes: '1' } as Partial<DocumentFileRow>), file('f2', { email_id: 'msg-1', filename: 'b.pdf', content_type: 'application/pdf', size_bytes: '1' } as Partial<DocumentFileRow>)];
     const pool = selfEvidentFilesOf([rows[0]!], CLIENT, TABLE);
-    const text = buildThreadTranscript('tok', [inbound], rows, new Map(), pool);
+    const text = buildFilesSection('tok', [inbound], rows, new Map(), pool);
     const lines = text.split('\n').filter((l) => l.includes('content analysis'));
     assert.equal(lines.length, 2);
     assert.match(lines[0]!, /matches no required document \| self-evident: in the client's name — may be added without asking \(cite this file id in proven_by_file_id\) \| confidence: high/);
     assert.doesNotMatch(lines[1]!, /self-evident/);
-    assert.doesNotMatch(buildThreadTranscript('tok', [inbound], rows), /self-evident/);
+    assert.doesNotMatch(buildFilesSection('tok', [inbound], rows), /self-evident/);
   });
 });

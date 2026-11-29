@@ -10,11 +10,11 @@ import * as users from '../../db/queries/users.js';
 import * as teamQuestions from '../../db/queries/teamQuestions.js';
 import { sendWhatsAppTextAndRecord } from '../../twilio/sendAndRecord.js';
 import { closingMessageDelivery } from './closingMessage.js';
-import { buildPrompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
+import { buildPrompt, type Prompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
 import { sendClaimedDocumentsEmail, sendGoalCompleteEmail, sendTeamQuestionEmail } from './notifyAccountant.js';
 import { teamQuestionAddressee } from './teamQuestions.js';
 import { applicableFilePairs, fileMatchesDocument, isQuarantined, isVerifiedLegibleFile } from '../shared/fileEvidence.js';
-import { sanitizeInline, sanitizeUntrusted } from '../shared/promptSafety.js';
+import { plannerFenceToken, sanitizeInline, sanitizeUntrusted } from '../shared/promptSafety.js';
 import { lastInboundMessageAt, resolveSendAt, rollBlockedSendAt } from '../shared/sendAtGuard.js';
 import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
 import { capitalClientTaxYear } from '../shared/taxYear.js';
@@ -815,8 +815,9 @@ function allDocumentsSettled(documents: readonly ClientDocumentRow[]): boolean {
  */
 async function askPlanner(run: PlanRun): Promise<DecideResult> {
   const { client, clientId } = run;
-  const { systemInstruction, contents } = await buildPlannerPrompt(run);
+  const { systemInstruction, contents, inputBlocks } = await buildPlannerPrompt(run);
   const result = await decide(systemInstruction, contents, buildDecisionContext(run), (calls, turn) => executeTurn(run, calls, turn), {
+    inputBlocks,
     log: {
       userId: client.user_id,
       agentInstanceId: client.agent_instance_id,
@@ -832,7 +833,7 @@ async function askPlanner(run: PlanRun): Promise<DecideResult> {
 }
 
 /** The system prompt and the fenced data of this cycle (buildPrompt), with the prompt-only context: fetch states, unsent drafts, verification results, lost files. */
-async function buildPlannerPrompt(run: PlanRun): Promise<{ systemInstruction: string; contents: string }> {
+async function buildPlannerPrompt(run: PlanRun): Promise<Prompt> {
   const { ctx, client, clientId, history, documents, files, now, waState, taxYear, intake } = run;
   // Files the client sent that never arrived (openspec `inbound-files`): the
   // model must ask for them again, not read the caption as the document.
@@ -840,7 +841,7 @@ async function buildPlannerPrompt(run: PlanRun): Promise<{ systemInstruction: st
     await auditEvents.listForClientAction(clientId, 'file.ingest_failed'),
     files.map((f) => f.provider_attachment_id),
   );
-  const { systemInstruction, contents } = buildPrompt(
+  const prompt = buildPrompt(
     client,
     ctx.accountant,
     history,
@@ -867,7 +868,7 @@ async function buildPlannerPrompt(run: PlanRun): Promise<{ systemInstruction: st
     // no company (openspec `item-company-clarification`).
     await sitesForUnnamedRows(client, documents, waState),
   );
-  return { systemInstruction, contents };
+  return prompt;
 }
 
 /** The document-fetch section of the prompt: per website, its state and the actions the model may pick. */
@@ -946,6 +947,8 @@ function buildDecisionContext(run: PlanRun): DecisionContext {
     })),
     intake: run.intake,
     openTeamQuestion: openTeamQuestionOf(run.teamQuestions),
+    // The token of this client's prompt: an outgoing text that repeats it is refused (openspec `planner-prompt-caching`).
+    fenceToken: plannerFenceToken(run.client.id, env.SECRET_ENC_KEY),
   };
 }
 

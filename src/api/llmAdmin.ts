@@ -334,6 +334,11 @@ function toAdminCall(r: Omit<llmCalls.LlmCallRow, 'request' | 'response' | 'raw_
     // Cache-write tokens, their rate and the lifetime the call asked for (openspec `llm-call-cache-usage`).
     cacheWriteTokens: r.cache_write_tokens,
     cacheWritePricePerToken: r.cache_write_price_per_token,
+    // Per lifetime: one call can write with both (openspec `planner-message-caching`).
+    cacheWrite5mTokens: r.cache_write_5m_tokens,
+    cacheWrite1hTokens: r.cache_write_1h_tokens,
+    cacheWrite5mPricePerToken: r.cache_write_5m_price_per_token,
+    cacheWrite1hPricePerToken: r.cache_write_1h_price_per_token,
     cacheTtl: r.cache_ttl,
     cost: r.cost,
     appVersion: r.app_version,

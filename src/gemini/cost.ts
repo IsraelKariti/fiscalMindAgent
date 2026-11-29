@@ -57,6 +57,42 @@ export function cacheWriteRatesOf(
   };
 }
 
+/** The cache-write columns of a call row: the total, and a count and a rate for each lifetime. */
+export interface CacheWriteRowFields {
+  cacheWriteTokens: number;
+  /** The rate of the lifetime the request asked for on its instructions. */
+  cacheWritePricePerToken: number | null;
+  cacheWrite5mTokens: number;
+  cacheWrite1hTokens: number;
+  cacheWrite5mPricePerToken: number | null;
+  cacheWrite1hPricePerToken: number | null;
+}
+
+/**
+ * What a call row stores about cache writes (openspec `llm-call-cache-usage`).
+ * One call can write with both lifetimes (the mark that moves along a tool
+ * loop is always 5 minutes), so each lifetime keeps its own count and rate.
+ * `ttl` is the lifetime the request asked for on its instructions; null = the
+ * request carried no cache request, and no rate is recorded.
+ */
+export function cacheWriteRowFields(
+  pricing: CostRates | null,
+  usage: Pick<CostUsage, 'cacheWrite5mTokens' | 'cacheWrite1hTokens'>,
+  ttl: CacheTtl | null,
+): CacheWriteRowFields {
+  const write5m = usage.cacheWrite5mTokens ?? 0;
+  const write1h = usage.cacheWrite1hTokens ?? 0;
+  const priced = pricing !== null && ttl !== null;
+  return {
+    cacheWriteTokens: write5m + write1h,
+    cacheWritePricePerToken: priced ? cacheWriteRate(pricing, ttl) : null,
+    cacheWrite5mTokens: write5m,
+    cacheWrite1hTokens: write1h,
+    cacheWrite5mPricePerToken: priced ? cacheWriteRate(pricing, '5m') : null,
+    cacheWrite1hPricePerToken: priced ? cacheWriteRate(pricing, '1h') : null,
+  };
+}
+
 /**
  * Cached tokens and cache-write tokens are subsets of inputTokens: cached
  * ones bill at the cache-read rate, cache-write ones at the cache-write rate

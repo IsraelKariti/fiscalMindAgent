@@ -62,6 +62,10 @@ async function main(): Promise<number> {
         cachedPricePerToken: row.cached_price_per_token,
         cacheWriteTokens: row.cache_write_tokens,
         cacheWritePricePerToken: row.cache_write_price_per_token,
+        cacheWrite5mTokens: row.cache_write_5m_tokens,
+        cacheWrite1hTokens: row.cache_write_1h_tokens,
+        cacheWrite5mPricePerToken: row.cache_write_5m_price_per_token,
+        cacheWrite1hPricePerToken: row.cache_write_1h_price_per_token,
         cacheTtl: row.cache_ttl,
         rawUsage: row.raw_usage,
         // The token counts of every model turn (openspec `token-tiles-cost-and-per-turn`).

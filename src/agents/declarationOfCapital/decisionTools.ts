@@ -34,7 +34,6 @@ const EVIDENCE_PARAMS = {
   evidence_quote: z.string().describe("Verbatim quote from that message; '' when none."),
 };
 
-export const ATTESTATION_ACTIONS = ['request', 'confirmed'] as const;
 export const DOCUMENT_FETCH_ACTIONS = ['client_agreed', 'start_login', 'cancel'] as const;
 
 /** One planner tool: its name, the one-line description the model reads, and its flat parameter schema. */
@@ -78,7 +77,7 @@ const TERMINAL_TOOLS: DecisionTool[] = [
   {
     name: 'goal_complete',
     description:
-      'END the run with the goal complete: every checklist row is approved / stated / not_required AND the client confirmed the attestation summary. The system sends the fixed closing message; no send_* call.',
+      'END the run with the goal complete: every checklist row is approved / stated / not_required. No confirmation from the client is needed and none is asked for. The system sends the fixed closing message; no send_* call.',
     params: z.object({ ...REASONING_PARAM }).strict(),
   },
   {
@@ -213,17 +212,6 @@ const INTAKE_TOOLS: DecisionTool[] = [
       })
       .strict(),
   },
-  {
-    name: 'attestation',
-    description:
-      'The final-confirmation gate: request — this run\'s message IS the closing summary (evidence "" / ""; every row already settled, nothing changed in this run); confirmed — the client confirmed the summary (evidence required).',
-    params: z
-      .object({
-        action: z.enum(ATTESTATION_ACTIONS),
-        ...EVIDENCE_PARAMS,
-      })
-      .strict(),
-  },
 ];
 const DOCUMENT_FETCH_TOOL: DecisionTool = {
   name: 'document_fetch',
@@ -250,7 +238,6 @@ export const DECISION_TOOL_NAMES = [
   'state_vehicle',
   'retire_document',
   'set_company',
-  'attestation',
   'document_fetch',
   'ask_team',
 ] as const;
@@ -355,8 +342,8 @@ export function parseTurnCalls(calls: readonly ToolCall[], tools: readonly Decis
 
 /**
  * The fixed safe order the calls of one turn execute in (openspec
- * `conversation-trace`): checklist changes, then the attestation, then ties
- * and collections, then the team question, then the fetch action, then the
+ * `conversation-trace`): checklist changes, then ties and
+ * collections, then the team question, then the fetch action, then the
  * terminal call. Stable within a group.
  */
 const EXECUTION_ORDER: Record<DecisionToolName, number> = {
@@ -366,7 +353,6 @@ const EXECUTION_ORDER: Record<DecisionToolName, number> = {
   retire_document: 3,
   state_cost: 4,
   state_vehicle: 5,
-  attestation: 6,
   tie_file: 7,
   mark_collected: 8,
   ask_team: 9,
@@ -382,7 +368,7 @@ export function inExecutionOrder<T extends { name: DecisionToolName }>(calls: re
 }
 
 /** The checklist tools: judged and applied as units (a resolution with the instances added under it, an addition with its stated cost). */
-const CHECKLIST_TOOLS: ReadonlySet<DecisionToolName> = new Set(['set_required', 'set_company', 'add_instance', 'retire_document', 'state_cost', 'state_vehicle', 'attestation']);
+const CHECKLIST_TOOLS: ReadonlySet<DecisionToolName> = new Set(['set_required', 'set_company', 'add_instance', 'retire_document', 'state_cost', 'state_vehicle']);
 
 export function isChecklistTool(name: DecisionToolName): boolean {
   return CHECKLIST_TOOLS.has(name);
@@ -458,15 +444,11 @@ const NO_VEHICLE = { manufacturer: '', model: '', production_year: 0, license_pl
  * Turns the parsed calls of one unit (or of a whole turn's ties) into the raw
  * form `normalizeChanges` reads. Throws a plain Error for the within-unit
  * rules (a resolution twice for one row, a statement naming exactly one
- * target, an unknown instance name, more than one attestation or fetch call);
+ * target, an unknown instance name, more than one fetch call);
  * those surface as the unit's refusal.
  */
 export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionResponse {
   const of = (name: DecisionToolName) => calls.filter((c) => c.name === name).map((c) => c.args);
-
-  const attestations = of('attestation');
-  if (attestations.length > 1) throw new Error('attestation must be called at most once per turn');
-  const attestation = attestations[0];
 
   const fetches = of('document_fetch');
   if (fetches.length > 1) throw new Error('document_fetch must be called at most once per turn');
@@ -607,8 +589,6 @@ export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionRespons
     ...(setCompanies.length > 0 ? { set_companies: setCompanies } : {}),
     stated_costs: statedCosts,
     stated_vehicles: statedVehicles,
-    attestation: attestation ? (str(attestation.action) as DecisionResponse['attestation']) : null,
-    attestation_evidence: attestation ? evidenceOf(attestation) : null,
     team_question: ask ? { question: str(ask.question), why: str(ask.why), evidence_message_id: str(ask.evidence_message_id) } : null,
   };
 }
@@ -639,7 +619,7 @@ export function describeCall(call: ParsedToolCall, nameOf: (id: string) => strin
 export function endingCorrectionNote(): string {
   return [
     'SYSTEM NOTE: your last turn made no tool call, and this run has no ending yet. Your text is NOT sent to the client — only a tool call acts.',
-    `End the run with exactly one terminal tool: send_whatsapp_text (inside the 24h window) or send_whatsapp_template, with the full message and its send_at (a future "YYYY-MM-DD HH:MM", or "asap" for a client who is waiting right now); goal_complete only when every document is settled and the attestation is confirmed; client_declined only when the client refused the WhatsApp collection in words.`,
+    `End the run with exactly one terminal tool: send_whatsapp_text (inside the 24h window) or send_whatsapp_template, with the full message and its send_at (a future "YYYY-MM-DD HH:MM", or "asap" for a client who is waiting right now); goal_complete only when every document is settled; client_declined only when the client refused the WhatsApp collection in words.`,
     '"No message needed" is never a valid state: when there is nothing new to say, schedule a gentle reminder. Make the calls now.',
   ].join('\n');
 }

@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import {
   addInstanceDetail,
   askTeamDetail,
-  attestationDetail,
   attributeCollectionOutcome,
   concludeDetail,
   refusedDetail,
@@ -23,7 +22,7 @@ import type { DocumentFileRow } from '../src/db/types.js';
 // Every planner tool is an audited step name (openspec `conversation-trace`): a compile-time check.
 const TOOL_ACTIONS: AuditAction[] = [...DECISION_TOOL_NAMES];
 test('every planner tool name is an audit action', () => {
-  assert.equal(TOOL_ACTIONS.length, 15);
+  assert.equal(TOOL_ACTIONS.length, 14);
 });
 
 // openspec `team-questions`: the ask_team step carries the question, the reason, the addressee and the stored id.
@@ -124,7 +123,7 @@ test('add_instance: the created row, its status, the accepted and the refused fi
   assert.equal(addInstanceDetail(call('add_instance', { anchor_document_id: 'd2', name: 'x' }), docName, fileName, { row: null, evidence: null, acceptedFileIds: [], refused: [] }).reason, 'no change: the row was not created');
 });
 
-test('retire_document, state_cost, state_vehicle and attestation carry their parameters and outcome', () => {
+test('retire_document, state_cost and state_vehicle carry their parameters and outcome', () => {
   assert.deepEqual(retireDocumentDetail(call('retire_document', { document_id: 'd1', evidence_quote: 'אין לי' }), docName, { applied: true, evidence: { message_id: 'm1', quote: 'אין לי' }, replacedBy: 'documents' }), {
     tool: 'retire_document',
     documentId: 'd1',
@@ -147,8 +146,6 @@ test('retire_document, state_cost, state_vehicle and attestation carry their par
   const vehicle = stateVehicleDetail(call('state_vehicle', { document_id: 'd1', instance_name: '', manufacturer: 'מאזדה' }), docName, { documentId: null, applied: true, factsLine: 'מאזדה', statementCount: 2 });
   assert.equal(vehicle.reason, 'stated: מאזדה');
   assert.equal(vehicle.statementCount, 2);
-  assert.equal(attestationDetail(call('attestation', { action: 'confirmed', evidence_quote: 'מאשר' }), { applied: true }).reason, 'attestation confirmed');
-  assert.deepEqual(attestationDetail(call('attestation', { action: 'request' }), { applied: true, emailId: 'e1' }), { tool: 'attestation', action: 'request', emailId: 'e1', applied: true, reason: 'attestation requested on draft e1' });
 });
 
 const ctx = () => ({
@@ -317,7 +314,7 @@ test('concludeDetail: how the run ended, the reasoning of the terminal call, the
     send_at: '2026-11-27 10:00',
     reason: 'message scheduled for 2026-11-27 10:00 · 2 turns',
   });
-  assert.equal(concludeDetail({ kind: 'goal_complete', reasoning: 'r', turns: 1 }).reason, 'goal completed (every row settled and the attestation confirmed) · 1 turn');
+  assert.equal(concludeDetail({ kind: 'goal_complete', reasoning: 'r', turns: 1 }).reason, 'goal completed (every row settled) · 1 turn');
   assert.equal(concludeDetail({ kind: 'client_declined', reasoning: 'r', turns: 1 }).decision, 'client_declined');
   const failed = concludeDetail({ kind: 'failed', why: 'no_ending', turns: 3 }) as Record<string, unknown>;
   assert.equal(failed.decision, 'failed');

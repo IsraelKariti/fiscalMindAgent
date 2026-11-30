@@ -194,22 +194,6 @@ export function stateVehicleDetail(
   };
 }
 
-export function attestationDetail(call: ParsedToolCall, outcome: { applied: boolean; emailId?: string }) {
-  const action = str(call.args.action);
-  return {
-    ...toolHeader(call),
-    action,
-    ...callEvidence(call.args),
-    ...(outcome.emailId ? { emailId: outcome.emailId } : {}),
-    applied: outcome.applied,
-    reason: !outcome.applied
-      ? `${action}: not applied`
-      : action === 'confirmed'
-        ? 'attestation confirmed'
-        : `attestation requested on draft ${outcome.emailId ?? '?'}`,
-  };
-}
-
 /** What the collect step decided and did, as plan.ts collects it: the input of the per-call attribution. */
 export interface CollectionResult {
   newlyCollected: readonly string[];
@@ -420,7 +404,7 @@ export function concludeDetail(ending: RunEnding) {
     case 'message':
       return { ...base, decision: 'follow_up', reasoning: ending.reasoning, emailId: ending.emailId, send_at: ending.sendAt, reason: `message scheduled for ${ending.sendAt} · ${turns}` };
     case 'goal_complete':
-      return { ...base, decision: 'goal_complete', reasoning: ending.reasoning, reason: `goal completed (every row settled and the attestation confirmed) · ${turns}` };
+      return { ...base, decision: 'goal_complete', reasoning: ending.reasoning, reason: `goal completed (every row settled) · ${turns}` };
     case 'client_declined':
       return { ...base, decision: 'client_declined', reasoning: ending.reasoning, reason: `the client declined: the decline routine answers and pauses · ${turns}` };
     case 'failed':

@@ -15,6 +15,7 @@ import { registerClientSourceRoutes } from '../shared/clientSourcesRoutes.js';
 import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
 import { sendGoalCompleteEmail } from './notifyAccountant.js';
 import { sendClosingMessage } from './plan.js';
+import { goalTransitionAfterChange } from './goalCompletion.js';
 import { InstanceSettingsSchema, parseSettings } from './settings.js';
 import { createTestClient } from './testClient.js';
 import { backfillTaxAdvisors } from './taxAdvisorBackfill.js';
@@ -67,23 +68,15 @@ const MANUAL_TRANSITIONS: Record<string, DocumentStatus[]> = {
  * While the goal stays pending, an already-scheduled email is left alone — the updated list is
  * picked up when the next email is drafted.
  *
- * Done = every row approved/not_required/retired AND the client's attestation
- * stands — and a manual change that reopens a settled list voids any earlier
- * attestation (a stale confirmation must not complete the goal later).
+ * Done = every row approved/stated/not_required/retired, with no confirmation
+ * from the client (openspec `declaration-completion`).
  */
 async function onDocumentsChanged(clientId: string): Promise<void> {
   const [client, docs] = await Promise.all([clients.getById(clientId), clientDocuments.listForClient(clientId)]);
   if (!client) return;
-  const settled =
-    docs.length > 0 &&
-    docs.every((d) => d.status === 'approved' || d.status === 'stated' || d.status === 'not_required' || d.status === 'retired');
-  const attestationTouched =
-    typeof client.agent_fields['attestation_confirmed_at'] === 'string' ||
-    typeof client.agent_fields['attestation_request_email_id'] === 'string';
-  if (!settled && attestationTouched) await clients.clearAttestation(clientId);
-  const allCollected = settled && typeof client.agent_fields['attestation_confirmed_at'] === 'string';
+  const transition = goalTransitionAfterChange(docs, client.goal_status);
 
-  if (allCollected && client.goal_status === 'pending') {
+  if (transition === 'complete') {
     await clients.updateGoalStatus(clientId, 'complete');
     // Report the finished collection back to the board row's documents status column.
     void syncMondayDocumentsStatus(clientId);
@@ -92,7 +85,7 @@ async function onDocumentsChanged(clientId: string): Promise<void> {
     // inside an open 24h window; silently skipped otherwise (never a template).
     await sendClosingMessage(client, new Date());
     sendGoalCompleteEmail(client).catch((err) => logger.error('goal-complete notification failed', err, { clientId }));
-  } else if (!allCollected && client.goal_status === 'complete') {
+  } else if (transition === 'reopen') {
     await clients.updateGoalStatus(clientId, 'pending');
     // The goal reopened — the board must not keep claiming the documents are in.
     void syncMondayDocumentsStatus(clientId);

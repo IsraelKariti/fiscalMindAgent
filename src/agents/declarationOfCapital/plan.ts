@@ -30,10 +30,10 @@ import { childDisplayName } from './splitChildNames.js';
 import { assignFilesToNewRows, filterPairsByCompany, type NewRowFiles } from './fileTies.js';
 import { planCompanySplit } from './companySplit.js';
 import { lostFilesByMessage } from './lostFiles.js';
+import { isListSettled, isSettledStatus } from './goalCompletion.js';
 import {
   addInstanceDetail,
   askTeamDetail,
-  attestationDetail,
   attributeCollectionOutcome,
   concludeDetail,
   refusedDetail,
@@ -144,7 +144,7 @@ interface RunEnded {
   sendAt?: string;
 }
 
-/** What the run did so far — the cross-call rules read it (a decline after a tie, a second ask, the attestation request after a change). */
+/** What the run did so far — the cross-call rules read it (a decline after a tie, a second ask). */
 interface RunState {
   ended: RunEnded | null;
   /** `ask_team` was accepted in this run. */
@@ -153,8 +153,6 @@ interface RunState {
   tied: boolean;
   /** A resolution, addition, retirement, company set or statement was applied in this run. */
   changed: boolean;
-  /** An accepted `attestation(request)`: this run's message is the summary (applied with the message). */
-  pendingAttestationRequest: ParsedToolCall | null;
   /** An accepted `document_fetch`: applied with the message (or with the goal completion). */
   pendingFetch: { call: ParsedToolCall; decision: DocumentFetchDecision } | null;
 }
@@ -166,7 +164,6 @@ function judgeStateOf(state: RunState): RunJudgeState {
     asked: state.asked,
     fetchSet: state.pendingFetch !== null,
     tied: state.tied,
-    attestationRequested: state.pendingAttestationRequest !== null,
     endedBy: state.ended?.call.name ?? null,
   };
 }
@@ -180,8 +177,8 @@ interface PendingStep {
 
 /**
  * One planner run in progress: what every step below shares. `documents`,
- * `files`, `intake` and `attestationConfirmed` are reloaded or changed by
- * the executors between turns; `history` and `waState` are the snapshot the
+ * `files` and `intake` are reloaded or changed by the executors between
+ * turns; `history` and `waState` are the snapshot the
  * run started from. `calls` and the `turn*` fields are the current turn's.
  */
 interface PlanRun {
@@ -200,7 +197,6 @@ interface PlanRun {
   waState: WaChannelState;
   documentFetchContexts: DocumentFetchContext[];
   intake: IntakeDecisionState;
-  attestationConfirmed: boolean;
   /** The questions the agent asked the client's team, newest first (openspec `team-questions`): the prompt section and the one-open-question gate. */
   teamQuestions: TeamQuestionRow[];
   state: RunState;
@@ -384,9 +380,8 @@ function recordRefusedStep(run: PlanRun, call: ParsedToolCall, reason: string): 
  * each unit assembled and judged on its own (normalizeChanges) against the live
  * context, the accepted units merged and applied together in the fixed order
  * (resolutions, companies, additions, retirements, stated costs, vehicle
- * facts, the attestation confirmation). A unit the rules refuse answers every
- * call of it with the refusal and changes nothing. An attestation request is
- * judged last (it needs a run that changed nothing) and rides on the message.
+ * facts). A unit the rules refuse answers every call of it with the refusal
+ * and changes nothing.
  */
 async function runChecklistUnits(run: PlanRun, ctx: DecisionContext, checks: GateCheck[]): Promise<void> {
   if (!run.calls.some((c) => isChecklistTool(c.name))) return;
@@ -401,15 +396,7 @@ async function runChecklistUnits(run: PlanRun, ctx: DecisionContext, checks: Gat
   await applyStatedCosts(run, merged, changes);
   await applyVehicleDeclarations(run, merged, changes);
   await settleChecklistChanges(run, changes);
-  await applyAttestationConfirmed(run, merged);
   if (changes.applied > 0) run.state.changed = true;
-  if (merged.attestation?.action === 'request') {
-    const call = run.calls.find((c) => c.name === 'attestation' && c.args.action === 'request');
-    if (call) {
-      run.state.pendingAttestationRequest = call;
-      recordToolStep(run, call, { ...attestationDetail(call, { applied: true }), reason: "noted: this run's message is the attestation summary (stamped when it is scheduled)" });
-    }
-  }
 }
 
 /**
@@ -483,9 +470,7 @@ async function reloadSnapshot(run: PlanRun): Promise<void> {
   run.documents = await clientDocuments.listForClient(clientId);
   run.files = await documentFiles.listForClient(clientId);
   run.fileById = new Map(run.files.map((f) => [f.id, f]));
-  const { intake, attestationConfirmed } = await buildIntakeState(client, run.history, run.documents, run.files);
-  run.intake = intake;
-  run.attestationConfirmed = attestationConfirmed || run.attestationConfirmed;
+  run.intake = buildIntakeState(client, run.history, run.documents, run.files);
 }
 
 /** The `ask_team` call of the turn: once per run, before the message, never while a question is open (openspec `team-questions`). */
@@ -517,7 +502,7 @@ function runDocumentFetch(run: PlanRun, ctx: DecisionContext): void {
  * The terminal calls of the turn, in order: the first accepted one ends the run
  * (a message scheduled, the goal completed, the client declined); every later
  * call is refused. A message is judged by the window and template rules and
- * its send time; goal_complete by the live checklist and attestation;
+ * its send time; goal_complete by the live checklist;
  * client_declined by the run having done nothing else.
  */
 async function runTerminals(run: PlanRun, ctx: DecisionContext): Promise<void> {
@@ -679,7 +664,7 @@ async function loadPlanningContext(ctx: AgentContext): Promise<PlanRun> {
   const files = await documentFiles.listForClient(clientId);
   const waState = await loadWaChannelOrThrow(client, now, agentType);
   const documentFetchContexts = await loadDocumentFetchContexts(client, documents, waState, lastInboundWhatsAppAt(history));
-  const { intake, attestationConfirmed } = await buildIntakeState(client, history, documents, files);
+  const intake = buildIntakeState(client, history, documents, files);
   const questions = await teamQuestions.listForClient(clientId);
   return {
     ctx,
@@ -695,9 +680,8 @@ async function loadPlanningContext(ctx: AgentContext): Promise<PlanRun> {
     waState,
     documentFetchContexts,
     intake,
-    attestationConfirmed,
     teamQuestions: questions,
-    state: { ended: null, asked: false, tied: false, changed: false, pendingAttestationRequest: null, pendingFetch: null },
+    state: { ended: null, asked: false, tied: false, changed: false, pendingFetch: null },
     calls: [],
     turnResults: new Map(),
     turnDetails: new Map(),
@@ -734,17 +718,15 @@ function lastInboundWhatsAppAt(history: readonly EmailRow[]): Date | null {
 }
 
 /**
- * Intake: what the validator lets the model resolve, and where the
- * attestation gate stands. The request is trusted only once its draft
- * actually SENT (sent_at set) — an abandoned draft is not a request — and
- * only inbound messages after that send can confirm it.
+ * Intake: what the validator lets the model resolve, and whether every row
+ * is settled (the goal may complete then — openspec `declaration-completion`).
  */
-async function buildIntakeState(
+function buildIntakeState(
   client: ClientRow,
   history: readonly EmailRow[],
   documents: readonly ClientDocumentRow[],
   files: readonly DocumentFileRow[],
-): Promise<{ intake: IntakeDecisionState; attestationConfirmed: boolean }> {
+): IntakeDecisionState {
   // The model quotes from the sanitized transcript it reads (bidi/zero-width
   // chars stripped, fences defanged) — validate against that same view, or
   // legitimate quotes of messages with invisible characters would never match.
@@ -753,11 +735,7 @@ async function buildIntakeState(
       .filter((m) => m.direction === 'inbound')
       .map((m) => [m.id, `${sanitizeInline(m.subject ?? '', 300)}\n${sanitizeUntrusted(m.body, 10_000)}`] as const),
   );
-  const attestationConfirmed = typeof client.agent_fields['attestation_confirmed_at'] === 'string';
-  const requestEmailId = client.agent_fields['attestation_request_email_id'];
-  const requestEmail = typeof requestEmailId === 'string' ? await emails.getById(requestEmailId) : null;
-  const requestSentAt = requestEmail?.sent_at ?? null;
-  const intake: IntakeDecisionState = {
+  return {
     resolvable: documents
       .filter((d) => d.status === 'unresolved' || d.status === 'not_required')
       .map((d) => ({
@@ -785,26 +763,8 @@ async function buildIntakeState(
     // Reports of a known institution in the client's or spouse's name that may
     // create their own item without a quote (openspec `unlisted-files`).
     selfEvidentFiles: selfEvidentFilesOf(files, { clientName: client.name, spouse: readSpouse(client.agent_fields) }),
-    allSettled: allDocumentsSettled(documents),
-    attestationRequested: requestSentAt !== null,
-    confirmableMessageIds: new Set(
-      requestSentAt === null
-        ? []
-        : history
-            .filter((m) => m.direction === 'inbound' && (m.sent_at ?? m.created_at) > requestSentAt)
-            .map((m) => m.id),
-    ),
-    attestationConfirmed,
+    allSettled: isListSettled(documents),
   };
-  return { intake, attestationConfirmed };
-}
-
-/** Every row is settled: approved, stated in the chat, not needed, or retired. The verification pipeline (or the client's checked statement), not receipt, is what closes a document. */
-function allDocumentsSettled(documents: readonly ClientDocumentRow[]): boolean {
-  return (
-    documents.length > 0 &&
-    documents.every((d) => d.status === 'approved' || d.status === 'stated' || d.status === 'not_required' || d.status === 'retired')
-  );
 }
 
 /**
@@ -854,7 +814,6 @@ async function buildPlannerPrompt(run: PlanRun): Promise<Prompt> {
     {
       unresolvedCount: intake.resolvable.filter((r) => r.status === 'unresolved').length,
       allSettled: intake.allSettled,
-      attestation: intake.attestationConfirmed ? 'confirmed' : intake.attestationRequested ? 'requested' : 'none',
     },
     await loadUnsentDrafts(run),
     verificationResultsForPrompt(run),
@@ -1316,18 +1275,13 @@ async function applyVehicleDeclarations(run: PlanRun, decision: NormalizedChange
 }
 
 /**
- * After the checklist changed: a reopened checklist voids any earlier
- * attestation (a stale confirmation must never complete the goal over a
- * changed list), the documents are reloaded, and the accountant hears about
- * rows born 'claimed' — the same touchpoint as claim-marks.
+ * After the checklist changed: the documents are reloaded, and the
+ * accountant hears about rows born 'claimed' — the same touchpoint as
+ * claim-marks.
  */
 async function settleChecklistChanges(run: PlanRun, changes: ChecklistChanges): Promise<void> {
-  const { client, clientId, intake } = run;
+  const { client, clientId } = run;
   if (changes.applied > 0) {
-    if (intake && (intake.attestationRequested || intake.attestationConfirmed)) {
-      await clients.clearAttestation(clientId);
-      run.attestationConfirmed = false;
-    }
     run.documents = await clientDocuments.listForClient(clientId);
     publishClientUpdated(clientId);
     logger.info('intake changes applied', { clientId, count: changes.applied });
@@ -1337,27 +1291,6 @@ async function settleChecklistChanges(run: PlanRun, changes: ChecklistChanges): 
       logger.error('claimed-documents notification failed', err, { clientId }),
     );
   }
-}
-
-/**
- * apply_attestation (confirmed) — the client confirmed the closing summary:
- * validated to cite a real post-summary inbound message; recorded with its
- * evidence.
- */
-async function applyAttestationConfirmed(run: PlanRun, decision: NormalizedChanges): Promise<void> {
-  if (decision.attestation?.action !== 'confirmed') return;
-  const { client, clientId } = run;
-  await clients.setAttestationConfirmed(clientId, decision.attestation.evidence);
-  run.attestationConfirmed = true;
-  recordAudit({
-    actorType: 'agent',
-    action: 'client.attestation_confirmed',
-    agentInstanceId: client.agent_instance_id,
-    clientId,
-    detail: { clientName: client.name, evidence: decision.attestation.evidence },
-  });
-  const call = run.calls.find((c) => c.name === 'attestation' && c.args.action === 'confirmed');
-  if (call) recordToolStep(run, call, attestationDetail(call, { applied: true }));
 }
 
 /**
@@ -1637,16 +1570,20 @@ function pickVerificationTargets(run: PlanRun, o: CollectionOutcome): { document
 
 /**
  * goal.completed — the `goal_complete` terminal call (openspec
- * `planner-answer-tools`): accepted only when every row is settled AND the
- * client confirmed the attestation summary, judged on the live documents, not
- * on the model's word; clients with no configured documents trust the call
- * (legacy behavior). Refused otherwise, with the reason as the result, and the
+ * `planner-answer-tools`, `declaration-completion`): accepted only when every
+ * row is settled, judged on the live documents, not on the model's word, with
+ * no confirmation from the client; clients with no configured documents trust
+ * the call (legacy behavior). Refused otherwise, with the reason as the result, and the
  * run goes on. On acceptance the pending fetch action lands, the goal flips to
  * complete, the closing message goes out and the accountant is told.
  */
 async function completeGoal(run: PlanRun, call: ParsedToolCall): Promise<void> {
   const { client, clientId, documents, agentType, taxYear } = run;
-  const judged = judgeGoalComplete(call, { hasDocuments: documents.length > 0, allSettled: allDocumentsSettled(documents), attestationConfirmed: run.attestationConfirmed }, judgeStateOf(run.state));
+  const judged = judgeGoalComplete(
+    call,
+    { hasDocuments: documents.length > 0, allSettled: isListSettled(documents), unsettled: documents.filter((d) => !isSettledStatus(d.status)).map((d) => d.name) },
+    judgeStateOf(run.state),
+  );
   if (!judged.ok) {
     refuseCall(run, call, judged.refusal);
     return;
@@ -1657,7 +1594,7 @@ async function completeGoal(run: PlanRun, call: ParsedToolCall): Promise<void> {
   const fetch = documentFetchDecisionOf(run);
   await applyDocumentFetchAction(client, fetch.action, fetch.targetCtx, fetch.keys, taxYear, { emailId: null, delayMs: 0 });
   recordDocumentFetchStep(run, fetch, null);
-  recordToolStep(run, call, { tool: call.name, ...(call.turn !== undefined ? { turn: call.turn } : {}), reasoning: String(call.args.reasoning ?? ''), applied: true, reason: 'goal completed (every row settled and the attestation confirmed)' });
+  recordToolStep(run, call, { tool: call.name, ...(call.turn !== undefined ? { turn: call.turn } : {}), reasoning: String(call.args.reasoning ?? ''), applied: true, reason: 'goal completed (every row settled)' });
   await clients.updateGoalStatus(clientId, 'complete');
   // Report the finished collection back to the board row's documents status column.
   void syncMondayDocumentsStatus(clientId);
@@ -1754,8 +1691,7 @@ interface ReplyInput {
 /**
  * send_whatsapp_* — the run's message, the terminal call: its send time is
  * rolled off weekends and chagim (sendAtGuard), the draft is scheduled (review
- * mode or the send job), the attestation request is stamped on this very draft
- * when the message is the closing summary, and the document-fetch action lands
+ * mode or the send job), and the document-fetch action lands
  * after the draft exists (start_login is enqueued against the heads-up draft,
  * so the browser login — and the OTP it triggers — can only run after that
  * message actually goes out). Ends the run.
@@ -1819,7 +1755,6 @@ async function scheduleReply(run: PlanRun, decision: ReplyInput): Promise<void> 
     },
     { type: 'email', id: emailId },
   );
-  await applyAttestationRequest(run, emailId, sendAtLabel, resolved.requested);
   const fetch = documentFetchDecisionOf(run);
   await applyDocumentFetchAction(client, fetch.action, fetch.targetCtx, fetch.keys, taxYear, {
     emailId,
@@ -1835,25 +1770,4 @@ async function scheduleReply(run: PlanRun, decision: ReplyInput): Promise<void> 
     send_at_utc: sendAtUtc.toISOString(),
     reasoning: decision.reasoning,
   });
-}
-
-/**
- * apply_attestation (request) — this very draft is the closing summary.
- * Stamped by email id — the confirmation validator only trusts it once the
- * row actually sent, so an abandoned draft never becomes a request.
- */
-async function applyAttestationRequest(run: PlanRun, emailId: string, sendAt: string, requested: 'asap' | 'time'): Promise<void> {
-  const call = run.state.pendingAttestationRequest;
-  if (!call) return;
-  run.state.pendingAttestationRequest = null;
-  const { client, clientId } = run;
-  await clients.setAttestationRequest(clientId, emailId);
-  recordAudit({
-    actorType: 'agent',
-    action: 'client.attestation_requested',
-    agentInstanceId: client.agent_instance_id,
-    clientId,
-    detail: { clientName: client.name, emailId, send_at: sendAt, requested },
-  });
-  recordToolStep(run, call, attestationDetail(call, { applied: true, emailId }), { type: 'email', id: emailId });
 }

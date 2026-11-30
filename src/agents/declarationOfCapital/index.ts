@@ -17,7 +17,7 @@ import type { AgentTypeDefinition } from '../types.js';
  * with clients over WhatsApp to collect the documents a הצהרת הון needs as of
  * the 31.12.{{tax_year}} valuation date (client_documents, seeded from the
  * catalog and resolved by the intake interview), with LLM-scheduled
- * follow-ups, per-document verification and the closing attestation.
+ * follow-ups and per-document verification; the goal completes when the list is settled.
  */
 export const declarationOfCapitalAgent: AgentTypeDefinition = {
   id: DECLARATION_OF_CAPITAL,

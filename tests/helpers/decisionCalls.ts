@@ -107,7 +107,6 @@ export function callsOf(raw: TestAnswer): ToolCall[] {
       },
     });
   }
-  if (raw.attestation) calls.push({ name: 'attestation', args: { action: raw.attestation, ...ev(raw.attestation_evidence) } });
   if (raw.team_question) calls.push({ name: 'ask_team', args: { question: raw.team_question.question, why: raw.team_question.why, evidence_message_id: raw.team_question.evidence_message_id } });
   if (raw.document_fetch_action) {
     calls.push({

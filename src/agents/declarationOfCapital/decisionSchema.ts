@@ -248,15 +248,6 @@ export const DecisionResponseSchema = z.object({
     }),
   ),
   /**
-   * Capital-declaration attestation gate (null for other agents): 'request' —
-   * this decision's message IS the closing completeness summary (valid only
-   * when every row is settled); 'confirmed' — the client explicitly confirmed
-   * the summary (requires attestation_evidence citing a post-request inbound
-   * message).
-   */
-  attestation: z.enum(['request', 'confirmed']).nullable(),
-  attestation_evidence: z.object({ message_id: z.string(), quote: z.string() }).nullable(),
-  /**
    * A question for the client's team member (openspec `team-questions`, the
    * `ask_team` tool): valid only on a follow_up whose message tells the client
    * the office is being consulted, and never while a question is open.
@@ -396,9 +387,6 @@ export interface CompanySetting {
   evidence: QuoteEvidence;
 }
 
-/** A validated attestation step (capital declaration). */
-export type AttestationDecision = { action: 'request' } | { action: 'confirmed'; evidence: QuoteEvidence };
-
 /** A validated question for the client's team member (openspec `team-questions`). */
 export interface TeamQuestionDecision {
   question: string;
@@ -425,8 +413,6 @@ export interface NormalizedChanges {
   statedCosts: StatedCostDecision[];
   /** Vehicle facts stated in the chat for existing items (openspec `vehicle-declaration`); facts on new instances travel on the instances. */
   statedVehicles: StatedVehicleDecision[];
-  /** 'confirmed' is a state change applied at once; 'request' rides on the run's message. */
-  attestation: AttestationDecision | null;
   /** A question for the team (openspec `team-questions`). */
   teamQuestion: TeamQuestionDecision | null;
 }
@@ -443,7 +429,6 @@ export function emptyChanges(): NormalizedChanges {
     setCompanies: [],
     statedCosts: [],
     statedVehicles: [],
-    attestation: null,
     teamQuestion: null,
   };
 }
@@ -461,7 +446,6 @@ export function mergeChanges(units: readonly NormalizedChanges[]): NormalizedCha
     out.setCompanies.push(...u.setCompanies);
     out.statedCosts.push(...u.statedCosts);
     out.statedVehicles.push(...u.statedVehicles);
-    out.attestation = u.attestation ?? out.attestation;
     out.teamQuestion = u.teamQuestion ?? out.teamQuestion;
   }
   return out;
@@ -532,14 +516,8 @@ export interface IntakeDecisionState {
    * create their own item when cited by `proven_by_file_id`. Absent = none.
    */
   selfEvidentFiles?: Map<string, SelfEvidentFile>;
-  /** Every checklist row is settled (approved / not_required) — precondition for attestation 'request'. */
+  /** Every checklist row is settled (approved / stated / not_required / retired) — the goal may complete (openspec `declaration-completion`). */
   allSettled: boolean;
-  /** The attestation summary was actually SENT (not merely drafted). */
-  attestationRequested: boolean;
-  /** Ids of inbound messages received after the sent request — the only valid confirmation sources. */
-  confirmableMessageIds: Set<string>;
-  /** Confirmation already recorded — no further attestation action is valid. */
-  attestationConfirmed: boolean;
 }
 
 /**
@@ -1352,45 +1330,6 @@ function validateRetirements(raw: DecisionResponse, ctx: DecisionContext): Docum
 }
 
 /**
- * Validates the attestation step (capital declaration): 'request' only once
- * every row is settled and nothing changed in this run (the run's message is
- * the summary — it rides on the terminal call); 'confirmed' only for a sent
- * request, citing a post-request inbound message verbatim.
- */
-function validateAttestation(raw: DecisionResponse, ctx: DecisionContext, state: RunChangeState): AttestationDecision | null {
-  if (!raw.attestation) return null;
-  const intake = ctx.intake;
-  if (!intake) throw new Error('attestation is not applicable to this agent — leave it null');
-  if (intake.attestationConfirmed) {
-    throw new Error('attestation is already confirmed for this client — leave the field null');
-  }
-  if (raw.attestation === 'request') {
-    // A cost stated in this run settles an item only now (openspec
-    // `chat-stated-cost`): the summary waits for the next run like any change.
-    const changesThisUnit =
-      (raw.resolved_documents ?? []).length +
-      (raw.added_instances ?? []).length +
-      (raw.retired_documents ?? []).length +
-      (raw.stated_costs ?? []).length +
-      (raw.stated_vehicles ?? []).length;
-    if (!intake.allSettled || changesThisUnit > 0 || state.changesBefore) {
-      throw new Error(
-        "attestation 'request' is valid only when every document is already settled (approved / stated / not_required) and no resolution, addition, retirement, stated cost or vehicle statement was made in this run — the summary goes in the next run; send this run's message without the request",
-      );
-    }
-    return { action: 'request' };
-  }
-  if (!intake.attestationRequested) {
-    throw new Error("attestation 'confirmed' is invalid — no attestation summary has been sent to the client yet");
-  }
-  const evidence = validateEvidence(raw.attestation_evidence, intake.inboundTexts, "attestation 'confirmed'");
-  if (!intake.confirmableMessageIds.has(evidence.message_id)) {
-    throw new Error("attestation 'confirmed': the cited message predates the attestation summary — only a reply to the summary can confirm it");
-  }
-  return { action: 'confirmed', evidence };
-}
-
-/**
  * A follow_up's send_at: the trimmed wall-clock time, the literal ASAP_SEND_AT
  * (case-insensitive), or null when the value is missing or neither form.
  */
@@ -1412,7 +1351,7 @@ export class DecisionRejectedError extends Error {
   }
 }
 
-/** What the run did before this unit: the attestation request needs a run that changed nothing. */
+/** What the run did before this unit. No rule reads it today; the callers keep passing it for the next cross-unit rule. */
 export interface RunChangeState {
   /** A resolution, addition, retirement, company set or statement was already applied in this run or in an earlier unit of this turn. */
   changesBefore: boolean;
@@ -1421,7 +1360,7 @@ export interface RunChangeState {
 /**
  * Judges one unit of calls (openspec `planner-answer-tools`, "Each call is
  * judged and executed on its own"): the intake resolutions, additions,
- * retirements, company sets, stated costs and vehicle facts, the attestation,
+ * retirements, company sets, stated costs and vehicle facts,
  * the file ties, the fetch action and the team question of the unit, each by
  * the rule that applies to it alone, against the live context. Throws a plain
  * Error with the refusal the model is answered with; the checks the validators
@@ -1435,7 +1374,6 @@ export function normalizeChanges(raw: DecisionResponse, ctx: DecisionContext, st
   const setCompanies = validateSetCompanies(raw, ctx, checks);
   const statedCosts = validateStatedCosts(raw, ctx, resolutions, addedInstances, checks);
   const statedVehicles = validateStatedVehicles(raw, ctx, resolutions, addedInstances, checks);
-  const attestation = validateAttestation(raw, ctx, state);
   const matchedFiles = validateMatchedFiles(raw, ctx);
   return {
     collected_document_ids: raw.collected_document_ids,
@@ -1447,7 +1385,6 @@ export function normalizeChanges(raw: DecisionResponse, ctx: DecisionContext, st
     setCompanies,
     statedCosts,
     statedVehicles,
-    attestation,
     teamQuestion: validateTeamQuestion(raw, ctx),
   };
 }

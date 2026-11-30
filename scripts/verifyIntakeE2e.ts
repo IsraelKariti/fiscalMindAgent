@@ -108,20 +108,9 @@ async function main() {
     const unresolvedToCollected = await api('PATCH', `/clients/${client.id}/documents/${c.id}`, { status: 'collected' });
     check('unresolved → collected refused (400)', unresolvedToCollected.status === 400);
 
-    // 6. A manual change on an unsettled list voids a standing attestation.
-    await pool.query(
-      `UPDATE clients SET agent_fields = agent_fields ||
-         '{"attestation_request_email_id":"e2e","attestation_confirmed_at":"2026-08-20T00:00:00Z"}'::jsonb
-       WHERE id = $1`,
-      [client.id],
-    );
+    // 6. A manual reopen of an approved row is allowed.
     const reopen = await api('PATCH', `/clients/${client.id}/documents/${a.id}`, { status: 'pending' });
     check('approved → pending (reopen) allowed', reopen.status === 200);
-    const { rows: after } = await pool.query(`SELECT agent_fields FROM clients WHERE id = $1`, [client.id]);
-    check(
-      'reopen voided the stale attestation',
-      after[0] && !('attestation_confirmed_at' in after[0].agent_fields) && !('attestation_request_email_id' in after[0].agent_fields),
-    );
 
     // 7. Goal stayed open throughout (nothing here may complete it or schedule sends).
     const { rows: goal } = await pool.query(`SELECT goal_status, paused FROM clients WHERE id = $1`, [client.id]);

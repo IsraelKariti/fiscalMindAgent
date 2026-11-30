@@ -18,9 +18,6 @@ const intake: IntakeDecisionState = {
   ],
   inboundTexts: new Map([['msg-1', 'אין לי רכב. שילמתי 85,000 על הדירה']]),
   allSettled: false,
-  attestationRequested: false,
-  confirmableMessageIds: new Set(),
-  attestationConfirmed: false,
 };
 const ctx: DecisionContext = { windowOpen: true, templates: [], intake };
 const noEvidence = { evidence_message_id: '', evidence_quote: '' };
@@ -50,7 +47,7 @@ describe('a tie and the message in one run', () => {
     const run = judgeRun([tie(), mark()], ctx);
     assert.deepEqual(run.refusals, []);
     assert.equal(run.ending, 'none');
-    assert.equal(normalizeAnswer({ collected_document_ids: ['doc-bank'], matched_files: [{ file_id: 'file-1', document_id: 'doc-bank', evidence: null }], document_fetch_action: null, document_fetch_provider: null, document_fetch_document_keys: null, resolved_documents: null, added_instances: null, retired_documents: null, stated_costs: [], stated_vehicles: [], attestation: null, attestation_evidence: null }, ctx).decision, 'none');
+    assert.equal(normalizeAnswer({ collected_document_ids: ['doc-bank'], matched_files: [{ file_id: 'file-1', document_id: 'doc-bank', evidence: null }], document_fetch_action: null, document_fetch_provider: null, document_fetch_document_keys: null, resolved_documents: null, added_instances: null, retired_documents: null, stated_costs: [], stated_vehicles: [] }, ctx).decision, 'none');
   });
 
   it('a stated cost ties no file and the run ends with its message', () => {
@@ -104,20 +101,22 @@ describe('a refused call is answered and the run goes on', () => {
 });
 
 describe('goal_complete', () => {
-  it('refused while rows are unsettled, refused while the attestation is not confirmed, accepted when both hold', () => {
+  it('refused while rows are unsettled, naming them; accepted on a settled list with no confirmation from the client', () => {
     assert.match(judgeRun([goal], ctx).refusals[0]!.reason, /documents are still unsettled/);
+    const named = judgeRun([goal], ctx, { hasDocuments: true, allSettled: false, unsettled: ['אישור יתרה בבנק', 'רישיון רכב'] });
+    assert.match(named.refusals[0]!.reason, /documents are still unsettled.*: אישור יתרה בבנק, רישיון רכב$/);
+    assert.equal(named.ending, 'none');
     const settled: DecisionContext = { ...ctx, intake: { ...intake, allSettled: true } };
-    assert.match(judgeRun([goal], settled).refusals[0]!.reason, /the attestation is not confirmed/);
-    const done = judgeRun([goal], { ...ctx, intake: { ...intake, allSettled: true, attestationConfirmed: true } });
+    const done = judgeRun([goal], settled);
     assert.deepEqual(done.refusals, []);
     assert.equal(done.ending, 'goal_complete');
     assert.equal(done.reasoning, 'all in');
     // A client with no configured documents trusts the call (legacy behavior).
-    assert.equal(judgeRun([goal], ctx, { hasDocuments: false, allSettled: false, attestationConfirmed: false }).ending, 'goal_complete');
+    assert.equal(judgeRun([goal], ctx, { hasDocuments: false, allSettled: false }).ending, 'goal_complete');
   });
 
   it('a message after an accepted goal_complete is refused', () => {
-    const run = judgeRun([goal, text()], { ...ctx, intake: { ...intake, allSettled: true, attestationConfirmed: true } });
+    const run = judgeRun([goal, text()], { ...ctx, intake: { ...intake, allSettled: true } });
     assert.equal(run.ending, 'goal_complete');
     assert.match(run.refusals[0]!.reason, /already ended with goal_complete/);
   });

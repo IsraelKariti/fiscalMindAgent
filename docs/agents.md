@@ -51,7 +51,7 @@ activation is not email-gated and no mailbox is required — the instance's
   `send_whatsapp_template`, `goal_complete`, `client_declined`), `ask_team`,
   `mark_collected`, `tie_file`, and with an intake `set_required`,
   `add_instance`, `state_cost`, `state_vehicle`, `retire_document`,
-  `set_company`, `attestation`, plus `document_fetch` when a provider is
+  `set_company`, plus `document_fetch` when a provider is
   offered (`toolsForContext`). Every turn's calls are judged and executed at
   once by `plan.ts` · `executeTurn` (the pure judges live in
   `decisionJudge.ts`; `assembleCalls` rebuilds the `DecisionResponse` shape of
@@ -243,8 +243,8 @@ monday WorkForm is the only source of which documents a declaration needs):
   derives from the same answer via `retirementReplacement.ts`; NULL on older
   rows = the documents group) and are hidden from the planner's REQUIRED
   DOCUMENTS section entirely; the accountant can reopen them to pending. A
-  `not_required` row stays in that section (the model reopens it by id and
-  names it in the attestation summary) but prints only id, name and status —
+  `not_required` row stays in that section (the model reopens it by id on a
+  client correction) but prints only id, name and status —
   no stored description and no "דרישות הסוג" type paragraph (openspec
   `slim-not-required-rows`). Every instance (resolution or
   addition) also carries **`already_provided`**: when the client says the
@@ -1154,7 +1154,11 @@ three after `requireMondayUser`:
 
 ## Collection lifecycle (completion & due date)
 
-- **Goal complete** (every row settled and the attestation confirmed): the
+- **Goal complete** (every row settled — approved, stated, not required or
+  retired; no confirmation from the client, openspec `declaration-completion`;
+  the planner ends the run with `goal_complete`, and the accountant's manual
+  change that settles the last row completes it in `router.ts` ·
+  `onDocumentsChanged`): the
   agent stops (guards in `setFutureEmail`/`sendEmailWorker`) and emails the
   accountant — `notifyAccountant.ts`, sent from a no-reply platform address
   to their login address, deliberately *not* stored in `emails` (that table is
@@ -1181,10 +1185,14 @@ three after `requireMondayUser`:
   outbound row, and is skipped silently otherwise — a provider failure is
   logged and the goal stays complete. The planner path records step
   `send_closing` (`{emailId}` or `{skipped}`).
-- **Closing summary** (the attestation request, `prompt.md` action 3): short
-  by rule — a thank-you, the items the client said they do *not* have (one
-  line each), and one completeness question; it never recaps received
-  documents, and a prior declaration kept at the office is not listed.
+- **No closing summary**: the agent never sends a summary of the list and
+  never asks the client to confirm it (the attestation was removed —
+  change `complete-without-attestation`). One thing still comes before
+  `goal_complete`: a received file that matches no row and was not asked
+  about yet (`unlisted-files`). Old clients keep their
+  `attestation_*` keys in `agent_fields`; nothing reads them. Old trace rows
+  (`attestation`, `apply_attestation`, `client.attestation_requested`,
+  `client.attestation_confirmed`) still render.
 - **Due date passed** (`agent_fields.due_date`, "YYYY-MM-DD"): the
   `overdue_scan` BullMQ queue (daily job scheduler at 00:10 local +
   a catch-up scan on worker boot, `overdueScan.ts`) pauses the
@@ -2134,7 +2142,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   mandatory whenever the answer ties a file to a row (`collected_document_ids`,
   `matched_files`, or an instance's `file_ids` — `answerTiesFiles`) or claims a
   document, and a `collect` answer carries **no message**: every message
-  field, `send_at`, `document_fetch_action` and `attestation: request` must be
+  field, `send_at` and `document_fetch_action` must be
   null (the gate rejects a `collect` with a message and a `follow_up` with
   ties, then asks for one correction; change `no-draft-when-collecting`,
   2026-09-23 — before it the collecting cycle wrote a full message that was
@@ -2153,7 +2161,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   follow-up cycle writes the single reply with every verdict in view; its
   tool set has no `collect` value and no collecting tool (`DecisionContext.afterVerification`,
   `toolsForContext`) and its ties are ignored, so it cannot verify
-  again — no loop. Message-bound actions (attestation request, fetch action —
+  again — no loop. Message-bound actions (the fetch action —
   `client_agreed` assumes this cycle's message is the intro) are absent from
   the collecting answer; the follow-up decides them. `verifyCollectedDocument`
   only returns its outcome and never re-plans. Batches started outside a
@@ -2220,7 +2228,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   gate accepts the answer, `plan.ts` executes the tool calls in a fixed
   order and records ONE step per accepted call, named after the tool
   (`set_required`, `add_instance`, `retire_document`, `state_cost`,
-  `state_vehicle`, `attestation`, `tie_file`, `mark_collected`, `conclude`,
+  `state_vehicle`, `tie_file`, `mark_collected`, `conclude`,
   `send_whatsapp_text` / `send_whatsapp_template`, `document_fetch`;
   `recordToolStep`, builders in `toolStepDetails.ts`). Each detail is flat:
   the call's parameters with every id next to its name, `turn` for a

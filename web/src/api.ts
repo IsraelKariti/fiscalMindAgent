@@ -10,12 +10,6 @@ export interface ClientAgentFields {
   tax_advisor?: { name: string; email: string | null; monday_user_id: string; match: 'accountant' | 'staff' | 'none'; staff_id?: string };
   /** Capital declaration: the last monday kickoff did not start the client — no advisor with an email on the row (openspec `client-tax-advisor`). Cleared by a kickoff that starts. */
   kickoff_blocked?: { reason: 'advisor_column_unmapped' | 'advisor_cell_empty' | 'advisor_email_unavailable'; at: string };
-  /** Capital declaration: the scheduled draft that is the attestation summary (trusted once sent). */
-  attestation_request_email_id?: string;
-  /** Capital declaration: the client confirmed the closing summary. */
-  attestation_confirmed_at?: string;
-  /** Capital declaration: the confirming message quote. */
-  attestation_evidence?: { message_id: string; quote: string };
   /** Set when the accountant was emailed that the due date passed (idempotency key). */
   overdue_notified_at?: string;
   /** Set while the agent is stopped because the due date passed — the "handed off" UI state. */

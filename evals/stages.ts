@@ -714,11 +714,6 @@ interface DecideCase {
    * text starting with "refused: ".
    */
   tool_results?: Record<string, string>;
-  attestation?: {
-    /** ISO instant the attestation summary was SENT; null = not requested. */
-    requestedAt: string | null;
-    confirmed?: boolean;
-  };
   /**
    * Questions the agent asked the team (openspec `team-questions`), shown in the TEAM QUESTIONS block newest
    * first. An entry without `closed_how` is open — the gate then refuses a second `ask_team`.
@@ -767,7 +762,6 @@ interface DecideCase {
     stated_vehicles?: Record<string, Record<string, string | number>>;
     /** One entry per vehicle-declaration instance the decision creates with a statement (an instance's stated_vehicle): each listed fact must match, extra facts allowed; {} = a statement with any (or no) facts. Order-free. */
     new_instance_stated_vehicles?: Record<string, string | number>[];
-    attestation?: 'request' | 'confirmed' | null;
     /** The decision's document-fetch action (null = none), e.g. 'client_agreed'. */
     document_fetch_action?: string | null;
     /** Row id -> substrings that must NOT appear in the message (the row is settled and must not be brought up). */
@@ -1032,8 +1026,6 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     templates,
     hiddenTemplates,
   };
-  const requestedAt = c.attestation?.requestedAt ? new Date(c.attestation.requestedAt) : null;
-  const attestationConfirmed = c.attestation?.confirmed === true;
   const inboundTexts = new Map(
     history
       .filter((m) => m.direction === 'inbound')
@@ -1063,16 +1055,10 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     // Like plan.ts: a report of a known institution in the client's or spouse's name may create its own item (openspec `unlisted-files`).
     selfEvidentFiles: selfEvidentFilesOf(files, { clientName: client.name, spouse: readSpouse(client.agent_fields) }),
     allSettled: documents.length > 0 && documents.every((d) => d.status === 'approved' || d.status === 'stated' || d.status === 'not_required' || d.status === 'retired'),
-    attestationRequested: requestedAt !== null,
-    confirmableMessageIds: new Set(
-      requestedAt === null ? [] : history.filter((m) => m.direction === 'inbound' && (m.sent_at ?? m.created_at) > requestedAt).map((m) => m.id),
-    ),
-    attestationConfirmed,
   };
   const intakePrompt: IntakePromptInput = {
     unresolvedCount: intake.resolvable.filter((r) => r.status === 'unresolved').length,
     allSettled: intake.allSettled,
-    attestation: attestationConfirmed ? 'confirmed' : requestedAt ? 'requested' : 'none',
   };
   const clientOnWhatsapp = waState.windowOpen && history.some((m) => m.direction === 'inbound');
   const documentFetchPrompt: DocumentFetchPromptInput[] = (c.document_fetch ?? []).map((t) => {
@@ -1215,7 +1201,6 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
     const run = judgeRun(calls, decisionCtx, {
       hasDocuments: documents.length > 0,
       allSettled: decisionCtx.intake?.allSettled ?? false,
-      attestationConfirmed: decisionCtx.intake?.attestationConfirmed ?? false,
     });
     const decision = run.changes;
     info.refusals = run.refusals.map((r) => `${r.call.name}: ${r.reason}`);
@@ -1394,7 +1379,6 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
         'quote' in a.evidence ? a.evidence.quote : a.evidence.source === 'self_evident_file' ? `self-evident file ${a.evidence.file_id}` : `approved file ${a.evidence.file_id}`,
       ),
     ];
-    if (e.attestation !== undefined) checks.push(eq('attestation', e.attestation, decision.attestation?.action ?? null));
     if (e.document_fetch_action !== undefined) checks.push(eq('document_fetch_action', e.document_fetch_action, decision.document_fetch?.action ?? null));
     // openspec `team-questions`: did the answer ask the team, and what.
     const asked = run.teamQuestion;
@@ -1405,7 +1389,6 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
     }
     info.team_question = asked;
     info.document_fetch = decision.document_fetch ?? null;
-    info.attestation = decision.attestation;
     info.collected_document_ids = decision.collected_document_ids;
     info.addedInstances = decision.addedInstances.length;
     info.retired = decision.retired.length;

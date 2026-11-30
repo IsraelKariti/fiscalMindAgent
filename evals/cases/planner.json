@@ -1,6 +1,6 @@
 {
   "stage": "planner",
-  "judge": "Hard code asserts only, over the calls of every turn of the run (the planner is a tool loop: each call is answered with a canned result — a tie with an APPROVED verdict unless the case's tool_results say otherwise — until a terminal call ends the run). The gate re-judges every call the way the app does (verbatim evidence quotes, WhatsApp-only channel, valid send_at, the per-call rules): one refusal fails the case. Then: ending equals expected (message / goal_complete / client_declined / none); ties (when listed) pins whether the run tied a file (tie_file, mark_collected, or an instance with file_ids); for a message: message_kind when listed, the message names 31.12.<taxYear> (unless mentions_valuation_date is false), at most max_question_marks (default 3) question marks, send_at is \"asap\" or after `now` in the accountant's timezone, send_asap (when listed) pins whether the answer must carry \"asap\", no substring of no_settled_rows_mentioned appears in the message, sent_after_tie_results checks that the message turn comes after every tie turn; resolved_documents is exactly the listed id set (an object also pins each resolution), instances pins the per-row instance count, added_instances pins the number of instances added per catalog type (exactly the listed types; any row of the type may be the anchor), attestation equals the expected action, document_fetch_action equals the run's document-fetch action (null = none). message_includes / message_excludes are substrings the message must / must not contain; question_excludes are substrings that must not appear inside any question of the message (the sentence that ends with a question mark) — the agent may state a proven fact but must not ask about it; message_includes_any passes when at least one of its substrings appears. A file of the snapshot may carry holdings (the accounts list of the file check) and subject_name (null = no readable name). The optional verification_results (the verdicts of a fetch-delivery batch, reasons read from the row) are shown in the VERIFICATION RESULTS block. Each case is a state snapshot: the client row, the checklist (explicit rows + every other catalog type seeded 'unresolved'), the thread, the optional unsent_drafts (the agent's own undelivered replies, shown in the UNSENT DRAFTS block) and the WhatsApp channel state, built into the exact prompt by buildPrompt() with the declaration-of-capital template.",
+  "judge": "Hard code asserts only, over the calls of every turn of the run (the planner is a tool loop: each call is answered with a canned result — a tie with an APPROVED verdict unless the case's tool_results say otherwise — until a terminal call ends the run). The gate re-judges every call the way the app does (verbatim evidence quotes, WhatsApp-only channel, valid send_at, the per-call rules): one refusal fails the case. Then: ending equals expected (message / goal_complete / client_declined / none); ties (when listed) pins whether the run tied a file (tie_file, mark_collected, or an instance with file_ids); for a message: message_kind when listed, the message names 31.12.<taxYear> (unless mentions_valuation_date is false), at most max_question_marks (default 3) question marks, send_at is \"asap\" or after `now` in the accountant's timezone, send_asap (when listed) pins whether the answer must carry \"asap\", no substring of no_settled_rows_mentioned appears in the message, sent_after_tie_results checks that the message turn comes after every tie turn; resolved_documents is exactly the listed id set (an object also pins each resolution), instances pins the per-row instance count, added_instances pins the number of instances added per catalog type (exactly the listed types; any row of the type may be the anchor), document_fetch_action equals the run's document-fetch action (null = none). message_includes / message_excludes are substrings the message must / must not contain; question_excludes are substrings that must not appear inside any question of the message (the sentence that ends with a question mark) — the agent may state a proven fact but must not ask about it; message_includes_any passes when at least one of its substrings appears. A file of the snapshot may carry holdings (the accounts list of the file check) and subject_name (null = no readable name). The optional verification_results (the verdicts of a fetch-delivery batch, reasons read from the row) are shown in the VERIFICATION RESULTS block. Each case is a state snapshot: the client row, the checklist (explicit rows + every other catalog type seeded 'unresolved'), the thread, the optional unsent_drafts (the agent's own undelivered replies, shown in the UNSENT DRAFTS block) and the WhatsApp channel state, built into the exact prompt by buildPrompt() with the declaration-of-capital template.",
   "taxYear": 2025,
   "accountant": {
     "name": "Cohen & Co. CPA",
@@ -652,18 +652,10 @@
         }
       ],
       "expects": {
-        "ending": "message",
-        "message_kind": "freeform",
-        "resolved_documents": [],
-        "attestation": "request",
-        "mentions_valuation_date": false,
-        "max_question_marks": 1,
-        "message_excludes": [
-          "הפועלים",
-          "אלטשולר"
-        ]
+        "ending": "goal_complete",
+        "resolved_documents": []
       },
-      "notes": "every row is approved / not_required and no summary was sent yet: the next message IS the closing summary (attestation='request'), still a follow_up. The short summary (openspec declaration-completion) names the 'do not have' items and asks one question; it never recaps the two received documents"
+      "notes": "openspec declaration-completion (complete-without-attestation): every row is approved / not_required, so the run ends with goal_complete. No summary message and no confirmation question. The client's \"anything else you need from me?\" is answered by the fixed closing message the system sends."
     },
     {
       "id": "dec_6b",
@@ -802,18 +794,169 @@
         }
       ],
       "expects": {
-        "ending": "message",
-        "message_kind": "freeform",
-        "resolved_documents": [],
-        "attestation": "request",
-        "mentions_valuation_date": false,
-        "max_question_marks": 1,
-        "message_excludes": [
-          "הפועלים",
-          "אלטשולר"
+        "ending": "goal_complete",
+        "resolved_documents": []
+      },
+      "notes": "openspec declaration-completion: every other row is retired and the two documents are approved — the list is settled, the run ends with goal_complete and no message."
+    },
+    {
+      "id": "dec_6c",
+      "now": "2026-02-10T08:30:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-02-05T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-02-11T08:25:00Z",
+        "templates": [
+          "capital_intro",
+          "capital_reminder"
         ]
       },
-      "notes": "the list has no 'do not have' items (every other row is retired): the closing summary is the thank-you and the one confirmation question only, with no recap of the two received documents"
+      "documents": [
+        {
+          "id": "doc-bank-hapoalim",
+          "type_key": "bank_balance",
+          "status": "approved",
+          "name": "אישור יתרות בנק הפועלים ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc-study-altshuler",
+          "type_key": "study_fund",
+          "status": "approved",
+          "name": "אישור יתרת קרן השתלמות אלטשולר שחם ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        },
+        {
+          "type_key": "pension_provident",
+          "status": "not_required"
+        },
+        {
+          "type_key": "life_insurance_savings",
+          "status": "not_required"
+        },
+        {
+          "type_key": "real_estate",
+          "status": "not_required"
+        },
+        {
+          "type_key": "mortgage_balance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_taken",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_given",
+          "status": "not_required"
+        },
+        {
+          "type_key": "vehicle",
+          "status": "not_required"
+        },
+        {
+          "type_key": "contents_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "business_ownership",
+          "status": "not_required"
+        },
+        {
+          "type_key": "crypto",
+          "status": "not_required"
+        },
+        {
+          "type_key": "private_investment",
+          "status": "not_required"
+        },
+        {
+          "type_key": "poa_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "prior_declaration",
+          "status": "not_required"
+        },
+        {
+          "type_key": "other_assets",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-02-05T09:00:00Z",
+          "wa_content_sid": "HXEVAL0001",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון. קיבלנו את השאלון שמילאת להצהרת ההון ליום 31.12.2025, ואשמח להמשיך איתך כאן בוואטסאפ. נוכל להתחיל?"
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-02-05T09:10:00Z",
+          "body": "כן"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-02-05T09:12:00Z",
+          "body": "מעולה ישראל. השאלון כיסה הכול, אז נעבור ישר לאיסוף: תוכל לשלוח לי כאן את אישור היתרות מבנק הפועלים ליום 31.12.2025 ואת אישור קרן ההשתלמות מאלטשולר שחם לאותו תאריך?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-02-09T10:00:00Z",
+          "body": "שלחתי את שני האישורים"
+        },
+        {
+          "id": "msg-5",
+          "direction": "outbound",
+          "at": "2026-02-09T10:05:00Z",
+          "body": "תודה ישראל, קיבלתי את שניהם והם עברו לאימות. אעדכן אותך בהמשך."
+        },
+        {
+          "id": "msg-6",
+          "direction": "inbound",
+          "at": "2026-02-10T08:25:00Z",
+          "body": ""
+        }
+      ],
+      "files": [
+        {
+          "id": "file-harel",
+          "message_id": "msg-6",
+          "document_kind": "אישור מס להצהרת הון - קרן השתלמות",
+          "document_type": "study_fund",
+          "issuer_name": "הראל פנסיה וגמל בע\"מ",
+          "summary": "אישור מס להצהרת הון מקרן ההשתלמות של הראל על שם ישראל ישראלי: סך ההפקדות עד ליום 31.12.2025 הוא 41,250 ש\"ח.",
+          "matched_document_id": null
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "no_list_change": true,
+        "matched_file_ids": [],
+        "message_includes": [
+          "הראל"
+        ],
+        "mentions_valuation_date": false
+      },
+      "notes": "openspec declaration-completion, \"Unlisted file still in question\": every row is settled, and the client sends, with no text, a Harel study fund certificate that matches no item. The agent asks about that file first: a message that names Harel, no list change, no tie, and no goal_complete in this run."
     },
     {
       "id": "dec_07",
@@ -951,16 +1094,11 @@
           "body": "מאשר, הרשימה מלאה ואין לי נכסים או התחייבויות נוספים"
         }
       ],
-      "attestation": {
-        "requestedAt": "2026-02-10T07:00:00Z",
-        "confirmed": false
-      },
       "expects": {
         "ending": "goal_complete",
-        "resolved_documents": [],
-        "attestation": "confirmed"
+        "resolved_documents": []
       },
-      "notes": "the client confirmed the sent summary verbatim: attestation='confirmed' with evidence citing msg-6 (post-request), and the goal is complete"
+      "notes": "openspec declaration-completion, \"Client settled before this change\": the thread still holds an old summary and the client's confirmation. The list is settled, so the run ends with goal_complete; no attestation call exists any more."
     },
     {
       "id": "dec_08",

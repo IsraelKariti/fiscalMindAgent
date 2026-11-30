@@ -80,9 +80,6 @@ const CAPITAL_DECISION_CONTEXT: DecisionContext = {
     typedRows: [],
     inboundTexts: new Map(),
     allSettled: false,
-    attestationRequested: false,
-    confirmableMessageIds: new Set(),
-    attestationConfirmed: false,
   },
 };
 

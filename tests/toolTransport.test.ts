@@ -26,7 +26,7 @@ import { toolJsonSchemas } from '../src/agents/declarationOfCapital/decisionTool
 const CAPITAL = {
   windowOpen: true,
   templates: [],
-  intake: { resolvable: [], typedRows: [], inboundTexts: new Map(), allSettled: false, attestationRequested: false, confirmableMessageIds: new Set<string>(), attestationConfirmed: false },
+  intake: { resolvable: [], typedRows: [], inboundTexts: new Map(), allSettled: false },
 };
 const tools = toolJsonSchemas(CAPITAL);
 

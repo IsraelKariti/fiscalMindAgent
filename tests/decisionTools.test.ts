@@ -32,9 +32,6 @@ const intake = {
   typedRows: [{ id: 'doc-bank', status: 'pending', typeKey: 'bank_balance', multiInstance: true }],
   inboundTexts: new Map([['msg-1', 'יש לי דירה ברחוב הרצל, קניתי אותה ב-1,850,000']]),
   allSettled: false,
-  attestationRequested: false,
-  confirmableMessageIds: new Set<string>(),
-  attestationConfirmed: false,
 };
 const CAPITAL: DecisionContext = { windowOpen: true, templates: [], intake };
 const CAPITAL_WITH_FETCH: DecisionContext = {
@@ -89,8 +86,12 @@ describe('toolsForContext', () => {
   it('capital declaration without a fetch offer: every tool except document_fetch, no conclude', () => {
     assert.deepEqual(names(CAPITAL), [
       'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'ask_team', 'mark_collected', 'tie_file',
-      'set_required', 'add_instance', 'state_cost', 'state_vehicle', 'retire_document', 'set_company', 'attestation',
+      'set_required', 'add_instance', 'state_cost', 'state_vehicle', 'retire_document', 'set_company',
     ]);
+    // The attestation tool was removed (openspec `declaration-completion`): a call naming it fails the shape check.
+    const gone = parseTurnCalls([{ name: 'attestation', args: { action: 'request', evidence_message_id: '', evidence_quote: '' } }], toolsForContext(CAPITAL));
+    assert.deepEqual(gone.accepted, []);
+    assert.equal(gone.faults.length, 1);
     assert.ok(names(CAPITAL_WITH_FETCH).includes('document_fetch'));
     assert.ok(!(names(CAPITAL_WITH_FETCH) as string[]).includes('conclude'));
   });
@@ -144,19 +145,18 @@ describe('parseTurnCalls (the tool_calls check, per call)', () => {
 describe('execution order and units', () => {
   const parsed = (calls: ToolCall[]): ParsedToolCall[] => parseTurnCalls(calls, toolsForContext(CAPITAL_WITH_FETCH)).accepted;
 
-  it('inExecutionOrder: checklist, attestation, ties, ask_team, document_fetch, terminal — stable within a group', () => {
+  it('inExecutionOrder: checklist, ties, ask_team, document_fetch, terminal — stable within a group', () => {
     const calls = parsed([
       sendText(),
       { name: 'document_fetch', args: { action: 'client_agreed', provider: 'israel_tax_authority', document_keys: [] } },
       { name: 'ask_team', args: { question: 'q', why: '', evidence_message_id: '' } },
       { name: 'tie_file', args: { file_id: 'f', document_id: 'doc-bank', ...noEvidence } },
-      { name: 'attestation', args: { action: 'confirmed', ...evidence } },
       { name: 'add_instance', args: { anchor_document_id: 'doc-bank', name: 'x', description: '', already_provided: false, file_ids: [], paper_key: '', ...evidence, proven_by_file_id: '' } },
       { name: 'set_required', args: { document_id: 'doc-re', resolution: 'not_required', ...evidence, proven_by_file_id: '' } },
       { name: 'mark_collected', args: { document_id: 'doc-bank' } },
     ]);
     assert.deepEqual(inExecutionOrder(calls).map((c) => c.name), [
-      'set_required', 'add_instance', 'attestation', 'tie_file', 'mark_collected', 'ask_team', 'document_fetch', 'send_whatsapp_text',
+      'set_required', 'add_instance', 'tie_file', 'mark_collected', 'ask_team', 'document_fetch', 'send_whatsapp_text',
     ]);
   });
 
@@ -169,7 +169,6 @@ describe('execution order and units', () => {
       { name: 'add_instance', args: { anchor_document_id: 'doc-bank', name: 'בנק ב', description: '', already_provided: false, file_ids: [], paper_key: '', ...noEvidence, proven_by_file_id: '' } },
       { name: 'state_cost', args: { document_id: 'doc-bank', instance_name: '', amount: 5, currency: 'ILS', ...evidence } },
       { name: 'state_cost', args: { document_id: '', instance_name: 'אין כזה', amount: 5, currency: 'ILS', ...evidence } },
-      { name: 'attestation', args: { action: 'confirmed', ...evidence } },
       { name: 'set_required', args: { document_id: 'doc-re', resolution: 'not_required', ...evidence, proven_by_file_id: '' } },
     ]);
     const units = checklistUnits(calls).map((u) => u.map((c) => `${c.name}:${String(c.args.name || c.args.document_id || c.args.instance_name || c.args.action)}`));
@@ -179,7 +178,6 @@ describe('execution order and units', () => {
       ['add_instance:בנק א', 'add_instance:בנק ב'],
       ['state_cost:doc-bank'],
       ['state_cost:אין כזה'], // names no instance of the turn: assembly refuses it by name
-      ['attestation:confirmed'],
     ]);
     assert.throws(() => assembleCalls(calls.filter((c) => c.name === 'state_cost' && c.args.instance_name === 'אין כזה')), /no add_instance call of this turn has that name/);
   });
@@ -200,7 +198,6 @@ describe('assembleCalls (one unit into the raw form)', () => {
     assert.deepEqual(raw.resolved_documents, [
       { document_id: 'doc-vehicle', resolution: 'not_required', instances: null, evidence: { message_id: 'msg-1', quote: 'אין לי רכב' }, proven_by_file_id: '' },
     ]);
-    assert.equal(raw.attestation, null);
     assert.deepEqual(raw.stated_costs, []);
   });
 
@@ -240,7 +237,6 @@ describe('assembleCalls (one unit into the raw form)', () => {
   });
 
   it('refuses the within-unit faults with a named note', () => {
-    assert.throws(() => parsed([{ name: 'attestation', args: { action: 'request', ...noEvidence } }, { name: 'attestation', args: { action: 'request', ...noEvidence } }]), /attestation must be called at most once/);
     assert.throws(() => parsed([{ name: 'state_cost', args: { document_id: '', instance_name: '', amount: 1, currency: 'ILS', ...noEvidence } }]), /exactly one target/);
     assert.throws(() => parsed([{ name: 'state_cost', args: { document_id: 'doc-bank', instance_name: 'x', amount: 1, currency: 'ILS', ...noEvidence } }]), /exactly one target/);
     assert.throws(
@@ -253,24 +249,18 @@ describe('assembleCalls (one unit into the raw form)', () => {
     );
   });
 
-  it('attestation, document_fetch and ask_team map onto the form fields', () => {
+  it('document_fetch and ask_team map onto the form fields', () => {
     const raw = parsed(
       [
-        { name: 'attestation', args: { action: 'confirmed', evidence_message_id: 'msg-1', evidence_quote: 'מאשר' } },
         { name: 'document_fetch', args: { action: 'client_agreed', provider: 'israel_tax_authority', document_keys: [] } },
         { name: 'ask_team', args: { question: 'ש', why: 'כי', evidence_message_id: 'msg-1' } },
       ],
       CAPITAL_WITH_FETCH,
     );
-    assert.equal(raw.attestation, 'confirmed');
-    assert.deepEqual(raw.attestation_evidence, { message_id: 'msg-1', quote: 'מאשר' });
     assert.equal(raw.document_fetch_action, 'client_agreed');
     assert.equal(raw.document_fetch_provider, 'israel_tax_authority');
     assert.equal(raw.document_fetch_document_keys, null, '[] means all pending documents');
     assert.deepEqual(raw.team_question, { question: 'ש', why: 'כי', evidence_message_id: 'msg-1' });
-    const request = parsed([{ name: 'attestation', args: { action: 'request', ...noEvidence } }]);
-    assert.equal(request.attestation, 'request');
-    assert.equal(request.attestation_evidence, null);
   });
 });
 

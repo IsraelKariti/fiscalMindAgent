@@ -16,7 +16,7 @@ export const PLANNER_TOOL_STEPS: ReadonlySet<string> = new Set([
   'set_company',
   'state_cost',
   'state_vehicle',
-  'attestation',
+  'attestation', // old rows only: the tool was removed (openspec declaration-completion)
   'tie_file',
   'mark_collected',
   'send_whatsapp_text',

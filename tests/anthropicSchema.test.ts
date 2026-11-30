@@ -40,10 +40,10 @@ describe('toAnthropicSchema', () => {
     assert.deepEqual(required.sort(), ['collected_document_ids', 'matched_files', 'stated_costs', 'stated_vehicles']);
     const props = converted.properties as Record<string, Record<string, unknown>>;
     assert.equal(props.document_fetch_provider!.type, 'string');
-    assert.deepEqual(props.attestation!.enum, ['request', 'confirmed']);
+    assert.deepEqual(props.document_fetch_action!.enum, ['client_agreed', 'start_login', 'cancel']);
     // Collapsed object union keeps its own shape and required list.
-    assert.equal(props.attestation_evidence!.type, 'object');
-    assert.deepEqual(props.attestation_evidence!.required, ['message_id', 'quote']);
+    assert.equal(props.team_question!.type, 'object');
+    assert.deepEqual((props.team_question!.required as string[]).sort(), ['evidence_message_id', 'question', 'why']);
   });
 
   it('handles nested null-unions (instances[].description) and keeps additionalProperties:false', () => {
@@ -87,7 +87,7 @@ describe('restoreOmittedNulls', () => {
     assert.equal(parsed.document_fetch_action, null);
     assert.equal(parsed.document_fetch_provider, null);
     assert.equal(parsed.resolved_documents, null);
-    assert.equal(parsed.attestation, null);
+    assert.equal(parsed.retired_documents, null);
   });
 
   it('restores nulls nested inside arrays and collapsed object unions', () => {
@@ -109,7 +109,7 @@ describe('restoreOmittedNulls', () => {
     assert.equal(entry?.evidence, null);
     assert.equal(entry?.instances?.[0]!.description, null);
     assert.equal(parsed.document_fetch_action, null);
-    assert.equal(parsed.attestation_evidence, null);
+    assert.equal(parsed.retired_documents, null);
   });
 
   it('leaves explicit values and explicit nulls untouched (Gemini-style answers pass through)', () => {
@@ -124,8 +124,6 @@ describe('restoreOmittedNulls', () => {
       resolved_documents: null,
       added_instances: null,
       retired_documents: null,
-      attestation: null,
-      attestation_evidence: null,
       team_question: null,
     };
     assert.deepEqual(restoreOmittedNulls(decisionJsonSchema, answer), answer);

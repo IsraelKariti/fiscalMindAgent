@@ -135,9 +135,6 @@ describe('the set_company gate (validate_message)', () => {
     ],
     inboundTexts: new Map(QUOTES),
     allSettled: false,
-    attestationRequested: false,
-    confirmableMessageIds: new Set(),
-    attestationConfirmed: false,
   };
   const ctx: DecisionContext = { windowOpen: true, templates: [], intake };
   const raw = (overrides: Partial<DecisionResponse>): DecisionResponse => ({
@@ -156,8 +153,6 @@ describe('the set_company gate (validate_message)', () => {
     retired_documents: null,
     stated_costs: [],
     stated_vehicles: [],
-    attestation: null,
-    attestation_evidence: null,
     ...overrides,
   });
   const set = (document_id: string, company: string, message_id: string, quote: string) => ({ document_id, company, evidence: { message_id, quote } });

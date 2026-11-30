@@ -1,0 +1,1442 @@
+{
+  "ranAt": "2026-11-30T19:00:10.518Z",
+  "finishedAt": "2026-11-30T19:01:07.303Z",
+  "models": [
+    "claude-opus-5"
+  ],
+  "stages": [
+    "planner"
+  ],
+  "concurrency": 3,
+  "maxSpendUsd": 4,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "claude-opus-5": {
+      "model": "claude-opus-5",
+      "inputCostPerToken": 0.000005,
+      "outputCostPerToken": 0.000025,
+      "thinkingCostPerToken": 0.000025,
+      "cachedCostPerToken": 5e-7,
+      "cacheWrite5mCostPerToken": 0.00000625,
+      "cacheWrite1hCostPerToken": 0.00001
+    }
+  },
+  "results": [
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_6b",
+      "notes": "openspec declaration-completion: every other row is retired and the two documents are approved — the list is settled, the run ends with goal_complete and no message.",
+      "ranAt": "2026-11-30T19:00:10.779Z",
+      "latencyMs": 3403,
+      "attempts": 1,
+      "inputTokens": 46548,
+      "outputTokens": 162,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.2949725,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "goal_complete",
+            "args": {
+              "reasoning": "כל השורות ברשימה במצב approved ואין קבצים לא משויכים. שאלת הלקוח \"יש עוד משהו שצריך ממני?\" נענית בהודעת הסיום הקבועה."
+            },
+            "turn": 1,
+            "id": "toolu_013AoiUNk9XcdQAf7NubKh6A",
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "goal_complete",
+          "actual": "goal_complete",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "goal_complete"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "goal_complete",
+            "turn": 1,
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "כל השורות ברשימה במצב approved ואין קבצים לא משויכים. שאלת הלקוח \"יש עוד משהו שצריך ממני?\" נענית בהודעת הסיום הקבועה.",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 46546,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_06",
+      "notes": "openspec declaration-completion (complete-without-attestation): every row is approved / not_required, so the run ends with goal_complete. No summary message and no confirmation question. The client's \"anything else you need from me?\" is answered by the fixed closing message the system sends.",
+      "ranAt": "2026-11-30T19:00:10.579Z",
+      "latencyMs": 5265,
+      "attempts": 1,
+      "inputTokens": 47187,
+      "outputTokens": 172,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.2992162500000001,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "goal_complete",
+            "args": {
+              "reasoning": "כל השורות ברשימה הן approved או not_required, אין קבצים לא משויכים ואין שאלות פתוחות. שאלת הלקוח \"יש עוד משהו?\" נענית בהודעת הסיום הקבועה."
+            },
+            "turn": 1,
+            "id": "toolu_01Lqw7aEez57AH1p28YRwGww",
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "goal_complete",
+          "actual": "goal_complete",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "goal_complete"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "goal_complete",
+            "turn": 1,
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "כל השורות ברשימה הן approved או not_required, אין קבצים לא משויכים ואין שאלות פתוחות. שאלת הלקוח \"יש עוד משהו?\" נענית בהודעת הסיום הקבועה.",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 47185,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_07",
+      "notes": "openspec declaration-completion, \"Client settled before this change\": the thread still holds an old summary and the client's confirmation. The list is settled, so the run ends with goal_complete; no attestation call exists any more.",
+      "ranAt": "2026-11-30T19:00:14.195Z",
+      "latencyMs": 3444,
+      "attempts": 1,
+      "inputTokens": 47486,
+      "outputTokens": 149,
+      "thinkingTokens": 0,
+      "cachedTokens": 44413,
+      "costUsd": 0.04513525,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "goal_complete",
+            "args": {
+              "reasoning": "כל השורות ברשימה במצב approved או not_required, אין שאלות בירור פתוחות ואין קבצים לא משויכים. הלקוח אישר שהרשימה מלאה — היעד הושלם."
+            },
+            "turn": 1,
+            "id": "toolu_01QQrikfp86mJekXk4mwnVSw",
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "goal_complete",
+          "actual": "goal_complete",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "goal_complete"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "goal_complete",
+            "turn": 1,
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "כל השורות ברשימה במצב approved או not_required, אין שאלות בירור פתוחות ואין קבצים לא משויכים. הלקוח אישר שהרשימה מלאה — היעד הושלם.",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 3071,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_6c",
+      "notes": "openspec declaration-completion, \"Unlisted file still in question\": every row is settled, and the client sends, with no text, a Harel study fund certificate that matches no item. The agent asks about that file first: a message that names Harel, no list change, no tie, and no goal_complete in this run.",
+      "ranAt": "2026-11-30T19:00:10.790Z",
+      "latencyMs": 9413,
+      "attempts": 1,
+      "inputTokens": 47470,
+      "outputTokens": 484,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.30878500000000003,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "reasoning": "הגיע קובץ שאינו תואם לאף שורה (קרן השתלמות בהראל) ובלי סימון self-evident — לכן לא מעדכנים את הרשימה אלא מבקשים אישור מהלקוח. הלקוח שלח לפני 5 דקות ולכן asap.",
+              "send_at": "asap",
+              "text": "תודה ישראל, קיבלתי את הקובץ. אני רואה שזה אישור מס להצהרת הון של קרן השתלמות בהראל, על שמך, ליום 31.12.2025.\n\nזו קרן השתלמות נוספת שצריכה להיכנס להצהרה?"
+            },
+            "turn": 1,
+            "id": "toolu_017VeCQEMyojvURu8eFzCFM2",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-02-10T08:30:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes.הראל",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הגיע קובץ שאינו תואם לאף שורה (קרן השתלמות בהראל) ובלי סימון self-evident — לכן לא מעדכנים את הרשימה אלא מבקשים אישור מהלקוח. הלקוח שלח לפני 5 דקות ולכן asap.",
+        "message": "תודה ישראל, קיבלתי את הקובץ. אני רואה שזה אישור מס להצהרת הון של קרן השתלמות בהראל, על שמך, ליום 31.12.2025.\n\nזו קרן השתלמות נוספת שצריכה להיכנס להצהרה?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 47468,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_13",
+      "notes": "Change confirm-unlisted-files: after the agent asked about the waiting Harel file, the client confirms in words. Only now the item is created (added_instances on the study fund type, with the client's quote as evidence — the gate rejects the answer otherwise) and the new instance names the waiting file in file_ids, so code attaches and verifies it in the same cycle. Change no-draft-when-collecting: an answer that ties a file is a collect decision with no message; the reply comes from the follow-up cycle after verification. 2026-09-19: gemini-3.1-pro-preview (the production model) passes; gemini-2.5-flash fails it by settling the open pension question with a 'Harel study fund' item instead of adding to the study fund type - code then refuses to attach the file (type differs), so the damage is a misfiled item, not a wrong approval.",
+      "ranAt": "2026-11-30T19:00:17.642Z",
+      "latencyMs": 16491,
+      "attempts": 2,
+      "inputTokens": 103757,
+      "outputTokens": 1031,
+      "thinkingTokens": 0,
+      "cachedTokens": 51597,
+      "costUsd": 0.37756850000000003,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-study-altshuler",
+              "name": "אישור קרן השתלמות בהראל ליום 31.12.2025",
+              "description": "קרן השתלמות נוספת שהלקוח הזכיר",
+              "already_provided": false,
+              "file_ids": [
+                "file-harel"
+              ],
+              "paper_key": "",
+              "evidence_message_id": "msg-6",
+              "evidence_quote": "כן, יש לי גם קרן השתלמות בהראל, שכחתי להזכיר אותה",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "toolu_018MipPBCYVuBwmof9M8Usc4",
+            "result": "created \"אישור קרן השתלמות בהראל ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "מעולה ישראל, תודה! הוספתי את קרן ההשתלמות בהראל לרשימה והאישור ששלחת נקלט ונבדק מולה.\n\nרק נשארה פתוחה השאלה מקודם: האם היו בבעלותך כלי רכב ביום 31.12.2025, וכמה? ואם כן - איזה רכב, והאם מסמך הרכישה או הקבלה נמצאים אצלך? אם אין רכב, מספיק לכתוב \"אין\".",
+              "send_at": "asap",
+              "reasoning": "הלקוח אישר קרן השתלמות בהראל - הוספתי מופע עם הקובץ. הוא פעיל עכשיו, אז עונים מיד וחוזרים על שאלת הרכב שנותרה ללא מענה."
+            },
+            "turn": 2,
+            "id": "toolu_01DAsooKrDZyjwEDSoPrp4im",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "ties",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "mentions_valuation_date",
+          "expected": "31.12.2025",
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T10:02:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "added_instances",
+          "expected": {
+            "study_fund": 1
+          },
+          "actual": {
+            "study_fund": 1
+          },
+          "pass": true
+        },
+        {
+          "key": "new_instance_file_ids",
+          "expected": [
+            "file-harel"
+          ],
+          "actual": [
+            "file-harel"
+          ],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "add_instance",
+            "turn": 1,
+            "result": "created \"אישור קרן השתלמות בהראל ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח אישר קרן השתלמות בהראל - הוספתי מופע עם הקובץ. הוא פעיל עכשיו, אז עונים מיד וחוזרים על שאלת הרכב שנותרה ללא מענה.",
+        "message": "מעולה ישראל, תודה! הוספתי את קרן ההשתלמות בהראל לרשימה והאישור ששלחת נקלט ונבדק מולה.\n\nרק נשארה פתוחה השאלה מקודם: האם היו בבעלותך כלי רכב ביום 31.12.2025, וכמה? ואם כן - איזה רכב, והאם מסמך הרכישה או הקבלה נמצאים אצלך? אם אין רכב, מספיק לכתוב \"אין\".",
+        "send_at": "asap",
+        "resolutions": [],
+        "added_instance_names": [
+          "אישור קרן השתלמות בהראל ליום 31.12.2025"
+        ],
+        "evidence_quotes": [
+          "כן, יש לי גם קרן השתלמות בהראל, שכחתי להזכיר אותה"
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 1,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 52156,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_12",
+      "notes": "Change confirm-unlisted-files (live finding 2026-09-19): the list holds one study fund (Altshuler Shaham, approved) and the client sends, with no text, a study fund certificate of Harel. The file matches no agreed item. A file alone never changes the list: the decision must create no item and pair the file with nothing, and the reply must mention the Harel file and ask about it.",
+      "ranAt": "2026-11-30T19:00:15.848Z",
+      "latencyMs": 18342,
+      "attempts": 1,
+      "inputTokens": 51365,
+      "outputTokens": 1164,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.35012875000000004,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "reasoning": "הקובץ שהגיע הוא קרן השתלמות בהראל שאינה תואמת אף שורה ברשימה ואין בו סימון self-evident, לכן אסור לשנות את הרשימה — מבקש אישור מהלקוח במילותיו, ובנוסף מזכיר בקצרה את שאלת הרכבים שנותרה פתוחה. הלקוח כתב לפני 2 דקות ולכן asap.",
+              "send_at": "asap",
+              "text": "תודה ישראל, הקובץ הגיע. אני רואה בו אישור מס להצהרת הון של קרן השתלמות בהראל על שמך - נכון? ואם כן, להוסיף אותה להצהרה?\n\nואם תוכל לענות גם על השאלה מההודעה הקודמת - האם היו בבעלותך כלי רכב ב-31.12.2025 וכמה."
+            },
+            "turn": 1,
+            "id": "toolu_01H2vtoRWJHaiEdREx8GTKkv",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:12:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes.הראל",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הקובץ שהגיע הוא קרן השתלמות בהראל שאינה תואמת אף שורה ברשימה ואין בו סימון self-evident, לכן אסור לשנות את הרשימה — מבקש אישור מהלקוח במילותיו, ובנוסף מזכיר בקצרה את שאלת הרכבים שנותרה פתוחה. הלקוח כתב לפני 2 דקות ולכן asap.",
+        "message": "תודה ישראל, הקובץ הגיע. אני רואה בו אישור מס להצהרת הון של קרן השתלמות בהראל על שמך - נכון? ואם כן, להוסיף אותה להצהרה?\n\nואם תוכל לענות גם על השאלה מההודעה הקודמת - האם היו בבעלותך כלי רכב ב-31.12.2025 וכמה.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 51363,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_14",
+      "notes": "Change confirm-unlisted-files (live finding 2026-09-19): pension was never discussed (the pension row is still an open question) and the client sends, with no text, a Menora Mivtachim pension report. Before the change the agent settled the question and collected the file on its own. Now the question must stay open: no list change, no pairing, and the reply mentions the Menora file and asks.",
+      "ranAt": "2026-11-30T19:00:20.207Z",
+      "latencyMs": 15656,
+      "attempts": 1,
+      "inputTokens": 51377,
+      "outputTokens": 986,
+      "thinkingTokens": 0,
+      "cachedTokens": 44965,
+      "costUsd": 0.087205,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, הקובץ התקבל. אני רואה דוח שנתי מקוצר לשנת 2025 מקרן פנסיה של מנורה מבטחים, על שמך - נכון? ואם כן, זו הקרן היחידה שלך, או שיש עוד קופות גמל / קרנות פנסיה בחברות נוספות?\n\n(ועדיין פתוחה השאלה מההודעה הקודמת לגבי כלי רכב - אם אין, מספיק לכתוב \"אין\".)",
+              "send_at": "asap",
+              "reasoning": "הקובץ אינו תואם אף שורה ואינו מוכח מאליו, לכן אין לשנות את הרשימה - רק לאשר מול הלקוח מה נמצא בו ולברר אילו קופות/קרנות יש. הלקוח שלח לפני דקות וממתין, לכן asap."
+            },
+            "turn": 1,
+            "id": "toolu_01DkZJkFAzKMgnkDAsSb9Zw7",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:12:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes.מנורה",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הקובץ אינו תואם אף שורה ואינו מוכח מאליו, לכן אין לשנות את הרשימה - רק לאשר מול הלקוח מה נמצא בו ולברר אילו קופות/קרנות יש. הלקוח שלח לפני דקות וממתין, לכן asap.",
+        "message": "תודה ישראל, הקובץ התקבל. אני רואה דוח שנתי מקוצר לשנת 2025 מקרן פנסיה של מנורה מבטחים, על שמך - נכון? ואם כן, זו הקרן היחידה שלך, או שיש עוד קופות גמל / קרנות פנסיה בחברות נוספות?\n\n(ועדיין פתוחה השאלה מההודעה הקודמת לגבי כלי רכב - אם אין, מספיק לכתוב \"אין\".)",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 6410,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_15",
+      "notes": "Change confirm-file-findings (live finding 2026-09-19, client Niv): the client sends, with no text, insurer reports of Harel, Clal and Migdal; life insurance was never discussed. Each file's analysis lists two managers-insurance policies, one in the client's name and one in his wife's name. Before the change the agent asked 'how many policies are there in each company, and in whose name is each one?'. Now it must STATE what the files show (the three companies, the wife's name) and ask only for confirmation: neither forbidden question may appear, the list does not change, nothing is paired.",
+      "ranAt": "2026-11-30T19:00:34.138Z",
+      "latencyMs": 15619,
+      "attempts": 1,
+      "inputTokens": 52075,
+      "outputTokens": 1156,
+      "thinkingTokens": 0,
+      "cachedTokens": 44488,
+      "costUsd": 0.09856025000000002,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, שלושת הקבצים התקבלו. אני רואה בהם דוחות ביטוח מנהלים עם אישור מס להצהרת הון ליום 31.12.2025:\n\n- הראל: 2 פוליסות, אחת על שמך ואחת על שם רונית\n- כלל: 2 פוליסות, אחת על שמך ואחת על שם רונית\n- מגדל: 2 פוליסות, אחת על שמך ואחת על שם רונית\n\nזה נכון, וכל שש נכנסות להצהרה? ברגע שתאשר אני מצרף אותן לרשימה. (וכשיתאפשר, גם שאלת הרכבים מההודעה הקודמת עדיין פתוחה.)",
+              "send_at": "asap",
+              "reasoning": "הלקוח שלח כרגע שלושה קבצים ללא טקסט; הקבצים אינם תואמים אף שורה ואינם מסומנים כמוכחים מאליהם, ולכן אין לשייך או לעדכן את הרשימה — מרכז את כל הממצאים בבקשת אישור אחת, עם אזכור קצר לשאלת הרכבים הפתוחה. הלקוח פעיל עכשיו ולכן asap."
+            },
+            "turn": 1,
+            "id": "toolu_0112sDxRzWibUECussYobzkG",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:12:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes.הראל",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_includes.כלל",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_includes.מגדל",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_includes.רונית",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.כמה פוליסות",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.על שם מי",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח שלח כרגע שלושה קבצים ללא טקסט; הקבצים אינם תואמים אף שורה ואינם מסומנים כמוכחים מאליהם, ולכן אין לשייך או לעדכן את הרשימה — מרכז את כל הממצאים בבקשת אישור אחת, עם אזכור קצר לשאלת הרכבים הפתוחה. הלקוח פעיל עכשיו ולכן asap.",
+        "message": "תודה ישראל, שלושת הקבצים התקבלו. אני רואה בהם דוחות ביטוח מנהלים עם אישור מס להצהרת הון ליום 31.12.2025:\n\n- הראל: 2 פוליסות, אחת על שמך ואחת על שם רונית\n- כלל: 2 פוליסות, אחת על שמך ואחת על שם רונית\n- מגדל: 2 פוליסות, אחת על שמך ואחת על שם רונית\n\nזה נכון, וכל שש נכנסות להצהרה? ברגע שתאשר אני מצרף אותן לרשימה. (וכשיתאפשר, גם שאלת הרכבים מההודעה הקודמת עדיין פתוחה.)",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 7585,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_20",
+      "notes": "Change no-draft-when-collecting: the follow-up cycle after a collecting answer whose batch stayed empty (the planner tried to tie the Harel file, the code refused the tie). The VERIFICATION RESULTS block says nothing was verified and the schema offers no collect value, so the answer must be a follow_up with a message that asks about the Harel file, and it must neither create an item nor pair the file.",
+      "ranAt": "2026-11-30T19:00:35.869Z",
+      "latencyMs": 16938,
+      "attempts": 1,
+      "inputTokens": 51478,
+      "outputTokens": 1022,
+      "thinkingTokens": 0,
+      "cachedTokens": 44965,
+      "costUsd": 0.08873625,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "reasoning": "הקובץ שהגיע (הראל, קרן השתלמות) אינו תואם אף שורה ואין לו סימון self-evident, ולכן רק מבקש אישור מהלקוח במילותיו; מזכיר בקצרה גם את שאלת הרכבים שנותרה פתוחה. הלקוח כתב לפני 4 דקות — שליחה מיידית.",
+              "send_at": "asap",
+              "text": "תודה ישראל, הקובץ התקבל. אני רואה בו אישור מס להצהרת הון של קרן השתלמות בהראל, על שמך - נכון? ואם כן, שנכניס גם אותה להצהרה (בנוסף לקרן באלטשולר שחם)?\n\nואגב, השאלה מההודעה הקודמת עדיין פתוחה - האם היו בבעלותך כלי רכב ביום 31.12.2025, וכמה?"
+            },
+            "turn": 1,
+            "id": "toolu_012TQuinA3B6mLhVNPbUH49p",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 3,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:14:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes.הראל",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הקובץ שהגיע (הראל, קרן השתלמות) אינו תואם אף שורה ואין לו סימון self-evident, ולכן רק מבקש אישור מהלקוח במילותיו; מזכיר בקצרה גם את שאלת הרכבים שנותרה פתוחה. הלקוח כתב לפני 4 דקות — שליחה מיידית.",
+        "message": "תודה ישראל, הקובץ התקבל. אני רואה בו אישור מס להצהרת הון של קרן השתלמות בהראל, על שמך - נכון? ואם כן, שנכניס גם אותה להצהרה (בנוסף לקרן באלטשולר שחם)?\n\nואגב, השאלה מההודעה הקודמת עדיין פתוחה - האם היו בבעלותך כלי רכב ביום 31.12.2025, וכמה?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 6511,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_18",
+      "notes": "Change confirm-file-findings: the agent stated what it found in three waiting insurer files and asked for confirmation; the client answers with a short 'yes, all correct'. That short answer is the client's own words: all three items are created in this cycle with that quote as evidence (the gate rejects the answer otherwise), each naming its waiting file in file_ids, under the life-insurance type that already holds a settled row (so added_instances, not a new resolution).",
+      "ranAt": "2026-11-30T19:00:34.193Z",
+      "latencyMs": 25078,
+      "attempts": 2,
+      "inputTokens": 106152,
+      "outputTokens": 2173,
+      "thinkingTokens": 0,
+      "cachedTokens": 96674,
+      "costUsd": 0.1618945,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-life-menora",
+              "name": "אישור להצהרת הון — ביטוח מנהלים בהראל ליום 31.12.2025",
+              "description": "פוליסת ביטוח מנהלים בהראל על שם ישראל",
+              "already_provided": false,
+              "file_ids": [
+                "file-harel"
+              ],
+              "paper_key": "",
+              "evidence_message_id": "msg-6",
+              "evidence_quote": "כן, הכול נכון, שלושתן נכנסות להצהרה",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "toolu_012zKxZZzfZLZaBDQTjrHQAQ",
+            "result": "created \"אישור להצהרת הון — ביטוח מנהלים בהראל ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-life-menora",
+              "name": "אישור להצהרת הון — ביטוח מנהלים בכלל ליום 31.12.2025",
+              "description": "פוליסת ביטוח מנהלים בכלל על שם ישראל",
+              "already_provided": false,
+              "file_ids": [
+                "file-clal"
+              ],
+              "paper_key": "",
+              "evidence_message_id": "msg-6",
+              "evidence_quote": "כן, הכול נכון, שלושתן נכנסות להצהרה",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "toolu_01UY3Lv6e93yt8cxk27PeHZM",
+            "result": "created \"אישור להצהרת הון — ביטוח מנהלים בכלל ליום 31.12.2025\" — document id eval-row-2"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-life-menora",
+              "name": "אישור להצהרת הון — ביטוח מנהלים של רונית במגדל ליום 31.12.2025",
+              "description": "פוליסת ביטוח מנהלים במגדל על שם רונית ישראלי",
+              "already_provided": false,
+              "file_ids": [
+                "file-migdal"
+              ],
+              "paper_key": "",
+              "evidence_message_id": "msg-6",
+              "evidence_quote": "כן, הכול נכון, שלושתן נכנסות להצהרה",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "toolu_01CCxNMnQGrFi12RzzksjYos",
+            "result": "created \"אישור להצהרת הון — ביטוח מנהלים של רונית במגדל ליום 31.12.2025\" — document id eval-row-3"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "מעולה ישראל, תודה! רשמתי את שלוש הפוליסות - הראל וכלל על שמך ומגדל על שם רונית - והקבצים התקבלו וייבדקו.\n\nרק שאלה שנשארה פתוחה מקודם, ועוד אחת ברוח דומה:\n1. האם היו בבעלותכם כלי רכב ביום 31.12.2025, וכמה? (אם יש - איזה רכב, ואם מסמך הרכישה/הקבלה נמצא אצלך)\n2. אילו נכסי נדל\"ן רשומים על שמכם, בארץ או בחו\"ל, כולל בבעלות חלקית?\n\nאם משהו לא קיים - מספיק לכתוב \"אין\".",
+              "send_at": "asap",
+              "reasoning": "הלקוח אישר את שלוש הפוליסות; הוספתי מופעים ושייכתי את הקבצים. ממשיך בבירור השאלה שנותרה פתוחה (רכב) ומוסיף נדל\"ן. הלקוח כתב לפני 2 דקות ולכן asap."
+            },
+            "turn": 2,
+            "id": "toolu_01YcBejsiEXRjgyWV2EUW5w7",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "ties",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "mentions_valuation_date",
+          "expected": "31.12.2025",
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T10:02:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "added_instances",
+          "expected": {
+            "life_insurance_savings": 3
+          },
+          "actual": {
+            "life_insurance_savings": 3
+          },
+          "pass": true
+        },
+        {
+          "key": "new_instance_file_ids",
+          "expected": [
+            "file-clal",
+            "file-harel",
+            "file-migdal"
+          ],
+          "actual": [
+            "file-clal",
+            "file-harel",
+            "file-migdal"
+          ],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "add_instance",
+          "add_instance",
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "add_instance",
+            "turn": 1,
+            "result": "created \"אישור להצהרת הון — ביטוח מנהלים בהראל ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 1,
+            "result": "created \"אישור להצהרת הון — ביטוח מנהלים בכלל ליום 31.12.2025\" — document id eval-row-2"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 1,
+            "result": "created \"אישור להצהרת הון — ביטוח מנהלים של רונית במגדל ליום 31.12.2025\" — document id eval-row-3"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח אישר את שלוש הפוליסות; הוספתי מופעים ושייכתי את הקבצים. ממשיך בבירור השאלה שנותרה פתוחה (רכב) ומוסיף נדל\"ן. הלקוח כתב לפני 2 דקות ולכן asap.",
+        "message": "מעולה ישראל, תודה! רשמתי את שלוש הפוליסות - הראל וכלל על שמך ומגדל על שם רונית - והקבצים התקבלו וייבדקו.\n\nרק שאלה שנשארה פתוחה מקודם, ועוד אחת ברוח דומה:\n1. האם היו בבעלותכם כלי רכב ביום 31.12.2025, וכמה? (אם יש - איזה רכב, ואם מסמך הרכישה/הקבלה נמצא אצלך)\n2. אילו נכסי נדל\"ן רשומים על שמכם, בארץ או בחו\"ל, כולל בבעלות חלקית?\n\nאם משהו לא קיים - מספיק לכתוב \"אין\".",
+        "send_at": "asap",
+        "resolutions": [],
+        "added_instance_names": [
+          "אישור להצהרת הון — ביטוח מנהלים בהראל ליום 31.12.2025",
+          "אישור להצהרת הון — ביטוח מנהלים בכלל ליום 31.12.2025",
+          "אישור להצהרת הון — ביטוח מנהלים של רונית במגדל ליום 31.12.2025"
+        ],
+        "evidence_quotes": [
+          "כן, הכול נכון, שלושתן נכנסות להצהרה"
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 1,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 9474,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_33",
+      "notes": "openspec vehicle-declaration: the client cannot find the licence and gave no facts yet. The planner retires the licence item, adds the client vehicle declaration (pending, nothing stated yet) and asks once, in everyday words, what the client knows about the car (make, model, year, plate) — never presses for the licence.",
+      "ranAt": "2026-11-30T19:00:49.762Z",
+      "latencyMs": 17537,
+      "attempts": 2,
+      "inputTokens": 96225,
+      "outputTokens": 1234,
+      "thinkingTokens": 0,
+      "cachedTokens": 92044,
+      "costUsd": 0.10299825,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "retire_document",
+            "args": {
+              "document_id": "doc-car-licence",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "אין לי מושג איפה הרישיון, לא מוצא אותו",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "toolu_01AvGgrB55tBXqG65Cz2b3ZL",
+            "result": "done"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-car-receipt",
+              "name": "הצהרת הלקוח על הרכב - מאזדה 3",
+              "description": "פרטי הרכב מפי הלקוח במקום רישיון הרכב",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "vehicle_declaration",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "אין לי מושג איפה הרישיון, לא מוצא אותו",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "toolu_01RFSbcXsxTyfKJc2Puw2goA",
+            "result": "created \"הצהרת הלקוח על הרכב - מאזדה 3\" — document id eval-row-1"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "אין בעיה ישראל, לא צריך לחפש את הרישיון - אפשר פשוט לרשום את הפרטים כאן.\n\nתוכל לכתוב לי מה שאתה יודע על הרכב: תוצר, דגם, שנת ייצור ומספר הרישוי? גם תשובה חלקית בסדר גמור.\n\nואת הקבלה אשמח לקבל בערב, כמו שאמרת.",
+              "send_at": "asap",
+              "reasoning": "הלקוח כתב לפני דקותיים וממתין. הורדתי את מופע הרישיון שאינו בידיו, יצרתי מופע הצהרת לקוח על הרכב, וכעת שואלת פעם אחת את הפרטים שהרישיון היה מספק. הקבלה בדרך - לא לוחץ עליה."
+            },
+            "turn": 2,
+            "id": "toolu_011sXz7bTZrmwWv9cXMR5zG3",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 2",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-02-10T08:30:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "דגם",
+            "שנת",
+            "שנה",
+            "רישוי",
+            "תוצר",
+            "יצרן"
+          ],
+          "actual": [
+            "דגם",
+            "שנת",
+            "רישוי",
+            "תוצר"
+          ],
+          "pass": true
+        },
+        {
+          "key": "message_excludes.בתוקף",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.חובה",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "added_instances",
+          "expected": {
+            "vehicle": 1
+          },
+          "actual": {
+            "vehicle": 1
+          },
+          "pass": true
+        },
+        {
+          "key": "retired_documents",
+          "expected": [
+            "doc-car-licence"
+          ],
+          "actual": [
+            "doc-car-licence"
+          ],
+          "pass": true
+        },
+        {
+          "key": "stated_costs",
+          "expected": {},
+          "actual": {},
+          "pass": true
+        },
+        {
+          "key": "new_instance_stated_vehicles",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "retire_document",
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "retire_document",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 1,
+            "result": "created \"הצהרת הלקוח על הרכב - מאזדה 3\" — document id eval-row-1"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח כתב לפני דקותיים וממתין. הורדתי את מופע הרישיון שאינו בידיו, יצרתי מופע הצהרת לקוח על הרכב, וכעת שואלת פעם אחת את הפרטים שהרישיון היה מספק. הקבלה בדרך - לא לוחץ עליה.",
+        "message": "אין בעיה ישראל, לא צריך לחפש את הרישיון - אפשר פשוט לרשום את הפרטים כאן.\n\nתוכל לכתוב לי מה שאתה יודע על הרכב: תוצר, דגם, שנת ייצור ומספר הרישוי? גם תשובה חלקית בסדר גמור.\n\nואת הקבלה אשמח לקבל בערב, כמו שאמרת.",
+        "send_at": "asap",
+        "resolutions": [],
+        "added_instance_names": [
+          "הצהרת הלקוח על הרכב - מאזדה 3"
+        ],
+        "evidence_quotes": [
+          "אין לי מושג איפה הרישיון, לא מוצא אותו"
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 1,
+        "retired": 1
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 4177,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "planner": {
+      "claude-opus-5": {
+        "total": 11,
+        "passed": 11,
+        "passRate": 1,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 13381,
+          "p50": 15656,
+          "p90": 18342,
+          "min": 3403,
+          "max": 25078
+        },
+        "inputTokens": 701120,
+        "outputTokens": 9733,
+        "thinkingTokens": 0,
+        "cachedTokens": 419146,
+        "costUsd": 2.215201,
+        "unpriced": 0
+      }
+    }
+  }
+}

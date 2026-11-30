@@ -50,14 +50,12 @@ export interface RunJudgeState {
   fetchSet: boolean;
   /** A file was tied or a document collected in this run. */
   tied: boolean;
-  /** An attestation request was already accepted in this run. */
-  attestationRequested: boolean;
   /** The run already ended (the terminal tool's name), or null. */
   endedBy: string | null;
 }
 
 export function freshRunState(): RunJudgeState {
-  return { changesBefore: false, asked: false, fetchSet: false, tied: false, attestationRequested: false, endedBy: null };
+  return { changesBefore: false, asked: false, fetchSet: false, tied: false, endedBy: null };
 }
 
 export type Judged<T> = { ok: true; value: T } | { ok: false; refusal: string };
@@ -73,9 +71,8 @@ export interface JudgedUnits {
 
 /**
  * The checklist calls of a turn as units (decisionTools.ts `checklistUnits`),
- * each assembled and judged by `normalizeChanges` against the context, the
- * attestation request last (it needs a run that changed nothing). A unit the
- * rules refuse answers every call of it with the refusal.
+ * each assembled and judged by `normalizeChanges` against the context. A unit
+ * the rules refuse answers every call of it with the refusal.
  */
 export function judgeChecklistUnits(
   calls: readonly ParsedToolCall[],
@@ -84,9 +81,7 @@ export function judgeChecklistUnits(
   checks: GateCheck[] = [],
 ): JudgedUnits {
   const checklist = calls.filter((c) => isChecklistTool(c.name));
-  const units = checklistUnits(checklist).sort(
-    (a, b) => Number(a.some((c) => c.name === 'attestation')) - Number(b.some((c) => c.name === 'attestation')),
-  );
+  const units = checklistUnits(checklist);
   const accepted: JudgedUnits['accepted'] = [];
   const refusedCalls: JudgedUnits['refused'] = [];
   let changesBefore = state.changesBefore;
@@ -176,24 +171,31 @@ export function judgeDecline(call: ParsedToolCall, state: RunJudgeState): Judged
     ...(state.changesBefore ? ['a checklist change'] : []),
     ...(state.asked ? ['a team question'] : []),
     ...(state.fetchSet ? ['a document_fetch step'] : []),
-    ...(state.attestationRequested ? ['an attestation request'] : []),
   ];
   if (done.length > 0) return refused(`client_declined is the whole run — this run already made ${done.join(', ')}; end it with a message instead`);
   return { ok: true, value: { reasoning: String(call.args.reasoning ?? '') } };
 }
 
-/** `goal_complete`: every row settled and the attestation confirmed, on the live state the caller supplies. */
-export function judgeGoalComplete(
-  call: ParsedToolCall,
-  live: { hasDocuments: boolean; allSettled: boolean; attestationConfirmed: boolean },
-  state: RunJudgeState,
-): Judged<{ reasoning: string }> {
+/** The goal state `goal_complete` is judged on: the live checklist the caller supplies. */
+export interface LiveGoalState {
+  hasDocuments: boolean;
+  /** Every row is approved / stated / not_required / retired. */
+  allSettled: boolean;
+  /** The names of the rows that are not settled yet — the refusal names them. */
+  unsettled?: readonly string[];
+}
+
+/**
+ * `goal_complete` (openspec `declaration-completion`): accepted when every row
+ * is settled, with no confirmation from the client; refused otherwise, naming
+ * the rows that are still open. Clients with no documents trust the call.
+ */
+export function judgeGoalComplete(call: ParsedToolCall, live: LiveGoalState, state: RunJudgeState): Judged<{ reasoning: string }> {
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
-  if (live.hasDocuments && !(live.allSettled && live.attestationConfirmed)) {
-    const why = live.allSettled
-      ? "the attestation is not confirmed — send the summary (attestation request) or wait for the client's confirmation"
-      : 'documents are still unsettled (pending, collected or claimed rows remain)';
-    return refused(`goal_complete refused: ${why}`);
+  if (live.hasDocuments && !live.allSettled) {
+    const names = (live.unsettled ?? []).slice(0, 5);
+    const which = names.length > 0 ? `: ${names.join(', ')}${(live.unsettled?.length ?? 0) > names.length ? ', …' : ''}` : '';
+    return refused(`goal_complete refused: documents are still unsettled (pending, collected or claimed rows remain)${which}`);
   }
   return { ok: true, value: { reasoning: String(call.args.reasoning ?? '') } };
 }
@@ -232,7 +234,7 @@ export interface JudgedRun {
 export function judgeRun(
   calls: readonly ToolCall[],
   ctx: DecisionContext,
-  live: { hasDocuments: boolean; allSettled: boolean; attestationConfirmed: boolean } = { hasDocuments: true, allSettled: ctx.intake?.allSettled ?? false, attestationConfirmed: ctx.intake?.attestationConfirmed ?? false },
+  live: LiveGoalState = { hasDocuments: true, allSettled: ctx.intake?.allSettled ?? false },
   tools: readonly DecisionTool[] = toolsForContext(ctx),
 ): JudgedRun {
   const { accepted, faults } = parseTurnCalls(calls, tools);
@@ -243,7 +245,6 @@ export function judgeRun(
   const units = judgeChecklistUnits(ordered, ctx, state, checks);
   for (const r of units.refused) refusals.push({ call: r.call, reason: r.reason });
   if (changeCount(units.merged) > 0) state.changesBefore = true;
-  if (units.merged.attestation?.action === 'request') state.attestationRequested = true;
   let changes = units.merged;
   const ties = judgeTies(ordered, ctx);
   const tied =

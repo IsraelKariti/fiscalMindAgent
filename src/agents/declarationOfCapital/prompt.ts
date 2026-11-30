@@ -347,7 +347,7 @@ export function buildDocumentsSection(
     // A document the client does not have (openspec `slim-not-required-rows`)
     // is never requested, so its description and type requirements are text
     // the model cannot use. The row stays: the model reopens it by id on a
-    // client correction and names it in the attestation summary.
+    // client correction.
     if (doc.status === 'not_required') {
       return `[id: ${doc.id}] ${sanitizeInline(doc.name, 200)} | status: ${doc.status}`;
     }
@@ -456,29 +456,23 @@ export function buildClientIdentitySection(token: string, client: ClientRow, cli
   return `${fence(token, name)}\n${lines.join('\n')}\n${endFence(token, name)}`;
 }
 
-/** The capital-declaration attestation gate's current state, for the template's closing-summary rules. */
+/** Where the capital-declaration list stands, for the template's completion rule (openspec `declaration-completion`). */
 export interface IntakePromptInput {
   unresolvedCount: number;
-  /** Every row is approved / not_required — the precondition for requesting the attestation. */
+  /** Every row is approved / stated / not_required / retired — the goal completes, with no confirmation from the client. */
   allSettled: boolean;
-  attestation: 'none' | 'requested' | 'confirmed';
 }
 
-/** Lives in `contents` (declaration of capital only): where the intake + attestation stand right now. */
+/** Lives in `contents` (declaration of capital only): where the intake stands right now. */
 export function buildIntakeSection(token: string, intake?: IntakePromptInput): string {
   if (!intake) return '';
-  const attestationLine =
-    intake.attestation === 'confirmed'
-      ? 'אישור סופיות (attestation): הלקוח כבר אישר את סיכום ההצהרה — אין לבקש אישור נוסף.'
-      : intake.attestation === 'requested'
-        ? 'אישור סופיות (attestation): הודעת הסיכום נשלחה ללקוח — ממתינים לאישורו. תשובת אישור מפורשת שלו נקלטת בקריאה ל-attestation עם action="confirmed" בצירוף הראיה (evidence_message_id, evidence_quote).'
-        : intake.allSettled
-          ? 'אישור סופיות (attestation): כל המסמכים הוסדרו — ההודעה הבאה צריכה להיות הודעת הסיכום הקצרה (קריאה ל-attestation עם action="request"): תודה, הפריטים שהלקוח מסר שאין לו, ושאלת אישור אחת. בלי לפרט את המסמכים שהתקבלו.'
-          : 'אישור סופיות (attestation): עדיין לא רלוונטי — יש מסמכים שטרם הוסדרו.';
+  const listLine = intake.allSettled
+    ? 'מצב הרשימה: כל המסמכים הוסדרו — סיים את הריצה בקריאה ל-goal_complete. אין לשלוח הודעת סיכום ואין לבקש מהלקוח אישור. חריג יחיד: קובץ שהתקבל, אינו תואם לאף פריט ברשימה ועדיין לא בורר עם הלקוח - שאל עליו קודם, בהודעה רגילה.'
+    : 'מצב הרשימה: יש מסמכים שטרם הוסדרו — עדיין אין להשלים את היעד.';
   return [
     fence(token, PLATFORM_SECTIONS.intake),
     `שאלות בירור פתוחות (status: unresolved): ${intake.unresolvedCount}`,
-    attestationLine,
+    listLine,
     endFence(token, PLATFORM_SECTIONS.intake),
   ].join('\n');
 }
@@ -724,7 +718,7 @@ export function splitThreadAtLastOutbound(history: readonly EmailRow[]): { earli
 export function renderThreadMessage(email: EmailRow, number: number): string {
   const timestamp = (email.sent_at ?? email.created_at).toISOString();
   // Inbound rows expose their id — it's what evidence fields (intake
-  // resolutions, attestation confirmation) must cite as message_id.
+  // resolutions) must cite as message_id.
   const from = email.direction === 'outbound' ? 'accountant (outbound)' : `client (inbound) [message id: ${email.id}]`;
   // WhatsApp messages have no subject line.
   const subject = email.channel === 'email' ? ` | Subject: ${sanitizeInline(email.subject, 300)}` : '';

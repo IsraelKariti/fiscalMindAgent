@@ -1442,7 +1442,7 @@ const he = {
     set_company: 'set_company',
     state_cost: 'state_cost',
     state_vehicle: 'state_vehicle',
-    attestation: 'attestation',
+    attestation: 'attestation', // old rows only: the tool was removed (openspec declaration-completion)
     tie_file: 'tie_file',
     mark_collected: 'mark_collected',
     send_whatsapp_text: 'send_whatsapp_text',
@@ -1479,6 +1479,7 @@ const he = {
     'document.status_changed': 'Document Status Changed',
     'review.message_pending': 'Review: Message Pending',
     'review.message_held': 'Review: Message Held',
+    // Old rows only: the attestation was removed (openspec declaration-completion).
     'client.attestation_requested': 'Attestation Requested',
     'client.attestation_confirmed': 'Attestation Confirmed',
     'client.spouse_inferred': 'Spouse Adopted From Document',

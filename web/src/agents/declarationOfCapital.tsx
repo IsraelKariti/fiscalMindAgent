@@ -201,8 +201,8 @@ const clientTabs: ClientTab[] = [
 /**
  * The declaration-of-capital collector's workspace UI: conversation, dashboard,
  * the capital documents tab — status groups (intake בבירור → נדרש → באימות →
- * אומת), verification badges/reasons, the not-required quotes, and the
- * attestation state — and the client details. The server seeds every client's
+ * אומת), verification badges/reasons and the not-required quotes — and the
+ * client details. The server seeds every client's
  * checklist from the hardcoded catalog, and the whole flow lives on the monday
  * board (import sources + kickoff webhook), so there is no manual add-client
  * button. Clients are keyed by their phone column (phone-keyed source mapping).

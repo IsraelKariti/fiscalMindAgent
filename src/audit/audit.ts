@@ -36,6 +36,7 @@ export type AuditAction =
   | 'document.verified'
   | 'document.verification_failed'
   | 'document.status_changed'
+  // Old rows only: the attestation was removed (openspec declaration-completion); no code writes these two.
   | 'client.attestation_requested'
   | 'client.attestation_confirmed'
   | 'goal.completed'
@@ -84,7 +85,7 @@ export type AuditAction =
   | 'set_company'
   | 'state_cost'
   | 'state_vehicle'
-  | 'attestation'
+  | 'attestation' // old rows only: the tool was removed (openspec declaration-completion)
   | 'tie_file'
   | 'mark_collected'
   | 'send_whatsapp_text'

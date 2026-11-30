@@ -94,8 +94,6 @@ function baseRaw(overrides: Partial<DecisionResponse> = {}): DecisionResponse {
     retired_documents: null,
     stated_costs: [],
     stated_vehicles: [],
-    attestation: null,
-    attestation_evidence: null,
     ...overrides,
   };
 }
@@ -125,9 +123,6 @@ function baseIntake(overrides: Partial<IntakeDecisionState> = {}): IntakeDecisio
       ['msg-2', 'מאשר, הרשימה מלאה'],
     ]),
     allSettled: false,
-    attestationRequested: false,
-    confirmableMessageIds: new Set(),
-    attestationConfirmed: false,
     ...overrides,
   };
 }
@@ -345,75 +340,15 @@ describe('intake resolutions (normalizeDecision)', () => {
       ],
     });
     assert.throws(() => normalizeDecision(raw, ctxWith(undefined)), /not applicable|not offered/);
-    assert.throws(() => normalizeDecision(baseRaw({ attestation: 'request' }), ctxWith(undefined)), /not applicable|not offered/);
   });
 });
 
-describe('attestation gate (normalizeDecision)', () => {
-  it("'request' needs all rows settled and a run that changed nothing; goal_complete in the same run is refused while the attestation is not confirmed", () => {
+describe('goal completion (normalizeDecision)', () => {
+  it('goal_complete is accepted on a settled list with no confirmation from the client, and refused while a row is open', () => {
+    const goal = baseRaw({ decision: 'goal_complete', whatsapp_text: null, send_at: null });
     const settled = baseIntake({ allSettled: true, resolvable: [] });
-    const ok = normalizeDecision(baseRaw({ attestation: 'request' }), ctxWith(settled));
-    assert.deepEqual(ok.attestation, { action: 'request' });
-
-    assert.throws(
-      () => normalizeDecision(baseRaw({ attestation: 'request' }), ctxWith(baseIntake())),
-      /every document is already settled/,
-    );
-    assert.throws(
-      () =>
-        normalizeDecision(
-          baseRaw({
-            attestation: 'request',
-            decision: 'goal_complete',
-            whatsapp_text: null,
-            send_at: null,
-          }),
-          ctxWith(settled),
-        ),
-      /goal_complete refused: the attestation is not confirmed/,
-    );
-  });
-
-  it("'confirmed' needs a sent request and a verbatim quote from a post-request inbound message", () => {
-    const requested = baseIntake({
-      allSettled: true,
-      resolvable: [],
-      attestationRequested: true,
-      confirmableMessageIds: new Set(['msg-2']),
-    });
-    const ok = normalizeDecision(
-      baseRaw({ attestation: 'confirmed', attestation_evidence: { message_id: 'msg-2', quote: 'מאשר, הרשימה מלאה' } }),
-      ctxWith(requested),
-    );
-    assert.equal(ok.attestation?.action, 'confirmed');
-
-    // No summary ever sent.
-    assert.throws(
-      () =>
-        normalizeDecision(
-          baseRaw({ attestation: 'confirmed', attestation_evidence: { message_id: 'msg-2', quote: 'מאשר' } }),
-          ctxWith(baseIntake({ allSettled: true, resolvable: [] })),
-        ),
-      /no attestation summary has been sent/,
-    );
-    // A message that predates the summary can't confirm it.
-    assert.throws(
-      () =>
-        normalizeDecision(
-          baseRaw({ attestation: 'confirmed', attestation_evidence: { message_id: 'msg-1', quote: 'אין לי רכב' } }),
-          ctxWith({ ...requested, confirmableMessageIds: new Set() }),
-        ),
-      /predates the attestation summary/,
-    );
-    // Already confirmed — nothing more to do.
-    assert.throws(
-      () =>
-        normalizeDecision(
-          baseRaw({ attestation: 'confirmed', attestation_evidence: { message_id: 'msg-2', quote: 'מאשר' } }),
-          ctxWith({ ...requested, attestationConfirmed: true }),
-        ),
-      /already confirmed/,
-    );
+    assert.equal(normalizeDecision(goal, ctxWith(settled)).decision, 'goal_complete');
+    assert.throws(() => normalizeDecision(goal, ctxWith(baseIntake())), /goal_complete refused: documents are still unsettled/);
   });
 });
 
@@ -491,34 +426,6 @@ describe('ladder actions: added_instances + retired_documents (normalizeDecision
     assert.throws(
       () => on([{ document_id: 'doc-old-tabu', evidence: { message_id: 'msg-1', quote: 'אין לי רכב' }, proven_by_file_id: '' }]),
       /already retired/,
-    );
-  });
-
-  it("attestation 'request' is rejected while additions or retirements are being made", () => {
-    const settled = baseIntake({ allSettled: true, resolvable: [] });
-    assert.throws(
-      () =>
-        normalizeDecision(
-          baseRaw({
-            attestation: 'request',
-            added_instances: [
-              { anchor_document_id: 'doc-contract', instances: [{ name: 'מסמך', description: null, already_provided: false, file_ids: [], paper_key: 'tabu_extract', stated_cost: NO_COST, stated_vehicle: NO_VEHICLE }], evidence: CASH_QUOTE, proven_by_file_id: '' },
-            ],
-          }),
-          ctxWith(settled),
-        ),
-      /no resolution, addition, retirement, stated cost or vehicle statement was made in this run/,
-    );
-    assert.throws(
-      () =>
-        normalizeDecision(
-          baseRaw({
-            attestation: 'request',
-            retired_documents: [{ document_id: 'doc-contract', evidence: { message_id: 'msg-1', quote: 'אין לי רכב' }, proven_by_file_id: '' }],
-          }),
-          ctxWith(settled),
-        ),
-      /no resolution, addition, retirement, stated cost or vehicle statement was made in this run/,
     );
   });
 });

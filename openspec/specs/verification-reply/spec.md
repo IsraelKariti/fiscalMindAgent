@@ -48,7 +48,7 @@ A planner tie SHALL NOT start a follow-up planning cycle: the same run continues
 - **THEN** both are verified, then exactly one planner run follows with both verdicts in its prompt
 
 ### Requirement: State changes of the collecting cycle still apply
-Every accepted call of a run SHALL be applied when it is executed, before the model's next turn, whether or not the run later ends well. A run that fails after applying ties or checklist changes SHALL leave those changes in place and SHALL record the failure; the next run sees the changed state. An attestation request and a document-fetch action SHALL ride on the run's message as today, taken from the accepted calls of the run.
+Every accepted call of a run SHALL be applied when it is executed, before the model's next turn, whether or not the run later ends well. A run that fails after applying ties or checklist changes SHALL leave those changes in place and SHALL record the failure; the next run sees the changed state. A document-fetch action SHALL ride on the run's message as today, taken from the accepted calls of the run.
 
 #### Scenario: Collected document and a resolved intake row in one cycle
 - **WHEN** a turn ties one document and resolves another row as not required

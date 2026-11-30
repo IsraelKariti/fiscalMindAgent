@@ -618,7 +618,7 @@ The costs toggle and the cost pills SHALL exist only where the trace exists toda
 - **THEN** the costs toggle and the cost pills are shown
 
 ### Requirement: Every accepted tool call is executed and recorded as its own step
-The system SHALL execute the calls of each model turn as soon as the turn's `validate_message` row is written, in the fixed safe order within the turn (checklist changes, then the attestation confirmation, then file ties and collections, then the team question, then the terminal call), and SHALL record one code step per call, accepted or refused, named exactly after the tool: `set_required`, `add_instance`, `retire_document`, `state_cost`, `state_vehicle`, `set_company`, `attestation`, `tie_file`, `mark_collected`, `ask_team`, `send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined`, `document_fetch`. Each step SHALL record the time it ran, the turn that made the call, the call's parameters with every document and file id accompanied by its name, the outcome of the execution, and the result text returned to the model. A refused call SHALL get its step with the refusal as outcome and result. Steps of a later turn come after the steps of the earlier turn in the trail. The old group steps `apply_resolutions`, `apply_additions`, `apply_retirements`, `apply_stated_costs`, `apply_vehicle_declarations`, `apply_attestation`, `apply_collections`, `send_reply` and `withhold_reply` SHALL NOT be written; rows written before this change stay readable as they are.
+The system SHALL execute the calls of each model turn as soon as the turn's `validate_message` row is written, in the fixed safe order within the turn (checklist changes, then file ties and collections, then the team question, then the terminal call), and SHALL record one code step per call, accepted or refused, named exactly after the tool: `set_required`, `add_instance`, `retire_document`, `state_cost`, `state_vehicle`, `set_company`, `tie_file`, `mark_collected`, `ask_team`, `send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined`, `document_fetch`. Each step SHALL record the time it ran, the turn that made the call, the call's parameters with every document and file id accompanied by its name, the outcome of the execution, and the result text returned to the model. A refused call SHALL get its step with the refusal as outcome and result. Steps of a later turn come after the steps of the earlier turn in the trail. The old group steps `apply_resolutions`, `apply_additions`, `apply_retirements`, `apply_stated_costs`, `apply_vehicle_declarations`, `apply_attestation`, `apply_collections`, `send_reply` and `withhold_reply` SHALL NOT be written; rows written before this change stay readable as they are. `attestation` steps and `client.attestation_requested` / `client.attestation_confirmed` rows written while the attestation existed SHALL stay readable with their labels.
 
 #### Scenario: Collect cycle
 - **WHEN** the model's first turn is `tie_file(F, D)` and `mark_collected(D)`, and its second turn `send_whatsapp_text(...)`
@@ -636,12 +636,16 @@ The system SHALL execute the calls of each model turn as soon as the turn's `val
 - **WHEN** a `tie_file` call is refused because the papers differ and the model ties another row in its next turn
 - **THEN** both calls have steps: the first with outcome refused, the reason and the result text the model was given; the second with its own outcome
 
+#### Scenario: Old attestation rows
+- **WHEN** an admin opens a client whose trail holds an `attestation` step from before the tool was removed
+- **THEN** the step still shows with its label, action and detail rows
+
 #### Scenario: Old trail
 - **WHEN** an admin opens a client whose cycles ran before this change
 - **THEN** the `apply_*`, `send_reply` and `withhold_reply` rows still show with their current labels and detail rows
 
 ### Requirement: Code outcomes are recorded on the tool call they belong to
-When code adds an outcome on top of a call, that outcome SHALL be recorded on that call's step, never on a step of its own: a `tie_file` step SHALL say whether the pair was tied, re-pointed to a row the per-company or per-employer split created (with the rename of the item, its old and new name, and every created sibling with its name, file and employer), or refused with the reason (company differs, paper differs, file quarantined, split parent); a `mark_collected` step SHALL say whether the document became collected, became claimed (no file proves it), or stayed pending because its tie was refused or it was not pending; an `add_instance` step SHALL list the created rows with their names, the files code assigned to them, and whether a row was born claimed; a `send_whatsapp_text` or `send_whatsapp_template` step SHALL record the requested time, the scheduled time, whether it was rolled off a weekend or chag or resolved from `asap`, the draft id and, for a template, its name and variables; an `attestation` step SHALL record its action and, for a request, the draft it rides on.
+When code adds an outcome on top of a call, that outcome SHALL be recorded on that call's step, never on a step of its own: a `tie_file` step SHALL say whether the pair was tied, re-pointed to a row the per-company or per-employer split created (with the rename of the item, its old and new name, and every created sibling with its name, file and employer), or refused with the reason (company differs, paper differs, file quarantined, split parent); a `mark_collected` step SHALL say whether the document became collected, became claimed (no file proves it), or stayed pending because its tie was refused or it was not pending; an `add_instance` step SHALL list the created rows with their names, the files code assigned to them, and whether a row was born claimed; a `send_whatsapp_text` or `send_whatsapp_template` step SHALL record the requested time, the scheduled time, whether it was rolled off a weekend or chag or resolved from `asap`, the draft id and, for a template, its name and variables.
 
 #### Scenario: Three companies for one item
 - **WHEN** the planner ties three children of one PDF, from Harel, Clal and Migdal, to the item "ביטוח מנהלים ניב", which names no company
@@ -667,7 +671,7 @@ The `conclude` step SHALL be written by code at the end of every planner run, ne
 - **THEN** the `conclude` step says a message was scheduled, names the draft and its time, carries the call's reasoning and a turn count of two; there is no "reply withheld" wording
 
 #### Scenario: Goal complete
-- **WHEN** the run ends with an accepted `goal_complete` because every row is settled and the attestation is confirmed
+- **WHEN** the run ends with an accepted `goal_complete` because every row is settled
 - **THEN** the `conclude` step says the goal was completed, and the `goal.completed` and `send_closing` rows follow as today
 
 #### Scenario: Run failed on the ending rule

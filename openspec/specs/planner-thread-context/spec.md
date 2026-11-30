@@ -28,13 +28,6 @@ The unsent-drafts block SHALL state that its entries were never delivered and th
 - **WHEN** an unsent draft offered to fetch a document and the client's next message says nothing about it
 - **THEN** the prompt presents that offer as undelivered, and the delivered thread contains no such offer
 
-### Requirement: Unsent drafts never count as delivered messages in code rules
-Code rules that depend on what was delivered — the attestation request and its confirmation window, evidence quotes from client messages, the WhatsApp 24h window, and document-fetch readiness — SHALL ignore unsent drafts.
-
-#### Scenario: Attestation request only in an unsent draft
-- **WHEN** an attestation request exists only in an unsent draft and the client then writes "confirmed"
-- **THEN** the attestation is not treated as requested and the message is not accepted as its confirmation
-
 ### Requirement: The unsent-drafts block is bounded
 The block SHALL include only drafts created after the most recent delivered outbound message (all unsent drafts when no outbound message was ever delivered), SHALL include at most the 5 most recent of those, and SHALL cap the length of each draft body, marking a cut body as truncated.
 
@@ -45,3 +38,10 @@ The block SHALL include only drafts created after the most recent delivered outb
 #### Scenario: More than five unsent drafts
 - **WHEN** eight unsent drafts were created after the last delivered outbound message
 - **THEN** the block lists the five most recent, in chronological order
+
+### Requirement: Unsent drafts are never treated as delivered in code rules
+Code rules that depend on what was delivered — evidence quotes from client messages, the WhatsApp 24h window, and document-fetch readiness — SHALL ignore unsent drafts.
+
+#### Scenario: Window with an unsent draft
+- **WHEN** the client's last message is older than 24 hours and a free-form reply written one hour ago is still an unsent draft
+- **THEN** the WhatsApp window is treated as closed and only a template may be sent

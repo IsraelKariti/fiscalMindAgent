@@ -33,7 +33,7 @@
 
 - [x] 6.1 `docs/agents.md` and `docs/pipeline.md`: remove the attestation rows and sections, describe completion on a settled list, drop `applyAttestationRequest` / `applyAttestationConfirmed` from the function map. Verify that `grep -n "attestation" docs` finds only notes about old trace rows.
 - [x] 6.2 Notion: find the page that describes the closing summary (Features area), read `STYLE.md` first, and rewrite it to the new rule. Verify by opening the page.
-- [ ] 6.3 At archive time, edit the Purpose of `openspec/specs/declaration-completion/spec.md` so it no longer names the confirmation. Verify by reading the synced spec.
+- [x] 6.3 At archive time, edit the Purpose of `openspec/specs/declaration-completion/spec.md` so it no longer names the confirmation. Verify by reading the synced spec.
 
 ## 7. End-to-end check
 

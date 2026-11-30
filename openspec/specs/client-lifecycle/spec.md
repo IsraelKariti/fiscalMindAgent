@@ -71,7 +71,7 @@ A deleted client SHALL NOT appear in the accountant's client list, the dashboard
 - **THEN** the admin agent roster shows 7 clients and the accountant's dashboard lists 7
 
 ### Requirement: Work in flight on a deleted client stops
-Any work that re-reads its client after the client was deleted (a planner run, a scheduled send, a re-plan, a document fetch, the send resync at boot, the attestation or closing message) SHALL find no live client and SHALL end without sending, writing documents, or recording a message on the deleted record. An error log line is acceptable; a message to the client is not.
+Any work that re-reads its client after the client was deleted (a planner run, a scheduled send, a re-plan, a document fetch, the send resync at boot, the closing message) SHALL find no live client and SHALL end without sending, writing documents, or recording a message on the deleted record. An error log line is acceptable; a message to the client is not.
 
 #### Scenario: Planner finishes after delete
 - **WHEN** a planner run is in progress for a client and the accountant deletes the client before the run writes its reply

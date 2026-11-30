@@ -76,11 +76,11 @@ The planner's answer SHALL be able to state vehicle facts on an existing `vehicl
 - **THEN** the statement is rejected with a note that a vehicle is stated with the vehicle statement
 
 ### Requirement: A stated vehicle declaration is settled
-A `vehicle_declaration` item closed by a statement SHALL have the status `stated` and SHALL count as settled everywhere an approved item does: the declaration goal, the attestation summary, the progress badge, the planner's intake status. The row SHALL keep its recorded facts and every statement's message id and quote. The planner's documents list SHALL show the item as stated with its recorded facts, and the agent SHALL NOT ask about a recorded fact again. A stated item SHALL never enter file verification. The accountant SHALL be able to return it to pending as for a stated cost.
+A `vehicle_declaration` item closed by a statement SHALL have the status `stated` and SHALL count as settled everywhere an approved item does: the declaration goal, the progress badge, the planner's intake status. The row SHALL keep its recorded facts and every statement's message id and quote. The planner's documents list SHALL show the item as stated with its recorded facts, and the agent SHALL NOT ask about a recorded fact again. A stated item SHALL never enter file verification. The accountant SHALL be able to return it to pending as for a stated cost.
 
 #### Scenario: Goal completes with a vehicle declaration
 - **WHEN** every item of the client is approved, not required or retired except one vehicle declaration that is stated with only the make
-- **THEN** the declaration goal is complete and the attestation summary is sent
+- **THEN** the list counts as settled and the declaration goal completes
 
 #### Scenario: Stated item in the planner prompt
 - **WHEN** the planner is given the documents list after a vehicle declaration was stated

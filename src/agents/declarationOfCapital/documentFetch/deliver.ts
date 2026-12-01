@@ -17,8 +17,9 @@ import { uploadBlob } from '../../../storage/blob.js';
 import { isSyntheticWaEmail } from '../../../util/syntheticEmail.js';
 import { sendWhatsAppTextAndRecord } from '../../../twilio/sendAndRecord.js';
 import { logger } from '../../../util/logger.js';
-import type { ClientRow, DocumentFileRow } from '../../../db/types.js';
+import type { AgentInstanceRow, ClientRow, DocumentFileRow } from '../../../db/types.js';
 import { verifyBatchAndReplan } from '../../declarationOfCapital/verifyDocument.js';
+import type { VerificationTarget } from '../../declarationOfCapital/verifyBatchRules.js';
 import { planFetchedRows } from './fetchedRows.js';
 import { getProviderSpec, typeOwnsFetched } from './providers.js';
 import { sanitizeFilename, type FetchedDocument } from './types.js';
@@ -96,7 +97,9 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   const collectedDocIds = new Set<string>();
   /** Document → every file fetched for it, in fetch order: the verification pipeline checks them until one passes. */
   const verifyPairs = new Map<string, string[]>();
-  const addVerifyFile = (documentId: string, fileId: string): void => {
+  /** Set when the fetched documents go through the verification pipeline, which ends with its own planner run. */
+  let verification: { instance: AgentInstanceRow; targets: VerificationTarget[] } | null = null;
+  const addVerifyFile =(documentId: string, fileId: string): void => {
     verifyPairs.set(documentId, [...(verifyPairs.get(documentId) ?? []), fileId]);
   };
 
@@ -213,7 +216,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     // Verification pipeline (capital declaration): machine-fetched documents
     // are verified like any other received file — as ONE batch, followed by
     // one planning cycle that reports the outcomes (openspec
-    // `verification-reply`). Fire-and-forget — delivery must complete regardless.
+    // `verification-reply`). Started at the end of the delivery, below.
     const owningInstance = client.agent_instance_id ? await agentInstances.getById(client.agent_instance_id) : null;
     if (owningInstance?.agent_type === 'declaration_of_capital') {
       const targets = [...verifyPairs].map(([documentId, fileIds]) => ({
@@ -221,9 +224,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
         fileId: fileIds[0]!,
         otherFileIds: fileIds.slice(1),
       }));
-      void verifyBatchAndReplan(client, owningInstance, targets).catch((err) =>
-        logger.error('document-fetch verification pipeline failed', err, { clientId: client.id }),
-      );
+      verification = { instance: owningInstance, targets };
     }
   }
 
@@ -288,9 +289,24 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
 
   // Let the collector re-plan: mark-collected may have completed the goal, or a
   // follow-up for the remaining documents should be (re)scheduled.
-  await withClientLock(client.id, async () => {
-    await removeFutureEmail(client.id, 'document_fetch');
-    await setFutureEmail(client.id, 'document_fetch');
-  });
+  const replan = (): Promise<void> =>
+    withClientLock(client.id, async () => {
+      await removeFutureEmail(client.id, 'document_fetch');
+      await setFutureEmail(client.id, 'document_fetch');
+    });
+  if (verification) {
+    // The verification pipeline ends with its own planner run, which knows the
+    // verdicts: a run started here as well would only write a draft that run
+    // throws away. Fire-and-forget — delivery must complete regardless; only a
+    // pipeline that broke falls back to the plain re-plan.
+    void verifyBatchAndReplan(client, verification.instance, verification.targets).catch(async (err) => {
+      logger.error('document-fetch verification pipeline failed', err, { clientId: client.id });
+      await replan().catch((replanErr) =>
+        logger.error('document-fetch re-plan after a failed verification pipeline failed', replanErr, { clientId: client.id }),
+      );
+    });
+  } else {
+    await replan();
+  }
   publishClientUpdated(client.id);
 }

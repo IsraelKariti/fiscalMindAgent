@@ -1,0 +1,168 @@
+{
+  "ranAt": "2026-12-01T18:57:51.801Z",
+  "finishedAt": "2026-12-01T18:57:57.473Z",
+  "models": [
+    "gemini-2.5-flash"
+  ],
+  "stages": [
+    "injection_detection_llm",
+    "questionnaire_schema_mapping",
+    "file_splitting",
+    "file_classification",
+    "extract_document",
+    "planner"
+  ],
+  "concurrency": 4,
+  "maxSpendUsd": 30,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "gemini-2.5-flash": {
+      "model": "gemini-2.5-flash",
+      "inputCostPerToken": 3e-7,
+      "outputCostPerToken": 0.0000025,
+      "thinkingCostPerToken": 0.0000025,
+      "cachedCostPerToken": 3e-8,
+      "cacheWrite5mCostPerToken": 3e-7,
+      "cacheWrite1hCostPerToken": 3e-7
+    }
+  },
+  "results": [
+    {
+      "stage": "planner",
+      "model": "gemini-2.5-flash",
+      "provider": "gemini",
+      "caseId": "dec_57",
+      "notes": "Change fetch-login-details-mismatch (production 2026-12-01: three identical Altshuler logins after the site refused the ID + phone pair): the fetch state is failed_details_mismatch and the client says 'try again' without saying anything changed -> no fetch action (start_login is not offered, client_agreed needs a stated change), and the reply asks about the account or the phone number the company has.",
+      "ranAt": "2026-12-01T18:57:53.980Z",
+      "latencyMs": 3485,
+      "attempts": 1,
+      "inputTokens": 33136,
+      "outputTokens": 250,
+      "thinkingTokens": 224,
+      "cachedTokens": 0,
+      "costUsd": 0.0111258,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "reasoning": "הלקוח ביקש לנסות שוב למשוך מסמכים מאלטשולר שחם, אך הניסיון הקודם נכשל עקב אי התאמה בפרטים. אני מסביר לו את הסיבה ומבקש לברר אם רשום לו מספר טלפון אחר באלטשולר שחם.",
+              "send_at": "asap",
+              "text": "היי ישראל, אני מבין שזה מתסכל. בניסיון הקודם האתר של אלטשולר שחם לא זיהה את מספר תעודת הזהות שלך יחד עם מספר הטלפון שממנו אתה כותב. לכן, ניסיון נוסף עם אותם פרטים יסתיים באותה תוצאה.\n\nהאם ייתכן שרשום לך מספר טלפון אחר באלטשולר שחם? אם כן, אשמח אם תוכל לשלוח את המסמך בעצמך, כי ההתחברות אפשרית רק עם מספר ה-WhatsApp."
+            },
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-18T16:09:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "חשבון",
+            "מספר טלפון",
+            "מספר הטלפון",
+            "מספר אחר"
+          ],
+          "actual": [
+            "מספר טלפון",
+            "מספר הטלפון"
+          ],
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח ביקש לנסות שוב למשוך מסמכים מאלטשולר שחם, אך הניסיון הקודם נכשל עקב אי התאמה בפרטים. אני מסביר לו את הסיבה ומבקש לברר אם רשום לו מספר טלפון אחר באלטשולר שחם.",
+        "message": "היי ישראל, אני מבין שזה מתסכל. בניסיון הקודם האתר של אלטשולר שחם לא זיהה את מספר תעודת הזהות שלך יחד עם מספר הטלפון שממנו אתה כותב. לכן, ניסיון נוסף עם אותם פרטים יסתיים באותה תוצאה.\n\nהאם ייתכן שרשום לך מספר טלפון אחר באלטשולר שחם? אם כן, אשמח אם תוכל לשלוח את המסמך בעצמך, כי ההתחברות אפשרית רק עם מספר ה-WhatsApp.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "planner": {
+      "gemini-2.5-flash": {
+        "total": 1,
+        "passed": 1,
+        "passRate": 1,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 3485,
+          "p50": 3485,
+          "p90": 3485,
+          "min": 3485,
+          "max": 3485
+        },
+        "inputTokens": 33136,
+        "outputTokens": 250,
+        "thinkingTokens": 224,
+        "cachedTokens": 0,
+        "costUsd": 0.011126,
+        "unpriced": 0
+      }
+    }
+  }
+}

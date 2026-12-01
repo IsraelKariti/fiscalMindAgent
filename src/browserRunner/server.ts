@@ -12,7 +12,7 @@ import { phoenixProvider } from './phoenix.js';
 import { migdalProvider } from './migdal.js';
 import { meitavProvider } from './meitav.js';
 import { menoraProvider } from './menora.js';
-import { NoDocumentsOnSiteError, OtpRejectedError, type DocumentFetchProvider } from './providerTypes.js';
+import { OtpRejectedError, stepFailureCode, type DocumentFetchProvider } from './providerTypes.js';
 import { RUNNER_PROTOCOL_VERSION } from './protocol.js';
 import { logger } from '../util/logger.js';
 
@@ -148,9 +148,10 @@ async function captureFailureShot(page: Page | null): Promise<string | undefined
  */
 async function failureBody(err: unknown, page: Page | null, stage: string): Promise<Record<string, unknown>> {
   if (page) await debugShot(page, `${stage}-failed`, errText(err));
+  const code = stepFailureCode(err);
   return {
     error: errText(err),
-    ...(err instanceof NoDocumentsOnSiteError ? { code: 'no_documents' } : {}),
+    ...(code ? { code } : {}),
     ...(await captureFailureShot(page).then((shot) => (shot ? { screenshotBase64: shot } : {}))),
   };
 }

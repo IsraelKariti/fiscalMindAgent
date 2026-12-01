@@ -1,7 +1,9 @@
 import type { Download, Page } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { logger } from '../util/logger.js';
+import { classifyAltshulerLoginDialog, dialogTextForError } from './altshulerLoginDialog.js';
 import {
+  LoginDetailsMismatchError,
   OtpRejectedError,
   requireCredential,
   type DocumentFetchProvider,
@@ -66,7 +68,7 @@ export const altshulerShahamProvider: DocumentFetchProvider = {
     // Submitting sends the SMS one-time code and moves to the OTP screen.
     await humanPause(page);
     await page.locator('button[type="submit"]').click();
-    await page.waitForURL((url) => url.href.includes('verify-otp'), { timeout: 30_000 });
+    await waitForOtpScreenOrRefusal(page);
     await page.waitForSelector('#otpInput', { state: 'visible', timeout: 15_000 });
     await debugShot(page, 'as-03-otp-screen');
   },
@@ -214,4 +216,34 @@ async function captureDownload(
   const buffer = await readFile(path);
   const filename = download.suggestedFilename() || `altshuler_pension_annual.pdf`;
   return { buffer, filename };
+}
+
+/** How long the site gets to answer the submitted login details. */
+const LOGIN_ANSWER_TIMEOUT_MS = 30_000;
+
+/**
+ * After the login details are submitted the site either moves to the code
+ * screen or pops an error dialog on the login page. Whichever comes first
+ * decides: the "details do not match" dialog is its own outcome
+ * (LoginDetailsMismatchError — no code was sent, and the same details fail the
+ * same way), any other dialog fails the login with the dialog's text.
+ */
+async function waitForOtpScreenOrRefusal(page: Page): Promise<void> {
+  const dialog = page.locator('.error-modal-container');
+  const otpScreen = page.waitForURL((url) => url.href.includes('verify-otp'), { timeout: LOGIN_ANSWER_TIMEOUT_MS }).then(() => 'otp' as const);
+  const refusal = dialog
+    .first()
+    .waitFor({ state: 'visible', timeout: LOGIN_ANSWER_TIMEOUT_MS })
+    .then(() => 'dialog' as const);
+  // The loser of the race times out later; its rejection must not go unhandled.
+  otpScreen.catch(() => undefined);
+  refusal.catch(() => undefined);
+  // Neither appeared: the race rejects with the timeout, a generic login failure.
+  const outcome = await Promise.race([otpScreen, refusal]);
+  if (outcome === 'otp') return;
+  const text = (await dialog.first().textContent().catch(() => null)) ?? '';
+  if (classifyAltshulerLoginDialog(text) === 'details_mismatch') {
+    throw new LoginDetailsMismatchError(`Altshuler Shaham does not know this ID number with this phone number: ${dialogTextForError(text)}`);
+  }
+  throw new Error(`Altshuler Shaham answered the login with a dialog: ${dialogTextForError(text)}`);
 }

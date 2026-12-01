@@ -71,7 +71,7 @@ test('a failed login leaves its step items, listable and fetchable by the worker
   try {
     const health = (await (await fetch(`${base}/healthz`)).json()) as { protocolVersion: number };
     assert.equal(health.protocolVersion, RUNNER_PROTOCOL_VERSION);
-    assert.equal(RUNNER_PROTOCOL_VERSION, 4);
+    assert.equal(RUNNER_PROTOCOL_VERSION, 5);
 
     const login = await fetch(`${base}/sessions`, {
       method: 'POST',
@@ -79,8 +79,10 @@ test('a failed login leaves its step items, listable and fetchable by the worker
       body: JSON.stringify({ sessionId: 's1', provider: 'stub', credentials: { idNumber: '1' } }),
     });
     assert.equal(login.status, 502);
-    const body = (await login.json()) as { error: string; screenshotBase64?: string };
+    const body = (await login.json()) as { error: string; code?: string; screenshotBase64?: string };
     assert.match(body.error, /login button never appeared/);
+    // A generic failure carries no outcome code (the known outcomes: providerTypes.ts · stepFailureCode).
+    assert.equal(body.code, undefined);
     assert.equal(Buffer.from(body.screenshotBase64 ?? '', 'base64').toString('utf8'), 'PNGDATA');
 
     // The browser is closed, but the evidence of the session is still served.

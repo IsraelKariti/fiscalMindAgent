@@ -1,6 +1,6 @@
 import * as siteAccess from '../../../db/queries/siteAccess.js';
 import { ACCESS_CATALOG, ACCESS_GROUPS, isBuilt, providerProductKeys, type AccessEntry, type AccessGroup } from './accessCatalog.js';
-import { NO_DOCUMENTS_ERROR_PREFIX } from './types.js';
+import { DETAILS_MISMATCH_ERROR_PREFIX, NO_DOCUMENTS_ERROR_PREFIX } from './types.js';
 
 /**
  * The admin site-access report (openspec `admin-site-access`): the catalog
@@ -10,7 +10,7 @@ import { NO_DOCUMENTS_ERROR_PREFIX } from './types.js';
  */
 
 export type SiteHealth = 'no_data' | 'healthy' | 'warning' | 'failing';
-export type LastOutcome = 'delivered' | 'failed' | 'no_documents' | 'abandoned' | 'in_progress';
+export type LastOutcome = 'delivered' | 'failed' | 'no_documents' | 'details_mismatch' | 'abandoned' | 'in_progress';
 
 export interface SiteAccessCounts {
   total: number;
@@ -55,9 +55,16 @@ function targetsOf(provider: string, documentKey: string | null): string[] {
   return keys.map((k) => entryKey(provider, k));
 }
 
-/** A "no documents on the site" failure reached the site and got an answer: a successful login. */
+/**
+ * A "no documents on the site" failure reached the site and got an answer: a
+ * successful login. A login the site refused because the details do not match
+ * its records counts the same way — the site works, the cause is the client's
+ * details (openspec `fetch-login-details-mismatch`).
+ */
 export const loginSucceeded = (row: { status: string; error: string | null }): boolean =>
-  row.status === 'delivered' || (row.status === 'failed' && (row.error ?? '').startsWith(NO_DOCUMENTS_ERROR_PREFIX));
+  row.status === 'delivered' ||
+  (row.status === 'failed' &&
+    ((row.error ?? '').startsWith(NO_DOCUMENTS_ERROR_PREFIX) || (row.error ?? '').startsWith(DETAILS_MISMATCH_ERROR_PREFIX)));
 
 /** The spec's rule over the finished accesses, newest first. */
 export function healthOf(finished: { status: string; error: string | null }[]): SiteHealth {
@@ -70,7 +77,11 @@ export function healthOf(finished: { status: string; error: string | null }[]): 
 
 function outcomeOf(row: { status: string; error: string | null }): LastOutcome {
   if (row.status === 'delivered') return 'delivered';
-  if (row.status === 'failed') return (row.error ?? '').startsWith(NO_DOCUMENTS_ERROR_PREFIX) ? 'no_documents' : 'failed';
+  if (row.status === 'failed') {
+    if ((row.error ?? '').startsWith(NO_DOCUMENTS_ERROR_PREFIX)) return 'no_documents';
+    if ((row.error ?? '').startsWith(DETAILS_MISMATCH_ERROR_PREFIX)) return 'details_mismatch';
+    return 'failed';
+  }
   if (row.status === 'expired' || row.status === 'cancelled') return 'abandoned';
   return 'in_progress';
 }

@@ -8,7 +8,7 @@ import type { WaChannelState } from '../prompt.js';
 import type { DocumentFetchAction } from '../decisionSchema.js';
 import { effectiveFetchKeys } from './fetchedRows.js';
 import { getProviderSpec, listProviderSpecs, type FetchDocumentType, type FetchProviderSpec } from './providers.js';
-import { NO_DOCUMENTS_ERROR_PREFIX } from './types.js';
+import { failedPromptState } from './types.js';
 import { rowCompanyUnknown, sitesForUnnamedRow } from '../companyClarification.js';
 
 /** The fetch's state as the prompt/decision layer sees it (collapses the worker's finer statuses). */
@@ -21,7 +21,8 @@ export type DocumentFetchPromptState =
   | 'delivered'
   | 'failed'
   /** Login worked but the site listed no documents for the year — a blind retry fails identically. */
-  | 'failed_no_documents';
+  | 'failed_no_documents'
+  | 'failed_details_mismatch';
 
 /** One fetchable document type's situation for a client (pending vs already collected). */
 export interface DocumentFetchDocumentTypeState {
@@ -68,10 +69,8 @@ function promptStateFor(session: DocumentFetchSessionRow): DocumentFetchPromptSt
     case 'delivered':
       return 'delivered';
     case 'failed':
-      // The no-documents outcome (runner.ts stores it with this marker prefix)
-      // gets its own prompt state: the guidance is "check with the client",
-      // not "retry later".
-      return session.error?.startsWith(NO_DOCUMENTS_ERROR_PREFIX) ? 'failed_no_documents' : 'failed';
+      // A failure with a known reason gets its own prompt state (types.ts).
+      return failedPromptState(session.error);
     default:
       // expired / cancelled — a fresh offer is allowed.
       return 'none';

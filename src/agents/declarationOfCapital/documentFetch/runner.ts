@@ -8,8 +8,8 @@ import { removeFutureEmail } from '../../../orchestration/removeFutureEmail.js';
 import { setFutureEmail } from '../../../orchestration/setFutureEmail.js';
 import { getFetchClient } from './fetchClient.js';
 import { evidencePrefixFor } from './stepEvidence.js';
-import { getProviderSpec, type FetchProviderSpec } from './providers.js';
-import { FetchAtCapacityError, NoDocumentsOnSiteError, OtpRejectedError, SessionGoneError } from './types.js';
+import { detailsMismatchMessage, getProviderSpec, type FetchProviderSpec } from './providers.js';
+import { FetchAtCapacityError, LoginDetailsMismatchError, NoDocumentsOnSiteError, OtpRejectedError, SessionGoneError } from './types.js';
 import { sessionTracker } from './sessionTracker.js';
 import { agentWorkBlocked } from '../../killSwitch.js';
 import { recordAudit } from '../../../audit/audit.js';
@@ -202,7 +202,10 @@ async function runStartLogin(job: Extract<DocumentFetchJob, { kind: 'start_login
     await fetchClient.close(sessionId);
     await documentFetchSessions.updateStatus(sessionId, 'failed', { error: errText(err) });
     recordDocumentFetchFailure(client, sessionId, 'login', errText(err), evidencePrefixFor(sessionId, session.created_at));
-    await sendCanned(client, spec.messages.loginFailed);
+    // The site refused the ID + phone pair: not "try again later" — the stored
+    // error text (DETAILS_MISMATCH_ERROR_PREFIX) drives the
+    // failed_details_mismatch prompt state, and the client hears what happened.
+    await sendCanned(client, err instanceof LoginDetailsMismatchError ? detailsMismatchMessage(spec) : spec.messages.loginFailed);
     publishClientUpdated(client.id);
     await replanAfterFetchEnd(client.id);
   }

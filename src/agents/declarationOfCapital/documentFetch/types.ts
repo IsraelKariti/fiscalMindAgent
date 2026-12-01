@@ -83,6 +83,52 @@ export class NoDocumentsOnSiteError extends RunnerStepError {
   }
 }
 
+/**
+ * Session-error marker for a login the site refused because the details do
+ * not match its records. flow.ts derives the `failed_details_mismatch` prompt
+ * state from it and siteAccessReport.ts the site's health, so it must prefix
+ * the stored error text (LoginDetailsMismatchError's message is built with it).
+ */
+export const DETAILS_MISMATCH_ERROR_PREFIX = 'the site refused the login details';
+
+/**
+ * The site answered the login with its message that the ID number and the
+ * phone number do not match its records; no one-time code was sent. A new
+ * attempt with the same details ends the same way, so the agent is told to
+ * ask the client instead (openspec `fetch-login-details-mismatch`).
+ */
+export class LoginDetailsMismatchError extends RunnerStepError {
+  constructor(message: string, screenshotPng: Buffer | null = null) {
+    super(message, screenshotPng);
+    this.name = 'LoginDetailsMismatchError';
+  }
+}
+
+/**
+ * The prompt state of a failed session, read from its stored error text: the
+ * two known outcomes carry their marker prefix, anything else is a plain
+ * failure (flow.ts · promptStateFor).
+ */
+export function failedPromptState(error: string | null): 'failed' | 'failed_no_documents' | 'failed_details_mismatch' {
+  // The no-documents outcome: the guidance is "check with the client", not "retry later".
+  if (error?.startsWith(NO_DOCUMENTS_ERROR_PREFIX)) return 'failed_no_documents';
+  // The site refused the login details (openspec `fetch-login-details-mismatch`):
+  // the guidance is "ask the client", and a direct new login is not allowed.
+  if (error?.startsWith(DETAILS_MISMATCH_ERROR_PREFIX)) return 'failed_details_mismatch';
+  return 'failed';
+}
+
+/**
+ * The worker-side error of a failed runner step, from the 502 body's code:
+ * the two known outcomes get their own class and marker prefix, anything else
+ * is a plain step failure.
+ */
+export function runnerStepErrorFor(code: string | undefined, message: string, screenshotPng: Buffer | null = null): RunnerStepError {
+  if (code === 'no_documents') return new NoDocumentsOnSiteError(`${NO_DOCUMENTS_ERROR_PREFIX}: ${message}`, screenshotPng);
+  if (code === 'details_mismatch') return new LoginDetailsMismatchError(`${DETAILS_MISMATCH_ERROR_PREFIX}: ${message}`, screenshotPng);
+  return new RunnerStepError(message, screenshotPng);
+}
+
 /** The runner is already driving its maximum number of browsers. */
 export class FetchAtCapacityError extends Error {
   constructor(message = 'the browser runner is at capacity') {

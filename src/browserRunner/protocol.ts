@@ -15,6 +15,9 @@
  * `GET /sessions/:id/evidence` and `/evidence/:seq/:part` (openspec
  * `fetch-step-evidence`, 2026-11-25) — the worker pulls every step's
  * screenshot/HTML/MHTML/record after each step, so it must not run against a
- * runner that lacks the routes.
+ * runner that lacks the routes; 5 = 502 error bodies may carry `code`
+ * 'details_mismatch' (the site refused the login details, openspec
+ * `fetch-login-details-mismatch`, 2026-12-01) — the worker acts on it, so an
+ * older runner would silently report the refusal as a generic failure.
  */
-export const RUNNER_PROTOCOL_VERSION = 4;
+export const RUNNER_PROTOCOL_VERSION = 5;

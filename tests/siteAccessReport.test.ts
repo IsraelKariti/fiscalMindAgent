@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSiteAccessReport, healthOf } from '../src/agents/declarationOfCapital/documentFetch/siteAccessReport.js';
-import { NO_DOCUMENTS_ERROR_PREFIX } from '../src/agents/declarationOfCapital/documentFetch/types.js';
+import { DETAILS_MISMATCH_ERROR_PREFIX, NO_DOCUMENTS_ERROR_PREFIX } from '../src/agents/declarationOfCapital/documentFetch/types.js';
 
 // Admin site-access screen (openspec `admin-site-access`): counts per site ×
 // product and the health rule over the newest finished accesses.
@@ -9,6 +9,7 @@ const t = (minutesAgo: number) => new Date(Date.UTC(2026, 10, 24, 12, 0) - minut
 const ok = { status: 'delivered', error: null };
 const bad = { status: 'failed', error: 'login failed: selector timed out' };
 const noDocs = { status: 'failed', error: `${NO_DOCUMENTS_ERROR_PREFIX}: empty list` };
+const mismatch = { status: 'failed' as const, error: `${DETAILS_MISMATCH_ERROR_PREFIX}: the dialog text` };
 
 describe('healthOf', () => {
   it('no finished access → no data', () => assert.equal(healthOf([]), 'no_data'));
@@ -17,6 +18,7 @@ describe('healthOf', () => {
   it('a single failure with nothing before it → warning', () => assert.equal(healthOf([bad]), 'warning'));
   it('two failures in a row → failing', () => assert.equal(healthOf([bad, bad, ok]), 'failing'));
   it('no documents on the site counts as a successful login', () => assert.equal(healthOf([noDocs, bad]), 'healthy'));
+  it('a login the site refused for mismatched details counts as a working site', () => assert.equal(healthOf([mismatch, bad]), 'healthy'));
 });
 
 describe('buildSiteAccessReport', () => {
@@ -117,5 +119,19 @@ describe('buildSiteAccessReport', () => {
     const harel = entryOf(r, 1, 'harel');
     assert.equal(harel.health, 'warning');
     assert.deepEqual(harel.last, { sessionId: 'sess-5', at: t(5).toISOString(), outcome: 'failed', error: 'login failed' });
+  });
+});
+
+describe('a login the site refused for mismatched details (openspec fetch-login-details-mismatch)', () => {
+  it('the card reads healthy and shows its own outcome', () => {
+    const r = buildSiteAccessReport({
+      counts: [],
+      recent: [{ provider: 'altshuler_shaham', document_key: 'pension_annual', ...mismatch, updated_at: t(1) }],
+      last: [{ id: 'sess-2', provider: 'altshuler_shaham', document_key: 'pension_annual', ...mismatch, updated_at: t(1) }],
+    });
+    const pension = r.groups.flatMap((g) => g.entries).find((e) => e.site === 'altshuler_shaham' && e.product === 'pension_annual');
+    assert.ok(pension);
+    assert.equal(pension.health, 'healthy');
+    assert.equal(pension.last?.outcome, 'details_mismatch');
   });
 });

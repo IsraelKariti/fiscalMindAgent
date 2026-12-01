@@ -576,6 +576,12 @@ export function allowedDocumentFetchActions(state: string, available: boolean, c
     // reason to believe the site changed); the prompt guidance is what differs.
     case 'failed_no_documents':
       return available ? ['client_agreed', ...start] : [];
+    // The site refused the ID + phone pair (openspec `fetch-login-details-mismatch`):
+    // the same login ends the same way, so it cannot be started directly. A new
+    // attempt needs the client's fresh agreement first — that opens a new
+    // session, whose state allows the login.
+    case 'failed_details_mismatch':
+      return available ? ['client_agreed'] : [];
     case 'agreed':
     case 'wa_intro_sent':
       return [...start, 'cancel'];

@@ -1370,6 +1370,19 @@ capability** — there is no accountant button.
   becomes the `failed_no_documents` prompt state — the client hears "the
   document isn't there" (`messages.noDocumentsOnSite`) and the planner is told
   to check with the client rather than blindly retry.
+  `code: 'details_mismatch'` (openspec `fetch-login-details-mismatch`, protocol
+  5) marks a login the site refused because the ID number and the phone number
+  do not match its records — today read on Altshuler Shaham only
+  (`altshulerShaham.ts` · `waitForOtpScreenOrRefusal`, the dialog rules in
+  `altshulerLoginDialog.ts`). The session ends `failed` with the
+  `DETAILS_MISMATCH_ERROR_PREFIX` marker, which becomes the
+  `failed_details_mismatch` prompt state (`types.ts` · `failedPromptState`):
+  the client hears that the site did not recognise the details and no code was
+  sent (`providers.ts` · `detailsMismatchMessage`), the planner is told to ask
+  about the account and the phone number the company has, and
+  `allowedDocumentFetchActions` offers only `client_agreed` — a new login needs
+  the client's fresh agreement first, so the same login cannot loop. The admin
+  site-access screen counts it as a working site (`loginSucceeded`).
 - **Providers**: `src/browserRunner/` is provider-structured
   (`DocumentFetchProvider` in `providerTypes.ts`) so other sites can be added;
   today `israel_tax_authority` (Form 106), `altshuler_shaham` (pension/study-fund

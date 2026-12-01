@@ -7,11 +7,9 @@ import { fallbackShotItem, storeSessionEvidence, type StoredEvidenceItem } from 
 import type { StepRecord } from '../../../browserRunner/stepEvidence.js';
 import {
   FetchAtCapacityError,
-  NO_DOCUMENTS_ERROR_PREFIX,
-  NoDocumentsOnSiteError,
   OtpRejectedError,
-  RunnerStepError,
   SessionGoneError,
+  runnerStepErrorFor,
   sanitizeFilename,
   type FetchedDocument,
   type PortalCredentials,
@@ -239,10 +237,7 @@ export class HttpDocumentFetchClient implements DocumentFetchClient {
         ? Buffer.from(body.screenshotBase64, 'base64')
         : null;
     const message = `browser runner responded ${res.status}: ${body?.error ?? 'unknown error'}`;
-    if (body?.code === 'no_documents') {
-      return new NoDocumentsOnSiteError(`${NO_DOCUMENTS_ERROR_PREFIX}: ${message}`, screenshot);
-    }
-    return new RunnerStepError(message, screenshot);
+    return runnerStepErrorFor(body?.code, message, screenshot);
   }
 
   async startLogin(sessionId: string, provider: string, credentials: PortalCredentials): Promise<void> {

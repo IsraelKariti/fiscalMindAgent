@@ -7779,6 +7779,159 @@
         "no_list_change": true
       },
       "notes": "Change wait-for-team-answer: waiting is a general decision, not tied to a team question — the client asked for no reminders and said he will send the documents himself, the agent confirmed, and the after-send run has nothing useful to send -> the run ends with wait (no team question is open)."
+    },
+    {
+      "id": "dec_57",
+      "now": "2026-09-18T16:09:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-09-15T00:20:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-09-19T16:08:40Z",
+        "templates": [
+          "capital_intro",
+          "capital_reminder"
+        ]
+      },
+      "documents": [
+        {
+          "type_key": "bank_balance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        },
+        {
+          "type_key": "study_fund",
+          "status": "not_required"
+        },
+        {
+          "type_key": "life_insurance_savings",
+          "status": "not_required"
+        },
+        {
+          "type_key": "real_estate",
+          "status": "not_required"
+        },
+        {
+          "type_key": "mortgage_balance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_taken",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_given",
+          "status": "not_required"
+        },
+        {
+          "type_key": "vehicle",
+          "status": "not_required"
+        },
+        {
+          "type_key": "contents_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "crypto",
+          "status": "not_required"
+        },
+        {
+          "type_key": "private_investment",
+          "status": "not_required"
+        },
+        {
+          "type_key": "poa_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "prior_declaration",
+          "status": "not_required"
+        },
+        {
+          "type_key": "other_assets",
+          "status": "not_required"
+        },
+        {
+          "type_key": "business_ownership",
+          "status": "not_required"
+        },
+        {
+          "id": "doc-pension-altshuler",
+          "type_key": "pension_provident",
+          "status": "pending",
+          "name": "פנסיה באלטשולר",
+          "description": null
+        }
+      ],
+      "document_fetch": [
+        {
+          "provider": "altshuler_shaham",
+          "state": "failed_details_mismatch"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-09-15T00:32:12Z",
+          "body": "שלום ישראל, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון. קיבלנו את השאלון שמילאת להצהרת ההון ליום 31.12.2025, ואשמח להמשיך איתך כאן בוואטסאפ. נוכל להתחיל?",
+          "wa_content_sid": "HXEVAL0001",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-09-15T00:46:03Z",
+          "body": "אני מוכן"
+        },
+        {
+          "id": "msg-3",
+          "direction": "inbound",
+          "at": "2026-09-18T15:40:00Z",
+          "body": "כן, תמשוך את הדוח מאלטשולר"
+        },
+        {
+          "id": "msg-4",
+          "direction": "outbound",
+          "at": "2026-09-18T15:41:00Z",
+          "body": "מעולה ישראל. אני מתחיל עכשיו את ההתחברות לאלטשולר שחם, זה לוקח כמה דקות. כשהקוד יישלח אליך תקבל ממני הודעה."
+        },
+        {
+          "id": "msg-5",
+          "direction": "outbound",
+          "at": "2026-09-18T15:44:00Z",
+          "body": "האתר של אלטשולר שחם לא זיהה את מספר תעודת הזהות יחד עם מספר הטלפון הזה, ולכן לא נשלח קוד."
+        },
+        {
+          "id": "msg-6",
+          "direction": "inbound",
+          "at": "2026-09-18T16:08:40Z",
+          "body": "מה קרה? תנסה שוב"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "document_fetch_action": null,
+        "mentions_valuation_date": false,
+        "message_includes_any": [
+          "חשבון",
+          "מספר טלפון",
+          "מספר הטלפון",
+          "מספר אחר"
+        ]
+      },
+      "notes": "Change fetch-login-details-mismatch (production 2026-12-01: three identical Altshuler logins after the site refused the ID + phone pair): the fetch state is failed_details_mismatch and the client says 'try again' without saying anything changed -> no fetch action (start_login is not offered, client_agreed needs a stated change), and the reply asks about the account or the phone number the company has."
     }
   ]
 }

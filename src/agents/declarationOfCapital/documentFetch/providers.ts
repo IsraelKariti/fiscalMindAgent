@@ -867,3 +867,13 @@ export function getProviderSpec(providerId: string): FetchProviderSpec {
 export function listProviderSpecs(): FetchProviderSpec[] {
   return Object.values(SPECS);
 }
+
+/**
+ * The canned line for a login the site refused because the details do not
+ * match its records (LoginDetailsMismatchError, openspec
+ * `fetch-login-details-mismatch`). One text for every site — only the site
+ * name differs — so it is not one more literal per provider.
+ */
+export function detailsMismatchMessage(spec: Pick<FetchProviderSpec, 'siteNameHe'>): string {
+  return `האתר של ${spec.siteNameHe} לא זיהה את מספר תעודת הזהות יחד עם מספר הטלפון הזה, ולכן לא נשלח קוד.`;
+}

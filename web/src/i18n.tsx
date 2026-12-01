@@ -1045,6 +1045,7 @@ const he = {
     delivered: 'הצליחה',
     failed: 'נכשלה',
     no_documents: 'התחברות הצליחה, אין מסמכים באתר',
+    details_mismatch: 'האתר לא זיהה את פרטי הלקוח',
     abandoned: 'הלקוח לא השלים',
     in_progress: 'בתהליך',
   } as Record<string, string>,

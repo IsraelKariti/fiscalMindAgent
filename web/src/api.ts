@@ -724,7 +724,7 @@ export interface VersionSummary {
 }
 
 export type SiteHealth = 'no_data' | 'healthy' | 'warning' | 'failing';
-export type SiteAccessOutcome = 'delivered' | 'failed' | 'no_documents' | 'abandoned' | 'in_progress';
+export type SiteAccessOutcome = 'delivered' | 'failed' | 'no_documents' | 'details_mismatch' | 'abandoned' | 'in_progress';
 
 /** One monitored site × product on the admin site-access screen (openspec `admin-site-access`). */
 export interface SiteAccessEntry {

@@ -82,3 +82,27 @@ export class NoDocumentsOnSiteError extends Error {
     this.name = 'NoDocumentsOnSiteError';
   }
 }
+
+/**
+ * The site answered the login with its message that the identification
+ * details (ID number + phone number) do not match its records, so no one-time
+ * code was sent. A retry with the same details ends the same way; the worker
+ * relays this as its own outcome (error code 'details_mismatch') instead of a
+ * generic login failure (openspec `fetch-login-details-mismatch`).
+ */
+export class LoginDetailsMismatchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LoginDetailsMismatchError';
+  }
+}
+
+/** The machine-readable codes a failed step's 502 body may carry (protocol.ts). */
+export type StepFailureCode = 'no_documents' | 'details_mismatch';
+
+/** The code of a failed step's error, when the error is one of the known outcomes. */
+export function stepFailureCode(err: unknown): StepFailureCode | null {
+  if (err instanceof NoDocumentsOnSiteError) return 'no_documents';
+  if (err instanceof LoginDetailsMismatchError) return 'details_mismatch';
+  return null;
+}

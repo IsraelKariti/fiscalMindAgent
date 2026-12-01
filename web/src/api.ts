@@ -52,6 +52,10 @@ export interface Client {
   processing_since?: string | null;
   /** Set when the last planning attempt threw; the timeline shows a Retry button. */
   draft_failed_at: string | null;
+  /** Set when the agent's last run ended waiting by its own choice (openspec `wait-for-team-answer`): no message, nothing scheduled. Absent on a server without migration 087. */
+  waiting_since?: string | null;
+  /** The agent's own reason for that wait. */
+  waiting_reason?: string | null;
   /** Held by a model-provider outage (openspec `llm-provider-outage`): the agent waits for the system and continues by itself; the timeline shows the waiting notice, never the cause. */
   outage_held_at: string | null;
   /** Soft-deleted (openspec `soft-delete-clients`): out of the roster, read-only for an admin viewing as. null = live. */

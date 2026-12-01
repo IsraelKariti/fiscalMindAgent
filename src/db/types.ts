@@ -132,6 +132,10 @@ export interface ClientRow {
   processing_since: Date | null;
   /** Set when the last planning attempt threw; the UI shows a Retry button. */
   draft_failed_at: Date | null;
+  /** Set when the last planner run ended on the `wait` tool (087, openspec `wait-for-team-answer`): no message, nothing scheduled. Cleared when the next planner attempt starts. */
+  waiting_since: Date | null;
+  /** The agent's own reason for that wait, shown in the workspace; null when not waiting. */
+  waiting_reason: string | null;
   /** Held by a model-provider outage (079, openspec `llm-provider-outage`): a message, file or planner run of this client waits for the provider; the workspace shows "waiting for the system". Cleared by the recovery. */
   outage_held_at: Date | null;
   /** The provider the hold waits for (gemini | openai | anthropic | budget); set with outage_held_at. */
@@ -470,5 +474,9 @@ export interface TeamQuestionRow {
   closed_at: Date | null;
   closed_by: string | null;
   closed_by_name: string | null;
+  /** When the last reminder email went to the addressee (087); null until the first. */
+  reminded_at: Date | null;
+  /** How many reminder emails were sent (087). */
+  reminder_count: number;
   created_at: Date;
 }

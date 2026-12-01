@@ -342,7 +342,20 @@ export async function setAdminPaused(id: string, on: boolean): Promise<ClientRow
  */
 export async function markDraftingStarted(id: string): Promise<void> {
   // The planner takes over from the input analysis: one activity at a time (openspec `turn-activity-states`).
-  await pool.query('UPDATE clients SET drafting_since = now(), processing_since = NULL, draft_failed_at = NULL WHERE id = $1', [id]);
+  // A new attempt also ends a chosen wait (openspec `wait-for-team-answer`): the stamp means "the last run ended waiting, and nothing has run since".
+  await pool.query(
+    'UPDATE clients SET drafting_since = now(), processing_since = NULL, draft_failed_at = NULL, waiting_since = NULL, waiting_reason = NULL WHERE id = $1',
+    [id],
+  );
+}
+
+/**
+ * Marks the client as waiting by the agent's own choice (openspec
+ * `wait-for-team-answer`): the planner run ended on `wait`, nothing is
+ * scheduled. Agent-status fields only, so updated_at is left alone.
+ */
+export async function markWaiting(id: string, reason: string): Promise<void> {
+  await pool.query('UPDATE clients SET waiting_since = now(), waiting_reason = $2 WHERE id = $1', [id, reason]);
 }
 
 /**
@@ -447,6 +460,7 @@ export async function listDeliveredWithoutPlan(delaySeconds: number): Promise<{ 
      WHERE c.deleted_at IS NULL
        AND c.goal_status = 'pending' AND NOT c.paused
        AND c.drafting_since IS NULL AND c.processing_since IS NULL AND c.draft_failed_at IS NULL
+       AND c.waiting_since IS NULL
        AND e.status = 'sent'
        AND e.sent_at > now() - make_interval(secs => $1) - interval '1 day'
        AND NOT EXISTS (SELECT 1 FROM scheduled_jobs s WHERE s.client_id = c.id)`,

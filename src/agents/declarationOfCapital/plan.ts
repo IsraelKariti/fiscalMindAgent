@@ -8,6 +8,7 @@ import * as waSenders from '../../db/queries/waSenders.js';
 import * as waTemplates from '../../db/queries/waTemplates.js';
 import * as users from '../../db/queries/users.js';
 import * as teamQuestions from '../../db/queries/teamQuestions.js';
+import * as scheduledJobs from '../../db/queries/scheduledJobs.js';
 import { sendWhatsAppTextAndRecord } from '../../twilio/sendAndRecord.js';
 import { closingMessageDelivery } from './closingMessage.js';
 import { buildPrompt, type Prompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
@@ -46,6 +47,7 @@ import {
   documentFetchDetail,
   tieResultText,
   toolResultText,
+  waitDetail,
   type CompanySplitDetail,
   type RunEnding,
   type TieVerdict,
@@ -56,7 +58,7 @@ import { vehicleFactsLine } from './vehicleDeclaration.js';
 import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { decide, type DecideResult } from './decide.js';
 import { describeCall, describeCalls, inExecutionOrder, isChecklistTool, isTerminalTool, parseTurnCalls, toolsForContext, type ParsedToolCall, type ToolCall } from './decisionTools.js';
-import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeTies, type RunJudgeState } from './decisionJudge.js';
+import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeTies, judgeWait, type RunJudgeState } from './decisionJudge.js';
 import {
   allowedDocumentFetchActions,
   type DecisionContext,
@@ -138,7 +140,7 @@ export async function getWaChannelState(client: ClientRow, now: Date, agentType:
 
 /** How the run ended, as the terminal executors record it (openspec `planner-answer-tools`, "A run ends with exactly one ending"). */
 interface RunEnded {
-  kind: 'message' | 'goal_complete' | 'client_declined';
+  kind: 'message' | 'goal_complete' | 'client_declined' | 'wait';
   call: ParsedToolCall;
   emailId?: string;
   sendAt?: string;
@@ -259,10 +261,10 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
  * One planner run (openspec `planner-answer-tools`): the model calls tools in a
  * loop; every turn's calls are judged and executed here (executeTurn) and
  * answered with their results — a tie with its verification verdict — until an
- * accepted terminal call ends the run: a message (scheduled), goal_complete or
- * client_declined. The trail reads, per turn, validate_message → one step per
+ * accepted terminal call ends the run: a message (scheduled), goal_complete,
+ * client_declined or wait. The trail reads, per turn, validate_message → one step per
  * call (set_required, add_instance, …, tie_file, mark_collected, ask_team,
- * send_whatsapp_* / goal_complete / client_declined) → and at the end the
+ * send_whatsapp_* / goal_complete / client_declined / wait) → and at the end the
  * code-written conclude step (openspec `conversation-trace`). A run without
  * an ending (two turns without a call, or the turn cap) fails loudly; what it
  * applied stands.
@@ -280,7 +282,7 @@ export async function planFollowUp(ctx: AgentContext): Promise<void> {
   const note =
     why === 'cap'
       ? `the run made ${result.turns} turns without an accepted terminal call (the turn cap)`
-      : 'two turns without a tool call: the run has no ending (no message, no goal_complete, no client_declined)';
+      : 'two turns without a tool call: the run has no ending (no message, no goal_complete, no client_declined, no wait)';
   recordGateRow(run, result.turns, false, [check('ending', false, note, { observed: describeCalls(result.calls) })]);
   if (run.state.pendingFetch) {
     const { call, decision } = run.state.pendingFetch;
@@ -294,6 +296,8 @@ export async function planFollowUp(ctx: AgentContext): Promise<void> {
 function runEndingOf(ended: RunEnded, turns: number): RunEnding {
   const reasoning = typeof ended.call.args.reasoning === 'string' ? ended.call.args.reasoning : '';
   if (ended.kind === 'message') return { kind: 'message', emailId: ended.emailId ?? '', sendAt: ended.sendAt ?? '', reasoning, turns };
+  // `wait` carries its reason where the other endings carry their reasoning.
+  if (ended.kind === 'wait') return { kind: 'wait', reasoning: typeof ended.call.args.reason === 'string' ? ended.call.args.reason.trim() : '', turns };
   return { kind: ended.kind, reasoning, turns };
 }
 
@@ -500,10 +504,11 @@ function runDocumentFetch(run: PlanRun, ctx: DecisionContext): void {
 
 /**
  * The terminal calls of the turn, in order: the first accepted one ends the run
- * (a message scheduled, the goal completed, the client declined); every later
- * call is refused. A message is judged by the window and template rules and
+ * (a message scheduled, the goal completed, the client declined, the agent
+ * waiting); every later call is refused. A message is judged by the window and template rules and
  * its send time; goal_complete by the live checklist;
- * client_declined by the run having done nothing else.
+ * client_declined by the run having done nothing else; wait by the run owing
+ * the client no message.
  */
 async function runTerminals(run: PlanRun, ctx: DecisionContext): Promise<void> {
   for (const call of run.calls.filter((c) => isTerminalTool(c.name))) {
@@ -523,6 +528,8 @@ async function runTerminals(run: PlanRun, ctx: DecisionContext): Promise<void> {
       await completeGoal(run, call);
     } else if (call.name === 'client_declined') {
       await declineRun(run, call);
+    } else if (call.name === 'wait') {
+      await waitRun(run, call);
     }
   }
 }
@@ -542,6 +549,30 @@ async function declineRun(run: PlanRun, call: ParsedToolCall): Promise<void> {
   run.state.ended = { kind: 'client_declined', call };
   recordToolStep(run, call, { tool: call.name, ...(call.turn !== undefined ? { turn: call.turn } : {}), reasoning: judged.value.reasoning, applied: true, reason: 'the client declined: the decline routine answers and pauses' });
   await handleClientDecline(run.ctx, 'planner');
+}
+
+/**
+ * `wait` (openspec `wait-for-team-answer`): the agent ends the run with no
+ * message and nothing scheduled, by its own decision and with its reason.
+ * Nothing persists as a rule: the stamp on the client only tells the
+ * workspace that this silence was chosen, and the next planner attempt clears
+ * it. Every trigger cancels or settles the pending send before the planner
+ * runs, so a job found here is a fault: the run fails rather than leave a
+ * send behind a "waiting" client.
+ */
+async function waitRun(run: PlanRun, call: ParsedToolCall): Promise<void> {
+  const judged = judgeWait(call, judgeStateOf(run.state), run.ctx.hints?.trigger ?? null);
+  if (!judged.ok) {
+    refuseCall(run, call, judged.refusal);
+    return;
+  }
+  if (await scheduledJobs.getForClient(run.clientId)) {
+    throw new Error(`waitRun: client ${run.clientId} has a scheduled send — a waiting run must leave nothing scheduled`);
+  }
+  run.state.ended = { kind: 'wait', call };
+  await clients.markWaiting(run.clientId, judged.value.reason);
+  recordToolStep(run, call, waitDetail(call, { reason: judged.value.reason }));
+  publishClientUpdated(run.clientId);
 }
 
 /**

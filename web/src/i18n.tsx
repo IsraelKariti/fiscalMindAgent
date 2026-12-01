@@ -763,6 +763,12 @@ const he = {
   // Held by a provider outage (openspec `llm-provider-outage`): a calm wait, no cause, no retry.
   draftingHeld: 'ממתין למערכת — הסוכן ימשיך לבד ברגע שיתאפשר.',
   draftingStuck: 'הניסוח נמשך זמן רב מהצפוי וכנראה נתקע.',
+  agentWaiting: 'הסוכן ממתין ואינו כותב ללקוח מיוזמתו. הוא ימשיך כשהלקוח יכתוב או כשהמשרד יפעל.',
+  agentWaitingReason: (reason: string) => `הסיבה: ${reason}`,
+  agentWaitingFor: (name: string) => `שאלה פתוחה ממתינה לתשובה של ${name}.`,
+  agentWaitingOpenQuestions: 'לשאלה',
+  agentWaitingWriteNow: 'לכתוב ללקוח עכשיו',
+  agentWaitingWriting: 'מנסח…',
   retryDraft: 'ניסיון חוזר',
   retryingDraft: 'מנסה שוב…',
   retryDraftFailed: 'הניסיון החוזר נכשל.',

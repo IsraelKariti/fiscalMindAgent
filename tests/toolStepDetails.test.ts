@@ -5,6 +5,7 @@ import {
   askTeamDetail,
   attributeCollectionOutcome,
   concludeDetail,
+  waitDetail,
   refusedDetail,
   resolveDocumentDetail,
   retireDocumentDetail,
@@ -22,7 +23,7 @@ import type { DocumentFileRow } from '../src/db/types.js';
 // Every planner tool is an audited step name (openspec `conversation-trace`): a compile-time check.
 const TOOL_ACTIONS: AuditAction[] = [...DECISION_TOOL_NAMES];
 test('every planner tool name is an audit action', () => {
-  assert.equal(TOOL_ACTIONS.length, 14);
+  assert.equal(TOOL_ACTIONS.length, 15);
 });
 
 // openspec `team-questions`: the ask_team step carries the question, the reason, the addressee and the stored id.
@@ -316,9 +317,30 @@ test('concludeDetail: how the run ended, the reasoning of the terminal call, the
   });
   assert.equal(concludeDetail({ kind: 'goal_complete', reasoning: 'r', turns: 1 }).reason, 'goal completed (every row settled) · 1 turn');
   assert.equal(concludeDetail({ kind: 'client_declined', reasoning: 'r', turns: 1 }).decision, 'client_declined');
+  // openspec `wait-for-team-answer`: the waiting ending carries the agent's reason and is not a failure.
+  assert.deepEqual(concludeDetail({ kind: 'wait', reasoning: 'ממתין לתשובת המשרד', turns: 1 }), {
+    tool: 'conclude',
+    ended_by: 'wait',
+    turns: 1,
+    decision: 'wait',
+    reasoning: 'ממתין לתשובת המשרד',
+    reason: 'waiting: no message, nothing scheduled · 1 turn',
+  });
   const failed = concludeDetail({ kind: 'failed', why: 'no_ending', turns: 3 }) as Record<string, unknown>;
   assert.equal(failed.decision, 'failed');
   assert.equal(failed.applied, false);
   assert.equal(failed.reason, 'failed: no ending after 3 turns (two turns without a tool call)');
   assert.equal(concludeDetail({ kind: 'failed', why: 'cap', turns: 12 }).reason, 'failed: 12 turns without an ending (the turn cap)');
+});
+
+// openspec `wait-for-team-answer`: the wait step carries the agent's reason and says nothing was scheduled.
+test('waitDetail: the reason and the outcome', () => {
+  const detail = waitDetail({ name: 'wait', args: { reason: 'ממתין לתשובת המשרד' }, turn: 1 }, { reason: 'ממתין לתשובת המשרד' });
+  assert.deepEqual(detail, {
+    tool: 'wait',
+    turn: 1,
+    reasoning: 'ממתין לתשובת המשרד',
+    applied: true,
+    reason: 'waiting: no message, nothing scheduled — the next run starts when the client writes or the office acts',
+  });
 });

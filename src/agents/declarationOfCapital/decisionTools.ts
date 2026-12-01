@@ -15,8 +15,8 @@ import type { DecisionContext, DecisionResponse } from './decisionSchema.js';
  * Since 2026-11-27 the planner is a tool loop (gemini/toolLoop.ts): every
  * turn's calls are judged and executed at once and answered with their real
  * result, and the run ends on an accepted TERMINAL call — a message
- * (`send_whatsapp_text` / `send_whatsapp_template`), `goal_complete` or
- * `client_declined`. There is no `conclude` and no decision label.
+ * (`send_whatsapp_text` / `send_whatsapp_template`), `goal_complete`,
+ * `client_declined` or `wait`. There is no `conclude` and no decision label.
  * `assembleCalls` turns the calls of one unit (one or a few calls that belong
  * together) into the raw `DecisionResponse` the validators read, so
  * `normalizeChanges` stays the single business-rule authority.
@@ -45,8 +45,8 @@ export interface DecisionTool {
 
 const REASONING_PARAM = { reasoning: z.string().describe('Short reasoning for how this run ends, in Hebrew.') };
 
-/** The four tools whose accepted call ends the run. */
-export const TERMINAL_TOOL_NAMES = ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined'] as const;
+/** The five tools whose accepted call ends the run. */
+export const TERMINAL_TOOL_NAMES = ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait'] as const;
 export type TerminalToolName = (typeof TERMINAL_TOOL_NAMES)[number];
 
 const TERMINAL_TOOLS: DecisionTool[] = [
@@ -85,6 +85,12 @@ const TERMINAL_TOOLS: DecisionTool[] = [
     description:
       'END the run: the client refused the WhatsApp collection in words. Call it alone — no message, no tie, no checklist change; the system sends the fixed acknowledgement.',
     params: z.object({ ...REASONING_PARAM }).strict(),
+  },
+  {
+    name: 'wait',
+    description:
+      "END the run with NO message and nothing scheduled: you write nothing to the client until the client writes or the office acts. Your own decision, for when a message now would tell the client nothing new and ask for nothing useful because the next step is in someone else's hands (for example: everything left depends on an open question to the team; the client asked for no reminders and will write). Not in a run that asked the team, tied a file or changed the checklist: the client hears that first. Never instead of a message that can still move the collection forward.",
+    params: z.object({ reason: z.string().describe('One short sentence in Hebrew: what you are waiting for. The accountant sees it.') }).strict(),
   },
 ];
 
@@ -230,6 +236,7 @@ export const DECISION_TOOL_NAMES = [
   'send_whatsapp_template',
   'goal_complete',
   'client_declined',
+  'wait',
   'mark_collected',
   'tie_file',
   'set_required',
@@ -361,6 +368,7 @@ const EXECUTION_ORDER: Record<DecisionToolName, number> = {
   send_whatsapp_template: 11,
   goal_complete: 11,
   client_declined: 11,
+  wait: 11,
 };
 
 export function inExecutionOrder<T extends { name: DecisionToolName }>(calls: readonly T[]): T[] {
@@ -619,7 +627,7 @@ export function describeCall(call: ParsedToolCall, nameOf: (id: string) => strin
 export function endingCorrectionNote(): string {
   return [
     'SYSTEM NOTE: your last turn made no tool call, and this run has no ending yet. Your text is NOT sent to the client — only a tool call acts.',
-    `End the run with exactly one terminal tool: send_whatsapp_text (inside the 24h window) or send_whatsapp_template, with the full message and its send_at (a future "YYYY-MM-DD HH:MM", or "asap" for a client who is waiting right now); goal_complete only when every document is settled; client_declined only when the client refused the WhatsApp collection in words.`,
-    '"No message needed" is never a valid state: when there is nothing new to say, schedule a gentle reminder. Make the calls now.',
+    `End the run with exactly one terminal tool: send_whatsapp_text (inside the 24h window) or send_whatsapp_template, with the full message and its send_at (a future "YYYY-MM-DD HH:MM", or "asap" for a client who is waiting right now); goal_complete only when every document is settled; client_declined only when the client refused the WhatsApp collection in words; wait (with its reason) when you decide to write nothing now.`,
+    'A run without a message is valid only as wait with its reason. When a message can still move the collection forward, schedule it instead. Make the calls now.',
   ].join('\n');
 }

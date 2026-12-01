@@ -13,7 +13,7 @@ import { callsOf, type TestAnswer } from './decisionCalls.js';
  * the many `assert.throws(/…/)` tests keep their meaning.
  */
 export interface GatedAnswer extends NormalizedChanges {
-  decision: 'follow_up' | 'goal_complete' | 'client_declined' | 'none';
+  decision: 'follow_up' | 'goal_complete' | 'client_declined' | 'wait' | 'none';
   reasoning: string;
   message: JudgedRun['message'] extends infer M ? (M extends { message: infer X } ? X : never) | null : never;
   send_at: string | null;

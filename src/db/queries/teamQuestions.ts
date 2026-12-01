@@ -80,3 +80,44 @@ export async function close(
   );
   return rows[0] ?? null;
 }
+
+/**
+ * The open questions whose addressee may be reminded (openspec
+ * `wait-for-team-answer`): the client is live, pending and not paused, and its
+ * agent instance is not paused by an admin. The due rule (two business days)
+ * is applied by the caller.
+ */
+export async function listOpenForReminder(): Promise<TeamQuestionRow[]> {
+  const { rows } = await pool.query<TeamQuestionRow>(
+    `SELECT q.*
+     FROM team_questions q
+     JOIN clients c ON c.id = q.client_id
+     JOIN agent_instances ai ON ai.id = c.agent_instance_id
+     WHERE q.closed_at IS NULL
+       AND c.deleted_at IS NULL AND c.goal_status = 'pending' AND NOT c.paused AND NOT c.admin_paused
+       AND NOT ai.admin_paused
+     ORDER BY q.asked_at`,
+  );
+  return rows;
+}
+
+/**
+ * Claims one reminder before the email is sent: stamps the row only when it is
+ * still open and nobody reminded it since the caller read it. Returns null
+ * when another run took it, so the same reminder is never sent twice.
+ */
+export async function claimReminder(id: string, previousRemindedAt: Date | null): Promise<TeamQuestionRow | null> {
+  const { rows } = await pool.query<TeamQuestionRow>(
+    `UPDATE team_questions
+     SET reminded_at = now(), reminder_count = reminder_count + 1
+     WHERE id = $1 AND closed_at IS NULL AND reminded_at IS NOT DISTINCT FROM $2
+     RETURNING *`,
+    [id, previousRemindedAt],
+  );
+  return rows[0] ?? null;
+}
+
+/** Gives a claim back after a failed send, so the next business morning tries again. */
+export async function releaseReminder(id: string, previousRemindedAt: Date | null, previousCount: number): Promise<void> {
+  await pool.query('UPDATE team_questions SET reminded_at = $2, reminder_count = $3 WHERE id = $1', [id, previousRemindedAt, previousCount]);
+}

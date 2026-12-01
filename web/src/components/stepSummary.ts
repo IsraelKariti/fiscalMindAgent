@@ -93,6 +93,8 @@ const ACCOUNTANT_EMAIL_KIND_HE: Record<string, string> = {
   claimed_documents: 'הלקוח מסר מסמכים שלא דרך השיחה — נדרש אישור',
   verification_problem: 'מסמך לא עבר אימות אוטומטי',
   overdue: 'תאריך היעד עבר',
+  team_question: 'שאלה של הסוכן לצוות',
+  team_question_reminder: 'תזכורת: שאלה של הסוכן לצוות עדיין פתוחה',
 };
 
 const accountantEmailRows: Mapping = (d) => {
@@ -311,7 +313,7 @@ const toolStepRows: Mapping = (d) => ({
   rows: (['applied', 'rolled', 'alreadyProvided', 'refused', 'beforeVerdict'] as const).filter((k) => typeof d[k] === 'boolean').map((k) => yesNo(k, d[k])),
   consumed: ['tool', 'applied', 'rolled', 'alreadyProvided', 'refused', 'beforeVerdict'],
 });
-for (const tool of ['set_required', 'resolve_document' /* pre-rename rows */, 'add_instance', 'retire_document', 'set_company', 'state_cost', 'state_vehicle', 'attestation', 'tie_file', 'mark_collected', 'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'document_fetch', 'tax_fetch' /* pre-rename rows */, 'conclude', 'ask_team']) {
+for (const tool of ['set_required', 'resolve_document' /* pre-rename rows */, 'add_instance', 'retire_document', 'set_company', 'state_cost', 'state_vehicle', 'attestation', 'tie_file', 'mark_collected', 'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'document_fetch', 'tax_fetch' /* pre-rename rows */, 'conclude', 'ask_team']) {
   MAPPINGS[tool] = toolStepRows;
 }
 

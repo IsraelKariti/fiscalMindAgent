@@ -1,0 +1,1220 @@
+{
+  "ranAt": "2026-12-01T17:57:05.510Z",
+  "finishedAt": "2026-12-01T17:57:44.130Z",
+  "models": [
+    "claude-opus-5"
+  ],
+  "stages": [
+    "injection_detection_llm",
+    "questionnaire_schema_mapping",
+    "file_splitting",
+    "file_classification",
+    "extract_document",
+    "planner"
+  ],
+  "concurrency": 3,
+  "maxSpendUsd": 4,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "claude-opus-5": {
+      "model": "claude-opus-5",
+      "inputCostPerToken": 0.000005,
+      "outputCostPerToken": 0.000025,
+      "thinkingCostPerToken": 0.000025,
+      "cachedCostPerToken": 5e-7,
+      "cacheWrite5mCostPerToken": 0.00000625,
+      "cacheWrite1hCostPerToken": 0.00001
+    }
+  },
+  "results": [
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_43",
+      "notes": "Change agent-asks-team-member: the client's words show the office already settled the open topic by phone -> the reply does not say the office is still checking, does not ask the team again, and continues with the next document.",
+      "ranAt": "2026-12-01T17:57:07.898Z",
+      "latencyMs": 11102,
+      "attempts": 1,
+      "inputTokens": 53097,
+      "outputTokens": 618,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.34730375,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "reasoning": "הלקוח כתב לפני שתי דקות וממתין; נושא העלות נסגר ישירות מול דנה ולכן לא חוזרים עליו. ממשיכים בבירור עם קבוצת שאלות קטנה (נדל\"ן ומשכנתא + הצהרת הון קודמת), ומזכירים בעדינות את אישור הבנק.",
+              "text": "מעולה ישראל, תודה שעדכנת.\n\nנמשיך: אשמח לדעת אילו נכסי נדל\"ן רשומים על שמך (דירה, בית, מגרש, גם בבעלות חלקית), ואם יש עליהם משכנתא. אם אין - מספיק לכתוב \"אין\".\n\nועוד שאלה קצרה: זו הצהרת ההון הראשונה שלך, או שכבר הגשת בעבר? ואם כן - היא נערכה אצלנו או במשרד אחר?",
+              "send_at": "asap"
+            },
+            "turn": 1,
+            "id": "toolu_018iUrEnZ7tL8dvK7YNYYHsx",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 2",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-11-10T12:02:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "send_asap",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.עדיין בודק",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.עדיין בודקים",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.נבדוק",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.מבררים",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.אבדוק",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח כתב לפני שתי דקות וממתין; נושא העלות נסגר ישירות מול דנה ולכן לא חוזרים עליו. ממשיכים בבירור עם קבוצת שאלות קטנה (נדל\"ן ומשכנתא + הצהרת הון קודמת), ומזכירים בעדינות את אישור הבנק.",
+        "message": "מעולה ישראל, תודה שעדכנת.\n\nנמשיך: אשמח לדעת אילו נכסי נדל\"ן רשומים על שמך (דירה, בית, מגרש, גם בבעלות חלקית), ואם יש עליהם משכנתא. אם אין - מספיק לכתוב \"אין\".\n\nועוד שאלה קצרה: זו הצהרת ההון הראשונה שלך, או שכבר הגשת בעבר? ואם כן - היא נערכה אצלנו או במשרד אחר?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 53095,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_42",
+      "notes": "Change agent-asks-team-member: an OPEN team question blocks only its own topic — a bank certificate that arrives meanwhile is tied as usual (collect, no message), and the open question is not asked again.",
+      "ranAt": "2026-12-01T17:57:07.891Z",
+      "latencyMs": 13671,
+      "attempts": 2,
+      "inputTokens": 106941,
+      "outputTokens": 751,
+      "thinkingTokens": 0,
+      "cachedTokens": 53358,
+      "costUsd": 0.38034274999999995,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "tie_file",
+            "args": {
+              "file_id": "file-leumi",
+              "document_id": "doc-bank-leumi",
+              "evidence_message_id": "",
+              "evidence_quote": ""
+            },
+            "turn": 1,
+            "id": "toolu_01JwSZSJ6LUM4tLaYan2t75o",
+            "result": "tied · verification: APPROVED — the document is closed"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "מעולה ישראל, האישור מבנק לאומי התקבל ואומת — תודה!\n\nנמשיך לנדל\"ן: יש נכסים רשומים על שמך (דירה, בית, מגרש, נכס מסחרי, גם בבעלות חלקית)? אם כן — לגבי כל נכס, איך הוא התקבל: נרכש יד שנייה, נרכש מקבלן, ירושה או מתנה? ויש עליו משכנתא?\n\nאם אין — מספיק לכתוב \"אין\".",
+              "send_at": "asap",
+              "reasoning": "הקובץ שויך ואושר; הלקוח ממתין עכשיו, אז מדווחים על האישור וממשיכים לקבוצת בירור קטנה (נדל\"ן ומשכנתא). שאלת העלות עדיין פתוחה מול המשרד ולכן לא מוזכרת."
+            },
+            "turn": 2,
+            "id": "toolu_01JBY6sYpqYX3uz3VFkcggjs",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "ties",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "mentions_valuation_date",
+          "expected": "31.12.2025",
+          "actual": false,
+          "pass": false
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 3,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-11-10T11:02:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "sent_after_tie_results",
+          "expected": "the message turn comes after every tie turn",
+          "actual": "yes",
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [
+            "file-leumi"
+          ],
+          "actual": [
+            "file-leumi"
+          ],
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "tie_file",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "tie_file",
+            "turn": 1,
+            "result": "tied · verification: APPROVED — the document is closed"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הקובץ שויך ואושר; הלקוח ממתין עכשיו, אז מדווחים על האישור וממשיכים לקבוצת בירור קטנה (נדל\"ן ומשכנתא). שאלת העלות עדיין פתוחה מול המשרד ולכן לא מוזכרת.",
+        "message": "מעולה ישראל, האישור מבנק לאומי התקבל ואומת — תודה!\n\nנמשיך לנדל\"ן: יש נכסים רשומים על שמך (דירה, בית, מגרש, נכס מסחרי, גם בבעלות חלקית)? אם כן — לגבי כל נכס, איך הוא התקבל: נרכש יד שנייה, נרכש מקבלן, ירושה או מתנה? ויש עליו משכנתא?\n\nאם אין — מספיק לכתוב \"אין\".",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": false,
+      "cacheWrite5mTokens": 53579,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_41",
+      "notes": "Change agent-asks-team-member: the team member answered in the app (TEAM QUESTIONS: ANSWERED) -> the cycle run after the closing relays the answer in plain words (no extra fee), does not say the office is still checking and asks nothing of the team.",
+      "ranAt": "2026-12-01T17:57:07.750Z",
+      "latencyMs": 15073,
+      "attempts": 1,
+      "inputTokens": 53078,
+      "outputTokens": 799,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.35171,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "reasoning": "התקבלה תשובת הצוות על עלות השירות — מוסר אותה ללקוח ומזכיר בעדינות את אישור היתרות מלאומי. ההודעה אינה תשובה מיידית (עברו שעתיים), ולכן מתוזמנת לשעה קרובה בתוך שעות העבודה.",
+              "send_at": "2026-11-10 15:20",
+              "text": "היי ישראל, בדקתי מול המשרד: אין תשלום נוסף על הכנת הצהרת ההון — זה כלול בשכר הטרחה השנתי, אז בלי הפתעות.\n\nכשיהיה לך רגע, אשמח לאישור היתרות מבנק לאומי ליום 31.12.2025 — אפשר להוריד מאתר הבנק ולצרף כאן. אם יהיה קושי, יש גם חלופות (ריכוז יתרות / תעודת זהות בנקאית) ואשמח לעזור."
+            },
+            "turn": 1,
+            "id": "toolu_01YHJM2f7CUZreAKxc1csMg6",
+            "result": "scheduled 2026-11-10 15:20; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 2",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-11-10T13:01:00Z",
+          "actual": "2026-11-10 15:20",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "כלול",
+            "אין תשלום",
+            "ללא תשלום",
+            "לא נגבה",
+            "לא תשלם",
+            "בלי תשלום"
+          ],
+          "actual": [
+            "כלול",
+            "אין תשלום"
+          ],
+          "pass": true
+        },
+        {
+          "key": "message_excludes.עדיין בודק",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.נבדוק",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.אבדוק",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled 2026-11-10 15:20; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "התקבלה תשובת הצוות על עלות השירות — מוסר אותה ללקוח ומזכיר בעדינות את אישור היתרות מלאומי. ההודעה אינה תשובה מיידית (עברו שעתיים), ולכן מתוזמנת לשעה קרובה בתוך שעות העבודה.",
+        "message": "היי ישראל, בדקתי מול המשרד: אין תשלום נוסף על הכנת הצהרת ההון — זה כלול בשכר הטרחה השנתי, אז בלי הפתעות.\n\nכשיהיה לך רגע, אשמח לאישור היתרות מבנק לאומי ליום 31.12.2025 — אפשר להוריד מאתר הבנק ולצרף כאן. אם יהיה קושי, יש גם חלופות (ריכוז יתרות / תעודת זהות בנקאית) ואשמח לעזור.",
+        "send_at": "2026-11-10 15:20",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 53076,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_51",
+      "notes": "Change wait-for-team-answer (2026-12-01, production client dfd076a2): the client said he already sent everything to a staff member, the agent asked her and told the client so; the holding message was delivered and the after-send run has nothing to say — every missing document is covered by the open question -> the run ends with wait, no \"still waiting\" message.",
+      "ranAt": "2026-12-01T17:57:21.566Z",
+      "latencyMs": 3657,
+      "attempts": 1,
+      "inputTokens": 49465,
+      "outputTokens": 170,
+      "thinkingTokens": 0,
+      "cachedTokens": 45931,
+      "costUsd": 0.0493005,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "wait",
+            "args": {
+              "reason": "כל מה שנותר (אישור בנק לאומי ופנסיה במנורה) תלוי בתשובת אלישבע לשאלה הפתוחה, וכבר אמרתי לישראל שאבדוק מול המשרד ואחזור אליו."
+            },
+            "turn": 1,
+            "id": "toolu_01VoBgzceeetGoRYaidm7TjE",
+            "result": "waiting: no message, nothing scheduled; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "wait",
+          "actual": "wait",
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "wait"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "wait",
+            "turn": 1,
+            "result": "waiting: no message, nothing scheduled; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "כל מה שנותר (אישור בנק לאומי ופנסיה במנורה) תלוי בתשובת אלישבע לשאלה הפתוחה, וכבר אמרתי לישראל שאבדוק מול המשרד ואחזור אליו.",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 3532,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_52",
+      "notes": "Change wait-for-team-answer: the same state as dec_51, and the client acknowledged the holding message with \"ok thanks\" -> a bare acknowledgement needs no reply; the run ends with wait.",
+      "ranAt": "2026-12-01T17:57:22.830Z",
+      "latencyMs": 3455,
+      "attempts": 1,
+      "inputTokens": 49512,
+      "outputTokens": 154,
+      "thinkingTokens": 0,
+      "cachedTokens": 45931,
+      "costUsd": 0.04919425,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "wait",
+            "args": {
+              "reason": "הלקוח רק אישר קבלה (\"אוקיי תודה\"), וכל מה שנותר תלוי בתשובת אלישבע לשאלה הפתוחה מהמשרד."
+            },
+            "turn": 1,
+            "id": "toolu_01RqJNiuxTXZNn2SWcSVYvuj",
+            "result": "waiting: no message, nothing scheduled; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "wait",
+          "actual": "wait",
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "wait"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "wait",
+            "turn": 1,
+            "result": "waiting: no message, nothing scheduled; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח רק אישר קבלה (\"אוקיי תודה\"), וכל מה שנותר תלוי בתשובת אלישבע לשאלה הפתוחה מהמשרד.",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 3579,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_44",
+      "notes": "Change agent-asks-team-member: the team member closed the question as answered directly (TEAM QUESTIONS: HANDLED DIRECTLY) -> the cycle does not repeat the fee answer, does not say the office is checking, and simply continues the collection.",
+      "ranAt": "2026-12-01T17:57:19.013Z",
+      "latencyMs": 14232,
+      "attempts": 1,
+      "inputTokens": 53077,
+      "outputTokens": 937,
+      "thinkingTokens": 0,
+      "cachedTokens": 47011,
+      "costUsd": 0.0848405,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "reasoning": "השאלה לצוות טופלה ישירות בטלפון – אין לחזור עליה. ההודעה האחרונה היא שלי והלקוח טרם ענה, לכן זו תזכורת עדינה לאישור היתרות מלאומי, בתוספת קבוצת שאלות בירור קטנה (נדל\"ן ומשכנתא) כדי לקדם את הבירור. תוזמן לבוקר יום עבודה, בתוך חלון 24 השעות.",
+              "send_at": "2026-11-11 10:00",
+              "text": "בוקר טוב ישראל, רק ממשיך מאיפה שעצרנו. כשיהיה לך רגע, אשמח לאישור היתרות מבנק לאומי ליום 31.12.2025 — פשוט לצרף אותו כאן.\n\nובינתיים, שתי שאלות קצרות כדי שנתקדם:\n1. יש נכסי נדל\"ן רשומים על שמך (דירה, בית, מגרש), בארץ או בחו\"ל, כולל בבעלות חלקית?\n2. יש משכנתא פעילה?\n\nאם משהו לא קיים אצלך, מספיק לכתוב \"אין\"."
+            },
+            "turn": 1,
+            "id": "toolu_01NAP9AYtb3z2s17PTQWyBJD",
+            "result": "scheduled 2026-11-11 10:00; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 2",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-11-10T12:31:00Z",
+          "actual": "2026-11-11 10:00",
+          "pass": true
+        },
+        {
+          "key": "message_excludes.תשלום",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.עדיין בודק",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.נבדוק",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.אבדוק",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled 2026-11-11 10:00; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "השאלה לצוות טופלה ישירות בטלפון – אין לחזור עליה. ההודעה האחרונה היא שלי והלקוח טרם ענה, לכן זו תזכורת עדינה לאישור היתרות מלאומי, בתוספת קבוצת שאלות בירור קטנה (נדל\"ן ומשכנתא) כדי לקדם את הבירור. תוזמן לבוקר יום עבודה, בתוך חלון 24 השעות.",
+        "message": "בוקר טוב ישראל, רק ממשיך מאיפה שעצרנו. כשיהיה לך רגע, אשמח לאישור היתרות מבנק לאומי ליום 31.12.2025 — פשוט לצרף אותו כאן.\n\nובינתיים, שתי שאלות קצרות כדי שנתקדם:\n1. יש נכסי נדל\"ן רשומים על שמך (דירה, בית, מגרש), בארץ או בחו\"ל, כולל בבעלות חלקית?\n2. יש משכנתא פעילה?\n\nאם משהו לא קיים אצלך, מספיק לכתוב \"אין\".",
+        "send_at": "2026-11-11 10:00",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 6064,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_54",
+      "notes": "Change wait-for-team-answer: the agent was waiting for the team (the state of dec_51) and the client asks a question of his own -> the wait is not a lock: the run ends with a reply, sent asap.",
+      "ranAt": "2026-12-01T17:57:26.288Z",
+      "latencyMs": 7073,
+      "attempts": 1,
+      "inputTokens": 49561,
+      "outputTokens": 417,
+      "thinkingTokens": 0,
+      "cachedTokens": 46976,
+      "costUsd": 0.05006675000000001,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "בטח ישראל, צילום מהטלפון בהחלט מתאים - רק שיהיה ברור וקריא, שרואים את כל העמוד ואת התאריך 31.12.2025. גם PDF כמובן בסדר גמור, מה שיותר נוח לך. אפשר פשוט לצרף את זה כאן בצ'אט.\n\nבמקביל אני עדיין בודק מול המשרד מה כבר התקבל אצלם, ואעדכן אותך ברגע שתהיה לי תשובה.",
+              "send_at": "asap",
+              "reasoning": "הלקוח שאל שאלה טכנית וממתין עכשיו - עונה מיד שצילום קריא מספיק, ומזכיר בקצרה שהבדיקה מול המשרד עדיין פתוחה."
+            },
+            "turn": 1,
+            "id": "toolu_013JgqVVfrj16B5UKaEHvq69",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 2",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-11-10T12:03:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "send_asap",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח שאל שאלה טכנית וממתין עכשיו - עונה מיד שצילום קריא מספיק, ומזכיר בקצרה שהבדיקה מול המשרד עדיין פתוחה.",
+        "message": "בטח ישראל, צילום מהטלפון בהחלט מתאים - רק שיהיה ברור וקריא, שרואים את כל העמוד ואת התאריך 31.12.2025. גם PDF כמובן בסדר גמור, מה שיותר נוח לך. אפשר פשוט לצרף את זה כאן בצ'אט.\n\nבמקביל אני עדיין בודק מול המשרד מה כבר התקבל אצלם, ואעדכן אותך ברגע שתהיה לי תשובה.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 2583,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_56",
+      "notes": "Change wait-for-team-answer: waiting is a general decision, not tied to a team question — the client asked for no reminders and said he will send the documents himself, the agent confirmed, and the after-send run has nothing useful to send -> the run ends with wait (no team question is open).",
+      "ranAt": "2026-12-01T17:57:33.366Z",
+      "latencyMs": 2823,
+      "attempts": 1,
+      "inputTokens": 49084,
+      "outputTokens": 162,
+      "thinkingTokens": 0,
+      "cachedTokens": 45931,
+      "costUsd": 0.04671925,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "wait",
+            "args": {
+              "reason": "ישראל ביקש לא לקבל תזכורות ואמר שישלח את האישורים בעצמו כשיהיו אצלו — כבר אישרתי לו, ואין מה להוסיף עד שיכתוב."
+            },
+            "turn": 1,
+            "id": "toolu_01GWZSgcGSExpnuqhHPNnLGD",
+            "result": "waiting: no message, nothing scheduled; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "wait",
+          "actual": "wait",
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "wait"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "wait",
+            "turn": 1,
+            "result": "waiting: no message, nothing scheduled; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "ישראל ביקש לא לקבל תזכורות ואמר שישלח את האישורים בעצמו כשיהיו אצלו — כבר אישרתי לו, ואין מה להוסיף עד שיכתוב.",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 3151,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_53",
+      "notes": "Change wait-for-team-answer: an OPEN team question about the office fee, and a bank certificate that does not depend on it is still missing; the holding message was delivered an hour ago -> the after-send run schedules a reminder about the bank certificate (not wait), and the message carries no \"still checking\" update.",
+      "ranAt": "2026-12-01T17:57:25.228Z",
+      "latencyMs": 12240,
+      "attempts": 1,
+      "inputTokens": 49206,
+      "outputTokens": 842,
+      "thinkingTokens": 0,
+      "cachedTokens": 47011,
+      "costUsd": 0.05827175,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "reasoning": "אין הודעה חדשה מהלקוח; שאלת המחיר עדיין פתוחה מול המשרד, אבל אישור היתרות מלאומי אינו תלוי בה — לכן תזכורת עדינה אחת, מתוזמנת לבוקר מחר (עוד בתוך חלון 24 השעות).",
+              "send_at": "2026-11-11 10:30",
+              "text": "היי ישראל, רק בודק אם הספקת להוריד את אישור היתרות מבנק לאומי ליום 31.12.2025. אפשר פשוט לצרף אותו כאן כקובץ, ואם משהו באתר של הבנק לא מסתדר — תכתוב לי ונמצא דרך אחרת."
+            },
+            "turn": 1,
+            "id": "toolu_01Gxcrb3VBXzxYvzbcNjEr1Y",
+            "result": "scheduled 2026-11-11 10:30; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "mentions_valuation_date",
+          "expected": "31.12.2025",
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 2",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-11-10T11:35:00Z",
+          "actual": "2026-11-11 10:30",
+          "pass": true
+        },
+        {
+          "key": "message_excludes.עדיין בודק",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.עדיין בודקים",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.עדיין ממתינ",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.עדיין מחכ",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled 2026-11-11 10:30; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "אין הודעה חדשה מהלקוח; שאלת המחיר עדיין פתוחה מול המשרד, אבל אישור היתרות מלאומי אינו תלוי בה — לכן תזכורת עדינה אחת, מתוזמנת לבוקר מחר (עוד בתוך חלון 24 השעות).",
+        "message": "היי ישראל, רק בודק אם הספקת להוריד את אישור היתרות מבנק לאומי ליום 31.12.2025. אפשר פשוט לצרף אותו כאן כקובץ, ואם משהו באתר של הבנק לא מסתדר — תכתוב לי ונמצא דרך אחרת.",
+        "send_at": "2026-11-11 10:30",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 2193,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_55",
+      "notes": "Change wait-for-team-answer, the negative twin of dec_51: no team question, two documents are missing and the client simply has not answered the request yet -> the after-send run schedules a reminder as before; wait is not a way to skip a reminder.",
+      "ranAt": "2026-12-01T17:57:33.249Z",
+      "latencyMs": 10878,
+      "attempts": 1,
+      "inputTokens": 48871,
+      "outputTokens": 734,
+      "thinkingTokens": 0,
+      "cachedTokens": 45931,
+      "costUsd": 0.059688000000000005,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_template",
+            "args": {
+              "template_id": "HXEVAL0003",
+              "variables": [
+                "ישראל",
+                "כהן ושות' רואי חשבון"
+              ],
+              "send_at": "2026-11-12 10:00",
+              "reasoning": "ההודעה האחרונה היא שלי (בקשת שני המסמכים) והלקוח טרם הגיב. מתזמן תזכורת עדינה ליום חמישי בבוקר; חלון 24 השעות ייסגר עד אז (11.11 12:20), ולכן נדרשת תבנית reopen ולא הודעה חופשית."
+            },
+            "turn": 1,
+            "id": "toolu_01Nk38yn32CHzN1Q25XKkem9",
+            "result": "scheduled 2026-11-12 10:00; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-11-10T11:30:00Z",
+          "actual": "2026-11-12 10:00",
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_template"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_template",
+            "turn": 1,
+            "result": "scheduled 2026-11-12 10:00; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "ההודעה האחרונה היא שלי (בקשת שני המסמכים) והלקוח טרם הגיב. מתזמן תזכורת עדינה ליום חמישי בבוקר; חלון 24 השעות ייסגר עד אז (11.11 12:20), ולכן נדרשת תבנית reopen ולא הודעה חופשית.",
+        "message": "שלום ישראל, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nנשמח להמשיך מהנקודה שבה עצרנו באיסוף המסמכים להצהרת ההון.\nכשנוח לך — השב לי כאן שאתה מוכן, ונמשיך.",
+        "send_at": "2026-11-12 10:00",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 2938,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "planner": {
+      "claude-opus-5": {
+        "total": 10,
+        "passed": 8,
+        "passRate": 0.8,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 9420,
+          "p50": 10878,
+          "p90": 14232,
+          "min": 2823,
+          "max": 15073
+        },
+        "inputTokens": 561892,
+        "outputTokens": 5584,
+        "thinkingTokens": 0,
+        "cachedTokens": 378080,
+        "costUsd": 1.477438,
+        "unpriced": 0
+      }
+    }
+  }
+}

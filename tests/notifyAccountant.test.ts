@@ -96,3 +96,11 @@ test('a client without an owner or with a missing user sends and records nothing
   assert.equal(h.sent.length, 0);
   assert.equal(h.audits.length, 0);
 });
+
+// openspec `wait-for-team-answer`: the reminder of an unanswered question is its own kind on the trace.
+test('a team question reminder is recorded with kind team_question_reminder and the addressee', async () => {
+  const h = harness(async () => ({ resendId: 're_rem' }));
+  await sendToAccountantWith(client, 'team_question_reminder', 'תזכורת', 'גוף', h.deps, { email: 'dana@office.co.il' });
+  assert.equal(h.sent[0]!.to, 'dana@office.co.il');
+  assert.deepEqual(h.audits[0]!.detail, { clientName: 'דני לוי', kind: 'team_question_reminder', to: 'dana@office.co.il', subject: 'תזכורת', body: 'גוף', resendId: 're_rem' });
+});

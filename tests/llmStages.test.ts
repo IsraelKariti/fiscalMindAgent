@@ -39,7 +39,7 @@ test('the planner stage lists its tools, the terminal tools first, and the loop 
   assert.ok(planner.tools.some((t) => t.name === 'goal_complete') && planner.tools.some((t) => t.name === 'client_declined'));
   assert.ok(!planner.tools.some((t) => t.name === 'document_fetch'), 'no fetch provider is offered in the documented context');
   // The loop rule every provider follows (openspec `planner-answer-tools`), shown on the stages page.
-  assert.deepEqual(planner.continuation, { terminalTools: ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined'], maxTurns: 12 });
+  assert.deepEqual(planner.continuation, { terminalTools: ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait'], maxTurns: 12 });
 });
 
 test('the planner prompt carries the untrusted-data doctrine (token named by position, never embedded), names the platform sections as trusted, and asks for no injection verdict', () => {

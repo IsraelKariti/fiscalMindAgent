@@ -46,11 +46,11 @@ describe('keepalive contract (the run needs an ending)', () => {
 });
 
 describe('the corrective note', () => {
-  it('states the ending rule: the four terminal tools, send_at, "no message needed" is never valid', () => {
+  it('states the ending rule: the five terminal tools, send_at, a run without a message only as wait', () => {
     const note = endingCorrectionNote();
-    assert.ok(note.includes('send_whatsapp_text') && note.includes('send_whatsapp_template') && note.includes('goal_complete') && note.includes('client_declined'));
+    assert.ok(note.includes('send_whatsapp_text') && note.includes('send_whatsapp_template') && note.includes('goal_complete') && note.includes('client_declined') && note.includes('wait'));
     assert.ok(note.includes('send_at'));
-    assert.ok(note.includes('"No message needed" is never a valid state'));
+    assert.ok(note.includes('A run without a message is valid only as wait with its reason'));
   });
 });
 

@@ -35,6 +35,9 @@ const clientTabs: ClientTab[] = [
           overdueStopped={isOverdueStopped(ctx.client)}
           declined={isDeclined(ctx.client)}
           activity={ctx.activity}
+          waitingReason={ctx.client.waiting_reason ?? null}
+          waitingFor={ctx.teamQuestions.find((q) => q.closedAt === null)?.toName ?? null}
+          onOpenQuestions={() => ctx.showTab('questions')}
           readOnly={ctx.readOnly}
           focusedMessageId={ctx.focusedMessageId}
           onFocusedMessageShown={ctx.clearFocusedMessage}

@@ -207,6 +207,7 @@ export function ClientView({
     onClientUpdated,
     setClient,
     activity,
+    showTab: selectTab,
     focusMessage,
     focusedMessageId,
     clearFocusedMessage,

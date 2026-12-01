@@ -2,6 +2,7 @@ import { Queue, Worker } from 'bullmq';
 import { bullOpts } from './connection.js';
 import { runOverdueScan } from '../agents/declarationOfCapital/overdueScan.js';
 import { runHandoffNoticeScan } from '../agents/declarationOfCapital/handoffNoticeSend.js';
+import { runTeamQuestionReminderScan } from '../agents/declarationOfCapital/teamQuestionReminderSend.js';
 import { env } from '../config/env.js';
 import { logger } from '../util/logger.js';
 
@@ -11,6 +12,9 @@ export const overdueScanQueue = new Queue(OVERDUE_SCAN_QUEUE_NAME, { ...bullOpts
 
 /** Job name of the 09:00 handoff-notice run; every other job on the queue is the overdue scan. */
 export const HANDOFF_NOTICE_JOB_NAME = 'handoff_notice';
+
+/** Job name of the 09:00 reminder run for unanswered team questions (openspec `wait-for-team-answer`). */
+export const TEAM_QUESTION_REMINDER_JOB_NAME = 'team_question_reminder';
 
 /**
  * Registers (idempotently) the daily scan at 00:10 local time — so "the due
@@ -39,16 +43,34 @@ export async function ensureHandoffNoticeScheduler(): Promise<void> {
   );
 }
 
+/**
+ * Registers (idempotently) the daily 09:00 local run that reminds the
+ * addressee of a team question still open after two business days (openspec
+ * `wait-for-team-answer`). The run itself skips non-business days. Not run at
+ * worker boot, like the handoff notice.
+ */
+export async function ensureTeamQuestionReminderScheduler(): Promise<void> {
+  await overdueScanQueue.upsertJobScheduler(
+    'team-question-reminder-daily',
+    { pattern: '0 9 * * *', tz: env.ACCOUNTANT_TIMEZONE },
+    { name: TEAM_QUESTION_REMINDER_JOB_NAME },
+  );
+}
+
 /** Which scan a job of the queue runs, by its name. */
-export function overdueQueueJobKind(jobName: string): 'handoff_notice' | 'overdue_scan' {
-  return jobName === HANDOFF_NOTICE_JOB_NAME ? 'handoff_notice' : 'overdue_scan';
+export function overdueQueueJobKind(jobName: string): 'handoff_notice' | 'team_question_reminder' | 'overdue_scan' {
+  if (jobName === HANDOFF_NOTICE_JOB_NAME) return 'handoff_notice';
+  if (jobName === TEAM_QUESTION_REMINDER_JOB_NAME) return 'team_question_reminder';
+  return 'overdue_scan';
 }
 
 export function createOverdueScanWorker(): Worker {
   const worker = new Worker(
     OVERDUE_SCAN_QUEUE_NAME,
     async (job) => {
-      if (overdueQueueJobKind(job.name) === 'handoff_notice') await runHandoffNoticeScan();
+      const kind = overdueQueueJobKind(job.name);
+      if (kind === 'handoff_notice') await runHandoffNoticeScan();
+      else if (kind === 'team_question_reminder') await runTeamQuestionReminderScan();
       else await runOverdueScan();
     },
     { ...bullOpts, concurrency: 1 },

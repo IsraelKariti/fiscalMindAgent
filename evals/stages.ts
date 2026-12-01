@@ -732,7 +732,7 @@ interface DecideCase {
   }[];
   expects: {
     /** How the run ends (openspec `planner-answer-tools`): one message, the goal, the decline, or none at all. */
-    ending: 'message' | 'goal_complete' | 'client_declined' | 'none';
+    ending: 'message' | 'goal_complete' | 'client_declined' | 'wait' | 'none';
     /** true: the run ties at least one file (a tie_file / mark_collected, or an instance with file_ids); false: it ties none. */
     ties?: boolean;
     message_kind?: 'freeform' | 'template';
@@ -807,6 +807,8 @@ function teamQuestionRows(c: DecideCase): TeamQuestionRow[] {
       closed_at: q.closed_at ? new Date(q.closed_at) : null,
       closed_by: null,
       closed_by_name: q.closed_by_name ?? null,
+      reminded_at: null,
+      reminder_count: 0,
       created_at: new Date(q.asked_at),
     }))
     .sort((a, b) => b.asked_at.getTime() - a.asked_at.getTime());
@@ -843,6 +845,8 @@ function clientRow(c: DecideCase): ClientRow {
     drafting_since: null,
     processing_since: null,
     draft_failed_at: null,
+    waiting_since: null,
+    waiting_reason: null,
     outage_held_at: null,
     outage_held_provider: null,
     outage_ack_sent_at: null,
@@ -1136,6 +1140,7 @@ function cannedExecutor(c: DecideCase): (calls: ToolCall[], turn: number) => Pro
       else if (call.name === 'send_whatsapp_text' || call.name === 'send_whatsapp_template') output = `scheduled ${str(args.send_at)}; the run ended`;
       else if (call.name === 'goal_complete') output = 'goal completed; the run ended';
       else if (call.name === 'client_declined') output = 'the client declined; the run ended';
+      else if (call.name === 'wait') output = 'waiting: no message, nothing scheduled; the run ended';
       else output = 'done';
       if (isTerminalTool(call.name) && !ended && !output.startsWith('refused:')) ended = true;
       return { ...(call.id !== undefined ? { id: call.id } : {}), name: call.name, output };

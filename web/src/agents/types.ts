@@ -31,6 +31,8 @@ export interface ClientTabContext {
   setClient: (client: Client) => void;
   /** What the agent is doing right now, as the timeline shows it (openspec `turn-activity-states`): processing / drafting / stuck / failed / held, or nothing. */
   activity: TurnActivity;
+  /** Switch the client page to another tab (the waiting notice opens the questions tab). */
+  showTab: (tabId: string) => void;
   /** Show the Conversation tab scrolled to this message, highlighted briefly (openspec `chat-stated-cost`). */
   focusMessage: (messageId: string) => void;
   /** The message the Conversation tab should scroll to on its next render; null when none is requested. */

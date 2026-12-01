@@ -2,7 +2,7 @@ import http from 'node:http';
 import { APP_VERSION } from './config/appVersion.js';
 import { createSendEmailWorker } from './queue/sendEmailWorker.js';
 import { resyncScheduledJobs } from './queue/resyncScheduledJobs.js';
-import { createOverdueScanWorker, ensureHandoffNoticeScheduler, ensureOverdueScanScheduler } from './queue/overdueScanWorker.js';
+import { createOverdueScanWorker, ensureHandoffNoticeScheduler, ensureOverdueScanScheduler, ensureTeamQuestionReminderScheduler } from './queue/overdueScanWorker.js';
 import { createClientImportScanWorker, ensureClientImportScanScheduler } from './queue/clientImportScanWorker.js';
 import { createDocumentFetchWorker, sweepOrphanedDocumentFetchSessions } from './queue/documentFetchWorker.js';
 import { createAnomalyScanWorker, ensureAnomalyScanScheduler } from './queue/anomalyScanWorker.js';
@@ -44,8 +44,9 @@ recoverLostReplans().catch((err) => logger.error('boot replan recovery failed', 
 
 await ensureOverdueScanScheduler();
 await ensureHandoffNoticeScheduler();
+await ensureTeamQuestionReminderScheduler();
 const overdueWorker = createOverdueScanWorker();
-logger.info('overdue_scan worker started (overdue scan 00:10, handoff notice 09:00)');
+logger.info('overdue_scan worker started (overdue scan 00:10, handoff notice 09:00, team question reminder 09:00)');
 // Catch-up scan: covers the worker being down at the daily cron moment.
 runOverdueScan().catch((err) => logger.error('boot overdue scan failed', err));
 

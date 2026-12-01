@@ -11,6 +11,9 @@
  *                  happening for the stale limit (notice + Retry)
  * - 'waiting'    — a planner run is queued for later (quiet window, after-send
  *                  wait): the timeline shows nothing
+ * - 'chosen_wait' — the agent's last run ended waiting by its own choice
+ *                  (openspec `wait-for-team-answer`): a calm notice with the
+ *                  reason, never 'stuck', however long it lasts
  * - 'idle'       — nothing queued or stamped, but too recent to call stuck:
  *                  the timeline shows nothing
  * - null         — the goal is not open, the client is deleted, paused and
@@ -18,7 +21,7 @@
  *                  no held first draft: the other notices (handed off, paused,
  *                  complete) apply
  */
-export type TurnActivity = 'held' | 'failed' | 'processing' | 'drafting' | 'stuck' | 'waiting' | 'idle' | null;
+export type TurnActivity = 'held' | 'failed' | 'processing' | 'drafting' | 'stuck' | 'waiting' | 'chosen_wait' | 'idle' | null;
 
 /** A stamp older than this is an attempt that died mid-flight (one planner call, a file, a verification each take far less). */
 export const ACTIVITY_STALE_MS = 3 * 60_000;
@@ -34,6 +37,8 @@ export interface TurnActivityInput {
     processing_since?: string | null;
     draft_failed_at: string | null;
     outage_held_at: string | null;
+    /** The last planner run ended on `wait`, and nothing has run since. */
+    waiting_since?: string | null;
   };
   /** A send is scheduled: the agent is between turns, nothing to show here. */
   hasScheduled: boolean;
@@ -63,6 +68,8 @@ export function resolveTurnActivity(input: TurnActivityInput): TurnActivity {
   if (drafting) return ageOf(client.drafting_since!) > ACTIVITY_STALE_MS ? 'stuck' : 'drafting';
   if (processing) return ageOf(client.processing_since!) > ACTIVITY_STALE_MS ? 'stuck' : 'processing';
   if (input.planWaitUntil != null) return 'waiting';
+  // The agent chose to wait: not a lost run, whatever the age of the last message.
+  if (client.waiting_since != null) return 'chosen_wait';
   // Nothing stamped, queued or scheduled: a lost run once it has been quiet long enough.
   if (input.lastActivityAt != null && ageOf(input.lastActivityAt) > ACTIVITY_STALE_MS) return 'stuck';
   return 'idle';

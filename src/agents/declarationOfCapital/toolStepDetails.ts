@@ -372,6 +372,16 @@ export function askTeamDetail(
   };
 }
 
+/** The `wait` step (openspec `wait-for-team-answer`): the agent's reason, and that nothing was scheduled. */
+export function waitDetail(call: ParsedToolCall, outcome: { reason: string }) {
+  return {
+    ...toolHeader(call),
+    reasoning: outcome.reason,
+    applied: true,
+    reason: 'waiting: no message, nothing scheduled — the next run starts when the client writes or the office acts',
+  };
+}
+
 export function documentFetchDetail(call: ParsedToolCall, outcome: { applied: boolean; provider: string | null; documentKeys: readonly string[] | null; emailId: string | null }) {
   const action = str(call.args.action);
   return {
@@ -389,12 +399,13 @@ export function documentFetchDetail(call: ParsedToolCall, outcome: { applied: bo
  * How a planner run ended (openspec `conversation-trace`, "The conclude step
  * records the decision and what the cycle did with it"): written by code at
  * the end of every run, never by a model call. `decision` keeps the legacy
- * key the trace reads (follow_up / goal_complete / client_declined / failed).
+ * key the trace reads (follow_up / goal_complete / client_declined / wait / failed).
  */
 export type RunEnding =
   | { kind: 'message'; emailId: string; sendAt: string; reasoning: string; turns: number }
   | { kind: 'goal_complete'; reasoning: string; turns: number }
   | { kind: 'client_declined'; reasoning: string; turns: number }
+  | { kind: 'wait'; reasoning: string; turns: number }
   | { kind: 'failed'; why: 'no_ending' | 'cap'; turns: number };
 
 export function concludeDetail(ending: RunEnding) {
@@ -407,6 +418,8 @@ export function concludeDetail(ending: RunEnding) {
       return { ...base, decision: 'goal_complete', reasoning: ending.reasoning, reason: `goal completed (every row settled) · ${turns}` };
     case 'client_declined':
       return { ...base, decision: 'client_declined', reasoning: ending.reasoning, reason: `the client declined: the decline routine answers and pauses · ${turns}` };
+    case 'wait':
+      return { ...base, decision: 'wait', reasoning: ending.reasoning, reason: `waiting: no message, nothing scheduled · ${turns}` };
     case 'failed':
       return {
         ...base,

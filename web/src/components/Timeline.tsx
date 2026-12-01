@@ -398,6 +398,9 @@ export function Timeline({
   overdueStopped = false,
   declined = false,
   activity = null,
+  waitingReason = null,
+  waitingFor = null,
+  onOpenQuestions,
   onSendNow,
   onTogglePause,
   onRetryDraft,
@@ -437,6 +440,12 @@ export function Timeline({
    * resolves to 'drafting', so its placeholder shows instead of the paused notice.
    */
   activity?: TurnActivity;
+  /** The agent's own reason for a chosen wait (activity 'chosen_wait', openspec `wait-for-team-answer`). */
+  waitingReason?: string | null;
+  /** The addressee of the open team question, when one is open: the waiting notice names them. */
+  waitingFor?: string | null;
+  /** Opens the questions tab from the waiting notice. */
+  onOpenQuestions?: () => void;
   onSendNow: () => Promise<void>;
   onTogglePause: (paused: boolean) => Promise<void>;
   onRetryDraft: () => Promise<void>;
@@ -1174,6 +1183,34 @@ export function Timeline({
                   <path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                 </svg>
                 <span>{t.draftingHeld}</span>
+              </div>
+            </li>
+          )}
+          {/* The agent chose to wait (openspec `wait-for-team-answer`): a calm notice with its
+              reason, never the stuck notice. "Write now" is the manual redraft; with an open
+              team question the notice names its addressee and opens the questions tab. */}
+          {!readOnly && activity === 'chosen_wait' && (
+            <li className="timeline-item outbound scheduled">
+              <div className="bubble bubble-scheduled bubble-agent-waiting">
+                <svg className="scheduled-clock" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                  <path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+                <span className="agent-waiting-text">
+                  <span>{t.agentWaiting}</span>
+                  {waitingReason && <span className="agent-waiting-reason">{t.agentWaitingReason(waitingReason)}</span>}
+                  {waitingFor && <span className="agent-waiting-reason">{t.agentWaitingFor(waitingFor)}</span>}
+                </span>
+                <span className="agent-waiting-actions">
+                  {waitingFor && onOpenQuestions && (
+                    <button type="button" className="btn btn-ghost btn-small" onClick={onOpenQuestions}>
+                      {t.agentWaitingOpenQuestions}
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-ghost btn-small" onClick={retryDraft} disabled={retryBusy}>
+                    {retryBusy ? t.agentWaitingWriting : t.agentWaitingWriteNow}
+                  </button>
+                </span>
               </div>
             </li>
           )}

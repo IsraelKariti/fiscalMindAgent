@@ -176,6 +176,29 @@ export function judgeDecline(call: ParsedToolCall, state: RunJudgeState): Judged
   return { ok: true, value: { reasoning: String(call.args.reasoning ?? '') } };
 }
 
+/**
+ * `wait` (openspec `wait-for-team-answer`): the agent ends the run with no
+ * message and nothing scheduled. A general decision: no state of the client
+ * is required and the reason is not judged beyond being there. Refused when
+ * the run owes the client a message: it asked the team, tied a file, changed
+ * the checklist or set a fetch step; or when the accountant asked for a
+ * message with the manual redraft (`trigger`).
+ */
+export function judgeWait(call: ParsedToolCall, state: RunJudgeState, trigger: string | null = null): Judged<{ reason: string }> {
+  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
+  const reason = String(call.args.reason ?? '').trim();
+  if (reason === '') return refused('wait: the reason is empty — say in one short sentence what you are waiting for');
+  if (state.asked) return refused('wait refused: this run asked the team — first tell the client that the office is being consulted; you may wait in a later run');
+  const done = [
+    ...(state.tied ? ['a file tie'] : []),
+    ...(state.changesBefore ? ['a checklist change'] : []),
+    ...(state.fetchSet ? ['a document_fetch step'] : []),
+  ];
+  if (done.length > 0) return refused(`wait refused: this run already made ${done.join(', ')} — the client must be told the result; end the run with a message`);
+  if (trigger === 'admin_redraft') return refused('wait refused: the accountant asked for a message now — end the run with a message');
+  return { ok: true, value: { reason } };
+}
+
 /** The goal state `goal_complete` is judged on: the live checklist the caller supplies. */
 export interface LiveGoalState {
   hasDocuments: boolean;
@@ -204,7 +227,7 @@ export function judgeGoalComplete(call: ParsedToolCall, live: LiveGoalState, sta
 // A whole run at once (the evals harness, the tests)
 
 /** How a judged run ended. */
-export type RunEndingKind = 'message' | 'goal_complete' | 'client_declined' | 'none';
+export type RunEndingKind = 'message' | 'goal_complete' | 'client_declined' | 'wait' | 'none';
 
 export interface JudgedRun {
   /** Every call that passed the shape check, in execution order. */
@@ -236,6 +259,7 @@ export function judgeRun(
   ctx: DecisionContext,
   live: LiveGoalState = { hasDocuments: true, allSettled: ctx.intake?.allSettled ?? false },
   tools: readonly DecisionTool[] = toolsForContext(ctx),
+  trigger: string | null = null,
 ): JudgedRun {
   const { accepted, faults } = parseTurnCalls(calls, tools);
   const ordered = inExecutionOrder(accepted);
@@ -285,6 +309,13 @@ export function judgeRun(
         if (j.ok) {
           reasoning = j.value.reasoning;
           ending = 'goal_complete';
+          state.endedBy = call.name;
+        } else refusals.push({ call, reason: j.refusal });
+      } else if (call.name === 'wait') {
+        const j = judgeWait(call, state, trigger);
+        if (j.ok) {
+          reasoning = j.value.reason;
+          ending = 'wait';
           state.endedBy = call.name;
         } else refusals.push({ call, reason: j.refusal });
       } else {

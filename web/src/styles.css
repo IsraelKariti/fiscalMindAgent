@@ -1651,6 +1651,44 @@ textarea {
   }
 }
 
+/* The agent chose to wait (openspec `wait-for-team-answer`): the calm pending
+   grammar of the drafting placeholder, no pulse, the reason under the first
+   line and the controls at the row's far edge. */
+.bubble-agent-waiting {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--pending);
+}
+
+.bubble-agent-waiting svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.agent-waiting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agent-waiting-reason {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.agent-waiting-actions {
+  display: flex;
+  gap: 6px;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.agent-waiting-actions .btn {
+  padding: 1px 10px;
+  font-size: 13px;
+}
+
 /* Drafting failed/stuck notice: same layout as the drafting placeholder, but in
    error color and with a Retry button at the row's far edge. */
 .bubble-draft-failed {

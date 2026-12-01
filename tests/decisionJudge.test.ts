@@ -147,6 +147,54 @@ describe('client_declined (openspec client-decline)', () => {
   });
 });
 
+describe('wait (openspec wait-for-team-answer)', () => {
+  const wait = (reason = 'ממתין לתשובת המשרד'): ToolCall => ({ name: 'wait', args: { reason } });
+
+  it('alone it ends the run with its reason, with or without an open team question', () => {
+    const run = judgeRun([wait()], ctx);
+    assert.deepEqual(run.refusals, []);
+    assert.equal(run.ending, 'wait');
+    assert.equal(run.reasoning, 'ממתין לתשובת המשרד');
+    assert.equal(run.message, null);
+    const open: DecisionContext = { ...ctx, openTeamQuestion: { id: 'q1', question: 'קודמת', askedAt: new Date('2026-11-25T09:00:00.000Z') } };
+    assert.equal(judgeRun([wait()], open).ending, 'wait');
+  });
+
+  it('refused with an empty reason', () => {
+    assert.match(judgeRun([wait('  ')], ctx).refusals[0]!.reason, /the reason is empty/);
+  });
+
+  it('refused in the run that asked the team: the client is told first', () => {
+    const ask: ToolCall = { name: 'ask_team', args: { question: 'ש', why: '', evidence_message_id: '' } };
+    const run = judgeRun([ask, wait()], ctx);
+    assert.ok(run.teamQuestion, 'the question stands');
+    assert.match(run.refusals[0]!.reason, /this run asked the team/);
+    assert.equal(run.ending, 'none');
+  });
+
+  it('refused after a tie, a checklist change or a fetch step in the same run: the client is told the result', () => {
+    assert.match(judgeRun([tie(), wait()], ctx).refusals[0]!.reason, /this run already made a file tie — the client must be told the result/);
+    assert.match(judgeRun([resolveNot, wait()], ctx).refusals[0]!.reason, /a checklist change/);
+    const withFetch: DecisionContext = { ...ctx, documentFetch: [{ provider: 'israel_tax_authority', state: 'none', available: true, clientOnWhatsapp: true, documentKeys: ['form_106'] }] };
+    const fetch: ToolCall = { name: 'document_fetch', args: { action: 'client_agreed', provider: 'israel_tax_authority', document_keys: [] } };
+    assert.match(judgeRun([fetch, wait()], withFetch).refusals[0]!.reason, /a document_fetch step/);
+  });
+
+  it('refused when the accountant asked for a message with the manual redraft; any other trigger accepts it', () => {
+    assert.match(judgeRun([wait()], ctx, undefined, undefined, 'admin_redraft').refusals[0]!.reason, /the accountant asked for a message now/);
+    assert.equal(judgeRun([wait()], ctx, undefined, undefined, 'agent_message_sent').ending, 'wait');
+  });
+
+  it('a refused wait followed by a message ends on the message; a call after an accepted wait is refused', () => {
+    const run = judgeRun([tie(), wait(), text()], ctx);
+    assert.equal(run.refusals.length, 1);
+    assert.equal(run.ending, 'message');
+    const after = judgeRun([wait(), goal], ctx);
+    assert.equal(after.ending, 'wait');
+    assert.match(after.refusals[0]!.reason, /already ended with wait/);
+  });
+});
+
 describe('ask_team and document_fetch in the run (openspec team-questions)', () => {
   const ask = (question = 'האם המשרד מחזיק בהצהרה הקודמת?'): ToolCall => ({ name: 'ask_team', args: { question, why: 'נוהג משרד', evidence_message_id: 'msg-1' } });
 

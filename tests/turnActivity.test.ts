@@ -72,6 +72,17 @@ describe('resolveTurnActivity (openspec `turn-activity-states`)', () => {
     assert.equal(resolveTurnActivity(input({}, { lastActivityAt: null })), 'idle');
   });
 
+  it('a chosen wait is its own calm state, never stuck, and gives way to real activity (openspec `wait-for-team-answer`)', () => {
+    const waiting = { waiting_since: ago(2 * 86_400) };
+    assert.equal(resolveTurnActivity(input(waiting, { lastActivityAt: ago(2 * 86_400) })), 'chosen_wait');
+    assert.equal(resolveTurnActivity(input({ ...waiting, drafting_since: ago(5) })), 'drafting');
+    assert.equal(resolveTurnActivity(input({ ...waiting, processing_since: ago(5) })), 'processing');
+    assert.equal(resolveTurnActivity(input(waiting, { planWaitUntil: ahead(60) })), 'waiting');
+    assert.equal(resolveTurnActivity(input({ ...waiting, paused: true })), null);
+    assert.equal(resolveTurnActivity(input(waiting, { hasScheduled: true })), null);
+    assert.equal(resolveTurnActivity(input({ waiting_since: null }, { lastActivityAt: ago(4 * 60) })), 'stuck');
+  });
+
   it('nothing while a send is scheduled, the goal is done or the client is deleted', () => {
     assert.equal(resolveTurnActivity(input({ processing_since: ago(5) }, { hasScheduled: true })), null);
     assert.equal(resolveTurnActivity(input({ goal_status: 'complete', drafting_since: ago(5) })), null);

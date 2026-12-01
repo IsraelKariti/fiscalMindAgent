@@ -85,7 +85,7 @@ describe('toolsForContext', () => {
 
   it('capital declaration without a fetch offer: every tool except document_fetch, no conclude', () => {
     assert.deepEqual(names(CAPITAL), [
-      'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'ask_team', 'mark_collected', 'tie_file',
+      'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'ask_team', 'mark_collected', 'tie_file',
       'set_required', 'add_instance', 'state_cost', 'state_vehicle', 'retire_document', 'set_company',
     ]);
     // The attestation tool was removed (openspec `declaration-completion`): a call naming it fails the shape check.
@@ -98,18 +98,18 @@ describe('toolsForContext', () => {
 
   it('no intake: no checklist tools; the terminal tools, ask_team and the tie tools are always offered', () => {
     const n = names(NO_INTAKE);
-    assert.deepEqual(n, ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'ask_team', 'mark_collected', 'tie_file']);
+    assert.deepEqual(n, ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'ask_team', 'mark_collected', 'tie_file']);
     for (const ctx of [CAPITAL, CAPITAL_WITH_FETCH, NO_INTAKE]) {
       const offered: string[] = names(ctx);
       for (const always of [...TERMINAL_TOOL_NAMES, 'ask_team', 'mark_collected', 'tie_file']) assert.ok(offered.includes(always), always);
     }
   });
 
-  it('the terminal tools carry a reasoning parameter; the tool list is what the stages page documents', () => {
+  it('the terminal tools carry a reasoning parameter (wait: its reason); the tool list is what the stages page documents', () => {
     const tools = toolJsonSchemas(CAPITAL);
     for (const name of TERMINAL_TOOL_NAMES) {
       const tool = tools.find((t) => t.name === name)!;
-      assert.ok('reasoning' in (tool.parameters.properties as Record<string, unknown>), name);
+      assert.ok((name === 'wait' ? 'reason' : 'reasoning') in (tool.parameters.properties as Record<string, unknown>), name);
       assert.ok(isTerminalTool(name));
     }
     assert.ok(!isTerminalTool('tie_file'));
@@ -126,7 +126,7 @@ describe('parseTurnCalls (the tool_calls check, per call)', () => {
     );
     assert.deepEqual(accepted.map((c) => [c.name, c.index]), [['send_whatsapp_text', 1]]);
     assert.deepEqual(faults.map((f) => [f.index, f.tool]), [[0, null], [2, null], [3, 'tie_file']] as unknown[]);
-    assert.match(faults[0]!.reason, /there is no conclude: the run ends on a terminal tool \(send_whatsapp_text, send_whatsapp_template, goal_complete, client_declined\)/);
+    assert.match(faults[0]!.reason, /there is no conclude: the run ends on a terminal tool \(send_whatsapp_text, send_whatsapp_template, goal_complete, client_declined, wait\)/);
     assert.match(faults[1]!.reason, /"send_email" is not offered/);
     assert.match(faults[2]!.reason, /"tie_file" at document_id/);
   });
@@ -279,7 +279,7 @@ describe('gate row text', () => {
     assert.ok(note.includes('no tool call'));
     assert.ok(note.includes('NOT sent to the client'));
     for (const name of TERMINAL_TOOL_NAMES) assert.ok(note.includes(name), name);
-    assert.ok(note.includes('"No message needed" is never a valid state'));
+    assert.ok(note.includes('A run without a message is valid only as wait with its reason'));
     assert.ok(!note.includes('conclude') && !note.includes('"collect"'));
   });
 });

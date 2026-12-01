@@ -2,8 +2,8 @@ import { logger } from '../../util/logger.js';
 import type { recordAudit } from '../../audit/audit.js';
 import type { ClientRow, UserRow } from '../../db/types.js';
 
-/** Which platform notification an accountant email is (recorded as `detail.kind` on its trace row). `team_question` may go to a staff member's address (openspec `team-questions`). */
-export type AccountantEmailKind = 'goal_complete' | 'claimed_documents' | 'verification_problem' | 'overdue' | 'declined' | 'team_question';
+/** Which platform notification an accountant email is (recorded as `detail.kind` on its trace row). `team_question` and its reminder `team_question_reminder` (openspec `wait-for-team-answer`) may go to a staff member's address (openspec `team-questions`). */
+export type AccountantEmailKind = 'goal_complete' | 'claimed_documents' | 'verification_problem' | 'overdue' | 'declined' | 'team_question' | 'team_question_reminder';
 
 /** The collaborators of sendToAccountantWith — the real ones in notifyAccountant.ts, stubs in tests. */
 export interface NotifyAccountantDeps {

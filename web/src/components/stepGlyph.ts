@@ -25,6 +25,7 @@ export const PLANNER_TOOL_STEPS: ReadonlySet<string> = new Set([
   'tax_fetch', // rows recorded before the rename (2026-11-25)
   'goal_complete',
   'client_declined',
+  'wait', // the agent ended the run with no message (openspec `wait-for-team-answer`)
   'conclude', // a model call before 2026-11-27; since then the code-written end-of-run step, kept under the tool icon
   'ask_team',
 ]);

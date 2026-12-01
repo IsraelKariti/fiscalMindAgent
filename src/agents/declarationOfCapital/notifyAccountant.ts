@@ -3,7 +3,7 @@ import { recordAudit } from '../../audit/audit.js';
 import { sendEmail } from '../../resend/send.js';
 import { env } from '../../config/env.js';
 import { sendToAccountantWith, type AccountantEmailKind } from './notifyAccountantCore.js';
-import { teamQuestionEmail } from './teamQuestions.js';
+import { teamQuestionEmail, teamQuestionReminderEmail } from './teamQuestions.js';
 import type { ClientRow, TeamQuestionRow } from '../../db/types.js';
 
 /**
@@ -36,6 +36,16 @@ export function sendToAccountant(client: ClientRow, kind: AccountantEmailKind, s
 export async function sendTeamQuestionEmail(client: ClientRow, question: TeamQuestionRow): Promise<void> {
   const { subject, body } = teamQuestionEmail(client);
   await sendToAccountant(client, 'team_question', subject, body, { email: question.to_email });
+}
+
+/**
+ * The addressee has not answered the agent's question (openspec
+ * `wait-for-team-answer`): one reminder to the address the question went to,
+ * recorded on the trace with its own kind.
+ */
+export async function sendTeamQuestionReminderEmail(client: ClientRow, question: TeamQuestionRow, daysWaiting: number): Promise<void> {
+  const { subject, body } = teamQuestionReminderEmail(client, daysWaiting);
+  await sendToAccountant(client, 'team_question_reminder', subject, body, { email: question.to_email });
 }
 
 export async function sendGoalCompleteEmail(client: ClientRow): Promise<void> {

@@ -618,7 +618,7 @@ The costs toggle and the cost pills SHALL exist only where the trace exists toda
 - **THEN** the costs toggle and the cost pills are shown
 
 ### Requirement: Every accepted tool call is executed and recorded as its own step
-The system SHALL execute the calls of each model turn as soon as the turn's `validate_message` row is written, in the fixed safe order within the turn (checklist changes, then file ties and collections, then the team question, then the terminal call), and SHALL record one code step per call, accepted or refused, named exactly after the tool: `set_required`, `add_instance`, `retire_document`, `state_cost`, `state_vehicle`, `set_company`, `tie_file`, `mark_collected`, `ask_team`, `send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined`, `document_fetch`. Each step SHALL record the time it ran, the turn that made the call, the call's parameters with every document and file id accompanied by its name, the outcome of the execution, and the result text returned to the model. A refused call SHALL get its step with the refusal as outcome and result. Steps of a later turn come after the steps of the earlier turn in the trail. The old group steps `apply_resolutions`, `apply_additions`, `apply_retirements`, `apply_stated_costs`, `apply_vehicle_declarations`, `apply_attestation`, `apply_collections`, `send_reply` and `withhold_reply` SHALL NOT be written; rows written before this change stay readable as they are. `attestation` steps and `client.attestation_requested` / `client.attestation_confirmed` rows written while the attestation existed SHALL stay readable with their labels.
+The system SHALL execute the calls of each model turn as soon as the turn's `validate_message` row is written, in the fixed safe order within the turn (checklist changes, then file ties and collections, then the team question, then the terminal call), and SHALL record one code step per call, accepted or refused, named exactly after the tool: `set_required`, `add_instance`, `retire_document`, `state_cost`, `state_vehicle`, `set_company`, `tie_file`, `mark_collected`, `ask_team`, `send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined`, `wait`, `document_fetch`. Each step SHALL record the time it ran, the turn that made the call, the call's parameters with every document and file id accompanied by its name, the outcome of the execution, and the result text returned to the model. A `wait` step SHALL record the reason and that nothing was scheduled. A refused call SHALL get its step with the refusal as outcome and result. Steps of a later turn come after the steps of the earlier turn in the trail. The old group steps `apply_resolutions`, `apply_additions`, `apply_retirements`, `apply_stated_costs`, `apply_vehicle_declarations`, `apply_attestation`, `apply_collections`, `send_reply` and `withhold_reply` SHALL NOT be written; rows written before this change stay readable as they are. `attestation` steps and `client.attestation_requested` / `client.attestation_confirmed` rows written while the attestation existed SHALL stay readable with their labels.
 
 #### Scenario: Collect cycle
 - **WHEN** the model's first turn is `tie_file(F, D)` and `mark_collected(D)`, and its second turn `send_whatsapp_text(...)`
@@ -631,6 +631,10 @@ The system SHALL execute the calls of each model turn as soon as the turn's `val
 #### Scenario: Ask-team cycle
 - **WHEN** the model's turn is `ask_team(question, why)` and `send_whatsapp_text(text, asap)`
 - **THEN** the trail shows the `ask_team` step (the question, the reason, the addressee's name and address, the question id), the team-question email step, the `send_whatsapp_text` step and the `conclude` step, in that order
+
+#### Scenario: Waiting cycle
+- **WHEN** the model's single turn is `wait(reason)`
+- **THEN** the trail shows `validate_message`, a `wait` step (the reason, outcome: waiting, nothing scheduled) and the `conclude` step, and no message step
 
 #### Scenario: Rejected answer
 - **WHEN** a `tie_file` call is refused because the papers differ and the model ties another row in its next turn
@@ -664,7 +668,7 @@ When code adds an outcome on top of a call, that outcome SHALL be recorded on th
 - **THEN** the `send_whatsapp_text` step shows the requested time, the rolled time and that it was rolled
 
 ### Requirement: The conclude step records the decision and what the cycle did with it
-The `conclude` step SHALL be written by code at the end of every planner run, never by a model call. It SHALL record how the run ended: a message scheduled (which draft, for when), the goal completed (the `goal.completed` and `send_closing` rows follow), the client declined (the decline routine took over), or a failure (no ending after the corrective turn, or the turn cap) with the number of turns made. It SHALL carry the reasoning of the terminal call when there is one, and the number of turns of the run.
+The `conclude` step SHALL be written by code at the end of every planner run, never by a model call. It SHALL record how the run ended: a message scheduled (which draft, for when), the goal completed (the `goal.completed` and `send_closing` rows follow), the client declined (the decline routine took over), waiting (no message, nothing scheduled, with the reason), or a failure (no ending after the corrective turn, or the turn cap) with the number of turns made. It SHALL carry the reasoning of the terminal call when there is one (for `wait`, its reason), and the number of turns of the run.
 
 #### Scenario: Collect
 - **WHEN** a run ties one file, gets its verdict and ends with an accepted `send_whatsapp_text`
@@ -673,6 +677,10 @@ The `conclude` step SHALL be written by code at the end of every planner run, ne
 #### Scenario: Goal complete
 - **WHEN** the run ends with an accepted `goal_complete` because every row is settled
 - **THEN** the `conclude` step says the goal was completed, and the `goal.completed` and `send_closing` rows follow as today
+
+#### Scenario: Waiting
+- **WHEN** the run ends with an accepted `wait`
+- **THEN** the `conclude` step says the agent waits and nothing was scheduled, carries the call's reason and the turn count, and is not marked as a warning
 
 #### Scenario: Run failed on the ending rule
 - **WHEN** a run ends with two text-only turns

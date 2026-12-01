@@ -6,7 +6,7 @@ How the conversation planner answers: a set of small tools, each with a flat par
 ## Requirements
 
 ### Requirement: The planner answers with tool calls
-The `generate_message` stage SHALL offer the model a set of tools and SHALL run a tool loop on every model provider the admin can select for this stage (Gemini, Anthropic, OpenAI): the system sends the prompt; the model answers with zero or more tool calls and optional text; the system judges and executes every call of the turn and sends each call its real result text; the model answers again. The loop SHALL end when a turn contains a terminal call (`send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined`) that was accepted, when a turn contains no call (see "A run ends with exactly one ending"), or when the turn cap is reached. The tool choice SHALL be left to the model (not forced), so a turn may be text only. The calls of all turns, in order, with their results, SHALL form one planner run and one LLM call record with the summed token usage. On Anthropic and Gemini the turn's results SHALL be sent as that provider's tool-result messages; on OpenAI as function-call outputs continuing the previous response. Text the model writes in a turn SHALL be stored on the call record and SHALL NOT be sent to the client.
+The `generate_message` stage SHALL offer the model a set of tools and SHALL run a tool loop on every model provider the admin can select for this stage (Gemini, Anthropic, OpenAI): the system sends the prompt; the model answers with zero or more tool calls and optional text; the system judges and executes every call of the turn and sends each call its real result text; the model answers again. The loop SHALL end when a turn contains a terminal call (`send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined`, `wait`) that was accepted, when a turn contains no call (see "A run ends with exactly one ending"), or when the turn cap is reached. The tool choice SHALL be left to the model (not forced), so a turn may be text only. The calls of all turns, in order, with their results, SHALL form one planner run and one LLM call record with the summed token usage. On Anthropic and Gemini the turn's results SHALL be sent as that provider's tool-result messages; on OpenAI as function-call outputs continuing the previous response. Text the model writes in a turn SHALL be stored on the call record and SHALL NOT be sent to the client.
 
 #### Scenario: A file is tied and answered in one run
 - **WHEN** the client sends one file and the model's first turn is `tie_file(F, D)`
@@ -38,7 +38,11 @@ The `generate_message` stage SHALL offer the model a set of tools and SHALL run 
 
 #### Scenario: Model answers in text only
 - **WHEN** the model returns no tool call and no terminal call was accepted yet
-- **THEN** the system sends one corrective turn naming the four terminal tools; a second text-only turn fails the run
+- **THEN** the system sends one corrective turn naming the five terminal tools; a second text-only turn fails the run
+
+#### Scenario: Run ends waiting
+- **WHEN** the model answers with the single call `wait(reason)`
+- **THEN** the call is accepted, no draft is stored and nothing is scheduled, and the run ends
 
 ### Requirement: The tool set and its parameters
 The tools offered SHALL be exactly these, with these parameters; every parameter SHALL be required; "none" SHALL be the empty value of the parameter's type (an empty string for text, an empty list for a list, `0` for a number); no parameter SHALL admit null and no parameter SHALL be a list of objects or an object inside an object. There SHALL be no `conclude` tool, no `attestation` tool and no decision label.
@@ -47,6 +51,7 @@ The tools offered SHALL be exactly these, with these parameters; every parameter
 - `send_whatsapp_template(template_id, variables, send_at, reasoning)`: an approved template, its variables (list of text), the send time and a short reasoning. Terminal.
 - `goal_complete(reasoning)`: every checklist row is settled; the system sends the fixed closing message. Terminal.
 - `client_declined(reasoning)`: the client refused the WhatsApp collection in words; the system sends the fixed acknowledgement. Terminal.
+- `wait(reason)`: the agent writes nothing now; no message is sent and nothing is scheduled, until the client writes or the office acts. `reason` is one short sentence in the agent's own words, shown to the accountant. Terminal.
 - `mark_collected(document_id)`: a required-document row the client provided without a file in this thread (claimed).
 - `tie_file(file_id, document_id, evidence_message_id, evidence_quote)`: a received file is this required document; the evidence pair is empty when code can confirm the match itself. The result is the verification verdict.
 - `set_required(document_id, resolution, evidence_message_id, evidence_quote)`: `resolution` one of `required`, `not_required`; the evidence is the client's own words.
@@ -68,7 +73,7 @@ The tools offered SHALL be exactly these, with these parameters; every parameter
 
 #### Scenario: Conclude is called
 - **WHEN** the model calls a tool named `conclude`
-- **THEN** the call fails the `tool_calls` check and its result says the tool does not exist and names the four terminal tools
+- **THEN** the call fails the `tool_calls` check and its result says the tool does not exist and names the five terminal tools
 
 #### Scenario: Cost of a new item in the same answer
 - **WHEN** the model calls add_instance and state_cost for the same new item in one turn, naming it by instance_name
@@ -83,7 +88,7 @@ The tools offered SHALL be exactly these, with these parameters; every parameter
 - **THEN** the call is read as "no evidence given" and the match is accepted on code evidence alone
 
 ### Requirement: Only the tools this call can use are offered
-Before each planner run the system SHALL build the tool set from the full set minus the tools the client cannot use: the checklist tools (`set_required`, `add_instance`, `state_cost`, `state_vehicle`, `retire_document`, `set_company`) when the agent has no intake; `document_fetch` when no fetch provider is offered. The four terminal tools, `mark_collected`, `tie_file` and `ask_team` SHALL always be offered. There SHALL be no reduced set for a run after a verification batch. A call naming a tool that was not offered SHALL fail the `tool_calls` check and SHALL be answered with a result saying so.
+Before each planner run the system SHALL build the tool set from the full set minus the tools the client cannot use: the checklist tools (`set_required`, `add_instance`, `state_cost`, `state_vehicle`, `retire_document`, `set_company`) when the agent has no intake; `document_fetch` when no fetch provider is offered. The five terminal tools, `mark_collected`, `tie_file` and `ask_team` SHALL always be offered. There SHALL be no reduced set for a run after a verification batch. A call naming a tool that was not offered SHALL fail the `tool_calls` check and SHALL be answered with a result saying so.
 
 #### Scenario: Run after a fetch delivery
 - **WHEN** the planner runs after a website fetch delivered and verified documents
@@ -96,6 +101,10 @@ Before each planner run the system SHALL build the tool set from the full set mi
 #### Scenario: After-verification cycle
 - **WHEN** the planner runs after a fetch-delivery batch was verified
 - **THEN** the request carries the same tool set as any other run, including mark_collected and tie_file
+
+#### Scenario: Wait is always offered
+- **WHEN** the planner runs for any client, with or without an open question to the team
+- **THEN** the request carries `wait`
 
 ### Requirement: Calls are assembled into one decision before the business rules
 The system SHALL judge every call of a turn against the rules that apply to that call alone (offered tool and parameter shape, evidence quotes from stored inbound messages, instance caps and paper checks, the window and template rules, the open team question, the live checklist state) and SHALL execute an accepted call at once, before the model's next turn. The result text returned to the model SHALL say what happened in plain words: for a checklist change, the rows created, changed or retired with their ids and names, or why nothing changed; for a tie or collection, the verdict (see the next requirement); for a message, that it is scheduled and for when; for a refused call, that it was refused and the reason, in the same words the gate note uses. Within one turn the system SHALL execute the calls in the fixed safe order (checklist changes, ties and collections, team question, terminal call) and SHALL return every call its own result. A refused call SHALL NOT end the run and SHALL NOT undo the other calls of its turn.
@@ -129,7 +138,7 @@ The system SHALL judge every call of a turn against the rules that apply to that
 - **THEN** the resolution runs first, the two instances are created under R, and each call is answered with the row ids it created
 
 ### Requirement: A follow-up answer carries one WhatsApp message and no channel choice
-There SHALL be no channel tool or email tool; the code derives the channel (always WhatsApp) and the message kind from which send tool was called, and the planner prompt SHALL NOT describe the email channel. A planner run SHALL end with exactly one accepted terminal call: one message (`send_whatsapp_text` or `send_whatsapp_template`), or `goal_complete`, or `client_declined`. After an accepted terminal call the loop stops; any further call in the same turn SHALL be refused and recorded. A second message call in the same turn SHALL be refused with a result saying one message per run. When a turn contains no call and no terminal call was accepted yet, the system SHALL send the model one corrective turn stating that the run has no ending yet, that its text is not sent to the client, and naming the four terminal tools; if the next turn still ends without an accepted terminal call, the run SHALL fail and the failure SHALL be recorded. `goal_complete` SHALL be accepted only when every row is settled (otherwise refused with the reason, as the premature decision was). `client_declined` SHALL be refused when the same run already tied a file, changed the checklist or scheduled a message.
+There SHALL be no channel tool or email tool; the code derives the channel (always WhatsApp) and the message kind from which send tool was called, and the planner prompt SHALL NOT describe the email channel. A planner run SHALL end with exactly one accepted terminal call: one message (`send_whatsapp_text` or `send_whatsapp_template`), or `goal_complete`, or `client_declined`, or `wait`. After an accepted terminal call the loop stops; any further call in the same turn SHALL be refused and recorded. A second message call in the same turn SHALL be refused with a result saying one message per run. When a turn contains no call and no terminal call was accepted yet, the system SHALL send the model one corrective turn stating that the run has no ending yet, that its text is not sent to the client, and naming the five terminal tools; the corrective turn SHALL say that a run without a message is valid only as `wait` with its reason, and that a message which can still move the collection forward is scheduled instead. If the next turn still ends without an accepted terminal call, the run SHALL fail and the failure SHALL be recorded. `goal_complete` SHALL be accepted only when every row is settled (otherwise refused with the reason, as the premature decision was). `client_declined` SHALL be refused when the same run already tied a file, changed the checklist or scheduled a message. `wait` SHALL be accepted or refused under the rules of "The agent may end a run waiting".
 
 #### Scenario: Message written as text
 - **WHEN** the model's turn is text only, holding what looks like the WhatsApp message, and no terminal call was accepted
@@ -154,6 +163,10 @@ There SHALL be no channel tool or email tool; the code derives the channel (alwa
 #### Scenario: Free text outside the window
 - **WHEN** the window is closed and the model calls send_whatsapp_text
 - **THEN** the call is refused with a result saying only a template may be sent outside the window, and the run goes on
+
+#### Scenario: Wait refused, then a message
+- **WHEN** the model ties a received file, calls `wait`, and after the refusal calls `send_whatsapp_text` with the result of the file
+- **THEN** the `wait` call is recorded as refused, the message is scheduled, and the run ends on the message
 
 ### Requirement: Every tool stays flat and every provider accepts the set
 Each tool's parameter schema SHALL contain zero nullable parameters, zero optional parameters, and no object or list-of-objects parameter. A unit test SHALL assert these three facts on the real tool set of every offered context and SHALL fail when a tool breaks them. The full tool set for a capital-declaration client without a fetch offer SHALL be accepted by the Anthropic structured-output compiler (no "grammar too large" refusal) and by OpenAI strict mode; this SHALL be verified once against the live Anthropic API before the change is archived and recorded in the change's tasks.
@@ -239,3 +252,62 @@ A planner run SHALL make at most 12 model turns. When the cap is reached without
 #### Scenario: Cap reached
 - **WHEN** a model makes 12 turns of checklist calls and never sends
 - **THEN** the run fails after the twelfth turn, the applied calls stand, and the trace records the failure
+
+### Requirement: The agent may end a run waiting
+The planner SHALL be able to end a run with `wait(reason)`: no message is written, nothing is scheduled, and the agent sends the client nothing by itself until a later run decides otherwise. The wait SHALL be a general decision of the agent: code SHALL NOT require an open question to the team or any other state of the client, and SHALL NOT judge the reason beyond requiring a non-empty text. The wait SHALL have no end date: the system SHALL NOT start a planner run because time passed. The next run SHALL start only from the triggers that exist today (the client wrote, a question to the team was closed, a resume, a manual redraft, a fetch delivery), and the collection due date SHALL still pause the client and hand it to the accountant. The wait SHALL be the choice of that one run and SHALL NOT lock the conversation: every later planner run SHALL decide again between an immediate reply, a future follow-up and waiting again.
+
+The system SHALL refuse a `wait` call, answering the call with the reason, and the run goes on after a refusal, when:
+
+- the run already ended;
+- the reason is empty;
+- the same run asked the team (the client must first be told that the office is being consulted);
+- the same run tied a file, marked a document collected, changed the checklist or set a document-fetch step (the client must be told the result);
+- the accountant started the run with the manual redraft (a message was asked for).
+
+The agent's instructions SHALL say when to wait: a message now would tell the client nothing new and ask for nothing useful, because the next step is in someone else's hands and the client is not waiting for a reply. They SHALL name the reasons the agent may use, as examples and not as a closed list: everything left depends on an open question to the team; the client asked not to be reminded and said they will write when they have the missing items. They SHALL say when not to wait: a message can still move the collection forward; the client asked or sent something; the client named a time ("remind me next week"), which is a scheduled message. A bare acknowledgement ("ok", "thanks") SHALL NOT need a reply.
+
+An accepted wait SHALL be recorded on the client's trace as a `wait` step with the reason, and SHALL mark the client as waiting, with the reason, until the next planner run starts.
+
+#### Scenario: Waiting for the team
+- **WHEN** a question to the team is open, the client was told the office is being consulted, the holding message was delivered, everything left depends on the answer, and the planner runs again
+- **THEN** the run ends with `wait`, its reason says the agent waits for the team's answer, and no message is scheduled
+
+#### Scenario: Waiting without a team question
+- **WHEN** no question to the team is open and the client wrote "stop reminding me, I will send the papers when I have them", the agent confirmed, and the planner runs after the confirmation was delivered
+- **THEN** the run ends with `wait`, its reason says the client asked for no reminders and will write, and the call is accepted
+
+#### Scenario: The client acknowledges
+- **WHEN** the agent's last run ended with `wait` and the client writes "ok"
+- **THEN** the run ends with `wait` again and no reply is sent to the acknowledgement
+
+#### Scenario: The client asks something during the wait
+- **WHEN** the agent is waiting and the client asks whether a photo of a bank confirmation is acceptable
+- **THEN** the run ends with a message that answers the question, sent as soon as possible; after it is delivered the next run decides again and may end with `wait`
+
+#### Scenario: The client asks for a reminder during the wait
+- **WHEN** the agent is waiting and the client writes that he remembered another bank account and asks to be reminded tomorrow to send its confirmation
+- **THEN** the item is added on his words, the run ends with a message that confirms, the next run schedules tomorrow's reminder for that item, and the agent waits again only when no message can move the collection forward
+
+#### Scenario: Nothing special, items missing
+- **WHEN** no question to the team is open, the client asked for nothing, and two documents are still missing
+- **THEN** the run ends with a scheduled reminder, as today, and not with `wait`
+
+#### Scenario: Time passes during the wait
+- **WHEN** the agent's last run ended with `wait` and five days pass with no client message and no office action
+- **THEN** no planner run starts and the client receives nothing
+
+#### Scenario: Due date during the wait
+- **WHEN** the agent's last run ended with `wait` and the collection due date passes
+- **THEN** the client is paused and handed to the accountant, as for any client
+
+#### Scenario: Wait in the run that asked the team
+- **WHEN** the model calls `ask_team` and `wait` in the same run
+- **THEN** the question is stored and the `wait` call is refused with a result saying the client must first be told that the office is being consulted
+
+#### Scenario: Wait after a file
+- **WHEN** the model ties a received file in a run and then calls `wait`
+- **THEN** the tie stands and the `wait` call is refused with a result saying the client must be told the result of the file
+
+#### Scenario: Wait after the accountant asked for a message
+- **WHEN** the accountant presses the control that makes a waiting agent write now, and the model calls `wait`
+- **THEN** the call is refused with a result saying the accountant asked for a message, and the run ends with a message

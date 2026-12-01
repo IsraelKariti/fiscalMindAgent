@@ -193,6 +193,7 @@ Chart: Notion "File handling", "Steps 5 to 7 in detail". Step 1
 | 11. The document opens again | `DOC/verifyDocument.ts` · `reopenDocument` |
 | 13. The accountant gets an email and takes over | `DOC/verifyDocument.ts` · `stallAfterRepeatedFailures`, `stall` |
 | A batch of documents, one after the other | `DOC/verifyDocument.ts` · `verifyBatch` → `DOC/verifyBatchRules.ts` · `runVerificationBatch` |
+| Several fetched files for one document: each is checked (steps 2 to 7) until one passes; none passes → the first failed file reopens it | `DOC/verifyDocument.ts` · `verifyCollectedDocumentFiles` (`checkOneFile`) → `DOC/verifyBatchRules.ts` · `decideAcrossFiles` |
 
 ## F. The reply after a check
 

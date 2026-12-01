@@ -30,7 +30,9 @@ import { maskId } from '../shared/gateChecks.js';
 import type { AgentInstanceRow, ClientRow, ClientDocumentRow } from '../../db/types.js';
 import type { Readable } from 'node:stream';
 import {
+  decideAcrossFiles,
   runVerificationBatch,
+  type FileCheck,
   type VerificationOutcome,
   type VerificationResult,
   type VerificationTarget,
@@ -180,16 +182,46 @@ export async function verifyCollectedDocument(
   fileId: string,
 ): Promise<VerificationOutcome> {
   void instance; // the batch carries it for its callers; the check itself reads nothing from it
+  return (await verifyCollectedDocumentFiles(client, documentId, [fileId])).outcome;
+}
+
+/**
+ * The same check for a document that got several files at once (a website
+ * fetch): each file is read and checked in order (steps 2 to 7, one
+ * verify_extraction row per file), the first file that passes approves the
+ * document, and only when none passes the first failed file reopens it — one
+ * counted attempt, whatever the number of files (decideAcrossFiles).
+ */
+export async function verifyCollectedDocumentFiles(
+  client: ClientRow,
+  documentId: string,
+  fileIds: readonly string[],
+): Promise<{ outcome: VerificationOutcome; fileId: string }> {
+  const decision = await decideAcrossFiles(fileIds, (fileId) => checkOneFile(client, documentId, fileId));
+  if (decision.verdict === null) return { outcome: decision.outcome, fileId: decision.fileId };
+  const { run, extracted, verdict } = decision.verdict;
+  return { outcome: await applyVerdict(run, extracted, verdict), fileId: decision.fileId }; // steps 8 to 13
+}
+
+/** One file's checked data, ready for the verdict to be applied. */
+interface CheckedFile {
+  run: VerificationRun;
+  extracted: ExtractedAnswer;
+  verdict: ChecksVerdict;
+}
+
+/** Chart steps 2 to 7 for one file: its checks' verdict, or the reason no verdict was reached. */
+async function checkOneFile(client: ClientRow, documentId: string, fileId: string): Promise<FileCheck<CheckedFile>> {
   const run = await loadCollectedDocument(client, documentId, fileId);
-  if (!run) return 'skipped';
+  if (!run) return { verdict: null, outcome: 'skipped' };
   const rules = documentTypeRules(run.doc); // step 2
   const file = await loadCheckableFile(run); // step 3
-  if (!file) return 'stalled';
+  if (!file) return { verdict: null, outcome: 'stalled' };
   const extracted = await extractDocumentData(run, file, rules); // steps 4 and 5
-  if (!extracted) return 'skipped';
-  if (await stallOnAttackText(run, extracted)) return 'stalled'; // step 6
+  if (!extracted) return { verdict: null, outcome: 'skipped' };
+  if (await stallOnAttackText(run, extracted)) return { verdict: null, outcome: 'stalled' }; // step 6
   const verdict = await checkExtractedData(run, extracted, rules); // step 7
-  return applyVerdict(run, extracted, verdict); // steps 8 to 13
+  return { verdict: { run, extracted, verdict }, passed: verdict.passed };
 }
 
 /**
@@ -513,7 +545,8 @@ export async function verifyBatch(
   instance: AgentInstanceRow | null,
   targets: readonly VerificationTarget[],
 ): Promise<VerificationResult[]> {
-  return runVerificationBatch(targets, (t) => verifyCollectedDocument(client, instance, t.documentId, t.fileId), {
+  void instance;
+  return runVerificationBatch(targets, (t) => verifyCollectedDocumentFiles(client, t.documentId, [t.fileId, ...(t.otherFileIds ?? [])]), {
     // Verification is input analysis: the workspace shows "processing", refreshed per document (openspec `turn-activity-states`).
     beforeEach: () => clients.markProcessingStarted(client.id),
     onError: (t, err) => logger.error('document verification failed', err, { clientId: client.id, documentId: t.documentId, fileId: t.fileId }),

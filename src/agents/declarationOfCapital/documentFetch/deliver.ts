@@ -94,8 +94,11 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     return match?.id ?? session.client_document_id;
   };
   const collectedDocIds = new Set<string>();
-  /** Document → the file that satisfied it, for the verification pipeline (last file wins on multi-file docs). */
-  const verifyPairs = new Map<string, string>();
+  /** Document → every file fetched for it, in fetch order: the verification pipeline checks them until one passes. */
+  const verifyPairs = new Map<string, string[]>();
+  const addVerifyFile = (documentId: string, fileId: string): void => {
+    verifyPairs.set(documentId, [...(verifyPairs.get(documentId) ?? []), fileId]);
+  };
 
   const files: DocumentFileRow[] = [];
   const usedNames = new Set<string>();
@@ -133,7 +136,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     if (targetDocId) {
       await documentFiles.linkToDocument(file.id, client.id, targetDocId);
       collectedDocIds.add(targetDocId);
-      verifyPairs.set(targetDocId, file.id);
+      addVerifyFile(targetDocId, file.id);
     }
   }
 
@@ -169,13 +172,13 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
         if (!targetDocId) continue;
         await documentFiles.linkToDocument(files[i]!.id, client.id, targetDocId);
         collectedDocIds.add(targetDocId);
-        verifyPairs.set(targetDocId, files[i]!.id);
+        addVerifyFile(targetDocId, files[i]!.id);
       }
       continue;
     }
     for (const file of planFiles) {
       await documentFiles.linkToDocument(file.id, client.id, row.id);
-      verifyPairs.set(row.id, file.id);
+      addVerifyFile(row.id, file.id);
     }
     collectedDocIds.add(row.id);
     logger.info('document fetch: checklist row created for a fetched kind', {
@@ -213,7 +216,11 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     // `verification-reply`). Fire-and-forget — delivery must complete regardless.
     const owningInstance = client.agent_instance_id ? await agentInstances.getById(client.agent_instance_id) : null;
     if (owningInstance?.agent_type === 'declaration_of_capital') {
-      const targets = [...verifyPairs].map(([documentId, fileId]) => ({ documentId, fileId }));
+      const targets = [...verifyPairs].map(([documentId, fileIds]) => ({
+        documentId,
+        fileId: fileIds[0]!,
+        otherFileIds: fileIds.slice(1),
+      }));
       void verifyBatchAndReplan(client, owningInstance, targets).catch((err) =>
         logger.error('document-fetch verification pipeline failed', err, { clientId: client.id }),
       );

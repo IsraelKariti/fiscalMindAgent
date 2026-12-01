@@ -12,9 +12,46 @@ export type VerificationOutcome = 'approved' | 'reopened' | 'stalled' | 'skipped
 export interface VerificationTarget {
   documentId: string;
   fileId: string;
+  /**
+   * More files of the same document (a website fetch may bring several files
+   * for one item): checked after `fileId`, in order, until one passes.
+   */
+  otherFileIds?: readonly string[];
 }
 
-export interface VerificationResult extends VerificationTarget {
+/** One file's check: a verdict (passed or not), or no verdict with the reason it ended. */
+export type FileCheck<V> = { verdict: V; passed: boolean } | { verdict: null; outcome: 'stalled' | 'skipped' };
+
+/** The file that decides a document, with its verdict — or no verdict at all. */
+export type FilesDecision<V> = { fileId: string; verdict: V } | { fileId: string; verdict: null; outcome: 'stalled' | 'skipped' };
+
+/**
+ * Several files, one document: the files are checked one after the other and
+ * the first that passes decides (the rest are not read). When none passes, the
+ * first failed file decides. A file that stalls the document ends the checks;
+ * a file with no verdict (a read hiccup) is passed over.
+ */
+export async function decideAcrossFiles<V>(
+  fileIds: readonly string[],
+  checkOne: (fileId: string) => Promise<FileCheck<V>>,
+): Promise<FilesDecision<V>> {
+  let firstFailed: { fileId: string; verdict: V } | null = null;
+  for (const fileId of fileIds) {
+    const check = await checkOne(fileId);
+    if ('outcome' in check) {
+      if (check.outcome === 'stalled') return { fileId, verdict: null, outcome: 'stalled' };
+      continue;
+    }
+    if (check.passed) return { fileId, verdict: check.verdict };
+    firstFailed ??= { fileId, verdict: check.verdict };
+  }
+  return firstFailed ?? { fileId: fileIds[0] ?? '', verdict: null, outcome: 'skipped' };
+}
+
+export interface VerificationResult {
+  documentId: string;
+  /** The file that decided the outcome. */
+  fileId: string;
   /** 'error' = the verification threw; it never blocks the rest of the batch or the reply. */
   outcome: VerificationOutcome | 'error';
 }
@@ -22,7 +59,8 @@ export interface VerificationResult extends VerificationTarget {
 /** Verifies the targets one after the other; one throwing target does not stop the batch. */
 export async function runVerificationBatch(
   targets: readonly VerificationTarget[],
-  verifyOne: (target: VerificationTarget) => Promise<VerificationOutcome>,
+  /** Returns the outcome, or the outcome with the file that decided it (several files for one document). */
+  verifyOne: (target: VerificationTarget) => Promise<VerificationOutcome | { outcome: VerificationOutcome; fileId: string }>,
   hooks: {
     beforeEach?: (target: VerificationTarget) => Promise<void>;
     onError?: (target: VerificationTarget, err: unknown) => void;
@@ -32,13 +70,15 @@ export async function runVerificationBatch(
 ): Promise<VerificationResult[]> {
   const results: VerificationResult[] = [];
   for (const target of targets) {
+    const { documentId, fileId } = target;
     try {
       await hooks.beforeEach?.(target);
-      results.push({ ...target, outcome: await verifyOne(target) });
+      const verified = await verifyOne(target);
+      results.push(typeof verified === 'string' ? { documentId, fileId, outcome: verified } : { documentId, ...verified });
     } catch (err) {
       if (hooks.abortOn?.(err)) throw err;
       hooks.onError?.(target, err);
-      results.push({ ...target, outcome: 'error' });
+      results.push({ documentId, fileId, outcome: 'error' });
     }
   }
   return results;

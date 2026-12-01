@@ -1,6 +1,49 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { runVerificationBatch, type VerificationTarget } from '../src/agents/declarationOfCapital/verifyBatchRules.js';
+import {
+  decideAcrossFiles,
+  runVerificationBatch,
+  type FileCheck,
+  type VerificationTarget,
+} from '../src/agents/declarationOfCapital/verifyBatchRules.js';
+
+describe('decideAcrossFiles', () => {
+  const checks = (byFile: Record<string, FileCheck<string>>, seen: string[] = []) => async (fileId: string) => {
+    seen.push(fileId);
+    return byFile[fileId]!;
+  };
+  const pass = (v: string): FileCheck<string> => ({ verdict: v, passed: true });
+  const fail = (v: string): FileCheck<string> => ({ verdict: v, passed: false });
+
+  it('the first passing file decides and later files are not read', async () => {
+    const seen: string[] = [];
+    const decision = await decideAcrossFiles(['f1', 'f2', 'f3'], checks({ f1: fail('v1'), f2: pass('v2'), f3: pass('v3') }, seen));
+    assert.deepEqual(decision, { fileId: 'f2', verdict: 'v2' });
+    assert.deepEqual(seen, ['f1', 'f2']);
+  });
+
+  it('when no file passes, the first failed file decides', async () => {
+    const decision = await decideAcrossFiles(['f1', 'f2'], checks({ f1: fail('v1'), f2: fail('v2') }));
+    assert.deepEqual(decision, { fileId: 'f1', verdict: 'v1' });
+  });
+
+  it('a file with no verdict is passed over', async () => {
+    const decision = await decideAcrossFiles(['f1', 'f2'], checks({ f1: { verdict: null, outcome: 'skipped' }, f2: pass('v2') }));
+    assert.deepEqual(decision, { fileId: 'f2', verdict: 'v2' });
+  });
+
+  it('a file that stalls the document ends the checks', async () => {
+    const seen: string[] = [];
+    const decision = await decideAcrossFiles(['f1', 'f2'], checks({ f1: { verdict: null, outcome: 'stalled' }, f2: pass('v2') }, seen));
+    assert.deepEqual(decision, { fileId: 'f1', verdict: null, outcome: 'stalled' });
+    assert.deepEqual(seen, ['f1']);
+  });
+
+  it('no verdict from any file is skipped', async () => {
+    const decision = await decideAcrossFiles(['f1'], checks({ f1: { verdict: null, outcome: 'skipped' } }));
+    assert.deepEqual(decision, { fileId: 'f1', verdict: null, outcome: 'skipped' });
+  });
+});
 
 const a: VerificationTarget = { documentId: 'doc-a', fileId: 'file-a' };
 const b: VerificationTarget = { documentId: 'doc-b', fileId: 'file-b' };
@@ -45,6 +88,11 @@ describe('runVerificationBatch', () => {
       { beforeEach: async (t) => void order.push(`before:${t.documentId}`) },
     );
     assert.deepEqual(order, ['before:doc-a', 'verify:doc-a', 'before:doc-b', 'verify:doc-b']);
+  });
+
+  it('reports the file that decided when the check names one', async () => {
+    const results = await runVerificationBatch([{ ...a, otherFileIds: ['file-a2'] }], async () => ({ outcome: 'approved', fileId: 'file-a2' }));
+    assert.deepEqual(results, [{ documentId: 'doc-a', fileId: 'file-a2', outcome: 'approved' }]);
   });
 
   it('an empty batch returns no results', async () => {

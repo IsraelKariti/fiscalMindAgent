@@ -313,6 +313,71 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.notEqual(a[8], b[8]);
   });
 
+  // openspec `cache-submitted-questionnaire`: the questionnaire is fixed after kickoff, so it opens the input.
+  describe('a client with a submitted questionnaire', () => {
+    const answered = { ...client, agent_fields: { form_answers: [{ question: 'האם יש לך רכב?', answer: 'כן, סובארו ירוקה משנת 2011' }] } } as unknown as ClientRow;
+    const buildAnswered = (history: EmailRow[], files: DocumentFileRow[], now: Date) =>
+      buildPrompt(answered, null, history, [], files, now, undefined, [], 2025, undefined, [draft], [], false, null, new Map(), new Map(), [question]);
+    const open = `--- SUBMITTED QUESTIONNAIRE [${token}] ---`;
+
+    it('orders the sections: questionnaire, earlier conversation, RUN CONTEXT, new messages; the questionnaire appears once', () => {
+      const { contents } = buildAnswered([...eight, message('in5', 'inbound', 'הודעה חדשה')], [], new Date('2026-11-21T10:00:00.000Z'));
+      const order = [
+        open,
+        `--- END SUBMITTED QUESTIONNAIRE [${token}] ---`,
+        `--- ${THREAD_SECTIONS.earlier} [${token}] ---`,
+        `--- END ${THREAD_SECTIONS.earlier} [${token}] ---`,
+        `--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`,
+        `--- ${THREAD_SECTIONS.fresh} [${token}] ---`,
+      ].map((marker) => contents.indexOf(marker));
+      assert.ok(order.every((at) => at >= 0), JSON.stringify(order));
+      assert.deepEqual([...order].sort((a, b) => a - b), order);
+      assert.equal(order[0], 0, 'the first line of the input is the opening fence of the questionnaire');
+      assert.equal(contents.split(open).length, 2);
+      assert.equal(contents.split('סובארו ירוקה').length, 2);
+    });
+
+    it('the questionnaire is one more block; the boundary is still the last earlier message', () => {
+      const { contents, inputBlocks } = buildAnswered([...eight, message('in5', 'inbound', 'הודעה חדשה')], [], new Date('2026-11-21T10:00:00.000Z'));
+      const blocks = splitInputBlocks(contents, inputBlocks);
+      assert.equal(blocks.join(''), contents);
+      assert.equal(blocks.length, 10);
+      assert.equal(inputBlocks.cacheBoundary, 8);
+      assert.ok(blocks[0]!.startsWith(open));
+      assert.ok(blocks[0]!.endsWith(`--- END SUBMITTED QUESTIONNAIRE [${token}] ---\n\n`));
+      assert.ok(blocks[1]!.startsWith(`--- ${THREAD_SECTIONS.earlier} [${token}] ---`));
+      assert.ok(blocks[8]!.endsWith('תשובה 4'));
+    });
+
+    it('no earlier message: no boundary, and the first line is the questionnaire fence with the token', () => {
+      const first = buildAnswered([], [], new Date('2026-11-21T10:00:00.000Z'));
+      assert.equal(first.inputBlocks.cacheBoundary, null);
+      assert.equal(first.contents.split('\n')[0], open);
+    });
+
+    it('byte-stable: a later clock, a newly analysed file and two more messages leave the first 9 blocks identical', () => {
+      const first = buildAnswered(eight, [file('f1', 'in2')], new Date('2026-11-21T10:00:00.000Z'));
+      const later = buildAnswered(
+        [...eight, message('in5', 'inbound', 'הודעה חדשה'), message('out5', 'outbound', 'תשובה 5')],
+        [file('f1', 'in2', analysed), file('f2', 'in5')],
+        new Date('2026-11-21T11:30:00.000Z'),
+      );
+      const a = splitInputBlocks(first.contents, first.inputBlocks);
+      const b = splitInputBlocks(later.contents, later.inputBlocks);
+      assert.equal(first.inputBlocks.cacheBoundary, 8);
+      assert.equal(later.inputBlocks.cacheBoundary, 10);
+      assert.deepEqual(b.slice(0, 9), a.slice(0, 9));
+      assert.ok(later.contents.startsWith(a.slice(0, 9).join('')), 'the questionnaire and the earlier conversation of the first run open the later input');
+    });
+
+    it('the system instruction is the same with and without a questionnaire and holds no answer', () => {
+      const now = new Date('2026-11-21T10:00:00.000Z');
+      const withForm = buildAnswered(eight, [], now);
+      assert.equal(withForm.systemInstruction, build(eight, [], now).systemInstruction);
+      assert.ok(!withForm.systemInstruction.includes('סובארו ירוקה'));
+    });
+  });
+
   it('two clients get different tokens on every section', () => {
     const other = buildPrompt({ ...client, id: 'client-2' } as ClientRow, null, eight, [], [], new Date('2026-11-21T10:00:00.000Z'));
     const otherToken = plannerFenceToken('client-2', process.env.SECRET_ENC_KEY!);

@@ -213,7 +213,11 @@ monday WorkForm is the only source of which documents a declaration needs):
   is left unresolved it skips the interview and goes straight to collection).
   The answered pairs are also persisted (sanitized) as
   `agent_fields.form_answers` at kickoff and rendered each turn as the
-  fenced `SUBMITTED QUESTIONNAIRE` prompt section, so a clarify question for
+  fenced `SUBMITTED QUESTIONNAIRE` prompt section — the first section of the
+  planner's input, before the earlier conversation, because it is fixed after
+  kickoff and a prompt cache serves the start of the input (openspec
+  `cache-submitted-questionnaire`; never in the system prompt: it is
+  client-typed text) — so a clarify question for
   a row an ambiguous answer left `unresolved` is phrased as a targeted
   follow-up to what the client wrote ("you mentioned withdrawing the funds —
   was the fund closed before 31.12?") instead of the catalog's blank-slate

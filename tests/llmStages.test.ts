@@ -52,5 +52,9 @@ test('the planner prompt carries the untrusted-data doctrine (token named by pos
   assert.ok(!prompt.includes('suspected_injection'));
   assert.match(prompt, /המקטעים [^\n]*RUN CONTEXT[^\n]*DOCUMENT FETCH[^\n]*נכתבו על ידי המערכת/);
   assert.deepEqual(planner.placeholders, ['tax_year']);
-  assert.ok(planner.query[0]!.parts[0]!.body.startsWith('--- MESSAGE THREAD - EARLIER MESSAGES [{{token}}] ---'));
+  // openspec cache-submitted-questionnaire: the questionnaire (when submitted) opens the input, then the earlier conversation.
+  const body = planner.query[0]!.parts[0]!.body;
+  assert.ok(body.startsWith('--- SUBMITTED QUESTIONNAIRE [{{token}}] ---'));
+  assert.ok(body.indexOf('--- SUBMITTED QUESTIONNAIRE') < body.indexOf('--- MESSAGE THREAD - EARLIER MESSAGES [{{token}}] ---'));
+  assert.equal(body.split('--- SUBMITTED QUESTIONNAIRE').length, 2);
 });

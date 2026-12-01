@@ -102,6 +102,7 @@ Paths are relative to `src/`. `DOC` = `agents/declarationOfCapital/`,
 | Build the prompt (lost files, fetch section, unsent drafts, verification results); the system prompt is static; the input is ordered by how often each part changes (openspec `planner-prompt-caching`) | `DOC/plan.ts` · `buildPlannerPrompt` (`documentFetchPromptInputs`, `loadUnsentDrafts`, `verificationResultsForPrompt`, `documentFetch/flow.ts` · `sitesForUnnamedRows`) → `DOC/prompt.ts` · `buildPrompt` |
 | The client's fence token: fixed per client, derived with a server secret, never stored | `shared/promptSafety.ts` · `plannerFenceToken` |
 | Cut the thread at the agent's last delivered message: earlier conversation / new client messages | `DOC/prompt.ts` · `splitThreadAtLastOutbound` |
+| The submitted questionnaire, when one is stored: the first part of the input, before the earlier conversation (fixed after kickoff, so inside the cached start; openspec `cache-submitted-questionnaire`) | `DOC/prompt.ts` · `buildFormAnswersSection` (placed by `buildPrompt`) |
 | The earlier conversation, one text part per message (text only, byte-identical on every later run) | `DOC/prompt.ts` · `buildOldConversationParts` (`renderThreadMessage`) |
 | The files of the thread by message number, with their content analysis; the files that could not be stored | `DOC/prompt.ts` · `buildFilesSection` (`formatFileAnalysis`) |
 | The new client messages, numbered on from the earlier ones, then the decision line — the last thing in the input | `DOC/prompt.ts` · `buildNewMessagesSection` |

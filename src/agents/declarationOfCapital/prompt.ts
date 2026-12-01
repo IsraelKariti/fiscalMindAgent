@@ -406,8 +406,11 @@ export function buildDocumentsSection(
 }
 
 /**
- * Lives in `contents` (declaration of capital only): the questionnaire the
- * client submitted before the conversation, as stored at kickoff
+ * Opens `contents` (declaration of capital only; openspec
+ * `cache-submitted-questionnaire`): fixed after kickoff, so it sits before the
+ * earlier conversation, inside the start of the input a prompt cache serves.
+ * Never in the system instruction — it is client-typed text. The questionnaire
+ * the client submitted before the conversation, as stored at kickoff
  * (agent_fields.form_answers, already sanitized — re-sanitized here as
  * defense in depth). The form was mapped onto the checklist by the intake
  * pre-resolution (formIntake.ts); this section exists so a clarify question
@@ -897,7 +900,6 @@ export function buildPrompt(
     buildDocumentsSection(token, documents, taxYear, companySites),
     buildFilesSection(token, history, files, lostFiles, selfEvidentFiles),
     buildClientIdentitySection(token, client, clientIdOnFile),
-    buildFormAnswersSection(token, client),
     buildIntakeSection(token, intake),
     buildDeadlineSection(token, client, now),
     buildWhatsAppSection(token, waState),
@@ -907,18 +909,23 @@ export function buildPrompt(
     buildVerificationResultsSection(token, verificationResults, afterVerification),
   ].filter((s) => s !== '');
   // Ordered by how often each part changes (openspec `planner-prompt-caching`):
-  // the earlier conversation (only grows), then the per-run sections, then the
-  // client's new messages, which the model must read last.
+  // the submitted questionnaire (fixed after kickoff), the earlier conversation
+  // (only grows), then the per-run sections, then the client's new messages,
+  // which the model must read last.
+  const formAnswers = buildFormAnswersSection(token, client);
+  const fixedParts = formAnswers === '' ? [] : [`${formAnswers}\n\n`];
   const oldParts = buildOldConversationParts(token, earlier);
   const tail = [
     `\n${endFence(token, THREAD_SECTIONS.earlier)}`,
     ...sections,
     buildNewMessagesSection(token, fresh, earlier.length),
   ].join('\n\n');
-  const { contents, cuts } = joinInputParts([...oldParts, tail]);
+  const { contents, cuts } = joinInputParts([...fixedParts, ...oldParts, tail]);
+  // The reusable start ends with the last earlier message; it covers the questionnaire before it.
+  const cacheBoundary = earlier.length > 0 ? fixedParts.length + oldParts.length - 1 : null;
   return {
     systemInstruction: buildSystemPrompt(taxYear, now),
     contents,
-    inputBlocks: { cuts, cacheBoundary: earlier.length > 0 ? oldParts.length - 1 : null },
+    inputBlocks: { cuts, cacheBoundary },
   };
 }

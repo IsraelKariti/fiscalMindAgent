@@ -23,7 +23,9 @@ export async function probeProvider(provider: OutageProvider, hold: ProviderHold
         purpose: 'outage_probe',
         systemInstruction: 'Reply with exactly {"ok": true}.',
         contents: [{ role: 'user', parts: [{ text: 'ping' }] }],
-        responseJsonSchema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
+        // additionalProperties:false — OpenAI's strict mode (openai.ts) refuses a schema without it
+        // with HTTP 400, so the probe failed for ever and an OpenAI hold never cleared.
+        responseJsonSchema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'], additionalProperties: false },
         temperature: 0,
       },
       { model, probe: true, log: { userId: null, agentInstanceId: null, clientId: null } },

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { type Client } from '../api';
 import { useWorkspaceApi } from '../agents/ApiContext';
-import { displayClientName, formatDateOnly, isDeclined, isOverdueStopped, LOCALE } from '../format';
+import { displayClientName, formatDateOnly, idNumberForDisplay, isDeclined, isOverdueStopped, LOCALE } from '../format';
 import { useT } from '../i18n';
 
 interface Props {
@@ -87,6 +87,18 @@ const icons = {
       <circle cx="12" cy="7" r="4" />
     </svg>
   ),
+  idCard: (
+    <svg {...iconProps} aria-hidden="true">
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <circle cx="8" cy="11" r="2" />
+      <path d="M5 16a3 3 0 0 1 6 0M14 10h4M14 14h4" />
+    </svg>
+  ),
+  folder: (
+    <svg {...iconProps} aria-hidden="true">
+      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+    </svg>
+  ),
   chevron: (
     <svg {...iconProps} className="chevron" aria-hidden="true">
       <path d="m6 9 6 6 6-6" />
@@ -131,6 +143,9 @@ export function ClientHeader({ client, onSaved, withDueDate = false, readOnly = 
   const dueDate = withDueDate ? (client.agent_fields?.due_date ?? null) : null;
   // The team member named on the monday board (openspec `client-tax-advisor`): read-only, never in the edit grid.
   const advisor = client.agent_fields?.tax_advisor ?? null;
+  // The office's two identifying numbers (openspec `client-details-identifiers`): read-only, never in the edit grid.
+  const idNumber = idNumberForDisplay(client.agent_fields?.id_number);
+  const fileNumber = (client.agent_fields?.file_number ?? '').trim();
   // The kickoff refused to start the client: no tax advisor with an email on the row (openspec `client-tax-advisor`).
   const kickoffBlocked = client.goal_status === 'pending' && client.agent_fields?.kickoff_blocked != null;
 
@@ -218,6 +233,22 @@ export function ClientHeader({ client, onSaved, withDueDate = false, readOnly = 
               <MetaChip icon={icons.mail} label={t.emailLabel} value={client.email_address} />
             )}
             {client.phone && <MetaChip icon={icons.phone} label={t.phoneLabel} value={client.phone} />}
+            {idNumber && (
+              <MetaChip
+                icon={icons.idCard}
+                label={t.idNumberChipLabel}
+                value={t.idNumberChip(idNumber)}
+                title={`${t.idNumberChipLabel}: ${idNumber}`}
+              />
+            )}
+            {fileNumber && (
+              <MetaChip
+                icon={icons.folder}
+                label={t.fileNumberChipLabel}
+                value={t.fileNumberChip(fileNumber)}
+                title={`${t.fileNumberChipLabel}: ${fileNumber}`}
+              />
+            )}
             {client.company && <MetaChip icon={icons.company} label={t.companyLabel} value={client.company} />}
             {client.occupation && (
               <MetaChip icon={icons.occupation} label={t.occupationLabel} value={client.occupation} />

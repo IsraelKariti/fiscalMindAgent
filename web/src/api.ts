@@ -6,6 +6,8 @@ export interface ClientAgentFields {
   due_date?: string | null;
   /** Capital declaration: the office file number ("מס תיק") read from the monday board at kickoff. */
   file_number?: string;
+  /** Capital declaration: the client's ID number (ת"ז) as read from the monday CRM card at kickoff; may lack the leading zero (openspec `client-details-identifiers`). */
+  id_number?: string;
   /** Capital declaration: the team member named in the board's "יועץ מס" column (openspec `client-tax-advisor`). */
   tax_advisor?: { name: string; email: string | null; monday_user_id: string; match: 'accountant' | 'staff' | 'none'; staff_id?: string };
   /** Capital declaration: the last monday kickoff did not start the client — no advisor with an email on the row (openspec `client-tax-advisor`). Cleared by a kickoff that starts. */

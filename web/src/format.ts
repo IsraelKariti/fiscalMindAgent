@@ -41,6 +41,21 @@ export function contactLabel(client: { email_address: string; wa_phone: string |
   return client.email_address;
 }
 
+/**
+ * An ID number (ת"ז) as shown on the details tab (openspec
+ * `client-details-identifiers`): digits only, padded with leading zeros to 9
+ * digits — a monday cell often drops the leading zero. A longer value is left
+ * as it is; a value with no digit gives ''. Same rule as the server's
+ * normalizeIdNumber (verifyChecks.ts).
+ */
+export function idNumberForDisplay(value: string | null | undefined): string {
+  const digits = (value ?? '').replace(/\D/g, '');
+  if (digits === '') return '';
+  const significant = digits.replace(/^0+/, '');
+  if (significant.length > 9) return digits;
+  return significant.padStart(9, '0');
+}
+
 /** A file number as compared in the search (openspec `client-search`): no spaces or dashes, lowercase. */
 export function normalizeFileNumber(value: string | null | undefined): string {
   return (value ?? '').replace(/[\s\-–—]/g, '').toLowerCase();

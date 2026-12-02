@@ -702,6 +702,10 @@ const he = {
   kickoffBlockedTitle: 'מלא/י את עמודת יועץ/ת המס בשורה (איש צוות עם כתובת מייל) ולחץ/י שוב על ההפעלה',
   dueDateChipLabel: 'תאריך יעד לאיסוף',
   dueDateByDate: (date: string) => `עד ${date}`,
+  // The identifying numbers on the details tab (openspec `client-details-identifiers`).
+  idNumberChipLabel: 'תעודת זהות',
+  idNumberChip: (n: string) => `ת"ז ${n}`,
+  fileNumberChipLabel: "מס' תיק",
   taxAdvisorLabel: 'יועץ/ת מס',
   taxAdvisorUnlisted: (name: string) => `${name} (לא ברשימת הצוות)`,
   dueDateEditLabel: 'תאריך יעד לאיסוף',

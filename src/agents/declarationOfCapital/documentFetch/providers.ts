@@ -1,6 +1,7 @@
 import * as clientPortalCredentials from '../../../db/queries/clientPortalCredentials.js';
 import type { ClientRow } from '../../../db/types.js';
 import { clientIdNumber } from './clientId.js';
+import { normalizeIdNumber } from '../verifyChecks.js';
 import type { FetchedDocument, PortalCredentials } from './types.js';
 
 /**
@@ -132,7 +133,8 @@ const israelTaxAuthoritySpec: FetchProviderSpec = {
   async buildCredentials(client: ClientRow): Promise<PortalCredentials | null> {
     const creds = await clientPortalCredentials.getForClient(client.id, 'israel_tax_authority');
     if (!creds) return null;
-    return { idNumber: creds.id_number, userCode: creds.user_code };
+    // Padded to 9 digits like every other site login (clientIdNumber).
+    return { idNumber: normalizeIdNumber(creds.id_number), userCode: creds.user_code };
   },
 
   messages: {

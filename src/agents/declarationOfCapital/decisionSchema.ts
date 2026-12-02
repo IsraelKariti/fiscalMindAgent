@@ -72,14 +72,14 @@ export const DecisionResponseSchema = z.object({
   ),
   /**
    * Document-fetch step, or null. Which values are valid depends on the current
-   * fetch state for the targeted provider (see the prompt's DOCUMENT FETCH
+   * fetch state for the targeted provider (see the prompt's WEBSITE DOWNLOADS
    * sections and allowedDocumentFetchActions below). Offering is not an action:
    * offers live in message text only; the machine first hears about a fetch
    * when the client agrees (client_agreed) or a login starts.
    */
   document_fetch_action: z.enum(['client_agreed', 'start_login', 'cancel']).nullable(),
   /**
-   * Which provider document_fetch_action targets (a provider id from a DOCUMENT FETCH
+   * Which provider document_fetch_action targets (a provider id from a WEBSITE DOWNLOADS
    * section, e.g. 'israel_tax_authority' / 'altshuler_shaham'). Required whenever
    * document_fetch_action is set; null otherwise.
    */

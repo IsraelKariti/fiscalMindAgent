@@ -33,7 +33,7 @@ export const PLATFORM_SECTIONS = {
   runContext: 'RUN CONTEXT',
   identity: 'CLIENT IDENTITY',
   whatsapp: 'WHATSAPP CHANNEL',
-  documentFetch: 'DOCUMENT FETCH',
+  documentFetch: 'WEBSITE DOWNLOADS',
   deadline: 'COLLECTION DEADLINE',
   intake: 'INTAKE STATUS',
   verification: 'VERIFICATION RESULTS',

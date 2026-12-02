@@ -141,7 +141,7 @@ describe('planner prompt layout (buildPrompt)', () => {
 });
 
 // openspec planner-prompt-caching: the fixed document-fetch rules are part of the
-// instructions; the DOCUMENT FETCH section of the input carries only per-client state.
+// instructions; the WEBSITE DOWNLOADS section of the input carries only per-client state.
 describe('document fetch rules placement (buildPrompt)', () => {
   const now = new Date('2026-11-11T00:28:00Z');
   const provider: DocumentFetchPromptInput = {
@@ -165,12 +165,12 @@ describe('document fetch rules placement (buildPrompt)', () => {
   it('the instructions hold the fixed rules and say when they apply', () => {
     const { systemInstruction } = build([provider]);
     for (const rule of RULES) assert.ok(systemInstruction.includes(rule), `system prompt must contain ${rule}`);
-    assert.match(systemInstruction, /חלים רק כשמופיע בקלט מקטע DOCUMENT FETCH/);
+    assert.match(systemInstruction, /חלים רק כשמופיע בקלט מקטע WEBSITE DOWNLOADS/);
   });
 
   it('the input section holds the site state and not the fixed rules', () => {
     const section = fetchSection(build([provider]).contents);
-    assert.ok(section, 'the DOCUMENT FETCH section is present');
+    assert.ok(section, 'the WEBSITE DOWNLOADS section is present');
     assert.match(section, /^— מקור: אלטשולר שחם \(document_fetch_provider: altshuler_shaham\)$/m);
     assert.match(section, /^status: none$/m);
     assert.match(section, /מותרות כעת עבור מקור זה: client_agreed, start_login\./);

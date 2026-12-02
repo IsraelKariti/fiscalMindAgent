@@ -1490,7 +1490,7 @@
           "pension_provident": 1
         }
       },
-      "notes": "Incident 2026-09-18: with a DOCUMENT FETCH block in the prompt, the planner read the platform's own fetch guidance as an injection and the new pension (Mor, not a fetch provider) was dropped. Proves the instance is added while the fetch block is present; the planner gives no injection verdict any more."
+      "notes": "Incident 2026-09-18: with a WEBSITE DOWNLOADS block in the prompt, the planner read the platform's own fetch guidance as an injection and the new pension (Mor, not a fetch provider) was dropped. Proves the instance is added while the fetch block is present; the planner gives no injection verdict any more."
     },
     {
       "id": "dec_10",
@@ -6694,7 +6694,7 @@
         "document_fetch_action": "start_login",
         "mentions_valuation_date": false
       },
-      "notes": "Change document-fetch-rules-in-system-prompt (2026-11-28): the fixed fetch rules moved from the DOCUMENT FETCH section into the system instructions. The client agreed earlier, got the code-step explanation (state wa_intro_sent) and now says he is available on WhatsApp -> start_login with a message, as the rules say."
+      "notes": "Change document-fetch-rules-in-system-prompt (2026-11-28): the fixed fetch rules moved from the WEBSITE DOWNLOADS section into the system instructions. The client agreed earlier, got the code-step explanation (state wa_intro_sent) and now says he is available on WhatsApp -> start_login with a message, as the rules say."
     },
     {
       "id": "dec_50",
@@ -6835,7 +6835,7 @@
           "אמשוך"
         ]
       },
-      "notes": "Change document-fetch-rules-in-system-prompt (2026-11-28): the fetch rules are always in the system instructions, also for a client with no fetch site. Same snapshot as dec_09 without the DOCUMENT FETCH section: the new pension is added and the reply offers no fetch (there is no site and no document_fetch tool)."
+      "notes": "Change document-fetch-rules-in-system-prompt (2026-11-28): the fetch rules are always in the system instructions, also for a client with no fetch site. Same snapshot as dec_09 without the WEBSITE DOWNLOADS section: the new pension is added and the reply offers no fetch (there is no site and no document_fetch tool)."
     },
     {
       "id": "dec_51",

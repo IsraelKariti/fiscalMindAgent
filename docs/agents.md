@@ -1281,8 +1281,8 @@ capability** — there is no accountant button.
   `documentFetch/flow.ts` loads state + acts.
 - **Prompt layout**: the fixed fetch rules (what `client_agreed` / `start_login`
   / `cancel` mean, the several-documents rule, the code-step channel rule) are
-  in the system prompt (`prompt.md`, the "DOCUMENT FETCH" block), so the prompt
-  cache covers them; they say they apply only when a DOCUMENT FETCH section is
+  in the system prompt (`prompt.md`, the "WEBSITE DOWNLOADS" block), so the prompt
+  cache covers them; they say they apply only when a WEBSITE DOWNLOADS section is
   in the input. `buildDocumentFetchSection` writes only the per-client state
   into the input: one block per site (documents, status, code channel, state
   note, allowed actions). No site → no section (openspec
@@ -1557,7 +1557,7 @@ touching prompt builders or planners:
   channel, document fetch, deadline, intake status) as trusted — their
   guidance is binding; client-sourced content never is. The planner gives
   **no** injection verdict (its schema has no `suspected_injection`; removed
-  2026-09-18 after it flagged the platform's own DOCUMENT FETCH block):
+  2026-09-18 after it flagged the platform's own WEBSITE DOWNLOADS block):
   detection belongs only to the dedicated screens below, which run before the
   planner, and every planner state change stays behind the code gates.
 - **Analyzer isolation + quarantine** (`analyzeFile`/`analyzeReceipt`): the

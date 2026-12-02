@@ -221,11 +221,11 @@ const INTAKE_TOOLS: DecisionTool[] = [
 ];
 const DOCUMENT_FETCH_TOOL: DecisionTool = {
   name: 'document_fetch',
-  description: 'A document-fetch step for one provider (see the DOCUMENT FETCH sections for the actions allowed now). Applied together with this run\'s message.',
+  description: 'A document-fetch step for one provider (see the WEBSITE DOWNLOADS sections for the actions allowed now). Applied together with this run\'s message.',
   params: z
     .object({
       action: z.enum(DOCUMENT_FETCH_ACTIONS),
-      provider: z.string().describe('The provider id of a DOCUMENT FETCH section.'),
+      provider: z.string().describe('The provider id of a WEBSITE DOWNLOADS section.'),
       document_keys: z.array(z.string()).describe("The provider's document-type keys the client agreed to; [] = all pending."),
     })
     .strict(),

@@ -687,7 +687,7 @@ interface DecideCase {
   /** Shown to the model in the UNSENT DRAFTS block, oldest first; never part of the thread. */
   unsent_drafts?: DecideUnsentDraftInput[];
   /**
-   * Fetch providers shown in the DOCUMENT FETCH block (credentials on file). Per-document status is derived from the
+   * Fetch providers shown in the WEBSITE DOWNLOADS block (credentials on file). Per-document status is derived from the
    * checklist like the app does (documentFetch/flow.ts); the client counts as live on WhatsApp when the window is open.
    */
   document_fetch?: { provider: string; state: string }[];

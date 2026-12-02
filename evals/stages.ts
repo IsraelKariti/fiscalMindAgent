@@ -48,6 +48,7 @@ import {
   type WaChannelState,
 } from '../src/agents/declarationOfCapital/prompt.js';
 import { getProviderSpec } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
+import { documentTypeState } from '../src/agents/declarationOfCapital/documentFetch/typeState.js';
 import { rowCompanyUnknown, sitesForUnnamedRow } from '../src/agents/declarationOfCapital/companyClarification.js';
 import { env } from '../src/config/env.js';
 import { zonedTimeToUtc } from '../src/util/time.js';
@@ -218,6 +219,8 @@ interface FormIntakeCase {
     verdicts: Record<string, 'required' | 'not_required' | 'unclear' | Array<'required' | 'not_required' | 'unclear'>>;
     /** Per required type: one lower-case substring per expected instance name ('' = any name). */
     instances?: Record<string, string[]>;
+    /** Per required type: groups of lower-case substrings; each group must sit whole in one instance name, a distinct name per group. */
+    instance_name_all?: Record<string, string[][]>;
     dropped?: number;
   };
   notes?: string;
@@ -271,6 +274,19 @@ const formIntake: StageAdapter<FormIntakeCase, FormIntakeCtx> = {
         else pool.splice(at, 1);
       }
       checks.push({ key: `instances.${typeKey}.names`, expected: wanted, actual: names, pass: missing.length === 0 });
+    }
+    for (const [typeKey, groups] of Object.entries(c.expected.instance_name_all ?? {})) {
+      const accepted = valid.find((v) => v.typeKey === typeKey && v.resolution === 'required');
+      const names = accepted && accepted.resolution === 'required' ? accepted.instances.map((i) => i.name) : [];
+      // Every group must sit whole in a distinct instance name (e.g. the company and the spouse's name in one title).
+      const pool = names.map((n) => n.toLowerCase());
+      const missing: string[][] = [];
+      for (const group of groups) {
+        const at = pool.findIndex((n) => group.every((sub) => n.includes(sub.toLowerCase())));
+        if (at === -1) missing.push(group);
+        else pool.splice(at, 1);
+      }
+      checks.push({ key: `instances.${typeKey}.name_all`, expected: groups, actual: names, pass: missing.length === 0 });
     }
     checks.push(eq('dropped', c.expected.dropped ?? 0, dropped.length));
     return {
@@ -1075,13 +1091,15 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
       state: t.state,
       available: true,
       allowedActions: allowedDocumentFetchActions(t.state, true, clientOnWhatsapp),
+      // The app's own per-document state (documentFetch/flow.ts), so the section carries the same item lines.
       documentTypes: spec.documents.map((type) => {
-        const matching = documents.filter((d) => type.matchesRequiredDocument(d));
+        const state = documentTypeState(type, documents);
         return {
-          key: type.key,
-          descriptionHe: type.documentDescriptionHe,
-          pending: matching.some((d) => d.status === 'pending'),
-          collected: matching.some((d) => d.status === 'collected'),
+          key: state.key,
+          descriptionHe: state.descriptionHe,
+          pending: state.pendingDocumentId !== null,
+          pendingDocuments: state.pendingDocuments,
+          collected: state.collected,
         };
       }),
     };

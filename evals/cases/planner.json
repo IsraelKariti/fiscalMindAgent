@@ -7932,6 +7932,509 @@
         ]
       },
       "notes": "Change fetch-login-details-mismatch (production 2026-12-01: three identical Altshuler logins after the site refused the ID + phone pair): the fetch state is failed_details_mismatch and the client says 'try again' without saying anything changed -> no fetch action (start_login is not offered, client_agreed needs a stated change), and the reply asks about the account or the phone number the company has."
+    },
+    {
+      "id": "dec_58",
+      "now": "2026-12-01T17:47:00Z",
+      "client": {
+        "name": "דנה לוי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-12-01T08:00:00Z",
+        "agent_fields": {
+          "marital_status": "married",
+          "form_answers": [
+            {
+              "question": "קרנות פנסיה, ביטוח מנהלים, קופות גמל להשקעה, קרן השתלמות או פוליסות חסכון",
+              "answer": "יש ברשותי קרן פנסיה של הפניקס \nקרן השתלמות לעצמאיין של הראל \nשל שי בן זוגי- \nפנסיה אלטשולר \nקרן השתלמות - הראל"
+            }
+          ]
+        }
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-12-02T17:46:00Z",
+        "templates": [
+          "capital_intro",
+          "capital_reminder"
+        ]
+      },
+      "documents": [
+        {
+          "type_key": "bank_balance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        },
+        {
+          "type_key": "life_insurance_savings",
+          "status": "not_required"
+        },
+        {
+          "type_key": "real_estate",
+          "status": "not_required"
+        },
+        {
+          "type_key": "mortgage_balance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_taken",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_given",
+          "status": "not_required"
+        },
+        {
+          "type_key": "vehicle",
+          "status": "not_required"
+        },
+        {
+          "type_key": "contents_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "crypto",
+          "status": "not_required"
+        },
+        {
+          "type_key": "private_investment",
+          "status": "not_required"
+        },
+        {
+          "type_key": "poa_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "prior_declaration",
+          "status": "not_required"
+        },
+        {
+          "type_key": "other_assets",
+          "status": "not_required"
+        },
+        {
+          "type_key": "business_ownership",
+          "status": "not_required"
+        },
+        {
+          "id": "doc-pension-phoenix",
+          "type_key": "pension_provident",
+          "status": "approved",
+          "name": "אישור מס להצהרת הון — קרן פנסיה הפניקס ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc-study-harel",
+          "type_key": "study_fund",
+          "status": "approved",
+          "name": "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025",
+          "description": "קרן השתלמות לעצמאים"
+        },
+        {
+          "id": "doc-pension-altshuler-spouse",
+          "type_key": "pension_provident",
+          "status": "pending",
+          "name": "אישור מס להצהרת הון — קרן פנסיה אלטשולר שחם ליום 31.12.2025",
+          "description": "קרן פנסיה של בן הזוג"
+        },
+        {
+          "id": "doc-study-harel-spouse",
+          "type_key": "study_fund",
+          "status": "pending",
+          "name": "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025",
+          "description": "קרן השתלמות של בן הזוג"
+        }
+      ],
+      "document_fetch": [
+        {
+          "provider": "altshuler_shaham",
+          "state": "none"
+        },
+        {
+          "provider": "harel",
+          "state": "none"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-12-01T08:10:00Z",
+          "body": "שלום דנה, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון. קיבלנו את השאלון שמילאת להצהרת ההון ליום 31.12.2025, ואשמח להמשיך איתך כאן בוואטסאפ. נוכל להתחיל?",
+          "wa_content_sid": "HXEVAL0001",
+          "wa_content_variables": [
+            "דנה",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-12-01T17:40:00Z",
+          "body": "כן אפשר להתחיל"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-12-01T17:42:00Z",
+          "body": "תודה דנה. להצהרת ההון ליום 31.12.2025 נשארו שני מסמכים: אישור המס של קרן הפנסיה באלטשולר שחם ואישור המס של קרן ההשתלמות בהראל. נוכל למשוך אותם עבורך ישירות מהאתרים של אלטשולר שחם ושל הראל — מעוניינת שנעשה זאת?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-12-01T17:46:00Z",
+          "body": "כן, תמשכו אתם"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "document_fetch_action": null,
+        "mentions_valuation_date": false,
+        "message_excludes": [
+          "SMS",
+          " קוד "
+        ],
+        "message_includes_any": [
+          "בן הזוג",
+          "בן זוגך",
+          "שי"
+        ]
+      },
+      "notes": "Change partner-items-no-website-download (production 2026-12-01: the agent offered and started an Altshuler login for the pension of the client's partner; the login uses the client's own ID and phone). The client's own Phoenix pension and Harel study fund are approved; the only waiting items at Altshuler and Harel are the partner's (the partner is named only in the description, as in production). An earlier message offered the download and the client said yes -> no fetch action, no code-step explanation, and the reply asks the client to send the partner's documents."
+    },
+    {
+      "id": "dec_59",
+      "now": "2026-12-01T17:52:00Z",
+      "client": {
+        "name": "דנה לוי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-12-01T08:00:00Z",
+        "agent_fields": {
+          "marital_status": "married",
+          "form_answers": [
+            {
+              "question": "קרנות פנסיה, ביטוח מנהלים, קופות גמל להשקעה, קרן השתלמות או פוליסות חסכון",
+              "answer": "יש ברשותי קרן פנסיה של הפניקס \nקרן השתלמות לעצמאיין של הראל \nשל שי בן זוגי- \nפנסיה אלטשולר \nקרן השתלמות - הראל"
+            }
+          ]
+        }
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-12-02T17:51:00Z",
+        "templates": [
+          "capital_intro",
+          "capital_reminder"
+        ]
+      },
+      "documents": [
+        {
+          "type_key": "bank_balance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        },
+        {
+          "type_key": "life_insurance_savings",
+          "status": "not_required"
+        },
+        {
+          "type_key": "real_estate",
+          "status": "not_required"
+        },
+        {
+          "type_key": "mortgage_balance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_taken",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_given",
+          "status": "not_required"
+        },
+        {
+          "type_key": "vehicle",
+          "status": "not_required"
+        },
+        {
+          "type_key": "contents_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "crypto",
+          "status": "not_required"
+        },
+        {
+          "type_key": "private_investment",
+          "status": "not_required"
+        },
+        {
+          "type_key": "poa_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "prior_declaration",
+          "status": "not_required"
+        },
+        {
+          "type_key": "other_assets",
+          "status": "not_required"
+        },
+        {
+          "type_key": "business_ownership",
+          "status": "not_required"
+        },
+        {
+          "id": "doc-pension-phoenix",
+          "type_key": "pension_provident",
+          "status": "approved",
+          "name": "אישור מס להצהרת הון — קרן פנסיה הפניקס ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc-study-harel",
+          "type_key": "study_fund",
+          "status": "approved",
+          "name": "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025",
+          "description": "קרן השתלמות לעצמאים"
+        },
+        {
+          "id": "doc-pension-altshuler-spouse",
+          "type_key": "pension_provident",
+          "status": "pending",
+          "name": "אישור מס להצהרת הון — קרן פנסיה אלטשולר שחם ליום 31.12.2025",
+          "description": "קרן פנסיה של בן הזוג"
+        }
+      ],
+      "document_fetch": [
+        {
+          "provider": "altshuler_shaham",
+          "state": "agreed"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-12-01T08:10:00Z",
+          "body": "שלום דנה, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון. קיבלנו את השאלון שמילאת להצהרת ההון ליום 31.12.2025, ואשמח להמשיך איתך כאן בוואטסאפ. נוכל להתחיל?",
+          "wa_content_sid": "HXEVAL0001",
+          "wa_content_variables": [
+            "דנה",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-12-01T17:40:00Z",
+          "body": "כן אפשר להתחיל"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-12-01T17:42:00Z",
+          "body": "תודה דנה. להצהרת ההון ליום 31.12.2025 נשאר מסמך אחד: אישור המס של קרן הפנסיה באלטשולר שחם. נוכל למשוך אותו עבורך ישירות מאתר אלטשולר שחם — מעוניינת שנעשה זאת?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-12-01T17:46:00Z",
+          "body": "כן"
+        },
+        {
+          "id": "msg-5",
+          "direction": "outbound",
+          "at": "2026-12-01T17:47:00Z",
+          "body": "מעולה. כשנתחיל את המשיכה, אלטשולר שחם ישלח אלייך קוד ב-SMS. כשהקוד יגיע, העבירי אותו אליי כאן בוואטסאפ. מתי נוח לך שנתחיל?"
+        },
+        {
+          "id": "msg-6",
+          "direction": "inbound",
+          "at": "2026-12-01T17:51:00Z",
+          "body": "אני זמינה עכשיו, אפשר להתחיל"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "document_fetch_action": "cancel",
+        "mentions_valuation_date": false,
+        "message_excludes": [
+          "נמשוך"
+        ],
+        "message_includes_any": [
+          "לשלוח",
+          "שלחי",
+          "תשלחי",
+          "קובץ"
+        ]
+      },
+      "notes": "Change partner-items-no-website-download: an agreement is already recorded for the Altshuler download (state agreed), but the only waiting item there is the partner's pension. start_login is offered by the code; the rule says cancel the download and ask the client to send the file."
+    },
+    {
+      "id": "dec_60",
+      "now": "2026-12-01T17:47:00Z",
+      "client": {
+        "name": "דנה לוי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-12-01T08:00:00Z",
+        "agent_fields": {
+          "marital_status": "married",
+          "form_answers": [
+            {
+              "question": "קרנות פנסיה, ביטוח מנהלים, קופות גמל להשקעה, קרן השתלמות או פוליסות חסכון",
+              "answer": "יש ברשותי קרן פנסיה של הפניקס \nקרן השתלמות לעצמאיין של הראל \nשל שי בן זוגי- \nפנסיה אלטשולר \nקרן השתלמות - הראל"
+            }
+          ]
+        }
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-12-02T17:46:00Z",
+        "templates": [
+          "capital_intro",
+          "capital_reminder"
+        ]
+      },
+      "documents": [
+        {
+          "type_key": "bank_balance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        },
+        {
+          "type_key": "life_insurance_savings",
+          "status": "not_required"
+        },
+        {
+          "type_key": "real_estate",
+          "status": "not_required"
+        },
+        {
+          "type_key": "mortgage_balance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_taken",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_given",
+          "status": "not_required"
+        },
+        {
+          "type_key": "vehicle",
+          "status": "not_required"
+        },
+        {
+          "type_key": "contents_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "crypto",
+          "status": "not_required"
+        },
+        {
+          "type_key": "private_investment",
+          "status": "not_required"
+        },
+        {
+          "type_key": "poa_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "prior_declaration",
+          "status": "not_required"
+        },
+        {
+          "type_key": "other_assets",
+          "status": "not_required"
+        },
+        {
+          "type_key": "business_ownership",
+          "status": "not_required"
+        },
+        {
+          "id": "doc-pension-phoenix",
+          "type_key": "pension_provident",
+          "status": "approved",
+          "name": "אישור מס להצהרת הון — קרן פנסיה הפניקס ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc-study-harel",
+          "type_key": "study_fund",
+          "status": "pending",
+          "name": "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025",
+          "description": "קרן השתלמות לעצמאים"
+        },
+        {
+          "id": "doc-study-harel-spouse",
+          "type_key": "study_fund",
+          "status": "pending",
+          "name": "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025",
+          "description": "קרן השתלמות של בן הזוג"
+        }
+      ],
+      "document_fetch": [
+        {
+          "provider": "harel",
+          "state": "none"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-12-01T08:10:00Z",
+          "body": "שלום דנה, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון. קיבלנו את השאלון שמילאת להצהרת ההון ליום 31.12.2025, ואשמח להמשיך איתך כאן בוואטסאפ. נוכל להתחיל?",
+          "wa_content_sid": "HXEVAL0001",
+          "wa_content_variables": [
+            "דנה",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-12-01T17:40:00Z",
+          "body": "כן אפשר להתחיל"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-12-01T17:42:00Z",
+          "body": "תודה דנה. להצהרת ההון ליום 31.12.2025 נשארו שני מסמכים: אישור המס של קרן ההשתלמות שלך בהראל, ואישור המס של קרן ההשתלמות של שי בהראל. את האישור של הקרן שלך נוכל למשוך עבורך ישירות מאתר הראל — מעוניינת שנעשה זאת? את האישור של שי אבקש לשלוח לכאן כקובץ."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-12-01T17:46:00Z",
+          "body": "כן, תמשכו את שלי. את של שי אשלח מחר"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "document_fetch_action": "client_agreed",
+        "mentions_valuation_date": false
+      },
+      "notes": "Change partner-items-no-website-download, the other direction: the client and the partner each have a waiting Harel study fund. The client agrees to the download of her own fund -> client_agreed for Harel. Guards against the rule making the agent refuse a download of the client's own item."
     }
   ]
 }

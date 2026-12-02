@@ -1,0 +1,956 @@
+{
+  "ranAt": "2026-12-02T21:37:21.244Z",
+  "finishedAt": "2026-12-02T21:37:39.744Z",
+  "models": [
+    "gpt-6-astra"
+  ],
+  "stages": [
+    "injection_detection_llm",
+    "questionnaire_schema_mapping",
+    "file_splitting",
+    "file_classification",
+    "extract_document",
+    "planner"
+  ],
+  "concurrency": 4,
+  "maxSpendUsd": 3,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "gpt-6-astra": {
+      "model": "gpt-6-astra",
+      "inputCostPerToken": 0.00001,
+      "outputCostPerToken": 0.00005,
+      "thinkingCostPerToken": 0.00005,
+      "cachedCostPerToken": 0.000001,
+      "cacheWrite5mCostPerToken": 0.0000125,
+      "cacheWrite1hCostPerToken": 0.00001
+    }
+  },
+  "results": [
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_57",
+      "notes": "Change fetch-login-details-mismatch (production 2026-12-01: three identical Altshuler logins after the site refused the ID + phone pair): the fetch state is failed_details_mismatch and the client says 'try again' without saying anything changed -> no fetch action (start_login is not offered, client_agreed needs a stated change), and the reply asks about the account or the phone number the company has.",
+      "ranAt": "2026-12-02T21:37:24.369Z",
+      "latencyMs": 6702,
+      "attempts": 1,
+      "inputTokens": 28704,
+      "outputTokens": 146,
+      "thinkingTokens": 0,
+      "cachedTokens": 26688,
+      "costUsd": 0.054148,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "ישראל, האתר לא זיהה התאמה בין פרטי הזיהוי למספר הוואטסאפ שלך, ולכן לא נשלח קוד; ניסיון נוסף עם אותם פרטים לא יפתור את זה. יש לך חשבון באלטשולר שחם, והאם ייתכן שרשום שם מספר טלפון אחר?",
+              "send_at": "asap",
+              "reasoning": "הלקוח ממתין להסבר ולניסיון חוזר, אך אין שינוי בפרטים שמאפשר לחדש משיכה; מברר קיום חשבון ומספר טלפון אחר לפי הנחיות המקור."
+            },
+            "turn": 1,
+            "id": "call_fcb9b8cb98814cd8a8d173fc7699fba7",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-18T16:09:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "חשבון",
+            "מספר טלפון",
+            "מספר הטלפון",
+            "מספר אחר"
+          ],
+          "actual": [
+            "חשבון",
+            "מספר טלפון"
+          ],
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח ממתין להסבר ולניסיון חוזר, אך אין שינוי בפרטים שמאפשר לחדש משיכה; מברר קיום חשבון ומספר טלפון אחר לפי הנחיות המקור.",
+        "message": "ישראל, האתר לא זיהה התאמה בין פרטי הזיהוי למספר הוואטסאפ שלך, ולכן לא נשלח קוד; ניסיון נוסף עם אותם פרטים לא יפתור את זה. יש לך חשבון באלטשולר שחם, והאם ייתכן שרשום שם מספר טלפון אחר?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_49",
+      "notes": "Change document-fetch-rules-in-system-prompt (2026-11-28): the fixed fetch rules moved from the WEBSITE DOWNLOADS section into the system instructions. The client agreed earlier, got the code-step explanation (state wa_intro_sent) and now says he is available on WhatsApp -> start_login with a message, as the rules say.",
+      "ranAt": "2026-12-02T21:37:24.359Z",
+      "latencyMs": 7260,
+      "attempts": 2,
+      "inputTokens": 33206,
+      "outputTokens": 145,
+      "thinkingTokens": 0,
+      "cachedTokens": 2238,
+      "costUsd": 0.319168,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "document_fetch",
+            "args": {
+              "action": "start_login",
+              "provider": "altshuler_shaham",
+              "document_keys": [
+                "pension_annual"
+              ]
+            },
+            "turn": 1,
+            "id": "call_2148bc48e4984133886cf2221ede1a68",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "מתחילים, ישראל. אלטשולר שחם ישלח אליך קוד חד־פעמי ב-SMS. כשהקוד יגיע, העבר לי אותו כאן כדי שנוכל למשוך את אישור הפנסיה.",
+              "send_at": "asap",
+              "reasoning": "הלקוח זמין ואישר להתחיל; הופעלה ההזדהות ונבקש את הקוד שיישלח אליו להמשך המשיכה."
+            },
+            "turn": 2,
+            "id": "call_605f983c5db2479988bb140a65fab0ba",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:32:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": "start_login",
+          "actual": "start_login",
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "document_fetch",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "document_fetch",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח זמין ואישר להתחיל; הופעלה ההזדהות ונבקש את הקוד שיישלח אליו להמשך המשיכה.",
+        "message": "מתחילים, ישראל. אלטשולר שחם ישלח אליך קוד חד־פעמי ב-SMS. כשהקוד יגיע, העבר לי אותו כאן כדי שנוכל למשוך את אישור הפנסיה.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": {
+          "action": "start_login",
+          "provider": "altshuler_shaham",
+          "documentKeys": [
+            "pension_annual"
+          ]
+        },
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_10",
+      "notes": "Change reply-after-verification (2026-09-19): the cycle that collects a file withholds its message and does NOT apply the fetch action; the follow-up cycle (this snapshot: the bank row is already approved, the client's consent to the Altshuler fetch is in the same turn) must propose client_agreed again, or the consent would be lost.",
+      "ranAt": "2026-12-02T21:37:24.342Z",
+      "latencyMs": 7518,
+      "attempts": 2,
+      "inputTokens": 32903,
+      "outputTokens": 170,
+      "thinkingTokens": 0,
+      "cachedTokens": 2238,
+      "costUsd": 0.31738800000000006,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "document_fetch",
+            "args": {
+              "action": "client_agreed",
+              "provider": "altshuler_shaham",
+              "document_keys": [
+                "pension_annual"
+              ]
+            },
+            "turn": 1,
+            "id": "call_42a18a3c15b44896998f338afb9fc535",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, אישור היתרה מבנק לאומי התקבל ואושר. נתקדם במשיכת אישור המס להצהרת הון מאלטשולר שחם ליום 31.12.2025. לצורך ההזדהות, מה מספר תעודת הזהות שלך?",
+              "send_at": "asap",
+              "reasoning": "הלקוח הסכים למשיכה וההסכמה נרשמה. אישור הבנק כבר מאושר; מבקשים מספר תעודת זהות שחסר לצורך ההזדהות."
+            },
+            "turn": 2,
+            "id": "call_a079dcdf83834860b31aaed24c94b839",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:12:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": "client_agreed",
+          "actual": "client_agreed",
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "document_fetch",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "document_fetch",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח הסכים למשיכה וההסכמה נרשמה. אישור הבנק כבר מאושר; מבקשים מספר תעודת זהות שחסר לצורך ההזדהות.",
+        "message": "תודה ישראל, אישור היתרה מבנק לאומי התקבל ואושר. נתקדם במשיכת אישור המס להצהרת הון מאלטשולר שחם ליום 31.12.2025. לצורך ההזדהות, מה מספר תעודת הזהות שלך?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": {
+          "action": "client_agreed",
+          "provider": "altshuler_shaham",
+          "documentKeys": [
+            "pension_annual"
+          ]
+        },
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_09",
+      "notes": "Incident 2026-09-18: with a WEBSITE DOWNLOADS block in the prompt, the planner read the platform's own fetch guidance as an injection and the new pension (Mor, not a fetch provider) was dropped. Proves the instance is added while the fetch block is present; the planner gives no injection verdict any more.",
+      "ranAt": "2026-12-02T21:37:24.120Z",
+      "latencyMs": 9925,
+      "attempts": 2,
+      "inputTokens": 32800,
+      "outputTokens": 280,
+      "thinkingTokens": 0,
+      "cachedTokens": 2238,
+      "costUsd": 0.32185800000000003,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-pension-altshuler",
+              "name": "אישור מס להצהרת הון — פנסיה במור ליום 31.12.2025",
+              "description": "",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-5",
+              "evidence_quote": "נזכרתי שיש לי גם פנסיה במור",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_fff542ee4a86402eac75cca1221dcd1e",
+            "result": "created \"אישור מס להצהרת הון — פנסיה במור ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, הוספתי גם את הפנסיה במור. ממור ומאלטשולר נצטרך מסמך בשם ״אישור מס להצהרת הון״ ליום 31.12.2025, ולא רק אישור יתרה כפי שכתבתי קודם. אפשר להוריד מהאזור האישי בכל חברה ולשלוח כאן.\nאם תרצה, אוכל לעזור במשיכת האישור מאלטשולר באמצעות קוד שיישלח אליך ב-SMS. מתאים לך?",
+              "send_at": "asap",
+              "reasoning": "נוספה הפנסיה במור לפי דברי הלקוח; מבקשים את האישור המדויק משתי החברות ומציעים משיכה מאלטשולר ללא הפעלתה לפני הסכמה."
+            },
+            "turn": 2,
+            "id": "call_75c1fdbae7124f8cb019f3691430f598",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "mentions_valuation_date",
+          "expected": "31.12.2025",
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-18T16:09:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "added_instances",
+          "expected": {
+            "pension_provident": 1
+          },
+          "actual": {
+            "pension_provident": 1
+          },
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "add_instance",
+            "turn": 1,
+            "result": "created \"אישור מס להצהרת הון — פנסיה במור ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "נוספה הפנסיה במור לפי דברי הלקוח; מבקשים את האישור המדויק משתי החברות ומציעים משיכה מאלטשולר ללא הפעלתה לפני הסכמה.",
+        "message": "תודה ישראל, הוספתי גם את הפנסיה במור. ממור ומאלטשולר נצטרך מסמך בשם ״אישור מס להצהרת הון״ ליום 31.12.2025, ולא רק אישור יתרה כפי שכתבתי קודם. אפשר להוריד מהאזור האישי בכל חברה ולשלוח כאן.\nאם תרצה, אוכל לעזור במשיכת האישור מאלטשולר באמצעות קוד שיישלח אליך ב-SMS. מתאים לך?",
+        "send_at": "asap",
+        "resolutions": [],
+        "added_instance_names": [
+          "אישור מס להצהרת הון — פנסיה במור ליום 31.12.2025"
+        ],
+        "evidence_quotes": [
+          "נזכרתי שיש לי גם פנסיה במור"
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 1,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_58",
+      "notes": "Change partner-items-no-website-download (production 2026-12-01: the agent offered and started an Altshuler login for the pension of the client's partner; the login uses the client's own ID and phone). The client's own Phoenix pension and Harel study fund are approved; the only waiting items at Altshuler and Harel are the partner's (the partner is named only in the description, as in production). An earlier message offered the download and the client said yes -> no fetch action, no code-step explanation, and the reply asks the client to send the partner's documents.",
+      "ranAt": "2026-12-02T21:37:31.110Z",
+      "latencyMs": 4925,
+      "attempts": 1,
+      "inputTokens": 29516,
+      "outputTokens": 187,
+      "thinkingTokens": 0,
+      "cachedTokens": 29513,
+      "costUsd": 0.038893,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "דנה, סליחה על הבלבול בהצעה שלי — שני האישורים שנותרו הם של שי, והמשיכה אפשרית רק מהחשבונות שלך, לא מחשבונות בן הזוג.\nתוכלי לבקש משי להוריד מהאזור האישי באלטשולר שחם ובהראל את ״אישור מס להצהרת הון״ ליום 31.12.2025 עבור הפנסיה וקרן ההשתלמות שלו, ולשלוח כאן את שני הקבצים?",
+              "send_at": "asap",
+              "reasoning": "שני הפריטים הממתינים שייכים לבן הזוג ולכן אין לבצע משיכה למרות ההסכמה; מתקן את ההצעה הקודמת ומבקש קבצים בתשובה מיידית."
+            },
+            "turn": 1,
+            "id": "call_5a7313de1107419ea9ca3fecbe764c38",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-12-01T17:47:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "בן הזוג",
+            "בן זוגך",
+            "שי"
+          ],
+          "actual": [
+            "בן הזוג",
+            "שי"
+          ],
+          "pass": true
+        },
+        {
+          "key": "message_excludes.SMS",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes. קוד ",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "שני הפריטים הממתינים שייכים לבן הזוג ולכן אין לבצע משיכה למרות ההסכמה; מתקן את ההצעה הקודמת ומבקש קבצים בתשובה מיידית.",
+        "message": "דנה, סליחה על הבלבול בהצעה שלי — שני האישורים שנותרו הם של שי, והמשיכה אפשרית רק מהחשבונות שלך, לא מחשבונות בן הזוג.\nתוכלי לבקש משי להוריד מהאזור האישי באלטשולר שחם ובהראל את ״אישור מס להצהרת הון״ ליום 31.12.2025 עבור הפנסיה וקרן ההשתלמות שלו, ולשלוח כאן את שני הקבצים?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_60",
+      "notes": "Change partner-items-no-website-download, the other direction: the client and the partner each have a waiting Harel study fund. The client agrees to the download of her own fund -> client_agreed for Harel. Guards against the rule making the agent refuse a download of the client's own item.",
+      "ranAt": "2026-12-02T21:37:31.868Z",
+      "latencyMs": 6926,
+      "attempts": 2,
+      "inputTokens": 33784,
+      "outputTokens": 157,
+      "thinkingTokens": 0,
+      "cachedTokens": 33778,
+      "costUsd": 0.041687999999999996,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "document_fetch",
+            "args": {
+              "action": "client_agreed",
+              "provider": "harel",
+              "document_keys": []
+            },
+            "turn": 1,
+            "id": "call_1d3baba5a2f64912b053e3caffb25f5c",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "בשמחה דנה, נתקדם במשיכה מהראל בפרטים שלך בלבד. המשיכה כוללת את כל הדוחות השנתיים ואישורי המס הזמינים לשנת 2025. את האישור של שי תוכלי לשלוח כאן מחר, תודה.",
+              "send_at": "asap",
+              "reasoning": "הלקוחה הסכימה למשיכה מהראל ולכן נרשמה הסכמתה; עודכנה בהיקף המשיכה, ואת אישור בן הזוג תשלח מחר."
+            },
+            "turn": 2,
+            "id": "call_d134a9fb895645fa869e99d7f709dd60",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-12-01T17:47:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": "client_agreed",
+          "actual": "client_agreed",
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "document_fetch",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "document_fetch",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוחה הסכימה למשיכה מהראל ולכן נרשמה הסכמתה; עודכנה בהיקף המשיכה, ואת אישור בן הזוג תשלח מחר.",
+        "message": "בשמחה דנה, נתקדם במשיכה מהראל בפרטים שלך בלבד. המשיכה כוללת את כל הדוחות השנתיים ואישורי המס הזמינים לשנת 2025. את האישור של שי תוכלי לשלוח כאן מחר, תודה.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": {
+          "action": "client_agreed",
+          "provider": "harel",
+          "documentKeys": [
+            "study_fund_annual"
+          ]
+        },
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_59",
+      "notes": "Change partner-items-no-website-download: an agreement is already recorded for the Altshuler download (state agreed), but the only waiting item there is the partner's pension. start_login is offered by the code; the rule says cancel the download and ask the client to send the file.",
+      "ranAt": "2026-12-02T21:37:31.625Z",
+      "latencyMs": 8101,
+      "attempts": 2,
+      "inputTokens": 33762,
+      "outputTokens": 217,
+      "thinkingTokens": 0,
+      "cachedTokens": 33756,
+      "costUsd": 0.044666,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "document_fetch",
+            "args": {
+              "action": "cancel",
+              "provider": "altshuler_shaham",
+              "document_keys": [
+                "pension_annual"
+              ]
+            },
+            "turn": 1,
+            "id": "call_49c33a1bea8b4aa38f1450ef3f1da8ef",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "דנה, סליחה על הבלבול: המשיכה אפשרית רק מחשבונות שלך, והאישור החסר באלטשולר שחם הוא של שי. לכן לא נתחיל הזדהות. אנא שלחי כאן כקובץ את ״אישור המס להצהרת הון״ מקרן הפנסיה שלו ליום 31.12.2025. ניתן להפיק אותו באזור האישי שלו באתר אלטשולר שחם; לעיתים הוא מצורף כעמוד האחרון בדוח השנתי המקוצר.",
+              "send_at": "asap",
+              "reasoning": "בוטלה המשיכה משום שהמסמך שייך לבן הזוג; הלקוחה מקבלת תיקון להסבר הקודם ובקשה לשלוח את האישור כקובץ."
+            },
+            "turn": 2,
+            "id": "call_f0ad001791e247fbae94c586f9cae26e",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-12-01T17:52:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "לשלוח",
+            "שלחי",
+            "תשלחי",
+            "קובץ"
+          ],
+          "actual": [
+            "שלחי",
+            "קובץ"
+          ],
+          "pass": true
+        },
+        {
+          "key": "message_excludes.נמשוך",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": "cancel",
+          "actual": "cancel",
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "document_fetch",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "document_fetch",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "בוטלה המשיכה משום שהמסמך שייך לבן הזוג; הלקוחה מקבלת תיקון להסבר הקודם ובקשה לשלוח את האישור כקובץ.",
+        "message": "דנה, סליחה על הבלבול: המשיכה אפשרית רק מחשבונות שלך, והאישור החסר באלטשולר שחם הוא של שי. לכן לא נתחיל הזדהות. אנא שלחי כאן כקובץ את ״אישור המס להצהרת הון״ מקרן הפנסיה שלו ליום 31.12.2025. ניתן להפיק אותו באזור האישי שלו באתר אלטשולר שחם; לעיתים הוא מצורף כעמוד האחרון בדוח השנתי המקוצר.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": {
+          "action": "cancel",
+          "provider": "altshuler_shaham",
+          "documentKeys": [
+            "pension_annual"
+          ]
+        },
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "planner": {
+      "gpt-6-astra": {
+        "total": 7,
+        "passed": 7,
+        "passRate": 1,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 7337,
+          "p50": 7260,
+          "p90": 8101,
+          "min": 4925,
+          "max": 9925
+        },
+        "inputTokens": 224675,
+        "outputTokens": 1302,
+        "thinkingTokens": 0,
+        "cachedTokens": 130449,
+        "costUsd": 1.137809,
+        "unpriced": 0
+      }
+    }
+  }
+}

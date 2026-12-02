@@ -876,6 +876,7 @@ function documentFetchPromptInputs(run: PlanRun) {
         key: d.key,
         descriptionHe: d.descriptionHe,
         pending: d.pendingDocumentId !== null,
+        pendingDocuments: d.pendingDocuments,
         collected: d.collected,
       })),
       takesAllDocuments: spec.takesAllDocuments === true,

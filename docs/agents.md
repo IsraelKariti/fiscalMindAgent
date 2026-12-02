@@ -1287,6 +1287,18 @@ capability** — there is no accountant button.
   into the input: one block per site (documents, status, code channel, state
   note, allowed actions). No site → no section (openspec
   `planner-prompt-caching`).
+- **Whose item a download is for** (openspec `document-fetch`): the login
+  always uses the client's own ID and phone, so a download reaches only the
+  client's own accounts. Under each document line that waits for download the
+  section lists the pending list items the line stands for
+  (`documentFetch/typeState.ts` · `documentTypeState`, printed by
+  `fetchItemLine`: id, title, description), then one line that says the login
+  is with the client's own details only. The rule itself is in `prompt.md`: an
+  item of the spouse is never offered or downloaded, the agent asks for the
+  file, and with a recorded agreement it sends `cancel`. The `agreed` and
+  `wa_intro_sent` state notes repeat that rule next to the allowed actions.
+  This is a rule for the model only: the code does not read the owner of an
+  item, still marks it as waiting and still accepts the login action.
 - **Where the browser lives — secret isolation**: NOT in the worker. Real
   fetches run in the browser-runner sidecar (`src/browserRunner.ts`, own
   process/container), which holds no platform secrets — its env

@@ -7,8 +7,9 @@ import type { DocumentFetchSessionRow } from '../../../db/queries/documentFetchS
 import type { WaChannelState } from '../prompt.js';
 import type { DocumentFetchAction } from '../decisionSchema.js';
 import { effectiveFetchKeys } from './fetchedRows.js';
-import { getProviderSpec, listProviderSpecs, type FetchDocumentType, type FetchProviderSpec } from './providers.js';
+import { getProviderSpec, listProviderSpecs, type FetchProviderSpec } from './providers.js';
 import { failedPromptState } from './types.js';
+import { documentTypeState, type DocumentFetchDocumentTypeState } from './typeState.js';
 import { rowCompanyUnknown, sitesForUnnamedRow } from '../companyClarification.js';
 
 /** The fetch's state as the prompt/decision layer sees it (collapses the worker's finer statuses). */
@@ -24,15 +25,7 @@ export type DocumentFetchPromptState =
   | 'failed_no_documents'
   | 'failed_details_mismatch';
 
-/** One fetchable document type's situation for a client (pending vs already collected). */
-export interface DocumentFetchDocumentTypeState {
-  key: string;
-  descriptionHe: string;
-  /** The pending required-document row this type would satisfy, if any. */
-  pendingDocumentId: string | null;
-  /** A required document matching this type is already collected. */
-  collected: boolean;
-}
+export type { DocumentFetchDocumentTypeState, PendingFetchDocument } from './typeState.js';
 
 /** One provider's fetch situation for a client — the unit the prompt and decision layer reason about. */
 export interface DocumentFetchContext {
@@ -75,18 +68,6 @@ function promptStateFor(session: DocumentFetchSessionRow): DocumentFetchPromptSt
       // expired / cancelled — a fresh offer is allowed.
       return 'none';
   }
-}
-
-/** Per-type status: the first pending required doc it would satisfy, and whether one is already collected. */
-function documentTypeState(type: FetchDocumentType, documents: ClientDocumentRow[]): DocumentFetchDocumentTypeState {
-  const matching = documents.filter((d) => type.matchesRequiredDocument(d));
-  const pending = matching.find((d) => d.status === 'pending') ?? null;
-  return {
-    key: type.key,
-    descriptionHe: type.documentDescriptionHe,
-    pendingDocumentId: pending?.id ?? null,
-    collected: matching.some((d) => d.status === 'collected'),
-  };
 }
 
 /** Builds one provider's context: its availability, current session, prompt state, and per-type status. */

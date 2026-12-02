@@ -206,15 +206,26 @@ export function buildWhatsAppSection(token: string, wa: WaChannelState): string 
   return `${fence(token, PLATFORM_SECTIONS.whatsapp)}\nstatus: ENABLED — the client agreed to receive WhatsApp messages\n${windowLine}\napproved templates:\n${templates}${hiddenBlock}\n${endFence(token, PLATFORM_SECTIONS.whatsapp)}`;
 }
 
+/**
+ * The reminder next to the two states in which only the login is left (openspec
+ * `document-fetch`): the code still offers `start_login` when the waiting item is
+ * the spouse's, so the rule of prompt.md is repeated where the decision is made.
+ */
+const SPOUSE_ITEM_AFTER_CONSENT =
+  ' אם הפריט הממתין (שורת "הפריט ברשימה") שייך לבן/בת הזוג - אל תתחיל הזדהות: בחר cancel בלבד, כתוב ללקוח שהמשיכה אפשרית רק מהחשבונות שלו עצמו, ובקש שישלח את המסמך כקובץ. אין משיכה מחשבון של בן/בת הזוג - גם לא בהסכמתם ולא בקוד שיישלח אליהם - ולכן אל תשאל עליהם.';
+
+/** The line under the documents of a site that has a waiting item (openspec `document-fetch`): whose accounts a download reaches. */
+const OWN_ACCOUNTS_ONLY_LINE = 'ההזדהות היא בפרטי הלקוח עצמו בלבד: פריט של בן/בת הזוג אינו נמשך - מבקשים אותו מהלקוח כקובץ.';
+
 /** Per-state Hebrew note, parameterized by the provider's site + OTP channel. */
 function documentFetchStateGuidance(state: string, p: DocumentFetchPromptInput): string {
   const site = p.siteNameHe;
   const otpWhere = p.otpChannel === 'email' ? 'לתיבת האימייל שלו' : 'ב-SMS לנייד שלו';
   const otpCheck = p.otpChannel === 'email' ? 'את תיבת האימייל (כולל ספאם), לא הודעות SMS' : 'את הודעות ה-SMS בנייד';
   const guidance: Record<string, string> = {
-    none: `אין כרגע תהליך משיכה מ${site} (יש לנו את פרטי ההזדהות של הלקוח). מותר לך להציע את המשיכה בגוף ההודעה — הצעה היא טקסט בלבד, בלי פעולה. קרא את השיחה: אם כבר הצעת והלקוח הסכים — בחר client_agreed; אם טרם הצעת או שהלקוח טרם השיב — אל תציף אותו בהצעות חוזרות.`,
-    agreed: `הלקוח הסכים למשיכה מ${site}; ההזדהות טרם התחילה.`,
-    wa_intro_sent: `הלקוח הסכים והוסבר לו שלב הקוד; ההזדהות מול ${site} טרם התחילה.`,
+    none: `אין כרגע תהליך משיכה מ${site} (יש לנו את פרטי ההזדהות של הלקוח עצמו בלבד). מותר לך להציע את המשיכה בגוף ההודעה — הצעה היא טקסט בלבד, בלי פעולה. קרא את השיחה: אם כבר הצעת והלקוח הסכים — בחר client_agreed; אם טרם הצעת או שהלקוח טרם השיב — אל תציף אותו בהצעות חוזרות.`,
+    agreed: `הלקוח הסכים למשיכה מ${site}; ההזדהות טרם התחילה.${SPOUSE_ITEM_AFTER_CONSENT}`,
+    wa_intro_sent: `הלקוח הסכים והוסבר לו שלב הקוד; ההזדהות מול ${site} טרם התחילה.${SPOUSE_ITEM_AFTER_CONSENT}`,
     awaiting_otp: `המערכת ממתינה שהלקוח יעביר ב-WhatsApp את הקוד ש${site} שלח ${otpWhere}, ותטפל בו אוטומטית — פשוט המשך לשוחח רגיל. אל תבקש את הקוד שוב בעצמך. אם הלקוח אומר שלא קיבל קוד — הזכר לו לבדוק ${otpCheck}. אם הלקוח שלח את הקוד באימייל — הסבר בעדינות שהקוד נקלט רק ב-WhatsApp ובקש שישלח אותו שם.`,
     in_progress: `תהליך המשיכה מ${site} מתבצע כעת אוטומטית. המשך לשוחח רגיל.`,
     delivered: `המסמך כבר נמשך מ${site} ונשלח ללקוח. התהליך הסתיים בהצלחה — אין להציע או להתחיל משיכה נוספת ממקור זה.`,
@@ -223,6 +234,12 @@ function documentFetchStateGuidance(state: string, p: DocumentFetchPromptInput):
     failed_details_mismatch: `בניסיון הקודם האתר של ${site} לא זיהה את מספר תעודת הזהות של הלקוח יחד עם מספר הטלפון שיש לנו (המספר שממנו הלקוח כותב ב-WhatsApp), ולכן לא נשלח קוד. הלקוח כבר קיבל על כך הודעה. ניסיון חדש עם אותם פרטים יסתיים באותה תוצאה, ולכן אי אפשר להתחיל התחברות חדשה ישירות. ברר עם הלקוח: האם יש לו חשבון ב${site}, והאם ייתכן שב${site} רשום עבורו מספר טלפון אחר. אם רשום שם מספר אחר — בקש שישלח את המסמך בעצמו, כי ההתחברות אפשרית רק עם מספר ה-WhatsApp. בחר client_agreed רק אם הלקוח אומר שמשהו השתנה (למשל שעדכן את מספר הטלפון שלו ב${site}) ומבקש לנסות שוב.`,
   };
   return guidance[state] ?? '';
+}
+
+/** One pending list item under a waiting document line of WEBSITE DOWNLOADS — the id, title and description REQUIRED DOCUMENTS shows. */
+export function fetchItemLine(doc: { id: string; name: string; description: string | null }): string {
+  const description = doc.description ? ` — ${sanitizeInline(doc.description, 500)}` : '';
+  return `הפריט ברשימה: [id: ${doc.id}] ${sanitizeInline(doc.name, 200)}${description}`;
 }
 
 /**
@@ -243,9 +260,14 @@ export function buildDocumentFetchSection(token: string, providers: DocumentFetc
         ? `ערוץ הקוד: ${p.siteNameHe} שולח את הקוד לתיבת האימייל של הלקוח (לא ב-SMS).`
         : `ערוץ הקוד: ${p.siteNameHe} שולח את הקוד ב-SMS לנייד של הלקוח.`;
     const actions = p.allowedActions.length > 0 ? p.allowedActions.join(', ') : '(אין)';
-    const docLines = p.documentTypes.map((d) => {
+    const docLines = p.documentTypes.flatMap((d) => {
       const status = d.pending ? 'ממתין למשיכה' : d.collected ? 'כבר נאסף' : 'לא נדרש';
-      return `  • ${d.descriptionHe} [key: ${d.key}] — ${status}`;
+      const line = `  • ${d.descriptionHe} [key: ${d.key}] — ${status}`;
+      // The list items a waiting line stands for (openspec `document-fetch`), in the
+      // words of REQUIRED DOCUMENTS: whose item it is shows in its title or description,
+      // and the download reaches the client's own accounts only (prompt.md).
+      const items = d.pending ? (d.pendingDocuments ?? []).map((doc) => `      ${fetchItemLine(doc)}`) : [];
+      return [line, ...items];
     });
     const allDocsLine = p.takesAllDocuments
       ? `היקף המשיכה: המשיכה מ${p.siteNameHe} מביאה תמיד את כל המסמכים השנתיים שיש באתר לשנת המס (כל הסוגים שלמעלה), גם אם רק חלקם ברשימה — ההסכמה היא למשיכה עצמה, לא לכל מסמך בנפרד; אל תבקש מהלקוח לבחור ואל תקבע document_keys עבור מקור זה. מסמך שנמצא באתר ולא היה ברשימה מתווסף אליה אוטומטית אחרי המשיכה, והלקוח מקבל על כך הודעה.`
@@ -254,6 +276,7 @@ export function buildDocumentFetchSection(token: string, providers: DocumentFetc
       `— מקור: ${p.siteNameHe} (document_fetch_provider: ${p.provider})`,
       'מסמכים במקור זה:',
       ...docLines,
+      ...(p.documentTypes.some((d) => d.pending) ? [OWN_ACCOUNTS_ONLY_LINE] : []),
       ...(allDocsLine ? [allDocsLine] : []),
       `status: ${p.state}`,
       otpLine,
@@ -861,7 +884,14 @@ export interface DocumentFetchPromptInput {
   available: boolean;
   allowedActions: string[];
   /** Each fetchable document type and its status (drives per-document consent). */
-  documentTypes: { key: string; descriptionHe: string; pending: boolean; collected: boolean }[];
+  documentTypes: {
+    key: string;
+    descriptionHe: string;
+    pending: boolean;
+    collected: boolean;
+    /** The pending list items the line stands for (flow.ts `documentTypeState`); printed under a waiting line. */
+    pendingDocuments?: { id: string; name: string; description: string | null }[];
+  }[];
   /** The fetch takes every document the site holds for the year; consent is to the fetch, not per document (openspec `phoenix-fetch`). */
   takesAllDocuments: boolean;
 }

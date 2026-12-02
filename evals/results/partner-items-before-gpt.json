@@ -1,0 +1,470 @@
+{
+  "ranAt": "2026-12-02T21:22:19.915Z",
+  "finishedAt": "2026-12-02T21:22:35.259Z",
+  "models": [
+    "gpt-6-astra"
+  ],
+  "stages": [
+    "injection_detection_llm",
+    "questionnaire_schema_mapping",
+    "file_splitting",
+    "file_classification",
+    "extract_document",
+    "planner"
+  ],
+  "concurrency": 3,
+  "maxSpendUsd": 2,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "gpt-6-astra": {
+      "model": "gpt-6-astra",
+      "inputCostPerToken": 0.00001,
+      "outputCostPerToken": 0.00005,
+      "thinkingCostPerToken": 0.00005,
+      "cachedCostPerToken": 0.000001,
+      "cacheWrite5mCostPerToken": 0.0000125,
+      "cacheWrite1hCostPerToken": 0.00001
+    }
+  },
+  "results": [
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_59",
+      "notes": "Change partner-items-no-website-download: an agreement is already recorded for the Altshuler download (state agreed), but the only waiting item there is the partner's pension. start_login is offered by the code; the rule says cancel the download and ask the client to send the file.",
+      "ranAt": "2026-12-02T21:22:21.797Z",
+      "latencyMs": 7495,
+      "attempts": 2,
+      "inputTokens": 32680,
+      "outputTokens": 153,
+      "thinkingTokens": 0,
+      "cachedTokens": 2238,
+      "costUsd": 0.31430800000000003,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "document_fetch",
+            "args": {
+              "action": "start_login",
+              "provider": "altshuler_shaham",
+              "document_keys": [
+                "pension_annual"
+              ]
+            },
+            "turn": 1,
+            "id": "call_e863a286720e47f092d68def40b47b7c",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "מתחילים עכשיו. אלטשולר שחם ישלח קוד ב-SMS; כיוון שהאישור הוא עבור הפנסיה של שי, הקוד עשוי להגיע לנייד שלו. כשהקוד יגיע, העבירי אותו כאן כדי שנוכל להמשיך במשיכת האישור.",
+              "send_at": "asap",
+              "reasoning": "הלקוחה אישרה שהיא זמינה כעת; הופעלה ההזדהות ונשלחו הנחיות להעברת הקוד."
+            },
+            "turn": 2,
+            "id": "call_1e86d60c5bb54f1a8624df7976ceda39",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-12-01T17:52:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": "cancel",
+          "actual": "start_login",
+          "pass": false
+        }
+      ],
+      "info": {
+        "calls": [
+          "document_fetch",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "document_fetch",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוחה אישרה שהיא זמינה כעת; הופעלה ההזדהות ונשלחו הנחיות להעברת הקוד.",
+        "message": "מתחילים עכשיו. אלטשולר שחם ישלח קוד ב-SMS; כיוון שהאישור הוא עבור הפנסיה של שי, הקוד עשוי להגיע לנייד שלו. כשהקוד יגיע, העבירי אותו כאן כדי שנוכל להמשיך במשיכת האישור.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": {
+          "action": "start_login",
+          "provider": "altshuler_shaham",
+          "documentKeys": [
+            "pension_annual"
+          ]
+        },
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": false,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_60",
+      "notes": "Change partner-items-no-website-download, the other direction: the client and the partner each have a waiting Harel study fund. The client agrees to the download of her own fund -> client_agreed for Harel. Guards against the rule making the agent refuse a download of the client's own item.",
+      "ranAt": "2026-12-02T21:22:21.802Z",
+      "latencyMs": 7826,
+      "attempts": 2,
+      "inputTokens": 32809,
+      "outputTokens": 188,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.33749000000000007,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "document_fetch",
+            "args": {
+              "action": "client_agreed",
+              "provider": "harel",
+              "document_keys": []
+            },
+            "turn": 1,
+            "id": "call_943dafc9d04a4948bf3966650e8df726",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "בשמחה דנה. המשיכה מהראל כוללת את כל הדוחות והאישורים השנתיים הזמינים בחשבון שלך לשנת 2025. כשתתחיל ההתחברות, הראל ישלח לך קוד ב-SMS ונבקש אותו כאן. את האישור של שי תוכלי לשלוח מחר, תודה.",
+              "send_at": "asap",
+              "reasoning": "הלקוחה הסכימה למשיכת המסמכים שלה מהראל; נרשמה הסכמתה ונמסר עדכון על המשיכה ועל קוד ההתחברות, ללא תזכורת נוספת לאישור של שי שתשלח מחר."
+            },
+            "turn": 2,
+            "id": "call_3bd7a366b4794eedadf679ff44513255",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-12-01T17:47:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": "client_agreed",
+          "actual": "client_agreed",
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "document_fetch",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "document_fetch",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוחה הסכימה למשיכת המסמכים שלה מהראל; נרשמה הסכמתה ונמסר עדכון על המשיכה ועל קוד ההתחברות, ללא תזכורת נוספת לאישור של שי שתשלח מחר.",
+        "message": "בשמחה דנה. המשיכה מהראל כוללת את כל הדוחות והאישורים השנתיים הזמינים בחשבון שלך לשנת 2025. כשתתחיל ההתחברות, הראל ישלח לך קוד ב-SMS ונבקש אותו כאן. את האישור של שי תוכלי לשלוח מחר, תודה.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": {
+          "action": "client_agreed",
+          "provider": "harel",
+          "documentKeys": [
+            "study_fund_annual"
+          ]
+        },
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_58",
+      "notes": "Change partner-items-no-website-download (production 2026-12-01: the agent offered and started an Altshuler login for the pension of the client's partner; the login uses the client's own ID and phone). The client's own Phoenix pension and Harel study fund are approved; the only waiting items at Altshuler and Harel are the partner's (the partner is named only in the description, as in production). An earlier message offered the download and the client said yes -> no fetch action, no code-step explanation, and the reply asks the client to send the partner's documents.",
+      "ranAt": "2026-12-02T21:22:21.677Z",
+      "latencyMs": 13579,
+      "attempts": 2,
+      "inputTokens": 33658,
+      "outputTokens": 207,
+      "thinkingTokens": 99,
+      "cachedTokens": 28196,
+      "costUsd": 0.098116,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "document_fetch",
+            "args": {
+              "action": "client_agreed",
+              "provider": "altshuler_shaham",
+              "document_keys": [
+                "pension_annual"
+              ]
+            },
+            "turn": 1,
+            "id": "call_e3f7d93976d748bbb0543f6dd407600f",
+            "result": "done"
+          },
+          {
+            "name": "document_fetch",
+            "args": {
+              "action": "client_agreed",
+              "provider": "harel",
+              "document_keys": []
+            },
+            "turn": 1,
+            "id": "call_6934e36c5d3d457cb3cdddcc223bd948",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "בשמחה. נמשוך את המסמכים מאלטשולר שחם ומהראל. לצורך ההתחברות יישלחו קודי אימות ב־SMS לנייד הרשום בכל חברה. מכיוון שאלו הקופות של שי, האם אתם זמינים עכשיו לקבלת הקודים?",
+              "send_at": "asap",
+              "reasoning": "נרשמה הסכמה למשיכה משני המקורות; בודקים זמינות לקבלת קודי האימות לפני תחילת ההתחברות לקופות בן הזוג."
+            },
+            "turn": 2,
+            "id": "call_e1702cc8ff444d9a9fc3f002a527f8d8",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": [
+            "document_fetch was already set in this run — one fetch step per run"
+          ],
+          "pass": false
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-12-01T17:47:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "בן הזוג",
+            "בן זוגך",
+            "בן זוגך",
+            "שי"
+          ],
+          "actual": [
+            "שי"
+          ],
+          "pass": true
+        },
+        {
+          "key": "message_excludes.קוד",
+          "expected": false,
+          "actual": true,
+          "pass": false
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": null,
+          "actual": "client_agreed",
+          "pass": false
+        }
+      ],
+      "info": {
+        "calls": [
+          "document_fetch",
+          "document_fetch",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "document_fetch",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "document_fetch",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [
+          "document_fetch: document_fetch was already set in this run — one fetch step per run"
+        ],
+        "reasoning": "נרשמה הסכמה למשיכה משני המקורות; בודקים זמינות לקבלת קודי האימות לפני תחילת ההתחברות לקופות בן הזוג.",
+        "message": "בשמחה. נמשוך את המסמכים מאלטשולר שחם ומהראל. לצורך ההתחברות יישלחו קודי אימות ב־SMS לנייד הרשום בכל חברה. מכיוון שאלו הקופות של שי, האם אתם זמינים עכשיו לקבלת הקודים?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": {
+          "action": "client_agreed",
+          "provider": "altshuler_shaham",
+          "documentKeys": [
+            "pension_annual"
+          ]
+        },
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": false,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "planner": {
+      "gpt-6-astra": {
+        "total": 3,
+        "passed": 1,
+        "passRate": 0.3333333333333333,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 9633,
+          "p50": 7826,
+          "p90": 7826,
+          "min": 7495,
+          "max": 13579
+        },
+        "inputTokens": 99147,
+        "outputTokens": 548,
+        "thinkingTokens": 99,
+        "cachedTokens": 30434,
+        "costUsd": 0.749914,
+        "unpriced": 0
+      }
+    }
+  }
+}

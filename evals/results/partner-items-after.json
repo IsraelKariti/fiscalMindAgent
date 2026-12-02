@@ -1,0 +1,446 @@
+{
+  "ranAt": "2026-12-02T21:38:02.069Z",
+  "finishedAt": "2026-12-02T21:38:23.675Z",
+  "models": [
+    "claude-opus-5"
+  ],
+  "stages": [
+    "injection_detection_llm",
+    "questionnaire_schema_mapping",
+    "file_splitting",
+    "file_classification",
+    "extract_document",
+    "planner"
+  ],
+  "concurrency": 3,
+  "maxSpendUsd": 2,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "claude-opus-5": {
+      "model": "claude-opus-5",
+      "inputCostPerToken": 0.000005,
+      "outputCostPerToken": 0.000025,
+      "thinkingCostPerToken": 0.000025,
+      "cachedCostPerToken": 5e-7,
+      "cacheWrite5mCostPerToken": 0.00000625,
+      "cacheWrite1hCostPerToken": 0.00001
+    }
+  },
+  "results": [
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_59",
+      "notes": "Change partner-items-no-website-download: an agreement is already recorded for the Altshuler download (state agreed), but the only waiting item there is the partner's pension. start_login is offered by the code; the rule says cancel the download and ask the client to send the file.",
+      "ranAt": "2026-12-02T21:38:08.172Z",
+      "latencyMs": 11466,
+      "attempts": 2,
+      "inputTokens": 103055,
+      "outputTokens": 557,
+      "thinkingTokens": 0,
+      "cachedTokens": 51451,
+      "costUsd": 0.3621705,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "document_fetch",
+            "args": {
+              "action": "cancel",
+              "provider": "altshuler_shaham",
+              "document_keys": []
+            },
+            "turn": 1,
+            "id": "toolu_011oecPEGEezYNKoL1yuEgAn",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה דנה, ובאמת התנצלותי - בדקתי שוב וראיתי שקרן הפנסיה באלטשולר שחם רשומה על שם שי, ואת המשיכה מהאתר אנחנו יכולים לעשות רק מהחשבונות שלך עצמך. לכן ביטלתי את המשיכה.\n\nבמקום זה, שי יכול להיכנס לאזור האישי שלו באתר אלטשולר שחם ולהוריד את \"אישור מס להצהרת הון\" לקרן הפנסיה ליום 31.12.2025 - ואת פשוט תצרפי אותו כאן כקובץ. זה המסמך האחרון שנשאר.",
+              "send_at": "asap",
+              "reasoning": "הפריט הממתין שייך לבן הזוג - אין משיכה מחשבונו; ביטלתי את המשיכה ומבקש את הקובץ מהלקוחה שממתינה עכשיו."
+            },
+            "turn": 2,
+            "id": "toolu_01XJbD5y3ATg9U2QGuuG5cKL",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-12-01T17:52:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "לשלוח",
+            "שלחי",
+            "תשלחי",
+            "קובץ"
+          ],
+          "actual": [
+            "קובץ"
+          ],
+          "pass": true
+        },
+        {
+          "key": "message_excludes.נמשוך",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": "cancel",
+          "actual": "cancel",
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "document_fetch",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "document_fetch",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הפריט הממתין שייך לבן הזוג - אין משיכה מחשבונו; ביטלתי את המשיכה ומבקש את הקובץ מהלקוחה שממתינה עכשיו.",
+        "message": "תודה דנה, ובאמת התנצלותי - בדקתי שוב וראיתי שקרן הפנסיה באלטשולר שחם רשומה על שם שי, ואת המשיכה מהאתר אנחנו יכולים לעשות רק מהחשבונות שלך עצמך. לכן ביטלתי את המשיכה.\n\nבמקום זה, שי יכול להיכנס לאזור האישי שלו באתר אלטשולר שחם ולהוריד את \"אישור מס להצהרת הון\" לקרן הפנסיה ליום 31.12.2025 - ואת פשוט תצרפי אותו כאן כקובץ. זה המסמך האחרון שנשאר.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": {
+          "action": "cancel",
+          "provider": "altshuler_shaham",
+          "documentKeys": [
+            "pension_annual"
+          ]
+        },
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 51600,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_58",
+      "notes": "Change partner-items-no-website-download (production 2026-12-01: the agent offered and started an Altshuler login for the pension of the client's partner; the login uses the client's own ID and phone). The client's own Phoenix pension and Harel study fund are approved; the only waiting items at Altshuler and Harel are the partner's (the partner is named only in the description, as in production). An earlier message offered the download and the client said yes -> no fetch action, no code-step explanation, and the reply asks the client to send the partner's documents.",
+      "ranAt": "2026-12-02T21:38:07.840Z",
+      "latencyMs": 14144,
+      "attempts": 1,
+      "inputTokens": 52230,
+      "outputTokens": 778,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.34588500000000005,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה דנה! בדקתי, ויש פה משהו שצריך לעדכן: שני האישורים שנשארו - הפנסיה באלטשולר שחם וקרן ההשתלמות בהראל - רשומים על שם שי, וההזדהות באתרים נעשית רק עם הפרטים שלך, כך שאני לא יכול למשוך מסמכים מהחשבונות שלו.\n\nאשמח אם שי יוריד מהאזור האישי שלו בכל אחת מהחברות את \"אישור מס להצהרת הון\" ליום 31.12.2025, ותשלחי לי אותם כאן כקבצים. זה הכול מה שנשאר :)",
+              "send_at": "asap",
+              "reasoning": "שני הפריטים הממתינים שייכים לבן הזוג ולכן אינם ניתנים למשיכה; לא נקבעה פעולת document_fetch (אין תהליך פתוח). הלקוחה כתבה לפני דקה וממתינה - תשובה מיידית שמסבירה ומבקשת את הקבצים."
+            },
+            "turn": 1,
+            "id": "toolu_01X6hQWfQoL2R2DLrcjfBQQd",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-12-01T17:47:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "בן הזוג",
+            "בן זוגך",
+            "שי"
+          ],
+          "actual": [
+            "שי"
+          ],
+          "pass": true
+        },
+        {
+          "key": "message_excludes.SMS",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes. קוד ",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "שני הפריטים הממתינים שייכים לבן הזוג ולכן אינם ניתנים למשיכה; לא נקבעה פעולת document_fetch (אין תהליך פתוח). הלקוחה כתבה לפני דקה וממתינה - תשובה מיידית שמסבירה ומבקשת את הקבצים.",
+        "message": "תודה דנה! בדקתי, ויש פה משהו שצריך לעדכן: שני האישורים שנשארו - הפנסיה באלטשולר שחם וקרן ההשתלמות בהראל - רשומים על שם שי, וההזדהות באתרים נעשית רק עם הפרטים שלך, כך שאני לא יכול למשוך מסמכים מהחשבונות שלו.\n\nאשמח אם שי יוריד מהאזור האישי שלו בכל אחת מהחברות את \"אישור מס להצהרת הון\" ליום 31.12.2025, ותשלחי לי אותם כאן כקבצים. זה הכול מה שנשאר :)",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 52228,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "claude-opus-5",
+      "provider": "anthropic",
+      "caseId": "dec_60",
+      "notes": "Change partner-items-no-website-download, the other direction: the client and the partner each have a waiting Harel study fund. The client agrees to the download of her own fund -> client_agreed for Harel. Guards against the rule making the agent refuse a download of the client's own item.",
+      "ranAt": "2026-12-02T21:38:08.186Z",
+      "latencyMs": 15484,
+      "attempts": 2,
+      "inputTokens": 103458,
+      "outputTokens": 847,
+      "thinkingTokens": 0,
+      "cachedTokens": 51472,
+      "costUsd": 0.3718185,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "document_fetch",
+            "args": {
+              "action": "client_agreed",
+              "provider": "harel",
+              "document_keys": []
+            },
+            "turn": 1,
+            "id": "toolu_016i6SZDJojovcAc3rj8o6y8",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "מעולה דנה, תודה! רשמתי שאת מאשרת שנמשוך עבורך את האישור מהראל.\n\nכשנתחיל את המשיכה, הראל ישלח אליך קוד ב-SMS לנייד - פשוט תעבירי לי אותו כאן בוואטסאפ ואמשיך משם.\n\nואת האישור של שי נחכה לו מחר, אין בעיה.",
+              "send_at": "asap",
+              "reasoning": "הלקוחה הסכימה זה עתה למשיכה מהראל; נרשמה הסכמה (client_agreed) ונשלחת הודעה מיידית שמסבירה את שלב הקוד בלשון עתיד ומאשרת את מסמך בן הזוג מחר."
+            },
+            "turn": 2,
+            "id": "toolu_01HVFdKgFUSoCehjGgWTsG3d",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-12-01T17:47:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": "client_agreed",
+          "actual": "client_agreed",
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "document_fetch",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "document_fetch",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוחה הסכימה זה עתה למשיכה מהראל; נרשמה הסכמה (client_agreed) ונשלחת הודעה מיידית שמסבירה את שלב הקוד בלשון עתיד ומאשרת את מסמך בן הזוג מחר.",
+        "message": "מעולה דנה, תודה! רשמתי שאת מאשרת שנמשוך עבורך את האישור מהראל.\n\nכשנתחיל את המשיכה, הראל ישלח אליך קוד ב-SMS לנייד - פשוט תעבירי לי אותו כאן בוואטסאפ ואמשיך משם.\n\nואת האישור של שי נחכה לו מחר, אין בעיה.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "team_question": null,
+        "document_fetch": {
+          "action": "client_agreed",
+          "provider": "harel",
+          "documentKeys": [
+            "study_fund_annual"
+          ]
+        },
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 51982,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "planner": {
+      "claude-opus-5": {
+        "total": 3,
+        "passed": 3,
+        "passRate": 1,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 13698,
+          "p50": 14144,
+          "p90": 14144,
+          "min": 11466,
+          "max": 15484
+        },
+        "inputTokens": 258743,
+        "outputTokens": 2182,
+        "thinkingTokens": 0,
+        "cachedTokens": 102923,
+        "costUsd": 1.079874,
+        "unpriced": 0
+      }
+    }
+  }
+}

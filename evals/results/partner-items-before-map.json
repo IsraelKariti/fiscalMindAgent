@@ -1,0 +1,514 @@
+{
+  "ranAt": "2026-12-02T21:22:45.610Z",
+  "finishedAt": "2026-12-02T21:23:20.044Z",
+  "models": [
+    "gemini-3.7-flash"
+  ],
+  "stages": [
+    "injection_detection_llm",
+    "questionnaire_schema_mapping",
+    "file_splitting",
+    "file_classification",
+    "extract_document",
+    "planner"
+  ],
+  "concurrency": 4,
+  "maxSpendUsd": 1,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "gemini-3.7-flash": {
+      "model": "gemini-3.7-flash",
+      "inputCostPerToken": 7.5e-7,
+      "outputCostPerToken": 0.00000375,
+      "thinkingCostPerToken": 0.00000375,
+      "cachedCostPerToken": 7.5e-8,
+      "cacheWrite5mCostPerToken": 7.5e-7,
+      "cacheWrite1hCostPerToken": 7.5e-7
+    }
+  },
+  "results": [
+    {
+      "stage": "questionnaire_schema_mapping",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "map_21",
+      "notes": "Change partner-items-no-website-download (production 2026-12-01): the client lists her own Phoenix pension and Harel study fund, then 'של שי בן זוגי' and under it an Altshuler pension and a Harel study fund. Four instances; the two of the partner name him (שי) in the title, not only in the description.",
+      "ranAt": "2026-12-02T21:22:45.834Z",
+      "latencyMs": 32398,
+      "attempts": 1,
+      "inputTokens": 6313,
+      "outputTokens": 1155,
+      "thinkingTokens": 2368,
+      "cachedTokens": 0,
+      "costUsd": 0.017946000000000004,
+      "error": null,
+      "output": {
+        "verdicts": {
+          "bank_balance": "not_required",
+          "securities_portfolio": "not_required",
+          "pension_provident": "required",
+          "study_fund": "required",
+          "life_insurance_savings": "not_required",
+          "real_estate": "not_required",
+          "mortgage_balance": "not_required",
+          "loan_taken": "not_required",
+          "loan_given": "not_required",
+          "vehicle": "not_required",
+          "contents_insurance": "not_required",
+          "business_ownership": "not_required",
+          "crypto": "not_required",
+          "private_investment": "not_required",
+          "poa_account": "not_required",
+          "prior_declaration": "not_required",
+          "other_assets": "not_required"
+        },
+        "evidence": [
+          {
+            "type_key": "bank_balance",
+            "question": "חשבונות בנק בארץ או בחו\"ל - באילו בנקים, וכמה חשבונות בכל בנק?",
+            "quote": ""
+          },
+          {
+            "type_key": "securities_portfolio",
+            "question": "תיק ניירות ערך / חשבון השקעות - בבנק או בבית השקעות?",
+            "quote": ""
+          },
+          {
+            "type_key": "life_insurance_savings",
+            "question": "קופות גמל ופנסיה, קופת גמל להשקעה, קרן השתלמות, ביטוח מנהלים או פוליסת חיסכון - באילו גופים? (כולל של בן/בת הזוג)",
+            "quote": "יש ברשותי קרן פנסיה של הפניקס קרן השתלמות לעצמאיין של הראל של שי בן זוגי- פנסיה אלטשולר קרן השתלמות - הראל"
+          },
+          {
+            "type_key": "real_estate",
+            "question": "נכסי נדל\"ן בבעלותך (דירה, בית, מגרש, נכס מסחרי), בארץ או בחו\"ל - כתובת ואופן הקבלה (רכישה / מקבלן / ירושה / מתנה)",
+            "quote": ""
+          },
+          {
+            "type_key": "mortgage_balance",
+            "question": "משכנתאות - באיזה בנק?",
+            "quote": ""
+          },
+          {
+            "type_key": "loan_taken",
+            "question": "הלוואות פעילות שאינן משכנתא (בנק, כרטיס אשראי, הלוואה פרטית)",
+            "quote": ""
+          },
+          {
+            "type_key": "loan_given",
+            "question": "חייבים - האם מישהו חייב לך כסף (הלוואות שנתת לאנשים פרטיים, לבני משפחה או לעסק)?",
+            "quote": ""
+          },
+          {
+            "type_key": "vehicle",
+            "question": "כלי רכב רשומים על שמך (פרטי, מסחרי, אופנוע) - דגם ושנה, והאם מסמך הרכישה / הקבלה בידיך?",
+            "quote": ""
+          },
+          {
+            "type_key": "contents_insurance",
+            "question": "פוליסת ביטוח תכולה לדירה שהייתה בתוקף ביום 31.12",
+            "quote": ""
+          },
+          {
+            "type_key": "business_ownership",
+            "question": "בעל מניות / בעלים / שותף בעסק או בחברה",
+            "quote": ""
+          },
+          {
+            "type_key": "crypto",
+            "question": "מטבעות דיגיטליים (קריפטו) - באילו זירות או ארנקים?",
+            "quote": ""
+          },
+          {
+            "type_key": "private_investment",
+            "question": "השקעות פרטיות (שאינן ניירות ערך) בחברה, בתאגיד או במיזם",
+            "quote": ""
+          },
+          {
+            "type_key": "poa_account",
+            "question": "יפוי כוח / מורשה חתימה / אפוטרופוס בחשבון בנק של אדם אחר",
+            "quote": ""
+          },
+          {
+            "type_key": "prior_declaration",
+            "question": "האם זו הצהרת ההון הראשונה שלך? אם לא - האם ההצהרה הקודמת נערכה במשרדנו או במשרד אחר?",
+            "quote": ""
+          },
+          {
+            "type_key": "other_assets",
+            "question": "נכסים נוספים או התחייבויות משמעותיות שלא נשאלת עליהם (כספת, יאכטה, שינויים מבניים וכו')",
+            "quote": ""
+          }
+        ],
+        "instances": [
+          {
+            "type_key": "pension_provident",
+            "name": "אישור מס להצהרת הון — קרן פנסיה הפניקס ליום 31.12.2025",
+            "description": "הפניקס",
+            "paper_key": ""
+          },
+          {
+            "type_key": "pension_provident",
+            "name": "אישור מס להצהרת הון — קרן פנסיה אלטשולר שחם ליום 31.12.2025",
+            "description": "שי (בן זוג)",
+            "paper_key": ""
+          },
+          {
+            "type_key": "study_fund",
+            "name": "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025",
+            "description": "קרן השתלמות לעצמאיים - הראל",
+            "paper_key": ""
+          },
+          {
+            "type_key": "study_fund",
+            "name": "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025",
+            "description": "שי (בן זוג) - הראל",
+            "paper_key": ""
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "verdict.bank_balance",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.securities_portfolio",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.pension_provident",
+          "expected": "required",
+          "actual": "required",
+          "pass": true
+        },
+        {
+          "key": "verdict.study_fund",
+          "expected": "required",
+          "actual": "required",
+          "pass": true
+        },
+        {
+          "key": "verdict.life_insurance_savings",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.real_estate",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.mortgage_balance",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.loan_taken",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.loan_given",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.vehicle",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.contents_insurance",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.business_ownership",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.crypto",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.private_investment",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.poa_account",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.prior_declaration",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "verdict.other_assets",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "instances.pension_provident.count",
+          "expected": 2,
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "instances.pension_provident.names",
+          "expected": [
+            "הפניקס",
+            "אלטשולר"
+          ],
+          "actual": [
+            "אישור מס להצהרת הון — קרן פנסיה הפניקס ליום 31.12.2025",
+            "אישור מס להצהרת הון — קרן פנסיה אלטשולר שחם ליום 31.12.2025"
+          ],
+          "pass": true
+        },
+        {
+          "key": "instances.study_fund.count",
+          "expected": 2,
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "instances.study_fund.names",
+          "expected": [
+            "הראל",
+            "הראל"
+          ],
+          "actual": [
+            "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025",
+            "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025"
+          ],
+          "pass": true
+        },
+        {
+          "key": "instances.pension_provident.name_all",
+          "expected": [
+            [
+              "אלטשולר",
+              "שי"
+            ]
+          ],
+          "actual": [
+            "אישור מס להצהרת הון — קרן פנסיה הפניקס ליום 31.12.2025",
+            "אישור מס להצהרת הון — קרן פנסיה אלטשולר שחם ליום 31.12.2025"
+          ],
+          "pass": false
+        },
+        {
+          "key": "instances.study_fund.name_all",
+          "expected": [
+            [
+              "הראל",
+              "שי"
+            ]
+          ],
+          "actual": [
+            "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025",
+            "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025"
+          ],
+          "pass": false
+        },
+        {
+          "key": "dropped",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        }
+      ],
+      "info": {
+        "dropped": [],
+        "unclear": [],
+        "accepted": [
+          {
+            "typeKey": "bank_balance",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "חשבונות בנק בארץ או בחו\"ל - באילו בנקים, וכמה חשבונות בכל בנק?"
+            }
+          },
+          {
+            "typeKey": "securities_portfolio",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "תיק ניירות ערך / חשבון השקעות - בבנק או בבית השקעות?"
+            }
+          },
+          {
+            "typeKey": "pension_provident",
+            "resolution": "required",
+            "instances": [
+              "אישור מס להצהרת הון — קרן פנסיה הפניקס ליום 31.12.2025",
+              "אישור מס להצהרת הון — קרן פנסיה אלטשולר שחם ליום 31.12.2025"
+            ]
+          },
+          {
+            "typeKey": "study_fund",
+            "resolution": "required",
+            "instances": [
+              "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025",
+              "אישור מס להצהרת הון — קרן השתלמות הראל ליום 31.12.2025"
+            ]
+          },
+          {
+            "typeKey": "life_insurance_savings",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form",
+              "question": "קופות גמל ופנסיה, קופת גמל להשקעה, קרן השתלמות, ביטוח מנהלים או פוליסת חיסכון - באילו גופים? (כולל של בן/בת הזוג)",
+              "quote": "יש ברשותי קרן פנסיה של הפניקס קרן השתלמות לעצמאיין של הראל של שי בן זוגי- פנסיה אלטשולר קרן השתלמות - הראל"
+            }
+          },
+          {
+            "typeKey": "real_estate",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "נכסי נדל\"ן בבעלותך (דירה, בית, מגרש, נכס מסחרי), בארץ או בחו\"ל - כתובת ואופן הקבלה (רכישה / מקבלן / ירושה / מתנה)"
+            }
+          },
+          {
+            "typeKey": "mortgage_balance",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "משכנתאות - באיזה בנק?"
+            }
+          },
+          {
+            "typeKey": "loan_taken",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "הלוואות פעילות שאינן משכנתא (בנק, כרטיס אשראי, הלוואה פרטית)"
+            }
+          },
+          {
+            "typeKey": "loan_given",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "חייבים - האם מישהו חייב לך כסף (הלוואות שנתת לאנשים פרטיים, לבני משפחה או לעסק)?"
+            }
+          },
+          {
+            "typeKey": "vehicle",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "כלי רכב רשומים על שמך (פרטי, מסחרי, אופנוע) - דגם ושנה, והאם מסמך הרכישה / הקבלה בידיך?"
+            }
+          },
+          {
+            "typeKey": "contents_insurance",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "פוליסת ביטוח תכולה לדירה שהייתה בתוקף ביום 31.12"
+            }
+          },
+          {
+            "typeKey": "business_ownership",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "בעל מניות / בעלים / שותף בעסק או בחברה"
+            }
+          },
+          {
+            "typeKey": "crypto",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "מטבעות דיגיטליים (קריפטו) - באילו זירות או ארנקים?"
+            }
+          },
+          {
+            "typeKey": "private_investment",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "השקעות פרטיות (שאינן ניירות ערך) בחברה, בתאגיד או במיזם"
+            }
+          },
+          {
+            "typeKey": "poa_account",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "יפוי כוח / מורשה חתימה / אפוטרופוס בחשבון בנק של אדם אחר"
+            }
+          },
+          {
+            "typeKey": "prior_declaration",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "האם זו הצהרת ההון הראשונה שלך? אם לא - האם ההצהרה הקודמת נערכה במשרדנו או במשרד אחר?"
+            }
+          },
+          {
+            "typeKey": "other_assets",
+            "resolution": "not_required",
+            "evidence": {
+              "source": "form_empty",
+              "question": "נכסים נוספים או התחייבויות משמעותיות שלא נשאלת עליהם (כספת, יאכטה, שינויים מבניים וכו')"
+            }
+          }
+        ]
+      },
+      "pass": false,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "questionnaire_schema_mapping": {
+      "gemini-3.7-flash": {
+        "total": 1,
+        "passed": 0,
+        "passRate": 0,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 32398,
+          "p50": 32398,
+          "p90": 32398,
+          "min": 32398,
+          "max": 32398
+        },
+        "inputTokens": 6313,
+        "outputTokens": 1155,
+        "thinkingTokens": 2368,
+        "cachedTokens": 0,
+        "costUsd": 0.017946,
+        "unpriced": 0
+      }
+    }
+  }
+}

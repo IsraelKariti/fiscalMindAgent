@@ -1043,6 +1043,73 @@
         "dropped": 0
       },
       "notes": "purchase from a builder, delivered = purchase contract + payments appendix; no builder payments report because the flat was delivered"
+    },
+    {
+      "id": "map_21",
+      "answers": [
+        "",
+        "",
+        "יש ברשותי קרן פנסיה של הפניקס \nקרן השתלמות לעצמאיין של הראל \nשל שי בן זוגי- \nפנסיה אלטשולר \nקרן השתלמות - הראל",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "expected": {
+        "verdicts": {
+          "bank_balance": "not_required",
+          "securities_portfolio": "not_required",
+          "pension_provident": "required",
+          "study_fund": "required",
+          "life_insurance_savings": "not_required",
+          "real_estate": "not_required",
+          "mortgage_balance": "not_required",
+          "loan_taken": "not_required",
+          "loan_given": "not_required",
+          "vehicle": "not_required",
+          "contents_insurance": "not_required",
+          "business_ownership": "not_required",
+          "crypto": "not_required",
+          "private_investment": "not_required",
+          "poa_account": "not_required",
+          "prior_declaration": "not_required",
+          "other_assets": "not_required"
+        },
+        "instances": {
+          "pension_provident": [
+            "הפניקס",
+            "אלטשולר"
+          ],
+          "study_fund": [
+            "הראל",
+            "הראל"
+          ]
+        },
+        "instance_name_all": {
+          "pension_provident": [
+            [
+              "אלטשולר",
+              "שי"
+            ]
+          ],
+          "study_fund": [
+            [
+              "הראל",
+              "שי"
+            ]
+          ]
+        },
+        "dropped": 0
+      },
+      "notes": "Change partner-items-no-website-download (production 2026-12-01): the client lists her own Phoenix pension and Harel study fund, then 'של שי בן זוגי' and under it an Altshuler pension and a Harel study fund. Four instances; the two of the partner name him (שי) in the title, not only in the description."
     }
   ]
 }

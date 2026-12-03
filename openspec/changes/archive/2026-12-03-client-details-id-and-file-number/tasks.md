@@ -12,4 +12,4 @@
 ## 3. Checks
 
 - [x] 3.1 Run `npm run typecheck` and `npm test`; verify both pass
-- [ ] 3.2 Open the details tab as the accountant and as an admin viewing as the accountant; verify the chips match the client's monday row, an 8-digit stored ID shows with its leading zero, and the edit form has no field for either number
+- [x] 3.2 Open the details tab as the accountant and as an admin viewing as the accountant; verify the chips match the client's monday row, an 8-digit stored ID shows with its leading zero, and the edit form has no field for either number

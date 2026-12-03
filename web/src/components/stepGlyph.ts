@@ -31,7 +31,7 @@ export const PLANNER_TOOL_STEPS: ReadonlySet<string> = new Set([
 ]);
 
 /** Code-only steps that change state (not a check, not a tool call). */
-const CODE_ACTION_STEPS: ReadonlySet<string> = new Set(['send_reply', 'withhold_reply', 'send_closing', 'send_decline_ack', 'planner.rerun_after_verification', 'goal.completed']);
+const CODE_ACTION_STEPS: ReadonlySet<string> = new Set(['send_reply', 'withhold_reply', 'send_closing', 'send_decline_ack', 'planner.rerun_after_verification', 'repair.tied_rows_checked', 'goal.completed']);
 
 export function isPlannerToolStep(action: string): boolean {
   return PLANNER_TOOL_STEPS.has(action);

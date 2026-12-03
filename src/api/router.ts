@@ -54,6 +54,8 @@ import {
   adminSetLlmBudget,
   adminGetMessageTiming,
   adminSetMessageTiming,
+  adminGetTiedRowsRepair,
+  adminStartTiedRowsRepair,
   adminSetModel,
   adminSetPurposeBackupModel,
   adminSetCacheTtl,
@@ -168,6 +170,9 @@ apiRouter.get('/admin/llm-budget', wrap(requireAdmin), wrap(adminGetLlmBudget));
 apiRouter.put('/admin/llm-budget', wrap(requireAdmin), wrap(adminSetLlmBudget));
 apiRouter.get('/admin/message-timing', wrap(requireAdmin), wrap(adminGetMessageTiming));
 apiRouter.put('/admin/message-timing', wrap(requireAdmin), wrap(adminSetMessageTiming));
+// The one-press repair of rows that have a file attached and were never checked (openspec `tied-rows-repair`).
+apiRouter.get('/admin/tied-rows-repair', wrap(requireAdmin), wrap(adminGetTiedRowsRepair));
+apiRouter.post('/admin/tied-rows-repair', wrap(requireAdmin), wrap(adminStartTiedRowsRepair));
 apiRouter.get('/admin/kill-switch', wrap(requireAdmin), wrap(adminGetKillSwitch));
 apiRouter.get('/admin/llm-outage', wrap(requireAdmin), wrap(adminGetLlmOutage));
 apiRouter.post('/admin/llm-outage/probe', wrap(requireAdmin), wrap(adminProbeLlmOutage));

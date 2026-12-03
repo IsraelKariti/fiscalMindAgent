@@ -21,6 +21,7 @@ import { ConfirmModal } from '../ConfirmModal';
 import { Spinner } from '../Spinner';
 import { MODEL_LABELS, providerOfModel } from './shared';
 import { PictureCard } from './PictureCard';
+import { TiedRowsRepairCard } from './TiedRowsRepairCard';
 
 interface Props {
   /** The signed-in admin's email — their own row hides its remove button. */
@@ -555,6 +556,8 @@ export function AdminSettings({ userEmail }: Props) {
           </>
         )}
       </div>
+
+      <TiedRowsRepairCard />
 
       {appLogo && (
         <PictureCard

@@ -59,6 +59,10 @@ export type AuditAction =
   | 'validate_message'
   | 'verify_extraction'
   | 'planner.rerun_after_verification'
+  // The admin's repair of rows that had a file attached and were never
+  // checked (openspec `tied-rows-repair`): one per touched client, every row
+  // with its outcome. No planner run follows it.
+  | 'repair.tied_rows_checked'
   | 'llm.budget_exceeded'
   // A model provider cannot serve calls for a reason on our side (billing,
   // key, quota, outage, the spend cap) and the work that needs it is held

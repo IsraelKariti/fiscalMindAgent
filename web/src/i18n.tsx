@@ -1496,6 +1496,8 @@ const he = {
     'client.spouse_inferred': 'Spouse Adopted From Document',
     'client.spouse_updated': 'Spouse Updated From monday',
     'planner.rerun_after_verification': 'Planner Rerun After Verification',
+    // The admin's repair (openspec `tied-rows-repair`): no planner run follows it.
+    'repair.tied_rows_checked': 'Repair: Attached Files Checked',
     'goal.completed': 'Goal Completed',
     'email.client_sent': 'Email Sent To Client',
     // A platform email to the accountant, sent or refused (openspec `conversation-trace`).
@@ -1732,6 +1734,40 @@ const he = {
   messageTimingSaved: 'התזמון נשמר.',
   messageTimingLoadFailed: 'טעינת תזמון ההודעות נכשלה.',
   messageTimingSaveFailed: 'שמירת התזמון נכשלה.',
+  // The admin's repair of rows that have a file attached and were never checked (openspec `tied-rows-repair`).
+  tiedRowsRepairTitle: 'בדיקת קבצים מצורפים שלא נבדקו',
+  tiedRowsRepairDesc:
+    'שורות שקובץ צורף אליהן אך מעולם לא נבדק נשארות תחת "נדרשים". הפעולה מריצה עליהן את בדיקת המסמך הרגילה: קובץ תקין מאשר את השורה, וקובץ שנכשל מחזיר אותה ל"נדרשים" עם הסיבה. לא נשלחת הודעה לאף לקוח והסוכן לא מופעל; הלקוח ישמע על התוצאה בתשובה הבאה של הסוכן.',
+  tiedRowsRepairPreview: (rows: number, clients: number) => `${rows} שורות אצל ${clients} לקוחות ממתינות לבדיקה.`,
+  tiedRowsRepairNothing: 'אין שורות לבדיקה.',
+  tiedRowsRepairStart: 'בדיקה עכשיו',
+  tiedRowsRepairConfirmTitle: 'לבדוק את הקבצים המצורפים?',
+  tiedRowsRepairConfirmNote: (rows: number, clients: number) =>
+    `ייבדקו ${rows} שורות אצל ${clients} לקוחות — קריאה אחת למודל לכל שורה. לא תישלח הודעה לאף לקוח. הבדיקה ממשיכה ברקע גם אם תעזבו את הדף.`,
+  tiedRowsRepairRunning: (handled: number, total: number) => `הבדיקה רצה: ${handled} מתוך ${total} שורות.`,
+  tiedRowsRepairDone: 'הבדיקה הסתיימה.',
+  tiedRowsRepairStopped: {
+    provider_held: 'הבדיקה נעצרה: ספק המודל אינו זמין. אפשר להריץ שוב כשיחזור.',
+    kill_switch: 'הבדיקה נעצרה: מתג החירום הופעל.',
+    interrupted: 'הבדיקה נקטעה (המערכת הופעלה מחדש). אפשר להריץ שוב כדי להשלים.',
+    error: 'הבדיקה נעצרה בגלל שגיאה. אפשר להריץ שוב.',
+  } as Record<string, string>,
+  tiedRowsRepairRefused: {
+    kill_switch: 'מתג החירום פעיל — אי אפשר להריץ בדיקה.',
+    already_running: 'בדיקה כבר רצה.',
+    nothing_to_check: 'אין שורות לבדיקה.',
+  } as Record<string, string>,
+  tiedRowsRepairLastRun: (when: string, who: string) => `הרצה אחרונה: ${when}, על ידי ${who}`,
+  tiedRowsRepairHandled: (handled: number, total: number) => `טופלו ${handled} מתוך ${total} שורות.`,
+  tiedRowsRepairClients: 'לקוחות',
+  tiedRowsRepairApproved: 'אושרו',
+  tiedRowsRepairReopened: 'נדחו (חזרו ל"נדרשים" עם סיבה)',
+  tiedRowsRepairStalled: 'הועברו לרואה החשבון',
+  tiedRowsRepairFailed: 'נכשלו',
+  tiedRowsRepairSkipped: 'דולגו',
+  tiedRowsRepairSettledNote: 'לקוח שכל השורות שלו הוסדרו לא נסגר כאן: ההצהרה תיסגר בהרצה הבאה של הסוכן אצל אותו לקוח.',
+  tiedRowsRepairLoadFailed: 'טעינת מצב הבדיקה נכשלה.',
+  tiedRowsRepairStartFailed: 'הפעלת הבדיקה נכשלה.',
   llmModelEnvDefault: 'ברירת המחדל של השרת',
   // The provider outage bar (openspec `llm-provider-outage`), admin pages only.
   outageProviderLabels: { gemini: 'Gemini', openai: 'OpenAI', anthropic: 'Anthropic', budget: 'תקרת ההוצאה היומית' } as Record<string, string>,

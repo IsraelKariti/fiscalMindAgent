@@ -37,6 +37,8 @@ import {
 } from '../gemini/modelSettings.js';
 import { getBudgetState, saveBudgetSettings } from '../gemini/budget.js';
 import { getMessageTiming, MessageTimingError, saveMessageTiming } from '../orchestration/timingSettings.js';
+import { startTiedRowsRepair, tiedRowsRepairStatus } from '../agents/declarationOfCapital/tiedRowsRepair.js';
+import type { RepairStartRefusal } from '../agents/declarationOfCapital/tiedRowsRepairRules.js';
 import { auditAdminMutation } from '../audit/adminAudit.js';
 import { markNumberAsPooled } from '../twilio/provision.js';
 import { getAppLogoKey } from '../storage/agentPicture.js';
@@ -810,6 +812,37 @@ export const adminSetMessageTiming: RequestHandler = async (req, res) => {
   }
   logger.info('message timing changed', { adminUserId: req.realUserId, ...parsed.data });
   res.json(await getMessageTiming());
+};
+
+/**
+ * GET /api/admin/tied-rows-repair — the last or running repair of rows that
+ * have a file attached and were never checked, and how many rows of how many
+ * clients a press would check now (openspec `tied-rows-repair`).
+ */
+export const adminGetTiedRowsRepair: RequestHandler = async (_req, res) => {
+  res.json(await tiedRowsRepairStatus());
+};
+
+const TIED_ROWS_REPAIR_REFUSALS: Record<RepairStartRefusal, string> = {
+  kill_switch: 'The platform kill switch is on.',
+  already_running: 'A repair is already running.',
+  nothing_to_check: 'No row has an attached file that was never checked.',
+};
+
+/**
+ * POST /api/admin/tied-rows-repair — start the repair. It answers at once
+ * (202) and the walk continues in the background; no planner run follows it
+ * and no client is messaged. Refused (409) while the kill switch is on, while
+ * a repair is running, and when there is nothing to check.
+ */
+export const adminStartTiedRowsRepair: RequestHandler = async (req, res) => {
+  const admin = await users.getById(req.realUserId!);
+  const started = await startTiedRowsRepair({ id: req.realUserId!, name: admin?.name ?? admin?.email ?? req.realUserId! });
+  if (!started.ok) {
+    res.status(409).json({ error: TIED_ROWS_REPAIR_REFUSALS[started.reason], code: started.reason });
+    return;
+  }
+  res.status(202).json(await tiedRowsRepairStatus());
 };
 
 /** PUT /api/admin/model — switch every LLM call, for every accountant and client, to this model. */

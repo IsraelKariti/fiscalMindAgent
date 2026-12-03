@@ -196,6 +196,26 @@ Chart: Notion "File handling", "Steps 5 to 7 in detail". Step 1
 | A batch of documents, one after the other | `DOC/verifyDocument.ts` · `verifyBatch` → `DOC/verifyBatchRules.ts` · `runVerificationBatch` |
 | Several fetched files for one document: each is checked (steps 2 to 7) until one passes; none passes → the first failed file reopens it | `DOC/verifyDocument.ts` · `verifyCollectedDocumentFiles` (`checkOneFile`) → `DOC/verifyBatchRules.ts` · `decideAcrossFiles` |
 
+### The admin's repair of rows that were never checked (openspec `tied-rows-repair`)
+
+Before commit `2b6eed4` a `tie_file` without `mark_collected` attached the
+file and left the row pending with no check. The repair runs the same check
+(steps 2 to 13 above) on those rows. It starts no planner run and sends
+nothing; each client's next ordinary planner run sees the new row states.
+
+| Step | File · function |
+| --- | --- |
+| Admin presses "check now" on `#/settings` (`POST /api/admin/tied-rows-repair`, answers 202; `GET` returns the state and the preview) | `api/admin.ts` · `adminStartTiedRowsRepair`, `adminGetTiedRowsRepair` |
+| May it start? Kill switch on / a repair running / nothing to check → refused | `DOC/tiedRowsRepairCore.ts` · `startRepair` → `DOC/tiedRowsRepairRules.ts` · `refuseRepairStart` |
+| Which clients may have such a row (live, declaration open; paused and test clients included) | `db/queries/clients.ts` · `listOpenWithUncheckedTiedRows` |
+| Which rows of a client: pending (or collected), no check result, an analysed readable file of a readable type attached; newest file first | `DOC/tiedRowsRepairRules.ts` · `repairTargets` |
+| The rows and clients a press would take (the number on the page) | `DOC/tiedRowsRepairCore.ts` · `previewRepair` |
+| The walk: client after client, row after row, state saved after every row; stops on the kill switch or a provider hold | `DOC/tiedRowsRepairCore.ts` · `runRepair` |
+| One row, under the client lock: decide again, mark collected, run the check | `DOC/tiedRowsRepairCore.ts` · `repairOneRow` → `DOC/verifyDocument.ts` · `verifyCollectedDocumentFiles` (not `verifyBatch`: no "processing" stamp) |
+| The check gave no result (threw, skipped, provider held) → the row is pending and unchecked again | `db/queries/clientDocuments.ts` · `revertUncheckedToPending` |
+| The client's rows are done: one `repair.tied_rows_checked` step (admin as actor, every row with its outcome), monday status column synced | `DOC/tiedRowsRepairCore.ts` · `finishClient` → `DOC/tiedRowsRepair.ts` · `recordRepairStep` |
+| The state of the run (`app_settings` key `tied_rows_repair`); a running state with no progress for 10 minutes reads as stopped | `DOC/tiedRowsRepair.ts` · `realRepairDeps` (`readState`, `saveState`); `DOC/tiedRowsRepairRules.ts` · `effectiveRepairState`, `countOutcome` |
+
 ## F. The reply after a check
 
 | Step | File · function |

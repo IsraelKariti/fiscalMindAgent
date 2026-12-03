@@ -1048,6 +1048,36 @@ export interface MessageTimingState {
   afterSendDelaySeconds: number;
 }
 
+/**
+ * The admin's repair of rows that have a file attached and were never checked
+ * (openspec `tied-rows-repair`): the last or running run, and how many rows of
+ * how many clients a press would check now.
+ */
+export interface TiedRowsRepairRun {
+  status: 'running' | 'done' | 'stopped';
+  startedAt: string;
+  startedBy: { id: string; name: string };
+  finishedAt: string | null;
+  /** Rows the run set out to check, and how many it has handled so far. */
+  total: number;
+  handled: number;
+  /** Clients with at least one checked row. */
+  clients: number;
+  approved: number;
+  /** Rejected: the row is "required" again with its reasons. */
+  reopened: number;
+  /** Handed to the accountant by the check itself. */
+  stalled: number;
+  failed: number;
+  skipped: number;
+  stopReason: 'provider_held' | 'kill_switch' | 'interrupted' | 'error' | null;
+}
+
+export interface TiedRowsRepairState {
+  state: TiedRowsRepairRun | null;
+  candidates: { rows: number; clients: number };
+}
+
 export interface GeminiModelState {
   model: string;
   /** True when set by an admin; false while running on the server's env default. */
@@ -1656,6 +1686,9 @@ export const api = {
   adminGetMessageTiming: () => request<MessageTimingState>('/admin/message-timing'),
   adminSetMessageTiming: (timing: MessageTimingState) =>
     request<MessageTimingState>('/admin/message-timing', { method: 'PUT', body: JSON.stringify(timing) }),
+  adminGetTiedRowsRepair: () => request<TiedRowsRepairState>('/admin/tied-rows-repair'),
+  /** Starts the repair; it runs in the background. 409 with a `code` when it may not start. */
+  adminStartTiedRowsRepair: () => request<TiedRowsRepairState>('/admin/tied-rows-repair', { method: 'POST' }),
   adminGetModel: () => request<GeminiModelState>('/admin/model'),
   adminSetModel: (model: string) =>
     request<GeminiModelState>('/admin/model', { method: 'PUT', body: JSON.stringify({ model }) }),

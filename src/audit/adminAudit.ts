@@ -35,6 +35,7 @@ const KNOWN_ROUTES: Record<string, { action: `admin.${string}`; severity: AuditS
   'POST /admin/agent-review-mode': { action: 'admin.agent_review_mode_set', severity: 'warning' },
   'POST /admin/agent-admin-pause': { action: 'admin.agent_admin_pause_set', severity: 'warning' },
   'POST /admin/clients/:clientId/admin-pause': { action: 'admin.client_admin_pause_set', severity: 'warning' },
+  'POST /admin/tied-rows-repair': { action: 'admin.tied_rows_repair_started', severity: 'warning' },
 };
 
 /**

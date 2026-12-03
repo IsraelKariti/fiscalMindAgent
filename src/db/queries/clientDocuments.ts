@@ -429,3 +429,18 @@ export async function revertToPending(
   );
   return rows[0] ?? null;
 }
+
+/**
+ * The admin's repair (openspec `tied-rows-repair`): a row it marked collected
+ * whose check ended with no result (an error, a read hiccup, a provider hold)
+ * goes back to pending with no result, so a later press can try again. Only a
+ * collected row that carries no check result moves. True when the row moved.
+ */
+export async function revertUncheckedToPending(id: string, clientId: string): Promise<boolean> {
+  const { rowCount } = await pool.query(
+    `UPDATE client_documents SET status = 'pending', updated_at = now()
+     WHERE id = $1 AND client_id = $2 AND status = 'collected' AND verification IS NULL`,
+    [id, clientId],
+  );
+  return (rowCount ?? 0) > 0;
+}

@@ -496,6 +496,31 @@ export async function listOverdueForAgentTypes(todayLocal: string, agentTypes: s
 }
 
 /**
+ * The admin's repair (openspec `tied-rows-repair`): the live clients with an
+ * open declaration that have at least one row with an analysed file attached
+ * and no check result. A coarse filter — tiedRowsRepairRules.ts `repairTargets`
+ * decides each row. Paused clients and test clients are included: the repair
+ * sends nothing. Oldest client first, so two runs walk in the same order.
+ */
+export async function listOpenWithUncheckedTiedRows(agentTypes: string[]): Promise<ClientRow[]> {
+  const { rows } = await pool.query<ClientRow>(
+    `SELECT c.* FROM clients c
+     JOIN agent_instances ai ON ai.id = c.agent_instance_id
+     WHERE ai.agent_type = ANY($1::text[])
+       AND c.deleted_at IS NULL AND c.goal_status = 'pending'
+       AND EXISTS (
+         SELECT 1 FROM client_documents d
+         JOIN document_files f ON f.client_document_id = d.id
+         WHERE d.client_id = c.id AND d.status IN ('pending', 'collected')
+           AND d.verification IS NULL AND f.analysis_status = 'done'
+       )
+     ORDER BY c.created_at, c.id`,
+    [agentTypes],
+  );
+  return rows;
+}
+
+/**
  * Atomically claims an overdue client: pauses it and stamps both overdue
  * markers. The WHERE conditions make concurrent scans (boot + cron) race-safe —
  * only one run gets the row back; null means another run already handled it or

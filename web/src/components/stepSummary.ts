@@ -302,6 +302,13 @@ const MAPPINGS: Record<string, Mapping> = {
     const items = documents.map((r) => (isRecord(r) ? `${docLabel(r)} — ${str(r['outcome']) ?? '?'}` : docLabel(r)));
     return { rows: list('documents', items), consumed: ['documents'] };
   },
+  // The admin's repair (openspec `tied-rows-repair`): every row it checked
+  // with its outcome, and whether the client's list is now fully settled.
+  'repair.tied_rows_checked': (d) => {
+    const documents = Array.isArray(d['documents']) ? d['documents'] : [];
+    const items = documents.map((r) => (isRecord(r) ? `${docLabel(r)} — ${str(r['outcome']) ?? '?'}` : docLabel(r)));
+    return { rows: [...list('documents', items), ...(typeof d['listSettled'] === 'boolean' ? [yesNo('listSettled', d['listSettled'])] : [])], consumed: ['documents', 'listSettled'] };
+  },
 };
 
 /**

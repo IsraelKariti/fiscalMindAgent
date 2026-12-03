@@ -97,6 +97,9 @@ function CallChip({ call, files, showCost }: { call: LlmCallSummary; files: Step
   const file = call.documentFileId ? files.byId.get(call.documentFileId) : undefined;
   const fileLabel = file ? files.attachmentLabel(file) : (call.documentFileName ?? null);
   // The file label leads the tooltip too: the chip clips a long one.
+  // Each part sits between the Unicode marks U+2068 and U+2069, so it keeps its
+  // own text direction: without them the Hebrew date splits inside the
+  // left-to-right line and its day number lands at the far end.
   const tooltip = [
     ...(fileLabel ? [fileLabel] : []),
     formatTimestamp(call.createdAt),
@@ -104,7 +107,9 @@ function CallChip({ call, files, showCost }: { call: LlmCallSummary; files: Step
     `${fullPriceInputTokens(call).toLocaleString(LOCALE)}/${call.outputTokens.toLocaleString(LOCALE)} tok`,
     call.cost === null ? '—' : formatUsd(call.cost),
     ...(call.error ? [call.error] : []),
-  ].join(' · ');
+  ]
+    .map((part) => `⁨${part}⁩`)
+    .join(' · ');
   return (
     <li className="timeline-trace timeline-trace-call" dir="ltr">
       <button

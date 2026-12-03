@@ -18,19 +18,28 @@ export type TimelineRow = { kind: 'message'; at: number; email: Email; index: nu
 
 const ROW_RANK = { step: 0, call: 1, message: 2, draft: 2 } as const;
 
+/** The stage (`llm_calls.purpose`) of the planner's calls — the ones the planner calls toggle shows on their own. */
+export const PLANNER_PURPOSE = 'planner';
+
 export interface TraceToggles {
+  /** Every LLM call row, the planner's included. */
   calls: boolean;
   steps: boolean;
+  /** The planner's call rows alone (openspec `trace-planner-calls-toggle`). */
+  plannerCalls?: boolean;
 }
 
 /**
  * Merges the thread with the trace rows the toggles ask for.
  *
+ * A planner call shows while the LLM calls toggle or the planner calls toggle
+ * is on; a call of any other stage only while the LLM calls toggle is on.
+ *
  * The endpoint flags a draft a re-plan discarded, the `send_reply` step that
  * scheduled it and the `planner` call that wrote it (unless that
- * call's cycle also applied state). With the LLM calls toggle off, none of
+ * call's cycle also applied state). With both call toggles off, none of
  * them show — a planning step whose only output was thrown away is noise.
- * With it on, the discarded drafts show as rows of their own, their calls
+ * With either on, the discarded drafts show as rows of their own, their calls
  * show like any call, and their steps show when the code steps toggle is on
  * as well (a step of a draft the viewer cannot see is noise again).
  */
@@ -42,19 +51,21 @@ export function mergeTrace(emails: Email[], trace: AdminConversation | null, sho
     index,
   }));
   if (!trace) return rows;
+  const anyCalls = show.calls || show.plannerCalls === true;
   // A call's row is written when the answer arrives (createdAt = end), while
   // its gate is audited right after — order calls by their START so the call
   // precedes the gate that checks it.
-  if (show.calls)
+  if (anyCalls)
     for (const call of trace.calls) {
+      if (!show.calls && call.purpose !== PLANNER_PURPOSE) continue;
       rows.push({ kind: 'call', at: Date.parse(call.createdAt) - (call.durationMs ?? 0), call });
     }
   if (show.steps)
     for (const step of trace.steps) {
-      if (step.discarded && !show.calls) continue;
+      if (step.discarded && !anyCalls) continue;
       rows.push({ kind: 'step', at: Date.parse(step.occurredAt), step });
     }
-  if (show.calls)
+  if (anyCalls)
     for (const message of trace.messages) {
       if (message.discarded !== true) continue;
       rows.push({ kind: 'draft', at: Date.parse(message.createdAt), message });

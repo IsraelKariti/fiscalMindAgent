@@ -1402,6 +1402,8 @@ const he = {
   llmBackupSameProvider: 'מודל הגיבוי חייב להיות מספק אחר מזה של המודל הראשי.',
   adminConversationShowSteps: 'הצג קריאות LLM ושלבי קוד בציר הזמן',
   conversationTraceCalls: 'קריאות LLM',
+  conversationTracePlannerCalls: 'קריאות מתכנן',
+  conversationTracePlannerCallsTitle: 'למנהל בלבד: מציג את קריאות המתכנן בלבד, גם כשהתיבה "קריאות LLM" כבויה. כשהיא דולקת מוצגות כל הקריאות.',
   conversationTraceSteps: 'שלבי קוד',
   conversationTraceCosts: 'עלויות',
   conversationTraceCostsTitle: 'למנהל בלבד: מציג ליד כל קריאת מודל את עלותה בדולרים, כפי שנרשמה בזמן הקריאה.',

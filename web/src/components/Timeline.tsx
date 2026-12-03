@@ -55,16 +55,19 @@ function hasSyntheticName(file: DocumentFile): boolean {
   return /^whatsapp-media-[\d-]+\./.test(file.filename);
 }
 
-// Three independent toggles (LLM calls / code steps / costs), each remembered
-// per browser. The costs toggle (openspec `admin-llm-call-costs`) starts ON;
-// the other two start off.
+// Four independent toggles (LLM calls / planner calls / code steps / costs),
+// each remembered per browser. The costs toggle (openspec
+// `admin-llm-call-costs`) starts ON; the others start off. The planner calls
+// toggle (openspec `trace-planner-calls-toggle`) shows the planner's call rows
+// on their own, with the LLM calls toggle off.
 const TRACE_KEYS = {
   calls: 'fm.conversationTrace.calls',
+  plannerCalls: 'fm.conversationTrace.plannerCalls',
   steps: 'fm.conversationTrace.steps',
   costs: 'fm.conversationTrace.costs',
 } as const;
 type TraceKind = keyof typeof TRACE_KEYS;
-const TRACE_DEFAULTS: Record<TraceKind, boolean> = { calls: false, steps: false, costs: true };
+const TRACE_DEFAULTS: Record<TraceKind, boolean> = { calls: false, plannerCalls: false, steps: false, costs: true };
 
 function readTraceToggle(kind: TraceKind): boolean {
   try {
@@ -521,11 +524,14 @@ export function Timeline({
   const { isAdmin } = useViewer();
   const traceAvailable = isAdmin && clientId !== undefined;
   const [showCalls, setShowCalls] = useState<boolean>(() => readTraceToggle('calls'));
+  const [showPlannerCalls, setShowPlannerCalls] = useState<boolean>(() => readTraceToggle('plannerCalls'));
   const [showSteps, setShowSteps] = useState<boolean>(() => readTraceToggle('steps'));
   const [showCosts, setShowCosts] = useState<boolean>(() => readTraceToggle('costs'));
   const [trace, setTrace] = useState<AdminConversation | null>(null);
   const [traceError, setTraceError] = useState<string | null>(null);
-  const traceOn = traceAvailable && (showCalls || showSteps);
+  // Some call rows are on screen: all of them, or the planner's alone.
+  const showAnyCalls = showCalls || showPlannerCalls;
+  const traceOn = traceAvailable && (showAnyCalls || showSteps);
   // Fetched for any admin viewer, not only with a trace toggle on: the same
   // payload tells whether the scheduled draft awaits admin review (048), which
   // drives the in-conversation approve button below.
@@ -609,8 +615,14 @@ export function Timeline({
   useEffect(() => {
     if (sentNowId && pendingReview && pendingReview.id !== sentNowId) setSentNowId(null);
   }, [sentNowId, pendingReview]);
+  const traceSetters: Record<TraceKind, (on: boolean) => void> = {
+    calls: setShowCalls,
+    plannerCalls: setShowPlannerCalls,
+    steps: setShowSteps,
+    costs: setShowCosts,
+  };
   const toggleTrace = (kind: TraceKind, on: boolean) => {
-    (kind === 'calls' ? setShowCalls : kind === 'steps' ? setShowSteps : setShowCosts)(on);
+    traceSetters[kind](on);
     try {
       localStorage.setItem(TRACE_KEYS[kind], on ? '1' : '0');
     } catch {
@@ -884,12 +896,17 @@ export function Timeline({
                 <input id="conversation-trace-calls" type="checkbox" checked={showCalls} onChange={(e) => toggleTrace('calls', e.target.checked)} />
                 {t.conversationTraceCalls}
               </label>
+              {/* Always offered: with the LLM calls toggle off it shows the planner's calls alone. */}
+              <label className="muted timeline-trace-toggle" title={t.conversationTracePlannerCallsTitle}>
+                <input id="conversation-trace-planner-calls" type="checkbox" checked={showPlannerCalls} onChange={(e) => toggleTrace('plannerCalls', e.target.checked)} />
+                {t.conversationTracePlannerCalls}
+              </label>
               <label className="muted timeline-trace-toggle" title={t.conversationTraceTitle}>
                 <input id="conversation-trace-steps" type="checkbox" checked={showSteps} onChange={(e) => toggleTrace('steps', e.target.checked)} />
                 {t.conversationTraceSteps}
               </label>
               {/* Only meaningful while call rows are shown; the stored choice survives while hidden. */}
-              {showCalls && (
+              {showAnyCalls && (
                 <label className="muted timeline-trace-toggle" title={t.conversationTraceCostsTitle}>
                   <input id="conversation-trace-costs" type="checkbox" checked={showCosts} onChange={(e) => toggleTrace('costs', e.target.checked)} />
                   {t.conversationTraceCosts}
@@ -949,7 +966,7 @@ export function Timeline({
         )}
         {traceError && traceOn && <div className="error-banner">{traceError}</div>}
         <ol className="timeline" ref={listRef}>
-          {mergeTrace(visibleEmails, traceOn ? visibleTrace : null, { calls: showCalls, steps: showSteps }).map((row) => {
+          {mergeTrace(visibleEmails, traceOn ? visibleTrace : null, { calls: showCalls, steps: showSteps, plannerCalls: showPlannerCalls }).map((row) => {
             if (row.kind !== 'message') {
               return (
                 <TraceRow

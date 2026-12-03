@@ -108,3 +108,45 @@ test('a discarded send_whatsapp_text step is hidden with the LLM calls off and s
   assert.equal(rows({ calls: false, steps: true }).includes('step:s-wa'), false);
   assert.equal(rows({ calls: true, steps: true }).includes('step:s-wa'), true);
 });
+
+// The planner calls toggle (openspec `trace-planner-calls-toggle`): the
+// planner's call rows on their own. A per-file call (here a document
+// extraction that ran between the two planner calls) needs the LLM calls toggle.
+const extraction = { id: 'c-extract', purpose: 'extract_document', createdAt: at(21), durationMs: 1000 } as unknown as LlmCallSummary;
+const withExtraction = { ...trace, calls: [...trace.calls, extraction] } as AdminConversation;
+const idsWithExtraction = (show: { calls: boolean; steps: boolean; plannerCalls?: boolean }) =>
+  mergeTrace([inbound], withExtraction, show).map((r) =>
+    r.kind === 'message' ? `message:${r.email.id}` : r.kind === 'call' ? `call:${r.call.id}` : r.kind === 'draft' ? `draft:${r.message.id}` : `step:${r.step.id}`,
+  );
+
+test('planner calls alone: the planner calls and the discarded draft, no other call', () => {
+  assert.deepEqual(idsWithExtraction({ calls: false, steps: false, plannerCalls: true }), [
+    'message:in',
+    'call:c-old',
+    'draft:old',
+    'call:c-live',
+  ]);
+});
+
+test('planner calls with code steps: the discarded step shows too', () => {
+  assert.deepEqual(idsWithExtraction({ calls: false, steps: true, plannerCalls: true }), [
+    'message:in',
+    'call:c-old',
+    'step:s-old',
+    'draft:old',
+    'call:c-live',
+    'step:s-live',
+  ]);
+});
+
+test('LLM calls on: every call once, whatever the planner calls toggle says', () => {
+  const all = ['message:in', 'call:c-old', 'draft:old', 'call:c-extract', 'call:c-live'];
+  assert.deepEqual(idsWithExtraction({ calls: true, steps: false, plannerCalls: true }), all);
+  assert.deepEqual(idsWithExtraction({ calls: true, steps: false, plannerCalls: false }), all);
+  assert.deepEqual(idsWithExtraction({ calls: true, steps: false }), all);
+});
+
+test('both call toggles off: no call and no discarded draft', () => {
+  assert.deepEqual(idsWithExtraction({ calls: false, steps: false, plannerCalls: false }), ['message:in']);
+  assert.deepEqual(idsWithExtraction({ calls: false, steps: true, plannerCalls: false }), ['message:in', 'step:s-live']);
+});

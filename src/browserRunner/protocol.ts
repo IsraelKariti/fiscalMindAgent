@@ -18,6 +18,23 @@
  * runner that lacks the routes; 5 = 502 error bodies may carry `code`
  * 'details_mismatch' (the site refused the login details, openspec
  * `fetch-login-details-mismatch`, 2026-12-01) — the worker acts on it, so an
- * older runner would silently report the refusal as a generic failure.
+ * older runner would silently report the refusal as a generic failure; 6 =
+ * the start-login body carries the required `route` ('proxy' | 'direct',
+ * openspec `admin-fetch-proxy-toggle`, 2026-12-04) — the worker decides the
+ * route from the admin's choice, so an older runner would ignore it and pick
+ * the route from its own environment.
  */
-export const RUNNER_PROTOCOL_VERSION = 5;
+export const RUNNER_PROTOCOL_VERSION = 6;
+
+/** The outbound route of one fetch session (openspec `admin-fetch-proxy-toggle`). */
+export type FetchRoute = 'proxy' | 'direct';
+
+/**
+ * The route of a provider nobody chose a route for: through the proxy only
+ * when the provider has a variable of its own. The shared proxy never moves
+ * the default, so setting it changes no route by itself. Pure; one definition
+ * for the worker and the runner's scripts.
+ */
+export function defaultRoute(hasOwnProxy: boolean): FetchRoute {
+  return hasOwnProxy ? 'proxy' : 'direct';
+}

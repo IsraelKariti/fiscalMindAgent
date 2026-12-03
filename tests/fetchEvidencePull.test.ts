@@ -64,7 +64,7 @@ test('a failed login pulls and stores every step item before the error is thrown
       return true;
     },
   });
-  await assert.rejects(client.startLogin('s1', 'stub', { idNumber: '1' }), /login button never appeared/);
+  await assert.rejects(client.startLogin('s1', 'stub', { idNumber: '1' }, 'proxy'), /login button never appeared/);
   assert.deepEqual(
     stored.map((s) => [s.sessionId, s.item.record.seq, s.item.record.name, s.item.screenshot?.toString('utf8'), s.item.html?.toString('utf8') ?? null]),
     [
@@ -97,7 +97,7 @@ test('when the runner has no evidence to pull, the 502 screenshot is kept as a f
       return true;
     },
   });
-  await assert.rejects(client.startLogin('s1', 'stub', { idNumber: '1' }), /login button never appeared/);
+  await assert.rejects(client.startLogin('s1', 'stub', { idNumber: '1' }, 'proxy'), /login button never appeared/);
   assert.equal(stored.length, 1);
   assert.equal(stored[0]?.record.name, 'login-failed-fallback');
   assert.equal(stored[0]?.screenshot?.toString('utf8'), 'FALLBACK');
@@ -139,7 +139,7 @@ test('a later pull that is rejected keeps the 502 screenshot as a fallback, even
       return true;
     },
   });
-  await client.startLogin('s1', 'phoenix', { idNumber: '1' });
+  await client.startLogin('s1', 'phoenix', { idNumber: '1' }, 'proxy');
   await assert.rejects(client.submitOtp('s1', '123456'), /locator.click/);
   assert.ok(otpAsked);
   assert.deepEqual(

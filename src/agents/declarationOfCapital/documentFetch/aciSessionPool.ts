@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ContainerInstanceManagementClient } from '@azure/arm-containerinstance';
 import { DefaultAzureCredential } from '@azure/identity';
-import { documentFetchProxiedProviders, documentFetchProxyEnv, env } from '../../../config/env.js';
+import { documentFetchProxiedProviders, documentFetchProxyEnv, documentFetchSharedProxySet, env } from '../../../config/env.js';
 import { logger } from '../../../util/logger.js';
 import { FetchAtCapacityError } from './types.js';
 
@@ -47,9 +47,9 @@ export interface ContainerEnvVar {
 
 /**
  * The session container's environment (openspec `fetch-egress-proxy`): the
- * runner token, the OTP-wait TTL, and every configured per-provider egress
- * proxy (`DOCUMENT_FETCH_PROXY_<PROVIDER>`) as a secure value — ARM never
- * shows those back. Pure; exported for the test.
+ * runner token, the OTP-wait TTL, and every configured egress proxy (the
+ * shared `DOCUMENT_FETCH_PROXY` and each `DOCUMENT_FETCH_PROXY_<PROVIDER>`)
+ * as a secure value — ARM never shows those back. Pure; exported for the test.
  */
 export function containerEnvFor(runnerToken: string, sessionTtlMs: number, proxyEnv: Record<string, string>): ContainerEnvVar[] {
   return [
@@ -135,7 +135,13 @@ export async function provisionSessionContainer(sessionId: string): Promise<stri
     throw err;
   }
   ipCache.set(name, ip);
-  logger.info('document fetch: session container ready', { sessionId, group: name, ip, proxies: documentFetchProxiedProviders() });
+  logger.info('document fetch: session container ready', {
+    sessionId,
+    group: name,
+    ip,
+    proxies: documentFetchProxiedProviders(),
+    sharedProxy: documentFetchSharedProxySet(),
+  });
   return baseUrlOf(ip);
 }
 

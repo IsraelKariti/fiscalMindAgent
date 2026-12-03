@@ -15,6 +15,7 @@ import { getHoldsFresh } from '../gemini/providerOutage.js';
 import { probeAllHolds } from '../orchestration/outageRecovery.js';
 import { defaultTaxYear } from '../agents/shared/taxYear.js';
 import { loadSiteAccessReport } from '../agents/declarationOfCapital/documentFetch/siteAccessReport.js';
+import { saveSiteRoute } from '../agents/declarationOfCapital/documentFetch/fetchRoute.js';
 import { RESERVED } from './mailbox.js';
 import { env } from '../config/env.js';
 import { computeCost, getPricingForModel } from '../gemini/pricing.js';
@@ -1114,4 +1115,33 @@ export const adminRemoveFromWhitelist: RequestHandler = async (req, res) => {
  */
 export const adminSiteAccess: RequestHandler = async (_req, res) => {
   res.json(await loadSiteAccessReport());
+};
+
+const SiteRouteSchema = z.object({ route: z.enum(['proxy', 'direct']) }).strict();
+
+const SITE_ROUTE_REFUSALS = {
+  unknown_provider: 'Unknown site.',
+  no_proxy: 'No proxy is configured for this site.',
+} as const;
+
+/**
+ * PUT /api/admin/site-access/routes/:provider — the outbound route of one
+ * site's website fetch, through the proxy or directly (openspec
+ * `admin-fetch-proxy-toggle`). Applies from that site's next login; a refused
+ * change leaves the stored choice as it was.
+ */
+export const adminSetSiteRoute: RequestHandler = async (req, res) => {
+  const provider = z.string().min(1).max(60).safeParse(req.params.provider);
+  const parsed = SiteRouteSchema.safeParse(req.body);
+  if (!provider.success || !parsed.success) {
+    res.status(400).json({ error: 'The route must be "proxy" or "direct".' });
+    return;
+  }
+  const saved = await saveSiteRoute(provider.data, parsed.data.route);
+  if (!saved.ok) {
+    res.status(400).json({ error: SITE_ROUTE_REFUSALS[saved.refusal] });
+    return;
+  }
+  logger.info('fetch route changed', { adminUserId: req.realUserId, provider: provider.data, route: parsed.data.route });
+  res.json({ routes: saved.routes });
 };

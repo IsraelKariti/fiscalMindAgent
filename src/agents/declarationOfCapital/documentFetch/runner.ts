@@ -7,6 +7,7 @@ import { publishClientUpdated } from '../../../events/clientEvents.js';
 import { removeFutureEmail } from '../../../orchestration/removeFutureEmail.js';
 import { setFutureEmail } from '../../../orchestration/setFutureEmail.js';
 import { getFetchClient } from './fetchClient.js';
+import { resolveFetchRoute } from './fetchRoute.js';
 import { evidencePrefixFor } from './stepEvidence.js';
 import { detailsMismatchMessage, getProviderSpec, type FetchProviderSpec } from './providers.js';
 import { FetchAtCapacityError, LoginDetailsMismatchError, NoDocumentsOnSiteError, OtpRejectedError, SessionGoneError } from './types.js';
@@ -163,7 +164,11 @@ async function runStartLogin(job: Extract<DocumentFetchJob, { kind: 'start_login
   await documentFetchSessions.updateStatus(sessionId, 'logging_in');
   const fetchClient = getFetchClient();
   try {
-    await fetchClient.startLogin(sessionId, spec.id, credentials);
+    // The route is decided once, here, from the admin's choice as stored now
+    // (openspec `admin-fetch-proxy-toggle`); the session keeps it until it ends.
+    const route = await resolveFetchRoute(spec.id);
+    logger.info('document fetch: starting login', { sessionId, clientId: client.id, provider: spec.id, route });
+    await fetchClient.startLogin(sessionId, spec.id, credentials, route);
     sessionTracker.put({ sessionId, clientId: client.id, provider: spec.id });
     await documentFetchSessions.updateStatus(sessionId, 'awaiting_otp', { otpRequestedAt: new Date() });
     // The credential submit just fired the real OTP, which lives ~4 minutes.

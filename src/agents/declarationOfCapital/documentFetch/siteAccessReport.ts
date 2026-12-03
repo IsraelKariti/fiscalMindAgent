@@ -1,6 +1,8 @@
 import * as siteAccess from '../../../db/queries/siteAccess.js';
 import { ACCESS_CATALOG, ACCESS_GROUPS, isBuilt, providerProductKeys, type AccessEntry, type AccessGroup } from './accessCatalog.js';
 import { DETAILS_MISMATCH_ERROR_PREFIX, NO_DOCUMENTS_ERROR_PREFIX } from './types.js';
+import { loadSiteRoutes } from './fetchRoute.js';
+import type { SiteRouteReport } from './fetchRouteRules.js';
 
 /**
  * The admin site-access report (openspec `admin-site-access`): the catalog
@@ -145,7 +147,17 @@ export function buildSiteAccessReport(inputs: SiteAccessInputs, catalog: readonl
   return { groups };
 }
 
-export async function loadSiteAccessReport(): Promise<SiteAccessReport> {
-  const [counts, recent, last] = await Promise.all([siteAccess.countAccesses(), siteAccess.recentFinished(), siteAccess.lastAccess()]);
-  return buildSiteAccessReport({ counts, recent, last });
+/** What the site-access screen loads: the catalog report plus the outbound-route cards (openspec `admin-fetch-proxy-toggle`). */
+export interface SiteAccessScreenReport extends SiteAccessReport {
+  routes: SiteRouteReport[];
+}
+
+export async function loadSiteAccessReport(): Promise<SiteAccessScreenReport> {
+  const [counts, recent, last, routes] = await Promise.all([
+    siteAccess.countAccesses(),
+    siteAccess.recentFinished(),
+    siteAccess.lastAccess(),
+    loadSiteRoutes(),
+  ]);
+  return { ...buildSiteAccessReport({ counts, recent, last }), routes };
 }

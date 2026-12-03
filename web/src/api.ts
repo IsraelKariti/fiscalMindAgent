@@ -781,8 +781,24 @@ export interface SiteAccessGroup {
   entries: SiteAccessEntry[];
 }
 
+/** The outbound route of a website fetch (openspec `admin-fetch-proxy-toggle`). */
+export type FetchRoute = 'proxy' | 'direct';
+
+/** One built site's card in the "outbound route" group of the site-access screen. */
+export interface SiteRoute {
+  provider: string;
+  nameHe: string;
+  /** A proxy exists for this site: its own, or the shared one. */
+  proxyAvailable: boolean;
+  /** host:port of the proxy the site would use; never credentials. */
+  proxyHost: string | null;
+  /** The route the site's next login gets. */
+  route: FetchRoute;
+}
+
 export interface SiteAccessReply {
   groups: SiteAccessGroup[];
+  routes: SiteRoute[];
 }
 
 /** The admin fallbacks page (GET /admin/llm-fallbacks, openspec `fallbacks-dashboard`). */
@@ -1534,6 +1550,12 @@ export const api = {
   },
   adminGetLlmFallbacks: (days: FallbackDays) => request<FallbacksReply>(`/admin/llm-fallbacks${days ? `?days=${days}` : ''}`),
   adminSiteAccess: () => request<SiteAccessReply>('/admin/site-access'),
+  /** Sets one site's outbound route; applies from its next login. Refused (400) for "proxy" when the site has no proxy. */
+  adminSetSiteRoute: (provider: string, route: FetchRoute) =>
+    request<{ routes: SiteRoute[] }>(`/admin/site-access/routes/${encodeURIComponent(provider)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ route }),
+    }),
   /** A website fetch's step evidence (404 for an unknown session; empty steps when none was kept). */
   adminFetchEvidence: (sessionId: string) => request<FetchEvidenceReply>(`/admin/document-fetch/${sessionId}/evidence`),
   /** Same-origin URLs of one evidence file (admin pages never run inside monday, so no ?sessionToken=). */

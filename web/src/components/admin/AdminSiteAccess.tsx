@@ -1,18 +1,43 @@
-import { useEffect, useState } from 'react';
-import { api, type SiteAccessEntry, type SiteAccessGroup, type SiteAccessReply, type SiteHealth } from '../../api';
+import { useEffect, useState, type CSSProperties } from 'react';
+import {
+  api,
+  type FetchRoute,
+  type SiteAccessEntry,
+  type SiteAccessGroup,
+  type SiteAccessReply,
+  type SiteHealth,
+  type SiteRoute,
+} from '../../api';
 import { formatTimestamp, LOCALE } from '../../format';
 import { useT } from '../../i18n';
 
 /**
  * Site access monitor (openspec `admin-site-access`): three sections (pension
  * funds, study funds, other sites), one card per site × product with a built
- * badge, a health badge, four access counts and the last access. Read-only;
- * one admin route, loaded when the screen opens.
+ * badge, a health badge, four access counts and the last access, loaded when
+ * the screen opens. Above them, the outbound route of each built site
+ * (openspec `admin-fetch-proxy-toggle`): through the proxy or directly — the
+ * one thing on this screen an admin can change.
  */
 export function AdminSiteAccess() {
   const { t } = useT();
   const [data, setData] = useState<SiteAccessReply | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  /** The site whose route is being saved; its switch is disabled meanwhile. */
+  const [saving, setSaving] = useState<string | null>(null);
+
+  // The card shows the stored route until the save answers, so a failed save
+  // leaves it where it was.
+  const changeRoute = (provider: string, route: FetchRoute) => {
+    setSaving(provider);
+    setSaveError(null);
+    api
+      .adminSetSiteRoute(provider, route)
+      .then(({ routes }) => setData((d) => (d ? { ...d, routes } : d)))
+      .catch(() => setSaveError(t.siteAccessRouteSaveFailed))
+      .finally(() => setSaving(null));
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -33,9 +58,88 @@ export function AdminSiteAccess() {
   return (
     <div className="site-access-page">
       <p className="muted site-access-intro">{t.siteAccessIntro}</p>
-      {error && <div className="error-banner">{error}</div>}
+      {(error || saveError) && <div className="error-banner">{error ?? saveError}</div>}
       {!error && !data && <p className="muted">{t.loading}</p>}
+      {data && data.routes.length > 0 && <RouteGroup routes={data.routes} saving={saving} onChange={changeRoute} />}
       {data && data.groups.map((g) => <SiteGroup key={g.key} group={g} />)}
+    </div>
+  );
+}
+
+const ROUTE_OPTIONS: readonly FetchRoute[] = ['proxy', 'direct'];
+
+function RouteGroup({
+  routes,
+  saving,
+  onChange,
+}: {
+  routes: SiteRoute[];
+  saving: string | null;
+  onChange: (provider: string, route: FetchRoute) => void;
+}) {
+  const { t } = useT();
+  return (
+    <section className="site-access-group">
+      <div className="site-access-group-head">
+        <h3 className="site-access-group-title">{t.siteAccessRouteGroup}</h3>
+        <span className="muted site-access-group-meta">{t.siteAccessRouteNote}</span>
+      </div>
+      <div className="site-access-grid">
+        {routes.map((r) => (
+          <RouteCard key={r.provider} route={r} saving={saving === r.provider} onChange={(next) => onChange(r.provider, next)} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * One site's route: a two-way switch that saves on press (no dialog). "Through
+ * the proxy" can be pressed only when a proxy exists for the site; "directly"
+ * always can, so a site left on a proxy that no longer exists can be put back.
+ */
+function RouteCard({ route: r, saving, onChange }: { route: SiteRoute; saving: boolean; onChange: (next: FetchRoute) => void }) {
+  const { t } = useT();
+  const labels: Record<FetchRoute, string> = { proxy: t.siteAccessRouteProxy, direct: t.siteAccessRouteDirect };
+  return (
+    <div className="card site-access-card">
+      <div className="site-access-card-head">
+        <span className="site-access-card-title">{r.nameHe}</span>
+      </div>
+      <div
+        className="seg-control site-route-switch"
+        role="group"
+        aria-label={t.siteAccessRouteLabel(r.nameHe)}
+        style={{ '--seg-i': ROUTE_OPTIONS.indexOf(r.route), '--seg-n': ROUTE_OPTIONS.length } as CSSProperties}
+      >
+        <span className="seg-thumb" aria-hidden="true" />
+        {ROUTE_OPTIONS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={`seg-option ${r.route === option ? 'seg-active' : ''}`}
+            aria-pressed={r.route === option}
+            disabled={saving || r.route === option || (option === 'proxy' && !r.proxyAvailable)}
+            onClick={() => onChange(option)}
+          >
+            {labels[option]}
+          </button>
+        ))}
+      </div>
+      <div className="muted site-route-host">
+        {!r.proxyAvailable ? (
+          <span>{t.siteAccessRouteNoProxy}</span>
+        ) : r.proxyHost ? (
+          <>
+            <span>{t.siteAccessRouteHost}:</span>
+            <span className="mono" dir="ltr">
+              {r.proxyHost}
+            </span>
+          </>
+        ) : (
+          <span>{t.siteAccessRouteHostInvalid}</span>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { env } from '../../../config/env.js';
-import { RUNNER_PROTOCOL_VERSION } from '../../../browserRunner/protocol.js';
+import { RUNNER_PROTOCOL_VERSION, type FetchRoute } from '../../../browserRunner/protocol.js';
 import { logger } from '../../../util/logger.js';
 import { provisionSessionContainer, resolveSessionBaseUrl, teardownSessionContainer } from './aciSessionPool.js';
 import { fallbackShotItem, storeSessionEvidence, type StoredEvidenceItem } from './stepEvidence.js';
@@ -22,8 +22,11 @@ import {
  * in-process (DOCUMENT_FETCH_MOCK=true — no runner needed).
  */
 export interface DocumentFetchClient {
-  /** Launches the login; on return the remote page sits on the OTP screen. */
-  startLogin(sessionId: string, provider: string, credentials: PortalCredentials): Promise<void>;
+  /**
+   * Launches the login through the given outbound route (openspec
+   * `admin-fetch-proxy-toggle`); on return the remote page sits on the OTP screen.
+   */
+  startLogin(sessionId: string, provider: string, credentials: PortalCredentials, route: FetchRoute): Promise<void>;
   /** Submits the OTP. Throws OtpRejectedError (retryable) or SessionGoneError. */
   submitOtp(sessionId: string, otp: string): Promise<void>;
   /** Downloads the agreed document types (documentKeys); the remote session is closed afterwards either way. */
@@ -240,12 +243,12 @@ export class HttpDocumentFetchClient implements DocumentFetchClient {
     return runnerStepErrorFor(body?.code, message, screenshot);
   }
 
-  async startLogin(sessionId: string, provider: string, credentials: PortalCredentials): Promise<void> {
+  async startLogin(sessionId: string, provider: string, credentials: PortalCredentials, route: FetchRoute): Promise<void> {
     await assertRunnerProtocol(await this.baseUrlFor(sessionId), this.fetchImpl);
     this.pulled.delete(sessionId);
     const res = await this.request(sessionId, '/sessions', {
       method: 'POST',
-      body: { sessionId, provider, credentials },
+      body: { sessionId, provider, credentials, route },
     });
     if (res.status === 201) {
       await this.afterStep(sessionId, 'login');
@@ -339,10 +342,10 @@ class AciDocumentFetchClient implements DocumentFetchClient {
     return base;
   });
 
-  async startLogin(sessionId: string, provider: string, credentials: PortalCredentials): Promise<void> {
+  async startLogin(sessionId: string, provider: string, credentials: PortalCredentials, route: FetchRoute): Promise<void> {
     await provisionSessionContainer(sessionId); // FetchAtCapacityError on ACI quota
     try {
-      await this.http.startLogin(sessionId, provider, credentials);
+      await this.http.startLogin(sessionId, provider, credentials, route);
     } catch (err) {
       await teardownSessionContainer(sessionId);
       throw err;

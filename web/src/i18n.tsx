@@ -1045,6 +1045,16 @@ const he = {
   siteAccessCount30: '30 ימים',
   siteAccessLast: 'גישה אחרונה',
   siteAccessNoAccessYet: 'אין גישות עדיין',
+  // Outbound route per site (openspec `admin-fetch-proxy-toggle`).
+  siteAccessRouteGroup: 'נתיב יציאה',
+  siteAccessRouteNote: 'מאיפה הדפדפן של הסוכן יוצא אל כל אתר. שינוי חל מההתחברות הבאה.',
+  siteAccessRouteProxy: 'דרך הפרוקסי',
+  siteAccessRouteDirect: 'ישירות מ-Azure',
+  siteAccessRouteNoProxy: 'לא הוגדר פרוקסי',
+  siteAccessRouteHost: 'פרוקסי',
+  siteAccessRouteHostInvalid: 'כתובת הפרוקסי שהוגדרה אינה תקינה',
+  siteAccessRouteSaveFailed: 'שמירת נתיב היציאה נכשלה.',
+  siteAccessRouteLabel: (name: string) => `נתיב יציאה — ${name}`,
   siteAccessOutcome: {
     delivered: 'הצליחה',
     failed: 'נכשלה',

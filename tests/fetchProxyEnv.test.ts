@@ -1,6 +1,12 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { documentFetchProxiedProviders, documentFetchProxyEnv } from '../src/config/env.js';
+import {
+  documentFetchHasOwnProxy,
+  documentFetchProxiedProviders,
+  documentFetchProxyEnv,
+  documentFetchProxyHosts,
+  documentFetchSharedProxySet,
+} from '../src/config/env.js';
 import { containerEnvFor } from '../src/agents/declarationOfCapital/documentFetch/aciSessionPool.js';
 
 const source = {
@@ -19,6 +25,51 @@ test('only the DOCUMENT_FETCH_PROXY_* pairs pass through, empty ones dropped, va
 test('the proxied provider ids are listed lower-cased, for logs, never the values', () => {
   assert.deepEqual(documentFetchProxiedProviders(source), ['phoenix']);
   assert.deepEqual(documentFetchProxiedProviders({ DOCUMENT_FETCH_PROXY_HAREL: 'http://h', DOCUMENT_FETCH_PROXY_PHOENIX: 'http://p' }), ['harel', 'phoenix']);
+});
+
+const withShared = {
+  ...source,
+  DOCUMENT_FETCH_PROXY_PHOENIX: 'http://ownUser:ownPass@brd.superproxy.io:44445',
+  DOCUMENT_FETCH_PROXY: 'http://sharedUser:sharedPass@brd.superproxy.io:33335',
+  DOCUMENT_FETCH_PROXY_BROKEN: 'not a url',
+};
+
+test('the shared proxy is forwarded with the others and is never listed as a provider', () => {
+  assert.deepEqual(Object.keys(documentFetchProxyEnv(withShared)).sort(), [
+    'DOCUMENT_FETCH_PROXY',
+    'DOCUMENT_FETCH_PROXY_BROKEN',
+    'DOCUMENT_FETCH_PROXY_PHOENIX',
+  ]);
+  assert.deepEqual(documentFetchProxiedProviders(withShared), ['broken', 'phoenix']);
+  assert.equal(documentFetchSharedProxySet(withShared), true);
+  assert.equal(documentFetchSharedProxySet(source), false);
+  assert.equal(documentFetchSharedProxySet({ DOCUMENT_FETCH_PROXY: '' }), false);
+  const vars = containerEnvFor('tok-tok-tok-tok-tok', 600000, documentFetchProxyEnv(withShared));
+  assert.deepEqual(
+    vars.find((v) => v.name === 'DOCUMENT_FETCH_PROXY'),
+    { name: 'DOCUMENT_FETCH_PROXY', secureValue: 'http://sharedUser:sharedPass@brd.superproxy.io:33335' },
+  );
+});
+
+test('only a variable of its own makes a provider "own-proxied"; the shared one never does', () => {
+  assert.equal(documentFetchHasOwnProxy('phoenix', withShared), true);
+  assert.equal(documentFetchHasOwnProxy('PHOENIX', withShared), true);
+  assert.equal(documentFetchHasOwnProxy('harel', withShared), false);
+  assert.equal(documentFetchHasOwnProxy('migdal', withShared), false); // set but empty
+});
+
+test('the published proxy hosts hold host and port only, never a user name or a password', () => {
+  const hosts = documentFetchProxyHosts(withShared);
+  assert.deepEqual(hosts, {
+    shared: 'brd.superproxy.io:33335',
+    sharedSet: true,
+    providers: { phoenix: 'brd.superproxy.io:44445', broken: null },
+  });
+  const text = JSON.stringify(hosts);
+  for (const secret of ['sharedUser', 'sharedPass', 'ownUser', 'ownPass', '@']) assert.equal(text.includes(secret), false, secret);
+  assert.deepEqual(documentFetchProxyHosts({}), { shared: null, sharedSet: false, providers: {} });
+  // A shared value that is not a URL is still "set", with no host to show.
+  assert.deepEqual(documentFetchProxyHosts({ DOCUMENT_FETCH_PROXY: 'brd.superproxy.io:33335' }), { shared: null, sharedSet: true, providers: {} });
 });
 
 test('the container gets the token and every proxy as secure values, the TTL as a plain value', () => {

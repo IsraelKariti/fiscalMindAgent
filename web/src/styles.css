@@ -6186,6 +6186,28 @@ pre.doc-text {
   word-break: break-all;
 }
 
+/* Outbound route per site (openspec `admin-fetch-proxy-toggle`): a two-way
+   switch on each card, reusing the segmented control. */
+.site-route-switch {
+  align-self: flex-start;
+}
+
+.site-route-switch .seg-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.site-route-switch .seg-option.seg-active:disabled {
+  opacity: 1;
+}
+
+.site-route-host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+
 /* Fetch step evidence (openspec `fetch-step-evidence`): the step gallery, in the
    step modal's second pane and on the admin #/site-access/sessions/:id screen. */
 .evidence-pane .gate-modal-doc-body {

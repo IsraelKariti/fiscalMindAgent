@@ -3,14 +3,18 @@
  *
  *   npm run proxy:check -- phoenix
  *
- * Launches the runner's Chrome exactly as a session of that provider would
- * (same flags, same DOCUMENT_FETCH_PROXY_<PROVIDER> from the root .env),
- * prints the exit address the internet sees and the HTTP status of the
- * provider's check URL, then exits 0 only when that status is 200. A refused
+ * Launches the runner's Chrome with the proxy available to that provider
+ * (its own DOCUMENT_FETCH_PROXY_<PROVIDER> from the root .env, else the shared
+ * DOCUMENT_FETCH_PROXY, else no proxy) and a session's flags, prints the route,
+ * the exit address the internet sees and the HTTP status of the provider's
+ * check URL, then exits 0 only when that status is 200. It ignores the
+ * dashboard's route switch (openspec `admin-fetch-proxy-toggle`): it always
+ * tests the proxy, so a proxy can be verified before a site is switched to it. A refused
  * proxy or a dead address prints the browser's error and exits 1. Runs on the
  * owner's machine only (the worker image has no Chrome); to check the
  * production value, put it in the local .env for the run.
  */
+import { proxyFor } from '../src/browserRunner/env.js';
 import { launchInteractivePage } from '../src/browserRunner/launch.js';
 
 /** What must load for the provider's login to work; Phoenix's login form is a script on a second host. */
@@ -36,7 +40,8 @@ async function main(): Promise<number> {
   const checkUrl = CHECK_URLS[providerId] as string;
   let launched: Awaited<ReturnType<typeof launchInteractivePage>> | null = null;
   try {
-    launched = await launchInteractivePage(providerId);
+    // A malformed proxy variable throws here, naming the variable.
+    launched = await launchInteractivePage(providerId, proxyFor(providerId) ? 'proxy' : 'direct');
     console.log(`egress: ${launched.egress.mode === 'proxy' ? `proxy ${launched.egress.host}` : 'direct'}`);
     const { page } = launched;
 

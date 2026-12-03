@@ -2,8 +2,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import type { Browser, Page } from 'playwright';
 import { z } from 'zod';
-import { proxyFor, runnerEnv } from './env.js';
-import { attachCollector, collectorOf, debugShot, launchInteractivePage, type LaunchedSession } from './launch.js';
+import { runnerEnv } from './env.js';
+import { attachCollector, collectorOf, debugShot, launchInteractivePage, launchOptionsFor, type LaunchedSession } from './launch.js';
 import { type EvidencePart, type StepCollector } from './stepEvidence.js';
 import { israelTaxAuthorityProvider } from './israelTaxAuthority.js';
 import { altshulerShahamProvider } from './altshulerShaham.js';
@@ -13,7 +13,7 @@ import { migdalProvider } from './migdal.js';
 import { meitavProvider } from './meitav.js';
 import { menoraProvider } from './menora.js';
 import { OtpRejectedError, stepFailureCode, type DocumentFetchProvider } from './providerTypes.js';
-import { RUNNER_PROTOCOL_VERSION } from './protocol.js';
+import { RUNNER_PROTOCOL_VERSION, type FetchRoute } from './protocol.js';
 import { logger } from '../util/logger.js';
 
 const PROVIDERS: Record<string, DocumentFetchProvider> = {
@@ -112,6 +112,9 @@ const StartLoginBody = z.object({
     .refine((map) => Object.keys(map).length >= 1 && Object.keys(map).length <= 8, {
       message: 'credentials must hold between 1 and 8 entries',
     }),
+  // The outbound route the worker resolved for this session (openspec
+  // `admin-fetch-proxy-toggle`). Required: the runner never picks it itself.
+  route: z.enum(['proxy', 'direct']),
 });
 const OtpBody = z.object({ otp: z.string().min(1).max(20) });
 const DownloadBody = z.object({
@@ -165,7 +168,7 @@ const EVIDENCE_PARTS: Record<EvidencePart, string> = {
 /** Injectable for tests: the providers and the browser launcher. */
 export interface RunnerAppDeps {
   providers?: Record<string, DocumentFetchProvider>;
-  launch?: (providerId?: string) => Promise<LaunchedSession>;
+  launch?: (providerId?: string, route?: FetchRoute) => Promise<LaunchedSession>;
 }
 
 export function createRunnerApp(deps: RunnerAppDeps = {}): Express {
@@ -190,7 +193,7 @@ export function createRunnerApp(deps: RunnerAppDeps = {}): Express {
       res.status(400).json({ error: 'invalid body' });
       return;
     }
-    const { sessionId, provider: providerId, credentials } = parsed.data;
+    const { sessionId, provider: providerId, credentials, route } = parsed.data;
     const provider = providers[providerId];
     if (!provider) {
       res.status(400).json({ error: `unknown provider: ${providerId}` });
@@ -201,22 +204,23 @@ export function createRunnerApp(deps: RunnerAppDeps = {}): Express {
       return;
     }
     await closeSession(sessionId); // replace any prior browser for this id
-    // A malformed egress proxy fails the session here, before any browser
-    // exists: never a silent direct connection (openspec `fetch-egress-proxy`).
+    // A session routed through the proxy whose proxy is malformed or missing
+    // fails here, before any browser exists: never a silent direct connection
+    // (openspec `fetch-egress-proxy`). A direct session reads no proxy variable.
     try {
-      proxyFor(providerId);
+      launchOptionsFor(providerId, route);
     } catch (err) {
-      logger.error('browser runner: egress proxy misconfigured', err, { sessionId, providerId });
+      logger.error('browser runner: egress proxy misconfigured', err, { sessionId, providerId, route });
       res.status(502).json({ error: errText(err) });
       return;
     }
     let browser: Browser | null = null;
     let page: Page | null = null;
     try {
-      const launched = await launch(providerId);
+      const launched = await launch(providerId, route);
       browser = launched.browser;
       page = launched.page;
-      logger.info('browser runner: start login', { sessionId, providerId, egress: launched.egress });
+      logger.info('browser runner: start login', { sessionId, providerId, route, egress: launched.egress });
       // Evidence is registered before the first step so a failed login still leaves its items.
       touchEvidence(sessionId, collectorOf(page) ?? attachCollector(page, launched.egress));
       await provider.startLogin(launched.page, credentials);

@@ -1342,6 +1342,30 @@ capability** — there is no accountant button.
   same way and prints the exit address and the check URL's status (exit 0
   only on 200); the worker image has no Chrome, so a production value is
   checked by pasting it into the local `.env` for the run.
+- **Route per site, chosen by the admin** (openspec `admin-fetch-proxy-toggle`,
+  2026-12-04): beside the per-provider variables there is one shared
+  `DOCUMENT_FETCH_PROXY` any site can use; the proxy available to a provider
+  is its own variable, else the shared one (`proxyFor` in
+  `src/browserRunner/env.ts`). Whether a session uses it is no longer decided
+  by the variable alone: `runStartLogin` calls `resolveFetchRoute(providerId)`
+  (`documentFetch/fetchRoute.ts`; pure rule `routeFor` in
+  `fetchRouteRules.ts`) and sends the answer as `route: 'proxy' | 'direct'` in
+  the start-login body (runner protocol version 6). `direct` launches with no
+  proxy and reads no proxy variable; `proxy` with none available fails the
+  login naming both variables. The admin's choice is one `app_settings` key
+  per provider, `document_fetch_route.<providerId>` (`proxy` | `direct`), set
+  from the "outbound route" group of `#/site-access` (`PUT
+  /api/admin/site-access/routes/:provider`) and read at every login, so it
+  applies from the next session with no restart. With no stored choice the
+  default is `defaultRoute` (`src/browserRunner/protocol.ts`): proxy only for
+  a provider with a variable of its OWN — the shared variable never moves the
+  default, so setting it changes nothing until a switch is pressed. The web
+  app does not hold the secrets: the worker publishes host and port only to
+  the `app_settings` key `document_fetch_proxy_hosts` at start-up
+  (`publishProxyHosts`), and the screen draws the cards from that. The
+  session container still receives every proxy variable, the shared one
+  included. `npm run proxy:check` ignores the switch and tests the proxy the
+  site would use.
 - **Step evidence** (openspec `fetch-step-evidence`): every provider step —
   each `debugShot(page, name)` call in `src/browserRunner/<provider>.ts`, plus
   a final `<stage>-failed` item recorded by the server's `failureBody` — leaves

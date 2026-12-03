@@ -237,25 +237,81 @@ export function withRenamedFetchVars(source: Record<string, string | undefined>)
 export const env = EnvSchema.parse(withRenamedFetchVars(process.env));
 
 const DOCUMENT_FETCH_PROXY_PREFIX = 'DOCUMENT_FETCH_PROXY_';
+/** The proxy every fetch provider can use (openspec `admin-fetch-proxy-toggle`). */
+const DOCUMENT_FETCH_SHARED_PROXY_VAR = 'DOCUMENT_FETCH_PROXY';
+
+const isSetValue = (value: string | undefined): value is string => typeof value === 'string' && value !== '';
 
 /**
- * Per-provider egress proxies for website fetches (openspec
- * `fetch-egress-proxy`): every `DOCUMENT_FETCH_PROXY_<PROVIDER>` pair as set,
- * values opaque. The worker only forwards them to the session container — the
- * runner is what parses and uses them — so they are never logged here. Pure
- * over the given source; the default is the process environment.
+ * Egress proxies for website fetches (openspec `fetch-egress-proxy`): the
+ * shared `DOCUMENT_FETCH_PROXY` and every `DOCUMENT_FETCH_PROXY_<PROVIDER>`
+ * pair as set, values opaque. The worker only forwards them to the session
+ * container — the runner is what parses and uses them — so they are never
+ * logged here. Pure over the given source; the default is the process
+ * environment.
  */
 export function documentFetchProxyEnv(source: Record<string, string | undefined> = process.env): Record<string, string> {
   return Object.fromEntries(
     Object.entries(source).filter(
-      (entry): entry is [string, string] => entry[0].startsWith(DOCUMENT_FETCH_PROXY_PREFIX) && typeof entry[1] === 'string' && entry[1] !== '',
+      (entry): entry is [string, string] =>
+        (entry[0] === DOCUMENT_FETCH_SHARED_PROXY_VAR || entry[0].startsWith(DOCUMENT_FETCH_PROXY_PREFIX)) && isSetValue(entry[1]),
     ),
   );
 }
 
-/** The provider ids that have a configured egress proxy (lower-cased), for logs — never the values. */
+/** The provider ids that have an egress proxy of their own (lower-cased), for logs — never the values. The shared proxy is not a provider. */
 export function documentFetchProxiedProviders(source: Record<string, string | undefined> = process.env): string[] {
   return Object.keys(documentFetchProxyEnv(source))
+    .filter((key) => key.startsWith(DOCUMENT_FETCH_PROXY_PREFIX))
     .map((key) => key.slice(DOCUMENT_FETCH_PROXY_PREFIX.length).toLowerCase())
     .sort();
+}
+
+/** Whether the shared proxy variable is set, for logs — never the value. */
+export function documentFetchSharedProxySet(source: Record<string, string | undefined> = process.env): boolean {
+  return isSetValue(source[DOCUMENT_FETCH_SHARED_PROXY_VAR]);
+}
+
+/** Whether the provider has a proxy variable of its own (the shared one does not count). */
+export function documentFetchHasOwnProxy(providerId: string, source: Record<string, string | undefined> = process.env): boolean {
+  return documentFetchProxiedProviders(source).includes(providerId.toLowerCase());
+}
+
+/**
+ * What the dashboard may know about the proxies (openspec
+ * `admin-fetch-proxy-toggle`): host and port only, never a user name or a
+ * password. `null` = the variable is set but is not a proxy URL.
+ */
+export interface DocumentFetchProxyHosts {
+  /** The shared proxy's host:port; null when unset or malformed (see sharedSet). */
+  shared: string | null;
+  sharedSet: boolean;
+  /** Provider id (lower-cased) → its own proxy's host:port, or null when malformed. */
+  providers: Record<string, string | null>;
+}
+
+/** host:port of a proxy URL, or null when the value is not one. Never returns credentials. */
+function proxyHostOf(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) return null;
+    return url.port ? `${url.hostname}:${url.port}` : url.hostname;
+  } catch {
+    return null;
+  }
+}
+
+/** The proxy hosts of the given environment. Pure; the default is the process environment. */
+export function documentFetchProxyHosts(source: Record<string, string | undefined> = process.env): DocumentFetchProxyHosts {
+  const all = documentFetchProxyEnv(source);
+  const shared = all[DOCUMENT_FETCH_SHARED_PROXY_VAR];
+  return {
+    shared: shared === undefined ? null : proxyHostOf(shared),
+    sharedSet: shared !== undefined,
+    providers: Object.fromEntries(
+      Object.entries(all)
+        .filter(([key]) => key.startsWith(DOCUMENT_FETCH_PROXY_PREFIX))
+        .map(([key, value]) => [key.slice(DOCUMENT_FETCH_PROXY_PREFIX.length).toLowerCase(), proxyHostOf(value)]),
+    ),
+  };
 }

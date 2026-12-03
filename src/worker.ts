@@ -12,6 +12,7 @@ import { createOutageProbeWorker, ensureOutageProbeScheduler } from './queue/out
 import { env } from './config/env.js';
 import { runOverdueScan } from './agents/declarationOfCapital/overdueScan.js';
 import { runClientImportScan } from './agents/shared/clientImportScan.js';
+import { publishProxyHosts } from './agents/declarationOfCapital/documentFetch/fetchRoute.js';
 import { logger } from './util/logger.js';
 
 // App Service (unlike Container Apps) probes the container's port and restarts
@@ -32,6 +33,10 @@ if (env.WORKER_HEALTH_PORT) {
     })
     .listen(env.WORKER_HEALTH_PORT, () => logger.info('worker health listener up', { port: env.WORKER_HEALTH_PORT }));
 }
+
+// The web app draws the outbound-route switches from this (openspec
+// `admin-fetch-proxy-toggle`): host and port only, the secrets stay here.
+publishProxyHosts().catch((err) => logger.error('publishing the fetch proxy hosts failed', err));
 
 await resyncScheduledJobs();
 const worker = createSendEmailWorker();

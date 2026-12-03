@@ -64,6 +64,25 @@ export function isBuilt(entry: AccessEntry): boolean {
   return listProviderSpecs().some((p) => p.id === entry.site && p.documents.some((d) => d.key === entry.product));
 }
 
+/**
+ * The sites that have a built fetch provider, once each whatever the number of
+ * products, in catalog order (openspec `admin-fetch-proxy-toggle`: one route
+ * card per site). `built` is injectable for the test.
+ */
+export function builtSites(
+  catalog: readonly AccessEntry[] = ACCESS_CATALOG,
+  built: (entry: AccessEntry) => boolean = isBuilt,
+): { provider: string; nameHe: string }[] {
+  const seen = new Set<string>();
+  const sites: { provider: string; nameHe: string }[] = [];
+  for (const entry of catalog) {
+    if (seen.has(entry.site) || !built(entry)) continue;
+    seen.add(entry.site);
+    sites.push({ provider: entry.site, nameHe: entry.nameHe });
+  }
+  return sites;
+}
+
 /** The product keys a provider offers (what a NULL document_keys session fetched). */
 export function providerProductKeys(providerId: string): string[] {
   const spec = listProviderSpecs().find((p) => p.id === providerId);

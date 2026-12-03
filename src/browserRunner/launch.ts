@@ -1,5 +1,6 @@
 import { chromium, type Browser, type BrowserContext, type LaunchOptions, type Locator, type Page } from 'playwright';
-import { proxyFor, runnerEnv } from './env.js';
+import { SHARED_PROXY_VAR, hasOwnProxy, proxyFor, proxyVarName, runnerEnv, type ProxySources } from './env.js';
+import { defaultRoute, type FetchRoute } from './protocol.js';
 import { StepCollector, captureStep, type Egress, type EvidenceItem } from './stepEvidence.js';
 
 /**
@@ -52,16 +53,36 @@ export interface LaunchedSession {
   egress: Egress;
 }
 
-/** What chromium.launch receives for a provider; pure, exported for the test. */
-export function launchOptionsFor(providerId?: string): { options: LaunchOptions; egress: Egress } {
+/**
+ * What chromium.launch receives for a provider and a route (openspec
+ * `admin-fetch-proxy-toggle`); pure over `sources`, exported for the test.
+ *
+ * - `direct`: no proxy, and no proxy variable is read (a malformed one cannot
+ *   fail a direct session).
+ * - `proxy`: the proxy available to the provider (its own variable, else the
+ *   shared one). None available, or a malformed value, throws an error naming
+ *   the variable(s) — never a silent direct connection.
+ * - no route given (scripts): the default route, i.e. the provider's own
+ *   variable only.
+ */
+export function launchOptionsFor(
+  providerId?: string,
+  route?: FetchRoute,
+  sources: ProxySources = runnerEnv,
+): { options: LaunchOptions; egress: Egress } {
   const options: LaunchOptions = {
     channel: 'chrome',
     headless: false,
     ignoreDefaultArgs: ['--enable-automation'],
     args: ['--disable-blink-features=AutomationControlled', '--disable-quic'],
   };
-  const proxy = providerId ? proxyFor(providerId) : null;
-  if (!proxy) return { options, egress: { mode: 'direct' } };
+  const direct = { options, egress: { mode: 'direct' } as Egress };
+  if (!providerId) return direct;
+  if ((route ?? defaultRoute(hasOwnProxy(providerId, sources))) === 'direct') return direct;
+  const proxy = proxyFor(providerId, sources);
+  if (!proxy) {
+    throw new Error(`no proxy is configured for ${providerId}: set ${proxyVarName(providerId)} or ${SHARED_PROXY_VAR}`);
+  }
   return {
     options: { ...options, proxy: { server: proxy.server, username: proxy.username, password: proxy.password } },
     egress: { mode: 'proxy', host: proxy.host },
@@ -91,15 +112,17 @@ export function launchOptionsFor(providerId?: string): { options: LaunchOptions;
  * both leaves an honest `navigator.webdriver === false` rather than patching the
  * tell after the fact.
  *
- * A provider with a configured egress proxy (DOCUMENT_FETCH_PROXY_<PROVIDER>,
- * openspec `fetch-egress-proxy`) gets Playwright's `proxy` launch option:
- * Chrome then sends every request — pages, scripts, frames, downloads —
- * through it, and Playwright answers the proxy's 407 with the credentials.
- * Every other provider launches exactly as before. Phoenix needs this: its
- * login script is not served to the platform's Azure address.
+ * A session routed `proxy` (openspec `fetch-egress-proxy`,
+ * `admin-fetch-proxy-toggle`) gets Playwright's `proxy` launch option with the
+ * proxy available to its provider (DOCUMENT_FETCH_PROXY_<PROVIDER>, else the
+ * shared DOCUMENT_FETCH_PROXY): Chrome then sends every request — pages,
+ * scripts, frames, downloads — through it, and Playwright answers the proxy's
+ * 407 with the credentials. A session routed `direct` launches with no proxy.
+ * Phoenix needs the proxy: its login script is not served to the platform's
+ * Azure address. See launchOptionsFor for a call with no route.
  */
-export async function launchInteractivePage(providerId?: string): Promise<LaunchedSession> {
-  const { options, egress } = launchOptionsFor(providerId);
+export async function launchInteractivePage(providerId?: string, route?: FetchRoute): Promise<LaunchedSession> {
+  const { options, egress } = launchOptionsFor(providerId, route);
   const browser = await chromium.launch(options);
   const context = await browser.newContext({ locale: 'he-IL', timezoneId: 'Asia/Jerusalem' });
   const page = await context.newPage();

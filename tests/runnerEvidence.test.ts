@@ -32,13 +32,15 @@ function stubPage() {
 }
 
 const launchedFor: string[] = [];
+const launchedRoutes: Array<string | undefined> = [];
 function stubLaunch() {
   const page = stubPage();
   const egress = { mode: 'proxy', host: 'proxy.test:8080' } as const;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   attachCollector(page as any, egress);
-  return async (providerId?: string) => {
+  return async (providerId?: string, route?: string) => {
     launchedFor.push(providerId ?? '');
+    launchedRoutes.push(route);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return { browser: { close: async () => undefined }, context: {}, page, egress } as any;
   };
@@ -71,12 +73,12 @@ test('a failed login leaves its step items, listable and fetchable by the worker
   try {
     const health = (await (await fetch(`${base}/healthz`)).json()) as { protocolVersion: number };
     assert.equal(health.protocolVersion, RUNNER_PROTOCOL_VERSION);
-    assert.equal(RUNNER_PROTOCOL_VERSION, 5);
+    assert.equal(RUNNER_PROTOCOL_VERSION, 6);
 
     const login = await fetch(`${base}/sessions`, {
       method: 'POST',
       headers: { ...auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ sessionId: 's1', provider: 'stub', credentials: { idNumber: '1' } }),
+      body: JSON.stringify({ sessionId: 's1', provider: 'stub', credentials: { idNumber: '1' }, route: 'direct' }),
     });
     assert.equal(login.status, 502);
     const body = (await login.json()) as { error: string; code?: string; screenshotBase64?: string };
@@ -99,8 +101,9 @@ test('a failed login leaves its step items, listable and fetchable by the worker
       ],
     );
     assert.equal(items[0]?.sizes['screenshot'], 7);
-    // The launcher got the provider id, and the route sits on the first record only.
+    // The launcher got the provider id and the route the worker sent, and the route sits on the first record only.
     assert.deepEqual(launchedFor, ['stub']);
+    assert.deepEqual(launchedRoutes, ['direct']);
     assert.deepEqual(items[0]?.egress, { mode: 'proxy', host: 'proxy.test:8080' });
     assert.equal(items[1]?.egress, undefined);
 
@@ -108,7 +111,7 @@ test('a failed login leaves its step items, listable and fetchable by the worker
     const bad = await fetch(`${base}/sessions`, {
       method: 'POST',
       headers: { ...auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ sessionId: 's2', provider: 'badproxy', credentials: { idNumber: '1' } }),
+      body: JSON.stringify({ sessionId: 's2', provider: 'badproxy', credentials: { idNumber: '1' }, route: 'proxy' }),
     });
     assert.equal(bad.status, 502);
     const badBody = (await bad.json()) as { error: string };

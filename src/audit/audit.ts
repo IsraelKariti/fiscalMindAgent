@@ -79,6 +79,15 @@ export type AuditAction =
   // The primary model did not answer and the stage's backup model on another
   // provider took the call (openspec `llm-model-settings`); gemini/llmCall.ts.
   | 'fallback_model'
+  // An accountant's dedicated Anthropic keys (openspec `accountant-anthropic-key`):
+  // a call moved from one of the accountant's keys to the other (a client
+  // code step, gemini/generate.ts); a key was set aside; the accountant's
+  // waiting work was recovered (platform rows, gemini/anthropicKeys.ts and
+  // orchestration/outageRecovery.ts).
+  | 'api_key_switch'
+  | 'llm.dedicated_key_rejected'
+  | 'llm.dedicated_key_restored'
+  | 'llm.accountant_keys_recovered'
   // Apply phase of the planner (plan.ts, openspec `conversation-trace`): one
   // row per accepted tool call of the planner's answer, named after the tool,
   // with the call's parameters and the outcome of its execution.

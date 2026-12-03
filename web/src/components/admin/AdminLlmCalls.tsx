@@ -431,6 +431,13 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                     <dd>{t.adminLlmCallMetaFallbackFor(MODEL_LABELS[call.fallbackFromModel] ?? call.fallbackFromModel, call.fallbackReason ?? '')}</dd>
                   </div>
                 )}
+                {/* The accountant's dedicated Anthropic key the call was sent on (openspec `accountant-anthropic-key`); none for the generic key. */}
+                {call.dedicatedKeyHint && (
+                  <div>
+                    <dt>{t.adminLlmCallMetaDedicatedKey}</dt>
+                    <dd>{t.adminLlmCallMetaDedicatedKeyValue(call.dedicatedKeyHint)}</dd>
+                  </div>
+                )}
                 {/* The build that made the call (openspec `cost-per-version`); calls older than 078 have none. */}
                 {call.appVersion && (
                   <div>

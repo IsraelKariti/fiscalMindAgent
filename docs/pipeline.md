@@ -279,3 +279,25 @@ same request goes to the backup with the full retry loop.
 | Boot: held clients' turns re-requested | `queue/replanWorker.ts` · `recoverLostReplans` |
 | The one calm acknowledgement after `LLM_OUTAGE_ACK_AFTER_SECONDS` | `orchestration/outageRecovery.ts` · `acknowledgeHeldClients` |
 | Admin: the holds and clients waiting; retry now | `api/admin.ts` · `adminGetLlmOutage`, `adminProbeLlmOutage`; `web/src/components/admin/OutageBar.tsx` |
+
+## I. An accountant's dedicated Anthropic keys (openspec `accountant-anthropic-key`)
+
+An accountant with a dedicated key (main, optional backup) never sends an
+Anthropic request on the generic key. When no key of theirs is usable, only
+their work waits, by the rules of section H.
+
+| Step | File · function |
+| --- | --- |
+| Which keys may this request use? (Anthropic + an accountant + a database-logged call; read fresh every time) | `gemini/generate.ts` · `keysForCall` → `gemini/anthropicKeys.ts` · `resolveAnthropicKeys` (`keyStateOf`) |
+| Before a call: no usable key → Anthropic counts as held for this call alone (backup model on another provider, else refused) | `gemini/llmCall.ts` · `runLlmCall` → `gemini/outageRules.ts` · `holdsForCaller`, `routeUnderHold` |
+| The attempts of one request: main key, then backup key, never the generic key | `gemini/generate.ts` · `generateWithRetryDetailed` → `gemini/keyAttempts.ts` · `runAttempts` |
+| Does this failure say something about the key? (refused → now; rate limit → after the retries; else nothing) | `gemini/outageRules.ts` · `dedicatedKeyRejectionOf` |
+| Set the key aside: audit row, warning alert, critical alert when no key is left | `gemini/anthropicKeys.ts` · `setKeyAside` |
+| `api_key_switch`: the trace step naming the two keys (last 4 characters) and the reason | `gemini/wireRequest.ts` · `keySwitchStepOf` |
+| No key left during a call: the held error; the stage's backup model on another provider takes the request when there is one | `gemini/generate.ts` (`heldError`) → `gemini/llmCall.ts` · `runWithBackup` (`isAccountantKeysHeld`) |
+| The deferred planner run waits while this client's accountant has no usable key | `queue/replanWorker.ts` → `orchestration/outageRecovery.ts` · `plannerHeld(clientId)` (`plannerRouteHeld`) |
+| Check a key with one minimal call (before a save, on the probe tick, on "check again"); an answered check is one `key_check` call row | `gemini/anthropicKeyCheck.ts` · `checkAnthropicKey` (`keyCheckFailureKind`) |
+| Every probe tick: check each set-aside key; a key that answers is used again | `queue/outageProbeWorker.ts` · `runOutageProbeTick` → `orchestration/outageRecovery.ts` · `probeSetAsideKeys` |
+| The accountant can call Anthropic again: recover their waiting clients (the order of section H), one alert with the counts | `orchestration/outageRecovery.ts` · `recoverAccountantIfFree` → `recoverAccountant` |
+| After an Anthropic provider hold clears: clients of a key-held accountant stay held | `orchestration/outageRecovery.ts` · `realRecoveryDeps.heldClients` |
+| Admin: read, save, remove, check a key; the bar line of a key-held accountant | `api/anthropicKeysAdmin.ts` · `adminGetAnthropicKeys`, `adminSaveAnthropicKey`, `adminRemoveAnthropicKey`, `adminCheckAnthropicKey`; `web/src/components/admin/AnthropicKeysCard.tsx`, `OutageBar.tsx` |

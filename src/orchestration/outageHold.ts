@@ -39,7 +39,15 @@ export async function holdClientForOutage(
       clientId: client.id,
       targetType: held.targetType ?? null,
       targetId: held.targetId ?? null,
-      detail: { clientName: client.name, provider: err.provider, kind: err.kind, held: held.what, error: err.message.slice(0, 600) },
+      detail: {
+        clientName: client.name,
+        provider: err.provider,
+        kind: err.kind,
+        held: held.what,
+        // No provider hold: the accountant's dedicated Anthropic keys are all set aside (openspec `accountant-anthropic-key`).
+        ...(err.accountantUserId ? { scope: 'accountant keys' } : {}),
+        error: err.message.slice(0, 600),
+      },
     });
   }
   publishClientUpdated(client.id);

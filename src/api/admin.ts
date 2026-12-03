@@ -12,6 +12,7 @@ import { getAgentType, getAgentTypeIfKnown, listAgentTypes } from '../agents/reg
 import { getKillSwitchState, setKillSwitch } from '../agents/killSwitch.js';
 import * as clients from '../db/queries/clients.js';
 import { getHoldsFresh } from '../gemini/providerOutage.js';
+import * as accountantKeys from '../db/queries/accountantAnthropicKeys.js';
 import { probeAllHolds } from '../orchestration/outageRecovery.js';
 import { defaultTaxYear } from '../agents/shared/taxYear.js';
 import { loadSiteAccessReport } from '../agents/declarationOfCapital/documentFetch/siteAccessReport.js';
@@ -621,16 +622,17 @@ export const stopImpersonation: RequestHandler = async (req, res) => {
  * `llm-provider-outage`) and how many clients wait on them; the admin bar.
  */
 export const adminGetLlmOutage: RequestHandler = async (_req, res) => {
-  const [holds, clientsWaiting] = await Promise.all([getHoldsFresh(), clients.countOutageHeld()]);
-  res.json({ holds, clientsWaiting });
+  const [holds, clientsWaiting, accountantKeyHolds] = await Promise.all([getHoldsFresh(), clients.countOutageHeld(), accountantKeys.listKeyHeldAccountants()]);
+  // accountantKeyHolds: accountants whose dedicated Anthropic keys are all set aside (openspec `accountant-anthropic-key`).
+  res.json({ holds, clientsWaiting, accountantKeyHolds });
 };
 
 /** POST /api/admin/llm-outage/probe — "retry now": probe every held provider, recover the ones that answer. */
 export const adminProbeLlmOutage: RequestHandler = async (req, res) => {
   const outcomes = await probeAllHolds();
   logger.warn('provider outage probe run by an admin', { adminUserId: req.realUserId, outcomes: outcomes.map((o) => `${o.provider}:${o.result}`) });
-  const [holds, clientsWaiting] = await Promise.all([getHoldsFresh(), clients.countOutageHeld()]);
-  res.json({ outcomes, holds, clientsWaiting });
+  const [holds, clientsWaiting, accountantKeyHolds] = await Promise.all([getHoldsFresh(), clients.countOutageHeld(), accountantKeys.listKeyHeldAccountants()]);
+  res.json({ outcomes, holds, clientsWaiting, accountantKeyHolds });
 };
 
 /** GET /api/admin/kill-switch — is the platform-wide emergency stop on. */

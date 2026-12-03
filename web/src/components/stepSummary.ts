@@ -145,9 +145,18 @@ const MAPPINGS: Record<string, Mapping> = {
       ...(str(d['provider']) ? [{ key: 'provider', value: str(d['provider'])! }] : []),
       ...(str(d['kind']) ? [{ key: 'outage_kind', value: str(d['kind'])! }] : []),
       ...(str(d['held']) ? [{ key: 'held', value: str(d['held'])! }] : []),
+      // No provider hold: the accountant's dedicated Anthropic keys are all set aside (openspec `accountant-anthropic-key`).
+      ...(str(d['scope']) ? [{ key: 'hold_scope', value: str(d['scope'])! }] : []),
       ...(str(d['error']) ? [{ key: 'error', value: str(d['error'])! }] : []),
     ],
-    consumed: ['provider', 'kind', 'held', 'error'],
+    consumed: ['provider', 'kind', 'held', 'scope', 'error'],
+  }),
+  // A call moved from one of the accountant's dedicated Anthropic keys to the other (openspec `accountant-anthropic-key`).
+  api_key_switch: (d) => ({
+    rows: (['purpose', 'model', 'from_key', 'to_key', 'failure_reason', 'failure_error'] as const)
+      .filter((k) => str(d[k]))
+      .map((k) => ({ key: k, value: str(d[k])! })),
+    consumed: ['purpose', 'model', 'from_key', 'to_key', 'failure_reason', 'failure_error'],
   }),
   fallback_model: (d) => ({
     rows: (['purpose', 'from_model', 'from_provider', 'to_model', 'to_provider', 'failure_reason', 'failure_error'] as const)

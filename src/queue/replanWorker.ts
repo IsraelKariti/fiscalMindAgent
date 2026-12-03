@@ -47,7 +47,7 @@ async function onReplan(job: Job<ReplanJobData>, token?: string): Promise<void> 
     documentFiles.countRecentPendingForClient(clientId, timing.maxWaitSeconds),
     documentFiles.countOutageHeldForClient(clientId),
     emails.countScreenPendingForClient(clientId),
-    plannerHeld(),
+    plannerHeld(clientId),
   ]);
   // A provider outage hold (openspec `llm-provider-outage`): the turn waits
   // for the recovery, re-checking at the probe's pace instead of every 2 s.

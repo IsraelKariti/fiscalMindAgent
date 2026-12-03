@@ -36,6 +36,11 @@ const KNOWN_ROUTES: Record<string, { action: `admin.${string}`; severity: AuditS
   'POST /admin/agent-admin-pause': { action: 'admin.agent_admin_pause_set', severity: 'warning' },
   'POST /admin/clients/:clientId/admin-pause': { action: 'admin.client_admin_pause_set', severity: 'warning' },
   'POST /admin/tied-rows-repair': { action: 'admin.tied_rows_repair_started', severity: 'warning' },
+  // An accountant's dedicated Anthropic keys (openspec `accountant-anthropic-key`). The body's
+  // `apiKey` is masked by redactForAudit; the handler adds the slot and the key's last 4 characters.
+  'PUT /admin/accountants/:userId/anthropic-keys/:slot': { action: 'admin.anthropic_key_saved', severity: 'warning' },
+  'DELETE /admin/accountants/:userId/anthropic-keys/:slot': { action: 'admin.anthropic_key_removed', severity: 'warning' },
+  'POST /admin/accountants/:userId/anthropic-keys/:slot/check': { action: 'admin.anthropic_key_checked', severity: 'info' },
 };
 
 /**
@@ -65,6 +70,8 @@ export function auditAdminMutation(req: Request, res: Response): void {
         statusCode: res.statusCode,
         params: redactForAudit(req.params),
         body: redactForAudit(req.body),
+        // What the handler chose to name about its own action (never a secret), e.g. a key's slot and last 4 characters.
+        ...(res.locals.auditDetail && typeof res.locals.auditDetail === 'object' ? (redactForAudit(res.locals.auditDetail) as Record<string, unknown>) : {}),
       },
     });
   });

@@ -6,6 +6,7 @@ import {
   failureReasonOf,
   generateWithRetryDetailed,
   isProviderFailure,
+  keysForCall,
   rawUsageOf,
   recordLlmCall,
   usageFromResponse,
@@ -18,8 +19,8 @@ import { toolCallsOf, type LoggedToolCall } from './requestLog.js';
 import { runToolLoop, type LoopEnding, type TranscriptCall, type TranscriptItem, type TurnAnswer, type TurnExecutor } from './toolLoop.js';
 import { callsFromGeminiParts, toolRequestConfig, type LlmToolSpec } from './toolTransport.js';
 import { fallbackLogOf, fallbackStepOf, traceStepsEnabled, translationOf, type InputBlocks } from './wireRequest.js';
-import { getHolds, openHold, ProviderHeldError } from './providerOutage.js';
-import { holdsAfterFailures, routeUnderHold, type CallFailure } from './outageRules.js';
+import { getHolds, isAccountantKeysHeld, openHold, ProviderHeldError } from './providerOutage.js';
+import { holdsAfterFailures, holdsForCaller, isKeyHeld, routeUnderHold, type CallFailure } from './outageRules.js';
 import { recordAudit } from '../audit/audit.js';
 import { logger } from '../util/logger.js';
 
@@ -175,9 +176,19 @@ export async function runLlmCall(spec: LlmCallSpec, opts: RunLlmCallOptions = {}
   // backup takes the call straight away (a fallback step says why); nothing
   // free → refused before anything is sent. The probe bypasses the check.
   if (!opts.probe) {
-    const holds = await getHolds();
+    const providerHolds = await getHolds();
+    // An accountant with dedicated Anthropic keys and none usable (openspec
+    // `accountant-anthropic-key`): Anthropic counts as held for this call
+    // alone, so the same routing applies — a backup model on another provider
+    // takes it, else it is refused before anything is sent. Never the generic key.
+    const usesAnthropic = providerForModel(primary) === 'anthropic' || (backup !== null && providerForModel(backup) === 'anthropic');
+    const keys = usesAnthropic ? await keysForCall('anthropic', log) : ({ dedicated: false } as const);
+    const holds = holdsForCaller(providerHolds, keys);
+    const keysHeldUserId = isKeyHeld(keys) && !providerHolds.anthropic ? keys.userId : null;
     const route = routeUnderHold(holds, providerForModel(primary), backup ? providerForModel(backup) : null);
-    if (route.route === 'held') throw new ProviderHeldError(route.provider, route.kind, holds[route.provider]?.message ?? '');
+    if (route.route === 'held') {
+      throw new ProviderHeldError(route.provider, route.kind, holds[route.provider]?.message ?? '', route.provider === 'anthropic' ? keysHeldUserId : null);
+    }
     if (route.route === 'backup' && backup) {
       const hold = holds[providerForModel(primary)];
       const from = { model: primary, provider: providerForModel(primary) };
@@ -245,17 +256,21 @@ async function runToolCallLoop(
   const startedAt = Date.now();
   const failures: CallFailure[] = [];
   let served: { model: string; log: LlmCallLogContext | undefined } | null = null;
+  // The dedicated key of the newest turn (openspec `accountant-anthropic-key`): the row names the key of its last turn.
+  let keyHint: string | null = null;
   let attempts = 0;
   const noRow: RetryOptions = { record: false };
   const send = async (transcript: readonly TranscriptItem[], turn: number): Promise<TurnAnswer> => {
     if (turn === 1) {
       const first = await runWithBackup(spec.purpose, request, backup, log, failures, noRow);
       served = { model: first.model, log: first.log };
+      keyHint = first.keyHint;
       attempts += first.attempts;
       return turnAnswerOf(first.response as GenerateContentResponse & ProviderTurnFields);
     }
     const later = await generateWithRetryDetailed({ ...request, model: served!.model, transcript }, served!.log, undefined, { record: false, translateStep: false });
     attempts += later.attempts;
+    keyHint = later.keyHint;
     return turnAnswerOf(later.response as GenerateContentResponse & ProviderTurnFields);
   };
   const recordRow = (outcome: { response: GenerateContentResponse } | { error: unknown }) => {
@@ -265,7 +280,7 @@ async function runToolCallLoop(
     const provider = providerForModel(rowRequest.model);
     const translation = translationOf(provider, rowRequest);
     const traceSteps = traceStepsEnabled(rowLog);
-    const recorded = recordLlmCall(rowLog, rowRequest, provider, translation, startedAt, attempts, 'response' in outcome ? { response: outcome.response, traceSteps } : outcome);
+    const recorded = recordLlmCall(rowLog, rowRequest, provider, translation, startedAt, attempts, 'response' in outcome ? { response: outcome.response, traceSteps } : outcome, keyHint);
     return rowLog.sink && rowLog.sink !== 'db' ? recorded : void recorded;
   };
   let loop: Awaited<ReturnType<typeof runToolLoop>>;
@@ -322,23 +337,33 @@ async function runWithBackup(
   log: LlmCallLogContext | undefined,
   failures: CallFailure[],
   retry: RetryOptions = {},
-): Promise<{ response: Awaited<ReturnType<typeof generateWithRetryDetailed>>['response']; attempts: number; model: string; log: LlmCallLogContext | undefined }> {
+): Promise<{
+  response: Awaited<ReturnType<typeof generateWithRetryDetailed>>['response'];
+  attempts: number;
+  model: string;
+  log: LlmCallLogContext | undefined;
+  keyHint: string | null;
+}> {
   if (!backup) {
     try {
-      const { response, attempts } = await generateWithRetryDetailed(request, log, undefined, retry);
-      return { response, attempts, model: request.model, log };
+      const { response, attempts, keyHint } = await generateWithRetryDetailed(request, log, undefined, retry);
+      return { response, attempts, model: request.model, log, keyHint };
     } catch (err) {
       failures.push({ model: request.model, err });
       throw err;
     }
   }
   try {
-    const { response, attempts } = await generateWithRetryDetailed(request, log, PRIMARY_ATTEMPTS_WITH_BACKUP, retry);
-    return { response, attempts, model: request.model, log };
+    const { response, attempts, keyHint } = await generateWithRetryDetailed(request, log, PRIMARY_ATTEMPTS_WITH_BACKUP, retry);
+    return { response, attempts, model: request.model, log, keyHint };
   } catch (err) {
     failures.push({ model: request.model, err });
-    if (!isProviderFailure(err)) throw err;
-    const reason = failureReasonOf(err);
+    // The accountant's last dedicated key was refused during this call
+    // (openspec `accountant-anthropic-key`): like a held provider, the
+    // stage's backup model on another provider takes the request.
+    const keysHeld = isAccountantKeysHeld(err);
+    if (!isProviderFailure(err) && !keysHeld) throw err;
+    const reason = keysHeld ? { kind: 'held' as const, message: err.message } : failureReasonOf(err);
     const from = { model: request.model, provider: providerForModel(request.model) };
     const to = { model: backup, provider: providerForModel(backup) };
     logger.warn('LLM call fell back to backup model', { purpose, from, to, reason: reason.kind, clientId: log?.clientId ?? null });
@@ -354,8 +379,8 @@ async function runWithBackup(
     // The backup's row carries the fallback mark (openspec `fallbacks-dashboard`); the primary's row stays unmarked.
     const backupLog = fallbackLogOf(log, from, reason);
     try {
-      const { response, attempts } = await generateWithRetryDetailed({ ...request, model: backup }, backupLog, undefined, retry);
-      return { response, attempts, model: backup, log: backupLog };
+      const { response, attempts, keyHint } = await generateWithRetryDetailed({ ...request, model: backup }, backupLog, undefined, retry);
+      return { response, attempts, model: backup, log: backupLog, keyHint };
     } catch (backupErr) {
       failures.push({ model: backup, err: backupErr });
       throw backupErr;

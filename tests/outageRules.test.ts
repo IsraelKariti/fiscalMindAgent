@@ -51,6 +51,18 @@ describe('outageKindOf', () => {
     assert.equal(outageKindOf(new ApiError({ message: 'Quota exceeded for requests per minute', status: 429 })), 'quota');
   });
 
+  // A workspace or organization spend limit (openspec `accountant-anthropic-key`): quota, not a bad request of ours.
+  it('reads the Anthropic usage-limit 400 as quota and still reads a plain 400 as nothing', () => {
+    const usageLimit = new Anthropic.APIError(
+      400,
+      { type: 'error', error: { type: 'invalid_request_error', message: 'You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.' } },
+      '400 You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.',
+      undefined,
+    );
+    assert.equal(outageKindOf(usageLimit), 'quota');
+    assert.equal(outageKindOf(new Anthropic.APIError(400, undefined, 'messages: text content blocks must be non-empty', undefined)), null);
+  });
+
   it('reads 401 as auth, 5xx as server, transport failures as unreachable, the spend cap as budget', () => {
     assert.equal(outageKindOf(new OpenAiApiError(401, 'Incorrect API key provided')), 'auth');
     assert.equal(outageKindOf(new ApiError({ message: 'overloaded', status: 503 })), 'server');

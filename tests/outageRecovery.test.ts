@@ -96,6 +96,25 @@ describe('recoverFromOutage', () => {
     assert.deepEqual(log, ['clear:client-1']);
   });
 
+  // openspec `accountant-anthropic-key`: the recovery of one accountant is the same core with
+  // heldClients narrowed to that accountant and stillHeld asking about the accountant's keys.
+  it('an accountant-scoped recovery touches only the clients it is given, in the same order', async () => {
+    const { deps, log } = stubDeps({ client: clientOf({ id: 'client-of-a', user_id: 'acc-a' }), messages: 1, files: 1 });
+    const scoped = { ...deps, heldClients: async () => (await deps.heldClients('anthropic')).filter((c) => c.user_id === 'acc-a') };
+    const counts = await createOutageRecovery(scoped)('anthropic');
+    assert.deepEqual(log, ['screen:msg-0', 'analyze:file-0', 'reverify', 'clear:client-of-a', 'replan:client-of-a']);
+    assert.deepEqual(counts, { clients: 1, messages: 1, files: 1 });
+    const other = { ...deps, heldClients: async () => (await deps.heldClients('anthropic')).filter((c) => c.user_id === 'acc-b') };
+    assert.deepEqual(await createOutageRecovery(other)('anthropic'), { clients: 0, messages: 0, files: 0 });
+  });
+
+  it('an accountant whose keys are all refused again mid-recovery keeps the client held', async () => {
+    const { deps, log } = stubDeps({ client: clientOf({ user_id: 'acc-a' }), files: 1, stillHeld: true });
+    const counts = await createOutageRecovery(deps)('anthropic');
+    assert.deepEqual(log, ['analyze:file-0', 'reverify']);
+    assert.equal(counts.clients, 0);
+  });
+
   it('a hold that reopens mid-recovery leaves the client held and unplanned', async () => {
     const { deps, log } = stubDeps({ messages: 1, stillHeld: true });
     const counts = await createOutageRecovery(deps)('anthropic');

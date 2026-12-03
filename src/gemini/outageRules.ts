@@ -54,6 +54,8 @@ function isNetworkError(err: unknown): boolean {
  * - Anthropic 400 "Your credit balance is too low…" → billing
  * - OpenAI 429 "insufficient_quota" / "exceeded your current quota" → billing
  * - Gemini 400 "API key not valid" → auth; 429 RESOURCE_EXHAUSTED "quota" → quota
+ * - Anthropic 400 "You have reached your specified API usage limits…" (a
+ *   workspace or organization spend limit) → quota
  */
 export function outageKindOf(err: unknown): OutageKind | null {
   // The platform ceiling stops everything; an instance ceiling stops one instance's calls as today.
@@ -65,7 +67,8 @@ export function outageKindOf(err: unknown): OutageKind | null {
   const billing = /credit balance|insufficient_quota|billing|exceeded your current quota|plans & billing|purchase credits/.test(text);
   const quota = /quota|resource_exhausted/.test(text);
   const badKey = /api key|api_key|invalid x-api-key|authentication|unauthorized|permission/.test(text);
-  if (status === 400) return billing ? 'billing' : badKey ? 'auth' : null;
+  const usageLimit = /usage limits?/.test(text);
+  if (status === 400) return billing ? 'billing' : usageLimit ? 'quota' : badKey ? 'auth' : null;
   if (status === 401) return 'auth';
   if (status === 402) return 'billing';
   if (status === 403) return billing ? 'billing' : quota ? 'quota' : 'auth';
@@ -188,6 +191,83 @@ export function routeUnderHold(
   if (!primary) return { route: 'primary' };
   if (backupProvider !== null && !state[backupProvider]) return { route: 'backup' };
   return { route: 'held', provider: primaryProvider, kind: primary.kind };
+}
+
+/** One of an accountant's two dedicated Anthropic keys (openspec `accountant-anthropic-key`). */
+export type DedicatedKeySlot = 'main' | 'backup';
+
+/** A dedicated key a call may be sent on. */
+export interface DedicatedKey {
+  slot: DedicatedKeySlot;
+  apiKey: string;
+  /** The last 4 characters: all that records and screens ever carry. */
+  hint: string;
+}
+
+/** A dedicated key that is set aside: no call is sent on it until a check call on it is answered. */
+export interface RejectedKey {
+  slot: DedicatedKeySlot;
+  hint: string;
+  kind: 'auth' | 'billing' | 'quota' | 'rate_limit' | 'unreadable';
+  error: string;
+  at: Date | null;
+}
+
+/**
+ * The Anthropic keys of one call's accountant. `dedicated: false`: the
+ * accountant has no key of their own (or the call belongs to no accountant)
+ * and the generic key serves. `dedicated: true`: only `usable` (main first)
+ * may serve; with none usable the accountant's Anthropic work waits. The
+ * generic key is never an option for such an accountant.
+ */
+export type AccountantKeyState = { dedicated: false } | { dedicated: true; userId: string; usable: DedicatedKey[]; rejected: RejectedKey[] };
+
+/** The outage kinds that belong to a key or its workspace, not to the provider. */
+export type KeyScopedKind = 'auth' | 'billing' | 'quota' | 'rate_limit';
+
+/**
+ * What a failed request on a dedicated key says about that key (openspec
+ * `accountant-anthropic-key`): `now` — Anthropic refused the key or its
+ * workspace (invalid, cancelled, no credit, limit reached), set it aside at
+ * once; `after_retries` — a rate limit, retried on the same key as today and
+ * set aside only when it outlives the retries; null — nothing about the key
+ * (a server error, a timeout, a network failure, a bad request of ours).
+ */
+export function dedicatedKeyRejectionOf(err: unknown): { when: 'now' | 'after_retries'; kind: KeyScopedKind } | null {
+  const kind = outageKindOf(err);
+  if (kind === 'auth' || kind === 'billing' || kind === 'quota') return { when: 'now', kind };
+  if (kind === 'rate_limit') return { when: 'after_retries', kind };
+  return null;
+}
+
+/** True when the accountant has dedicated keys and none of them is usable. */
+export function isKeyHeld(keys: AccountantKeyState): keys is Extract<AccountantKeyState, { dedicated: true }> {
+  return keys.dedicated && keys.usable.length === 0;
+}
+
+/** The kind and text the wait of a key-held accountant shows: the main key's rejection, else the first one. */
+export function keyHoldReason(keys: Extract<AccountantKeyState, { dedicated: true }>): { kind: OutageKind; message: string } {
+  const first = keys.rejected.find((r) => r.slot === 'main') ?? keys.rejected[0];
+  // An unreadable key is a key problem of ours: 'auth' is its plain-word label ("invalid API key").
+  const kind: OutageKind = !first || first.kind === 'unreadable' ? 'auth' : first.kind;
+  return { kind, message: first?.error ?? 'no usable dedicated Anthropic key' };
+}
+
+/**
+ * The hold state one call is routed under (openspec `accountant-anthropic-key`):
+ * the open provider holds, plus a hold on Anthropic for this call alone when
+ * its accountant has dedicated keys and none is usable. A provider hold is
+ * never removed: while Anthropic is held, accountants with dedicated keys
+ * wait like everyone else.
+ */
+export function holdsForCaller(holds: HoldState, keys: AccountantKeyState): HoldState {
+  if (!isKeyHeld(keys) || holds.anthropic) return holds;
+  const reason = keyHoldReason(keys);
+  const since = keys.rejected.map((r) => r.at).filter((d): d is Date => d !== null).sort((a, b) => b.getTime() - a.getTime())[0];
+  return {
+    ...holds,
+    anthropic: { since: (since ?? new Date()).toISOString(), kind: reason.kind, message: reason.message.slice(0, MESSAGE_CAP), model: null, lastProbeAt: null, lastError: null },
+  };
 }
 
 /**

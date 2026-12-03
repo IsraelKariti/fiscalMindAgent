@@ -28,12 +28,19 @@ import {
 export const OUTAGE_SETTING_KEY = 'llm_outage';
 const CACHE_TTL_MS = 10_000;
 
-/** The call was refused before it was sent, or failed, because its provider is held. */
+/**
+ * The call was refused before it was sent, or failed, because its provider is
+ * held. `accountantUserId` is set when no provider hold is the reason: the
+ * call's accountant has dedicated Anthropic keys and none of them is usable
+ * (openspec `accountant-anthropic-key`) — the stage holds its work the same
+ * way, for that accountant only.
+ */
 export class ProviderHeldError extends Error {
   constructor(
     readonly provider: OutageProvider,
     readonly kind: OutageKind,
     message: string,
+    readonly accountantUserId: string | null = null,
   ) {
     super(`provider held (${provider}, ${kind}): ${message}`);
     this.name = 'ProviderHeldError';
@@ -42,6 +49,11 @@ export class ProviderHeldError extends Error {
 
 export function isProviderHeld(err: unknown): err is ProviderHeldError {
   return err instanceof ProviderHeldError;
+}
+
+/** The held error of an accountant whose dedicated Anthropic keys are all set aside. */
+export function isAccountantKeysHeld(err: unknown): err is ProviderHeldError {
+  return err instanceof ProviderHeldError && err.accountantUserId !== null;
 }
 
 let cache: { at: number; state: HoldState } | null = null;

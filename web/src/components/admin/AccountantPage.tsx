@@ -5,6 +5,7 @@ import { getAgentUI, getAllAgentUIs } from '../../agents/registry';
 import { formatTimestamp, formatUsd, LOCALE } from '../../format';
 import { useT } from '../../i18n';
 import { AddAgentModal } from './AddAgentModal';
+import { AnthropicKeysCard } from './AnthropicKeysCard';
 import { ConfirmModal } from '../ConfirmModal';
 import { CopyButton } from '../CopyButton';
 import { fullPriceInputTokens } from '../tokens';
@@ -260,6 +261,9 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
           )}
         </section>
       )}
+
+      {/* Dedicated Anthropic keys (openspec `accountant-anthropic-key`): not for a staff viewer's row. */}
+      {row.user && !row.staffOf && <AnthropicKeysCard userId={row.user.id} />}
 
       {usage.length > 0 && (
         <section className="card">

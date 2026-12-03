@@ -90,6 +90,7 @@ import {
   adminListInstanceClients,
   adminListLlmCalls,
 } from './llmAdmin.js';
+import { adminCheckAnthropicKey, adminGetAnthropicKeys, adminRemoveAnthropicKey, adminSaveAnthropicKey } from './anthropicKeysAdmin.js';
 import { adminGetMessageAnalytics } from './messageAnalyticsAdmin.js';
 import { adminGetDocumentCost } from './documentCostAdmin.js';
 import { adminGetVersionCost } from './versionCostAdmin.js';
@@ -150,6 +151,10 @@ apiRouter.get('/admin/accountants/:userId/agents', wrap(requireAdmin), wrap(admi
 apiRouter.post('/admin/accountants/:userId/agents', wrap(requireAdmin), wrap(adminEnableAgent));
 apiRouter.delete('/admin/accountants/:userId/agents/:agentType', wrap(requireAdmin), wrap(adminDisableAgent));
 apiRouter.delete('/admin/accountants/:userId', wrap(requireAdmin), wrap(adminDeleteAccountant));
+apiRouter.get('/admin/accountants/:userId/anthropic-keys', wrap(requireAdmin), wrap(adminGetAnthropicKeys));
+apiRouter.put('/admin/accountants/:userId/anthropic-keys/:slot', wrap(requireAdmin), wrap(adminSaveAnthropicKey));
+apiRouter.delete('/admin/accountants/:userId/anthropic-keys/:slot', wrap(requireAdmin), wrap(adminRemoveAnthropicKey));
+apiRouter.post('/admin/accountants/:userId/anthropic-keys/:slot/check', wrap(requireAdmin), wrap(adminCheckAnthropicKey));
 apiRouter.post('/admin/impersonate', wrap(requireAdmin), wrap(startImpersonation));
 apiRouter.post('/admin/impersonate/stop', wrap(requireAdmin), wrap(stopImpersonation));
 apiRouter.get('/admin/llm-usage/daily', wrap(requireAdmin), wrap(adminLlmUsageDaily));

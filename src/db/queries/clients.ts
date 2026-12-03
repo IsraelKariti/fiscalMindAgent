@@ -410,6 +410,12 @@ export async function listOutageHeld(provider?: string): Promise<ClientRow[]> {
   return rows;
 }
 
+/** The held clients of one accountant: the recovery after that accountant's dedicated Anthropic keys work again (openspec `accountant-anthropic-key`). */
+export async function listOutageHeldForUser(userId: string): Promise<ClientRow[]> {
+  const { rows } = await pool.query<ClientRow>('SELECT * FROM clients WHERE outage_held_at IS NOT NULL AND user_id = $1 ORDER BY outage_held_at', [userId]);
+  return rows;
+}
+
 export async function countOutageHeld(): Promise<number> {
   const { rows } = await pool.query<{ count: string }>('SELECT count(*) AS count FROM clients WHERE outage_held_at IS NOT NULL');
   return Number(rows[0]?.count ?? 0);

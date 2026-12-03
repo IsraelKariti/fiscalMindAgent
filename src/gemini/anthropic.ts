@@ -70,12 +70,23 @@ export function anthropicUsageMetadata(
  */
 const MAX_TOKENS = 16_000;
 
-let client: Anthropic | null = null;
+/**
+ * One client per API key: the generic key (ANTHROPIC_API_KEY) and each
+ * accountant's dedicated keys (openspec `accountant-anthropic-key`). The map
+ * is bounded by the number of keys ever used by this process; a replaced key
+ * leaves one idle client behind, which holds no connection.
+ */
+const clients = new Map<string, Anthropic>();
 
-function getClient(): Anthropic {
-  if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set but an Anthropic model was requested');
-  // maxRetries: 0 — generateWithRetry owns the retry/backoff policy for every provider.
-  client ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0 });
+function getClient(apiKey?: string): Anthropic {
+  const key = apiKey ?? env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error('ANTHROPIC_API_KEY is not set but an Anthropic model was requested');
+  let client = clients.get(key);
+  if (!client) {
+    // maxRetries: 0 — generateWithRetry owns the retry/backoff policy for every provider.
+    client = new Anthropic({ apiKey: key, maxRetries: 0 });
+    clients.set(key, client);
+  }
   return client;
 }
 
@@ -164,8 +175,11 @@ export function withCacheMarks(messages: Anthropic.MessageParam[], marks: readon
  * `temperature` is intentionally NOT forwarded — Claude Opus 5 / Sonnet 5
  * reject sampling params. `thinking` is left at each model's default (adaptive
  * on Opus 5 / Sonnet 5, off on Haiku 4.5).
+ * `apiKey` is an accountant's dedicated key; without it the generic key
+ * serves (generate.ts decides, and never omits it for an accountant that has
+ * dedicated keys).
  */
-export async function generateContentAnthropic(request: GeminiRequest): Promise<GenerateContentResponse> {
+export async function generateContentAnthropic(request: GeminiRequest, apiKey?: string): Promise<GenerateContentResponse> {
   const systemInstruction = request.config?.systemInstruction;
   if (systemInstruction !== undefined && typeof systemInstruction !== 'string') {
     throw new Error('unsupported systemInstruction shape for Anthropic translation');
@@ -178,7 +192,7 @@ export async function generateContentAnthropic(request: GeminiRequest): Promise<
   // The lifetime of the cache mark, from the same rule the call row records (wireRequest.ts).
   const cacheTtl = sentCacheTtlOf('anthropic', request);
 
-  const response = await getClient().messages.create(
+  const response = await getClient(apiKey).messages.create(
     {
       model: request.model,
       max_tokens: MAX_TOKENS,

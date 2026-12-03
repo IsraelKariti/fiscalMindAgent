@@ -759,6 +759,62 @@ Industry pattern followed: one app with an agent registry
   `localStorage` (`fm.versions.filters`); helpers in
   `web/src/components/admin/versionCost.ts` (`tests/versionCostFormat.test.ts`).
   The call modal shows the version under the model.
+- **Dedicated Anthropic keys per accountant** (openspec
+  `accountant-anthropic-key`): an admin can save a main key and an optional
+  backup key for one accountant (table `accountant_anthropic_keys`, migration
+  089, one row per `(user_id, slot)`, the key encrypted with
+  `crypto/secretBox.ts`, `key_hint` = its last 4 characters; read only
+  through `db/queries/accountantAnthropicKeys.ts`). **While a row exists for
+  an accountant, usable or not, no Anthropic request of that accountant goes
+  out on the generic key** (`ANTHROPIC_API_KEY`): the cost of such an
+  accountant must be exact in Anthropic's console. The keys are read from the
+  database before every Anthropic request, never cached
+  (`gemini/anthropicKeys.ts` · `resolveAnthropicKeys`, called from
+  `gemini/generate.ts` · `keysForCall` only for an Anthropic call with a
+  `userId` and the database sink — the evals harness and the provider probe
+  stay on the generic key). The attempt loop (`gemini/keyAttempts.ts` ·
+  `runAttempts`) walks main → backup: a refusal of the key or its workspace
+  (`outageRules.ts` · `dedicatedKeyRejectionOf`: auth, billing, quota at
+  once; a rate limit only after the retries) sets the key aside
+  (`setKeyAside`: `rejected_at/kind/error`, audit
+  `llm.dedicated_key_rejected`, warning alert of the same name, critical alert
+  `llm.accountant_keys_unusable` when no key is left) and the same request
+  goes on the other key (trace step `api_key_switch`). A server error, a
+  timeout or a network failure on a dedicated key is handled like one on the
+  generic key and may open the provider hold. With no usable key the call
+  gets a `ProviderHeldError` carrying `accountantUserId`, so every stage holds
+  its work exactly as under a provider hold, for that accountant only; no
+  provider hold opens. Nothing is stored for that state: it is derived from
+  the key rows (`outageRules.ts` · `isKeyHeld`, `holdsForCaller`). The probe
+  tick (`queue/outageProbeWorker.ts`) checks every set-aside key with one
+  minimal direct call (`gemini/anthropicKeyCheck.ts` · `checkAnthropicKey`,
+  model `claude-haiku-4-5`; an answered check is an `llm_calls` row with
+  purpose `key_check`); a key that answers is used again and the accountant's
+  waiting clients are recovered (`orchestration/outageRecovery.ts` ·
+  `probeSetAsideKeys`, `recoverAccountantIfFree`, alert
+  `llm.accountant_keys_recovered`). A key that cannot be decrypted is set
+  aside with kind `unreadable` and stays so until it is replaced. Every call
+  row names the key it was sent on in `llm_calls.dedicated_key_hint` (null =
+  generic key or another provider); a tool loop's row names the key of its
+  last turn. Admin routes (`src/api/anthropicKeysAdmin.ts`, all
+  `requireAdmin`, no reply ever carries a key):
+  `GET /api/admin/accountants/:userId/anthropic-keys` (state, totals per key,
+  and `genericCallsSince` — Anthropic calls sent on the generic key since the
+  accountant got a main key, expected 0), `PUT …/:slot` (`{ apiKey }`, checked
+  with Anthropic before it is stored), `DELETE …/:slot` (the main key cannot
+  go while a backup is stored; removing the last key returns the accountant to
+  the generic key), `POST …/:slot/check`. `GET /api/admin/llm-outage` also
+  returns `accountantKeyHolds` for the bar. The admin audit masks the body's
+  `apiKey` (`audit/redact.ts`) and adds the slot and the hint from
+  `res.locals.auditDetail`. UI: `web/src/components/admin/AnthropicKeysCard.tsx`
+  on the accountant page, one line in `OutageBar.tsx`, one line in the call
+  modal. Notes for the owner: create both keys in an Anthropic workspace used
+  for that accountant only; a separate workspace does not share the prompt
+  cache with the generic key; two keys in one workspace fail together on a
+  credit or limit problem; a stage whose backup model is on another provider
+  still runs there, on that provider's shared key, when both Anthropic keys
+  fail. Tests: `tests/dedicatedKeys.test.ts`,
+  `tests/accountantAnthropicKeys.test.ts` (`npm run test:db`).
 - **Fallback mark + fallbacks page** (openspec `fallbacks-dashboard`):
   when a stage's primary model does not serve a call and the backup takes it
   (`runWithBackup` / the held route in `gemini/llmCall.ts`), the backup's

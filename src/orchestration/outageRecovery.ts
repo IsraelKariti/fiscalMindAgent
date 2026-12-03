@@ -2,11 +2,27 @@ import * as clients from '../db/queries/clients.js';
 import * as emails from '../db/queries/emails.js';
 import * as documentFiles from '../db/queries/documentFiles.js';
 import * as waSenders from '../db/queries/waSenders.js';
+import * as keyRows from '../db/queries/accountantAnthropicKeys.js';
+import * as users from '../db/queries/users.js';
+import { resolveAnthropicKeys } from '../gemini/anthropicKeys.js';
+import { checkAnthropicKey } from '../gemini/anthropicKeyCheck.js';
+import { raiseAlert } from '../alerts/raiseAlert.js';
+import { recordAudit } from '../audit/audit.js';
 import { loadAgentContext } from '../agents/resolve.js';
 import { getGeminiModel, resolveBackupModel } from '../gemini/modelSettings.js';
 import { providerForModel } from '../gemini/modelCatalog.js';
 import { getHolds, getHoldsFresh, noteProbeFailure, releaseHold, reportRecovered } from '../gemini/providerOutage.js';
-import { heldProviders, holdOldEnoughToAcknowledge, routeUnderHold, type OutageProvider, type ProviderHold } from '../gemini/outageRules.js';
+import {
+  heldProviders,
+  holdOldEnoughToAcknowledge,
+  holdsForCaller,
+  isKeyHeld,
+  routeUnderHold,
+  type AccountantKeyState,
+  type DedicatedKeySlot,
+  type OutageProvider,
+  type ProviderHold,
+} from '../gemini/outageRules.js';
 import { probeProvider, type ProbeResult } from '../gemini/outageProbe.js';
 import { withInboundInFlight } from './inboundTurn.js';
 import { requestReplan } from './requestReplan.js';
@@ -38,7 +54,14 @@ async function readBlob(blobKey: string): Promise<Buffer> {
 }
 
 export const realRecoveryDeps: RecoveryDeps = {
-  heldClients: (provider) => clients.listOutageHeld(provider),
+  // After an Anthropic hold, a client whose accountant has dedicated keys and
+  // none usable stays held: recoverAccountant takes it when a key works again.
+  async heldClients(provider) {
+    const held = await clients.listOutageHeld(provider);
+    if (provider !== 'anthropic' || held.length === 0) return held;
+    const keyHeld = new Set((await keyRows.listKeyHeldAccountants()).map((a) => a.userId));
+    return held.filter((c) => c.user_id === null || !keyHeld.has(c.user_id));
+  },
   getClient: (id) => clients.getById(id),
   async loadAgent(client) {
     const agent = await loadAgentContext(client);
@@ -68,17 +91,127 @@ export const realRecoveryDeps: RecoveryDeps = {
 export const recoverFromOutage = createOutageRecovery(realRecoveryDeps);
 
 /**
- * Whether the planner stage can run right now under the open holds: its
- * primary's provider is held and no backup on a free provider exists, or the
- * budget hold is open. The deferred turn waits instead of running into the
- * refusal.
+ * The pure rule of plannerHeld: the planner's route under the open provider
+ * holds and, for an accountant with dedicated Anthropic keys, under the state
+ * of those keys.
  */
-export async function plannerHeld(): Promise<boolean> {
+export function plannerRouteHeld(
+  holds: Awaited<ReturnType<typeof getHolds>>,
+  keys: AccountantKeyState,
+  primaryProvider: ReturnType<typeof providerForModel>,
+  backupProvider: ReturnType<typeof providerForModel> | null,
+): boolean {
+  return routeUnderHold(holdsForCaller(holds, keys), primaryProvider, backupProvider).route === 'held';
+}
+
+/**
+ * Whether the planner stage can run right now for this client: its primary's
+ * provider is held and no backup on a free provider exists, or the budget
+ * hold is open, or the client's accountant has dedicated Anthropic keys and
+ * none is usable (openspec `accountant-anthropic-key`). The deferred turn
+ * waits instead of running into the refusal.
+ */
+export async function plannerHeld(clientId?: string): Promise<boolean> {
   const holds = await getHolds();
-  if (Object.keys(holds).length === 0) return false;
   const primary = await getGeminiModel('planner');
   const backup = await resolveBackupModel('planner', primary);
-  return routeUnderHold(holds, providerForModel(primary), backup ? providerForModel(backup) : null).route === 'held';
+  const primaryProvider = providerForModel(primary);
+  const backupProvider = backup ? providerForModel(backup) : null;
+  const usesAnthropic = primaryProvider === 'anthropic' || backupProvider === 'anthropic';
+  let keys: AccountantKeyState = { dedicated: false };
+  if (usesAnthropic && clientId) {
+    const client = await clients.getById(clientId);
+    if (client?.user_id) keys = await resolveAnthropicKeys(client.user_id);
+  }
+  if (Object.keys(holds).length === 0 && !isKeyHeld(keys)) return false;
+  return plannerRouteHeld(holds, keys, primaryProvider, backupProvider);
+}
+
+/**
+ * The recovery of one accountant's waiting clients after a dedicated
+ * Anthropic key of theirs works again (openspec `accountant-anthropic-key`):
+ * the shared order of work (outageRecoveryCore.ts) over that accountant's
+ * clients held for Anthropic. It stops when the accountant has no usable key
+ * again, or when Anthropic itself is held (that hold's own recovery follows).
+ */
+export async function recoverAccountant(userId: string): Promise<RecoveryCounts> {
+  const anthropicHeld = async () => (await getHoldsFresh()).anthropic !== undefined;
+  if (await anthropicHeld()) return { clients: 0, messages: 0, files: 0 };
+  const recover = createOutageRecovery({
+    ...realRecoveryDeps,
+    heldClients: async () => (await clients.listOutageHeldForUser(userId)).filter((c) => c.outage_held_provider === 'anthropic'),
+    stillHeld: async () => isKeyHeld(await resolveAnthropicKeys(userId)) || (await anthropicHeld()),
+  });
+  return recover('anthropic');
+}
+
+/**
+ * Recovers the accountant's waiting clients when the accountant can call
+ * Anthropic again — a key was restored or saved, or the last dedicated key
+ * was removed (back on the generic key) — and tells the admin how many.
+ * A no-op while no key is usable or nobody waits.
+ */
+export async function recoverAccountantIfFree(userId: string): Promise<RecoveryCounts | null> {
+  if (isKeyHeld(await resolveAnthropicKeys(userId))) return null;
+  const waiting = (await clients.listOutageHeldForUser(userId)).filter((c) => c.outage_held_provider === 'anthropic');
+  if (waiting.length === 0) return null;
+  const recovered = await recoverAccountant(userId);
+  const user = await users.getById(userId);
+  const accountant = user?.hebrew_name ?? user?.name ?? user?.email ?? userId;
+  logger.warn('accountant recovered after a dedicated key works again', { userId, ...recovered });
+  recordAudit({ actorType: 'system', action: 'llm.accountant_keys_recovered', severity: 'info', targetType: 'user', targetId: userId, detail: { accountant, ...recovered } });
+  await raiseAlert({
+    rule: 'llm.accountant_keys_recovered',
+    scopeKey: userId,
+    severity: 'warning',
+    title: `${accountant}: מפתח Anthropic חזר לפעול — ${recovered.clients} לקוחות שוחררו`,
+    detail: { userId, accountant, ...recovered },
+    throttleMinutes: 0,
+  }).catch((err) => logger.error('accountant recovered alert failed', err, { userId }));
+  return recovered;
+}
+
+export interface KeyProbeOutcome {
+  userId: string;
+  slot: DedicatedKeySlot;
+  hint: string;
+  result: 'restored' | 'still_failing';
+  error?: string;
+}
+
+/**
+ * One check round over the set-aside dedicated keys (the worker's tick; one
+ * accountant's key from the admin's "check again"): a key Anthropic answers
+ * is used again; a key that still fails keeps its state with the new error
+ * and time, and no new alert. An accountant that has a usable key again gets
+ * the recovery of their waiting clients.
+ */
+export async function probeSetAsideKeys(only?: { userId: string; slot?: DedicatedKeySlot }): Promise<KeyProbeOutcome[]> {
+  const rows = (await keyRows.listSetAside(only?.userId)).filter((r) => !only?.slot || r.slot === only.slot);
+  const outcomes: KeyProbeOutcome[] = [];
+  const restoredUsers = new Set<string>();
+  for (const row of rows) {
+    if (row.apiKey === null) continue;
+    const result = await checkAnthropicKey(row.apiKey, { userId: row.userId, hint: row.hint });
+    if (result.ok) {
+      await keyRows.clearSetAside(row.userId, row.slot);
+      restoredUsers.add(row.userId);
+      logger.warn('dedicated anthropic key restored', { userId: row.userId, slot: row.slot, hint: row.hint });
+      recordAudit({ actorType: 'system', action: 'llm.dedicated_key_restored', severity: 'info', targetType: 'user', targetId: row.userId, detail: { slot: row.slot, keyHint: row.hint } });
+      outcomes.push({ userId: row.userId, slot: row.slot, hint: row.hint, result: 'restored' });
+    } else {
+      await keyRows.noteCheckFailure(row.userId, row.slot, result.kind, result.error);
+      outcomes.push({ userId: row.userId, slot: row.slot, hint: row.hint, result: 'still_failing', error: result.error });
+    }
+  }
+  for (const userId of restoredUsers) {
+    try {
+      await recoverAccountantIfFree(userId);
+    } catch (err) {
+      logger.error('accountant recovery failed', err, { userId });
+    }
+  }
+  return outcomes;
 }
 
 export type ProbeOutcome = { provider: OutageProvider; result: 'recovered'; recovered: RecoveryCounts } | { provider: OutageProvider; result: 'still_failing'; error: string };
@@ -120,11 +253,15 @@ export async function acknowledgeHeldClients(now = new Date()): Promise<number> 
   if (delay <= 0) return 0;
   const holds = await getHoldsFresh();
   const old = heldProviders(holds).filter((p) => holdOldEnoughToAcknowledge(holds[p] as ProviderHold, now, delay));
-  if (old.length === 0) return 0;
+  // An accountant with no usable dedicated key for longer than the delay: the same one acknowledgement.
+  const oldKeyHeld = new Set(
+    (await keyRows.listKeyHeldAccountants()).filter((a) => now.getTime() - new Date(a.since).getTime() >= delay * 1000).map((a) => a.userId),
+  );
+  if (old.length === 0 && oldKeyHeld.size === 0) return 0;
   let sent = 0;
   for (const client of await clients.listOutageHeld()) {
     if (client.outage_ack_sent_at || !client.wa_phone || !client.agent_instance_id) continue;
-    if (!old.includes(client.outage_held_provider as OutageProvider)) continue;
+    if (!old.includes(client.outage_held_provider as OutageProvider) && !(client.user_id !== null && oldKeyHeld.has(client.user_id))) continue;
     const wrote = (await emails.countScreenPendingForClient(client.id)) > 0 || (await documentFiles.countOutageHeldForClient(client.id)) > 0;
     if (!wrote) continue;
     if (!(await isWhatsAppWindowOpen(client.id, now))) continue;

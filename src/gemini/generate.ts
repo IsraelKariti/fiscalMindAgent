@@ -13,6 +13,11 @@ import * as llmCalls from '../db/queries/llmCalls.js';
 import { assertWithinBudget, LlmBudgetExceededError, noteSpend } from './budget.js';
 import { restoreStepOf, sentCacheTtlOf, traceStepsEnabled, translateStepOf, translationOf, type InputBlocks, type Translation } from './wireRequest.js';
 import { recordAudit } from '../audit/audit.js';
+import { resolveAnthropicKeys, setKeyAside } from './anthropicKeys.js';
+import { runAttempts } from './keyAttempts.js';
+import { dedicatedKeyRejectionOf, isKeyHeld, keyHoldReason, type AccountantKeyState } from './outageRules.js';
+import { ProviderHeldError } from './providerOutage.js';
+import { keySwitchStepOf } from './wireRequest.js';
 import { appendFile } from 'node:fs/promises';
 import { logger } from '../util/logger.js';
 
@@ -138,6 +143,8 @@ export async function recordLlmCall(
   startedAt: number,
   attempts: number,
   outcome: { response: GenerateContentResponse; traceSteps: boolean } | { error: unknown },
+  /** The last 4 characters of the accountant's dedicated Anthropic key the call was sent on; null for the generic key and other providers. */
+  keyHint: string | null = null,
 ): Promise<void> {
   try {
     const usage =
@@ -161,6 +168,7 @@ export async function recordLlmCall(
       fallbackFromModel: log.fallbackFrom?.model ?? null,
       fallbackFromProvider: log.fallbackFrom?.provider ?? null,
       fallbackReason: log.fallbackFrom?.reason ?? null,
+      dedicatedKeyHint: keyHint,
       status: 'response' in outcome ? 'ok' : 'error',
       error:
         'error' in outcome
@@ -260,12 +268,24 @@ export interface RetryOptions {
   translateStep?: boolean;
 }
 
+/**
+ * The Anthropic keys of a call (openspec `accountant-anthropic-key`): the
+ * dedicated keys of the call's accountant, read fresh, when the request goes
+ * to Anthropic for an accountant and is logged to the database. Every other
+ * call — another provider, the evals harness (file sink), the provider probe
+ * (no accountant) — uses the generic key.
+ */
+export async function keysForCall(provider: string, log: LlmCallLogContext | undefined): Promise<AccountantKeyState> {
+  if (provider !== 'anthropic' || !log?.userId || (log.sink && log.sink !== 'db')) return { dedicated: false };
+  return resolveAnthropicKeys(log.userId);
+}
+
 export async function generateWithRetryDetailed(
   request: LlmRequest,
   log?: LlmCallLogContext,
   maxAttempts: number = MAX_ATTEMPTS,
   opts: RetryOptions = {},
-): Promise<{ response: GenerateContentResponse; attempts: number; provider: string }> {
+): Promise<{ response: GenerateContentResponse; attempts: number; provider: string; keyHint: string | null }> {
   const record = opts.record !== false;
   const timedRequest: LlmRequest = {
     ...request,
@@ -306,52 +326,91 @@ export async function generateWithRetryDetailed(
     recordAudit({ actorType: 'system', severity: 'info', agentInstanceId: log!.agentInstanceId, clientId: log!.clientId, ...translateStep });
   }
   const startedAt = Date.now();
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const response =
-        provider === 'openai'
-          ? await generateContentOpenAI(timedRequest)
-          : provider === 'anthropic'
-            ? await generateContentAnthropic(timedRequest)
-            : await genaiClient.models.generateContent(geminiRequest);
-      // DB sink: fire-and-forget (logging never delays the call). File sink
-      // (the evals harness): awaited, so a process that exits right after its
-      // last answer still has every row on disk. The restore step (the nulls
-      // the adapter put back) is recorded inside, after the call row, so the
-      // trace reads translate → call → restore.
-      if (log && record) {
-        const recorded = recordLlmCall(log, timedRequest, provider, translation, startedAt, attempt + 1, { response, traceSteps });
-        if (log.sink && log.sink !== 'db') await recorded;
-        else void recorded;
-      }
-      return { response, attempts: attempt + 1, provider };
-    } catch (err) {
-      const apiStatus =
-        err instanceof ApiError || err instanceof OpenAiApiError
-          ? err.status
-          : err instanceof Anthropic.APIError && typeof err.status === 'number'
-            ? err.status
-            : null;
-      const retryable =
+  const statusOf = (err: unknown): number | null =>
+    err instanceof ApiError || err instanceof OpenAiApiError
+      ? err.status
+      : err instanceof Anthropic.APIError && typeof err.status === 'number'
+        ? err.status
+        : null;
+  // An accountant with dedicated Anthropic keys is served by those keys only
+  // (openspec `accountant-anthropic-key`); the attempt loop walks them.
+  const keys = await keysForCall(provider, log);
+  const outcome = await runAttempts<GenerateContentResponse>({
+    keys,
+    maxAttempts,
+    send: (key) => {
+      // The rule that cannot bend: never the generic key for such an accountant.
+      if (keys.dedicated && !key) throw new Error('a call of an accountant with dedicated Anthropic keys was about to use the generic key');
+      return provider === 'openai'
+        ? generateContentOpenAI(timedRequest)
+        : provider === 'anthropic'
+          ? generateContentAnthropic(timedRequest, key?.apiKey)
+          : genaiClient.models.generateContent(geminiRequest);
+    },
+    isRetryable: (err) => {
+      const apiStatus = statusOf(err);
+      return (
         (apiStatus !== null && RETRYABLE_STATUSES.has(apiStatus)) ||
         isNetworkError(err) ||
         isTimeoutAbort(err) ||
         // The Anthropic SDK wraps transport failures/timeouts in its own classes.
-        err instanceof Anthropic.APIConnectionError;
-      if (!retryable || attempt >= maxAttempts - 1) {
-        if (log && record) void recordLlmCall(log, timedRequest, provider, translation, startedAt, attempt + 1, { error: err });
-        throw err;
+        err instanceof Anthropic.APIConnectionError
+      );
+    },
+    rejectionOf: dedicatedKeyRejectionOf,
+    setAside: (key, kind, message) => (keys.dedicated ? setKeyAside(keys.userId, key.slot, key.hint, kind, message) : Promise.resolve()),
+    onKeyChange: (from, to, kind, message) => {
+      logger.warn('LLM call moved to the accountant\'s other dedicated key', {
+        purpose: log?.purpose,
+        clientId: log?.clientId ?? null,
+        from: `${from.slot} ····${from.hint}`,
+        to: `${to.slot} ····${to.hint}`,
+        kind,
+      });
+      if (traceSteps) {
+        recordAudit({
+          actorType: 'system',
+          severity: 'warning',
+          agentInstanceId: log!.agentInstanceId,
+          clientId: log!.clientId,
+          ...keySwitchStepOf(log!.purpose, timedRequest.model, from, to, kind, message),
+        });
       }
+    },
+    backoff: async (attempt, err) => {
       const delayMs = Math.round(BASE_DELAY_MS * 2 ** attempt * (0.5 + Math.random() * 0.5));
       logger.warn('LLM call failed, retrying', {
-        status: apiStatus ?? (isTimeoutAbort(err) ? 'timeout' : 'network'),
+        status: statusOf(err) ?? (isTimeoutAbort(err) ? 'timeout' : 'network'),
         cause: err instanceof Error && err.cause instanceof Error ? err.cause.message : undefined,
         attempt,
         delayMs,
       });
       await sleep(delayMs);
-    }
+    },
+    heldError: (kind, message) => {
+      // No usable key: the stage holds its work, as under a provider hold, for this accountant only.
+      const reason = kind ? { kind, message } : isKeyHeld(keys) ? keyHoldReason(keys) : { kind: 'auth' as const, message };
+      return new ProviderHeldError('anthropic', reason.kind, reason.message, keys.dedicated ? keys.userId : null);
+    },
+  });
+  const keyHint = outcome.key?.hint ?? null;
+  if (!outcome.ok) {
+    // attempts 0: refused before any request (no usable key) — nothing was sent, so there is no call to record.
+    if (log && record && outcome.attempts > 0) void recordLlmCall(log, timedRequest, provider, translation, startedAt, outcome.attempts, { error: outcome.error }, keyHint);
+    throw outcome.error;
   }
+  const response = outcome.value;
+  // DB sink: fire-and-forget (logging never delays the call). File sink
+  // (the evals harness): awaited, so a process that exits right after its
+  // last answer still has every row on disk. The restore step (the nulls
+  // the adapter put back) is recorded inside, after the call row, so the
+  // trace reads translate → call → restore.
+  if (log && record) {
+    const recorded = recordLlmCall(log, timedRequest, provider, translation, startedAt, outcome.attempts, { response, traceSteps }, keyHint);
+    if (log.sink && log.sink !== 'db') await recorded;
+    else void recorded;
+  }
+  return { response, attempts: outcome.attempts, provider, keyHint };
 }
 
 export interface GeminiUsage {

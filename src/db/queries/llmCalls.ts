@@ -24,6 +24,8 @@ export interface LlmCallRow {
   fallback_from_provider: string | null;
   /** Why the primary did not serve the call: 'status 400', 'timeout', 'network', 'error' or 'provider held'. */
   fallback_reason: string | null;
+  /** The last 4 characters of the accountant's dedicated Anthropic key the call was sent on (089); NULL for the generic key, another provider and older rows. */
+  dedicated_key_hint: string | null;
   /** The file's stored name, joined at read time; NULL when the call read no file or the file is gone. */
   document_filename: string | null;
   purpose: string;
@@ -79,6 +81,8 @@ export interface InsertLlmCall {
   fallbackFromModel: string | null;
   fallbackFromProvider: string | null;
   fallbackReason: string | null;
+  /** The last 4 characters of the dedicated Anthropic key the call was sent on (089); null for the generic key and other providers. */
+  dedicatedKeyHint?: string | null;
   model: string;
   status: 'ok' | 'error';
   error: string | null;
@@ -137,8 +141,9 @@ export async function insert(call: InsertLlmCall): Promise<void> {
        cost, request, response, app_version,
        fallback_from_model, fallback_from_provider, fallback_reason,
        cache_write_tokens, cache_write_price_per_token, cache_ttl, raw_usage,
-       cache_write_5m_tokens, cache_write_1h_tokens, cache_write_5m_price_per_token, cache_write_1h_price_per_token
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35)`,
+       cache_write_5m_tokens, cache_write_1h_tokens, cache_write_5m_price_per_token, cache_write_1h_price_per_token,
+       dedicated_key_hint
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36)`,
     [
       call.userId,
       call.agentInstanceId,
@@ -175,6 +180,7 @@ export async function insert(call: InsertLlmCall): Promise<void> {
       call.cacheWrite1hTokens,
       call.cacheWrite5mPricePerToken,
       call.cacheWrite1hPricePerToken,
+      call.dedicatedKeyHint ?? null,
     ],
   );
 }
@@ -215,6 +221,7 @@ export async function list(filters: LlmCallFilters): Promise<LlmCallListRow[]> {
             lc.input_price_per_token, lc.output_price_per_token,
             lc.thinking_price_per_token, lc.cached_price_per_token,
             lc.cost, lc.app_version, lc.fallback_from_model, lc.fallback_from_provider, lc.fallback_reason,
+            lc.dedicated_key_hint,
             lc.cache_write_tokens::float8 AS cache_write_tokens, lc.cache_write_price_per_token, lc.cache_ttl,
             lc.cache_write_5m_tokens::float8 AS cache_write_5m_tokens, lc.cache_write_1h_tokens::float8 AS cache_write_1h_tokens,
             lc.cache_write_5m_price_per_token, lc.cache_write_1h_price_per_token,
@@ -249,6 +256,7 @@ export async function getById(id: string): Promise<LlmCallRow | null> {
             lc.input_price_per_token, lc.output_price_per_token,
             lc.thinking_price_per_token, lc.cached_price_per_token,
             lc.cost, lc.app_version, lc.fallback_from_model, lc.fallback_from_provider, lc.fallback_reason,
+            lc.dedicated_key_hint,
             lc.cache_write_tokens::float8 AS cache_write_tokens, lc.cache_write_price_per_token, lc.cache_ttl, lc.raw_usage,
             lc.cache_write_5m_tokens::float8 AS cache_write_5m_tokens, lc.cache_write_1h_tokens::float8 AS cache_write_1h_tokens,
             lc.cache_write_5m_price_per_token, lc.cache_write_1h_price_per_token,

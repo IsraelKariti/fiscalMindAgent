@@ -276,6 +276,8 @@ export class ApiError extends Error {
     message: string,
     /** The server's machine-readable reason, when it sends one (e.g. `awaiting_review`). */
     public code?: string,
+    /** The whole error reply, for the few screens that read more than the message and the code. */
+    public data?: unknown,
   ) {
     super(message);
   }
@@ -370,7 +372,7 @@ async function request<T>(path: string, init?: RequestInit, opts?: RequestOpts):
     // `accountant-employee-access`): the UI hides every such control, so this
     // only happens from stale UI — no banner, like the ended view-as session.
     if (res.status === 403 && body.code === 'read_only') throw new ApiError(403, '', body.code);
-    throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`, body.code);
+    throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`, body.code, data);
   }
   return data as T;
 }
@@ -892,6 +894,8 @@ export interface LlmCallSummary {
   fallbackFromModel: string | null;
   fallbackFromProvider: string | null;
   fallbackReason: string | null;
+  /** The last 4 characters of the accountant's dedicated Anthropic key the call was sent on; null for the generic key. */
+  dedicatedKeyHint?: string | null;
   /** planner whose draft a replan discarded — set only by the conversation endpoint. */
   discarded?: boolean;
 }
@@ -1003,10 +1007,49 @@ export interface ProviderHold {
   lastError: string | null;
 }
 
+/** An accountant whose dedicated Anthropic keys are all set aside: only their work waits (openspec `accountant-anthropic-key`). */
+export interface AccountantKeyHold {
+  userId: string;
+  email: string;
+  name: string | null;
+  kind: string;
+  error: string | null;
+  since: string;
+  waitingClients: number;
+}
+
 /** The open holds by provider (gemini | openai | anthropic | budget) and how many clients wait on them. */
 export interface LlmOutageState {
   holds: Record<string, ProviderHold>;
   clientsWaiting: number;
+  accountantKeyHolds?: AccountantKeyHold[];
+}
+
+export type AnthropicKeySlot = 'main' | 'backup';
+
+/** One dedicated Anthropic key as the admin page shows it: never the key, only its last 4 characters. */
+export interface AnthropicKeyView {
+  hint: string;
+  setAt: string;
+  /** Set while Anthropic refuses the key: no call is sent on it until a check call is answered. */
+  setAside: { kind: string | null; error: string | null; at: string; lastCheckedAt: string | null } | null;
+  /** What the app recorded on this key since the accountant got a main key. */
+  calls: number;
+  cost: number;
+}
+
+/** GET /admin/accountants/:userId/anthropic-keys (openspec `accountant-anthropic-key`). */
+export interface AnthropicKeysState {
+  /** False when the deployment cannot call Anthropic or the account is not an accountant: the card is hidden. */
+  available: boolean;
+  dedicatedSince: string | null;
+  main: AnthropicKeyView | null;
+  backup: AnthropicKeyView | null;
+  totals: { calls: number; cost: number };
+  /** Anthropic calls sent on the generic key since the accountant got a main key. Expected: 0. */
+  genericCallsSince: number;
+  /** Clients of the accountant whose work waits because no key is usable. */
+  waitingClients: number;
 }
 
 export type OutageProbeOutcome =
@@ -1722,6 +1765,16 @@ export const api = {
     request<GeminiModelState>('/admin/model/cache-ttl', { method: 'PUT', body: JSON.stringify({ cacheTtl }) }),
   adminGetKillSwitch: () => request<KillSwitchState>('/admin/kill-switch'),
   adminGetLlmOutage: () => request<LlmOutageState>('/admin/llm-outage'),
+  adminGetAnthropicKeys: (userId: string) => request<AnthropicKeysState>(`/admin/accountants/${encodeURIComponent(userId)}/anthropic-keys`),
+  adminSaveAnthropicKey: (userId: string, slot: AnthropicKeySlot, apiKey: string) =>
+    request<AnthropicKeysState>(`/admin/accountants/${encodeURIComponent(userId)}/anthropic-keys/${slot}`, { method: 'PUT', body: JSON.stringify({ apiKey }) }),
+  adminRemoveAnthropicKey: (userId: string, slot: AnthropicKeySlot) =>
+    request<AnthropicKeysState>(`/admin/accountants/${encodeURIComponent(userId)}/anthropic-keys/${slot}`, { method: 'DELETE' }),
+  adminCheckAnthropicKey: (userId: string, slot: AnthropicKeySlot) =>
+    request<AnthropicKeysState & { check: { ok: boolean; kind?: string | null; error?: string } }>(
+      `/admin/accountants/${encodeURIComponent(userId)}/anthropic-keys/${slot}/check`,
+      { method: 'POST' },
+    ),
   adminProbeLlmOutage: () => request<LlmOutageState & { outcomes: OutageProbeOutcome[] }>('/admin/llm-outage/probe', { method: 'POST' }),
   adminSetKillSwitch: (on: boolean) =>
     request<KillSwitchState>('/admin/kill-switch', { method: 'PUT', body: JSON.stringify({ on }) }),

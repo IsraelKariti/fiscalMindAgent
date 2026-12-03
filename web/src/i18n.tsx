@@ -1320,6 +1320,10 @@ const he = {
   adminLlmCallMetaVersion: 'גרסת האפליקציה',
   adminLlmCallMetaFallback: 'גיבוי',
   adminLlmCallMetaFallbackFor: (model: string, reason: string) => `גיבוי עבור ${model} (${reason})`,
+  // The accountant's dedicated Anthropic key a call was sent on (openspec `accountant-anthropic-key`).
+  adminLlmCallMetaDedicatedKey: 'מפתח API',
+  // The ending is Latin text with punctuation inside Hebrew: the LTR isolate (U+2066…U+2069) keeps its characters in order.
+  adminLlmCallMetaDedicatedKeyValue: (hint: string) => `מפתח ייעודי, מסתיים ב-\u2066${hint}\u2069`,
   adminLlmCallPricesTitle: 'לפי המחירים בזמן הקריאה',
   adminLlmCallPerMillion: '/ מיליון טוקנים',
   adminLlmCallStatusOk: 'הצליחה',
@@ -1525,6 +1529,11 @@ const he = {
     restore_answer: 'Restore Answer (provider adapter)',
     // The primary model did not answer and the backup model took the call (openspec `llm-model-settings`).
     fallback_model: 'Fallback Model (backup provider)',
+    // An accountant's dedicated Anthropic keys (openspec `accountant-anthropic-key`).
+    api_key_switch: 'API Key Switch (accountant dedicated key)',
+    'llm.dedicated_key_rejected': 'Dedicated Key Set Aside',
+    'llm.dedicated_key_restored': 'Dedicated Key Restored',
+    'llm.accountant_keys_recovered': 'Accountant Recovered (dedicated key works)',
   } as Record<string, string>,
   // Hebrew labels of the fields in the "what the step did" section
   // (stepSummary.ts row keys). Unknown keys fall back to humanizePurpose().
@@ -1552,6 +1561,11 @@ const he = {
     to_provider: 'ספק הגיבוי',
     failure_reason: 'סיבת הכשל',
     failure_error: 'הודעת השגיאה',
+    // api_key_switch: the call moved between the accountant's two dedicated keys (openspec `accountant-anthropic-key`).
+    from_key: 'המפתח שנדחה',
+    to_key: 'המפתח שקיבל את הקריאה',
+    // outage.held without a provider hold: the accountant's dedicated keys are all set aside.
+    hold_scope: 'היקף ההשהיה',
     resolved_documents: 'הכרעות שיושמו',
     added_instances: 'מופעים שנוספו (מסמך עוגן: מופעים)',
     retired_documents: 'מסמכים שהוצאו מהרשימה',
@@ -1803,6 +1817,49 @@ const he = {
   outageRecovered: (clients: number) => `חזר לפעול — ${clients} לקוחות שוחררו`,
   outageStillFailing: 'עדיין נכשל',
   outageHeldChip: 'מושהה',
+  // The bar line of an accountant whose dedicated Anthropic keys are all set aside (openspec `accountant-anthropic-key`).
+  outageAccountantKeys: (name: string) => `מפתחות Anthropic של ${name}`,
+  outageAccountantKeysOpen: 'לדף רואה החשבון',
+  // The dedicated-keys card on the accountant's admin page.
+  anthropicKeysTitle: 'מפתחות Anthropic ייעודיים',
+  anthropicKeysDesc:
+    'רואה חשבון עם מפתח ייעודי לא משתמש לעולם במפתח הכללי: כל קריאה ל-Anthropic יוצאת במפתח הראשי, או במפתח הגיבוי כשהראשי לא שמיש. כשאין מפתח שמיש, העבודה של רואה החשבון ממתינה.',
+  anthropicKeysGeneric: 'אין מפתח ייעודי — הקריאות ל-Anthropic יוצאות במפתח הכללי.',
+  anthropicKeysNoBackup: 'לא הוגדר מפתח גיבוי. אם המפתח הראשי יידחה, העבודה של רואה החשבון תמתין עד שמפתח יחזור לפעול.',
+  anthropicKeysWaiting: (n: number) => `אין מפתח שמיש — העבודה של רואה החשבון ממתינה (${n === 1 ? 'לקוח אחד' : `${n} לקוחות`}). שום דבר לא אבד.`,
+  anthropicKeysTotals: (calls: number, cost: string) => `${calls} קריאות, ${cost} במפתחות הייעודיים`,
+  anthropicKeysGenericCheck: (n: number) => `${n} קריאות במפתח הכללי מאז שהוגדר המפתח הראשי`,
+  anthropicKeysGenericCheckTitle: 'בדיקת הכלל "אף פעם לא המפתח הכללי": המספר הצפוי הוא 0.',
+  anthropicKeySlotLabels: { main: 'מפתח ראשי', backup: 'מפתח גיבוי' } as Record<string, string>,
+  anthropicKeySet: (hint: string, date: string) => `מסתיים ב-\u2066${hint}\u2069 · נשמר ${date}`,
+  anthropicKeyUsage: (calls: number, cost: string) => `${calls} קריאות, ${cost}`,
+  anthropicKeySetAsideBadge: 'מושבת',
+  anthropicKeySetAside: (reason: string, date: string) => `${reason} · מאז ${date}`,
+  anthropicKeyUnreadable: 'לא ניתן לקרוא את המפתח השמור — יש להחליף אותו',
+  anthropicKeySave: 'שמור מפתח',
+  anthropicKeySaving: 'בודק מול Anthropic…',
+  anthropicKeyReplace: 'החלף',
+  anthropicKeyRemove: 'הסר',
+  anthropicKeyCheckAgain: 'בדוק שוב',
+  anthropicKeyCheckOk: 'המפתח פעיל.',
+  anthropicKeyCheckFailed: 'המפתח עדיין נדחה.',
+  anthropicKeySaveFailed: 'שמירת המפתח נכשלה.',
+  anthropicKeyRemoveFailed: 'הסרת המפתח נכשלה.',
+  anthropicKeyRemoveTitle: 'הסרת מפתח',
+  anthropicKeyRemoveConfirm: (slotLabel: string, hint: string) => `להסיר את ה${slotLabel} שמסתיים ב-\u2066${hint}\u2069?`,
+  anthropicKeyRemoveLastConfirm: (hint: string) =>
+    `זה המפתח הייעודי האחרון של רואה החשבון (מסתיים ב-\u2066${hint}\u2069). אחרי ההסרה הקריאות שלו ל-Anthropic יחזרו למפתח הכללי.`,
+  anthropicKeyErrors: {
+    unavailable: 'מפתחות ייעודיים לא זמינים לחשבון הזה.',
+    not_a_key: 'זה לא מפתח API של Anthropic.',
+    admin_key: 'מפתח ניהול (admin) של Anthropic לא יכול לבצע קריאות למודל. יש להשתמש במפתח API רגיל.',
+    main_first: 'יש לשמור קודם מפתח ראשי.',
+    same_key: 'המפתח הראשי ומפתח הגיבוי חייבים להיות שונים.',
+    refused: 'Anthropic דחה את המפתח הזה. המפתח לא נשמר.',
+    unreachable: 'לא ניתן היה לבדוק את המפתח: Anthropic לא ענה. המפתח לא נשמר.',
+    remove_backup_first: 'כדי להסיר את המפתח הראשי יש להסיר קודם את מפתח הגיבוי, או להחליף את הראשי.',
+    no_key: 'לא שמור מפתח.',
+  } as Record<string, string>,
   killSwitchTitle: 'מתג חירום כללי',
   killSwitchDesc:
     'עצירת חירום של כל הסוכנים בבת אחת: הודעות נכנסות לא מטופלות, שליחות שממתינות בתור נעצרות לפני היציאה, משיכות מרשות המסים מבוטלות והסריקות היומיות מדולגות. נכנס לתוקף מייד, ללא פריסה מחדש.',

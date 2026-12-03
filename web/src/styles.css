@@ -6055,6 +6055,10 @@ pre.doc-text {
   align-items: center;
   gap: 8px;
 }
+.outage-bar-link {
+  color: inherit;
+  text-decoration: underline;
+}
 .outage-bar-error summary {
   cursor: pointer;
   font-size: 0.85em;
@@ -6065,6 +6069,43 @@ pre.doc-text {
   word-break: break-all;
   font-size: 0.8em;
   max-width: 100%;
+}
+
+/* Dedicated Anthropic keys card on the accountant's admin page (openspec `accountant-anthropic-key`). */
+.anthropic-keys-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.anthropic-key-row {
+  align-items: flex-start;
+}
+.anthropic-key-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.anthropic-key-form input {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-family: monospace;
+}
+.anthropic-key-rejection {
+  color: var(--error);
+}
+.anthropic-key-ok {
+  color: var(--success);
+}
+.anthropic-key-detail {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 0.8em;
+  margin-top: 4px;
 }
 
 /* Conversation header pause (openspec `conversation-pause`): sits between the

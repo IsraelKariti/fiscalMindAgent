@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, type LlmOutageState, type OutageProbeOutcome, type ProviderHold } from '../../api';
+import { api, type AccountantKeyHold, type LlmOutageState, type OutageProbeOutcome, type ProviderHold } from '../../api';
 import { useT } from '../../i18n';
 import { formatTimestamp } from '../../format';
 
@@ -11,6 +11,9 @@ import { formatTimestamp } from '../../format';
  * "retry now", which probes the provider at once and shows the result.
  * Polls every 30 s like the review badge, so a hold that the worker clears
  * disappears without a reload. Nothing is rendered while no hold is open.
+ * An accountant whose dedicated Anthropic keys are all set aside (openspec
+ * `accountant-anthropic-key`) gets a line of their own: only their work
+ * waits, and the key is checked and fixed on the accountant's page.
  */
 export function OutageBar() {
   const { t } = useT();
@@ -26,7 +29,8 @@ export function OutageBar() {
   }, [check]);
 
   const holds = state ? (Object.entries(state.holds) as [string, ProviderHold][]) : [];
-  if (holds.length === 0) return null;
+  const keyHolds: AccountantKeyHold[] = state?.accountantKeyHolds ?? [];
+  if (holds.length === 0 && keyHolds.length === 0) return null;
 
   const probe = async () => {
     setProbing(true);
@@ -34,7 +38,7 @@ export function OutageBar() {
     try {
       const result = await api.adminProbeLlmOutage();
       setOutcomes(result.outcomes);
-      setState({ holds: result.holds, clientsWaiting: result.clientsWaiting });
+      setState({ holds: result.holds, clientsWaiting: result.clientsWaiting, accountantKeyHolds: result.accountantKeyHolds });
     } catch {
       setOutcomes([]);
     } finally {
@@ -56,21 +60,41 @@ export function OutageBar() {
           </details>
         </div>
       ))}
-      <div className="outage-bar-row">
-        <span>{t.outageClientsWaiting(state?.clientsWaiting ?? 0)}</span>
-        <span> · {t.outageNothingLost}</span>
-        <button type="button" className="btn btn-small" onClick={probe} disabled={probing}>
-          {probing ? t.outageProbing : t.outageRetryNow}
-        </button>
-        {outcomes && outcomes.length === 0 && <span>{t.outageProbeFailed}</span>}
-        {outcomes &&
-          outcomes.map((o) => (
-            <span key={o.provider}>
-              {t.outageProviderLabels[o.provider] ?? o.provider}:{' '}
-              {o.result === 'recovered' ? t.outageRecovered(o.recovered.clients) : t.outageStillFailing}
-            </span>
-          ))}
-      </div>
+      {keyHolds.map((hold) => (
+        <div key={hold.userId} className="outage-bar-row">
+          <strong>{t.outageAccountantKeys(hold.name ?? hold.email)}</strong>
+          <span> — {hold.kind === 'unreadable' ? t.anthropicKeyUnreadable : (t.outageKindLabels[hold.kind] ?? hold.kind)}</span>
+          <span> — {t.outageSince(formatTimestamp(hold.since))}</span>
+          <span> — {t.outageClientsWaiting(hold.waitingClients)}</span>
+          <a className="outage-bar-link" href={`#/accountants/${encodeURIComponent(hold.email)}`}>
+            {t.outageAccountantKeysOpen}
+          </a>
+          {hold.error && (
+            <details className="outage-bar-error">
+              <summary>{t.outageErrorDetails}</summary>
+              <code dir="ltr">{hold.error}</code>
+            </details>
+          )}
+        </div>
+      ))}
+      {/* The provider holds' summary and "retry now"; an accountant's keys are checked on the accountant's page. */}
+      {holds.length > 0 && (
+        <div className="outage-bar-row">
+          <span>{t.outageClientsWaiting(state?.clientsWaiting ?? 0)}</span>
+          <span> · {t.outageNothingLost}</span>
+          <button type="button" className="btn btn-small" onClick={probe} disabled={probing}>
+            {probing ? t.outageProbing : t.outageRetryNow}
+          </button>
+          {outcomes && outcomes.length === 0 && <span>{t.outageProbeFailed}</span>}
+          {outcomes &&
+            outcomes.map((o) => (
+              <span key={o.provider}>
+                {t.outageProviderLabels[o.provider] ?? o.provider}:{' '}
+                {o.result === 'recovered' ? t.outageRecovered(o.recovered.clients) : t.outageStillFailing}
+              </span>
+            ))}
+        </div>
+      )}
     </div>
   );
 }

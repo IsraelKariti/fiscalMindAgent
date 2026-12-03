@@ -17,6 +17,17 @@ test('masks secret-looking keys at any depth', () => {
   assert.equal(nested.name, 'ok');
 });
 
+// openspec `accountant-anthropic-key`: the save route's body is { apiKey }, and the
+// handler's own detail (slot, last 4 characters) carries no secret.
+test('masks the apiKey of a dedicated Anthropic key and keeps the handler-chosen detail', () => {
+  const key = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789Ab3d';
+  const body = redactForAudit({ apiKey: key }) as Record<string, unknown>;
+  assert.equal(body.apiKey, '[redacted]');
+  const detail = redactForAudit({ accountant: 'a@b.c', slot: 'main', keyHint: 'Ab3d' }) as Record<string, unknown>;
+  assert.deepEqual(detail, { accountant: 'a@b.c', slot: 'main', keyHint: 'Ab3d' });
+  assert.ok(!JSON.stringify({ body, detail }).includes('abcdefghijklmnop'));
+});
+
 test('masks otp and id_number (tax-portal credentials)', () => {
   const out = redactForAudit({ otp: '123456', id_number: '012345678' }) as Record<string, unknown>;
   assert.equal(out.otp, '[redacted]');

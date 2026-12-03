@@ -235,7 +235,7 @@ export function translationStepDetail(translation: Translation, purpose: string,
 
 /** One of the per-call code steps, as the call path records it (actor and severity added there). */
 export interface TraceStep {
-  action: 'translate_request' | 'restore_answer' | 'fallback_model';
+  action: 'translate_request' | 'restore_answer' | 'fallback_model' | 'api_key_switch';
   detail: Record<string, unknown>;
 }
 
@@ -276,6 +276,33 @@ export function fallbackStepOf(purpose: string, from: StepModel, reason: Failure
       to_provider: to.provider,
       failure_reason: failureReasonLabel(reason),
       failure_error: reason.message.slice(0, FALLBACK_MESSAGE_CAP),
+    },
+  };
+}
+
+/**
+ * The `api_key_switch` step (openspec `accountant-anthropic-key`): Anthropic
+ * refused one of the accountant's dedicated keys and the same request went on
+ * the accountant's other key. Only the 4-character endings of the keys are
+ * named. Flat detail, so the step modal renders it as rows.
+ */
+export function keySwitchStepOf(
+  purpose: string,
+  model: string,
+  from: { slot: string; hint: string },
+  to: { slot: string; hint: string },
+  kind: string,
+  message: string,
+): TraceStep {
+  return {
+    action: 'api_key_switch',
+    detail: {
+      purpose,
+      model,
+      from_key: `${from.slot} ····${from.hint}`,
+      to_key: `${to.slot} ····${to.hint}`,
+      failure_reason: kind,
+      failure_error: message.slice(0, FALLBACK_MESSAGE_CAP),
     },
   };
 }

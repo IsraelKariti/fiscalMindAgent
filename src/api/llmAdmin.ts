@@ -342,6 +342,8 @@ function toAdminCall(r: Omit<llmCalls.LlmCallRow, 'request' | 'response' | 'raw_
     cacheTtl: r.cache_ttl,
     cost: r.cost,
     appVersion: r.app_version,
+    // The last 4 characters of the dedicated Anthropic key the call was sent on (openspec `accountant-anthropic-key`); null for the generic key.
+    dedicatedKeyHint: r.dedicated_key_hint,
     fallbackFromModel: r.fallback_from_model,
     fallbackFromProvider: r.fallback_from_provider,
     fallbackReason: r.fallback_reason,

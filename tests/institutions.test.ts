@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareCompanies, identifyInstitution, institutionLabelHe, normalizeCompanyText, tieAllowedByCompany } from '../src/agents/declarationOfCapital/institutions.js';
+import { compareCompanies, identifyInstitution, institutionLabelHe, institutionsNamedIn, normalizeCompanyText, tieAllowedByCompany } from '../src/agents/declarationOfCapital/institutions.js';
 import { INSTITUTIONS, INSTITUTIONS_AS_OF } from '../src/agents/declarationOfCapital/institutionsTable.js';
 import { CAPITAL_DOCUMENT_CATALOG, isInstitutionBound } from '../src/agents/declarationOfCapital/catalog.js';
 
@@ -87,6 +87,18 @@ describe('identifyInstitution', () => {
   it('two different companies in one text are ambiguous', () => {
     assert.equal(identifyInstitution('העברה מהראל למגדל'), null);
     assert.equal(identifyInstitution('Harel / Migdal'), null);
+  });
+
+  it('institutionsNamedIn lists every company a text names, in the order they appear', () => {
+    // openspec change `repair-newer-unchecked-file`: the employer "בזק בינלאומי" holds an alias of the First International Bank.
+    assert.deepEqual(institutionsNamedIn('אישור יתרת קופת גמל הראל (חשבון …4747) ליום 31.12.2025 — בזק בינלאומי בע"מ'), ['harel', 'fibi']);
+    assert.deepEqual(institutionsNamedIn('קופת גמל הראל — בנק לאומי בע"מ'), ['harel', 'bank_leumi']);
+    assert.deepEqual(institutionsNamedIn('העברה ממגדל להראל, ושוב מגדל'), ['migdal', 'harel']);
+    assert.deepEqual(institutionsNamedIn('קרן השתלמות — הראל'), ['harel']);
+    assert.deepEqual(institutionsNamedIn('הבנק הבינלאומי הראשון'), ['fibi']); // a shorter alias inside a longer one is one company
+    assert.deepEqual(institutionsNamedIn('קרן השתלמות ניב'), []);
+    assert.deepEqual(institutionsNamedIn(null), []);
+    assert.deepEqual(institutionsNamedIn(''), []);
   });
 
   it('names no company → null; everyday words are not aliases', () => {

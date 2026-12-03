@@ -433,14 +433,28 @@ export async function revertToPending(
 /**
  * The admin's repair (openspec `tied-rows-repair`): a row it marked collected
  * whose check ended with no result (an error, a read hiccup, a provider hold)
- * goes back to pending with no result, so a later press can try again. Only a
- * collected row that carries no check result moves. True when the row moved.
+ * goes back to pending exactly as the repair found it, so a later press can
+ * try again. `baselineVerifiedAt` is the check result the repair saw before
+ * it marked the row: null = no result at all, otherwise the `verified_at` of
+ * the row's earlier rejection (tiedRowsRepairRules.ts `repairBaseline`). Only
+ * a collected row that still carries that very result moves — a row the check
+ * wrote a new result on, or handed to the accountant, stays. The check result
+ * itself is never written here. True when the row moved.
  */
-export async function revertUncheckedToPending(id: string, clientId: string): Promise<boolean> {
+export async function revertUncheckedToPending(id: string, clientId: string, baselineVerifiedAt: string | null): Promise<boolean> {
   const { rowCount } = await pool.query(
     `UPDATE client_documents SET status = 'pending', updated_at = now()
-     WHERE id = $1 AND client_id = $2 AND status = 'collected' AND verification IS NULL`,
-    [id, clientId],
+     WHERE id = $1 AND client_id = $2 AND status = 'collected'
+       AND (
+         ($3::text IS NULL AND verification IS NULL)
+         OR (
+           $3::text IS NOT NULL
+           AND verification->>'verified_at' = $3::text
+           AND verification->>'passed' = 'false'
+           AND COALESCE(verification->>'stalled', 'false') <> 'true'
+         )
+       )`,
+    [id, clientId, baselineVerifiedAt],
   );
   return (rowCount ?? 0) > 0;
 }

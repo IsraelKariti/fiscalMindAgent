@@ -1883,7 +1883,12 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   <institutions-table nameHe>" when `identifyInstitution(issuer_name)` finds
   exactly one company, the row's name alone otherwise. The same function
   names the rows the per-company split makes (below), so a child's label and
-  the row it ends under carry the same string.
+  the row it ends under carry the same string. Since 2026-12-03 (change
+  `repair-newer-unchecked-file`) a row whose name names several companies —
+  the fund's own and an employer that is a bank or an insurer, "קופת גמל
+  הראל — בנק לאומי בע"מ" — gets nothing appended when the file's company is
+  one of them (`institutionsNamedIn` in `institutions.ts`); before, such a
+  name read as "no company" and the company was appended on every tie.
 - **An unmatched child is named after its type and company** (2026-09-20,
   openspec `file-splitting`, no migration). With no kept match,
   `splitChildNames.ts` `childLabel` builds the label from two of our own word
@@ -2069,7 +2074,11 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
      (`companySplit.ts`, pure) renames the row after the first company (by
      pair order) and plans one sibling per further company, each "<row name>
      — <nameHe>"; files of one company share a row, a file of an unrecognised
-     company stays on the head. `clientDocuments.splitByCompany` applies it in
+     company stays on the head. A row whose name names several companies
+     (`institutionsNamedIn`: the fund's own and an employer that is one too)
+     keeps its name when a tied file is of one of them, and that file stays
+     on it (2026-12-03, change `repair-newer-unchecked-file`; migration 088
+     removed the repeated endings the old code had stored). `clientDocuments.splitByCompany` applies it in
      one transaction (head `name` only, siblings copy `type_key` and
      `description`, born `pending` with `resolution_evidence = {source:'file',
      file_id, issuer}`); a head no longer pending/claimed/collected is skipped

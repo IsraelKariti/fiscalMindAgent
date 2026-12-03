@@ -143,6 +143,47 @@ describe('planCompanySplit', () => {
   });
 });
 
+describe('planCompanySplit — a name that names two companies (openspec change repair-newer-unchecked-file)', () => {
+  // The real institutions table: the employer "בזק בינלאומי" holds an alias of
+  // the First International Bank, so the item's name names Harel and that bank.
+  const BEZEQ_NAME = 'אישור יתרת קופת גמל הראל (חשבון …4747) ליום 31.12.2025 — בזק בינלאומי בע"מ';
+  const bezeq = { id: 'd-bezeq', name: BEZEQ_NAME, type_key: 'pension_provident' };
+  const fundFiles = new Map<string, DocumentFileRow>(
+    [
+      file('f-harel-bezeq', 'הראל קופת גמל', { document_type: 'pension_provident', employer_name: 'בזק בינלאומי בע"מ' }),
+      file('f-harel-plain', 'הראל פנסיה וגמל', { document_type: 'pension_provident' }),
+      file('f-migdal-fund', 'מגדל מקפת', { document_type: 'pension_provident' }),
+    ].map((f) => [f.id, f]),
+  );
+
+  it('a file of the company the name already names stays on the item: no rename, no created row', () => {
+    const pairs = [pair('f-harel-bezeq', 'd-bezeq')];
+    assert.deepEqual(planCompanySplit(pairs, fundFiles, [bezeq]), { renames: [], created: [], pairs });
+    const plain = [pair('f-harel-plain', 'd-bezeq')];
+    assert.deepEqual(planCompanySplit(plain, fundFiles, [bezeq]), { renames: [], created: [], pairs: plain });
+  });
+
+  it('the same tie in three planner runs leaves the name as it is', () => {
+    let row = bezeq;
+    for (let run = 0; run < 3; run += 1) {
+      const plan = planCompanySplit([pair('f-harel-bezeq', row.id)], fundFiles, [row]);
+      row = { ...row, name: plan.renames[0]?.newName ?? row.name };
+    }
+    assert.equal(row.name, BEZEQ_NAME);
+  });
+
+  it('a file of another company tied beside it gets its own sibling, whatever the tie order', () => {
+    for (const order of [['f-harel-bezeq', 'f-migdal-fund'], ['f-migdal-fund', 'f-harel-bezeq']]) {
+      const plan = planCompanySplit(order.map((id) => pair(id, 'd-bezeq')), fundFiles, [bezeq]);
+      assert.deepEqual(plan.renames, []);
+      assert.deepEqual(plan.created.map((c) => ({ name: c.name, companyKey: c.companyKey, fileIds: c.fileIds })), [
+        { name: `${BEZEQ_NAME} — מגדל`, companyKey: 'migdal', fileIds: ['f-migdal-fund'] },
+      ]);
+      assert.deepEqual(plan.pairs.map((p) => p.file_id), ['f-harel-bezeq']);
+    }
+  });
+});
+
 describe('planCompanySplit — employer stage (openspec unlisted-files)', () => {
   const meitav = 'מיטב גמל ופנסיה בע"מ';
 

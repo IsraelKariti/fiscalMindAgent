@@ -1,5 +1,5 @@
 import { isEmployerBound, isInstitutionBound } from './catalog.js';
-import { identifyInstitution, institutionLabelHe, type Institution } from './institutions.js';
+import { identifyInstitution, institutionLabelHe, institutionsNamedIn, type Institution } from './institutions.js';
 import { cleanEmployer, employerKey, nameContainsEmployer } from './splitChildNames.js';
 import type { ClientDocumentRow, DocumentFileRow } from '../../db/types.js';
 
@@ -12,7 +12,9 @@ import type { ClientDocumentRow, DocumentFileRow } from '../../db/types.js';
  * For an employer-bound type (a fund opened per employer — study fund,
  * pension/provident) the files of each resulting item are then divided by
  * the employer printed on them the same way: "<item> — <company> — <employer>",
- * one item per employer. The model proposes nothing here — code divides an
+ * one item per employer. A company is never appended to a name that already
+ * names it, also when the name names a second company (an employer that is a
+ * bank or an insurer). The model proposes nothing here — code divides an
  * item the client already agreed to among the companies and employers of the
  * files received for it. No imports of llm/db/audit, so the tests run without
  * a database.
@@ -133,6 +135,19 @@ export function planCompanySplit<T extends SplitPair>(
     const head: Group<T> = { name: doc.name, companyKey: itemCompany, pairs: [], created: null };
     const groups: Group<T>[] = [head];
     if (itemCompany === null) {
+      // A name that names several companies ("קופת גמל הראל — בנק לאומי בע"מ":
+      // the fund's company and an employer that is one too) reads as "no
+      // single company". A tied file of one of them shows which one is the
+      // item's own: the item keeps its name and that file stays on it. Without
+      // this the company was appended again on every tie.
+      const named = institutionsNamedIn(doc.name, institutions);
+      for (const pair of named.length > 0 ? docPairs : []) {
+        const key = identifyInstitution(fileById.get(pair.file_id)?.analysis?.issuer_name ?? null, institutions);
+        if (key !== null && named.includes(key)) {
+          head.companyKey = key;
+          break;
+        }
+      }
       const siblings = new Map<string, Group<T>>();
       for (const pair of docPairs) {
         const file = fileById.get(pair.file_id);

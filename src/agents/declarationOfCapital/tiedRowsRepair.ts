@@ -73,7 +73,7 @@ export const realRepairDeps: RepairDeps = {
   markCollected: (clientId, documentId) => clientDocuments.markCollected(clientId, [documentId]),
   check: (client, target) => verifyCollectedDocumentFiles(client, target.documentId, [target.fileId, ...target.otherFileIds]),
   isProviderHeld,
-  revertUnchecked: (clientId, documentId) => clientDocuments.revertUncheckedToPending(documentId, clientId),
+  revertUnchecked: (clientId, documentId, baselineVerifiedAt) => clientDocuments.revertUncheckedToPending(documentId, clientId, baselineVerifiedAt),
   recordStep: recordRepairStep,
   afterClient(clientId) {
     void syncMondayDocumentsStatus(clientId);

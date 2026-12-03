@@ -4,6 +4,7 @@ import {
   effectiveRepairState,
   emptyRepairCounts,
   refuseRepairStart,
+  repairBaseline,
   repairTargets,
   type IsAnalyzable,
   type RepairOutcome,
@@ -74,8 +75,13 @@ export interface RepairDeps {
   /** The normal document check of a collected row (verifyDocument.ts); throws when it cannot run. */
   check(client: ClientRow, target: RepairTarget): Promise<{ outcome: VerificationOutcome; fileId: string }>;
   isProviderHeld(err: unknown): boolean;
-  /** A collected row with no check result goes back to pending. */
-  revertUnchecked(clientId: string, documentId: string): Promise<boolean>;
+  /**
+   * A collected row whose check gave no result goes back to pending as the
+   * repair found it. `baselineVerifiedAt` = the result it carried before the
+   * repair marked it (null = none, otherwise its earlier rejection's time);
+   * the row moves only while it still carries that result.
+   */
+  revertUnchecked(clientId: string, documentId: string, baselineVerifiedAt: string | null): Promise<boolean>;
   /** The client's one `repair.tied_rows_checked` trace step. */
   recordStep(client: ClientRow, results: readonly RepairRowResult[], admin: RepairAdmin): Promise<void>;
   /** After a client's rows: the monday status column and the open workspace follow the new row states. */
@@ -110,7 +116,8 @@ export function createTiedRowsRepair(deps: RepairDeps) {
    * One row: under the client's lock the row is read and decided again (a
    * planner run may have checked it meanwhile), marked collected, and checked
    * by the normal document check. A check that gave no result — it threw, or
-   * it was skipped — leaves the row pending and unchecked again. Null = the
+   * it was skipped — leaves the row pending as it was before: unchecked, or
+   * still carrying its earlier rejection. Null = the
    * row is no candidate any more and nothing was touched. A provider hold is
    * thrown on, after the row went back to pending: the walk stops on it.
    */
@@ -120,14 +127,17 @@ export function createTiedRowsRepair(deps: RepairDeps) {
       if (!live || live.goal_status !== 'pending') return null;
       const { documents, files } = await deps.loadRows(live.id);
       const fresh = repairTargets(documents, files, deps.isAnalyzable).find((t) => t.documentId === target.documentId);
-      if (!fresh) return null;
+      const row = documents.find((d) => d.id === target.documentId);
+      if (!fresh || !row) return null;
+      // What the row carried before the repair touched it: nothing, or its earlier rejection.
+      const baseline = repairBaseline(row);
       await deps.markCollected(live.id, fresh.documentId);
       try {
         const checked = await deps.check(live, fresh);
-        if (checked.outcome === 'skipped') await deps.revertUnchecked(live.id, fresh.documentId);
+        if (checked.outcome === 'skipped') await deps.revertUnchecked(live.id, fresh.documentId, baseline);
         return { documentId: fresh.documentId, fileId: checked.fileId, outcome: checked.outcome };
       } catch (err) {
-        await deps.revertUnchecked(live.id, fresh.documentId);
+        await deps.revertUnchecked(live.id, fresh.documentId, baseline);
         if (deps.isProviderHeld(err)) throw err;
         logger.error('tied rows repair: the check of a row failed', err, { clientId: live.id, documentId: fresh.documentId, fileId: fresh.fileId });
         return { documentId: fresh.documentId, fileId: fresh.fileId, outcome: 'failed' };

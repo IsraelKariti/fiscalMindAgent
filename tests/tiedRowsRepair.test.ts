@@ -53,7 +53,7 @@ function doc(id: string, clientId: string, overrides: Partial<ClientDocumentRow>
   return { id, client_id: clientId, name: id, status: 'pending', verification: null, type_key: 'bank_balance', ...overrides } as ClientDocumentRow;
 }
 
-function file(id: string, clientId: string, documentId: string): DocumentFileRow {
+function file(id: string, clientId: string, documentId: string, createdAt = '2026-12-01T10:00:00Z'): DocumentFileRow {
   return {
     id,
     client_id: clientId,
@@ -63,7 +63,7 @@ function file(id: string, clientId: string, documentId: string): DocumentFileRow
     analysis_status: 'done',
     analysis: { document_kind: 'k', summary: 's', tax_year: '2025', subject_name: null, matched_document_id: null, legible: true, confidence: 'high' },
     parent_file_id: null,
-    created_at: new Date('2026-12-01T10:00:00Z'),
+    created_at: new Date(createdAt),
   } as DocumentFileRow;
 }
 
@@ -71,6 +71,8 @@ function stub(world: World) {
   const log: string[] = [];
   const saved: RepairState[] = [];
   const steps: { clientId: string; results: RepairRowResult[] }[] = [];
+  /** Every "put back" call, with the check result the repair said the row carried before. */
+  const reverts: { documentId: string; baseline: string | null }[] = [];
   const background: (() => Promise<unknown>)[] = [];
   let lockedClient: string | null = null;
   const docOf = (id: string) => world.documents.find((d) => d.id === id)!;
@@ -107,14 +109,21 @@ function stub(world: World) {
       if (plan === 'held') throw new HeldError('provider held');
       const row = docOf(target.documentId);
       if (plan === 'approved') Object.assign(row, { status: 'approved', verification: { passed: true } });
-      if (plan === 'reopened') Object.assign(row, { status: 'pending', verification: { passed: false, file_id: target.fileId } });
+      if (plan === 'reopened') {
+        const attempts = Number(row.verification?.['attempts'] ?? 0) + 1;
+        Object.assign(row, { status: 'pending', verification: { passed: false, file_id: target.fileId, attempts, verified_at: world.now.toISOString() } });
+      }
       if (plan === 'stalled') Object.assign(row, { verification: { passed: false, stalled: true } });
       return { outcome: plan, fileId: target.fileId };
     },
     isProviderHeld: (err) => err instanceof HeldError,
-    async revertUnchecked(_clientId, documentId) {
+    async revertUnchecked(_clientId, documentId, baseline) {
+      reverts.push({ documentId, baseline });
       const row = docOf(documentId);
-      if (row.status !== 'collected' || row.verification !== null) return false;
+      // The guard of the real statement: the row still carries the result the repair found on it.
+      const record = row.verification;
+      const carried = record === null ? null : record['passed'] === false && record['stalled'] !== true ? record['verified_at'] : undefined;
+      if (row.status !== 'collected' || carried !== baseline) return false;
       row.status = 'pending';
       log.push(`revert:${documentId}`);
       return true;
@@ -131,7 +140,7 @@ function stub(world: World) {
     withStartLock: (fn) => fn(),
     runInBackground: (walk) => void background.push(walk),
   };
-  return { deps, log, saved, steps, background, repair: createTiedRowsRepair(deps) };
+  return { deps, log, saved, steps, reverts, background, repair: createTiedRowsRepair(deps) };
 }
 
 function world(overrides: Partial<World> = {}): World {
@@ -320,6 +329,90 @@ describe('tied rows repair', () => {
     const state = await startAndRun(s);
     assert.equal(state.approved, 1);
     assert.equal(w.documents[0]!.status, 'approved');
+  });
+
+  // openspec change `repair-newer-unchecked-file`: a row an earlier check
+  // rejected, with a file that arrived after that check and was never checked.
+  const REJECTED_AT = '2026-12-02T10:47:27.000Z';
+  const rejection = () => ({ passed: false, file_id: 'f-old', attempts: 1, verified_at: REJECTED_AT, reasons: ['no certificate'] });
+  const rejectedWorld = (checks: Record<string, CheckPlan> = {}) =>
+    world({
+      clients: [client('c1')],
+      documents: [doc('d1', 'c1', { verification: rejection() }), doc('d2', 'c1')],
+      files: [file('f-old', 'c1', 'd1'), file('f-new', 'c1', 'd1', '2026-12-03T11:48:00Z'), file('f2', 'c1', 'd2')],
+      checks,
+    });
+
+  it('a rejected row with a newer file is checked against the newer file and approved', async () => {
+    const w = rejectedWorld();
+    const s = stub(w);
+    assert.deepEqual((await s.repair.repairStatus()).candidates, { rows: 2, clients: 1 });
+    const state = await startAndRun(s);
+    assert.deepEqual({ status: state.status, approved: state.approved, handled: state.handled }, { status: 'done', approved: 2, handled: 2 });
+    assert.equal(w.documents[0]!.status, 'approved');
+    assert.ok(s.log.includes('check:d1:f-new'));
+    assert.ok(!s.log.some((l) => l.endsWith(':f-old')), 'the rejected file is never checked again');
+    assert.deepEqual(s.reverts, []);
+  });
+
+  it('a rejected row whose newer file fails too is reopened once, and the next press finds nothing', async () => {
+    const w = rejectedWorld({ d1: 'reopened' });
+    const s = stub(w);
+    const state = await startAndRun(s);
+    assert.deepEqual({ approved: state.approved, reopened: state.reopened }, { approved: 1, reopened: 1 });
+    assert.equal(w.documents[0]!.status, 'pending');
+    assert.deepEqual(w.documents[0]!.verification, { passed: false, file_id: 'f-new', attempts: 2, verified_at: w.now.toISOString() });
+    assert.deepEqual((await s.repair.repairStatus()).candidates, { rows: 0, clients: 0 });
+    assert.deepEqual(await s.repair.startRepair(ADMIN), { ok: false, reason: 'nothing_to_check' });
+  });
+
+  it('a check that throws on a rejected row puts it back with its earlier rejection, and the next press takes it again', async () => {
+    const w = rejectedWorld({ d1: 'throw' });
+    const s = stub(w);
+    const state = await startAndRun(s);
+    assert.deepEqual({ status: state.status, failed: state.failed, approved: state.approved }, { status: 'done', failed: 1, approved: 1 });
+    assert.equal(w.documents[0]!.status, 'pending');
+    assert.deepEqual(w.documents[0]!.verification, rejection());
+    assert.deepEqual(s.reverts, [{ documentId: 'd1', baseline: REJECTED_AT }]);
+    assert.deepEqual((await s.repair.repairStatus()).candidates, { rows: 1, clients: 1 });
+  });
+
+  it('a check with no verdict on a rejected row puts it back with its earlier rejection', async () => {
+    const w = rejectedWorld({ d1: 'skipped' });
+    const s = stub(w);
+    const state = await startAndRun(s);
+    assert.equal(state.skipped, 1);
+    assert.equal(w.documents[0]!.status, 'pending');
+    assert.deepEqual(w.documents[0]!.verification, rejection());
+    assert.deepEqual(s.reverts, [{ documentId: 'd1', baseline: REJECTED_AT }]);
+  });
+
+  it('a provider hold on a rejected row puts it back with its earlier rejection and stops the walk', async () => {
+    const w = rejectedWorld({ d1: 'held' });
+    const s = stub(w);
+    const state = await startAndRun(s);
+    assert.deepEqual({ status: state.status, stopReason: state.stopReason, handled: state.handled }, { status: 'stopped', stopReason: 'provider_held', handled: 0 });
+    assert.deepEqual(w.documents.map((d) => d.status), ['pending', 'pending']);
+    assert.deepEqual(w.documents[0]!.verification, rejection());
+    assert.deepEqual(s.reverts, [{ documentId: 'd1', baseline: REJECTED_AT }]);
+    assert.ok(!s.log.includes('collect:d2'), 'the rows after the hold are not reached');
+  });
+
+  it('an unchecked row is put back with no earlier result', async () => {
+    const w = world({ checks: { d1: 'throw' } });
+    const s = stub(w);
+    await startAndRun(s);
+    assert.deepEqual(s.reverts, [{ documentId: 'd1', baseline: null }]);
+  });
+
+  it('a rejected row the check hands to the accountant stays collected and is not put back', async () => {
+    const w = rejectedWorld({ d1: 'stalled' });
+    const s = stub(w);
+    const state = await startAndRun(s);
+    assert.equal(state.stalled, 1);
+    assert.equal(w.documents[0]!.status, 'collected');
+    assert.deepEqual(s.reverts, []);
+    assert.deepEqual((await s.repair.repairStatus()).candidates, { rows: 0, clients: 0 });
   });
 
   it('a failed step record never stops the walk', async () => {

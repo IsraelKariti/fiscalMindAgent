@@ -127,7 +127,7 @@ Paths are relative to `src/`. `DOC` = `agents/declarationOfCapital/`,
 | `state_vehicle` — the client's statement about a vehicle (make, model, year, plate, cost — any subset) merged into the vehicle declaration row, which becomes `stated`; a later statement adds facts | `DOC/plan.ts` · `applyVehicleDeclarations` (`clientDocuments.markStatedVehicle`, `vehicleDeclaration.ts` · `mergeVehicleEvidence`; `stateVehicleDetail`) |
 | A changed checklist: reload; tell the accountant about rows born claimed | `DOC/plan.ts` · `settleChecklistChanges` |
 | Which proposed file ties are allowed (split parents, company agreement) | `SH/fileEvidence.ts` · `applicableFilePairs`; `DOC/fileTies.ts` · `filterPairsByCompany` (`companyRefusal`, `paperRefusal`) |
-| Split an item per company / employer | `DOC/plan.ts` · `splitItemsByCompany` → `DOC/companySplit.ts` · `planCompanySplit` (pure) |
+| Split an item per company / employer; a company the item's name already names is never appended again, also when the name names a second company | `DOC/plan.ts` · `splitItemsByCompany` → `DOC/companySplit.ts` · `planCompanySplit` (pure) → `DOC/institutions.ts` · `institutionsNamedIn` |
 | Files the model named for rows it just created | `DOC/fileTies.ts` · `assignFilesToNewRows` |
 | Collect, claim, or leave pending? A `tie_file` alone collects the row (no `mark_collected` needed); a tie never claims; the file the check already rejected is not collected again | `DOC/fileTies.ts` · `decideCollectOrClaim` |
 | Mark collected / claimed | `DOC/plan.ts` · `markCollected`, `markClaimed` |
@@ -202,17 +202,21 @@ Before commit `2b6eed4` a `tie_file` without `mark_collected` attached the
 file and left the row pending with no check. The repair runs the same check
 (steps 2 to 13 above) on those rows. It starts no planner run and sends
 nothing; each client's next ordinary planner run sees the new row states.
+The old tie also left a newer file unchecked on a row an earlier check had
+rejected. The repair takes those rows too (openspec change
+`repair-newer-unchecked-file`): it checks only the files that arrived after
+the rejection, never the rejected file again.
 
 | Step | File · function |
 | --- | --- |
 | Admin presses "check now" on `#/settings` (`POST /api/admin/tied-rows-repair`, answers 202; `GET` returns the state and the preview) | `api/admin.ts` · `adminStartTiedRowsRepair`, `adminGetTiedRowsRepair` |
 | May it start? Kill switch on / a repair running / nothing to check → refused | `DOC/tiedRowsRepairCore.ts` · `startRepair` → `DOC/tiedRowsRepairRules.ts` · `refuseRepairStart` |
-| Which clients may have such a row (live, declaration open; paused and test clients included) | `db/queries/clients.ts` · `listOpenWithUncheckedTiedRows` |
-| Which rows of a client: pending (or collected), no check result, an analysed readable file of a readable type attached; newest file first | `DOC/tiedRowsRepairRules.ts` · `repairTargets` |
+| Which clients may have such a row (live, declaration open; paused and test clients included): a row with no check result, or with a rejection older than an analysed file on it | `db/queries/clients.ts` · `listOpenWithUncheckedTiedRows` |
+| Which rows of a client: pending (or collected), an analysed readable file of a readable type attached, and either no check result, or a rejection (not handed to the accountant) with at least one such file that arrived after it — then only those newer files; newest file first | `DOC/tiedRowsRepairRules.ts` · `repairTargets` (`rejectionOf`) |
 | The rows and clients a press would take (the number on the page) | `DOC/tiedRowsRepairCore.ts` · `previewRepair` |
 | The walk: client after client, row after row, state saved after every row; stops on the kill switch or a provider hold | `DOC/tiedRowsRepairCore.ts` · `runRepair` |
 | One row, under the client lock: decide again, mark collected, run the check | `DOC/tiedRowsRepairCore.ts` · `repairOneRow` → `DOC/verifyDocument.ts` · `verifyCollectedDocumentFiles` (not `verifyBatch`: no "processing" stamp) |
-| The check gave no result (threw, skipped, provider held) → the row is pending and unchecked again | `db/queries/clientDocuments.ts` · `revertUncheckedToPending` |
+| The check gave no result (threw, skipped, provider held) → the row is pending again as the repair found it: unchecked, or still carrying its earlier rejection | `DOC/tiedRowsRepairRules.ts` · `repairBaseline` → `db/queries/clientDocuments.ts` · `revertUncheckedToPending` |
 | The client's rows are done: one `repair.tied_rows_checked` step (admin as actor, every row with its outcome), monday status column synced | `DOC/tiedRowsRepairCore.ts` · `finishClient` → `DOC/tiedRowsRepair.ts` · `recordRepairStep` |
 | The state of the run (`app_settings` key `tied_rows_repair`); a running state with no progress for 10 minutes reads as stopped | `DOC/tiedRowsRepair.ts` · `realRepairDeps` (`readState`, `saveState`); `DOC/tiedRowsRepairRules.ts` · `effectiveRepairState`, `countOutcome` |
 

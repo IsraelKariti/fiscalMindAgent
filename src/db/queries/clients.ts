@@ -498,9 +498,11 @@ export async function listOverdueForAgentTypes(todayLocal: string, agentTypes: s
 /**
  * The admin's repair (openspec `tied-rows-repair`): the live clients with an
  * open declaration that have at least one row with an analysed file attached
- * and no check result. A coarse filter — tiedRowsRepairRules.ts `repairTargets`
- * decides each row. Paused clients and test clients are included: the repair
- * sends nothing. Oldest client first, so two runs walk in the same order.
+ * and either no check result, or a rejection (not handed to the accountant)
+ * older than that file. A coarse filter — tiedRowsRepairRules.ts
+ * `repairTargets` decides each row. Paused clients and test clients are
+ * included: the repair sends nothing. Oldest client first, so two runs walk
+ * in the same order.
  */
 export async function listOpenWithUncheckedTiedRows(agentTypes: string[]): Promise<ClientRow[]> {
   const { rows } = await pool.query<ClientRow>(
@@ -512,7 +514,18 @@ export async function listOpenWithUncheckedTiedRows(agentTypes: string[]): Promi
          SELECT 1 FROM client_documents d
          JOIN document_files f ON f.client_document_id = d.id
          WHERE d.client_id = c.id AND d.status IN ('pending', 'collected')
-           AND d.verification IS NULL AND f.analysis_status = 'done'
+           AND f.analysis_status = 'done'
+           AND (
+             d.verification IS NULL
+             OR (
+               d.verification->>'passed' = 'false'
+               AND COALESCE(d.verification->>'stalled', 'false') <> 'true'
+               -- CASE, not AND: the cast must never run on a text that is not a timestamp.
+               AND f.created_at > CASE
+                 WHEN d.verification->>'verified_at' ~ '^\\d{4}-\\d{2}-\\d{2}T' THEN (d.verification->>'verified_at')::timestamptz
+               END
+             )
+           )
        )
      ORDER BY c.created_at, c.id`,
     [agentTypes],

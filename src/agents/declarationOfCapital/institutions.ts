@@ -51,13 +51,17 @@ function buildPatterns(table: readonly Institution[]): AliasPattern[] {
 const DEFAULT_PATTERNS = buildPatterns(INSTITUTIONS);
 
 /**
- * The single company a text names, or null when it names none, or names two
- * different ones (ambiguous). An alias inside a longer matched alias does not
+ * Every company a text names, as table keys in the order they first appear;
+ * empty when it names none. An alias inside a longer matched alias does not
  * count ("לאומי" inside "הבנק הבינלאומי" is never a match: whole words only;
- * "מזרחי" inside "מזרחי טפחות" is the same key anyway).
+ * "מזרחי" inside "מזרחי טפחות" is the same key anyway). A list item's name may
+ * name two companies when its employer is one too ("קופת גמל הראל — בנק לאומי
+ * בע"מ", or "בזק בינלאומי", which holds an alias of the First International
+ * Bank) — the callers that append a company to a name read this list, so
+ * they never append a company the name already names.
  */
-export function identifyInstitution(text: string | null | undefined, table?: readonly Institution[]): string | null {
-  if (!text) return null;
+export function institutionsNamedIn(text: string | null | undefined, table?: readonly Institution[]): string[] {
+  if (!text) return [];
   const haystack = normalizeCompanyText(text);
   const patterns = table ? buildPatterns(table) : DEFAULT_PATTERNS;
   const hits: { key: string; from: number; to: number }[] = [];
@@ -70,8 +74,17 @@ export function identifyInstitution(text: string | null | undefined, table?: rea
   }
   // A hit that lies inside a longer hit is part of that longer name.
   const outer = hits.filter((h) => !hits.some((o) => o !== h && o.from <= h.from && o.to >= h.to && o.to - o.from > h.to - h.from));
-  const keys = new Set(outer.map((h) => h.key));
-  return keys.size === 1 ? [...keys][0]! : null;
+  outer.sort((a, b) => a.from - b.from);
+  return [...new Set(outer.map((h) => h.key))];
+}
+
+/**
+ * The single company a text names, or null when it names none, or names two
+ * different ones (ambiguous) — `institutionsNamedIn` lists them.
+ */
+export function identifyInstitution(text: string | null | undefined, table?: readonly Institution[]): string | null {
+  const keys = institutionsNamedIn(text, table);
+  return keys.length === 1 ? keys[0]! : null;
 }
 
 /** The table's display name of a key (English), or the key itself. */

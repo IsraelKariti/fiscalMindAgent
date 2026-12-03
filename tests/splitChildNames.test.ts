@@ -72,6 +72,18 @@ describe('companySuffixedName', () => {
     assert.equal(companySuffixedName('מסמכי כלי רכב', 'הראל', 'vehicle'), 'מסמכי כלי רכב');
     assert.equal(companySuffixedName('קרן השתלמות ניב', 'הראל', null), 'קרן השתלמות ניב');
   });
+
+  it('never appends a company the name already names, also when the name names a second company', () => {
+    // openspec change `repair-newer-unchecked-file`: an employer that is a bank made the name read as "no company".
+    const leumiEmployer = 'קופת גמל הראל — בנק לאומי בע"מ';
+    assert.equal(companySuffixedName(leumiEmployer, 'הראל קופת גמל', 'pension_provident'), leumiEmployer);
+    const bezeq = 'אישור יתרת קופת גמל הראל (חשבון …4747) ליום 31.12.2025 — בזק בינלאומי בע"מ';
+    assert.equal(companySuffixedName(bezeq, 'הראל קופת גמל', 'pension_provident'), bezeq);
+    // Applied again to its own result: still unchanged.
+    assert.equal(companySuffixedName(companySuffixedName(bezeq, 'הראל', 'pension_provident'), 'הראל', 'pension_provident'), bezeq);
+    // A name that names no company still gets the file's company.
+    assert.equal(companySuffixedName('קרן השתלמות ניב', 'הראל', 'study_fund'), 'קרן השתלמות ניב — הראל');
+  });
 });
 
 describe('childDisplayName', () => {

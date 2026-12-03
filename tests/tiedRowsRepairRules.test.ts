@@ -7,6 +7,8 @@ import {
   emptyRepairCounts,
   parseRepairState,
   refuseRepairStart,
+  rejectionOf,
+  repairBaseline,
   repairTargets,
   type RepairState,
 } from '../src/agents/declarationOfCapital/tiedRowsRepairRules.js';
@@ -89,6 +91,69 @@ test('a row an interrupted repair left collected with no result is taken again',
   assert.deepEqual(repairTargets([doc('d1', 'collected')], [file('f1', 'd1')], readable), [{ documentId: 'd1', fileId: 'f1', otherFileIds: [] }]);
   // A collected row that already has a result (stalled to the accountant) is left alone.
   assert.deepEqual(repairTargets([doc('d1', 'collected', { stalled: true })], [file('f1', 'd1')], readable), []);
+});
+
+// openspec change `repair-newer-unchecked-file`: a rejected row with a file
+// that arrived after the rejection. The helper `file` stores files at
+// 2026-12-01T10:00Z; the rejection below is one day later.
+const REJECTED_AT = '2026-12-02T10:47:27.000Z';
+const rejection = (overrides: Record<string, unknown> = {}) => ({ passed: false, file_id: 'f-old', attempts: 1, verified_at: REJECTED_AT, reasons: ['r'], ...overrides });
+const after = (iso: string) => ({ created_at: new Date(iso) });
+
+test('a rejected row with a file that arrived after the rejection is taken, with the newer file only', () => {
+  const row = doc('d1', 'pending', rejection());
+  const files = [file('f-old', 'd1'), file('f-new', 'd1', after('2026-12-03T11:48:00Z'))];
+  assert.deepEqual(repairTargets([row], files, readable), [{ documentId: 'd1', fileId: 'f-new', otherFileIds: [] }]);
+});
+
+test('a rejected row with no file newer than the rejection is not taken', () => {
+  const row = doc('d1', 'pending', rejection());
+  // f-other was never the rejected file, but it arrived before the check: code cannot tell it was never checked.
+  assert.deepEqual(repairTargets([row], [file('f-old', 'd1'), file('f-other', 'd1')], readable), []);
+  assert.deepEqual(repairTargets([row], [file('f-same', 'd1', after(REJECTED_AT))], readable), []);
+});
+
+test('a rejected row with two newer files: the newest is checked first, the rejected file never', () => {
+  const row = doc('d1', 'pending', rejection());
+  const files = [file('f-old', 'd1'), file('f-a', 'd1', after('2026-12-03T09:00:00Z')), file('f-b', 'd1', after('2026-12-03T12:00:00Z'))];
+  assert.deepEqual(repairTargets([row], files, readable), [{ documentId: 'd1', fileId: 'f-b', otherFileIds: ['f-a'] }]);
+});
+
+test('a rejected row whose newer file is not evidence is not taken', () => {
+  const row = doc('d1', 'pending', rejection());
+  const unreadable = file('f-new', 'd1', after('2026-12-03T11:48:00Z'), { legible: false });
+  assert.deepEqual(repairTargets([row], [unreadable], readable), []);
+});
+
+test('a row handed to the accountant is not taken, also with a newer file', () => {
+  const newer = file('f-new', 'd1', after('2026-12-03T11:48:00Z'));
+  assert.deepEqual(repairTargets([doc('d1', 'collected', rejection({ stalled: true }))], [newer], readable), []);
+  assert.deepEqual(repairTargets([doc('d1', 'pending', rejection({ stalled: true }))], [newer], readable), []);
+});
+
+test('a row the accountant reopened is not taken, also with a newer file', () => {
+  const reopened = doc('d1', 'pending', { passed: true, file_id: 'f-old', verified_at: REJECTED_AT });
+  assert.deepEqual(repairTargets([reopened], [file('f-new', 'd1', after('2026-12-03T11:48:00Z'))], readable), []);
+});
+
+test('a rejection with no readable time is not taken', () => {
+  const newer = file('f-new', 'd1', after('2026-12-03T11:48:00Z'));
+  assert.deepEqual(repairTargets([doc('d1', 'pending', { passed: false, file_id: 'f-old' })], [newer], readable), []);
+  assert.deepEqual(repairTargets([doc('d1', 'pending', rejection({ verified_at: 'not a date' }))], [newer], readable), []);
+});
+
+test('a row an interrupted repair left collected with its earlier rejection and a newer file is taken again', () => {
+  const row = doc('d1', 'collected', rejection());
+  assert.deepEqual(repairTargets([row], [file('f-new', 'd1', after('2026-12-03T11:48:00Z'))], readable), [
+    { documentId: 'd1', fileId: 'f-new', otherFileIds: [] },
+  ]);
+});
+
+test('repairBaseline: null for an unchecked row, the time of the rejection for a rejected one', () => {
+  assert.equal(repairBaseline(doc('d1')), null);
+  assert.equal(repairBaseline(doc('d1', 'pending', rejection())), REJECTED_AT);
+  assert.equal(rejectionOf({ passed: true, verified_at: REJECTED_AT }), null);
+  assert.equal(rejectionOf(rejection({ stalled: true })), null);
 });
 
 test('rows of every other status are never taken', () => {

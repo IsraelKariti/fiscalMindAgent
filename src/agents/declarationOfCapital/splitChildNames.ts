@@ -9,7 +9,7 @@
  */
 
 import { getCatalogPaper, getCatalogType, isEmployerBound, isInstitutionBound, paperBelongsToType } from './catalog.js';
-import { identifyInstitution, institutionLabelHe } from './institutions.js';
+import { identifyInstitution, institutionLabelHe, institutionsNamedIn } from './institutions.js';
 import type { Institution } from './institutionsTable.js';
 
 /** Longest display name stored on a file row. */
@@ -45,8 +45,11 @@ export function childDisplayName(documentName: string | null | undefined): strin
  * same string names the tied child and the item it ends under (openspec
  * `unlisted-files`, per-company split). Any other case returns the item's
  * name unchanged: an item that already names a company, an item of another
- * type, a file whose company is not recognised. The company word is the
- * table's Hebrew name — never the issuer as the model wrote it.
+ * type, a file whose company is not recognised. An item whose name names
+ * several companies (its employer is a bank or an insurer: "קופת גמל הראל —
+ * בנק לאומי בע"מ") already names the file's company when it is one of them,
+ * so nothing is appended. The company word is the table's Hebrew name — never
+ * the issuer as the model wrote it.
  */
 export function companySuffixedName(
   itemName: string,
@@ -55,9 +58,10 @@ export function companySuffixedName(
   institutions?: readonly Institution[],
 ): string {
   if (!isInstitutionBound(typeKey)) return itemName;
-  if (identifyInstitution(itemName, institutions) !== null) return itemName;
+  const named = institutionsNamedIn(itemName, institutions);
+  if (named.length === 1) return itemName;
   const companyKey = identifyInstitution(issuerName, institutions);
-  if (companyKey === null) return itemName;
+  if (companyKey === null || named.includes(companyKey)) return itemName;
   return `${itemName} — ${institutionLabelHe(companyKey, institutions)}`;
 }
 

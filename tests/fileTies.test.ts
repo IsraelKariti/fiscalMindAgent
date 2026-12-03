@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { assignFilesToNewRows, companyRefusal, filterPairsByCompany, paperRefusal } from '../src/agents/declarationOfCapital/fileTies.js';
+import { assignFilesToNewRows, companyRefusal, decideCollectOrClaim, filterPairsByCompany, paperRefusal } from '../src/agents/declarationOfCapital/fileTies.js';
 import type { Institution } from '../src/agents/declarationOfCapital/institutions.js';
 import type { DocumentFileRow, FileAnalysis } from '../src/db/types.js';
 
@@ -194,5 +194,60 @@ describe('paperRefusal (openspec document-papers)', () => {
     const result = assignFilesToNewRows([{ row, fileIds: ['f-tabu', 'f-contract'] }], fileById, TABLE);
     assert.deepEqual(result.refused, [{ file_id: 'f-tabu', document_id: 'd-new', reason: 'paper_differs' }]);
     assert.deepEqual(result.pairs, [{ file_id: 'f-contract', document_id: 'd-new' }]);
+  });
+});
+
+describe('decideCollectOrClaim', () => {
+  const pendingIds = new Set(['d-bank']);
+  const none = new Map<string, string>();
+  const decide = (over: Partial<Parameters<typeof decideCollectOrClaim>[0]>, files: DocumentFileRow[]) =>
+    decideCollectOrClaim({
+      markedIds: [],
+      pendingIds,
+      pairs: [],
+      refusedTies: [],
+      files,
+      fileById: new Map(files.map((f) => [f.id, f])),
+      rejectedFileByDocument: none,
+      ...over,
+    });
+
+  it('a tie alone collects the row when the classifier matched the file to it', () => {
+    const f = file('f-bank', {}, { matched_document_id: 'd-bank', document_type: 'bank_balance' });
+    const result = decide({ pairs: [{ file_id: 'f-bank', document_id: 'd-bank' }] }, [f]);
+    assert.deepEqual(result, { newlyCollected: ['d-bank'], newlyClaimed: [], alreadyRejected: [] });
+  });
+
+  it('a tie alone collects the row on a readable file the classifier did not match', () => {
+    const result = decide({ pairs: [{ file_id: 'f-bank', document_id: 'd-bank' }] }, [file('f-bank')]);
+    assert.deepEqual(result.newlyCollected, ['d-bank']);
+  });
+
+  it('a tie alone never claims: an unanalysed file leaves the row pending', () => {
+    const f = file('f-bank', { analysis_status: 'pending', analysis: null });
+    const result = decide({ pairs: [{ file_id: 'f-bank', document_id: 'd-bank' }] }, [f]);
+    assert.deepEqual(result, { newlyCollected: [], newlyClaimed: [], alreadyRejected: [] });
+  });
+
+  it('a mark with no file claims the row; a mark whose tie was refused leaves it pending', () => {
+    assert.deepEqual(decide({ markedIds: ['d-bank'] }, []).newlyClaimed, ['d-bank']);
+    assert.deepEqual(decide({ markedIds: ['d-bank'], refusedTies: [{ document_id: 'd-bank' }] }, []).newlyClaimed, []);
+  });
+
+  it('a row that is not pending is left alone', () => {
+    const f = file('f-bank', {}, { matched_document_id: 'd-done' });
+    const result = decide({ pairs: [{ file_id: 'f-bank', document_id: 'd-done' }], markedIds: ['d-done'] }, [f]);
+    assert.deepEqual(result, { newlyCollected: [], newlyClaimed: [], alreadyRejected: [] });
+  });
+
+  it('a tie alone does not collect again the file the check already rejected for the row', () => {
+    const f = file('f-bank', { client_document_id: 'd-bank' }, { matched_document_id: 'd-bank' });
+    const rejected = new Map([['d-bank', 'f-bank']]);
+    const again = decide({ pairs: [{ file_id: 'f-bank', document_id: 'd-bank' }], rejectedFileByDocument: rejected }, [f]);
+    assert.deepEqual(again, { newlyCollected: [], newlyClaimed: [], alreadyRejected: ['d-bank'] });
+    // A corrected file tied to the same row is collected and checked.
+    const fixed = file('f-new', {}, { matched_document_id: 'd-bank' });
+    const next = decide({ pairs: [{ file_id: 'f-new', document_id: 'd-bank' }], rejectedFileByDocument: rejected }, [f, fixed]);
+    assert.deepEqual(next, { newlyCollected: ['d-bank'], newlyClaimed: [], alreadyRejected: [] });
   });
 });

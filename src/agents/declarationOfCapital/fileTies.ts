@@ -1,6 +1,6 @@
 import { isInstitutionBound } from './catalog.js';
 import { compareCompanies, tieAllowedByCompany, type Institution } from './institutions.js';
-import { isSplitParent, isVerifiedLegibleFile } from '../shared/fileEvidence.js';
+import { fileMatchesDocument, isSplitParent, isVerifiedLegibleFile } from '../shared/fileEvidence.js';
 import type { ClientDocumentRow, DocumentFileRow } from '../../db/types.js';
 
 /**
@@ -133,4 +133,65 @@ export function assignFilesToNewRows(
     }
   }
   return { pairs, refused };
+}
+
+/** What the collect step decides for the rows this cycle's calls proposed. */
+export interface CollectDecision {
+  /** Rows a real file earned: they become `collected` and are verified at once. */
+  newlyCollected: string[];
+  /** Marked rows no file proves: they become `claimed` and wait for the accountant. */
+  newlyClaimed: string[];
+  /** Rows tied again to the very file the check already rejected: left pending, not checked again. */
+  alreadyRejected: string[];
+}
+
+/**
+ * Collect, claim, or leave pending (openspec `planner-answer-tools`, "A file
+ * tie is verified before the model continues"): what this cycle's calls do to
+ * the pending rows.
+ *  - A row is proposed by a `mark_collected` call (`markedIds`: also the rows
+ *    created with files and the split siblings of a marked row), or by an
+ *    accepted `tie_file` pair alone — a tie needs no `mark_collected` beside it.
+ *  - It is collected when a real file earned it: a strong analyzer match, or a
+ *    verified legible paired file.
+ *  - Otherwise a marked row is claimed (the client says it was delivered
+ *    another way) unless its tie was refused; a row that was only tied stays
+ *    pending — a tie never claims.
+ *  - A tie alone never collects again the file the check already rejected for
+ *    that row (`rejectedFileByDocument`): the model re-ties the file it sees
+ *    under a pending row, and each round would run the check again.
+ */
+export function decideCollectOrClaim(input: {
+  markedIds: readonly string[];
+  pendingIds: ReadonlySet<string>;
+  pairs: readonly { file_id: string; document_id: string }[];
+  refusedTies: readonly { document_id: string }[];
+  files: readonly DocumentFileRow[];
+  fileById: ReadonlyMap<string, DocumentFileRow>;
+  /** Row id → the file its last check rejected (the row is pending again). */
+  rejectedFileByDocument: ReadonlyMap<string, string>;
+}): CollectDecision {
+  const { pendingIds, pairs, refusedTies, files, fileById, rejectedFileByDocument } = input;
+  const marked = new Set(input.markedIds);
+  const newlyCollected: string[] = [];
+  const newlyClaimed: string[] = [];
+  const alreadyRejected: string[] = [];
+  for (const id of new Set([...input.markedIds, ...pairs.map((p) => p.document_id)])) {
+    if (!pendingIds.has(id)) continue;
+    const tiedFileIds = pairs.filter((m) => m.document_id === id).map((m) => m.file_id);
+    const rejectedFileId = rejectedFileByDocument.get(id);
+    if (!marked.has(id) && rejectedFileId !== undefined && tiedFileIds.every((fileId) => fileId === rejectedFileId)) {
+      alreadyRejected.push(id);
+      continue;
+    }
+    const pairedFile = tiedFileIds.length > 0 ? fileById.get(tiedFileIds[0]!) : undefined;
+    if (files.some((f) => fileMatchesDocument(f, id)) ||(pairedFile && isVerifiedLegibleFile(pairedFile))) {
+      newlyCollected.push(id);
+    } else if (refusedTies.some((r) => r.document_id === id)) {
+      continue;
+    } else if (marked.has(id)) {
+      newlyClaimed.push(id);
+    }
+  }
+  return { newlyCollected, newlyClaimed, alreadyRejected };
 }

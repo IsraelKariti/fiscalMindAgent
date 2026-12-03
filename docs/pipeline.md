@@ -129,7 +129,7 @@ Paths are relative to `src/`. `DOC` = `agents/declarationOfCapital/`,
 | Which proposed file ties are allowed (split parents, company agreement) | `SH/fileEvidence.ts` · `applicableFilePairs`; `DOC/fileTies.ts` · `filterPairsByCompany` (`companyRefusal`, `paperRefusal`) |
 | Split an item per company / employer | `DOC/plan.ts` · `splitItemsByCompany` → `DOC/companySplit.ts` · `planCompanySplit` (pure) |
 | Files the model named for rows it just created | `DOC/fileTies.ts` · `assignFilesToNewRows` |
-| Collect, claim, or leave pending? | `DOC/plan.ts` · `decideCollectOrClaim` |
+| Collect, claim, or leave pending? A `tie_file` alone collects the row (no `mark_collected` needed); a tie never claims; the file the check already rejected is not collected again | `DOC/fileTies.ts` · `decideCollectOrClaim` |
 | Mark collected / claimed | `DOC/plan.ts` · `markCollected`, `markClaimed` |
 | Link each file under its document | `DOC/plan.ts` · `linkFilesToDocuments` |
 | `tie_file` / `mark_collected` steps — the group outcome of `collectFiles` attributed to each call: tied, re-pointed to the row the split created (rename + siblings), refused (reason), ignored (unknown / quarantined / split parent); collected, claimed, pending (reason), unchanged, skipped after verification | `DOC/plan.ts` · `recordCollectionSteps` → `DOC/toolStepDetails.ts` · `attributeCollectionOutcome` (pure) |

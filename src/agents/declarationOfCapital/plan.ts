@@ -14,7 +14,7 @@ import { closingMessageDelivery } from './closingMessage.js';
 import { buildPrompt, type Prompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
 import { sendClaimedDocumentsEmail, sendGoalCompleteEmail, sendTeamQuestionEmail } from './notifyAccountant.js';
 import { teamQuestionAddressee } from './teamQuestions.js';
-import { applicableFilePairs, fileMatchesDocument, isQuarantined, isVerifiedLegibleFile } from '../shared/fileEvidence.js';
+import { applicableFilePairs, fileMatchesDocument, isQuarantined } from '../shared/fileEvidence.js';
 import { plannerFenceToken, sanitizeInline, sanitizeUntrusted } from '../shared/promptSafety.js';
 import { lastInboundMessageAt, resolveSendAt, rollBlockedSendAt } from '../shared/sendAtGuard.js';
 import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
@@ -28,7 +28,7 @@ import { replacementOfRetirement } from './retirementReplacement.js';
 import { verifyBatch } from './verifyDocument.js';
 import type { VerificationResult } from './verifyBatchRules.js';
 import { childDisplayName } from './splitChildNames.js';
-import { assignFilesToNewRows, filterPairsByCompany, type NewRowFiles } from './fileTies.js';
+import { assignFilesToNewRows, decideCollectOrClaim, filterPairsByCompany, type NewRowFiles } from './fileTies.js';
 import { planCompanySplit } from './companySplit.js';
 import { lostFilesByMessage } from './lostFiles.js';
 import { isListSettled, isSettledStatus } from './goalCompletion.js';
@@ -247,6 +247,8 @@ function emptyChecklistChanges(): ChecklistChanges {
 interface CollectionOutcome {
   newlyCollected: string[];
   newlyClaimed: string[];
+  /** Rows tied again to the file their last check rejected: left pending, the tie answered with that rejection. */
+  alreadyRejected: string[];
   proposedCollected: string[];
   proposedPairs: { file_id: string; document_id: string }[];
   refusedTies: ReturnType<typeof assignFilesToNewRows>['refused'];
@@ -446,6 +448,8 @@ async function runTies(run: PlanRun, ctx: DecisionContext): Promise<void> {
     const reasons = Array.isArray(record?.reasons) ? record!.reasons.filter((x): x is string => typeof x === 'string') : [];
     if (!result) {
       if (doc?.status === 'claimed' && outcome.newlyClaimed.includes(documentId)) return { outcome: 'claimed', reasons: [], facts: [] };
+      // The same file the check already rejected: not checked again, the tie is answered with that rejection.
+      if (doc?.status === 'pending' && outcome.alreadyRejected.includes(documentId)) return { outcome: 'reopened', reasons, facts: [] };
       return null;
     }
     const facts =
@@ -1366,11 +1370,19 @@ async function collectFiles(run: PlanRun, decision: Pick<NormalizedChanges, 'mat
       ...splitDetail.created.filter((c) => modelCollected.has(c.fromDocumentId)).map((c) => c.documentId),
     ]),
   ];
-  const { newlyCollected, newlyClaimed } = decideCollectOrClaim(run, proposedCollected, pendingIds, proposedPairs, refusedTies);
+  const { newlyCollected, newlyClaimed, alreadyRejected } = decideCollectOrClaim({
+    markedIds: proposedCollected,
+    pendingIds,
+    pairs: proposedPairs,
+    refusedTies,
+    files: run.files,
+    fileById,
+    rejectedFileByDocument: rejectedFilesOf(run.documents),
+  });
   await markCollected(run, newlyCollected);
   await markClaimed(run, newlyClaimed);
   await linkFilesToDocuments(run, proposedPairs);
-  const outcome: CollectionOutcome = { newlyCollected, newlyClaimed, proposedCollected, proposedPairs, refusedTies, splitDetail, splitTouched };
+  const outcome: CollectionOutcome = { newlyCollected, newlyClaimed, alreadyRejected, proposedCollected, proposedPairs, refusedTies, splitDetail, splitTouched };
   recordAddInstanceSteps(run, changes, newRowFiles);
   recordCollectionSteps(run, outcome, { pendingIds: pendingBefore, documentIds });
   return outcome;
@@ -1495,34 +1507,17 @@ async function splitItemsByCompany(
 }
 
 /**
- * Collect or claim: a proposed document is collected when a real file earned
- * it (a strong analyzer match, or a verified legible pair); it is claimed
- * when the client says it was delivered another way; it stays pending when
- * the model rested it on a file code refused to tie.
+ * Row id → the file its last check rejected, for the rows that are pending
+ * again: the input of the "a tie alone never collects the rejected file again"
+ * rule (fileTies.ts `decideCollectOrClaim`).
  */
-function decideCollectOrClaim(
-  run: PlanRun,
-  proposedCollected: readonly string[],
-  pendingIds: ReadonlySet<string>,
-  proposedPairs: readonly { file_id: string; document_id: string }[],
-  refusedTies: readonly { document_id: string }[],
-): { newlyCollected: string[]; newlyClaimed: string[] } {
-  const newlyCollected: string[] = [];
-  const newlyClaimed: string[] = [];
-  for (const id of proposedCollected) {
-    if (!pendingIds.has(id)) continue;
-    const strongMatch = run.files.some((f) => fileMatchesDocument(f, id));
-    const paired = proposedPairs.find((m) => m.document_id === id);
-    const pairedFile = paired ? run.fileById.get(paired.file_id) : undefined;
-    if (strongMatch || (pairedFile && isVerifiedLegibleFile(pairedFile))) {
-      newlyCollected.push(id);
-    } else if (refusedTies.some((r) => r.document_id === id)) {
-      continue;
-    } else {
-      newlyClaimed.push(id);
-    }
+function rejectedFilesOf(documents: readonly ClientDocumentRow[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const d of documents) {
+    const record = d.verification;
+    if (d.status === 'pending' && record?.['passed'] === false && typeof record['file_id'] === 'string') out.set(d.id, record['file_id']);
   }
-  return { newlyCollected, newlyClaimed };
+  return out;
 }
 
 /** The documents a real file earned become 'collected'. */

@@ -916,7 +916,7 @@ The same view SHALL be used for the query of a one-turn call, for the turn 1 que
 
 ### Requirement: An open query section shows its items as cards
 
-In the call detail modal, an open query section that holds repeated items SHALL show each item as its own card, stacked vertically in the order the model received them. A card SHALL show the text of its item as plain text, with no added, removed or reordered characters; only the direction of each line is set, as the requirement "The query text is laid out line by line" says. Cards SHALL be told apart by their border and background only, and two neighbor cards SHALL have different background shades.
+In the call detail modal, an open query section that holds repeated items SHALL show each item as its own card, stacked vertically in the order the model received them. A card SHALL show the text of its item as plain text, with no added, removed or reordered characters; only the direction of each line is set, as the requirement "The query text is laid out line by line" says. Cards SHALL be told apart by their border and background only. Every card that is not inside another card SHALL have the same dark background, darker than the section box around it, and neighbor cards SHALL be told apart by their border and the gap between them.
 
 Lines of the section that belong to no item SHALL be shown as plain text in their place, without a card. Reading the cards and the plain text of a section from top to bottom SHALL give the whole text of the section; only blank lines between two parts may be left out of the view.
 
@@ -925,7 +925,7 @@ An item starts at a line with the item start of its section:
 - `SUBMITTED QUESTIONNAIRE`: a line that starts with `שאלה: `, at the start of the section or after a blank line. One card holds the question and its answer.
 - `MESSAGE THREAD - EARLIER MESSAGES` and `MESSAGE THREAD - NEW MESSAGES`: a message header line (`[#number] time | via: ...`), at the start of the section or after a blank line. One card per message.
 - `REQUIRED DOCUMENTS`: a line that starts with `[id: ...]`. One card per document row.
-- `FILES`: a card inside a card. An outer card starts at a `Message #number` line, at the start of the section or after a blank line, and holds the heading lines of that message and all its files. Inside it, each file is an inner card that starts at a file line (an indented line that starts with `- `) and holds the file line and its content analysis line. The heading lines of the message are plain text inside the outer card. An inner card SHALL be told apart from its outer card by its own border and a different background shade.
+- `FILES`: a card inside a card. An outer card starts at a `Message #number` line, at the start of the section or after a blank line, and holds the heading lines of that message and all its files. Inside it, each file is an inner card that starts at a file line (an indented line that starts with `- `) and holds the file line and its content analysis line. The heading lines of the message are plain text inside the outer card. An inner card SHALL be told apart from its outer card by its own border and a background shade that is not the dark background of the outer card. Two neighbor inner cards of one outer card SHALL have different background shades; plain text between two inner cards SHALL NOT break the pattern, and the pattern SHALL start again in each outer card.
 - `WEBSITE DOWNLOADS`: a line that starts with `— מקור: `. One card per site; the card ends at the next blank line.
 - `WHATSAPP CHANNEL`: a line that starts with `[template_id: ` or `[hidden] `. One card per template.
 - `UNSENT DRAFTS`: a line that starts with `[draft number]`, at the start of the section or after a blank line. One card per draft.
@@ -939,7 +939,7 @@ The copy button of a section and the copy button of the whole query SHALL copy t
 #### Scenario: Document rows as cards
 
 - **WHEN** an admin opens the `REQUIRED DOCUMENTS` section of a planner call that lists 17 document rows
-- **THEN** the section shows 17 cards, one below the other, each holding the full text of one row, and neighbor cards have different background shades
+- **THEN** the section shows 17 cards, one below the other, each holding the full text of one row, and all 17 cards have the same dark background
 
 #### Scenario: The text of a card is unchanged
 
@@ -961,10 +961,15 @@ The copy button of a section and the copy button of the whole query SHALL copy t
 - **WHEN** the `FILES` section lists two files under `Message #3` and one file under `Message #5`
 - **THEN** the opening sentence of the section shows as plain text, followed by two outer cards: the first holds the `Message #3` heading and two inner cards, the second holds the `Message #5` heading and one inner card
 
+#### Scenario: Shades of the file cards
+
+- **WHEN** the `FILES` section lists three files under `Message #3` and one file under `Message #5`
+- **THEN** both outer cards have the dark background, the three inner cards of `Message #3` have the first shade, the second shade and the first shade again, and the inner card of `Message #5` has the first shade
+
 #### Scenario: Stored files and lost files of one message
 
 - **WHEN** `Message #3` lists one stored file and, under the sentence about attachments the platform could not store, one lost file
-- **THEN** the outer card of `Message #3` holds the heading, an inner card for the stored file, the sentence as plain text, and an inner card for the lost file, in that order
+- **THEN** the outer card of `Message #3` holds the heading, an inner card for the stored file, the sentence as plain text, and an inner card for the lost file, in that order, and the two inner cards have different background shades
 
 #### Scenario: Lines around the items
 

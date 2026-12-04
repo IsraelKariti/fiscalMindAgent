@@ -72,3 +72,112 @@ export function querySectionsOf(text: string): QueryBlock[] {
   blocks.push(...textBlockOf(outside));
   return blocks.some((b) => b.kind === 'section') ? blocks : whole;
 }
+
+/**
+ * One piece of a section body (openspec `llm-call-modal-section-cards`): an
+ * item the screen draws as a card, or lines that belong to no item. The text
+ * is whole lines of the body, unchanged. `parts` — the item cut again into
+ * inner cards (the files of one message in FILES).
+ */
+export type SectionPart = { kind: 'text'; text: string } | { kind: 'item'; text: string; parts?: SectionPart[] };
+
+interface ItemRule {
+  /** The first line of an item. */
+  itemStart: RegExp;
+  /** The start counts only on the first line or after a blank line: the item holds free text that could imitate a start. */
+  afterBlankOnly?: boolean;
+  /** What ends an item before the next start: a blank line, a line that is not indented, or a line matching a pattern. Absent: the item runs to the next start. */
+  itemEnd?: 'blank' | 'unindented' | RegExp;
+  /** A second cut inside each item. */
+  inner?: ItemRule;
+}
+
+/**
+ * The item form of each section, by the start of the section name. Each row
+ * repeats what its builder in src/agents/declarationOfCapital/prompt.ts
+ * writes; tests/querySectionItems.test.ts feeds the real builders, so a
+ * changed form fails a test instead of silently showing one box.
+ */
+const ITEM_RULES: readonly (readonly [string, ItemRule])[] = [
+  // buildFormAnswersSection: "שאלה: …\nתשובה: …", pairs joined by a blank line.
+  ['SUBMITTED QUESTIONNAIRE', { itemStart: /^שאלה: /, afterBlankOnly: true }],
+  // renderThreadMessage: "[#N] <ISO time> | via: <channel> | FROM: …", messages joined by a blank line.
+  ['MESSAGE THREAD', { itemStart: /^\[#\d+\] \d{4}-\d{2}-\d{2}T[\d:.]+Z \| via: /, afterBlankOnly: true }],
+  // buildDocumentsSection: one line per row.
+  ['REQUIRED DOCUMENTS', { itemStart: /^\[id: [^\]]+\] / }],
+  // buildFilesSection: a group per message, joined by a blank line; inside it only file lines and their analysis are indented.
+  ['FILES', { itemStart: /^Message #\d+/, afterBlankOnly: true, inner: { itemStart: /^ {2}- /, itemEnd: 'unindented' } }],
+  // buildDocumentFetchSection: a block per site, then a blank line and one closing sentence.
+  ['WEBSITE DOWNLOADS', { itemStart: /^— מקור: /, itemEnd: 'blank' }],
+  // buildWhatsAppSection: status lines, then one line per template; the hidden templates follow their own heading.
+  ['WHATSAPP CHANNEL', { itemStart: /^\[(?:template_id: |hidden\] )/, itemEnd: /^not usable for this client/ }],
+  // buildUnsentDraftsSection: "[draft N] …" then the draft text, drafts joined by a blank line.
+  ['UNSENT DRAFTS', { itemStart: /^\[draft \d+\] /, afterBlankOnly: true }],
+  // buildTeamQuestionsSection: instruction lines, a blank line, then "[question N] asked …" blocks.
+  ['TEAM QUESTIONS', { itemStart: /^\[question \d+\] asked /, afterBlankOnly: true }],
+  // buildVerificationResultsSection: one instruction line, then one line per checked file.
+  ['VERIFICATION RESULTS', { itemStart: /^\[document id: / }],
+];
+
+function itemRuleOf(name: string): ItemRule | null {
+  const row = ITEM_RULES.find(([key]) => name === key || name.startsWith(`${key} `));
+  return row ? row[1] : null;
+}
+
+const isBlank = (line: string): boolean => line.trim() === '';
+
+function endsItem(line: string, end: ItemRule['itemEnd']): boolean {
+  if (end === undefined) return false;
+  if (end === 'blank') return isBlank(line);
+  if (end === 'unindented') return !isBlank(line) && !/^\s/.test(line);
+  return end.test(line);
+}
+
+/** The lines cut into parts by one rule. Blank edges of a part are not kept; a part of blank lines only is dropped. */
+function cutLines(lines: readonly string[], rule: ItemRule): SectionPart[] {
+  const parts: SectionPart[] = [];
+  let kind: SectionPart['kind'] = 'text';
+  let current: string[] = [];
+  const flush = (): void => {
+    let start = 0;
+    let end = current.length;
+    while (start < end && isBlank(current[start]!)) start++;
+    while (end > start && isBlank(current[end - 1]!)) end--;
+    const kept = current.slice(start, end);
+    current = [];
+    if (kept.length === 0) return;
+    const text = kept.join('\n');
+    if (kind === 'text') {
+      parts.push({ kind: 'text', text });
+      return;
+    }
+    const inner = rule.inner ? cutLines(kept, rule.inner) : [];
+    parts.push(inner.some((p) => p.kind === 'item') ? { kind: 'item', text, parts: inner } : { kind: 'item', text });
+  };
+  lines.forEach((line, i) => {
+    const starts = rule.itemStart.test(line) && (!rule.afterBlankOnly || i === 0 || isBlank(lines[i - 1]!));
+    if (starts) {
+      flush();
+      kind = 'item';
+    } else if (kind === 'item' && endsItem(line, rule.itemEnd)) {
+      flush();
+      kind = 'text';
+    }
+    current.push(line);
+  });
+  flush();
+  return parts;
+}
+
+/**
+ * A section body as ordered parts: its items and the lines between them. A
+ * section with no item form, or a body in which no item starts, comes back as
+ * one text part holding the body unchanged — the screen then shows it in one box.
+ */
+export function sectionPartsOf(name: string, body: string): SectionPart[] {
+  const whole: SectionPart[] = [{ kind: 'text', text: body }];
+  const rule = itemRuleOf(name);
+  if (!rule) return whole;
+  const parts = cutLines(body.split('\n'), rule);
+  return parts.some((p) => p.kind === 'item') ? parts : whole;
+}

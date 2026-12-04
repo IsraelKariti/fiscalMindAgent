@@ -15,7 +15,7 @@ import { callTurnsOf, type AnswerItem } from '../callTurns';
 import { DocumentPane, isTwoPane, useDocumentOf } from '../DocumentPane';
 import { Dropdown } from '../Dropdown';
 import { MarkdownPane } from '../MarkdownPane';
-import { querySectionsOf } from '../querySections';
+import { querySectionsOf, sectionPartsOf, type SectionPart } from '../querySections';
 import { cacheWriteCost, cacheWriteLines, fullPriceInputTokens, type CacheWriteLine } from '../tokens';
 import { MODEL_LABELS } from './shared';
 
@@ -281,6 +281,51 @@ function CallPane({ tone, text, ltr, copyTitle, noCopy }: { tone: string; text: 
   );
 }
 
+/** One part of a section body: plain lines, a card, or a card that holds inner parts (the files of one message). */
+function SectionPartView({ part, alt, inner }: { part: SectionPart; alt: boolean; inner?: boolean }) {
+  if (part.kind === 'text') {
+    return (
+      <pre className="llm-query-item-text" dir="auto">
+        {part.text}
+      </pre>
+    );
+  }
+  const className = inner ? 'llm-query-item llm-query-item-inner' : `llm-query-item${alt ? ' llm-query-item-alt' : ''}`;
+  if (!part.parts) {
+    return (
+      <pre className={className} dir="auto">
+        {part.text}
+      </pre>
+    );
+  }
+  return (
+    <div className={className}>
+      {part.parts.map((p, i) => (
+        <SectionPartView key={i} part={p} alt={false} inner />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The text of an open section (openspec `llm-call-modal-section-cards`): a
+ * section that holds repeated items shows one card per item, the text inside
+ * unchanged; any other section is the one pane it was.
+ */
+function SectionBody({ name, body, copyTitle }: { name: string; body: string; copyTitle: string }) {
+  const parts = useMemo(() => sectionPartsOf(name, body), [name, body]);
+  if (!parts.some((p) => p.kind === 'item')) return <CallPane tone="input" text={body} copyTitle={copyTitle} noCopy />;
+  let itemCount = 0;
+  return (
+    <div className="llm-query-items">
+      {parts.map((part, i) => (
+        // Shades alternate over the cards only, so plain lines between two cards do not break the pattern.
+        <SectionPartView key={i} part={part} alt={part.kind === 'item' && itemCount++ % 2 === 1} />
+      ))}
+    </div>
+  );
+}
+
 /**
  * A prompt text section by section (openspec `llm-call-modal-query-sections`):
  * one collapsible box per section the model received, closed at first, each
@@ -333,7 +378,7 @@ function QueryPane({ text }: { text: string }) {
                 <CopyButton text={block.raw} title={t.copyText} />
               </span>
             </summary>
-            {open.has(i) && <CallPane tone="input" text={block.body} copyTitle={t.copyText} noCopy />}
+            {open.has(i) && <SectionBody name={block.name} body={block.body} copyTitle={t.copyText} />}
           </details>
         ),
       )}

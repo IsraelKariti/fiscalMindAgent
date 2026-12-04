@@ -6549,3 +6549,50 @@ pre.doc-text {
 .llm-query-section .llm-pane-wrap {
   margin: 0 8px 8px;
 }
+/* An open section whose items are cards (openspec `llm-call-modal-section-cards`):
+   the text is the model's own, only the border and the shade tell the cards apart. */
+.llm-query-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 8px 8px;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+.llm-query-item,
+.llm-query-item-text {
+  margin: 0;
+  /* A flex child must not shrink below its text: the list scrolls instead. */
+  flex: none;
+  font-family: inherit;
+  font-size: 14.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: right;
+}
+.llm-query-item-text {
+  padding: 2px 14px;
+}
+.llm-query-item {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(99, 102, 241, 0.38);
+  background: rgba(99, 102, 241, 0.08);
+}
+.llm-query-item-alt {
+  background: rgba(99, 102, 241, 0.2);
+}
+/* A card that holds inner cards (the files of one message). */
+div.llm-query-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+div.llm-query-item > .llm-query-item-text {
+  padding: 0;
+}
+.llm-query-item-inner {
+  border-color: var(--border-strong);
+  background: var(--surface-solid);
+}

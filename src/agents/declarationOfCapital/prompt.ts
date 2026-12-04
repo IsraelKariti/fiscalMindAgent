@@ -711,7 +711,7 @@ export function buildTeamQuestionsSection(token: string, questions: readonly Tea
  * model reads what it must answer last.
  */
 export const THREAD_SECTIONS = {
-  earlier: 'MESSAGE THREAD - EARLIER MESSAGES (chronological, email + whatsapp)',
+  earlier: 'MESSAGE THREAD - EARLIER MESSAGES (chronological)',
   fresh: 'MESSAGE THREAD - NEW MESSAGES (waiting for your answer)',
 } as const;
 

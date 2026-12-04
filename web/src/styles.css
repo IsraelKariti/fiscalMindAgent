@@ -6615,11 +6615,10 @@ pre.doc-text {
 .llm-query-item {
   padding: 10px 14px;
   border-radius: 10px;
-  border: 1px solid rgba(99, 102, 241, 0.38);
-  background: rgba(99, 102, 241, 0.08);
-}
-.llm-query-item-alt {
-  background: rgba(99, 102, 241, 0.2);
+  /* Every top-level card has the same dark background (openspec
+     `llm-call-modal-card-dark-background`); the border and the gap tell them apart. */
+  border: 1px solid var(--border-strong);
+  background: var(--surface-solid);
 }
 /* A card that holds inner cards (the files of one message). */
 div.llm-query-item {
@@ -6630,7 +6629,11 @@ div.llm-query-item {
 div.llm-query-item > .llm-query-item-text {
   padding: 0;
 }
+/* An inner card: two purple shades alternate inside one outer card. */
 .llm-query-item-inner {
-  border-color: var(--border-strong);
-  background: var(--surface-solid);
+  border-color: rgba(99, 102, 241, 0.38);
+  background: rgba(99, 102, 241, 0.08);
+}
+.llm-query-item-alt {
+  background: rgba(99, 102, 241, 0.2);
 }

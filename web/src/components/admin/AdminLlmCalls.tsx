@@ -342,7 +342,8 @@ function SectionPartView({ part, alt, inner }: { part: SectionPart; alt: boolean
       </pre>
     );
   }
-  const className = inner ? 'llm-query-item llm-query-item-inner' : `llm-query-item${alt ? ' llm-query-item-alt' : ''}`;
+  // Only inner cards have shades (openspec `llm-call-modal-card-dark-background`); a top-level card is always dark.
+  const className = `llm-query-item${inner ? ' llm-query-item-inner' : ''}${inner && alt ? ' llm-query-item-alt' : ''}`;
   if (!part.parts) {
     return (
       <pre className={className}>
@@ -350,10 +351,12 @@ function SectionPartView({ part, alt, inner }: { part: SectionPart; alt: boolean
       </pre>
     );
   }
+  let innerCount = 0;
   return (
     <div className={className}>
       {part.parts.map((p, i) => (
-        <SectionPartView key={i} part={p} alt={false} inner />
+        // Shades alternate over the inner cards only, so plain lines between two cards do not break the pattern.
+        <SectionPartView key={i} part={p} alt={p.kind === 'item' && innerCount++ % 2 === 1} inner />
       ))}
     </div>
   );
@@ -367,12 +370,10 @@ function SectionPartView({ part, alt, inner }: { part: SectionPart; alt: boolean
 function SectionBody({ name, body, copyTitle }: { name: string; body: string; copyTitle: string }) {
   const parts = useMemo(() => sectionPartsOf(name, body), [name, body]);
   if (!parts.some((p) => p.kind === 'item')) return <CallPane tone="input" text={body} byLine copyTitle={copyTitle} noCopy />;
-  let itemCount = 0;
   return (
     <div className="llm-query-items">
       {parts.map((part, i) => (
-        // Shades alternate over the cards only, so plain lines between two cards do not break the pattern.
-        <SectionPartView key={i} part={part} alt={part.kind === 'item' && itemCount++ % 2 === 1} />
+        <SectionPartView key={i} part={part} alt={false} />
       ))}
     </div>
   );

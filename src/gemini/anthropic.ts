@@ -179,7 +179,26 @@ export function withCacheMarks(messages: Anthropic.MessageParam[], marks: readon
  * serves (generate.ts decides, and never omits it for an accountant that has
  * dedicated keys).
  */
-export async function generateContentAnthropic(request: GeminiRequest, apiKey?: string): Promise<GenerateContentResponse> {
+export async function generateContentAnthropic(
+  request: GeminiRequest,
+  apiKey?: string,
+  /** Told the request body right before it is sent (openspec `llm-call-modal-raw-payload`): the same object the SDK gets. */
+  onBody?: (body: unknown) => void,
+): Promise<GenerateContentResponse> {
+  const body = anthropicBodyOf(request);
+  onBody?.(body);
+  const response = await getClient(apiKey).messages.create(body, { timeout: request.config?.httpOptions?.timeout });
+  // The lifetime of the cache mark, from the same rule the call row records (wireRequest.ts).
+  const cacheTtl = sentCacheTtlOf('anthropic', request);
+  const jsonSchema = request.config?.responseJsonSchema;
+  return anthropicAnswerOf(response, jsonSchema, cacheTtl);
+}
+
+/**
+ * The Messages API request body of a Gemini-shaped request: exactly the object
+ * the SDK is given. No key, no header, no timeout — those travel apart.
+ */
+export function anthropicBodyOf(request: GeminiRequest): Anthropic.MessageCreateParamsNonStreaming {
   const systemInstruction = request.config?.systemInstruction;
   if (systemInstruction !== undefined && typeof systemInstruction !== 'string') {
     throw new Error('unsupported systemInstruction shape for Anthropic translation');
@@ -192,8 +211,7 @@ export async function generateContentAnthropic(request: GeminiRequest, apiKey?: 
   // The lifetime of the cache mark, from the same rule the call row records (wireRequest.ts).
   const cacheTtl = sentCacheTtlOf('anthropic', request);
 
-  const response = await getClient(apiKey).messages.create(
-    {
+  return {
       model: request.model,
       max_tokens: MAX_TOKENS,
       // Prompt caching is opt-in on Anthropic. The mark on the system block
@@ -222,10 +240,11 @@ export async function generateContentAnthropic(request: GeminiRequest, apiKey?: 
         ? { output_config: { format: { type: 'json_schema' as const, schema: sentSchema as Record<string, unknown> } } }
         : {}),
       ...(tools.length > 0 ? { tools: toAnthropicTools(tools), tool_choice: { type: 'auto' as const } } : {}),
-    },
-    { timeout: request.config?.httpOptions?.timeout },
-  );
+  };
+}
 
+/** The Gemini-shaped answer of a Messages API response. */
+function anthropicAnswerOf(response: Anthropic.Message, jsonSchema: unknown, cacheTtl: ReturnType<typeof sentCacheTtlOf>): GenerateContentResponse {
   if (response.stop_reason === 'refusal') {
     throw new Error(`Anthropic model refused the request: ${response.stop_details?.explanation ?? 'no explanation'}`);
   }

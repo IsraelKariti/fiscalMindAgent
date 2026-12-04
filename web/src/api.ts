@@ -915,6 +915,16 @@ export interface TurnTokenCounts {
   cacheWrite1hTokens?: number;
 }
 
+/**
+ * The request bodies a planner call stored, one per model turn, exactly as
+ * they were handed to the provider (GET /admin/llm-calls/:id/payload, openspec
+ * `llm-call-modal-raw-payload`). `bodies: null` = the call stored none.
+ */
+export interface LlmCallPayload {
+  provider: string;
+  bodies: unknown[] | null;
+}
+
 /** One call with the exact request payload and the raw response (GET /admin/llm-calls/:id). */
 export interface LlmCallDetail extends LlmCallSummary {
   /** The provider's usage block(s) as returned, one per model turn; null when none was recorded (failed calls, older rows). */
@@ -1697,6 +1707,8 @@ export const api = {
   },
   adminListLlmStages: () => request<{ stages: LlmStage[] }>('/admin/llm-stages'),
   adminGetLlmCall: (id: string) => request<{ call: LlmCallDetail }>(`/admin/llm-calls/${id}`),
+  /** The raw request bodies of a planner call, loaded when the modal's raw-request section opens. */
+  adminGetLlmCallPayload: (id: string) => request<LlmCallPayload>(`/admin/llm-calls/${id}/payload`),
   /** The file an LLM call read, by call id — the call-keyed twins of the step file helpers above. */
   adminGetCallFile: (callId: string) => request<{ file: StepFile }>(`/admin/llm-calls/${callId}/file`),
   adminCallFileViewUrl: (callId: string) => `${transport.basePath}/admin/llm-calls/${callId}/file/view`,

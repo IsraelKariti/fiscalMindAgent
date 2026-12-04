@@ -15,7 +15,7 @@ import {
   type LlmRequest,
   type RetryOptions,
 } from './generate.js';
-import { toolCallsOf, type LoggedToolCall } from './requestLog.js';
+import { sentBodiesOf, sentBodyOfError, toolCallsOf, type LoggedToolCall } from './requestLog.js';
 import { runToolLoop, type LoopEnding, type TranscriptCall, type TranscriptItem, type TurnAnswer, type TurnExecutor } from './toolLoop.js';
 import { callsFromGeminiParts, toolRequestConfig, type LlmToolSpec } from './toolTransport.js';
 import { fallbackLogOf, fallbackStepOf, traceStepsEnabled, translationOf, type InputBlocks } from './wireRequest.js';
@@ -259,16 +259,33 @@ async function runToolCallLoop(
   // The dedicated key of the newest turn (openspec `accountant-anthropic-key`): the row names the key of its last turn.
   let keyHint: string | null = null;
   let attempts = 0;
+  // The request body of every turn as sent, in turn order (openspec `llm-call-modal-raw-payload`); a failed turn adds its last attempt's.
+  const sentBodies: unknown[] = [];
+  const keepBody = <T>(sending: Promise<T>, bodyOf: (answer: T) => unknown): Promise<T> =>
+    sending.then(
+      (answer) => {
+        sentBodies.push(...(sentBodiesOf(bodyOf(answer)) ?? []));
+        return answer;
+      },
+      (err: unknown) => {
+        const body = sentBodyOfError(err);
+        if (body !== undefined) sentBodies.push(body);
+        throw err;
+      },
+    );
   const noRow: RetryOptions = { record: false };
   const send = async (transcript: readonly TranscriptItem[], turn: number): Promise<TurnAnswer> => {
     if (turn === 1) {
-      const first = await runWithBackup(spec.purpose, request, backup, log, failures, noRow);
+      const first = await keepBody(runWithBackup(spec.purpose, request, backup, log, failures, noRow), (a) => a.response);
       served = { model: first.model, log: first.log };
       keyHint = first.keyHint;
       attempts += first.attempts;
       return turnAnswerOf(first.response as GenerateContentResponse & ProviderTurnFields);
     }
-    const later = await generateWithRetryDetailed({ ...request, model: served!.model, transcript }, served!.log, undefined, { record: false, translateStep: false });
+    const later = await keepBody(
+      generateWithRetryDetailed({ ...request, model: served!.model, transcript }, served!.log, undefined, { record: false, translateStep: false }),
+      (a) => a.response,
+    );
     attempts += later.attempts;
     keyHint = later.keyHint;
     return turnAnswerOf(later.response as GenerateContentResponse & ProviderTurnFields);
@@ -280,7 +297,7 @@ async function runToolCallLoop(
     const provider = providerForModel(rowRequest.model);
     const translation = translationOf(provider, rowRequest);
     const traceSteps = traceStepsEnabled(rowLog);
-    const recorded = recordLlmCall(rowLog, rowRequest, provider, translation, startedAt, attempts, 'response' in outcome ? { response: outcome.response, traceSteps } : outcome, keyHint);
+    const recorded = recordLlmCall(rowLog, rowRequest, provider, translation, startedAt, attempts, 'response' in outcome ? { response: outcome.response, traceSteps } : { ...outcome, sentBodies }, keyHint);
     return rowLog.sink && rowLog.sink !== 'db' ? recorded : void recorded;
   };
   let loop: Awaited<ReturnType<typeof runToolLoop>>;
@@ -308,6 +325,8 @@ async function runToolCallLoop(
     },
     // Every turn's usage block as the provider returned it, in turn order.
     rawUsage: loop.rawUsage,
+    // Every turn's request body as sent, in turn order.
+    sentBodies,
   } as unknown as GenerateContentResponse;
   await recordRow({ response: synthesized });
   if (loop.turns > 1) logger.info('tool loop finished', { purpose: spec.purpose, model, turns: loop.turns, ended: loop.ended, calls: loop.calls.map((c) => c.name) });

@@ -69,6 +69,42 @@ export interface LoggableRequest {
   };
 }
 
+/** The stages whose call row keeps the request body of every turn as sent (openspec `llm-call-modal-raw-payload`). */
+export const SENT_BODY_PURPOSES: ReadonlySet<string> = new Set(['planner']);
+
+/** The request the Gemini SDK is given, without the transport settings (`config.httpOptions`): the body Gemini receives. */
+export function geminiBodyOf(request: object): unknown {
+  const own = (request as { config?: unknown }).config;
+  if (typeof own !== 'object' || own === null) return request;
+  const { httpOptions: _httpOptions, ...config } = own as Record<string, unknown>;
+  void _httpOptions;
+  return { ...request, config };
+}
+
+/** The request bodies an adapter answer (or the tool loop's summed answer) carries, in turn order; null when none. */
+export function sentBodiesOf(response: unknown): unknown[] | null {
+  const bodies = (response as { sentBodies?: unknown } | null)?.sentBodies;
+  return Array.isArray(bodies) && bodies.length > 0 ? bodies : null;
+}
+
+/** The request body of the last attempt, carried by the error of a call that failed for good; undefined when nothing was sent. */
+export function sentBodyOfError(err: unknown): unknown {
+  return typeof err === 'object' && err !== null ? (err as { sentBody?: unknown }).sentBody : undefined;
+}
+
+/**
+ * The bodies a finished call stores: those of an answer, or — for a failed
+ * call — the ones its caller collected (a tool loop's earlier turns), else
+ * the last attempt's body riding on the error. Null for a stage that keeps none.
+ */
+export function sentBodiesForRow(purpose: string, outcome: { response: unknown } | { error: unknown; sentBodies?: unknown[] }): unknown[] | null {
+  if (!SENT_BODY_PURPOSES.has(purpose)) return null;
+  if ('response' in outcome) return sentBodiesOf(outcome.response);
+  if (outcome.sentBodies && outcome.sentBodies.length > 0) return outcome.sentBodies;
+  const last = sentBodyOfError(outcome.error);
+  return last === undefined ? null : [last];
+}
+
 /**
  * The exact model input, reduced to a loggable JSON shape. `sent`, when the
  * provider adapter changed the request before sending (wireRequest.ts), is

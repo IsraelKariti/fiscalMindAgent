@@ -101,6 +101,8 @@ export interface InsertLlmCall {
   cacheWrite1hPricePerToken: number | null;
   cacheTtl: '5m' | '1h' | null;
   rawUsage: unknown[] | null;
+  /** The request body of every model turn as sent, planner calls only (openspec `llm-call-modal-raw-payload`); null otherwise. */
+  sentBodies?: unknown[] | null;
   inputPricePerToken: number | null;
   outputPricePerToken: number | null;
   thinkingPricePerToken: number | null;
@@ -142,8 +144,8 @@ export async function insert(call: InsertLlmCall): Promise<void> {
        fallback_from_model, fallback_from_provider, fallback_reason,
        cache_write_tokens, cache_write_price_per_token, cache_ttl, raw_usage,
        cache_write_5m_tokens, cache_write_1h_tokens, cache_write_5m_price_per_token, cache_write_1h_price_per_token,
-       dedicated_key_hint
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36)`,
+       dedicated_key_hint, sent_bodies
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37)`,
     [
       call.userId,
       call.agentInstanceId,
@@ -181,6 +183,7 @@ export async function insert(call: InsertLlmCall): Promise<void> {
       call.cacheWrite5mPricePerToken,
       call.cacheWrite1hPricePerToken,
       call.dedicatedKeyHint ?? null,
+      call.sentBodies && call.sentBodies.length > 0 ? JSON.stringify(call.sentBodies) : null,
     ],
   );
 }
@@ -240,6 +243,20 @@ export async function list(filters: LlmCallFilters): Promise<LlmCallListRow[]> {
 /** Only the file a call read — for serving that document by call id without loading the payloads. */
 export async function getFileRef(id: string): Promise<{ document_file_id: string | null } | null> {
   const { rows } = await pool.query<{ document_file_id: string | null }>('SELECT document_file_id FROM llm_calls WHERE id = $1', [id]);
+  return rows[0] ?? null;
+}
+
+/**
+ * The request bodies a call stored, one per model turn (openspec
+ * `llm-call-modal-raw-payload`), with what the route needs to answer; null
+ * when no such call. Its own query: the bodies are as large as the request
+ * and only the call modal's raw-request section reads them.
+ */
+export async function getSentBodies(id: string): Promise<{ purpose: string; provider: string; sent_bodies: unknown[] | null } | null> {
+  const { rows } = await pool.query<{ purpose: string; provider: string; sent_bodies: unknown[] | null }>(
+    'SELECT purpose, provider, sent_bodies FROM llm_calls WHERE id = $1',
+    [id],
+  );
   return rows[0] ?? null;
 }
 

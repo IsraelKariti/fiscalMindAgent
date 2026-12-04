@@ -116,9 +116,48 @@ export function openAiUsageMetadata(usage: OpenAiResponseData['usage'] | null | 
  * `temperature` is intentionally NOT forwarded — the GPT-5 reasoning family
  * rejects non-default values.
  */
-export async function generateContentOpenAI(request: GeminiRequest): Promise<GenerateContentResponse> {
+export async function generateContentOpenAI(
+  request: GeminiRequest,
+  /** Told the request body right before it is sent (openspec `llm-call-modal-raw-payload`): the same object that is serialized. */
+  onBody?: (body: unknown) => void,
+): Promise<GenerateContentResponse> {
   if (!env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is not set but an OpenAI model was requested');
+  const body = openAiBodyOf(request);
+  onBody?.(body);
+  const timeoutMs = request.config?.httpOptions?.timeout;
+  const res = await fetch(OPENAI_RESPONSES_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+    signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+  });
+  if (!res.ok) {
+    const errBody = (await res.text().catch(() => '')).slice(0, 500);
+    throw new OpenAiApiError(res.status, `OpenAI HTTP ${res.status}: ${errBody}`);
+  }
+  const data = (await res.json()) as OpenAiResponseData;
+  const output = Array.isArray(data.output) ? data.output : [];
+  const calls = callsFromOpenAiOutput(output);
+  const text = extractText(output);
+  return {
+    text: text || undefined,
+    ...(calls.length > 0 ? { functionCalls: calls } : {}),
+    // The response id the loop's next turn continues from (toolLoop.ts).
+    responseId: data.id,
+    usageMetadata: openAiUsageMetadata(data.usage),
+    // The provider's usage block as returned, for the call row (openspec `llm-call-cache-usage`).
+    ...(data.usage ? { rawUsage: [data.usage] } : {}),
+  } as GenerateContentResponse;
+}
 
+/**
+ * The Responses API request body of a Gemini-shaped request: exactly the
+ * object that is serialized and sent. The key travels in a header, never here.
+ */
+export function openAiBodyOf(request: GeminiRequest): Record<string, unknown> {
   const systemInstruction = request.config?.systemInstruction;
   if (systemInstruction !== undefined && typeof systemInstruction !== 'string') {
     throw new Error('unsupported systemInstruction shape for OpenAI translation');
@@ -162,32 +201,5 @@ export async function generateContentOpenAI(request: GeminiRequest): Promise<Gen
       body.parallel_tool_calls = true;
     }
   }
-
-  const timeoutMs = request.config?.httpOptions?.timeout;
-  const res = await fetch(OPENAI_RESPONSES_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-    signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
-  });
-  if (!res.ok) {
-    const errBody = (await res.text().catch(() => '')).slice(0, 500);
-    throw new OpenAiApiError(res.status, `OpenAI HTTP ${res.status}: ${errBody}`);
-  }
-  const data = (await res.json()) as OpenAiResponseData;
-  const output = Array.isArray(data.output) ? data.output : [];
-  const calls = callsFromOpenAiOutput(output);
-  const text = extractText(output);
-  return {
-    text: text || undefined,
-    ...(calls.length > 0 ? { functionCalls: calls } : {}),
-    // The response id the loop's next turn continues from (toolLoop.ts).
-    responseId: data.id,
-    usageMetadata: openAiUsageMetadata(data.usage),
-    // The provider's usage block as returned, for the call row (openspec `llm-call-cache-usage`).
-    ...(data.usage ? { rawUsage: [data.usage] } : {}),
-  } as GenerateContentResponse;
+  return body;
 }

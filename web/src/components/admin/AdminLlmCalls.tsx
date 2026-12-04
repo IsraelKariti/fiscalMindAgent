@@ -5,6 +5,7 @@ import {
   type Accountant,
   type AdminClient,
   type LlmCallDetail,
+  type LlmCallPayload,
   type LlmCallSummary,
 } from '../../api';
 import { displayClientName, formatTimestamp, formatUsd, humanizePurpose, LOCALE } from '../../format';
@@ -15,6 +16,7 @@ import { callTurnsOf, type AnswerItem } from '../callTurns';
 import { DocumentPane, isTwoPane, useDocumentOf } from '../DocumentPane';
 import { Dropdown } from '../Dropdown';
 import { MarkdownPane } from '../MarkdownPane';
+import { payloadLinesOf, payloadRunsOf, payloadSummaryOf, type PayloadMark } from '../sentPayload';
 import { querySectionsOf, sectionItemCountOf, sectionPartsOf, type SectionPart } from '../querySections';
 import { directedLinesOf } from '../textDirection';
 import { cacheWriteCost, cacheWriteLines, fullPriceInputTokens, type CacheWriteLine } from '../tokens';
@@ -472,6 +474,160 @@ function ModalSection({ title, defaultOpen = false, action, children }: { title:
   );
 }
 
+/** The stage whose calls store the request body as sent (the server's SENT_BODY_PURPOSES). */
+const RAW_PAYLOAD_PURPOSE = 'planner';
+
+/**
+ * The bodies asked for, by call id: closing and reopening the section (or a
+ * second mount) asks the server once. A failed load is forgotten, so "retry"
+ * asks again. A few calls only — a body is as large as the query.
+ */
+const payloadCache = new Map<string, Promise<LlmCallPayload>>();
+function payloadOf(callId: string): Promise<LlmCallPayload> {
+  const known = payloadCache.get(callId);
+  if (known) return known;
+  if (payloadCache.size >= 4) payloadCache.clear();
+  const asked = api.adminGetLlmCallPayload(callId);
+  payloadCache.set(callId, asked);
+  asked.catch(() => {
+    if (payloadCache.get(callId) === asked) payloadCache.delete(callId);
+  });
+  return asked;
+}
+
+const PROVIDER_NAMES: Record<string, string> = { anthropic: 'Anthropic', openai: 'OpenAI', gemini: 'Gemini' };
+
+/**
+ * The body of the "raw request as sent" section of a planner call (openspec
+ * `llm-call-modal-raw-payload`): the request exactly as the provider received
+ * it, per model turn, with a summary of its content blocks and prompt-cache
+ * marks. Mounted only while the section is open, so the body is asked for on
+ * the first opening and never for a section that stays closed.
+ */
+function RawPayloadSection({ callId }: { callId: string }) {
+  const { t } = useT();
+  const [payload, setPayload] = useState<LlmCallPayload | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [turn, setTurn] = useState(0);
+
+  const load = useCallback(() => {
+    let current = true;
+    setFailed(false);
+    payloadOf(callId).then(
+      (p) => current && setPayload(p),
+      () => current && setFailed(true),
+    );
+    return () => {
+      current = false;
+    };
+  }, [callId]);
+  useEffect(() => load(), [load]);
+
+  const bodies = payload?.bodies ?? null;
+  const body = bodies ? bodies[Math.min(turn, bodies.length - 1)] : undefined;
+  const shown = useMemo(
+    () =>
+      body === undefined || !payload
+        ? null
+        : { summary: payloadSummaryOf(payload.provider, body), runs: payloadRunsOf(payloadLinesOf(body)), json: JSON.stringify(body, null, 2) },
+    [body, payload],
+  );
+
+  if (failed)
+    return (
+      <div className="error-banner llm-payload-error">
+        <span>{t.adminLlmCallPayloadFailed}</span>
+        <button type="button" className="btn btn-ghost" onClick={() => void load()}>
+          {t.adminLlmCallPayloadRetry}
+        </button>
+      </div>
+    );
+  if (!payload) return <p className="muted">{t.loading}</p>;
+  // A call recorded before the bodies were kept (or one that sent nothing): one line, nothing rebuilt.
+  if (!bodies || !shown) return <p className="muted">{t.adminLlmCallPayloadNone}</p>;
+
+  const ttlLabel = (ttl: string | null) => (ttl === '5m' ? t.cacheTtl5m : ttl === '1h' ? t.cacheTtl1h : (ttl ?? t.adminLlmCallPayloadTtlDefault));
+  const markLine = (mark: PayloadMark) => {
+    const where =
+      mark.at === 'system' ? (
+        t.adminLlmCallPayloadMarkSystem
+      ) : mark.at === 'last_message' ? (
+        t.adminLlmCallPayloadMarkLast
+      ) : mark.at === 'message' ? (
+        t.adminLlmCallPayloadMarkMessage(mark.message, mark.block)
+      ) : (
+        <>
+          {t.adminLlmCallPayloadMarkBlock(mark.block)}
+          {mark.section && (
+            <>
+              {' '}
+              ({t.adminLlmCallPayloadMarkSection}{' '}
+              <bdi dir="ltr" className="llm-payload-section-name">
+                {mark.section}
+              </bdi>
+              )
+            </>
+          )}
+          {mark.newest && <> · {t.adminLlmCallPayloadMarkNewest}</>}
+        </>
+      );
+    return (
+      <>
+        {where} · {t.adminLlmCallPayloadTtl}: {ttlLabel(mark.ttl)}
+      </>
+    );
+  };
+
+  return (
+    <div className="llm-payload">
+      {bodies.length > 1 && (
+        <div className="llm-payload-turns" role="tablist">
+          {bodies.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              role="tab"
+              aria-selected={i === turn}
+              className={`llm-payload-turn ${i === turn ? 'active' : ''}`}
+              onClick={() => setTurn(i)}
+            >
+              {t.adminLlmCallRawUsageTurn} {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
+      <ul className="llm-payload-summary">
+        <li>
+          {t.adminLlmCallPayloadProvider}: <bdi dir="ltr">{PROVIDER_NAMES[payload.provider] ?? payload.provider}</bdi>
+        </li>
+        <li>{shown.summary.blocks === null ? t.adminLlmCallPayloadNoQuery : t.adminLlmCallPayloadBlocks(shown.summary.blocks)}</li>
+        {shown.summary.marks.length === 0 ? <li>{t.adminLlmCallPayloadNoMarks}</li> : shown.summary.marks.map((mark, i) => <li key={i}>{markLine(mark)}</li>)}
+      </ul>
+      <div className="llm-payload-copy">
+        <CopyButton text={shown.json} label={t.copyText} />
+      </div>
+      {/* The body as JSON; an object that carries a cache mark stands out, with its lifetime. */}
+      <pre className="llm-pane llm-pane-schema llm-pane-mono llm-payload-json" dir="ltr">
+        {shown.runs.map((run, i) =>
+          run.mark === null ? (
+            <span key={i} className="llm-payload-run">
+              {run.text}
+            </span>
+          ) : (
+            <span key={i} className="llm-payload-run llm-payload-marked">
+              <span className="llm-payload-badge">
+                {t.adminLlmCallPayloadBadge}
+                {run.mark !== '' && <> · {run.mark}</>}
+              </span>
+              {run.text}
+            </span>
+          ),
+        )}
+      </pre>
+    </div>
+  );
+}
+
 /**
  * One LLM call's drill-down: metadata, the system prompt, the conversation
  * history (multi-turn requests only), the query turn and the answer. Used by
@@ -689,6 +845,13 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                 <p className="muted">{t.adminLlmCallRawUsageNone}</p>
               )}
               </ModalSection>
+
+              {/* The request body exactly as the provider received it, planner calls only (openspec `llm-call-modal-raw-payload`). */}
+              {call.purpose === RAW_PAYLOAD_PURPOSE && (
+                <ModalSection title={t.adminLlmCallPayload}>
+                  <RawPayloadSection key={call.id} callId={call.id} />
+                </ModalSection>
+              )}
 
               {call.request?.systemInstruction && (
                 // The prompt files are markdown: render it, keep the raw text behind the copy button of the title row.

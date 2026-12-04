@@ -6637,3 +6637,77 @@ div.llm-query-item > .llm-query-item-text {
 .llm-query-item-alt {
   background: rgba(99, 102, 241, 0.2);
 }
+
+/* The "raw request as sent" section of a planner call (openspec `llm-call-modal-raw-payload`). */
+.llm-payload-turns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.llm-payload-turn {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.llm-payload-turn.active {
+  background: rgba(99, 102, 241, 0.22);
+  border-color: rgba(99, 102, 241, 0.6);
+  color: var(--text);
+}
+.llm-payload-summary {
+  margin: 0 0 10px;
+  padding-inline-start: 20px;
+  font-size: 13.5px;
+  line-height: 1.8;
+}
+.llm-payload-section-name {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.llm-payload-copy {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+.llm-payload-json {
+  max-height: 60vh;
+  text-align: left;
+}
+.llm-payload-run {
+  display: block;
+}
+/* An object that carries a cache mark: a tinted band with the mark's lifetime at its top. */
+.llm-payload-marked {
+  position: relative;
+  margin: 2px -8px;
+  padding: 2px 8px;
+  border-inline-start: 3px solid rgb(52, 211, 153);
+  border-radius: 6px;
+  background: rgba(52, 211, 153, 0.14);
+}
+.llm-payload-badge {
+  position: absolute;
+  top: 2px;
+  right: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.28);
+  color: rgb(167, 243, 208);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  direction: rtl;
+}
+.llm-payload-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

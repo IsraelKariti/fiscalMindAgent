@@ -1,0 +1,15 @@
+-- The request body of every model turn of a planner call, exactly as it was
+-- handed to the provider (openspec `llm-call-modal-raw-payload`): the
+-- Messages API / Responses API / generateContent request object, with its
+-- content blocks and prompt-cache marks. One array item per model turn, in
+-- turn order. No API key and no header is ever part of it.
+--
+-- Only planner calls fill it (about 135 KB per turn); every other stage and
+-- every call recorded before this migration keeps NULL, and the call modal
+-- then says the raw request was not recorded. Read only by
+-- GET /api/admin/llm-calls/:id/payload — never by the list or the call detail.
+--
+-- `json`, not `jsonb`: jsonb reorders the keys of every object, and the
+-- section must show the body in the order it was sent (tools, system,
+-- messages is the order the provider's cache reads).
+ALTER TABLE llm_calls ADD COLUMN IF NOT EXISTS sent_bodies json;

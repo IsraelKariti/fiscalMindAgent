@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { describeLlmStages } from '../gemini/llmStages.js';
 import { turnUsagesOf } from '../gemini/turnUsage.js';
+import { SENT_BODY_PURPOSES } from '../gemini/requestLog.js';
 import type { RequestHandler } from 'express';
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as auditEvents from '../db/queries/auditEvents.js';
@@ -371,6 +372,24 @@ export const adminListLlmCalls: RequestHandler = async (req, res) => {
 /** GET /api/admin/llm-stages — every LLM stage as the code defines it (prompt templates, query layout, schema, resolved model). */
 export const adminListLlmStages: RequestHandler = async (_req, res) => {
   res.json({ stages: await describeLlmStages() });
+};
+
+/**
+ * GET /api/admin/llm-calls/:id/payload — the request body of every model turn
+ * of a planner call, exactly as it was handed to the provider (openspec
+ * `llm-call-modal-raw-payload`). Loaded when the call modal's raw-request
+ * section opens. `bodies: null` = the call stored none (recorded before the
+ * bodies were kept, or nothing was sent). A call of another stage has no such
+ * section: 404.
+ */
+export const adminGetLlmCallPayload: RequestHandler = async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.id);
+  const row = id.success ? await llmCalls.getSentBodies(id.data) : null;
+  if (!row || !SENT_BODY_PURPOSES.has(row.purpose)) {
+    res.status(404).json({ error: 'Call not found.' });
+    return;
+  }
+  res.json({ provider: row.provider, bodies: Array.isArray(row.sent_bodies) && row.sent_bodies.length > 0 ? row.sent_bodies : null });
 };
 
 /** GET /api/admin/llm-calls/:id — one call with the exact request payload and the raw response. */

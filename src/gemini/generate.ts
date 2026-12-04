@@ -4,7 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { genaiClient } from './client.js';
 import { providerForModel } from './modelSettings.js';
 import { cacheWriteRowFields, computeCost, getPricingForModel, type CacheTtl } from './pricing.js';
-import { requestForLog, responseForLog, type ToolContinuation } from './requestLog.js';
+import { geminiBodyOf, requestForLog, responseForLog, sentBodiesForRow, SENT_BODY_PURPOSES, type ToolContinuation } from './requestLog.js';
 import type { TranscriptItem } from './toolLoop.js';
 import { geminiContentsOf, geminiTranscriptContents } from './toolTransport.js';
 import { generateContentAnthropic } from './anthropic.js';
@@ -142,7 +142,7 @@ export async function recordLlmCall(
   translation: Translation | null,
   startedAt: number,
   attempts: number,
-  outcome: { response: GenerateContentResponse; traceSteps: boolean } | { error: unknown },
+  outcome: { response: GenerateContentResponse; traceSteps: boolean } | { error: unknown; /** The bodies of the turns sent before the failure (a tool loop). */ sentBodies?: unknown[] },
   /** The last 4 characters of the accountant's dedicated Anthropic key the call was sent on; null for the generic key and other providers. */
   keyHint: string | null = null,
 ): Promise<void> {
@@ -184,6 +184,8 @@ export async function recordLlmCall(
       ...cacheWriteRowFields(pricing, usage, cacheTtl),
       cacheTtl,
       rawUsage: 'response' in outcome ? rawUsageOf(outcome.response) : null,
+      // The request body of every turn as sent (openspec `llm-call-modal-raw-payload`): planner rows of the table only, never the harness file.
+      sentBodies: !log.sink || log.sink === 'db' ? sentBodiesForRow(log.purpose, outcome) : null,
       inputPricePerToken: pricing?.inputCostPerToken ?? null,
       outputPricePerToken: pricing?.outputCostPerToken ?? null,
       thinkingPricePerToken: pricing?.thinkingCostPerToken ?? null,
@@ -335,17 +337,23 @@ export async function generateWithRetryDetailed(
   // An accountant with dedicated Anthropic keys is served by those keys only
   // (openspec `accountant-anthropic-key`); the attempt loop walks them.
   const keys = await keysForCall(provider, log);
+  // The body of the newest attempt, as handed to the provider (openspec `llm-call-modal-raw-payload`).
+  // Kept only for a stage whose row stores it, so no other answer or error carries a copy of its request.
+  const keepsBody = log !== undefined && SENT_BODY_PURPOSES.has(log.purpose);
+  let sentBody: unknown;
+  const noteBody = (body: unknown) => {
+    if (keepsBody) sentBody = body;
+  };
   const outcome = await runAttempts<GenerateContentResponse>({
     keys,
     maxAttempts,
     send: (key) => {
       // The rule that cannot bend: never the generic key for such an accountant.
       if (keys.dedicated && !key) throw new Error('a call of an accountant with dedicated Anthropic keys was about to use the generic key');
-      return provider === 'openai'
-        ? generateContentOpenAI(timedRequest)
-        : provider === 'anthropic'
-          ? generateContentAnthropic(timedRequest, key?.apiKey)
-          : genaiClient.models.generateContent(geminiRequest);
+      if (provider === 'openai') return generateContentOpenAI(timedRequest, noteBody);
+      if (provider === 'anthropic') return generateContentAnthropic(timedRequest, key?.apiKey, noteBody);
+      noteBody(geminiBodyOf(geminiRequest));
+      return genaiClient.models.generateContent(geminiRequest);
     },
     isRetryable: (err) => {
       const apiStatus = statusOf(err);
@@ -395,11 +403,15 @@ export async function generateWithRetryDetailed(
   });
   const keyHint = outcome.key?.hint ?? null;
   if (!outcome.ok) {
+    // The last attempt's body rides on the error, for the row of a call that failed for good.
+    if (sentBody !== undefined && typeof outcome.error === 'object' && outcome.error !== null) (outcome.error as { sentBody?: unknown }).sentBody = sentBody;
     // attempts 0: refused before any request (no usable key) — nothing was sent, so there is no call to record.
     if (log && record && outcome.attempts > 0) void recordLlmCall(log, timedRequest, provider, translation, startedAt, outcome.attempts, { error: outcome.error }, keyHint);
     throw outcome.error;
   }
   const response = outcome.value;
+  // The body of the attempt that was answered rides on the answer, like the raw usage.
+  if (sentBody !== undefined) (response as { sentBodies?: unknown[] }).sentBodies = [sentBody];
   // DB sink: fire-and-forget (logging never delays the call). File sink
   // (the evals harness): awaited, so a process that exits right after its
   // last answer still has every row on disk. The restore step (the nulls

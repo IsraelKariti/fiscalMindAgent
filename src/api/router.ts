@@ -86,6 +86,7 @@ import {
   adminGetClientConversation,
   adminGetClientLlmCalls,
   adminGetLlmCall,
+  adminGetLlmCallPayload,
   adminListLlmStages,
   adminListInstanceClients,
   adminListLlmCalls,
@@ -223,6 +224,7 @@ apiRouter.get('/admin/audit-events/:id/file/view', wrap(requireAdmin), wrap(admi
 apiRouter.get('/admin/audit-events/:id/file/download', wrap(requireAdmin), wrap(adminServeStepFile('attachment')));
 apiRouter.get('/admin/llm-calls', wrap(requireAdmin), wrap(adminListLlmCalls));
 apiRouter.get('/admin/llm-calls/:id', wrap(requireAdmin), wrap(adminGetLlmCall));
+apiRouter.get('/admin/llm-calls/:id/payload', wrap(requireAdmin), wrap(adminGetLlmCallPayload));
 apiRouter.get('/admin/llm-calls/:id/file', wrap(requireAdmin), wrap(adminGetCallFile));
 apiRouter.get('/admin/llm-calls/:id/file/view', wrap(requireAdmin), wrap(adminServeCallFile('inline')));
 apiRouter.get('/admin/llm-calls/:id/file/download', wrap(requireAdmin), wrap(adminServeCallFile('attachment')));

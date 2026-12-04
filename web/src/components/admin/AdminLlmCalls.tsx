@@ -271,6 +271,7 @@ function CallPane({
   tone,
   text,
   ltr,
+  mono,
   byLine,
   copyTitle,
   noCopy,
@@ -278,6 +279,8 @@ function CallPane({
   tone: string;
   text: string;
   ltr?: boolean;
+  /** JSON schema panes: the monospaced code font. Other panes read in the app's text face. */
+  mono?: boolean;
   /** Query text: each line gets its own direction (`BidiText`) instead of one direction for the pane. */
   byLine?: boolean;
   copyTitle: string;
@@ -292,7 +295,7 @@ function CallPane({
         </pre>
       ) : (
         <pre
-          className={`llm-pane llm-pane-${tone} ${ltr ? 'llm-pane-mono' : ''}`}
+          className={`llm-pane llm-pane-${tone} ${mono ? 'llm-pane-mono' : ''}`}
           dir={ltr ? 'ltr' : 'auto'}
           style={{ textAlign: ltr ? 'left' : 'right' }}
         >
@@ -676,7 +679,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                         {t.adminLlmCallRawUsageTurn} {i + 1}
                       </span>
                     )}
-                    <CallPane tone="schema" text={JSON.stringify(block, null, 2)} ltr copyTitle={t.copyText} />
+                    <CallPane tone="schema" text={JSON.stringify(block, null, 2)} ltr mono copyTitle={t.copyText} />
                   </div>
                 ))
               ) : (
@@ -715,13 +718,13 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                 <ModalSection title={sentLabel ? t.adminLlmCallSchemaSentTo(sentLabel) : t.adminLlmCallSchema}>
                   {!sent && <p className="muted llm-sent-note">{t.adminLlmCallSentNotRecorded}</p>}
                   {sentNote && <p className="muted llm-sent-note">{sentNote}</p>}
-                  <CallPane tone="schema" text={JSON.stringify(schema, null, 2)} ltr copyTitle={t.copyText} />
+                  <CallPane tone="schema" text={JSON.stringify(schema, null, 2)} ltr mono copyTitle={t.copyText} />
                   {schemaDiffers && (
                     <details className="llm-declared">
                       <summary className="muted" style={{ cursor: 'pointer' }}>
                         {t.adminLlmCallDeclared}
                       </summary>
-                      <CallPane tone="schema" text={JSON.stringify(declaredSchema, null, 2)} ltr copyTitle={t.copyText} />
+                      <CallPane tone="schema" text={JSON.stringify(declaredSchema, null, 2)} ltr mono copyTitle={t.copyText} />
                     </details>
                   )}
                 </ModalSection>
@@ -742,7 +745,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                           {tool.description}
                         </span>
                       </div>
-                      <CallPane tone="schema" text={JSON.stringify(tool.parameters, null, 2)} ltr copyTitle={t.copyText} />
+                      <CallPane tone="schema" text={JSON.stringify(tool.parameters, null, 2)} ltr mono copyTitle={t.copyText} />
                     </div>
                   ))}
                   {toolsDiffer && (
@@ -755,7 +758,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                           <div dir="ltr" style={{ textAlign: 'left' }}>
                             <span className="badge badge-neutral mono">{tool.name}</span>
                           </div>
-                          <CallPane tone="schema" text={JSON.stringify(tool.parameters, null, 2)} ltr copyTitle={t.copyText} />
+                          <CallPane tone="schema" text={JSON.stringify(tool.parameters, null, 2)} ltr mono copyTitle={t.copyText} />
                         </div>
                       ))}
                     </details>

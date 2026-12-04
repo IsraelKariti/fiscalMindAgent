@@ -6496,3 +6496,56 @@ pre.doc-text {
   margin-block-end: 4px;
   font-size: 0.85em;
 }
+
+/* The call modal: the query section by section (openspec `llm-call-modal-query-sections`) — one collapsible box per section. */
+.llm-query-sections {
+  margin: 8px 36px 18px;
+}
+.llm-query-bar {
+  display: flex;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+.llm-query-section {
+  margin-block: 6px;
+  border: 1px solid rgba(99, 102, 241, 0.38);
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.06);
+}
+.llm-query-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.llm-query-section > summary::-webkit-details-marker {
+  display: none;
+}
+.llm-query-section > summary::before {
+  content: '◀';
+  font-size: 10px;
+  color: var(--text-muted);
+  transition: transform 0.12s;
+}
+.llm-query-section[open] > summary::before {
+  transform: rotate(-90deg);
+}
+.llm-query-section-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.llm-query-section-size {
+  font-size: 12px;
+}
+.llm-query-section-copy {
+  margin-inline-start: auto;
+}
+/* Inside the section list a pane needs no side gutters of its own. */
+.llm-query-sections .llm-pane-wrap {
+  margin: 6px 0;
+}
+.llm-query-section .llm-pane-wrap {
+  margin: 0 8px 8px;
+}

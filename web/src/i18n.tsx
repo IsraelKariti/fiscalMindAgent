@@ -1331,6 +1331,11 @@ const he = {
   adminLlmCallContents: 'תוכן הקריאה (input)',
   adminLlmCallHistory: 'היסטוריית השיחה (תורות קודמים)',
   adminLlmCallQuery: 'השאילתה (query)',
+  /** The query shown section by section (openspec `llm-call-modal-query-sections`). */
+  adminLlmCallSectionsOpenAll: 'פתיחת כל המקטעים',
+  adminLlmCallSectionsCloseAll: 'סגירת כל המקטעים',
+  adminLlmCallQueryCopyAll: 'העתקת כל השאילתה',
+  adminLlmCallSectionLines: (n: number) => (n === 1 ? 'שורה אחת' : `${n} שורות`),
   adminLlmCallSchema: 'סכמת התשובה שנכפתה',
   /** The schema / tools pane heading when the call row carries the copy the provider received (openspec `conversation-trace`). */
   adminLlmCallSchemaSentTo: (provider: string) => `סכמת התשובה שנכפתה · כפי שנשלחה ל-${provider}`,

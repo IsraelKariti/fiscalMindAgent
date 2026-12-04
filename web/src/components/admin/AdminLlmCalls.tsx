@@ -15,6 +15,7 @@ import { callTurnsOf, type AnswerItem } from '../callTurns';
 import { DocumentPane, isTwoPane, useDocumentOf } from '../DocumentPane';
 import { Dropdown } from '../Dropdown';
 import { MarkdownPane } from '../MarkdownPane';
+import { querySectionsOf } from '../querySections';
 import { cacheWriteCost, cacheWriteLines, fullPriceInputTokens, type CacheWriteLine } from '../tokens';
 import { MODEL_LABELS } from './shared';
 
@@ -265,10 +266,10 @@ function continuationOf(value: unknown): { terminalTools: string[]; maxTurns: nu
  * its own scrollbar, and a copy button pinned to the corner the text doesn't
  * start in.
  */
-function CallPane({ tone, text, ltr, copyTitle }: { tone: string; text: string; ltr?: boolean; copyTitle: string }) {
+function CallPane({ tone, text, ltr, copyTitle, noCopy }: { tone: string; text: string; ltr?: boolean; copyTitle: string; noCopy?: boolean }) {
   return (
     <div className={`llm-pane-wrap ${ltr ? 'llm-pane-copy-right' : 'llm-pane-copy-left'}`}>
-      <CopyButton text={text} title={copyTitle} />
+      {!noCopy && <CopyButton text={text} title={copyTitle} />}
       <pre
         className={`llm-pane llm-pane-${tone} ${ltr ? 'llm-pane-mono' : ''}`}
         dir={ltr ? 'ltr' : 'auto'}
@@ -276,6 +277,66 @@ function CallPane({ tone, text, ltr, copyTitle }: { tone: string; text: string; 
       >
         {text}
       </pre>
+    </div>
+  );
+}
+
+/**
+ * A prompt text section by section (openspec `llm-call-modal-query-sections`):
+ * one collapsible box per section the model received, closed at first, each
+ * with its name, its line count and its own copy button; text outside the
+ * sections stays visible in its place. A text with no sections is one plain pane.
+ */
+function QueryPane({ text }: { text: string }) {
+  const { t } = useT();
+  const blocks = useMemo(() => querySectionsOf(text), [text]);
+  const sectionIndexes = useMemo(() => blocks.flatMap((b, i) => (b.kind === 'section' ? [i] : [])), [blocks]);
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  useEffect(() => setOpen(new Set()), [text]);
+
+  if (sectionIndexes.length === 0) return <CallPane tone="input" text={text} copyTitle={t.copyText} />;
+
+  const allOpen = sectionIndexes.every((i) => open.has(i));
+  const toggle = (i: number) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(i)) next.add(i);
+      return next;
+    });
+
+  return (
+    <div className="llm-query-sections">
+      <div className="llm-query-bar">
+        <button type="button" className="btn btn-ghost" onClick={() => setOpen(allOpen ? new Set() : new Set(sectionIndexes))}>
+          {allOpen ? t.adminLlmCallSectionsCloseAll : t.adminLlmCallSectionsOpenAll}
+        </button>
+        <CopyButton text={text} label={t.adminLlmCallQueryCopyAll} />
+      </div>
+      {blocks.map((block, i) =>
+        block.kind === 'text' ? (
+          <CallPane key={i} tone="input" text={block.text} copyTitle={t.copyText} />
+        ) : (
+          <details key={i} className="llm-query-section" open={open.has(i)}>
+            {/* The open state lives in React so "open all" can drive it: the native toggle is cancelled. */}
+            <summary
+              onClick={(e) => {
+                e.preventDefault();
+                toggle(i);
+              }}
+            >
+              <span className="llm-query-section-name mono" dir="ltr">
+                {block.name}
+              </span>
+              <span className="muted llm-query-section-size">{t.adminLlmCallSectionLines(block.lines)}</span>
+              {/* Copies the section as the model received it, border lines included; the click does not toggle the box. */}
+              <span className="llm-query-section-copy" onClick={(e) => e.stopPropagation()}>
+                <CopyButton text={block.raw} title={t.copyText} />
+              </span>
+            </summary>
+            {open.has(i) && <CallPane tone="input" text={block.body} copyTitle={t.copyText} noCopy />}
+          </details>
+        ),
+      )}
     </div>
   );
 }
@@ -514,7 +575,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                   {history.map((turn, i) => (
                     <div key={i} className="llm-history-turn">
                       <span className="badge badge-neutral mono">{turn.role}</span>
-                      <CallPane tone="input" text={turn.text} copyTitle={t.copyText} />
+                      <QueryPane text={turn.text} />
                     </div>
                   ))}
                 </>
@@ -524,7 +585,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
               {!byTurn && (
                 <>
                   <h3>{t.adminLlmCallQuery}</h3>
-                  <CallPane tone="input" text={query} copyTitle={t.copyText} />
+                  <QueryPane text={query} />
                 </>
               )}
 
@@ -600,7 +661,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                     <span className="llm-turn-part">{t.adminLlmCallTurnQuery}</span>
                     {turn.turn > 1 && <p className="muted llm-sent-note">{t.adminLlmCallTurnAlsoAbove}</p>}
                     {turn.query.kind === 'prompt' ? (
-                      <CallPane tone="input" text={turn.query.text} copyTitle={t.copyText} />
+                      <QueryPane text={turn.query.text} />
                     ) : turn.query.kind === 'results' ? (
                       turn.query.results.map((r, i) => (
                         <div key={i} className="llm-stage-tool">

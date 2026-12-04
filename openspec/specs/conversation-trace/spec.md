@@ -886,7 +886,7 @@ The same view SHALL be used for the query of a one-turn call, for the turn 1 que
 
 ### Requirement: An open query section shows its items as cards
 
-In the call detail modal, an open query section that holds repeated items SHALL show each item as its own card, stacked vertically in the order the model received them. A card SHALL show the text of its item as plain text, exactly as the model received it, with no added, removed, reordered or reformatted characters. Cards SHALL be told apart by their border and background only, and two neighbor cards SHALL have different background shades.
+In the call detail modal, an open query section that holds repeated items SHALL show each item as its own card, stacked vertically in the order the model received them. A card SHALL show the text of its item as plain text, with no added, removed or reordered characters; only the direction of each line is set, as the requirement "The query text is laid out line by line" says. Cards SHALL be told apart by their border and background only, and two neighbor cards SHALL have different background shades.
 
 Lines of the section that belong to no item SHALL be shown as plain text in their place, without a card. Reading the cards and the plain text of a section from top to bottom SHALL give the whole text of the section; only blank lines between two parts may be left out of the view.
 
@@ -960,3 +960,59 @@ The copy button of a section and the copy button of the whole query SHALL copy t
 
 - **WHEN** the admin clicks the copy button of the `REQUIRED DOCUMENTS` section that is shown as cards
 - **THEN** the clipboard holds the section from its opening border line to its closing border line, as the model received it
+
+### Requirement: The query text is laid out line by line
+
+In the call detail modal, every text of the query SHALL be laid out line by line: the text of a card, the plain text of a section, a section shown in one box, the text outside the sections, and a query without sections. Each line SHALL have its own direction, and SHALL be aligned to the side where its direction starts: a right-to-left line to the right, a left-to-right line to the left. The first letter of a text SHALL NOT set the direction of the lines after it.
+
+The direction of a line SHALL be set by its words:
+
+- A word that holds a Hebrew letter counts as a Hebrew word.
+- A word that holds a Latin letter and no Hebrew letter counts as an English word.
+- Words inside a bracket piece that holds no Hebrew letter (`[id: ...]`, `[file_id: ...]`, `[#3]`) are not counted.
+- The line is right to left when more than 40% of the counted words are Hebrew words. Otherwise it is left to right.
+- A line with no counted word takes the direction of the line before it in the same box. When it is the first line, it is right to left.
+
+Inside a line, a piece in the other direction (an id, `status: pending`, a file name, a Hebrew name inside an English line) SHALL read in its own direction as one unit, and SHALL NOT change the order of the words around it. The separators ` | ` and ` — ` are never part of such a piece.
+
+No character of a line SHALL be added, removed or replaced by this layout, and the leading spaces of a line SHALL be kept. The copy buttons SHALL copy the same text as before this change.
+
+#### Scenario: A Hebrew line that starts with a machine value
+
+- **WHEN** a line reads `[draft 1] טיוטה שלא נשלחה ללקוח, נכתבה מחדש.`
+- **THEN** the line is right to left and aligned to the right, `[draft 1]` shows at its right end, and the period shows after the last Hebrew word, at the left end of the text
+
+#### Scenario: An English header line above a Hebrew message
+
+- **WHEN** a card of `MESSAGE THREAD - NEW MESSAGES` holds the header line `[#3] 2026-12-04T10:00:00.000Z | via: whatsapp | FROM: client (inbound) [message id: 9f2a]` and below it the text `שלחתי את האישור מהבנק.`
+- **THEN** the header line is left to right and aligned to the left, and the message line is right to left and aligned to the right, in the same card
+
+#### Scenario: An English piece inside a Hebrew line
+
+- **WHEN** a line reads `נייר: חוזה רכישה (paper_key: purchase_contract)`
+- **THEN** the line is right to left, `paper_key: purchase_contract` reads left to right as one unit inside the parentheses, and the Hebrew words keep their order
+
+#### Scenario: A Hebrew name inside an English line
+
+- **WHEN** a line reads `[document id: 441b1338] אישור יתרות בנק | file just received: [file_id: 7c1d] bank.pdf | result: APPROVED — the document is closed`
+- **THEN** the line is left to right, its parts show from left to right in the order they were written, and the words `אישור יתרות בנק` read right to left as one unit between `[document id: 441b1338]` and the first ` | `
+
+#### Scenario: A line with no words
+
+- **WHEN** a Hebrew line is followed by a line that holds only `31.12.2025`
+- **THEN** the second line is right to left, like the line before it
+
+#### Scenario: An indented line keeps its indent
+
+- **WHEN** a file line of `FILES` starts with two spaces, `  - [file id: 7c1d] bank.pdf (application/pdf)`
+- **THEN** the line is left to right and shows its two leading spaces
+
+#### Scenario: A section in one box
+
+- **WHEN** the admin opens a section that is shown in one text box and one of its lines reads `Client name on file: ישראל ישראלי`
+- **THEN** the section still shows in one text box, that line is left to right, and the name `ישראל ישראלי` reads right to left as one unit at the end of the line
+
+#### Scenario: A document row keeps its text
+
+- **WHEN** a row of `REQUIRED DOCUMENTS` reads `[id: 0cb0b2ae-2c8c-4363-818e-f33400830734] אישור יתרת משכנתא ליום 31.12.2025 — בנק הפועלים | status: pending | דרישות הסוג: אישור יתרת הלוואת משכנתא מהבנק או מהגוף המלווה.`
+- **THEN** its card shows every character of the row, the brackets and both ` | ` separators included, with no tag or label added; the row is right to left, `[id: 0cb0b2ae-2c8c-4363-818e-f33400830734]` shows at its right end, `status: pending` reads left to right between the two separators, and the period shows after the last Hebrew word

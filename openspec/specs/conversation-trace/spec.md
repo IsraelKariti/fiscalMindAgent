@@ -829,7 +829,7 @@ The names SHALL come from the server with the call, so the modal needs no furthe
 
 The call detail modal SHALL show a query that holds section borders as a list of sections, in the order the model received them, instead of one text box. A section is the text between an opening border line `--- NAME [code] ---` and its closing border line `--- END NAME [code] ---`, where `code` is the code in the first opening border of that text. A line that looks like a border but carries another code SHALL be treated as plain text of the section it sits in.
 
-Each section SHALL be shown as its own box with a header that carries the section name (without the code) and the number of lines in the section. Each section SHALL be collapsible, SHALL start closed, and SHALL have its own copy button that copies the section exactly as the model received it, border lines included.
+Each section SHALL be shown as its own box with a header that carries the section name (without the code) and the size of the section. The size of a section that is shown as cards (see the requirement "An open query section shows its items as cards") SHALL be the number of its cards, counting only the top-level cards: a card inside a card SHALL NOT be counted, and plain text between the cards SHALL NOT be counted. The size of a section that is shown in one text box SHALL be its number of lines. The size SHALL be shown while the section is closed and while it is open. Each section SHALL be collapsible, SHALL start closed, and SHALL have its own copy button that copies the section exactly as the model received it, border lines included.
 
 The query title SHALL carry one button that opens all sections, or closes all sections when all are open. The modal SHALL keep a copy button for the whole query text.
 
@@ -842,7 +842,37 @@ The same view SHALL be used for the query of a one-turn call, for the turn 1 que
 #### Scenario: A planner query opens as a list of section names
 
 - **WHEN** an admin opens the call modal of a planner call whose query holds the sections `SUBMITTED QUESTIONNAIRE`, `REQUIRED DOCUMENTS` and `MESSAGE THREAD`
-- **THEN** the query area shows three closed boxes named `SUBMITTED QUESTIONNAIRE`, `REQUIRED DOCUMENTS` and `MESSAGE THREAD`, in that order, each with its line count, and no section text is visible
+- **THEN** the query area shows three closed boxes named `SUBMITTED QUESTIONNAIRE`, `REQUIRED DOCUMENTS` and `MESSAGE THREAD`, in that order, each with its size, and no section text is visible
+
+#### Scenario: A card section shows its number of cards
+
+- **WHEN** the section `MESSAGE THREAD - EARLIER MESSAGES` holds 14 messages on 62 lines
+- **THEN** its header reads "14 items" and not "62 lines", and the open section shows 14 cards
+
+#### Scenario: A section with one card
+
+- **WHEN** the section `UNSENT DRAFTS` holds one draft
+- **THEN** its header reads "one item"
+
+#### Scenario: Inner cards are not counted
+
+- **WHEN** the `FILES` section lists two files under `Message #3` and one file under `Message #5`
+- **THEN** its header reads "2 items"
+
+#### Scenario: Plain text around the cards is not counted
+
+- **WHEN** the `TEAM QUESTIONS` section holds three instruction lines and then two questions
+- **THEN** its header reads "2 items"
+
+#### Scenario: A section in one text box keeps its line count
+
+- **WHEN** the section `CLIENT IDENTITY` holds 5 lines and is shown in one text box
+- **THEN** its header reads "5 lines"
+
+#### Scenario: A card section with no item found keeps its line count
+
+- **WHEN** the section `REQUIRED DOCUMENTS` holds 2 lines and none of them starts a document row
+- **THEN** the section is shown in one text box and its header reads "2 lines"
 
 #### Scenario: Opening one section
 

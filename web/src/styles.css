@@ -6498,6 +6498,27 @@ pre.doc-text {
 }
 
 /* The call modal: the query section by section (openspec `llm-call-modal-query-sections`) — one collapsible box per section. */
+/* A titled part of the call modal as a box that opens and closes (openspec
+   `llm-call-modal-collapsible-sections`): the look of a query section, the
+   title at heading size. Its rules sit before the query sections' own so a
+   query section nested in the box keeps its inner margins. */
+.llm-modal-section {
+  margin-block: 10px;
+}
+.llm-modal-section > summary {
+  padding: 10px 14px;
+}
+.llm-modal-section-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+.llm-modal-section-body {
+  padding: 0 24px 12px;
+}
+.llm-modal-section-body .llm-pane-wrap,
+.llm-modal-section-body .llm-query-sections {
+  margin: 6px 0;
+}
 .llm-query-sections {
   margin: 8px 36px 18px;
 }
@@ -6506,30 +6527,39 @@ pre.doc-text {
   gap: 8px;
   margin-block-end: 8px;
 }
-.llm-query-section {
-  margin-block: 6px;
+.llm-query-section,
+.llm-modal-section {
   border: 1px solid rgba(99, 102, 241, 0.38);
   border-radius: 10px;
   background: rgba(99, 102, 241, 0.06);
 }
+.llm-query-section {
+  margin-block: 6px;
+}
 .llm-query-section > summary {
+  padding: 8px 12px;
+}
+.llm-query-section > summary,
+.llm-modal-section > summary {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
   cursor: pointer;
   list-style: none;
 }
-.llm-query-section > summary::-webkit-details-marker {
+.llm-query-section > summary::-webkit-details-marker,
+.llm-modal-section > summary::-webkit-details-marker {
   display: none;
 }
-.llm-query-section > summary::before {
+.llm-query-section > summary::before,
+.llm-modal-section > summary::before {
   content: '◀';
   font-size: 10px;
   color: var(--text-muted);
   transition: transform 0.12s;
 }
-.llm-query-section[open] > summary::before {
+.llm-query-section[open] > summary::before,
+.llm-modal-section[open] > summary::before {
   transform: rotate(-90deg);
 }
 .llm-query-section-name {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   api,
@@ -436,6 +436,37 @@ function QueryPane({ text }: { text: string }) {
 }
 
 /**
+ * One titled part of the call modal (the raw usage report, the system
+ * instruction, the query, the answer…) as a box that opens and closes with a
+ * click on its title row — the look of a query section (openspec
+ * `llm-call-modal-collapsible-sections`). The body is built only while the box
+ * is open; `action` sits at the end of the title row and its click does not
+ * toggle the box.
+ */
+function ModalSection({ title, defaultOpen = false, action, children }: { title: ReactNode; defaultOpen?: boolean; action?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <details className="llm-modal-section" open={open}>
+      {/* The open state lives in React, like the query sections: the native toggle is cancelled. */}
+      <summary
+        onClick={(e) => {
+          e.preventDefault();
+          setOpen((prev) => !prev);
+        }}
+      >
+        <span className="llm-modal-section-title">{title}</span>
+        {action && (
+          <span className="llm-query-section-copy" onClick={(e) => e.stopPropagation()}>
+            {action}
+          </span>
+        )}
+      </summary>
+      {open && <div className="llm-modal-section-body">{children}</div>}
+    </details>
+  );
+}
+
+/**
  * One LLM call's drill-down: metadata, the system prompt, the conversation
  * history (multi-turn requests only), the query turn and the answer. Used by
  * the admin call browser (#/llm-calls/:id) and by the admin trace inside the
@@ -549,7 +580,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
           {error && <div className="error-banner">{error}</div>}
           {!call && !error && <p className="muted">{t.loading}</p>}
           {call && (
-            <>
+            <Fragment key={call.id}>
               {doc === 'missing' && <p className="muted gate-modal-doc-missing">{t.stepDocMissing}</p>}
               {/* Stage header: the human label, the technical key, the outcome. */}
               <div className="llm-meta-head">
@@ -636,7 +667,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
               )}
 
               {/* The provider's own usage report, unchanged, one block per model turn. */}
-              <h3>{t.adminLlmCallRawUsage}</h3>
+              <ModalSection title={t.adminLlmCallRawUsage}>
               {call.rawUsage && call.rawUsage.length > 0 ? (
                 call.rawUsage.map((block, i) => (
                   <div key={i}>
@@ -651,43 +682,37 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
               ) : (
                 <p className="muted">{t.adminLlmCallRawUsageNone}</p>
               )}
+              </ModalSection>
 
               {call.request?.systemInstruction && (
-                <>
-                  <h3>{t.adminLlmCallSystemInstruction}</h3>
-                  {/* The prompt files are markdown: render it, keep the raw text behind the copy button. */}
-                  <div className="llm-pane-wrap llm-pane-copy-left">
-                    <CopyButton text={call.request.systemInstruction} title={t.copyText} />
+                // The prompt files are markdown: render it, keep the raw text behind the copy button of the title row.
+                <ModalSection title={t.adminLlmCallSystemInstruction} action={<CopyButton text={call.request.systemInstruction} title={t.copyText} />}>
+                  <div className="llm-pane-wrap">
                     <MarkdownPane tone="system" text={call.request.systemInstruction} />
                   </div>
-                </>
+                </ModalSection>
               )}
 
               {history.length > 0 && (
-                <>
-                  <h3>{t.adminLlmCallHistory}</h3>
+                <ModalSection title={t.adminLlmCallHistory}>
                   {history.map((turn, i) => (
                     <div key={i} className="llm-history-turn">
                       <span className="badge badge-neutral mono">{turn.role}</span>
                       <QueryPane text={turn.text} />
                     </div>
                   ))}
-                </>
+                </ModalSection>
               )}
 
               {/* A call of several turns shows the prompt as the query of turn 1, below. */}
               {!byTurn && (
-                <>
-                  <h3>{t.adminLlmCallQuery}</h3>
+                <ModalSection title={t.adminLlmCallQuery} defaultOpen>
                   <QueryPane text={query} />
-                </>
+                </ModalSection>
               )}
 
               {schema !== undefined && (
-                <details>
-                  <summary className="muted" style={{ cursor: 'pointer' }}>
-                    {sentLabel ? t.adminLlmCallSchemaSentTo(sentLabel) : t.adminLlmCallSchema}
-                  </summary>
+                <ModalSection title={sentLabel ? t.adminLlmCallSchemaSentTo(sentLabel) : t.adminLlmCallSchema}>
                   {!sent && <p className="muted llm-sent-note">{t.adminLlmCallSentNotRecorded}</p>}
                   {sentNote && <p className="muted llm-sent-note">{sentNote}</p>}
                   <CallPane tone="schema" text={JSON.stringify(schema, null, 2)} ltr copyTitle={t.copyText} />
@@ -699,13 +724,10 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                       <CallPane tone="schema" text={JSON.stringify(declaredSchema, null, 2)} ltr copyTitle={t.copyText} />
                     </details>
                   )}
-                </details>
+                </ModalSection>
               )}
               {tools.length > 0 && (
-                <details>
-                  <summary className="muted" style={{ cursor: 'pointer' }}>
-                    {sentLabel ? t.adminLlmCallToolsSentTo(sentLabel) : t.adminLlmCallTools} ({tools.length})
-                  </summary>
+                <ModalSection title={`${sentLabel ? t.adminLlmCallToolsSentTo(sentLabel) : t.adminLlmCallTools} (${tools.length})`}>
                   {!sent && <p className="muted llm-sent-note">{t.adminLlmCallSentNotRecorded}</p>}
                   {sentNote && <p className="muted llm-sent-note">{sentNote}</p>}
                   {continuation && (
@@ -738,13 +760,18 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                       ))}
                     </details>
                   )}
-                </details>
+                </ModalSection>
               )}
 
-              <h3>
-                {toolCalls ? t.adminLlmCallToolCalls : t.adminLlmCallResponse}
-                {turnCount > 1 && <span className="muted"> · {t.adminLlmCallTurns(turnCount)}</span>}
-              </h3>
+              <ModalSection
+                defaultOpen
+                title={
+                  <>
+                    {toolCalls ? t.adminLlmCallToolCalls : t.adminLlmCallResponse}
+                    {turnCount > 1 && <span className="muted"> · {t.adminLlmCallTurns(turnCount)}</span>}
+                  </>
+                }
+              >
               {response === null ? (
                 <p className="muted">{t.adminLlmCallNoResponse}</p>
               ) : byTurn ? (
@@ -789,7 +816,8 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
               ) : (
                 <CallPane tone="response" text={response.text} ltr={response.isJson} copyTitle={t.copyText} />
               )}
-            </>
+              </ModalSection>
+            </Fragment>
           )}
           <div className="btn-row modal-actions">
             <button className="btn btn-ghost" type="button" onClick={onClose}>

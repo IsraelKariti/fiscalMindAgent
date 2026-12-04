@@ -16,6 +16,7 @@ import { DocumentPane, isTwoPane, useDocumentOf } from '../DocumentPane';
 import { Dropdown } from '../Dropdown';
 import { MarkdownPane } from '../MarkdownPane';
 import { querySectionsOf, sectionPartsOf, type SectionPart } from '../querySections';
+import { directedLinesOf } from '../textDirection';
 import { cacheWriteCost, cacheWriteLines, fullPriceInputTokens, type CacheWriteLine } from '../tokens';
 import { MODEL_LABELS } from './shared';
 
@@ -266,18 +267,66 @@ function continuationOf(value: unknown): { terminalTools: string[]; maxTurns: nu
  * its own scrollbar, and a copy button pinned to the corner the text doesn't
  * start in.
  */
-function CallPane({ tone, text, ltr, copyTitle, noCopy }: { tone: string; text: string; ltr?: boolean; copyTitle: string; noCopy?: boolean }) {
+function CallPane({
+  tone,
+  text,
+  ltr,
+  byLine,
+  copyTitle,
+  noCopy,
+}: {
+  tone: string;
+  text: string;
+  ltr?: boolean;
+  /** Query text: each line gets its own direction (`BidiText`) instead of one direction for the pane. */
+  byLine?: boolean;
+  copyTitle: string;
+  noCopy?: boolean;
+}) {
   return (
     <div className={`llm-pane-wrap ${ltr ? 'llm-pane-copy-right' : 'llm-pane-copy-left'}`}>
       {!noCopy && <CopyButton text={text} title={copyTitle} />}
-      <pre
-        className={`llm-pane llm-pane-${tone} ${ltr ? 'llm-pane-mono' : ''}`}
-        dir={ltr ? 'ltr' : 'auto'}
-        style={{ textAlign: ltr ? 'left' : 'right' }}
-      >
-        {text}
-      </pre>
+      {byLine ? (
+        <pre className={`llm-pane llm-pane-${tone}`}>
+          <BidiText text={text} />
+        </pre>
+      ) : (
+        <pre
+          className={`llm-pane llm-pane-${tone} ${ltr ? 'llm-pane-mono' : ''}`}
+          dir={ltr ? 'ltr' : 'auto'}
+          style={{ textAlign: ltr ? 'left' : 'right' }}
+        >
+          {text}
+        </pre>
+      )}
     </div>
+  );
+}
+
+/**
+ * A text that mixes Hebrew and English, line by line (openspec
+ * `llm-call-modal-card-text-direction`): each line has its own direction, set
+ * by its words, and a piece in the other direction is isolated so it cannot
+ * move the words around it. The characters are the model's own, unchanged.
+ */
+function BidiText({ text }: { text: string }) {
+  const lines = useMemo(() => directedLinesOf(text), [text]);
+  return (
+    <>
+      {lines.map((line, i) => (
+        <span key={i} className="llm-line" dir={line.dir}>
+          {line.runs.map((run, j) =>
+            run.isolate ? (
+              <bdi key={j} dir={run.isolate}>
+                {run.text}
+              </bdi>
+            ) : (
+              run.text
+            ),
+          )}
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -285,16 +334,16 @@ function CallPane({ tone, text, ltr, copyTitle, noCopy }: { tone: string; text: 
 function SectionPartView({ part, alt, inner }: { part: SectionPart; alt: boolean; inner?: boolean }) {
   if (part.kind === 'text') {
     return (
-      <pre className="llm-query-item-text" dir="auto">
-        {part.text}
+      <pre className="llm-query-item-text">
+        <BidiText text={part.text} />
       </pre>
     );
   }
   const className = inner ? 'llm-query-item llm-query-item-inner' : `llm-query-item${alt ? ' llm-query-item-alt' : ''}`;
   if (!part.parts) {
     return (
-      <pre className={className} dir="auto">
-        {part.text}
+      <pre className={className}>
+        <BidiText text={part.text} />
       </pre>
     );
   }
@@ -314,7 +363,7 @@ function SectionPartView({ part, alt, inner }: { part: SectionPart; alt: boolean
  */
 function SectionBody({ name, body, copyTitle }: { name: string; body: string; copyTitle: string }) {
   const parts = useMemo(() => sectionPartsOf(name, body), [name, body]);
-  if (!parts.some((p) => p.kind === 'item')) return <CallPane tone="input" text={body} copyTitle={copyTitle} noCopy />;
+  if (!parts.some((p) => p.kind === 'item')) return <CallPane tone="input" text={body} byLine copyTitle={copyTitle} noCopy />;
   let itemCount = 0;
   return (
     <div className="llm-query-items">
@@ -339,7 +388,7 @@ function QueryPane({ text }: { text: string }) {
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   useEffect(() => setOpen(new Set()), [text]);
 
-  if (sectionIndexes.length === 0) return <CallPane tone="input" text={text} copyTitle={t.copyText} />;
+  if (sectionIndexes.length === 0) return <CallPane tone="input" text={text} byLine copyTitle={t.copyText} />;
 
   const allOpen = sectionIndexes.every((i) => open.has(i));
   const toggle = (i: number) =>
@@ -359,7 +408,7 @@ function QueryPane({ text }: { text: string }) {
       </div>
       {blocks.map((block, i) =>
         block.kind === 'text' ? (
-          <CallPane key={i} tone="input" text={block.text} copyTitle={t.copyText} />
+          <CallPane key={i} tone="input" text={block.text} byLine copyTitle={t.copyText} />
         ) : (
           <details key={i} className="llm-query-section" open={open.has(i)}>
             {/* The open state lives in React so "open all" can drive it: the native toggle is cancelled. */}

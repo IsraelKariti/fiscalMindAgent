@@ -6569,7 +6569,15 @@ pre.doc-text {
   line-height: 1.75;
   white-space: pre-wrap;
   word-break: break-word;
-  text-align: right;
+}
+/* One line of a query text (openspec `llm-call-modal-card-text-direction`):
+   the line carries its own `dir`, so it starts at the side of its direction —
+   a Hebrew line at the right, an English line at the left. */
+.llm-line {
+  display: block;
+  text-align: start;
+  /* A blank line keeps its height. */
+  min-height: 1lh;
 }
 .llm-query-item-text {
   padding: 2px 14px;

@@ -1336,6 +1336,8 @@ const he = {
   adminLlmCallSectionsCloseAll: 'סגירת כל המקטעים',
   adminLlmCallQueryCopyAll: 'העתקת כל השאילתה',
   adminLlmCallSectionLines: (n: number) => (n === 1 ? 'שורה אחת' : `${n} שורות`),
+  /** A section shown as cards counts its cards (openspec `llm-call-modal-section-card-count`). */
+  adminLlmCallSectionItems: (n: number) => (n === 1 ? 'פריט אחד' : `${n} פריטים`),
   adminLlmCallSchema: 'סכמת התשובה שנכפתה',
   /** The schema / tools pane heading when the call row carries the copy the provider received (openspec `conversation-trace`). */
   adminLlmCallSchemaSentTo: (provider: string) => `סכמת התשובה שנכפתה · כפי שנשלחה ל-${provider}`,

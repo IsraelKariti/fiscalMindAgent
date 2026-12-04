@@ -181,3 +181,13 @@ export function sectionPartsOf(name: string, body: string): SectionPart[] {
   const parts = cutLines(body.split('\n'), rule);
   return parts.some((p) => p.kind === 'item') ? parts : whole;
 }
+
+/**
+ * The number of cards an open section shows (openspec
+ * `llm-call-modal-section-card-count`): its top-level items only, so a card
+ * inside a card and the plain lines between cards are not counted. 0 for a
+ * section shown in one text box.
+ */
+export function sectionItemCountOf(name: string, body: string): number {
+  return sectionPartsOf(name, body).filter((p) => p.kind === 'item').length;
+}

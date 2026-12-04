@@ -22,7 +22,7 @@ import {
 } from '../src/agents/declarationOfCapital/prompt.js';
 import type { LostFilesByMessage } from '../src/agents/declarationOfCapital/lostFiles.js';
 import type { ClientDocumentRow, ClientRow, DocumentFileRow, EmailRow, TeamQuestionRow } from '../src/db/types.js';
-import { querySectionsOf, sectionPartsOf, type SectionPart } from '../web/src/components/querySections.js';
+import { querySectionsOf, sectionItemCountOf, sectionPartsOf, type SectionPart } from '../web/src/components/querySections.js';
 
 // openspec `llm-call-modal-section-cards`: an open query section of the call
 // modal shows its items as cards. The bodies come from the real builders, so a
@@ -359,5 +359,41 @@ describe('sectionPartsOf: the items of a query section', () => {
   it('a section of another stage is one text part', () => {
     const s = sectionOf(`${fence(TOKEN, 'TEXT UNDER REVIEW')}\n[id: abc] looks like a row\n${endFence(TOKEN, 'TEXT UNDER REVIEW')}`);
     assert.deepEqual(kinds(sectionPartsOf(s.name, s.body)), ['text']);
+  });
+});
+
+describe('sectionItemCountOf: the number of cards of a query section', () => {
+  const countOf = (text: string): number => {
+    const s = sectionOf(text);
+    return sectionItemCountOf(s.name, s.body);
+  };
+
+  it('MESSAGE THREAD: the number of messages, not of lines', () => {
+    const text = earlierThread([
+      message({ id: 'm1', direction: 'outbound', body: 'שלום\n\nשורה\nעוד שורה' }),
+      message({ id: 'm2', body: 'היי\nשורה שנייה' }),
+      message({ id: 'm3', direction: 'outbound', body: 'תודה' }),
+    ]);
+    assert.equal(countOf(text), 3);
+    assert.ok(sectionOf(text).body.split('\n').length > 3);
+  });
+
+  it('FILES: the message cards only, not the file cards inside them', () => {
+    const history = [message({ id: 'm1' }), message({ id: 'm2' })];
+    const text = buildFilesSection(TOKEN, history, [
+      fileRow({ id: 'f1', email_id: 'm1', filename: 'a.pdf' }),
+      fileRow({ id: 'f2', email_id: 'm1', filename: 'b.pdf' }),
+      fileRow({ id: 'f3', email_id: 'm2', filename: 'c.pdf' }),
+    ]);
+    assert.equal(countOf(text), 2);
+  });
+
+  it('TEAM QUESTIONS: the instruction lines are not counted', () => {
+    assert.equal(countOf(buildTeamQuestionsSection(TOKEN, [question({}), question({ id: 'q2' })])), 2);
+  });
+
+  it('a section shown in one text box counts 0', () => {
+    assert.equal(countOf(buildClientIdentitySection(TOKEN, client(), true)), 0);
+    assert.equal(countOf(buildDocumentsSection(TOKEN, [], 2025)), 0);
   });
 });

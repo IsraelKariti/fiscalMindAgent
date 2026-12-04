@@ -15,7 +15,7 @@ import { callTurnsOf, type AnswerItem } from '../callTurns';
 import { DocumentPane, isTwoPane, useDocumentOf } from '../DocumentPane';
 import { Dropdown } from '../Dropdown';
 import { MarkdownPane } from '../MarkdownPane';
-import { querySectionsOf, sectionPartsOf, type SectionPart } from '../querySections';
+import { querySectionsOf, sectionItemCountOf, sectionPartsOf, type SectionPart } from '../querySections';
 import { directedLinesOf } from '../textDirection';
 import { cacheWriteCost, cacheWriteLines, fullPriceInputTokens, type CacheWriteLine } from '../tokens';
 import { MODEL_LABELS } from './shared';
@@ -381,12 +381,14 @@ function SectionBody({ name, body, copyTitle }: { name: string; body: string; co
 /**
  * A prompt text section by section (openspec `llm-call-modal-query-sections`):
  * one collapsible box per section the model received, closed at first, each
- * with its name, its line count and its own copy button; text outside the
+ * with its name, its size (its cards, or its lines when it has no cards) and its own copy button; text outside the
  * sections stays visible in its place. A text with no sections is one plain pane.
  */
 function QueryPane({ text }: { text: string }) {
   const { t } = useT();
   const blocks = useMemo(() => querySectionsOf(text), [text]);
+  // Counted for every section, so a closed one shows its number of cards too.
+  const itemCounts = useMemo(() => blocks.map((b) => (b.kind === 'section' ? sectionItemCountOf(b.name, b.body) : 0)), [blocks]);
   const sectionIndexes = useMemo(() => blocks.flatMap((b, i) => (b.kind === 'section' ? [i] : [])), [blocks]);
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   useEffect(() => setOpen(new Set()), [text]);
@@ -424,7 +426,7 @@ function QueryPane({ text }: { text: string }) {
               <span className="llm-query-section-name mono" dir="ltr">
                 {block.name}
               </span>
-              <span className="muted llm-query-section-size">{t.adminLlmCallSectionLines(block.lines)}</span>
+              <span className="muted llm-query-section-size">{itemCounts[i]! > 0 ? t.adminLlmCallSectionItems(itemCounts[i]!) : t.adminLlmCallSectionLines(block.lines)}</span>
               {/* Copies the section as the model received it, border lines included; the click does not toggle the box. */}
               <span className="llm-query-section-copy" onClick={(e) => e.stopPropagation()}>
                 <CopyButton text={block.raw} title={t.copyText} />

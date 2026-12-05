@@ -92,11 +92,11 @@ The planner's input SHALL consist of five parts, in this order:
 
 1. **The submitted questionnaire**: the question and answer pairs stored on the client at enrollment, in their own fenced section. This part SHALL be present only when the client has stored pairs. It SHALL be in the input and never in the system instructions.
 2. **The document type requirements**: the DOCUMENT TYPE REQUIREMENTS section (see "Type requirements are listed once, in a section that never changes"). This part SHALL be present whenever a tax year is known for the client. It SHALL be in the input and never in the system instructions.
-3. **The old conversation**: every delivered message of the client's thread up to and including the agent's last delivered outbound message, oldest first. When the agent has not delivered any message yet, this part holds no message.
-4. **The per-run part**: every other section of the input (per-request facts, required documents, files, client identity, intake status, collection deadline, WhatsApp channel, document fetch, unsent drafts, team questions, verification results), each present under the same rules as before this change.
-5. **The new client messages**: every delivered message after the agent's last delivered outbound message, oldest first, followed by the closing line that tells the model to decide now. When there is none, the section says so.
+3. **The old conversation**: every delivered message of the client's thread up to and including the agent's last delivered outbound message, oldest first, each followed by the files that came with it. When the agent has not delivered any message yet, this part holds no message.
+4. **The per-run part**: every other section of the input (per-request facts, required documents, client identity, intake status, collection deadline, WhatsApp channel, document fetch, unsent drafts, team questions, verification results), each present under the same rules as before this change.
+5. **The new client messages**: every delivered message after the agent's last delivered outbound message, oldest first, each followed by the files that came with it, then the closing line that tells the model to decide now. When there is none, the section says so.
 
-Nothing SHALL come after the new client messages except that closing line. Message numbers SHALL run continuously across the old conversation and the new client messages. The instructions SHALL name the two message sections and state that together they are the message thread, and that the new client messages are the ones waiting for an answer. The instructions SHALL state that the submitted questionnaire, when one was submitted, is the first section of the input.
+Nothing SHALL come after the new client messages except that closing line. Message numbers SHALL run continuously across the old conversation and the new client messages. The instructions SHALL name the two message sections and state that together they are the message thread, and that the new client messages are the ones waiting for an answer. The instructions SHALL state that the submitted questionnaire, when one was submitted, is the first section of the input. The input SHALL NOT carry a separate section that lists files.
 
 #### Scenario: Client replied after the agent's last message
 - **WHEN** the thread holds 8 messages ending with the agent's message, and the client then sends message 9
@@ -130,18 +130,26 @@ Nothing SHALL come after the new client messages except that closing line. Messa
 - **WHEN** the planner runs for a client with stored questionnaire pairs
 - **THEN** the input shows the questionnaire, then the document type requirements, then the old conversation
 
-### Requirement: The old conversation is byte-identical between runs
-The text of the submitted questionnaire (when one is stored), followed by the text of the document type requirements, followed by the text of the old conversation in one planner run SHALL appear unchanged, byte for byte, as the beginning of the input of every later run for the same client, as long as no earlier message changed state and the stored questionnaire was not replaced. A message in the old conversation SHALL show only: its number, its delivery time, its channel, its sender, its message id (inbound), its subject (email), its text (or the withheld / waiting-for-safety-check marker), and the security note for instruction-like text. It SHALL NOT show anything about attached files, and it SHALL NOT show any fact that depends on the time of the run or on the state of a document. The questionnaire section SHALL NOT show any fact that depends on the time of the run, on the state of a document, or on the messages of the thread.
+#### Scenario: No separate files section
+- **WHEN** the planner runs for a client who sent files with messages 2 and 9, where message 9 came after the agent's last message
+- **THEN** the files of message 2 appear under message 2 in the old conversation, the files of message 9 appear under message 9 in the new client messages, and the input has no FILES section
 
-A change of state of an earlier message (a message that was waiting for its safety check and is now shown or withheld) MAY change the old conversation once. A re-fired kickoff that replaces the stored questionnaire MAY change the questionnaire section once. A change of the catalog by a deploy MAY change the document type requirements once. Each of these SHALL affect only the cost of the next run, never its content rules.
+### Requirement: The old conversation is byte-identical between runs
+The text of the submitted questionnaire (when one is stored), followed by the text of the document type requirements, followed by the text of the old conversation in one planner run SHALL appear unchanged, byte for byte, as the beginning of the input of every later run for the same client, as long as no earlier message changed state, no file of an earlier message changed its lines, and the stored questionnaire was not replaced. A message in the old conversation SHALL show only: its number, its delivery time, its channel, its sender, its message id (inbound), its subject (email), its text (or the withheld / waiting-for-safety-check marker), the security note for instruction-like text, and the lines of the files that came with it (see "Files are listed under the message they came with"). It SHALL NOT show any fact that depends on the time of the run, and nothing that depends on the state of a document other than those file lines. The questionnaire section SHALL NOT show any fact that depends on the time of the run, on the state of a document, or on the messages of the thread.
+
+A change of state of an earlier message (a message that was waiting for its safety check and is now shown or withheld) MAY change the old conversation once. A re-fired kickoff that replaces the stored questionnaire MAY change the questionnaire section once. A change of the catalog by a deploy MAY change the document type requirements once. A change in the lines of a file of an earlier message (its analysis finished after the message was answered, the file was split, its match was set or dropped, it was quarantined) MAY change the old conversation from that message on, once; the input SHALL always show the current lines of the file. Each of these SHALL affect only the cost of the next run, never its content rules.
 
 #### Scenario: A new exchange is appended
 - **WHEN** a run's old conversation holds messages 1–8, and the next run's old conversation holds messages 1–10
 - **THEN** the text of messages 1–8 in the second input is identical to the first, and starts at the same byte of the input
 
 #### Scenario: A file is verified between two runs
-- **WHEN** a file the client sent with message 5 is analysed and matched between two runs
-- **THEN** the text of message 5 in the old conversation is the same in both runs, and the new analysis appears only in the FILES section
+- **WHEN** a file the client sent with message 5 is analysed and matched between two runs, and message 5 is in the old conversation of both
+- **THEN** messages 1–4 are identical in both inputs and start at the same byte, message 5 shows the new file lines, and the run after that starts with the same bytes as the second one
+
+#### Scenario: No file changes between two runs
+- **WHEN** the client sent files with messages 2 and 5, both runs have them in the old conversation, and no file line changed
+- **THEN** the old conversation of the first run, with its file lines, opens the second input unchanged
 
 #### Scenario: The clock moves
 - **WHEN** two runs for one client happen an hour apart with no new message
@@ -163,25 +171,6 @@ A change of state of an earlier message (a message that was waiting for its safe
 - **WHEN** the client gets a first document of a type between two runs, and one more exchange is delivered
 - **THEN** the questionnaire section, the document type requirements and the messages of the first run's old conversation open the second input unchanged
 
-### Requirement: Files are listed in their own section of the per-run part
-The planner's input SHALL carry a FILES section in the per-run part that lists every file the client sent and every file the platform could not store, each with the number of the message it came with. For each stored file the section SHALL show what the thread showed before this change: the file id, the name, the pages of a file cut from a larger one, the type and size, and the content-analysis line (including the split, quarantined, fetched-by-the-platform and not-analysed forms, the matched document, and the self-evident marker). For each file that could not be stored it SHALL show the same "not available, ask again" line as before. The section SHALL be absent when the client has no file of either kind. The instructions SHALL point to this section wherever they refer to a message's attachments.
-
-#### Scenario: Message with two files
-- **WHEN** the client sent two files with message 5
-- **THEN** message 5 shows its text only, and the FILES section lists both files, each naming message 5, with their content analysis
-
-#### Scenario: Lost file
-- **WHEN** a file the client sent with message 7 could not be downloaded after every attempt
-- **THEN** the FILES section lists it under message 7 as not available, and the planner asks the client to send it again
-
-#### Scenario: Client with no files
-- **WHEN** the client never sent a file
-- **THEN** the input has no FILES section
-
-#### Scenario: Evidence quotes still work
-- **WHEN** the planner cites a file id and a message id as evidence for tying a file to a document
-- **THEN** both ids are present in the input (the file id in the FILES section, the message id in a message section) and the code checks accept them as before
-
 ### Requirement: The planner never sends its section code to anyone
 A planner answer whose outgoing text (a message to the client, a WhatsApp template variable, or a question to the client's team) contains the client's fence token SHALL be refused by the code checks of that turn, in the same way as any other refused call: the call is answered with a refusal result, nothing is sent, and the refusal is recorded in the trace.
 
@@ -194,7 +183,7 @@ A planner answer whose outgoing text (a message to the client, a WhatsApp templa
 - **THEN** this check does not change the outcome
 
 ### Requirement: Cache hits on consecutive Anthropic planner runs for one client
-When two planner runs for the same client run on an Anthropic model within the cache lifetime of the admin setting, and no earlier message changed state and the stored questionnaire was not replaced between them, the second run's recorded cached tokens on its first turn SHALL cover the tool definitions, the instructions, the submitted questionnaire (when one is stored), the document type requirements and the first run's old conversation.
+When two planner runs for the same client run on an Anthropic model within the cache lifetime of the admin setting, and no earlier message changed state, no file of an earlier message changed its lines, and the stored questionnaire was not replaced between them, the second run's recorded cached tokens on its first turn SHALL cover the tool definitions, the instructions, the submitted questionnaire (when one is stored), the document type requirements and the first run's old conversation, including the file lines under its messages.
 
 When one planner run takes more than one model turn on an Anthropic model, every turn after the first SHALL record cached tokens that cover the whole request of the turn before it.
 
@@ -217,6 +206,10 @@ When one planner run takes more than one model turn on an Anthropic model, every
 #### Scenario: Another client in between
 - **WHEN** the planner runs for client A, then for client B, then again for client A within the cache lifetime
 - **THEN** the second run for client A still reads client A's old conversation from the cache
+
+#### Scenario: A client with files
+- **WHEN** a client who sent three files with earlier messages triggers two planner runs four minutes apart, no file line changed between them, and the agent delivered a message before the first of them
+- **THEN** the first turn of the second run records cached tokens that cover the file lines under the first run's old conversation, and its cache write does not hold them
 
 ### Requirement: Type requirements are listed once, in a section that never changes
 The planner's input SHALL carry a platform-written section named DOCUMENT TYPE REQUIREMENTS, fenced like the other sections. The section SHALL open with one line that says what it holds and that document lines refer to its entries by type key. After that line it SHALL hold one entry for every document type of the catalog, in the catalog's order: the type's key and the requirements paragraph of the type for the client's tax year.
@@ -248,3 +241,26 @@ The system instructions SHALL NOT change because of this section.
 #### Scenario: Instructions are untouched
 - **WHEN** the planner runs after this change
 - **THEN** the system instructions are identical to the instructions before this change and do not name the section
+
+### Requirement: Files are listed under the message they came with
+The planner's input SHALL list every file the client sent, and every file the platform could not store, directly under the message it came with, in the section that holds that message (the old conversation or the new client messages). For each stored file the lines SHALL show what the FILES section showed before this change: the file id, the name, the pages of a file cut from a larger one, the type and size, and the content-analysis line (including the split, quarantined, fetched-by-the-platform and not-analysed forms, the matched document, and the self-evident marker). For each file that could not be stored the lines SHALL show the same "not available, ask again" line as before. A message with no file of either kind SHALL show its text only. The instructions SHALL state that a message's files are listed under it, and SHALL NOT name a FILES section.
+
+#### Scenario: Message with two files
+- **WHEN** the client sent two files with message 5
+- **THEN** message 5 shows its text and, under it, both files with their content analysis, and no other place in the input lists them
+
+#### Scenario: Lost file
+- **WHEN** a file the client sent with message 7 could not be downloaded after every attempt
+- **THEN** message 7 lists it under its text as not available, and the planner asks the client to send it again
+
+#### Scenario: Message with no file
+- **WHEN** the client sent message 3 with text only
+- **THEN** message 3 shows its text and no attachment lines
+
+#### Scenario: File of a new client message
+- **WHEN** the client sent a file with a message that came after the agent's last message
+- **THEN** the file is listed under that message in the new client messages section
+
+#### Scenario: Evidence quotes still work
+- **WHEN** the planner cites a file id and a message id as evidence for tying a file to a document
+- **THEN** both ids are present in the input, the file id under the message that carries the message id, and the code checks accept them as before

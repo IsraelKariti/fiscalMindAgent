@@ -18,7 +18,11 @@ npx tsc -p evals/tsconfig.json                         # typecheck the harness (
 Flags: `--stages a,b`, `--models x,y`, `--cases id,id`, `--concurrency N` (default 4), `--out file.json`
 (`--out` keeps `latest.json` untouched only in the sense that both are rewritten — use a separate folder for a
 smoke run you don't want to become "latest"). Default models = `LLM_MODEL_OPTIONS` filtered to providers whose
-key is in `.env` (`GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`). The platform's OpenAI adapter does not
+key is set. The harness has **its own keys** (`evals/keys.ts`): Anthropic calls use `EVALS_ANTHROPIC_API_KEY` only —
+the app's `ANTHROPIC_API_KEY` is never used, and without the evals key a run with a Claude model stops before any
+call; `EVALS_OPENAI_API_KEY` / `EVALS_GEMINI_API_KEY` are optional and fall back to the app's key of that provider.
+The harness also stays out of the app's provider holds (`outsideHolds` of `runLlmCall`): a hold of the app does not
+stop a run, and a failed evals call (a bad evals key, no credit) never opens a hold, an audit row or an admin alert. The platform's OpenAI adapter does not
 expose a reasoning-effort setting, so there is no `--effort` flag.
 
 The harness sends **exactly what the app sends**: every request goes through the same builders the call sites

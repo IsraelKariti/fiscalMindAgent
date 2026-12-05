@@ -80,6 +80,11 @@ export interface RunLlmCallOptions {
   model?: string;
   /** The outage probe (openspec `llm-provider-outage`): bypasses the hold check and never opens a hold itself. */
   probe?: boolean;
+  /**
+   * The evals harness: it calls with its own API keys (evals/keys.ts), so the app's holds say nothing about
+   * its calls and its failures say nothing about the app's keys — the hold check is skipped and no hold is opened.
+   */
+  outsideHolds?: boolean;
 }
 
 /** One tool call the model made: the tool's name and its raw arguments (plus the turn and the result, in a loop). */
@@ -175,7 +180,7 @@ export async function runLlmCall(spec: LlmCallSpec, opts: RunLlmCallOptions = {}
   // request. Only the primary held and a backup on a free provider → the
   // backup takes the call straight away (a fallback step says why); nothing
   // free → refused before anything is sent. The probe bypasses the check.
-  if (!opts.probe) {
+  if (!opts.probe && !opts.outsideHolds) {
     const providerHolds = await getHolds();
     // An accountant with dedicated Anthropic keys and none usable (openspec
     // `accountant-anthropic-key`): Anthropic counts as held for this call
@@ -222,7 +227,7 @@ export async function runLlmCall(spec: LlmCallSpec, opts: RunLlmCallOptions = {}
   try {
     outcome = await runWithBackup(spec.purpose, request, backup, log, failures);
   } catch (err) {
-    throw opts.probe ? err : await holdAfterFailure(spec.purpose, failures, err);
+    throw opts.probe || opts.outsideHolds ? err : await holdAfterFailure(spec.purpose, failures, err);
   }
   const { response, attempts, model } = outcome;
   const usage = usageFromResponse(response);
@@ -305,7 +310,7 @@ async function runToolCallLoop(
     loop = await runToolLoop(send, spec.execute!, { maxTurns: MAX_TOOL_TURNS, correctiveNote: spec.correctiveNote ?? DEFAULT_CORRECTIVE_NOTE });
   } catch (err) {
     await recordRow({ error: err });
-    throw opts.probe ? err : await holdAfterFailure(spec.purpose, failures, err);
+    throw opts.probe || opts.outsideHolds ? err : await holdAfterFailure(spec.purpose, failures, err);
   }
   const model = served!.model;
   const provider = providerForModel(model);

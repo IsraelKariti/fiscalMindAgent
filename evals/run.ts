@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url';
  * Every request goes through the platform's own build*Call factories and
  * runLlmCall() with an explicit `model` (so no app_settings read — the DB is
  * never touched) and a file log sink (evals/data/llm_calls.jsonl, gitignored)
- * instead of the llm_calls table. Spend cap: EVALS_MAX_SPEND_USD (default 30),
+ * instead of the llm_calls table. API keys: the harness's own (evals/keys.ts:
+ * EVALS_ANTHROPIC_API_KEY is required for a Claude model). Spend cap: EVALS_MAX_SPEND_USD (default 30),
  * summed from this run's own priced rows before every call.
  */
 
@@ -55,6 +56,9 @@ const args = parseArgs(process.argv.slice(2));
 // The platform modules load .env (src/config/env.ts) at import; nothing below
 // reads the DB as long as runLlmCall always gets an explicit model. isolate.ts
 // goes first so the Redis client one of them opens at import is closed quietly.
+// keys.ts goes before all of them: it puts the harness's own API keys in place of the app's (EVALS_*_API_KEY).
+const { useEvalsKeys } = await import('./keys.js');
+useEvalsKeys();
 const { quietRedis } = await import('./isolate.js');
 quietRedis();
 const { runLlmCall } = await import('../src/llm/llmCall.js');
@@ -100,6 +104,10 @@ const outFile = path.resolve(args.out ?? path.join(HERE, 'results', `run-${stamp
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 
 const models = args.models ?? DEFAULT_MODELS;
+// The app's Anthropic key is never used here (evals/keys.ts): a Claude model needs the harness's own key.
+if (!env.ANTHROPIC_API_KEY && models.some((m) => providerForModel(m) === 'anthropic')) {
+  throw new Error('EVALS_ANTHROPIC_API_KEY is not set in .env: the evals do not use ANTHROPIC_API_KEY (the key of the local app). Set it to run a Claude model.');
+}
 const stages = args.stages ?? STAGE_NAMES;
 for (const s of stages) if (!STAGE_NAMES.includes(s)) throw new Error(`unknown stage "${s}" (known: ${STAGE_NAMES.join(', ')})`);
 
@@ -247,6 +255,7 @@ async function runCase(loaded: ReturnType<typeof loadStage>, { stageName, model,
     callsMade += 1;
     const res = await runLlmCall(built.spec, {
       model,
+      outsideHolds: true,
       log: { userId: null, agentInstanceId: null, clientId: null, sink: { file: LOG_SINK } },
     });
     row.latencyMs = Math.round(performance.now() - startedAt);

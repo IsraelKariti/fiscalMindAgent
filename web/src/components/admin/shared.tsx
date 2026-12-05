@@ -41,6 +41,7 @@ export const MODEL_LABELS: Record<string, string> = {
   'gpt-5.6-terra': 'GPT-5.6 Terra',
   'gpt-5.6-luna': 'GPT-5.6 Luna',
   'gpt-6-astra': 'GPT-6 Astra',
+  'claude-opus-5-5': 'Claude Opus 5.5',
   'claude-opus-5': 'Claude Opus 5',
   'claude-sonnet-5': 'Claude Sonnet 5',
   'claude-opus-4-8': 'Claude Opus 4.8',

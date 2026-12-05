@@ -37,6 +37,7 @@ export const LLM_MODEL_OPTIONS = [
   'gpt-5.6-terra',
   'gpt-5.6-luna',
   'gpt-6-astra',
+  'claude-opus-5-5',
   'claude-opus-5',
   'claude-sonnet-5',
   'claude-opus-4-8',

@@ -99,7 +99,62 @@
   .tip .k { color: var(--ink-2); }
   .empty { color: var(--muted); padding: 18px 0; }
   .themebtn { float: right; font: inherit; font-size: 12px; background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--ink-2); padding: 3px 9px; cursor: pointer; }
-  @media (max-width: 640px) { .track { width: 90px; } th, td { padding: 7px 6px; } }
+  /* ---- case list + case view */
+  .clink { color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 3px; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; }
+  .clink:hover { text-decoration-color: var(--ink); }
+  .chip { display: inline-block; min-width: 24px; text-align: center; padding: 0 7px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .chip.ok { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+  .chip.fail { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+  .chip.none { color: var(--muted); }
+  .filter { font: inherit; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--page); color: var(--ink); width: 300px; max-width: 100%; margin-bottom: 10px; }
+  tr.caserow { cursor: pointer; }
+  tr.caserow:hover { background: var(--hover); }
+  tr.caserow[hidden] { display: none; }
+  .caselist td, .caselist th { vertical-align: top; }
+  .caselist thead th { cursor: default; }
+  td.wrap { white-space: normal; min-width: 340px; color: var(--ink-2); unicode-bidi: plaintext; }
+  .btn { font: inherit; font-size: 13px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--ink); padding: 5px 12px; cursor: pointer; }
+  .btn:hover { background: var(--hover); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+  select.btn { padding: 3px 8px; max-width: 320px; }
+  .cv { position: fixed; inset: 0; background: var(--page); overflow-y: auto; z-index: 10; }
+  .cv[hidden] { display: none; }
+  .cv-in { max-width: 1100px; margin: 0 auto; padding: 0 20px 80px; }
+  .cv-bar { position: sticky; top: 0; z-index: 1; background: var(--page); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .cv-bar h2 { font-size: 18px; margin: 0 8px 0 0; }
+  .cv-bar .grow { flex: 1; }
+  .cv .proves { color: var(--ink-2); margin: 0 0 16px; unicode-bidi: plaintext; }
+  .cv .card h3 { font-size: 15px; margin: 0 0 2px; }
+  details.sec { border-top: 1px solid var(--border); padding: 8px 0; }
+  details.sec > summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+  details.sec > summary small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+  details.sec > :not(summary) { margin-top: 8px; }
+  pre.code { margin: 0; padding: 12px; background: var(--page); border: 1px solid var(--border); border-radius: 8px; font: 12.5px/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; max-height: 600px; overflow: auto; }
+  table.kv { width: auto; max-width: 100%; }
+  table.kv td { white-space: normal; vertical-align: top; padding: 3px 12px 3px 0; border-top: 0; }
+  table.kv td.k { color: var(--muted); font: 12px ui-monospace, Consolas, monospace; white-space: nowrap; padding-top: 5px; }
+  .txt { white-space: pre-wrap; unicode-bidi: plaintext; overflow-wrap: anywhere; }
+  .mono { font: 12.5px ui-monospace, Consolas, monospace; }
+  .stack { display: grid; gap: 8px; }
+  .box { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--page); }
+  table.grid td, table.grid th { white-space: normal; vertical-align: top; font-size: 13px; padding: 6px 8px; }
+  table.grid thead th { cursor: default; }
+  tr.failrow td { background: color-mix(in srgb, var(--bad) 8%, transparent); }
+  .thread { display: grid; gap: 8px; }
+  .msg { max-width: 78%; border-radius: 12px; padding: 8px 12px; border: 1px solid var(--border); }
+  .msg.inbound { justify-self: start; background: var(--page); }
+  .msg.outbound { justify-self: end; background: var(--pill-bg); }
+  .msg.draft { border-style: dashed; }
+  .msg .who { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  iframe.doc { width: 100%; height: 720px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  .turn { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 12px 0 4px; }
+  .call { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--page); }
+  .call .name { font: 600 13px ui-monospace, Consolas, monospace; }
+  .call .res { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); color: var(--ink-2); }
+  .statline { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--ink-2); font-size: 13px; margin: 8px 0 12px; }
+  .warn { color: var(--ink-2); font-size: 12.5px; border-left: 3px solid var(--axis); padding: 2px 0 2px 10px; margin: 0 0 10px; }
+  @media (max-width: 640px) { .track { width: 90px; } th, td { padding: 7px 6px; } .msg { max-width: 94%; } }
 </style>
 </head>
 <body>
@@ -144,7 +199,9 @@
   };
 
   // ---- aggregate per stage x model from the raw rows (the file's summary is ignored: cost may have been recomputed)
-  const stages = RUN.stages.filter((s) => RUN.results.some((r) => r.stage === s));
+  // Every stage of the case book gets a tab (its cases can be read without a run of it); older pages without a book: the run's stages.
+  const BOOK = RUN.caseBook ?? { systems: [], stages: {} };
+  const stages = [...new Set([...Object.keys(BOOK.stages), ...RUN.stages.filter((s) => RUN.results.some((r) => r.stage === s))])];
   function aggregate(stage) {
     const out = [];
     for (const model of RUN.models) {
@@ -177,6 +234,10 @@
   const unpriced = new Set(RUN.results.filter((r) => !r.error && r.costUsd == null).map((r) => r.model));
   document.getElementById('meta').append(
     el('span', {}, 'run ', el('b', {}, new Date(RUN.ranAt).toLocaleString())),
+    (RUN.runFiles ?? []).length
+      ? el('span', {}, 'results file ', el('select', { class: 'btn', 'aria-label': 'results file', onchange: (e) => { location.href = `?run=${encodeURIComponent(e.target.value)}${location.hash}`; } },
+          ...RUN.runFiles.map((f) => { const o = el('option', { value: f }, f); o.selected = f === RUN.runFile; return o; })))
+      : RUN.runFile ? el('span', {}, 'results file ', el('b', {}, RUN.runFile)) : null,
     el('span', {}, RUN.finishedAt ? 'finished' : 'still running / partial'),
     el('span', {}, 'accountant tz ', el('b', {}, RUN.accountantTimezone ?? '—')),
     el('span', {}, 'spend cap ', el('b', {}, RUN.maxSpendUsd == null ? '—' : `$${RUN.maxSpendUsd}`)),
@@ -188,8 +249,9 @@
   // ---- tabs
   const tabs = document.getElementById('tabs');
   const panels = document.getElementById('panels');
-  let active = location.hash.slice(1);
-  if (!stages.includes(active)) active = stages[0];
+  const [hashStage, hashCase, hashModel] = location.hash.slice(1).split('/').map((x) => decodeURIComponent(x));
+  let active = hashStage;
+  if (!stages.includes(active)) active = stages.find((s) => RUN.results.some((r) => r.stage === s)) ?? stages[0];
   function select(stage) {
     active = stage;
     history.replaceState(null, '', `#${stage}`);
@@ -202,7 +264,8 @@
     const panel = el('div', { class: 'panel', role: 'tabpanel', hidden: stage !== active });
     panel.dataset.stage = stage;
     const cases = data[0]?.total ?? 0;
-    panel.append(
+    if (data.length === 0) panel.append(el('section', { class: 'card' }, el('h2', {}, `${STAGE_TITLES[stage] ?? stage} — no results in this file`), el('p', { class: 'sub' }, 'This results file holds no run of this stage. Its cases are listed below.')));
+    else panel.append(
       el('section', { class: 'card' },
         el('h2', {}, `${STAGE_TITLES[stage] ?? stage} — every model`),
         el('p', { class: 'sub' }, `${cases} cases per model, judged in code. Click a row to see each case. Click a column header to sort.`),
@@ -214,6 +277,7 @@
         buildScatter(data.filter((d) => d.passed === d.total && d.errors === 0 && d.avgCost != null)),
       ),
     );
+    if (BOOK.stages[stage]) panel.append(buildCaseList(stage, data));
     return panel;
   }
 
@@ -292,7 +356,7 @@
         if (Array.isArray(r.info.dropped) && r.info.dropped.length) infoBits.push(el('span', { class: 'info' }, el('b', {}, 'dropped: '), r.info.dropped.join('; ')));
       }
       body.append(el('tr', {},
-        el('td', {}, el('b', {}, r.caseId), r.notes ? el('span', { class: 'note' }, ' · ', r.notes) : null),
+        el('td', {}, el('button', { class: 'clink', type: 'button', title: 'open the case', onclick: () => openCase(r.stage, r.caseId, r.model) }, r.caseId), r.notes ? el('span', { class: 'note' }, ' · ', r.notes) : null),
         el('td', {}, el('span', { class: r.pass ? 'ok' : 'fail' }, r.error ? 'ERROR' : r.pass ? 'PASS' : 'FAIL')),
         el('td', {}, checks, ...infoBits),
         el('td', { class: 'n' }, fmtMs(r.latencyMs), r.attempts > 1 ? el('span', { class: 'note' }, ` (${r.attempts} attempts)`) : null),
@@ -304,6 +368,240 @@
     }
     t.append(body);
     return el('div', { class: 'cases' }, t);
+  }
+
+  // ---- case list: every case of the stage as the case file holds it, with each model's result in this file
+  function buildCaseList(stage, data) {
+    const book = BOOK.stages[stage];
+    const table = el('table', { class: 'caselist' });
+    table.append(el('thead', {}, el('tr', {}, el('th', {}, 'case'), el('th', {}, 'what it proves'), ...data.map((d) => el('th', {}, d.model)))));
+    const body = el('tbody');
+    const rows = [];
+    for (const c of book.cases) {
+      const tr = el('tr', { class: 'caserow', onclick: () => openCase(stage, c.id, null) },
+        el('td', {}, el('button', { class: 'clink', type: 'button' }, c.id)),
+        el('td', { class: 'wrap' }, c.notes ?? ''),
+        ...data.map((d) => {
+          const r = d.rows.find((x) => x.caseId === c.id);
+          return el('td', {}, r ? el('span', { class: `chip ${r.pass ? 'ok' : 'fail'}` }, r.error ? 'error' : r.pass ? 'pass' : 'fail') : el('span', { class: 'chip none' }, '—'));
+        }),
+      );
+      rows.push({ tr, text: `${c.id} ${c.notes ?? ''}`.toLowerCase(), failed: data.some((d) => d.rows.some((x) => x.caseId === c.id && !x.pass)) });
+      body.append(tr);
+    }
+    table.append(body);
+    let onlyFailed = false;
+    const input = el('input', { class: 'filter', type: 'search', placeholder: 'filter by id or words', 'aria-label': 'filter cases' });
+    const failedBtn = el('button', { class: 'btn', type: 'button', 'aria-pressed': 'false' }, 'failed only');
+    const apply = () => { const q = input.value.trim().toLowerCase(); for (const r of rows) r.tr.hidden = (q !== '' && !r.text.includes(q)) || (onlyFailed && !r.failed); };
+    input.addEventListener('input', apply);
+    failedBtn.addEventListener('click', () => { onlyFailed = !onlyFailed; failedBtn.setAttribute('aria-pressed', String(onlyFailed)); apply(); });
+    return el('section', { class: 'card' },
+      el('h2', {}, `${STAGE_TITLES[stage] ?? stage} — the ${book.cases.length} cases`),
+      el('p', { class: 'sub' }, 'What each eval is made of. Click a case to see its input, the prompt, the expected answer and what each model answered.'),
+      el('div', {}, input, ' ', data.length ? failedBtn : null),
+      el('div', { class: 'scroll' }, table),
+    );
+  }
+
+  // ---- generic value view: text as text, a list of flat objects as a table, an object as key / value rows
+  const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  function gen(v) {
+    if (v === null || v === undefined) return el('span', { class: 'dash mono' }, 'null');
+    if (typeof v === 'string') return v === '' ? el('span', { class: 'dash mono' }, '""') : el('span', { class: 'txt' }, v);
+    if (typeof v !== 'object') return el('span', { class: 'mono' }, String(v));
+    if (Array.isArray(v)) {
+      if (v.length === 0) return el('span', { class: 'dash mono' }, '[ ]');
+      if (v.every((x) => !x || typeof x !== 'object')) return el('div', { class: 'stack' }, ...v.map((x) => el('div', {}, gen(x))));
+      const keys = [...new Set(v.flatMap((x) => (isObj(x) ? Object.keys(x) : [])))];
+      if (v.every(isObj) && keys.length <= 9) {
+        const t = el('table', { class: 'grid' });
+        t.append(el('thead', {}, el('tr', {}, ...keys.map((k) => el('th', {}, k)))));
+        t.append(el('tbody', {}, ...v.map((x) => el('tr', {}, ...keys.map((k) => el('td', {}, k in x ? gen(x[k]) : ''))))));
+        return el('div', { class: 'scroll' }, t);
+      }
+      return el('div', { class: 'stack' }, ...v.map((x) => el('div', { class: 'box' }, gen(x))));
+    }
+    const t = el('table', { class: 'kv' });
+    for (const [k, x] of Object.entries(v)) t.append(el('tr', {}, el('td', { class: 'k' }, k), el('td', {}, gen(x))));
+    return t;
+  }
+  const sec = (title, small, open, ...kids) => {
+    const d = el('details', { class: 'sec' }, el('summary', {}, title, small ? el('small', {}, small) : null), ...kids);
+    d.open = !!open;
+    return d;
+  };
+  const pre = (text) => el('pre', { class: 'code' }, text);
+  const chars = (n) => `${n.toLocaleString()} characters`;
+
+  // The fields of a case in plain words (a field not listed keeps its own name).
+  const INPUT_LABELS = {
+    file: 'The document the model reads', filename: 'The file name the client used', contentType: 'File kind', kind: 'Kind of input',
+    snippets: 'The text the model reads', answers: 'The questionnaire answers', doc: 'The list item the document should satisfy',
+    client: 'The client', now: 'The time of the run', wa: 'WhatsApp state', documents: 'The document list', thread: 'The conversation so far',
+    files: 'Files the client sent', unsent_drafts: 'Replies of the agent that were never delivered', tool_results: 'Prepared answers to the tool calls',
+    document_fetch: 'Website downloads', verification_results: 'Results of the file checks of this turn', after_verification: 'Run after a file check',
+    team_questions: 'Questions to the office team', fetch_credentials: 'Sites the client can log in to', seedCatalog: 'Fill the list with every catalog type',
+    taxYear: 'Tax year',
+  };
+  function threadView(list, draft) {
+    return el('div', { class: 'thread' }, ...list.map((m) => {
+      const dir = draft ? 'outbound' : m.direction;
+      const { body, direction, id, at, ...rest } = m;
+      return el('div', { class: `msg ${dir}${draft ? ' draft' : ''}` },
+        el('div', { class: 'who' }, [dir === 'inbound' ? 'client' : draft ? 'agent (not delivered)' : 'agent', id, at ? new Date(at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : null].filter(Boolean).join(' · ')),
+        el('div', { class: 'txt' }, body ?? ''),
+        Object.keys(rest).length ? el('div', { class: 'note' }, gen(rest)) : null,
+      );
+    }));
+  }
+  function inputField(key, value, shared) {
+    if (key === 'file' && typeof value === 'string') {
+      const href = `../files/${encodeURIComponent(value)}`;
+      return el('div', {}, el('p', {}, el('a', { href, target: '_blank', rel: 'noopener' }, value), el('span', { class: 'note' }, '  (evals/files/)')),
+        /\.pdf$/i.test(value) ? el('iframe', { class: 'doc', src: href, loading: 'lazy', title: value }) : el('p', { class: 'note' }, 'Not a PDF: open the link to see it.'));
+    }
+    if (key === 'thread' && Array.isArray(value)) return threadView(value, false);
+    if (key === 'unsent_drafts' && Array.isArray(value)) return threadView(value, true);
+    if (key === 'answers' && Array.isArray(value) && Array.isArray(shared.questions)) {
+      return gen(value.map((answer, i) => ({ question: typeof shared.questions[i] === 'string' ? shared.questions[i] : JSON.stringify(shared.questions[i] ?? null), answer })));
+    }
+    return gen(value);
+  }
+
+  // ---- the case view: one case, its input, the expected answer, the prompt and each model's answer
+  const cv = el('div', { class: 'cv', hidden: true, role: 'dialog', 'aria-modal': 'true' });
+  document.body.append(cv);
+  function closeCase() {
+    cv.hidden = true;
+    cv.replaceChildren();
+    document.body.style.overflow = '';
+    history.replaceState(null, '', `#${active}`);
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !cv.hidden) closeCase(); });
+
+  function resultView(r) {
+    const out = el('div', {});
+    out.append(el('div', { class: 'statline' },
+      el('span', {}, el('span', { class: `chip ${r.pass ? 'ok' : 'fail'}` }, r.error ? 'error' : r.pass ? 'pass' : 'fail')),
+      el('span', {}, 'latency ', el('b', {}, fmtMs(r.latencyMs))),
+      el('span', {}, 'input ', el('b', {}, fmtInt(r.inputTokens)), ' tok'),
+      el('span', {}, 'output ', el('b', {}, fmtInt(r.outputTokens)), ' tok'),
+      r.thinkingTokens ? el('span', {}, 'thinking ', el('b', {}, fmtInt(r.thinkingTokens)), ' tok') : null,
+      el('span', {}, 'cost ', el('b', {}, fmtUsd(r.costUsd))),
+      el('span', {}, 'ran ', el('b', {}, new Date(r.ranAt).toLocaleString())),
+    ));
+    if (r.error) out.append(sec('The error', null, true, pre(r.error)));
+    const checks = r.checks ?? [];
+    if (checks.length) {
+      const t = el('table', { class: 'grid' });
+      t.append(el('thead', {}, el('tr', {}, ...['check', 'expected', 'the model gave', ''].map((h) => el('th', {}, h)))));
+      t.append(el('tbody', {}, ...checks.map((c) => el('tr', { class: c.pass ? '' : 'failrow' },
+        el('td', { class: 'mono' }, c.key), el('td', {}, gen(c.expected)), el('td', {}, gen(c.actual)), el('td', {}, el('span', { class: `chip ${c.pass ? 'ok' : 'fail'}` }, c.pass ? 'ok' : 'wrong'))))));
+      const failed = checks.filter((c) => !c.pass).length;
+      out.append(sec('The checks', failed ? `${failed} of ${checks.length} failed` : `all ${checks.length} passed`, true, el('div', { class: 'scroll' }, t)));
+    }
+    const o = r.output;
+    if (o && Array.isArray(o.calls)) {
+      // The planner: a tool loop. Each turn = one model answer; each call shows what the harness answered it with.
+      const turns = [...new Set([...o.calls.map((k) => k.turn ?? 1), ...(o.texts ?? []).map((t) => t.turn)])].sort((a, b) => a - b);
+      const body = el('div', {});
+      for (const turn of turns) {
+        body.append(el('div', { class: 'turn' }, `model turn ${turn}`));
+        for (const t of (o.texts ?? []).filter((x) => x.turn === turn)) body.append(el('div', { class: 'box' }, el('div', { class: 'who note' }, 'text the model wrote'), el('div', { class: 'txt' }, t.text)));
+        body.append(el('div', { class: 'stack' }, ...o.calls.filter((k) => (k.turn ?? 1) === turn).map((k) => el('div', { class: 'call' },
+          el('div', { class: 'name' }, k.name),
+          gen(k.args ?? {}),
+          k.result !== undefined && k.result !== null ? el('div', { class: 'res' }, el('span', { class: 'note' }, 'the harness answered: '), el('span', { class: 'txt' }, String(k.result))) : null))));
+      }
+      out.append(sec('What the model did, turn by turn', `${o.calls.length} tool calls in ${turns.length} turns · the run ended: ${o.ended ?? 'unknown'}`, true, body));
+    } else if (o !== null && o !== undefined) {
+      out.append(sec("The model's answer", null, true, gen(o)));
+    }
+    if (r.info && Object.keys(r.info).length) out.append(sec('Extra detail from the judge', 'not scored', false, gen(r.info)));
+    out.append(sec('The raw answer (JSON)', null, false, pre(JSON.stringify(o, null, 2))));
+    return out;
+  }
+
+  function openCase(stage, id, model) {
+    const book = BOOK.stages[stage];
+    const list = book?.cases ?? [];
+    const at = list.findIndex((c) => c.id === id);
+    const c = at >= 0 ? list[at] : null;
+    const results = RUN.results.filter((r) => r.stage === stage && r.caseId === id);
+    if (!c && results.length === 0) return;
+    let row = results.find((r) => r.model === model) ?? results[0] ?? null;
+    if (stage !== active) select(stage);
+    history.replaceState(null, '', `#${stage}/${encodeURIComponent(id)}${row ? `/${encodeURIComponent(row.model)}` : ''}`);
+    document.body.style.overflow = 'hidden';
+
+    const nav = (step) => el('button', { class: 'btn', type: 'button', onclick: () => openCase(stage, list[at + step].id, row?.model ?? null) }, step < 0 ? '← previous' : 'next →');
+    const prev = nav(-1), next = nav(1);
+    prev.disabled = at <= 0; next.disabled = at < 0 || at >= list.length - 1;
+    const inner = el('div', { class: 'cv-in' },
+      el('div', { class: 'cv-bar' }, el('h2', {}, id), el('span', { class: 'pill' }, STAGE_TITLES[stage] ?? stage), at >= 0 ? el('span', { class: 'note' }, `case ${at + 1} of ${list.length}`) : null,
+        el('span', { class: 'grow' }), prev, next, el('button', { class: 'btn', type: 'button', onclick: closeCase }, 'close ✕')),
+      el('p', { class: 'proves' }, c?.notes ?? results[0]?.notes ?? ''),
+    );
+
+    if (!c) inner.append(el('p', { class: 'warn' }, 'This case is no longer in the case file. Only the stored result is shown.'));
+    else {
+      // 1. the input, field by field, as the case file holds it
+      const { expected, expects, ...input } = c.input;
+      const inputCard = el('section', { class: 'card' }, el('h3', {}, '1. What the model gets'), el('p', { class: 'sub' }, 'The case as written in the case file. The harness turns it into the prompt of step 3.'));
+      for (const [k, v] of Object.entries(input)) inputCard.append(sec(INPUT_LABELS[k] ?? k, INPUT_LABELS[k] ? k : null, true, inputField(k, v, book.shared)));
+      if (Object.keys(book.shared).length) inputCard.append(sec('Shared setup of this stage', 'the same for every case', false, gen(book.shared)));
+      inner.append(inputCard);
+
+      // 2. the expectations
+      const want = expected ?? expects;
+      inner.append(el('section', { class: 'card' }, el('h3', {}, '2. What the answer must be'),
+        el('p', { class: 'sub' }, 'Checked in code after the answer comes back. A field that is not listed is not checked. A list means any of its values is accepted.'),
+        want === undefined ? el('p', { class: 'note' }, 'No expectations in the case file.') : gen(want)));
+
+      // 3. the prompt the harness builds for the case
+      const promptCard = el('section', { class: 'card' }, el('h3', {}, '3. The prompt'),
+        el('p', { class: 'sub' }, 'The exact request the harness sends for this case, built by the same code the app uses.'),
+        el('p', { class: 'warn' }, `Built from the code as it is now (${new Date(BOOK.builtAt).toLocaleString()}). A results file made before a prompt change was answered against an older prompt.`));
+      const q = c.request;
+      if (!q) promptCard.append(el('p', { class: 'err' }, `The prompt could not be built: ${c.buildError ?? 'unknown error'}`));
+      else {
+        const system = q.system === null ? null : BOOK.systems[q.system];
+        if (system) promptCard.append(sec('The instructions', `system prompt · ${chars(system.length)} · the same for every case that shares them`, false, pre(system)));
+        q.parts.forEach((p, i) => {
+          if (p.kind === 'text') promptCard.append(sec(q.parts.length > 1 ? `The input, part ${i + 1}` : 'The input', `user message · ${chars(p.text.length)}`, true, pre(p.text)));
+          else promptCard.append(sec(q.parts.length > 1 ? `The input, part ${i + 1}` : 'The input', 'a file', true, el('p', {}, `The document itself is attached (${p.mimeType}, ${Math.round(p.sizeBytes / 1024).toLocaleString()} KB). It is shown in step 1.`)));
+        });
+        if (q.hasTools && book.tools) {
+          promptCard.append(sec('The tools the model may call', `${book.tools.length} tools`, false,
+            el('div', { class: 'stack' }, ...book.tools.map((t) => el('details', { class: 'box' }, el('summary', {}, el('span', { class: 'mono' }, el('b', {}, t.name)), el('span', { class: 'note' }, ` — ${t.description}`)), pre(JSON.stringify(t.parameters, null, 2)))))));
+        }
+        if (q.loop) promptCard.append(sec('How the run ends', 'tool loop', false, el('div', {}, el('p', {}, 'The model answers with tool calls. The harness answers each call with a prepared result. The run ends when the model calls one of: ', el('b', { class: 'mono' }, q.loop.terminalTools.join(', ')), '.'), q.loop.correctiveNote ? el('div', {}, el('p', { class: 'note' }, 'The note sent after a turn with no tool call:'), pre(q.loop.correctiveNote)) : null)));
+        if (!q.hasTools && book.answerSchema) promptCard.append(sec('The form the answer must fill', 'JSON schema', false, pre(JSON.stringify(book.answerSchema, null, 2))));
+        promptCard.append(el('p', { class: 'note' }, `temperature ${q.temperature}`));
+      }
+      inner.append(promptCard);
+    }
+
+    // 4. the answers of this results file
+    const resultCard = el('section', { class: 'card' }, el('h3', {}, '4. What the model answered'));
+    if (results.length === 0) resultCard.append(el('p', { class: 'note' }, 'This results file holds no run of this case.'));
+    else {
+      const slot = el('div', {});
+      const buttons = el('div', { class: 'statline' });
+      const show = (r) => {
+        row = r;
+        history.replaceState(null, '', `#${stage}/${encodeURIComponent(id)}/${encodeURIComponent(r.model)}`);
+        buttons.replaceChildren(...results.map((x) => el('button', { class: 'btn', type: 'button', 'aria-pressed': String(x === r), onclick: () => show(x) }, x.model, ' ', el('span', { class: `chip ${x.pass ? 'ok' : 'fail'}` }, x.error ? 'error' : x.pass ? 'pass' : 'fail'))));
+        slot.replaceChildren(resultView(r));
+      };
+      resultCard.append(el('p', { class: 'sub' }, results.length > 1 ? 'One answer per model. Pick a model.' : 'The answer stored in this results file.'), buttons, slot);
+      show(row);
+    }
+    inner.append(resultCard);
+    cv.replaceChildren(inner);
+    cv.hidden = false;
+    cv.scrollTop = 0;
   }
 
   // ---- scatter
@@ -375,6 +673,7 @@
     tabs.append(tab);
     panels.append(buildPanel(stage));
   }
+  if (hashCase) openCase(active, hashCase, hashModel ?? null);
 
   document.getElementById('theme').addEventListener('click', () => {
     const root = document.documentElement;

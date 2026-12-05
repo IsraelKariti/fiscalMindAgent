@@ -41,6 +41,17 @@ input / output / thinking tokens, cost — click a header to sort, click a row t
 checks, expected vs actual, and the message / reasoning / evidence the model produced) and the cost-vs-speed
 scatter of the models that scored 100% (avg latency x avg cost per call, hover a dot). Dark / light toggle.
 
+Below them, every tab lists **the cases of the stage** (from `evals/cases/<stage>.json`, also for a stage the results
+file did not run) with each model's pass / fail. Click a case (there, or its id in a model's rows) for the **case
+view**: 1. the input as written (the conversation as chat bubbles, the test document embedded), 2. the expected
+answer, 3. the prompt (instructions, input, tools or answer schema), 4. each model's answer — every check with
+expected vs given, and for the planner every tool call per turn with the result the harness answered. The address
+keeps the case (`#planner/dec_51/<model>`). The prompt is built when the page is built (`evals/caseBook.ts`, the
+stage's own `build()`, no model call), so it is today's prompt: a results file made before a prompt change was
+answered against an older one. Through `serve.ts` the header also has a picker of every results file (`?run=<name>`)
+and the documents load from `/files/<name>`; opened as a plain file, the page finds them at `../files/`. Build the
+page from the repo root (`.env` is read from the working directory).
+
 ## What is judged, per stage
 
 | Stage | Cases | Code judge |
@@ -89,7 +100,7 @@ The file is rewritten after every call, so a crashed run still leaves partial re
 - `evals/stages.ts` — per stage: case → request (+ parse), response → checks.
 - `evals/run.ts` — the loop, the results file, the console summary. `evals/isolate.ts` — closes the Redis client
   a transitive import opens.
-- `evals/report.ts` + `evals/report-template.html` — the page; `evals/serve.ts` — optional local server;
+- `evals/report.ts` + `evals/report-template.html` — the page; `evals/caseBook.ts` — the cases + prompts it embeds; `evals/serve.ts` — optional local server;
   `evals/rejudge.ts` — re-judge without calls.
 - `evals/tsconfig.json` — typecheck config (`npx tsc -p evals/tsconfig.json`).
 - `evals/data/` (LLM log) and `evals/results/run-*.json` are gitignored.

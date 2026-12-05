@@ -29,7 +29,27 @@ http
           res.end(`no results file: ${src}`);
           return;
         }
-        await buildReport(src, path.join(RESULTS, 'report.html'));
+        // Every results file, newest first: the page's run picker (?run=<name>).
+        const runFiles = fs
+          .readdirSync(RESULTS)
+          .filter((f) => f.endsWith('.json'))
+          .map((f) => ({ f, at: fs.statSync(path.join(RESULTS, f)).mtimeMs }))
+          .sort((a, b) => b.at - a.at)
+          .map((x) => x.f);
+        await buildReport(src, path.join(RESULTS, 'report.html'), { runFiles });
+      }
+      // A case's test document (evals/files/), linked and embedded by the case view as ../files/<name>.
+      if (name.startsWith('files/')) {
+        const doc = path.join(HERE, 'files', path.basename(name));
+        if (!fs.existsSync(doc)) {
+          res.writeHead(404);
+          res.end('not found');
+          return;
+        }
+        const type = doc.endsWith('.pdf') ? 'application/pdf' : doc.endsWith('.png') ? 'image/png' : /\.jpe?g$/.test(doc) ? 'image/jpeg' : 'application/octet-stream';
+        res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
+        fs.createReadStream(doc).pipe(res);
+        return;
       }
       const file = path.join(RESULTS, path.basename(name));
       if (!fs.existsSync(file)) {

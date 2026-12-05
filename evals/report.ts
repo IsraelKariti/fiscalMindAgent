@@ -13,7 +13,8 @@ import { computeCost, getPricingForModel } from '../src/llm/pricing.js';
  *
  * Cost is recomputed here from the stored tokens with the current LiteLLM price
  * table (src/llm/pricing.ts), so a model priced after the run still gets a
- * cost. run.ts calls buildReport() at the end of every run.
+ * cost. run.ts calls buildReport() at the end of every run. The page also gets the case book
+ * (evals/caseBook.ts): every case of every stage with its input and the request built for it.
  */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -29,8 +30,8 @@ interface ReportRow {
   cachedTokens: number;
 }
 
-export async function buildReport(inFile: string, outFile: string): Promise<string> {
-  const run = JSON.parse(fs.readFileSync(inFile, 'utf8')) as { models?: string[]; results: ReportRow[]; pricing?: Record<string, unknown> };
+export async function buildReport(inFile: string, outFile: string, opts: { runFiles?: string[] } = {}): Promise<string> {
+  const run = JSON.parse(fs.readFileSync(inFile, 'utf8')) as { models?: string[]; results: ReportRow[]; pricing?: Record<string, unknown>; caseBook?: unknown; runFile?: string; runFiles?: string[] };
   for (const r of run.results) {
     if ((r.costUsd === null || r.costUsd === undefined) && !r.error) {
       const pricing = await getPricingForModel(r.model);
@@ -39,6 +40,14 @@ export async function buildReport(inFile: string, outFile: string): Promise<stri
   }
   run.pricing = {};
   for (const m of run.models ?? []) run.pricing[m] = await getPricingForModel(m);
+  // The case book (every case as written + the request built for it now). stages.ts pulls the platform's
+  // modules in, one of which opens a Redis client at import: isolate.ts closes it first, like run.ts does.
+  const { quietRedis } = await import('./isolate.js');
+  quietRedis();
+  const { buildCaseBook } = await import('./caseBook.js');
+  run.caseBook = await buildCaseBook();
+  run.runFile = path.basename(inFile);
+  run.runFiles = opts.runFiles ?? [];
   const json = JSON.stringify(run).replace(/<\//g, '<\\/');
   const html = fs.readFileSync(TEMPLATE, 'utf8').replace('/*__DATA__*/null', json);
   fs.writeFileSync(outFile, html);

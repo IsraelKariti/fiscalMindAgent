@@ -148,8 +148,6 @@ export interface ClientRow {
   deleted_by: string | null;
   /** Admin test client (migration 067, openspec `admin-test-client`): hidden from every accountant-facing roster; only the admin's view-as lists it. */
   is_test: boolean;
-  /** The document types whose requirements paragraph the planner query already showed, in first-shown order (091, openspec `planner-static-type-requirements`). Only grows at its end. */
-  planner_type_keys: string[];
   created_at: Date;
   updated_at: Date;
 }

@@ -173,11 +173,11 @@ describe('sectionPartsOf: the items of a query section', () => {
   });
 
   it('DOCUMENT TYPE REQUIREMENTS: the opening line is text, then one item per type', () => {
-    const text = buildTypeRequirementsSection(TOKEN, ['bank_balance', 'study_fund'], 2025);
+    const text = buildTypeRequirementsSection(TOKEN, 2025);
     const parts = partsOf(text);
-    assert.deepEqual(kinds(parts), ['text', 'item', 'item']);
-    assert.ok(parts[1]!.text.startsWith('[type: bank_balance] '));
-    assert.ok(parts[2]!.text.startsWith('[type: study_fund] '));
+    assert.equal(parts[0]!.kind, 'text');
+    assert.ok(parts.length >= 18);
+    assert.ok(parts.slice(1).every((p) => p.kind === 'item' && p.text.startsWith('[type: ')));
     assertWhole(text);
   });
 

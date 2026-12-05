@@ -14,7 +14,7 @@ import {
 import { loadPrompt, renderTemplate } from '../shared/promptFile.js';
 import type { HiddenTemplate } from './templatePurpose.js';
 import { formatUpcomingDates } from '../shared/upcomingDates.js';
-import { getCatalogPaper, getCatalogType, isEmployerBound, isInstitutionBound } from './catalog.js';
+import { CAPITAL_DOCUMENT_CATALOG, getCatalogPaper, getCatalogType, isEmployerBound, isInstitutionBound } from './catalog.js';
 import { provenFactsLine, provenFactsOf } from './provenFacts.js';
 import { vehicleEvidenceOf, vehicleFactsLine } from './vehicleDeclaration.js';
 import { MAX_EMPLOYER, cleanEmployer } from './splitChildNames.js';
@@ -376,46 +376,25 @@ export function typeKeyNeedingRequirements(doc: Pick<ClientDocumentRow, 'status'
   return text !== null && text !== doc.description ? doc.type_key : null;
 }
 
-/**
- * The types the DOCUMENT TYPE REQUIREMENTS section shows on this run: the
- * ones already shown to the client, in their stored order, then every type a
- * document line needs now and was never shown, in document order. Nothing is
- * ever removed or moved, so the section only grows at its end and the start
- * of the input repeats byte for byte (openspec `planner-static-type-requirements`).
- */
-export function nextShownTypeKeys(stored: readonly string[], documents: readonly Pick<ClientDocumentRow, 'status' | 'type_key' | 'description'>[], taxYear?: number): string[] {
-  const keys = [...stored];
-  const seen = new Set(keys);
-  for (const doc of documents) {
-    const key = typeKeyNeedingRequirements(doc, taxYear);
-    if (key !== null && !seen.has(key)) {
-      seen.add(key);
-      keys.push(key);
-    }
-  }
-  return keys;
-}
-
 /** What a document line prints in place of the requirements paragraph: where the paragraph is. */
 export function typeRequirementsReference(typeKey: string): string {
   return `דרישות הסוג: ראו ${TYPE_REQUIREMENTS_SECTION}, סוג ${typeKey}`;
 }
 
 /**
- * The requirements paragraph of each document type of the client, once per
- * type, in the given order (openspec `planner-static-type-requirements`). It
- * sits before the earlier conversation and holds nothing that depends on the
- * run, on a document's status or on the thread, so the provider's prompt
- * cache serves it. A key the catalog no longer has is skipped. No entry → no
- * section.
+ * The requirements paragraph of every document type of the catalog, once per
+ * type, in catalog order (openspec `planner-static-type-requirements`). It
+ * sits before the earlier conversation and depends on the tax year only —
+ * not on the client's documents, their status, the thread or the run — so it
+ * is the same on every call of a client and the provider's prompt cache
+ * serves it. The whole catalog is shown (17 types, about 5,300 characters):
+ * a section that listed only the client's types would change, and rewrite
+ * the earlier conversation to the cache, on every first document of a type.
+ * No tax year → no line can need a paragraph → no section.
  */
-export function buildTypeRequirementsSection(token: string, typeKeys: readonly string[], taxYear?: number): string {
+export function buildTypeRequirementsSection(token: string, taxYear?: number): string {
   if (taxYear === undefined) return '';
-  const entries = typeKeys.flatMap((key) => {
-    const text = typeRequirementsText(key, taxYear);
-    return text === null ? [] : [`[type: ${key}] ${text}`];
-  });
-  if (entries.length === 0) return '';
+  const entries = CAPITAL_DOCUMENT_CATALOG.map((type) => `[type: ${type.key}] ${type.descriptionHe.replaceAll('{{tax_year}}', String(taxYear))}`);
   const intro = 'דרישות המשרד לכל סוג מסמך: צורות המסמך המתקבלות והפרטים הנדרשים. שורה ב-REQUIRED DOCUMENTS מפנה לכאן לפי מפתח הסוג שלה ("דרישות הסוג: ראו ..., סוג <מפתח>").';
   return `${fence(token, TYPE_REQUIREMENTS_SECTION)}\n${intro}\n\n${entries.join('\n')}\n${endFence(token, TYPE_REQUIREMENTS_SECTION)}`;
 }
@@ -989,8 +968,6 @@ export function buildPrompt(
   teamQuestions: readonly TeamQuestionRow[] = [],
   /** By row id, the fetch sites a company answer would unlock for a row that names none (openspec `item-company-clarification`). */
   companySites: ReadonlyMap<string, string[]> = new Map(),
-  /** The document types the DOCUMENT TYPE REQUIREMENTS section shows, in order (`nextShownTypeKeys`; openspec `planner-static-type-requirements`). */
-  shownTypeKeys: readonly string[] = [],
 ): Prompt {
   // Fixed per client, so the start of the input repeats on every run of this client.
   const token = plannerFenceToken(client.id, env.SECRET_ENC_KEY);
@@ -1011,11 +988,11 @@ export function buildPrompt(
   ].filter((s) => s !== '');
   // Ordered by how often each part changes (openspec `planner-prompt-caching`):
   // the submitted questionnaire (fixed after kickoff), the document type
-  // requirements (grow at their end, only on a first document of a type), the
-  // earlier conversation (only grows), then the per-run sections, then the
-  // client's new messages, which the model must read last.
+  // requirements (the whole catalog: changed only by a deploy), the earlier
+  // conversation (only grows), then the per-run sections, then the client's
+  // new messages, which the model must read last.
   const formAnswers = buildFormAnswersSection(token, client);
-  const typeRequirements = buildTypeRequirementsSection(token, shownTypeKeys, taxYear);
+  const typeRequirements = buildTypeRequirementsSection(token, taxYear);
   const fixedParts = [formAnswers, typeRequirements].filter((s) => s !== '').map((s) => `${s}\n\n`);
   const oldParts = buildOldConversationParts(token, earlier);
   const tail = [

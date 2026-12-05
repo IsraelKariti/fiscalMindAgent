@@ -35,6 +35,7 @@ const {
   FILES_SECTION,
   PLATFORM_SECTIONS,
   THREAD_SECTIONS,
+  TYPE_REQUIREMENTS_SECTION,
 } = await import('../src/agents/declarationOfCapital/prompt.js');
 const { cacheMarksOf, sentRequestOf, splitInputBlocks } = await import('../src/gemini/wireRequest.js');
 const { generateContentAnthropic } = await import('../src/gemini/anthropic.js');
@@ -271,7 +272,7 @@ describe('the input of the planner (buildPrompt)', () => {
     ].map((marker) => contents.indexOf(marker));
     assert.ok(order.every((at) => at >= 0), JSON.stringify(order));
     assert.deepEqual([...order].sort((a, b) => a - b), order);
-    assert.equal(order[0], 0, 'the first line of the input is the opening fence of the earlier conversation');
+    assert.equal(contents.indexOf(`--- ${TYPE_REQUIREMENTS_SECTION} [${token}] ---`), 0, 'the first line of the input is the opening fence of the type requirements');
     assert.ok(contents.endsWith('Decide the next action now.'));
     // The draft sits between the two thread sections and in neither of them.
     assert.equal(contents.split('טיוטה שלא נשלחה').length, 2);
@@ -282,22 +283,22 @@ describe('the input of the planner (buildPrompt)', () => {
     const { contents, inputBlocks } = build(history, [], new Date('2026-11-21T10:00:00.000Z'));
     const blocks = splitInputBlocks(contents, inputBlocks);
     assert.equal(blocks.join(''), contents);
-    assert.equal(blocks.length, 9);
-    assert.equal(inputBlocks.cacheBoundary, 7);
-    assert.ok(blocks[7]!.endsWith('תשובה 4'));
-    assert.ok(blocks[8]!.startsWith(`\n--- END ${THREAD_SECTIONS.earlier} [${token}] ---\n\n--- ${PLATFORM_SECTIONS.runContext}`));
+    assert.equal(blocks.length, 10);
+    assert.equal(inputBlocks.cacheBoundary, 8);
+    assert.ok(blocks[8]!.endsWith('תשובה 4'));
+    assert.ok(blocks[9]!.startsWith(`\n--- END ${THREAD_SECTIONS.earlier} [${token}] ---\n\n--- ${PLATFORM_SECTIONS.runContext}`));
   });
 
   it('no earlier message: no boundary, and the first line still carries the token', () => {
     const first = build([], [], new Date('2026-11-21T10:00:00.000Z'));
     assert.equal(first.inputBlocks.cacheBoundary, null);
-    assert.equal(first.contents.split('\n')[0], `--- ${THREAD_SECTIONS.earlier} [${token}] ---`);
+    assert.equal(first.contents.split('\n')[0], `--- ${TYPE_REQUIREMENTS_SECTION} [${token}] ---`);
     const inboundOnly = build([message('x1', 'inbound', 'שלום')], [], new Date('2026-11-21T10:00:00.000Z'));
     assert.equal(inboundOnly.inputBlocks.cacheBoundary, null);
     assert.match(inboundOnly.contents, new RegExp(`--- ${THREAD_SECTIONS.fresh.replace(/[()+]/g, '\\$&')} \\[${token}\\] ---\\n\\[#1\\] `));
   });
 
-  it('byte-stable: a later clock, a newly analysed file and two more messages leave the first 8 blocks identical', () => {
+  it('byte-stable: a later clock, a newly analysed file and two more messages leave the first 9 blocks identical', () => {
     const first = build(eight, [file('f1', 'in2')], new Date('2026-11-21T10:00:00.000Z'));
     const later = build(
       [...eight, message('in5', 'inbound', 'הודעה חדשה'), message('out5', 'outbound', 'תשובה 5')],
@@ -306,11 +307,11 @@ describe('the input of the planner (buildPrompt)', () => {
     );
     const a = splitInputBlocks(first.contents, first.inputBlocks);
     const b = splitInputBlocks(later.contents, later.inputBlocks);
-    assert.equal(first.inputBlocks.cacheBoundary, 7);
-    assert.equal(later.inputBlocks.cacheBoundary, 9);
-    assert.deepEqual(b.slice(0, 8), a.slice(0, 8));
-    assert.ok(later.contents.startsWith(a.slice(0, 8).join('')), 'the earlier conversation of the first run opens the later input');
-    assert.notEqual(a[8], b[8]);
+    assert.equal(first.inputBlocks.cacheBoundary, 8);
+    assert.equal(later.inputBlocks.cacheBoundary, 10);
+    assert.deepEqual(b.slice(0, 9), a.slice(0, 9));
+    assert.ok(later.contents.startsWith(a.slice(0, 9).join('')), 'the earlier conversation of the first run opens the later input');
+    assert.notEqual(a[9], b[9]);
   });
 
   // openspec `cache-submitted-questionnaire`: the questionnaire is fixed after kickoff, so it opens the input.
@@ -341,12 +342,12 @@ describe('the input of the planner (buildPrompt)', () => {
       const { contents, inputBlocks } = buildAnswered([...eight, message('in5', 'inbound', 'הודעה חדשה')], [], new Date('2026-11-21T10:00:00.000Z'));
       const blocks = splitInputBlocks(contents, inputBlocks);
       assert.equal(blocks.join(''), contents);
-      assert.equal(blocks.length, 10);
-      assert.equal(inputBlocks.cacheBoundary, 8);
+      assert.equal(blocks.length, 11);
+      assert.equal(inputBlocks.cacheBoundary, 9);
       assert.ok(blocks[0]!.startsWith(open));
       assert.ok(blocks[0]!.endsWith(`--- END SUBMITTED QUESTIONNAIRE [${token}] ---\n\n`));
-      assert.ok(blocks[1]!.startsWith(`--- ${THREAD_SECTIONS.earlier} [${token}] ---`));
-      assert.ok(blocks[8]!.endsWith('תשובה 4'));
+      assert.ok(blocks[2]!.startsWith(`--- ${THREAD_SECTIONS.earlier} [${token}] ---`));
+      assert.ok(blocks[9]!.endsWith('תשובה 4'));
     });
 
     it('no earlier message: no boundary, and the first line is the questionnaire fence with the token', () => {
@@ -355,7 +356,7 @@ describe('the input of the planner (buildPrompt)', () => {
       assert.equal(first.contents.split('\n')[0], open);
     });
 
-    it('byte-stable: a later clock, a newly analysed file and two more messages leave the first 9 blocks identical', () => {
+    it('byte-stable: a later clock, a newly analysed file and two more messages leave the first 10 blocks identical', () => {
       const first = buildAnswered(eight, [file('f1', 'in2')], new Date('2026-11-21T10:00:00.000Z'));
       const later = buildAnswered(
         [...eight, message('in5', 'inbound', 'הודעה חדשה'), message('out5', 'outbound', 'תשובה 5')],
@@ -364,10 +365,10 @@ describe('the input of the planner (buildPrompt)', () => {
       );
       const a = splitInputBlocks(first.contents, first.inputBlocks);
       const b = splitInputBlocks(later.contents, later.inputBlocks);
-      assert.equal(first.inputBlocks.cacheBoundary, 8);
-      assert.equal(later.inputBlocks.cacheBoundary, 10);
-      assert.deepEqual(b.slice(0, 9), a.slice(0, 9));
-      assert.ok(later.contents.startsWith(a.slice(0, 9).join('')), 'the questionnaire and the earlier conversation of the first run open the later input');
+      assert.equal(first.inputBlocks.cacheBoundary, 9);
+      assert.equal(later.inputBlocks.cacheBoundary, 11);
+      assert.deepEqual(b.slice(0, 10), a.slice(0, 10));
+      assert.ok(later.contents.startsWith(a.slice(0, 10).join('')), 'the questionnaire and the earlier conversation of the first run open the later input');
     });
 
     it('the system instruction is the same with and without a questionnaire and holds no answer', () => {

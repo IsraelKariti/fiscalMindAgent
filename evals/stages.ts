@@ -42,7 +42,6 @@ import { allowedDocumentFetchActions, type DecisionContext, type IntakeDecisionS
 import { judgeRun, type RunEndingKind } from '../src/agents/declarationOfCapital/decisionJudge.js';
 import {
   buildPrompt,
-  nextShownTypeKeys,
   type IntakePromptInput,
   type DocumentFetchPromptInput,
   type VerificationResultPromptInput,
@@ -870,7 +869,6 @@ function clientRow(c: DecideCase): ClientRow {
     deleted_at: null,
     deleted_by: null,
     is_test: false,
-    planner_type_keys: [],
     created_at: createdAt,
     updated_at: createdAt,
   };
@@ -1210,8 +1208,6 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       decisionCtx.intake?.selfEvidentFiles ?? new Map(),
       teamQuestions,
       companySites,
-      // A case starts with no stored list: every type its documents need is shown (openspec `planner-static-type-requirements`).
-      nextShownTypeKeys([], documents, taxYear),
     );
     const { spec } = buildDecisionCall({ systemInstruction: prompt.systemInstruction, contents: prompt.contents, inputBlocks: prompt.inputBlocks, ctx: decisionCtx, execute: cannedExecutor(c) });
     // The planner runs a tool loop (openspec `planner-answer-tools`); the judge reads the calls of every turn with their results.

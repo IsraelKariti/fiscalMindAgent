@@ -754,13 +754,3 @@ export async function setDeclarationEngagement(
 export async function updateName(id: string, name: string): Promise<void> {
   await pool.query('UPDATE clients SET name = $2, updated_at = now() WHERE id = $1', [id, name]);
 }
-
-/**
- * Stores the document types the planner query already showed (091, openspec
- * `planner-static-type-requirements`). The caller passes the whole list: the
- * stored keys in their order, then the new ones. updated_at is left alone —
- * nobody edited the client.
- */
-export async function setPlannerTypeKeys(id: string, typeKeys: readonly string[]): Promise<void> {
-  await pool.query('UPDATE clients SET planner_type_keys = $2 WHERE id = $1', [id, [...typeKeys]]);
-}

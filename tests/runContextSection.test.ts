@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDocumentFetchSection, buildPrompt, buildRunContextSection, buildSystemPrompt, PLATFORM_SECTIONS, PROMPT_PLACEHOLDERS, THREAD_SECTIONS, UPCOMING_DATES_RULE } from '../src/agents/declarationOfCapital/prompt.js';
+import { buildDocumentFetchSection, buildPrompt, buildRunContextSection, buildSystemPrompt, PLATFORM_SECTIONS, PROMPT_PLACEHOLDERS, THREAD_SECTIONS, TYPE_REQUIREMENTS_SECTION, UPCOMING_DATES_RULE } from '../src/agents/declarationOfCapital/prompt.js';
 import type { DocumentFetchPromptInput } from '../src/agents/declarationOfCapital/prompt.js';
 import type { ClientRow, EmailRow, UserRow } from '../src/db/types.js';
 import { documentTypeState } from '../src/agents/declarationOfCapital/documentFetch/typeState.js';
@@ -59,12 +59,12 @@ describe('RUN CONTEXT prompt section (buildRunContextSection)', () => {
 describe('planner prompt layout (buildPrompt)', () => {
   const prompt = (name: string, phone: string, acc: string, now: Date) => buildPrompt(client(name, phone), accountant(acc), [], [], [], now, undefined, [], 2025);
 
-  it('the first line is the opening fence of the earlier conversation; RUN CONTEXT is the first per-run section, right after it', () => {
+  it('the first line is the opening fence of the type requirements; RUN CONTEXT is the first per-run section, right after it', () => {
     const { contents } = prompt('ניב תמיר', '+972501234567', 'פלתיאל אפרתי', new Date('2026-11-11T00:28:00Z'));
     const first = contents.split('\n')[0]!;
     const token = first.match(/\[([0-9a-f]{8})\] ---$/)?.[1];
     assert.ok(token, first);
-    assert.equal(first, `--- ${THREAD_SECTIONS.earlier} [${token}] ---`);
+    assert.equal(first, `--- ${TYPE_REQUIREMENTS_SECTION} [${token}] ---`);
     const closed = `--- END ${THREAD_SECTIONS.earlier} [${token}] ---\n\n`;
     const at = contents.indexOf(closed);
     assert.ok(at > 0, contents.slice(0, 300));

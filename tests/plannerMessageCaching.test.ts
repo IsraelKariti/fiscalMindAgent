@@ -26,13 +26,12 @@ const { cacheWriteCost, cacheWriteLines } = await import('../web/src/components/
 const { fenceTokenFault, plannerFenceToken } = await import('../src/agents/shared/promptSafety.js');
 const { normalizeFollowUpMessage, validateTeamQuestion } = await import('../src/agents/declarationOfCapital/decisionSchema.js');
 const {
-  buildFilesSection,
   buildNewMessagesSection,
   buildOldConversationParts,
   buildPrompt,
+  filesByMessage,
   joinInputParts,
   splitThreadAtLastOutbound,
-  FILES_SECTION,
   PLATFORM_SECTIONS,
   THREAD_SECTIONS,
   TYPE_REQUIREMENTS_SECTION,
@@ -197,24 +196,36 @@ describe('splitThreadAtLastOutbound', () => {
   });
 });
 
-describe('the FILES section', () => {
+// openspec `planner-files-under-messages`: a message shows its files under its text; there is no FILES section.
+describe('the files of a message (filesByMessage, renderThreadMessage)', () => {
   const history = [message('m1', 'outbound', 'נא לשלוח אישור'), message('m2', 'inbound', 'מצורף')];
   const lost = new Map([['m2', [{ index: 2, contentType: 'application/pdf', fileNameHint: 'lost.pdf', attempts: 3 }]]]) as never;
 
-  it('lists two stored files and one lost file under the number of their message; the message shows text only', () => {
-    const section = buildFilesSection(TOKEN, history, [file('f1', 'm2', analysed), file('f2', 'm2')], lost);
-    assert.ok(section.startsWith(`--- ${FILES_SECTION} [${TOKEN}] ---\n`));
-    assert.ok(section.endsWith(`--- END ${FILES_SECTION} [${TOKEN}] ---`));
-    assert.match(section, /Message #2 \[message id: m2\]:\nAttachments received and stored:/);
+  it('lists two stored files and one lost file under their message; a message with no file shows text only', () => {
+    const attachments = filesByMessage(history, [file('f1', 'm2', analysed), file('f2', 'm2'), file('f9', null as never)], lost);
+    assert.deepEqual([...attachments.keys()], ['m2'], 'a message with no file has no entry; a file with no message is not printed');
+    const parts = buildOldConversationParts(TOKEN, history, attachments);
+    assert.equal(parts.length, 2, 'one part per message');
+    assert.doesNotMatch(parts[0]!, /file id|Attachments|content analysis/);
+    const section = parts[1]!;
+    assert.match(section, /\[#2\] .*\[message id: m2\]\nמצורף\nAttachments received and stored:\n {2}- \[file id: f1\]/);
+    assert.doesNotMatch(section, /Message #2/);
+    assert.ok(section.endsWith('this file is NOT available'), 'the part ends where the message, with its files, ends');
+    assert.doesNotMatch(parts.join(''), /f9/);
     assert.match(section, /\[file id: f1\] f1\.pdf \(application\/pdf, 1000 bytes\)\n {4}content analysis \(from the file's actual contents\): verified content: bank balance certificate/);
     assert.match(section, /\[file id: f2\] f2\.pdf/);
     assert.match(section, /lost\.pdf \(application\/pdf\) — download failed after 3 attempts; this file is NOT available/);
-    const thread = buildOldConversationParts(TOKEN, history).join('');
-    assert.doesNotMatch(thread, /file id|Attachments|content analysis/);
   });
 
-  it('a client with no file has no section', () => {
-    assert.equal(buildFilesSection(TOKEN, history, []), '');
+  it('a client with no file: no attachment lines anywhere', () => {
+    assert.equal(filesByMessage(history, []).size, 0);
+    assert.doesNotMatch(buildOldConversationParts(TOKEN, history, filesByMessage(history, [])).join(''), /file id|Attachments|content analysis/);
+  });
+
+  it('a file of a new client message is listed under it in the new-messages section', () => {
+    const fresh = [message('m3', 'inbound', 'עוד קובץ')];
+    const section = buildNewMessagesSection(TOKEN, fresh, 2, filesByMessage(fresh, [file('f3', 'm3', analysed)]));
+    assert.match(section, /\[#3\] .*\nעוד קובץ\nAttachments received and stored:\n {2}- \[file id: f3\] f3\.pdf/);
   });
 });
 
@@ -257,12 +268,17 @@ describe('the input of the planner (buildPrompt)', () => {
 
   it('orders the sections: earlier conversation, per-run sections (RUN CONTEXT first), new messages last', () => {
     const history = [...eight, message('in5', 'inbound', 'הודעה חדשה')];
-    const { contents } = build(history, [file('f1', 'in2', analysed)], new Date('2026-11-21T10:00:00.000Z'));
+    const { contents } = build(history, [file('f1', 'in2', analysed), file('f5', 'in5')], new Date('2026-11-21T10:00:00.000Z'));
+    // No FILES section: a file of an earlier message sits in the earlier conversation, a file of a new message in the new messages.
+    assert.ok(!contents.includes('--- FILES ['));
+    const at = (marker: string) => contents.indexOf(marker);
+    assert.ok(at('[file id: f1]') > 0 && at('[file id: f1]') < at(`--- END ${THREAD_SECTIONS.earlier} [${token}] ---`));
+    assert.ok(at('[file id: f5]') > at(`--- ${THREAD_SECTIONS.fresh} [${token}] ---`));
+    assert.equal(contents.split('[file id: f1]').length, 2);
     const order = [
       `--- ${THREAD_SECTIONS.earlier} [${token}] ---`,
       `--- END ${THREAD_SECTIONS.earlier} [${token}] ---`,
       `--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`,
-      `--- ${FILES_SECTION} [${token}] ---`,
       '--- UNSENT DRAFTS',
       `--- ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`,
       `--- ${THREAD_SECTIONS.fresh} [${token}] ---`,
@@ -298,8 +314,8 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.match(inboundOnly.contents, new RegExp(`--- ${THREAD_SECTIONS.fresh.replace(/[()+]/g, '\\$&')} \\[${token}\\] ---\\n\\[#1\\] `));
   });
 
-  it('byte-stable: a later clock, a newly analysed file and two more messages leave the first 9 blocks identical', () => {
-    const first = build(eight, [file('f1', 'in2')], new Date('2026-11-21T10:00:00.000Z'));
+  it('byte-stable: a later clock, a new file and two more messages leave the first 9 blocks identical', () => {
+    const first = build(eight, [file('f1', 'in2', analysed)], new Date('2026-11-21T10:00:00.000Z'));
     const later = build(
       [...eight, message('in5', 'inbound', 'הודעה חדשה'), message('out5', 'outbound', 'תשובה 5')],
       [file('f1', 'in2', analysed), file('f2', 'in5')],
@@ -312,6 +328,21 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.deepEqual(b.slice(0, 9), a.slice(0, 9));
     assert.ok(later.contents.startsWith(a.slice(0, 9).join('')), 'the earlier conversation of the first run opens the later input');
     assert.notEqual(a[9], b[9]);
+  });
+
+  it('a file of an earlier message changes its lines: the messages before it stay, its message shows the new lines', () => {
+    const now = new Date('2026-11-21T10:00:00.000Z');
+    const first = build(eight, [file('f1', 'in2')], now);
+    const later = build(eight, [file('f1', 'in2', analysed)], now);
+    const a = splitInputBlocks(first.contents, first.inputBlocks);
+    const b = splitInputBlocks(later.contents, later.inputBlocks);
+    // Blocks: type requirements, then one per message; in2 is message 3.
+    assert.deepEqual(b.slice(0, 3), a.slice(0, 3));
+    assert.notEqual(a[3], b[3]);
+    assert.ok(a[3]!.includes('[file id: f1]') && b[3]!.includes('verified content: bank balance certificate'));
+    assert.equal(first.inputBlocks.cacheBoundary, later.inputBlocks.cacheBoundary);
+    const again = build(eight, [file('f1', 'in2', analysed)], new Date('2026-11-21T10:20:00.000Z'));
+    assert.deepEqual(splitInputBlocks(again.contents, again.inputBlocks).slice(0, 9), b.slice(0, 9), 'the next run is stable again');
   });
 
   // openspec `cache-submitted-questionnaire`: the questionnaire is fixed after kickoff, so it opens the input.
@@ -356,8 +387,8 @@ describe('the input of the planner (buildPrompt)', () => {
       assert.equal(first.contents.split('\n')[0], open);
     });
 
-    it('byte-stable: a later clock, a newly analysed file and two more messages leave the first 10 blocks identical', () => {
-      const first = buildAnswered(eight, [file('f1', 'in2')], new Date('2026-11-21T10:00:00.000Z'));
+    it('byte-stable: a later clock, a new file and two more messages leave the first 10 blocks identical', () => {
+      const first = buildAnswered(eight, [file('f1', 'in2', analysed)], new Date('2026-11-21T10:00:00.000Z'));
       const later = buildAnswered(
         [...eight, message('in5', 'inbound', 'הודעה חדשה'), message('out5', 'outbound', 'תשובה 5')],
         [file('f1', 'in2', analysed), file('f2', 'in5')],

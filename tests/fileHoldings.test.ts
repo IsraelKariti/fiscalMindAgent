@@ -1,7 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildAnalysisCall } from '../src/agents/declarationOfCapital/analyzeFile.js';
-import { buildFilesSection } from '../src/agents/declarationOfCapital/prompt.js';
+import { filesByMessage } from '../src/agents/declarationOfCapital/prompt.js';
+
+/** The attachment lines of every message, as the thread prints them under the messages. */
+const buildFilesSection = (_token: string, ...args: Parameters<typeof filesByMessage>): string => [...filesByMessage(...args).values()].join('\n\n');
+
 import { CAPITAL_DOCUMENT_CATALOG, isEmployerBound, isInstitutionBound } from '../src/agents/declarationOfCapital/catalog.js';
 import type { DocumentFileRow, EmailRow, FileAnalysis } from '../src/db/types.js';
 

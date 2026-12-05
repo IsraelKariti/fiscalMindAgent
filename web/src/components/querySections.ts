@@ -77,7 +77,7 @@ export function querySectionsOf(text: string): QueryBlock[] {
  * One piece of a section body (openspec `llm-call-modal-section-cards`): an
  * item the screen draws as a card, or lines that belong to no item. The text
  * is whole lines of the body, unchanged. `parts` — the item cut again into
- * inner cards (the files of one message in FILES).
+ * inner cards (the files of one message).
  */
 export type SectionPart = { kind: 'text'; text: string } | { kind: 'item'; text: string; parts?: SectionPart[] };
 
@@ -90,6 +90,8 @@ interface ItemRule {
   itemEnd?: 'blank' | 'unindented' | RegExp;
   /** A second cut inside each item. */
   inner?: ItemRule;
+  /** A start counts only after a line matching this was seen in the same lines (the lines before it are free text). */
+  onlyAfter?: RegExp;
 }
 
 /**
@@ -101,13 +103,21 @@ interface ItemRule {
 const ITEM_RULES: readonly (readonly [string, ItemRule])[] = [
   // buildFormAnswersSection: "שאלה: …\nתשובה: …", pairs joined by a blank line.
   ['SUBMITTED QUESTIONNAIRE', { itemStart: /^שאלה: /, afterBlankOnly: true }],
-  // renderThreadMessage: "[#N] <ISO time> | via: <channel> | FROM: …", messages joined by a blank line.
-  ['MESSAGE THREAD', { itemStart: /^\[#\d+\] \d{4}-\d{2}-\d{2}T[\d:.]+Z \| via: /, afterBlankOnly: true }],
+  // renderThreadMessage: "[#N] <ISO time> | via: <channel> | FROM: …", messages joined by a blank line. Under the
+  // text of a message, filesByMessage: an attachments heading, then file lines and their analysis, indented.
+  [
+    'MESSAGE THREAD',
+    {
+      itemStart: /^\[#\d+\] \d{4}-\d{2}-\d{2}T[\d:.]+Z \| via: /,
+      afterBlankOnly: true,
+      inner: { itemStart: /^ {2}- /, itemEnd: 'unindented', onlyAfter: /^Attachments (?:received and stored:|the client sent with this message that the platform could NOT store)/ },
+    },
+  ],
   // buildTypeRequirementsSection: one fixed opening line, a blank line, then one line per type.
   ['DOCUMENT TYPE REQUIREMENTS', { itemStart: /^\[type: [^\]]+\] / }],
   // buildDocumentsSection: one line per row.
   ['REQUIRED DOCUMENTS', { itemStart: /^\[id: [^\]]+\] / }],
-  // buildFilesSection: a group per message, joined by a blank line; inside it only file lines and their analysis are indented.
+  // Calls recorded before openspec `planner-files-under-messages`: a group per message, joined by a blank line; inside it only file lines and their analysis are indented.
   ['FILES', { itemStart: /^Message #\d+/, afterBlankOnly: true, inner: { itemStart: /^ {2}- /, itemEnd: 'unindented' } }],
   // buildDocumentFetchSection: a block per site, then a blank line and one closing sentence.
   ['WEBSITE DOWNLOADS', { itemStart: /^— מקור: /, itemEnd: 'blank' }],
@@ -156,8 +166,10 @@ function cutLines(lines: readonly string[], rule: ItemRule): SectionPart[] {
     const inner = rule.inner ? cutLines(kept, rule.inner) : [];
     parts.push(inner.some((p) => p.kind === 'item') ? { kind: 'item', text, parts: inner } : { kind: 'item', text });
   };
+  let armed = rule.onlyAfter === undefined;
   lines.forEach((line, i) => {
-    const starts = rule.itemStart.test(line) && (!rule.afterBlankOnly || i === 0 || isBlank(lines[i - 1]!));
+    if (!armed && rule.onlyAfter!.test(line)) armed = true;
+    const starts = armed && rule.itemStart.test(line) && (!rule.afterBlankOnly || i === 0 || isBlank(lines[i - 1]!));
     if (starts) {
       flush();
       kind = 'item';

@@ -9,7 +9,11 @@ import {
   type PeopleOnFile,
 } from '../src/agents/declarationOfCapital/selfEvidentFiles.js';
 import { EMPTY_SPOUSE } from '../src/agents/declarationOfCapital/spouseIdentity.js';
-import { buildFilesSection } from '../src/agents/declarationOfCapital/prompt.js';
+import { filesByMessage } from '../src/agents/declarationOfCapital/prompt.js';
+
+/** The attachment lines of every message, as the thread prints them under the messages. */
+const buildFilesSection = (_token: string, ...args: Parameters<typeof filesByMessage>): string => [...filesByMessage(...args).values()].join('\n\n');
+
 import type { Institution } from '../src/agents/declarationOfCapital/institutions.js';
 import type { DocumentFileRow, EmailRow, FileAnalysis } from '../src/db/types.js';
 

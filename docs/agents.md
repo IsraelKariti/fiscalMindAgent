@@ -941,13 +941,18 @@ so `buildPrompt` orders the input by how often each part changes:
 
 1. `MESSAGE THREAD - EARLIER MESSAGES` — every delivered message up to and
    including the agent's last delivered one (`splitThreadAtLastOutbound`),
-   text only. It only grows at its end, so a later run repeats it byte for
-   byte. Nothing that changes after delivery may be printed here.
-2. The per-run sections — RUN CONTEXT (clock), REQUIRED DOCUMENTS, FILES,
+   each with the files that came with it under its text (`filesByMessage`,
+   openspec `planner-files-under-messages`): the stored files with their
+   content analysis and the files that could not be stored. It only grows at
+   its end, so a later run repeats it byte for byte. The file lines are the
+   only thing here that can change after delivery (an analysis that finishes
+   late, a split PDF, a match that is set or dropped): the input then shows
+   the current lines, and the cache is written again from that message on,
+   once. There is no FILES section; on production 91% of its text was the
+   same from call to call and all of it was written to the cache every time.
+2. The per-run sections — RUN CONTEXT (clock), REQUIRED DOCUMENTS,
    identity, questionnaire, intake, deadline, WhatsApp, document fetch, unsent
-   drafts, team questions, verification results. FILES (`buildFilesSection`)
-   holds what used to sit under each message: the stored files with their
-   content analysis and the files that could not be stored, by message number.
+   drafts, team questions, verification results.
 3. `MESSAGE THREAD - NEW MESSAGES` — what the client wrote after the agent's
    last message, then "Decide the next action now.". The model reads what it
    must answer last.
@@ -1029,7 +1034,7 @@ caption / email attachment name —, `attempts`, `error`), so it shows in the
 admin trace like any code step. The planner is told too: `plan.ts` loads the
 client's `file.ingest_failed` rows, drops those whose attachment id is now in
 `document_files` (a Twilio redelivery or a manual re-ingest stored it), and
-`buildFilesSection` prints under that message's number, in the FILES section
+`filesByMessage` prints under that message, in the message thread
 of the input, "Attachments the client sent … the platform could NOT store …
 ask the client to send them again" (`lostFiles.ts`). Before this, a lost download was one `logger.error` line
 and the model guessed from the caption that "the file did not arrive".

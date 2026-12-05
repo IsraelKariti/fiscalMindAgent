@@ -1,6 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFilesSection } from '../src/agents/declarationOfCapital/prompt.js';
+import { filesByMessage } from '../src/agents/declarationOfCapital/prompt.js';
+
+/** The attachment lines of every message, as the thread prints them under the messages. */
+const buildFilesSection = (_token: string, ...args: Parameters<typeof filesByMessage>): string => [...filesByMessage(...args).values()].join('\n\n');
+
 import { lostFilesByMessage } from '../src/agents/declarationOfCapital/lostFiles.js';
 import type { DocumentFileRow, EmailRow } from '../src/db/types.js';
 

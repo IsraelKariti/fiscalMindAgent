@@ -6,7 +6,6 @@ import {
   buildDeadlineSection,
   buildDocumentFetchSection,
   buildDocumentsSection,
-  buildFilesSection,
   buildFormAnswersSection,
   buildIntakeSection,
   buildNewMessagesSection,
@@ -17,6 +16,7 @@ import {
   buildUnsentDraftsSection,
   buildVerificationResultsSection,
   buildWhatsAppSection,
+  filesByMessage,
   THREAD_SECTIONS,
   type DocumentFetchPromptInput,
   type WaChannelState,
@@ -152,6 +152,21 @@ const question = (over: Partial<TeamQuestionRow>): TeamQuestionRow => ({
 });
 
 /** The earlier conversation as the planner input carries it: its parts, then the closing border. */
+/** The FILES section as planner calls recorded before openspec `planner-files-under-messages` hold it. */
+const buildFilesSection = (token: string, history: EmailRow[], ...rest: Parameters<typeof filesByMessage> extends [unknown, ...infer R] ? R : never): string => {
+  const byMessage = filesByMessage(history, ...rest);
+  const groups = history.flatMap((email, i) => {
+    const lines = byMessage.get(email.id);
+    return lines === undefined ? [] : [`Message #${i + 1}${email.direction === 'inbound' ? ` [message id: ${email.id}]` : ''}:${lines}`];
+  });
+  const intro = 'The files that came with the messages of the thread, by message number. A message itself shows only its text.';
+  return `${fence(token, 'FILES')}\n${intro}\n\n${groups.join('\n\n')}\n${endFence(token, 'FILES')}`;
+};
+
+/** The earlier conversation with the files of its messages under them. */
+const earlierThreadWithFiles = (earlier: EmailRow[], ...rest: Parameters<typeof filesByMessage> extends [unknown, ...infer R] ? R : never): string =>
+  `${buildOldConversationParts(TOKEN, earlier, filesByMessage(earlier, ...rest)).join('')}\n${endFence(TOKEN, THREAD_SECTIONS.earlier)}`;
+
 const earlierThread = (earlier: EmailRow[]): string =>
   `${buildOldConversationParts(TOKEN, earlier).join('')}\n${endFence(TOKEN, THREAD_SECTIONS.earlier)}`;
 
@@ -232,7 +247,43 @@ describe('sectionPartsOf: the items of a query section', () => {
     assert.deepEqual(kinds(sectionPartsOf(s.name, s.body)), ['text']);
   });
 
-  it('FILES: an outer item per message, an inner item per file', () => {
+  it('MESSAGE THREAD: the files of a message are inner items of its card', () => {
+    const lost = new Map([['m2', [{ index: 2, contentType: 'application/pdf', fileNameHint: 'lost.pdf', attempts: 3 }]]]) as unknown as LostFilesByMessage;
+    const text = earlierThreadWithFiles(
+      [message({ id: 'm1', direction: 'outbound', body: 'נא לשלוח' }), message({ id: 'm2', body: 'מצורף' }), message({ id: 'm3', direction: 'outbound', body: 'תודה' })],
+      [fileRow({ id: 'f1', email_id: 'm2', filename: 'a.pdf' }), fileRow({ id: 'f2', email_id: 'm2', filename: 'b.pdf' })],
+      lost,
+    );
+    const parts = partsOf(text);
+    assert.deepEqual(kinds(parts), ['item', 'item', 'item']);
+    const [first, second, third] = items(parts);
+    assert.equal(first!.parts, undefined, 'a message with no file has no inner card');
+    assert.equal(third!.parts, undefined);
+    assert.deepEqual(kinds(second!.parts!), ['text', 'item', 'item', 'text', 'item']);
+    assert.ok(second!.parts![0]!.text.endsWith('מצורף\nAttachments received and stored:'));
+    assert.ok(firstLine(second!.parts![1]!).startsWith('  - [file id: f1] a.pdf'));
+    assert.equal(second!.parts![1]!.text.split('\n').length, 2, 'the file line and its content analysis line');
+    assert.ok(second!.parts![3]!.text.includes('could NOT store'));
+    assert.ok(second!.parts![4]!.text.includes('lost.pdf'));
+    assert.equal(sectionItemCountOf(sectionOf(text).name, sectionOf(text).body), 3, 'the count is the number of messages');
+    assertWhole(text);
+  });
+
+  it('MESSAGE THREAD: an indented dash in the text of a message with no file is not a card', () => {
+    const text = earlierThread([message({ id: 'm1', body: 'רשימה:\n  - פריט אחד\n  - פריט שני' }), message({ id: 'm2', direction: 'outbound', body: 'ok' })]);
+    const parts = partsOf(text);
+    assert.deepEqual(kinds(parts), ['item', 'item']);
+    assert.equal(items(parts)[0]!.parts, undefined);
+  });
+
+  it('MESSAGE THREAD: an indented dash in the text above the files stays text', () => {
+    const text = earlierThreadWithFiles([message({ id: 'm1', body: '  - פריט בטקסט' }), message({ id: 'm2', direction: 'outbound', body: 'ok' })], [fileRow({ id: 'f1', email_id: 'm1' })]);
+    const card = items(partsOf(text))[0]!;
+    assert.deepEqual(kinds(card.parts!), ['text', 'item']);
+    assert.ok(card.parts![0]!.text.includes('  - פריט בטקסט'));
+  });
+
+  it('FILES (older recorded call): an outer item per message, an inner item per file', () => {
     const history = [
       message({ id: 'm1', direction: 'outbound' }),
       message({ id: 'm2' }),
@@ -256,7 +307,7 @@ describe('sectionPartsOf: the items of a query section', () => {
     assertWhole(text);
   });
 
-  it('FILES: stored and lost files of one message, in order', () => {
+  it('FILES (older recorded call): stored and lost files of one message, in order', () => {
     const history = [message({ id: 'm1' })];
     const lost = new Map([['m1', [{ index: 1, contentType: 'application/pdf', fileNameHint: 'lost.pdf', attempts: 3 }]]]) as unknown as LostFilesByMessage;
     const text = buildFilesSection(TOKEN, history, [fileRow({ id: 'f1', email_id: 'm1' })], lost);
@@ -388,7 +439,7 @@ describe('sectionItemCountOf: the number of cards of a query section', () => {
     assert.ok(sectionOf(text).body.split('\n').length > 3);
   });
 
-  it('FILES: the message cards only, not the file cards inside them', () => {
+  it('FILES (older recorded call): the message cards only, not the file cards inside them', () => {
     const history = [message({ id: 'm1' }), message({ id: 'm2' })];
     const text = buildFilesSection(TOKEN, history, [
       fileRow({ id: 'f1', email_id: 'm1', filename: 'a.pdf' }),

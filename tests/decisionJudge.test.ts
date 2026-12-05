@@ -181,8 +181,8 @@ describe('wait (openspec wait-for-team-answer)', () => {
   });
 
   it('refused when the accountant asked for a message with the manual redraft; any other trigger accepts it', () => {
-    assert.match(judgeRun([wait()], ctx, undefined, undefined, 'admin_redraft').refusals[0]!.reason, /the accountant asked for a message now/);
-    assert.equal(judgeRun([wait()], ctx, undefined, undefined, 'agent_message_sent').ending, 'wait');
+    assert.match(judgeRun([wait()], ctx, undefined, 'admin_redraft').refusals[0]!.reason, /the accountant asked for a message now/);
+    assert.equal(judgeRun([wait()], ctx, undefined, 'agent_message_sent').ending, 'wait');
   });
 
   it('a refused wait followed by a message ends on the message; a call after an accepted wait is refused', () => {

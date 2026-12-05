@@ -54,7 +54,7 @@ import { env } from '../src/config/env.js';
 import { zonedTimeToUtc } from '../src/util/time.js';
 import type { LlmCallPurpose } from '../src/gemini/modelCatalog.js';
 import type { LlmCallSpec, LlmToolCall } from '../src/gemini/llmCall.js';
-import { isTerminalTool, toolsForContext } from '../src/agents/declarationOfCapital/decisionTools.js';
+import { isTerminalTool } from '../src/agents/declarationOfCapital/decisionTools.js';
 type ToolCall = LlmToolCall;
 import type {
   ClientDocumentRow,

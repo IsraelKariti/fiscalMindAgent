@@ -4,28 +4,16 @@ import { runLlmCall, type LlmCallSpec, type TurnExecutor } from '../../gemini/ll
 import type { LoopEnding } from '../../gemini/toolLoop.js';
 import type { InputBlocks } from '../../gemini/wireRequest.js';
 import type { DecisionContext } from './decisionSchema.js';
-import { decisionToolsKey, endingCorrectionNote, TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson, type ToolCall } from './decisionTools.js';
+import { endingCorrectionNote, TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson, type ToolCall } from './decisionTools.js';
 
 /**
- * Per-context tool sets (openspec `planner-answer-tools`): the full set minus
- * the tools the context can never use (decisionTools.ts), keyed by the tool
- * names offered. Every provider gets the same flat tools; the planner runs a
+ * The planner's tools (openspec `planner-answer-tools`,
+ * `planner-static-tool-list`): one fixed list, the same for every client and
+ * every provider (decisionTools.ts · DECISION_TOOLS). The planner runs a
  * tool loop (gemini/toolLoop.ts): the calls of every turn are judged and
  * executed by the caller's `execute` and answered with their results, until
  * an accepted terminal call ends the run, at most MAX_TOOL_TURNS turns.
  */
-const toolsCache = new Map<string, DecisionToolJson[]>();
-
-/** The tools sent to the model for one context, as name + description + flat JSON-schema parameters. */
-export function decisionToolsForContext(ctx: DecisionContext): DecisionToolJson[] {
-  const key = decisionToolsKey(ctx);
-  let entry = toolsCache.get(key);
-  if (!entry) {
-    entry = toolJsonSchemas(ctx);
-    toolsCache.set(key, entry);
-  }
-  return entry;
-}
 
 export type { GeminiUsage };
 
@@ -59,7 +47,7 @@ export function buildDecisionCall({ systemInstruction, contents, inputBlocks, ct
   spec: LlmCallSpec;
   tools: DecisionToolJson[];
 } {
-  const tools = decisionToolsForContext(ctx);
+  const tools = toolJsonSchemas();
   return {
     spec: {
       purpose: 'planner',

@@ -57,7 +57,7 @@ import type { ExecuteOutcome } from '../../gemini/toolLoop.js';
 import { vehicleFactsLine } from './vehicleDeclaration.js';
 import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { decide, type DecideResult } from './decide.js';
-import { describeCall, describeCalls, inExecutionOrder, isChecklistTool, isTerminalTool, parseTurnCalls, toolsForContext, type ParsedToolCall, type ToolCall } from './decisionTools.js';
+import { describeCall, describeCalls, inExecutionOrder, isChecklistTool, isTerminalTool, parseTurnCalls, type ParsedToolCall, type ToolCall } from './decisionTools.js';
 import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeTies, judgeWait, type RunJudgeState } from './decisionJudge.js';
 import {
   allowedDocumentFetchActions,
@@ -313,7 +313,7 @@ function runEndingOf(ended: RunEnded, turns: number): RunEnding {
  */
 async function executeTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: number): Promise<ExecuteOutcome> {
   const ctx = buildDecisionContext(run);
-  const { accepted, faults } = parseTurnCalls(rawCalls, toolsForContext(ctx));
+  const { accepted, faults } = parseTurnCalls(rawCalls, ctx);
   const results = new Map<number, string>();
   const checks: GateCheck[] = [
     check('tool_calls', faults.length === 0, faults.length > 0 ? faults.map((f) => f.reason).join(' · ').slice(0, 500) : null, { observed: describeCalls(rawCalls) }),

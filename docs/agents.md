@@ -47,13 +47,17 @@ activation is not email-gated and no mailbox is required — the instance's
   refuse to enroll (`'no_phone_column'`).
 - The planner is a tool loop over flat tool calls, not one JSON form (openspec
   `planner-answer-tools`, 2026-10-14; the loop since 2026-11-27):
-  `decisionTools.ts` offers the five terminal tools (`send_whatsapp_text`,
-  `send_whatsapp_template`, `goal_complete`, `client_declined`, and `wait` —
-  no message, nothing scheduled, openspec `wait-for-team-answer`), `ask_team`,
-  `mark_collected`, `tie_file`, and with an intake `set_required`,
-  `add_instance`, `state_cost`, `state_vehicle`, `retire_document`,
-  `set_company`, plus `document_fetch` when a provider is
-  offered (`toolsForContext`). Every turn's calls are judged and executed at
+  `decisionTools.ts` offers the same 15 tools in the same order on every
+  request (`DECISION_TOOLS`, openspec `planner-static-tool-list` — the tools
+  are the first part of the provider's cache prefix, so they never change): the
+  five terminal tools (`send_whatsapp_text`, `send_whatsapp_template`,
+  `goal_complete`, `client_declined`, and `wait` — no message, nothing
+  scheduled, openspec `wait-for-team-answer`), `ask_team`, `mark_collected`,
+  `tie_file`, `set_required`, `add_instance`, `state_cost`, `state_vehicle`,
+  `retire_document`, `set_company`, `document_fetch`. A call to a tool that
+  does not apply to this client now (`document_fetch` with no website download
+  offered, a checklist tool with no intake) fails the `tool_calls` check with
+  the reason `toolUnavailableReason` gives. Every turn's calls are judged and executed at
   once by `plan.ts` · `executeTurn` (the pure judges live in
   `decisionJudge.ts`; `assembleCalls` rebuilds the `DecisionResponse` shape of
   one unit that `normalizeChanges` reads) and answered with their real result
@@ -2298,8 +2302,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `AgentContext`) — also when the batch is empty because the code refused
   every tie or every collected document was claimed without a file. That
   follow-up cycle writes the single reply with every verdict in view; its
-  tool set has no `collect` value and no collecting tool (`DecisionContext.afterVerification`,
-  `toolsForContext`) and its ties are ignored, so it cannot verify
+  tool set is the same fixed list as any other run (`DECISION_TOOLS`) and its ties are ignored, so it cannot verify
   again — no loop. Message-bound actions (the fetch action —
   `client_agreed` assumes this cycle's message is the intro) are absent from
   the collecting answer; the follow-up decides them. `verifyCollectedDocument`

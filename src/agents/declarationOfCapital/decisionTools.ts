@@ -255,19 +255,30 @@ export function isTerminalTool(name: string): name is TerminalToolName {
 }
 
 /**
- * The tools offered for one run: the full set minus what this client cannot
- * use (no intake → no checklist tools; no fetch provider → no document_fetch).
- * The terminal tools, ask_team, mark_collected and tie_file are always offered.
+ * The tools of EVERY planner request, in one fixed order (openspec
+ * `planner-static-tool-list`). A provider's prompt cache reads the request as
+ * tools → instructions → input, so one tool more or less makes the whole
+ * request miss: the list never depends on the client or on its state. A tool
+ * that does not apply now is still sent; a call to it is refused by the
+ * `tool_calls` check (`toolUnavailableReason`).
  */
-export function toolsForContext(ctx: DecisionContext): DecisionTool[] {
-  return [...ALWAYS_TOOLS, ...(ctx.intake ? INTAKE_TOOLS : []), ...((ctx.documentFetch ?? []).length > 0 ? [DOCUMENT_FETCH_TOOL] : [])];
-}
+export const DECISION_TOOLS: readonly DecisionTool[] = [...ALWAYS_TOOLS, ...INTAKE_TOOLS, DOCUMENT_FETCH_TOOL];
 
-/** The cache key of a context's tool set. */
-export function decisionToolsKey(ctx: DecisionContext): string {
-  return toolsForContext(ctx)
-    .map((t) => t.name)
-    .join(',');
+const INTAKE_TOOL_NAMES: ReadonlySet<string> = new Set(INTAKE_TOOLS.map((t) => t.name));
+
+/**
+ * Why a tool of the fixed list does not apply to this client now, or null
+ * when it applies: `document_fetch` needs a website download offered to the
+ * client; the checklist tools need the client's questionnaire.
+ */
+export function toolUnavailableReason(name: DecisionToolName, ctx: DecisionContext): string | null {
+  if (name === 'document_fetch' && (ctx.documentFetch ?? []).length === 0) {
+    return 'tool "document_fetch" does not apply now: no website download is offered to this client (the input has no WEBSITE DOWNLOADS section)';
+  }
+  if (INTAKE_TOOL_NAMES.has(name) && !ctx.intake) {
+    return `tool "${name}" does not apply: the checklist tools need the client's questionnaire, and this client has none`;
+  }
+  return null;
 }
 
 /** A tool as sent to a provider: name, description, flat JSON-schema parameters. */
@@ -285,8 +296,12 @@ export function toolParametersJsonSchema(tool: DecisionTool): Record<string, unk
   return json;
 }
 
-export function toolJsonSchemas(ctx: DecisionContext): DecisionToolJson[] {
-  return toolsForContext(ctx).map((t) => ({ name: t.name, description: t.description, parameters: toolParametersJsonSchema(t) }));
+let toolJsonSchemasOnce: DecisionToolJson[] | null = null;
+
+/** The fixed tool list as sent to a provider, built once: the same objects in the same order on every request. */
+export function toolJsonSchemas(): DecisionToolJson[] {
+  toolJsonSchemasOnce ??= DECISION_TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toolParametersJsonSchema(t) }));
+  return toolJsonSchemasOnce;
 }
 
 /** One call as a provider returns it: the tool name and its raw arguments. */
@@ -319,12 +334,14 @@ export interface ShapeFault {
 }
 
 /**
- * The `tool_calls` check of one turn, per call: every call names an offered
- * tool and its arguments match that tool's schema. Calls that pass are
+ * The `tool_calls` check of one turn, per call: every call names a tool of
+ * the fixed list, the tool applies to this client now, and its arguments
+ * match that tool's schema. Calls that pass are
  * returned parsed (with their turn position); the others as faults, each with
  * the reason the model is answered with.
  */
-export function parseTurnCalls(calls: readonly ToolCall[], tools: readonly DecisionTool[]): { accepted: ParsedToolCall[]; faults: ShapeFault[] } {
+export function parseTurnCalls(calls: readonly ToolCall[], ctx: DecisionContext): { accepted: ParsedToolCall[]; faults: ShapeFault[] } {
+  const tools = DECISION_TOOLS;
   const byName = new Map(tools.map((t) => [t.name as string, t]));
   const accepted: ParsedToolCall[] = [];
   const faults: ShapeFault[] = [];
@@ -333,6 +350,11 @@ export function parseTurnCalls(calls: readonly ToolCall[], tools: readonly Decis
     if (!tool) {
       const hint = call.name === 'conclude' ? ` — there is no conclude: the run ends on a terminal tool (${TERMINAL_TOOL_NAMES.join(', ')})` : '';
       faults.push({ index, call, tool: null, reason: `tool "${call.name}" is not offered in this request${hint} — the tools are: ${tools.map((t) => t.name).join(', ')}` });
+      return;
+    }
+    const unavailable = toolUnavailableReason(tool.name, ctx);
+    if (unavailable !== null) {
+      faults.push({ index, call, tool: tool.name, reason: unavailable });
       return;
     }
     const result = tool.params.safeParse(call.args ?? {});

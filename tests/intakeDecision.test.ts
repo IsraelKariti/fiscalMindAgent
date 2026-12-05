@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { amountAppearsIn, DecisionRejectedError, type DecisionContext, type IntakeDecisionState } from '../src/agents/declarationOfCapital/decisionSchema.js';
-import { describeCalls, toolsForContext } from '../src/agents/declarationOfCapital/decisionTools.js';
+import { describeCalls, parseTurnCalls } from '../src/agents/declarationOfCapital/decisionTools.js';
 import { callsOf, type TestAnswer as DecisionResponse } from './helpers/decisionCalls.js';
 import { gate as gateDecision, normalizeAnswer as normalizeDecision } from './helpers/judge.js';
 
@@ -339,7 +339,7 @@ describe('intake resolutions (normalizeDecision)', () => {
         { document_id: 'x', resolution: 'not_required', instances: null, evidence: { message_id: 'm', quote: 'q' } },
       ],
     });
-    assert.throws(() => normalizeDecision(raw, ctxWith(undefined)), /not applicable|not offered/);
+    assert.throws(() => normalizeDecision(raw, ctxWith(undefined)), /does not apply: the checklist tools need the client's questionnaire/);
   });
 });
 
@@ -395,7 +395,7 @@ describe('ladder actions: added_instances + retired_documents (normalizeDecision
     assert.equal(normalizeDecision(baseRaw({ added_instances: [entry, entry] }), ctxWith(baseIntake())).addedInstances[0]!.instances.length, 2);
     assert.throws(
       () => normalizeDecision(baseRaw({ added_instances: [entry] }), ctxWith(undefined)),
-      /not applicable|not offered/,
+      /does not apply: the checklist tools need the client's questionnaire/,
     );
   });
 
@@ -771,7 +771,7 @@ describe('a cost stated in the chat (openspec chat-stated-cost)', () => {
         ),
       /twice/,
     );
-    assert.throws(() => normalizeDecision(stated('doc-car-cost', 85000, 'שילמתי 85,000'), ctxWith(undefined)), /not applicable|not offered/);
+    assert.throws(() => normalizeDecision(stated('doc-car-cost', 85000, 'שילמתי 85,000'), ctxWith(undefined)), /does not apply: the checklist tools need the client's questionnaire/);
   });
 
   it('validate_message lists the stated-cost checks before business_rules, on success and on failure', () => {
@@ -809,12 +809,14 @@ describe('a cost stated in the chat (openspec chat-stated-cost)', () => {
     );
   });
 
-  it('a statement alone ties no file: the run still ends with its message, and a context without intake offers no state_cost tool', () => {
+  it('a statement alone ties no file: the run still ends with its message, and a state_cost call without intake is refused by the tool_calls check', () => {
     const decision = normalizeDecision(stated('doc-car-cost', 85000, 'שילמתי 85,000 ש"ח'), ctxWith(costIntake()));
     assert.equal(decision.decision, 'follow_up');
-    // A context without intake is not offered the checklist tools at all; an answer without them reads as "no statement".
+    // The checklist tools are always sent (openspec `planner-static-tool-list`); without intake a call to one is refused, and an answer without them reads as "no statement".
     const noIntake = ctxWith(undefined);
-    assert.ok(!toolsForContext(noIntake).some((t) => t.name === 'state_cost'));
+    const refused = parseTurnCalls([{ name: 'state_cost', args: { document_id: 'doc-car-cost', instance_name: '', amount: 85000, currency: 'ILS', evidence_message_id: 'm', evidence_quote: 'q' } }], noIntake);
+    assert.deepEqual(refused.accepted, []);
+    assert.match(refused.faults[0]!.reason, /"state_cost" does not apply: the checklist tools need the client's questionnaire/);
     assert.deepEqual(normalizeDecision({ ...baseRaw(), stated_costs: [] }, noIntake).statedCosts, []);
   });
 });
@@ -904,7 +906,7 @@ describe('vehicle facts stated in the chat (openspec vehicle-declaration)', () =
     assert.throws(() => normalizeDecision(vehicle('doc-car-decl-done', { manufacturer: 'מאזדה' }, 'זו מאזדה 3'), ctx), /is approved — a vehicle statement fills/);
     assert.throws(() => normalizeDecision(vehicle('doc-car-decl', { manufacturer: 'מאזדה' }, 'זו מאזדה 3 חדשה'), ctx), /not contained verbatim/);
     assert.throws(() => normalizeDecision(vehicle('doc-car-decl', { production_year: 19 }, 'משנת 2019'), ctx), /four-digit year/);
-    assert.throws(() => normalizeDecision(vehicle('doc-car-decl', { manufacturer: 'מאזדה' }, 'זו מאזדה 3'), ctxWith(undefined)), /not applicable|not offered/);
+    assert.throws(() => normalizeDecision(vehicle('doc-car-decl', { manufacturer: 'מאזדה' }, 'זו מאזדה 3'), ctxWith(undefined)), /does not apply: the checklist tools need the client's questionnaire/);
   });
 
   it('validate_message lists the vehicle checks before business_rules, on success and on failure', () => {

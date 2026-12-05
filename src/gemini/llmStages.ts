@@ -11,7 +11,6 @@ import { ANALYSIS_PROMPT, YEAR_CONTEXT } from '../agents/declarationOfCapital/an
 import { CapitalFileAnalysisSchema } from '../agents/declarationOfCapital/analyzeFileRules.js';
 import { FILE_SPLIT_PROMPT, FILE_SPLIT_TEMPERATURE } from '../agents/declarationOfCapital/splitFile.js';
 import { FileSplitSchema } from '../agents/declarationOfCapital/splitFileRules.js';
-import type { DecisionContext } from '../agents/declarationOfCapital/decisionSchema.js';
 import { TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson } from '../agents/declarationOfCapital/decisionTools.js';
 import { buildUntrustedDataDoctrine } from '../agents/shared/promptSafety.js';
 import { MAX_TOOL_TURNS } from './llmCall.js';
@@ -70,17 +69,6 @@ const TEMPERATURES: Record<LlmCallPurpose, number> = {
   file_splitting: FILE_SPLIT_TEMPERATURE,
   file_classification: 0.1,
   extract_document: 0,
-};
-
-const CAPITAL_DECISION_CONTEXT: DecisionContext = {
-  windowOpen: true,
-  templates: [],
-  intake: {
-    resolvable: [],
-    typedRows: [],
-    inboundTexts: new Map(),
-    allSettled: false,
-  },
 };
 
 function jsonSchema(zod: unknown): Record<string, unknown> {
@@ -156,7 +144,7 @@ const STAGES: StageStatic[] = [
       },
     ],
     // Documented for the capital declaration without a fetch offer (production today); per call the set drops what the client cannot use.
-    tools: toolJsonSchemas(CAPITAL_DECISION_CONTEXT),
+    tools: toolJsonSchemas(),
     continuation: { terminalTools: [...TERMINAL_TOOL_NAMES], maxTurns: MAX_TOOL_TURNS },
   },
   {

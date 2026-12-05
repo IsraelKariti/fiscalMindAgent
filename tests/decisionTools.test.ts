@@ -12,7 +12,9 @@ import {
   TERMINAL_TOOL_NAMES,
   toolJsonSchemas,
   toolParametersJsonSchema,
-  toolsForContext,
+  toolUnavailableReason,
+  DECISION_TOOLS,
+  DECISION_TOOL_NAMES,
   type ParsedToolCall,
   type ToolCall,
 } from '../src/agents/declarationOfCapital/decisionTools.js';
@@ -49,9 +51,9 @@ describe('tool shape (replaces the nullable-place budget)', () => {
     (Array.isArray(schema.anyOf) && schema.anyOf.some((b) => (b as { type?: unknown }).type === 'null')) ||
     (Array.isArray(schema.type) && schema.type.includes('null'));
 
-  for (const [label, ctx] of Object.entries({ capital: CAPITAL, 'capital + fetch': CAPITAL_WITH_FETCH, 'no intake': NO_INTAKE })) {
-    it(`${label}: every tool is flat — all parameters required, none nullable, no object or list of objects`, () => {
-      const tools = toolsForContext(ctx);
+  {
+    it('every tool is flat — all parameters required, none nullable, no object or list of objects', () => {
+      const tools = DECISION_TOOLS;
       assert.ok(tools.length <= 20, `${tools.length} tools`);
       for (const tool of tools) {
         const json = toolParametersJsonSchema(tool);
@@ -72,7 +74,7 @@ describe('tool shape (replaces the nullable-place budget)', () => {
   }
 
   it('a nested parameter would fail the shape test', () => {
-    const [tool] = toolsForContext(CAPITAL);
+    const [tool] = DECISION_TOOLS;
     const json = toolParametersJsonSchema(tool!);
     const props = json.properties as Record<string, Record<string, unknown>>;
     const nested = { ...props, extra: { type: 'object', properties: { a: { type: 'string' } } } };
@@ -80,33 +82,45 @@ describe('tool shape (replaces the nullable-place budget)', () => {
   });
 });
 
-describe('toolsForContext', () => {
-  const names = (ctx: DecisionContext) => toolsForContext(ctx).map((t) => t.name);
+describe('the fixed tool list (openspec planner-static-tool-list)', () => {
+  const ALL = [
+    'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'ask_team', 'mark_collected', 'tie_file',
+    'set_required', 'add_instance', 'state_cost', 'state_vehicle', 'retire_document', 'set_company', 'document_fetch',
+  ];
 
-  it('capital declaration without a fetch offer: every tool except document_fetch, no conclude', () => {
-    assert.deepEqual(names(CAPITAL), [
-      'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'ask_team', 'mark_collected', 'tie_file',
-      'set_required', 'add_instance', 'state_cost', 'state_vehicle', 'retire_document', 'set_company',
-    ]);
-    // The attestation tool was removed (openspec `declaration-completion`): a call naming it fails the shape check.
-    const gone = parseTurnCalls([{ name: 'attestation', args: { action: 'request', evidence_message_id: '', evidence_quote: '' } }], toolsForContext(CAPITAL));
-    assert.deepEqual(gone.accepted, []);
-    assert.equal(gone.faults.length, 1);
-    assert.ok(names(CAPITAL_WITH_FETCH).includes('document_fetch'));
-    assert.ok(!(names(CAPITAL_WITH_FETCH) as string[]).includes('conclude'));
+  it('every request carries the same 15 tools in the same order, whatever the client', () => {
+    assert.deepEqual(DECISION_TOOLS.map((t) => t.name), ALL);
+    assert.deepEqual(toolJsonSchemas().map((t) => t.name), ALL);
+    assert.deepEqual([...DECISION_TOOL_NAMES].sort(), [...ALL].sort());
+    // The same objects on every call: the tools part of the request is byte-identical.
+    assert.equal(toolJsonSchemas(), toolJsonSchemas());
+    assert.equal(JSON.stringify(toolJsonSchemas()), JSON.stringify(toolJsonSchemas()));
+    assert.ok(!ALL.includes('conclude'));
   });
 
-  it('no intake: no checklist tools; the terminal tools, ask_team and the tie tools are always offered', () => {
-    const n = names(NO_INTAKE);
-    assert.deepEqual(n, ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'ask_team', 'mark_collected', 'tie_file']);
+  it('a removed tool is still an unknown tool', () => {
+    // The attestation tool was removed (openspec `declaration-completion`): a call naming it fails the shape check.
+    const gone = parseTurnCalls([{ name: 'attestation', args: { action: 'request', evidence_message_id: '', evidence_quote: '' } }], CAPITAL);
+    assert.deepEqual(gone.accepted, []);
+    assert.equal(gone.faults.length, 1);
+    assert.equal(gone.faults[0]!.tool, null);
+    assert.match(gone.faults[0]!.reason, /"attestation" is not offered/);
+  });
+
+  it('toolUnavailableReason: document_fetch needs a website download, the checklist tools need the questionnaire', () => {
+    assert.match(toolUnavailableReason('document_fetch', CAPITAL)!, /no website download is offered to this client/);
+    assert.equal(toolUnavailableReason('document_fetch', CAPITAL_WITH_FETCH), null);
+    for (const name of ['set_required', 'add_instance', 'state_cost', 'state_vehicle', 'retire_document', 'set_company'] as const) {
+      assert.match(toolUnavailableReason(name, NO_INTAKE)!, /need the client's questionnaire/, name);
+      assert.equal(toolUnavailableReason(name, CAPITAL), null, name);
+    }
     for (const ctx of [CAPITAL, CAPITAL_WITH_FETCH, NO_INTAKE]) {
-      const offered: string[] = names(ctx);
-      for (const always of [...TERMINAL_TOOL_NAMES, 'ask_team', 'mark_collected', 'tie_file']) assert.ok(offered.includes(always), always);
+      for (const always of [...TERMINAL_TOOL_NAMES, 'ask_team', 'mark_collected', 'tie_file'] as const) assert.equal(toolUnavailableReason(always, ctx), null, always);
     }
   });
 
   it('the terminal tools carry a reasoning parameter (wait: its reason); the tool list is what the stages page documents', () => {
-    const tools = toolJsonSchemas(CAPITAL);
+    const tools = toolJsonSchemas();
     for (const name of TERMINAL_TOOL_NAMES) {
       const tool = tools.find((t) => t.name === name)!;
       assert.ok((name === 'wait' ? 'reason' : 'reasoning') in (tool.parameters.properties as Record<string, unknown>), name);
@@ -117,7 +131,7 @@ describe('toolsForContext', () => {
 });
 
 describe('parseTurnCalls (the tool_calls check, per call)', () => {
-  const tools = toolsForContext(CAPITAL);
+  const tools = CAPITAL;
 
   it('accepts the good calls with their turn position and lists each fault with its reason', () => {
     const { accepted, faults } = parseTurnCalls(
@@ -135,15 +149,24 @@ describe('parseTurnCalls (the tool_calls check, per call)', () => {
     assert.deepEqual(parseTurnCalls([], tools), { accepted: [], faults: [] });
   });
 
-  it('a tool the context does not offer is a fault', () => {
-    const { faults } = parseTurnCalls([{ name: 'document_fetch', args: { action: 'cancel', provider: 'x', document_keys: [] } }], tools);
-    assert.match(faults[0]!.reason, /"document_fetch" is not offered/);
-    assert.equal(parseTurnCalls([{ name: 'document_fetch', args: { action: 'cancel', provider: 'x', document_keys: [] } }], toolsForContext(CAPITAL_WITH_FETCH)).faults.length, 0);
+  it('a tool that does not apply to the client now is a fault under its own name, with the reason', () => {
+    const fetch = { name: 'document_fetch', args: { action: 'cancel', provider: 'x', document_keys: [] } };
+    const { accepted, faults } = parseTurnCalls([fetch], CAPITAL);
+    assert.deepEqual(accepted, []);
+    assert.equal(faults[0]!.tool, 'document_fetch');
+    assert.match(faults[0]!.reason, /"document_fetch" does not apply now: no website download is offered to this client/);
+    assert.equal(parseTurnCalls([fetch], CAPITAL_WITH_FETCH).faults.length, 0);
+    const resolve = { name: 'set_required', args: { document_id: 'doc-vehicle', resolution: 'not_required', ...noEvidence, proven_by_file_id: '' } };
+    const none = parseTurnCalls([resolve, sendText()], NO_INTAKE);
+    assert.deepEqual(none.accepted.map((c) => c.name), ['send_whatsapp_text']);
+    assert.equal(none.faults[0]!.tool, 'set_required');
+    assert.match(none.faults[0]!.reason, /"set_required" does not apply: the checklist tools need the client's questionnaire/);
+    assert.equal(parseTurnCalls([resolve], CAPITAL).faults.length, 0);
   });
 });
 
 describe('execution order and units', () => {
-  const parsed = (calls: ToolCall[]): ParsedToolCall[] => parseTurnCalls(calls, toolsForContext(CAPITAL_WITH_FETCH)).accepted;
+  const parsed = (calls: ToolCall[]): ParsedToolCall[] => parseTurnCalls(calls, CAPITAL_WITH_FETCH).accepted;
 
   it('inExecutionOrder: checklist, ties, ask_team, document_fetch, terminal — stable within a group', () => {
     const calls = parsed([
@@ -184,7 +207,7 @@ describe('execution order and units', () => {
 });
 
 describe('assembleCalls (one unit into the raw form)', () => {
-  const parsed = (calls: ToolCall[], ctx = CAPITAL) => assembleCalls(parseTurnCalls(calls, toolsForContext(ctx)).accepted);
+  const parsed = (calls: ToolCall[], ctx = CAPITAL) => assembleCalls(parseTurnCalls(calls, ctx).accepted);
 
   it('a tie, a collection and a resolution', () => {
     const raw = parsed([
@@ -268,9 +291,9 @@ describe('gate row text', () => {
   it('describeCalls counts and names the calls; describeCall shows the key parameters with names beside ids', () => {
     assert.equal(describeCalls([]), '0 calls');
     assert.equal(describeCalls([sendText(), { name: 'tie_file', args: {} }]), '2 calls: send_whatsapp_text, tie_file');
-    const [call] = parseTurnCalls([{ name: 'tie_file', args: { file_id: 'f1', document_id: 'doc-bank', ...noEvidence } }], toolsForContext(CAPITAL)).accepted;
+    const [call] = parseTurnCalls([{ name: 'tie_file', args: { file_id: 'f1', document_id: 'doc-bank', ...noEvidence } }], CAPITAL).accepted;
     assert.equal(describeCall(call!, (id) => (id === 'doc-bank' ? 'אישור יתרות' : undefined)), 'tie_file — document_id: doc-bank (אישור יתרות), file_id: f1');
-    const [send] = parseTurnCalls([sendText('שלום לך', '2030-01-01 10:00')], toolsForContext(CAPITAL)).accepted;
+    const [send] = parseTurnCalls([sendText('שלום לך', '2030-01-01 10:00')], CAPITAL).accepted;
     assert.equal(describeCall(send!, () => undefined), 'send_whatsapp_text — send_at: 2030-01-01 10:00, text: 7 chars');
   });
 

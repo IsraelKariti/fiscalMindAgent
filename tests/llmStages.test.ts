@@ -37,7 +37,9 @@ test('the planner stage lists its tools, the terminal tools first, and the loop 
   assert.equal(planner.tools[0]!.name, 'send_whatsapp_text');
   assert.ok(!planner.tools.some((t) => t.name === 'conclude'));
   assert.ok(planner.tools.some((t) => t.name === 'goal_complete') && planner.tools.some((t) => t.name === 'client_declined'));
-  assert.ok(!planner.tools.some((t) => t.name === 'document_fetch'), 'no fetch provider is offered in the documented context');
+  // The stages page documents the one fixed list every request carries (openspec `planner-static-tool-list`).
+  assert.equal(planner.tools.length, 15);
+  assert.equal(planner.tools.at(-1)!.name, 'document_fetch');
   // The loop rule every provider follows (openspec `planner-answer-tools`), shown on the stages page.
   assert.deepEqual(planner.continuation, { terminalTools: ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait'], maxTurns: 12 });
 });

@@ -23,12 +23,7 @@ import { toolJsonSchemas } from '../src/agents/declarationOfCapital/decisionTool
 // in order, and the loop's transcript — model turns, tool results, corrective
 // notes — is replayed in each provider's own shape.
 
-const CAPITAL = {
-  windowOpen: true,
-  templates: [],
-  intake: { resolvable: [], typedRows: [], inboundTexts: new Map(), allSettled: false },
-};
-const tools = toolJsonSchemas(CAPITAL);
+const tools = toolJsonSchemas();
 
 const transcript: TranscriptItem[] = [
   { kind: 'model', turn: 1, calls: [{ id: 'c1', name: 'tie_file', args: { file_id: 'f', document_id: 'd' } }], text: '', responseId: 'resp_1' },

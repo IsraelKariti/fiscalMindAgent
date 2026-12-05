@@ -20,8 +20,6 @@ import {
   isChecklistTool,
   isTerminalTool,
   parseTurnCalls,
-  toolsForContext,
-  type DecisionTool,
   type ParsedToolCall,
   type ToolCall,
 } from './decisionTools.js';
@@ -258,10 +256,9 @@ export function judgeRun(
   calls: readonly ToolCall[],
   ctx: DecisionContext,
   live: LiveGoalState = { hasDocuments: true, allSettled: ctx.intake?.allSettled ?? false },
-  tools: readonly DecisionTool[] = toolsForContext(ctx),
   trigger: string | null = null,
 ): JudgedRun {
-  const { accepted, faults } = parseTurnCalls(calls, tools);
+  const { accepted, faults } = parseTurnCalls(calls, ctx);
   const ordered = inExecutionOrder(accepted);
   const refusals: JudgedRun['refusals'] = faults.map((f) => ({ call: f.call, reason: f.reason }));
   const checks: GateCheck[] = [];

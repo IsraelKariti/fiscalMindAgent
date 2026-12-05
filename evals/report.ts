@@ -5,8 +5,8 @@ import { computeCost, getPricingForModel } from '../src/llm/pricing.js';
 
 /**
  * Turns a results JSON (evals/run.ts output) into one self-contained HTML page:
- * evals/results/report.html - a tab per stage, a table of every model, and a
- * cost-vs-speed scatter of the models that scored 100%. No server: open the file.
+ * evals/results/report.html - a tab per stage, a table of every model, and the
+ * cases of the stage. No server: open the file.
  *
  *   npx tsx evals/report.ts                          # evals/results/latest.json -> evals/results/report.html
  *   npx tsx evals/report.ts --in evals/results/run-2026-09-11T09-16-31.json --out /tmp/r.html

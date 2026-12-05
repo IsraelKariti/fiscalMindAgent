@@ -42,8 +42,7 @@ import and closed immediately by `evals/isolate.ts`).
 `evals/results/report.html` is self-contained (the results JSON is embedded): double-click it, or serve it. One
 tab per stage. Each tab has the table of every model (provider, runs, pass-rate bar, errors, avg latency,
 input / output / thinking tokens, cost — click a header to sort, click a row to see each case with its failed
-checks, expected vs actual, and the message / reasoning / evidence the model produced) and the cost-vs-speed
-scatter of the models that scored 100% (avg latency x avg cost per call, hover a dot). Dark / light toggle.
+checks, expected vs actual, and the message / reasoning / evidence the model produced). Dark / light toggle.
 
 Below them, every tab lists **the cases of the stage** (from `evals/cases/<stage>.json`, also for a stage the results
 file did not run) with each model's pass / fail. Click a case (there, or its id in a model's rows) for the **case

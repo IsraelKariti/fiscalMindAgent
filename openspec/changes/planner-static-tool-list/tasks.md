@@ -22,4 +22,4 @@
 
 - [x] 5.1 Run the planner evals again with the same models and compare with 1.1: no case that passed before fails, and no run calls `document_fetch` without a WEBSITE DOWNLOADS section; record the comparison in the change folder's notes for the user
 - [ ] 5.2 Local check with the dev stack the user runs: trigger two planner runs for the admin test client, one before and one after a website download becomes available (or with and without a fetch offer); open both LLM calls with `npm run call` and verify the tools block is identical and the second call's cached tokens cover the tools and the instructions
-- [ ] 5.3 `npm run typecheck`, commit and push per the repo git workflow
+- [x] 5.3 `npm run typecheck`, commit and push per the repo git workflow

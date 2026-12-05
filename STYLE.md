@@ -95,6 +95,10 @@ so this is the closest match.
 - Put cards side by side with `<columns>`, two cards per row. Use three per
   row only when every card is very short.
 - An odd last card sits alone in the left column.
+- Cards that have an order (the sections of a query, the steps of a
+  process, a numbered list) are never side by side. Stack them purely
+  vertically, one card per row, in that order (2026-12-05). Side by side
+  is only for cards with no order between them.
 - When a card is about a child page, make the title a link to that page
   (`<mention-page>`), so the card is clickable.
 

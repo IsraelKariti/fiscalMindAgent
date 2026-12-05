@@ -62,14 +62,14 @@ The planner's token SHALL be fixed per client: every planner run for one client 
 - **THEN** the first line of the input is still an opening fence that carries the client's token
 
 ### Requirement: Cache hits on consecutive OpenAI planner calls
-When two planner calls that offer the same tool set run on an OpenAI model within the provider's cache lifetime, the second call's recorded cached tokens SHALL cover the fixed instructions and tool definitions (at least 15,000 tokens with the current prompt), whichever client each call is for.
+When two planner calls run on an OpenAI model within the provider's cache lifetime, the second call's recorded cached tokens SHALL cover the fixed instructions and tool definitions (at least 15,000 tokens with the current prompt), whichever client each call is for and whatever each client's state is.
 
 #### Scenario: Two client messages a minute apart
-- **WHEN** a client's message triggers a planner call and a second message a minute later triggers another, both in the normal cycle (same tool set)
+- **WHEN** a client's message triggers a planner call and a second message a minute later triggers another
 - **THEN** the second call's `cached_tokens` is at least the size of the fixed instructions plus tools
 
 #### Scenario: Different clients back to back
-- **WHEN** the planner runs for one client and, a minute later, for another client with the same tool set
+- **WHEN** the planner runs for one client and, a minute later, for another client
 - **THEN** the second call's `cached_tokens` is at least the size of the fixed instructions plus tools
 
 ### Requirement: The fixed document-fetch rules are part of the instructions
@@ -264,3 +264,14 @@ The planner's input SHALL list every file the client sent, and every file the pl
 #### Scenario: Evidence quotes still work
 - **WHEN** the planner cites a file id and a message id as evidence for tying a file to a document
 - **THEN** both ids are present in the input, the file id under the message that carries the message id, and the code checks accept them as before
+
+### Requirement: The tool definitions are identical in every planner request
+The tool definitions of a planner request SHALL be byte-identical in every planner request of one deployed version: the same tools, in the same order, with the same descriptions and the same parameter schemas, whichever client the request is for and whatever that client's state is. Nothing that differs between clients or between calls SHALL add, remove, reorder or reword a tool.
+
+#### Scenario: A website download becomes available
+- **WHEN** the planner runs for a client on an Anthropic model, a website download becomes available for that client, and the planner runs again within the cache lifetime
+- **THEN** the tool definitions of the two requests are identical, and the second call's recorded cached tokens cover at least the tools and the fixed instructions
+
+#### Scenario: Two clients in different states
+- **WHEN** the planner runs for a client with a website download offered and for a client with none
+- **THEN** the tool definitions of the two requests are identical

@@ -29,7 +29,7 @@ import type { InputBlocks } from '../../gemini/wireRequest.js';
  * them as trusted: their guidance is binding, unlike client-sourced content.
  */
 export const PLATFORM_SECTIONS = {
-  /** Per-request facts (accountant, client, clock): in the input so the system prompt stays static; first of the per-run sections (openspec `planner-prompt-caching`). */
+  /** Per-request facts (accountant, client, clock): in the input so the system prompt stays static; the last section before the new messages, because it changes on every run (openspec `planner-prompt-caching`). */
   runContext: 'RUN CONTEXT',
   identity: 'CLIENT IDENTITY',
   whatsapp: 'WHATSAPP CHANNEL',
@@ -164,8 +164,9 @@ function accountantDisplayName(accountant: UserRow | null): string {
  * placeholders: who the accountant and the client are, when the engagement
  * started and the clock. (The calendar `send_at` dates are copied from is
  * the last part of the system prompt — buildUpcomingDatesBlock.)
- * Always the FIRST section of the input: its opening fence is the first line
- * of the input, which is how the doctrine names the fence token.
+ * Always the LAST platform section, directly before the new messages: the
+ * clock differs on every run, so nothing a later run could reuse comes after
+ * it (openspec `planner-per-run-cache-mark`).
  */
 export function buildRunContextSection(token: string, client: ClientRow, accountant: UserRow | null, history: EmailRow[], now: Date): string {
   const name = PLATFORM_SECTIONS.runContext;
@@ -973,41 +974,49 @@ export function buildPrompt(
   // Fixed per client, so the start of the input repeats on every run of this client.
   const token = plannerFenceToken(client.id, env.SECRET_ENC_KEY);
   const { earlier, fresh } = splitThreadAtLastOutbound(history);
-  // The per-run sections: everything that can change between two runs.
-  const sections = [
-    buildRunContextSection(token, client, accountant, history, now),
-    buildDocumentsSection(token, documents, taxYear, companySites),
+  // The stable sections: they change only when the client's record changes,
+  // never with the clock (openspec `planner-per-run-cache-mark`). Least often changed first.
+  const stableSections = [
     buildClientIdentitySection(token, client, clientIdOnFile),
     buildIntakeSection(token, intake),
+    buildTeamQuestionsSection(token, teamQuestions),
+    buildDocumentsSection(token, documents, taxYear, companySites),
+    buildDocumentFetchSection(token, documentFetch),
+  ].filter((s) => s !== '');
+  // The volatile sections: they change on most runs (a turn's own drafts and
+  // results, the days left, the 24h window, the clock). The clock is last.
+  const volatileSections = [
+    buildUnsentDraftsSection(token, unsentDrafts),
+    buildVerificationResultsSection(token, verificationResults, afterVerification),
     buildDeadlineSection(token, client, now),
     buildWhatsAppSection(token, waState),
-    buildDocumentFetchSection(token, documentFetch),
-    buildUnsentDraftsSection(token, unsentDrafts),
-    buildTeamQuestionsSection(token, teamQuestions),
-    buildVerificationResultsSection(token, verificationResults, afterVerification),
+    buildRunContextSection(token, client, accountant, history, now),
   ].filter((s) => s !== '');
   // Ordered by how often each part changes (openspec `planner-prompt-caching`):
   // the submitted questionnaire (fixed after kickoff), the document type
   // requirements (the whole catalog: changed only by a deploy), the earlier
-  // conversation (only grows), then the per-run sections, then the client's
-  // new messages, which the model must read last. Each message carries its
+  // conversation (only grows), then the stable sections, then the volatile
+  // sections, then the client's new messages, which the model must read last. Each message carries its
   // files (openspec `planner-files-under-messages`).
   const attachments = filesByMessage(history, files, lostFiles, selfEvidentFiles);
   const formAnswers = buildFormAnswersSection(token, client);
   const typeRequirements = buildTypeRequirementsSection(token, taxYear);
   const fixedParts = [formAnswers, typeRequirements].filter((s) => s !== '').map((s) => `${s}\n\n`);
   const oldParts = buildOldConversationParts(token, earlier, attachments);
-  const tail = [
-    `\n${endFence(token, THREAD_SECTIONS.earlier)}`,
-    ...sections,
-    buildNewMessagesSection(token, fresh, earlier.length, attachments),
-  ].join('\n\n');
-  const { contents, cuts } = joinInputParts([...fixedParts, ...oldParts, tail]);
-  // The reusable start ends with the last earlier message; it covers the questionnaire and the type requirements before it.
-  const cacheBoundary = earlier.length > 0 ? fixedParts.length + oldParts.length - 1 : null;
+  // Two blocks: the stable one ends exactly where its last section ends, so a
+  // run that changed only the clock repeats it byte for byte; the separator
+  // opens the volatile block. The closing fence of the earlier messages opens
+  // the stable block (text after the last message would differ on the next run).
+  const stable = [`\n${endFence(token, THREAD_SECTIONS.earlier)}`, ...stableSections].join('\n\n');
+  const volatile = `\n\n${[...volatileSections, buildNewMessagesSection(token, fresh, earlier.length, attachments)].join('\n\n')}`;
+  const { contents, cuts } = joinInputParts([...fixedParts, ...oldParts, stable, volatile]);
+  // The reusable starts: the last earlier message (it covers the questionnaire
+  // and the type requirements before it), then the stable block.
+  const lastOld = fixedParts.length + oldParts.length - 1;
+  const cacheBoundaries = earlier.length > 0 ? [lastOld, lastOld + 1] : [lastOld + 1];
   return {
     systemInstruction: buildSystemPrompt(taxYear, now),
     contents,
-    inputBlocks: { cuts, cacheBoundary },
+    inputBlocks: { cuts, cacheBoundaries },
   };
 }

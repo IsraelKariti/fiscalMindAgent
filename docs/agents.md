@@ -954,10 +954,17 @@ so `buildPrompt` orders the input by how often each part changes:
    the current lines, and the cache is written again from that message on,
    once. There is no FILES section; on production 91% of its text was the
    same from call to call and all of it was written to the cache every time.
-2. The per-run sections — RUN CONTEXT (clock), REQUIRED DOCUMENTS,
-   identity, questionnaire, intake, deadline, WhatsApp, document fetch, unsent
-   drafts, team questions, verification results.
-3. `MESSAGE THREAD - NEW MESSAGES` — what the client wrote after the agent's
+2. The stable sections (openspec `planner-per-run-cache-mark`) — CLIENT
+   IDENTITY, INTAKE STATUS, TEAM QUESTIONS, REQUIRED DOCUMENTS, WEBSITE
+   DOWNLOADS. They change only when the client's record changes, never with
+   the clock, so a run where the record did not change repeats them byte for
+   byte.
+3. The volatile sections — UNSENT DRAFTS, VERIFICATION RESULTS, COLLECTION
+   DEADLINE (days left), WHATSAPP CHANNEL (the time the 24h window closes),
+   RUN CONTEXT (clock). They change on most runs; RUN CONTEXT changes on every
+   run and is last. A new section goes in the stable list only if it shows no
+   fact that depends on the time of the run.
+4. `MESSAGE THREAD - NEW MESSAGES` — what the client wrote after the agent's
    last message, then "Decide the next action now.". The model reads what it
    must answer last.
 
@@ -977,15 +984,19 @@ and the system instructions do not mention it: the section's opening line and
 the reference on the document line explain the link.
 
 The input stays one string for every provider. `Prompt.inputBlocks` carries
-the block cuts (one block per earlier message, then one block for the rest)
-and the index of the last earlier block. Only the Anthropic adapter uses it:
-`cacheMarksOf` (wireRequest.ts) puts up to three marks on a planner request —
-the instructions and the end of the earlier conversation with the admin's
-lifetime, and the end of the newest message of the tool loop with 5 minutes
-(it moves every turn, so turn N+1 reads everything turn N sent). A stored
-copy ends at a block border and a mark looks back at most 20 blocks, which is
-why the earlier conversation is one block per message and why its closing
-fence is in the block after it. OpenAI and Gemini cache by prefix on their
+the block cuts (one block per earlier message, one block for the stable
+sections, one block for the volatile sections and the new messages) and
+`cacheBoundaries`: the index of the last earlier block (when an earlier
+message exists) and the index of the stable block. Only the Anthropic adapter
+uses it: `cacheMarksOf` (wireRequest.ts) puts up to four marks on a planner
+request (the provider's limit) — the instructions, the end of the earlier
+conversation and the end of the stable sections with the admin's lifetime,
+and the end of the newest message of the tool loop with 5 minutes (it moves
+every turn, so turn N+1 reads everything turn N sent). A stored copy ends at
+a block border and a mark looks back at most 20 blocks, which is why the
+earlier conversation is one block per message, why its closing fence is in
+the block after it, and why the stable block ends exactly where its last
+section ends. OpenAI and Gemini cache by prefix on their
 own and need no mark. Because one call can write with both lifetimes,
 `llm_calls` keeps the cache-write tokens and their rate per lifetime
 (migration 086: `cache_write_5m_*`, `cache_write_1h_*`; `cache_write_tokens`

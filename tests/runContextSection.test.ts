@@ -8,7 +8,7 @@ import { getProviderSpec } from '../src/agents/declarationOfCapital/documentFetc
 
 // openspec planner-prompt-caching: the system prompt is identical across clients and calls of
 // one local day (its last part is the send_at calendar, which changes at local midnight);
-// every per-request fact opens the input in the RUN CONTEXT section.
+// every per-request fact is in the RUN CONTEXT section, the last one before the new messages.
 
 const TOKEN = 'tok123';
 
@@ -59,16 +59,17 @@ describe('RUN CONTEXT prompt section (buildRunContextSection)', () => {
 describe('planner prompt layout (buildPrompt)', () => {
   const prompt = (name: string, phone: string, acc: string, now: Date) => buildPrompt(client(name, phone), accountant(acc), [], [], [], now, undefined, [], 2025);
 
-  it('the first line is the opening fence of the type requirements; RUN CONTEXT is the first per-run section, right after it', () => {
+  it('the first line is the opening fence of the type requirements; RUN CONTEXT is the last platform section, directly before the new messages', () => {
     const { contents } = prompt('ניב תמיר', '+972501234567', 'פלתיאל אפרתי', new Date('2026-11-11T00:28:00Z'));
     const first = contents.split('\n')[0]!;
     const token = first.match(/\[([0-9a-f]{8})\] ---$/)?.[1];
     assert.ok(token, first);
     assert.equal(first, `--- ${TYPE_REQUIREMENTS_SECTION} [${token}] ---`);
-    const closed = `--- END ${THREAD_SECTIONS.earlier} [${token}] ---\n\n`;
+    const closed = `--- END ${PLATFORM_SECTIONS.runContext} [${token}] ---\n\n`;
     const at = contents.indexOf(closed);
     assert.ok(at > 0, contents.slice(0, 300));
-    assert.ok(contents.slice(at + closed.length).startsWith(`--- ${PLATFORM_SECTIONS.runContext} [${token}] ---\n`));
+    assert.ok(contents.slice(at + closed.length).startsWith(`--- ${THREAD_SECTIONS.fresh} [${token}] ---\n`));
+    assert.ok(contents.indexOf('--- REQUIRED DOCUMENTS') < contents.indexOf(`--- ${PLATFORM_SECTIONS.runContext} [`), 'the document list is before the clock');
   });
 
   /** The system prompt cut at the calendar's rule sentence: the fixed text, and the calendar lines. */

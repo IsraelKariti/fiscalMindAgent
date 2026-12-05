@@ -19,14 +19,19 @@ import { toAnthropicTools, toOpenAiTools } from './toolTransport.js';
  * How a stage's input text is cut into blocks for a provider that caches only
  * where a request marks a block end (Anthropic; openspec
  * `planner-prompt-caching`). `cuts` are the character offsets where a new
- * block starts, ascending; `cacheBoundary` is the index of the block that
- * ends the reusable start of the input (the planner's earlier conversation),
- * or null when there is none. The text is one string for every provider.
+ * block starts, ascending; `cacheBoundaries` are the indexes of the blocks
+ * that end a reusable start of the input, ascending, at most two (the
+ * planner's earlier conversation, then its stable sections — openspec
+ * `planner-per-run-cache-mark`); empty when there is none. The text is one
+ * string for every provider.
  */
 export interface InputBlocks {
   cuts: number[];
-  cacheBoundary: number | null;
+  cacheBoundaries: number[];
 }
+
+/** The most boundaries a stage may declare: with the instructions mark and the moving mark that is the provider's four. */
+export const MAX_INPUT_BOUNDARIES = 2;
 
 /** The lifetime of the mark that moves along a tool loop: its turns are seconds apart and nothing after it is reused by a later call. */
 export const LOOP_CACHE_TTL: CacheTtl = '5m';
@@ -60,25 +65,31 @@ export function splitInputBlocks(contents: string, blocks: InputBlocks | undefin
  * adapter (what it sends) and the call row's sent copy (what it says).
  *
  *  - the instructions, with the admin's lifetime — every request that has them;
- *  - the end of the input's reusable start, with the admin's lifetime — when
- *    the stage declared one (`inputBlocks.cacheBoundary`);
+ *  - the end of each reusable start of the input, with the admin's lifetime —
+ *    the ones the stage declared (`inputBlocks.cacheBoundaries`, at most two);
  *  - the end of the newest message, always 5 minutes — a tool-loop stage only:
  *    the next turn of the same run reads everything this turn sent.
  *
- * At most three marks (the provider allows four), and a longer lifetime never
- * follows a shorter one: admin, admin, 5 minutes.
+ * At most four marks (the provider's limit), and a longer lifetime never
+ * follows a shorter one: admin, admin, admin, 5 minutes.
  */
 export function cacheMarksOf(provider: string, request: TranslatableRequest): CacheMark[] {
   if (provider !== 'anthropic') return [];
   const marks: CacheMark[] = [];
   const systemTtl = sentCacheTtlOf(provider, request);
   if (systemTtl) marks.push({ at: 'system', ttl: systemTtl });
-  const boundary = request.inputBlocks?.cacheBoundary;
-  if (typeof request.contents === 'string' && typeof boundary === 'number') {
+  const boundaries = request.inputBlocks?.cacheBoundaries;
+  if (typeof request.contents === 'string' && Array.isArray(boundaries)) {
     const count = splitInputBlocks(request.contents, request.inputBlocks).length;
-    // The boundary must leave at least one block after it: the newest part of the input is never the reusable start.
-    if (Number.isInteger(boundary) && boundary >= 0 && boundary < count - 1) {
+    let previous = -1;
+    let sent = 0;
+    for (const boundary of boundaries) {
+      if (sent >= MAX_INPUT_BOUNDARIES) break;
+      // Ascending, and at least one block after it: the newest part of the input is never a reusable start.
+      if (!Number.isInteger(boundary) || boundary <= previous || boundary >= count - 1) continue;
       marks.push({ at: 'input', block: boundary, ttl: request.cacheTtl ?? DEFAULT_CACHE_TTL });
+      previous = boundary;
+      sent += 1;
     }
   }
   if (request.continuation) marks.push({ at: 'last_message', ttl: LOOP_CACHE_TTL });

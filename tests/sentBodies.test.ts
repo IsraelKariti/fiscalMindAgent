@@ -34,13 +34,13 @@ const schema = {
   additionalProperties: false,
 };
 
-// A planner-shaped request: the query cut into three blocks, the second one ending the reusable start.
-const contents = 'questionnaire\n\nearlier message 1\n\nper-run sections and new messages';
-const cuts = [contents.indexOf('earlier'), contents.indexOf('per-run') - 2];
+// A planner-shaped request: the query cut into four blocks; the second and the third each end a reusable start.
+const contents = 'questionnaire\n\nearlier message 1\n\nstable sections\n\nvolatile sections and new messages';
+const cuts = [contents.indexOf('earlier'), contents.indexOf('stable') - 2, contents.indexOf('volatile') - 2];
 const plannerRequest = {
   model: 'claude-test',
   contents,
-  inputBlocks: { cuts, cacheBoundary: 1 },
+  inputBlocks: { cuts, cacheBoundaries: [1, 2] },
   continuation: { terminalTools: ['send_whatsapp_text'], maxTurns: 6 },
   config: { systemInstruction: 'You are the planner.', temperature: 0, ...toolRequestConfig(tools), httpOptions: { timeout: 60_000 } },
 };
@@ -107,7 +107,7 @@ async function sendOpenAi(request: Record<string, unknown>) {
 const roundTrip = (x: unknown) => JSON.parse(JSON.stringify(x)) as Record<string, unknown>;
 
 describe('Anthropic adapter reports the body it sends', () => {
-  it('planner request: the blocks and the three cache marks are in the reported body and on the wire', async () => {
+  it('planner request: the blocks and the four cache marks are in the reported body and on the wire', async () => {
     const { reported, wire } = await sendAnthropic(plannerRequest);
     assert.deepEqual(roundTrip(reported), wire);
     assert.deepEqual(roundTrip(reported), roundTrip(anthropicBodyOf(plannerRequest as never)));
@@ -116,10 +116,13 @@ describe('Anthropic adapter reports the body it sends', () => {
     assert.ok(system[0]!.cache_control, 'the instructions carry a mark');
     const blocks = (wire.messages as { content: { text: string; cache_control?: { ttl: string } }[] }[])[0]!.content;
     assert.deepEqual(blocks.map((b) => b.text).join(''), contents);
-    assert.equal(blocks.length, 3);
+    assert.equal(blocks.length, 4);
     assert.equal(blocks[0]!.cache_control, undefined);
-    assert.ok(blocks[1]!.cache_control, 'the end of the reusable start carries a mark');
-    assert.deepEqual(blocks[2]!.cache_control, { type: 'ephemeral', ttl: '5m' });
+    assert.ok(blocks[1]!.cache_control, 'the end of the earlier conversation carries a mark');
+    assert.ok(blocks[2]!.cache_control, 'the end of the stable sections carries a mark');
+    assert.equal(blocks[2]!.text, '\n\nstable sections');
+    assert.deepEqual(blocks[3]!.cache_control, { type: 'ephemeral', ttl: '5m' });
+    assert.equal((JSON.stringify(wire).match(/"cache_control"/g) ?? []).length, 4, 'never more than the four marks the provider allows');
     assert.equal((wire.tools as unknown[]).length, 1);
     assert.equal('temperature' in wire, false);
   });

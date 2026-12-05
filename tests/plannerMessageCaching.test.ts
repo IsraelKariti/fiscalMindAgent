@@ -29,6 +29,13 @@ const {
   buildNewMessagesSection,
   buildOldConversationParts,
   buildPrompt,
+  buildRunContextSection,
+  buildClientIdentitySection,
+  buildDocumentsSection,
+  buildWhatsAppSection,
+  buildUnsentDraftsSection,
+  buildTeamQuestionsSection,
+  WHATSAPP_UNAVAILABLE,
   filesByMessage,
   joinInputParts,
   splitThreadAtLastOutbound,
@@ -266,7 +273,7 @@ describe('the input of the planner (buildPrompt)', () => {
   const build = (history: EmailRow[], files: DocumentFileRow[], now: Date) =>
     buildPrompt(client, null, history, [], files, now, undefined, [], 2025, undefined, [draft], [], false, null, new Map(), new Map(), [question]);
 
-  it('orders the sections: earlier conversation, per-run sections (RUN CONTEXT first), new messages last', () => {
+  it('orders the sections: earlier conversation, stable sections, volatile sections (RUN CONTEXT last), new messages last', () => {
     const history = [...eight, message('in5', 'inbound', 'הודעה חדשה')];
     const { contents } = build(history, [file('f1', 'in2', analysed), file('f5', 'in5')], new Date('2026-11-21T10:00:00.000Z'));
     // No FILES section: a file of an earlier message sits in the earlier conversation, a file of a new message in the new messages.
@@ -278,9 +285,13 @@ describe('the input of the planner (buildPrompt)', () => {
     const order = [
       `--- ${THREAD_SECTIONS.earlier} [${token}] ---`,
       `--- END ${THREAD_SECTIONS.earlier} [${token}] ---`,
-      `--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`,
-      '--- UNSENT DRAFTS',
+      `--- ${PLATFORM_SECTIONS.identity} [${token}] ---`,
       `--- ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`,
+      `--- REQUIRED DOCUMENTS [${token}] ---`,
+      '--- UNSENT DRAFTS',
+      `--- ${PLATFORM_SECTIONS.whatsapp} [${token}] ---`,
+      `--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`,
+      `--- END ${PLATFORM_SECTIONS.runContext} [${token}] ---`,
       `--- ${THREAD_SECTIONS.fresh} [${token}] ---`,
       '[#9] ',
       `--- END ${THREAD_SECTIONS.fresh} [${token}] ---`,
@@ -294,23 +305,54 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.equal(contents.split('טיוטה שלא נשלחה').length, 2);
   });
 
-  it('the blocks rebuild the input; the boundary is the last earlier message; the rest is one block', () => {
+  it('the blocks rebuild the input; the boundaries are the last earlier message and the stable block; the volatile rest is one block', () => {
     const history = [...eight, message('in5', 'inbound', 'הודעה חדשה')];
     const { contents, inputBlocks } = build(history, [], new Date('2026-11-21T10:00:00.000Z'));
     const blocks = splitInputBlocks(contents, inputBlocks);
     assert.equal(blocks.join(''), contents);
-    assert.equal(blocks.length, 10);
-    assert.equal(inputBlocks.cacheBoundary, 8);
+    assert.equal(blocks.length, 11);
+    assert.deepEqual(inputBlocks.cacheBoundaries, [8, 9]);
     assert.ok(blocks[8]!.endsWith('תשובה 4'));
-    assert.ok(blocks[9]!.startsWith(`\n--- END ${THREAD_SECTIONS.earlier} [${token}] ---\n\n--- ${PLATFORM_SECTIONS.runContext}`));
+    assert.ok(blocks[9]!.startsWith(`\n--- END ${THREAD_SECTIONS.earlier} [${token}] ---\n\n--- ${PLATFORM_SECTIONS.identity}`));
+    assert.ok(blocks[9]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`), 'the stable block ends exactly where its last section ends');
+    assert.ok(!blocks[9]!.includes(PLATFORM_SECTIONS.runContext) && !blocks[9]!.includes(PLATFORM_SECTIONS.whatsapp) && !blocks[9]!.includes('UNSENT DRAFTS'));
+    assert.ok(blocks[10]!.startsWith('\n\n--- UNSENT DRAFTS'));
+    assert.ok(blocks[10]!.includes(`--- END ${PLATFORM_SECTIONS.runContext} [${token}] ---\n\n--- ${THREAD_SECTIONS.fresh} [${token}] ---`), 'RUN CONTEXT is directly before the new messages');
   });
 
-  it('no earlier message: no boundary, and the first line still carries the token', () => {
+  it('every section keeps the text its builder wrote (only the order changed)', () => {
+    const history = [...eight, message('in5', 'inbound', 'הודעה חדשה')];
+    const now = new Date('2026-11-21T10:00:00.000Z');
+    const { contents } = build(history, [], now);
+    for (const section of [
+      buildRunContextSection(token, client, null, history, now),
+      buildClientIdentitySection(token, client, null),
+      buildDocumentsSection(token, [], 2025),
+      buildWhatsAppSection(token, WHATSAPP_UNAVAILABLE),
+      buildUnsentDraftsSection(token, [draft]),
+      buildTeamQuestionsSection(token, [question]),
+    ]) {
+      assert.ok(section !== '' && contents.includes(`\n\n${section}\n\n`), section.split('\n')[0]);
+    }
+  });
+
+  it('only the clock moved: the input is identical up to the end of the stable block', () => {
+    const first = build(eight, [], new Date('2026-11-21T10:00:00.000Z'));
+    const later = build(eight, [], new Date('2026-11-21T11:00:00.000Z'));
+    const a = splitInputBlocks(first.contents, first.inputBlocks);
+    const b = splitInputBlocks(later.contents, later.inputBlocks);
+    assert.deepEqual(later.inputBlocks.cacheBoundaries, [8, 9]);
+    assert.deepEqual(b.slice(0, 10), a.slice(0, 10));
+    assert.notEqual(a[10], b[10], 'the clock is in the volatile block');
+  });
+
+  it('no earlier message: the only boundary is the stable block, and the first line still carries the token', () => {
     const first = build([], [], new Date('2026-11-21T10:00:00.000Z'));
-    assert.equal(first.inputBlocks.cacheBoundary, null);
+    assert.deepEqual(first.inputBlocks.cacheBoundaries, [2]);
+    assert.ok(splitInputBlocks(first.contents, first.inputBlocks)[2]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`));
     assert.equal(first.contents.split('\n')[0], `--- ${TYPE_REQUIREMENTS_SECTION} [${token}] ---`);
     const inboundOnly = build([message('x1', 'inbound', 'שלום')], [], new Date('2026-11-21T10:00:00.000Z'));
-    assert.equal(inboundOnly.inputBlocks.cacheBoundary, null);
+    assert.deepEqual(inboundOnly.inputBlocks.cacheBoundaries, [2]);
     assert.match(inboundOnly.contents, new RegExp(`--- ${THREAD_SECTIONS.fresh.replace(/[()+]/g, '\\$&')} \\[${token}\\] ---\\n\\[#1\\] `));
   });
 
@@ -323,8 +365,8 @@ describe('the input of the planner (buildPrompt)', () => {
     );
     const a = splitInputBlocks(first.contents, first.inputBlocks);
     const b = splitInputBlocks(later.contents, later.inputBlocks);
-    assert.equal(first.inputBlocks.cacheBoundary, 8);
-    assert.equal(later.inputBlocks.cacheBoundary, 10);
+    assert.deepEqual(first.inputBlocks.cacheBoundaries, [8, 9]);
+    assert.deepEqual(later.inputBlocks.cacheBoundaries, [10, 11]);
     assert.deepEqual(b.slice(0, 9), a.slice(0, 9));
     assert.ok(later.contents.startsWith(a.slice(0, 9).join('')), 'the earlier conversation of the first run opens the later input');
     assert.notEqual(a[9], b[9]);
@@ -340,7 +382,7 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.deepEqual(b.slice(0, 3), a.slice(0, 3));
     assert.notEqual(a[3], b[3]);
     assert.ok(a[3]!.includes('[file id: f1]') && b[3]!.includes('verified content: bank balance certificate'));
-    assert.equal(first.inputBlocks.cacheBoundary, later.inputBlocks.cacheBoundary);
+    assert.deepEqual(first.inputBlocks.cacheBoundaries, later.inputBlocks.cacheBoundaries);
     const again = build(eight, [file('f1', 'in2', analysed)], new Date('2026-11-21T10:20:00.000Z'));
     assert.deepEqual(splitInputBlocks(again.contents, again.inputBlocks).slice(0, 9), b.slice(0, 9), 'the next run is stable again');
   });
@@ -369,21 +411,21 @@ describe('the input of the planner (buildPrompt)', () => {
       assert.equal(contents.split('סובארו ירוקה').length, 2);
     });
 
-    it('the questionnaire is one more block; the boundary is still the last earlier message', () => {
+    it('the questionnaire is one more block; the first boundary is still the last earlier message', () => {
       const { contents, inputBlocks } = buildAnswered([...eight, message('in5', 'inbound', 'הודעה חדשה')], [], new Date('2026-11-21T10:00:00.000Z'));
       const blocks = splitInputBlocks(contents, inputBlocks);
       assert.equal(blocks.join(''), contents);
-      assert.equal(blocks.length, 11);
-      assert.equal(inputBlocks.cacheBoundary, 9);
+      assert.equal(blocks.length, 12);
+      assert.deepEqual(inputBlocks.cacheBoundaries, [9, 10]);
       assert.ok(blocks[0]!.startsWith(open));
       assert.ok(blocks[0]!.endsWith(`--- END SUBMITTED QUESTIONNAIRE [${token}] ---\n\n`));
       assert.ok(blocks[2]!.startsWith(`--- ${THREAD_SECTIONS.earlier} [${token}] ---`));
       assert.ok(blocks[9]!.endsWith('תשובה 4'));
     });
 
-    it('no earlier message: no boundary, and the first line is the questionnaire fence with the token', () => {
+    it('no earlier message: the only boundary is the stable block, and the first line is the questionnaire fence with the token', () => {
       const first = buildAnswered([], [], new Date('2026-11-21T10:00:00.000Z'));
-      assert.equal(first.inputBlocks.cacheBoundary, null);
+      assert.deepEqual(first.inputBlocks.cacheBoundaries, [3]);
       assert.equal(first.contents.split('\n')[0], open);
     });
 
@@ -396,8 +438,8 @@ describe('the input of the planner (buildPrompt)', () => {
       );
       const a = splitInputBlocks(first.contents, first.inputBlocks);
       const b = splitInputBlocks(later.contents, later.inputBlocks);
-      assert.equal(first.inputBlocks.cacheBoundary, 9);
-      assert.equal(later.inputBlocks.cacheBoundary, 11);
+      assert.deepEqual(first.inputBlocks.cacheBoundaries, [9, 10]);
+      assert.deepEqual(later.inputBlocks.cacheBoundaries, [11, 12]);
       assert.deepEqual(b.slice(0, 10), a.slice(0, 10));
       assert.ok(later.contents.startsWith(a.slice(0, 10).join('')), 'the questionnaire and the earlier conversation of the first run open the later input');
     });
@@ -429,19 +471,20 @@ describe('the input of the planner (buildPrompt)', () => {
 
 const tools = [{ functionDeclarations: [{ name: 'send_whatsapp_text', description: 'send', parametersJsonSchema: { type: 'object', properties: {}, required: [] } }] }];
 const continuation = { terminalTools: ['send_whatsapp_text'], maxTurns: 12 };
-const input = 'OLD-1|OLD-2|STATE+NEW';
-const inputBlocks = { cuts: [6, 12], cacheBoundary: 1 };
+const input = 'OLD-1|OLD-2|STABLE|NEW';
+const inputBlocks = { cuts: [6, 12, 19], cacheBoundaries: [1, 2] };
 
 describe('cacheMarksOf', () => {
   it('a single-answer stage marks only its instructions', () => {
     assert.deepEqual(cacheMarksOf('anthropic', { model: 'm', cacheTtl: '1h', contents: 'x', config: { systemInstruction: 'rules' } }), [{ at: 'system', ttl: '1h' }]);
   });
 
-  it('planner turn with an earlier conversation: three marks, admin lifetime twice then 5 minutes', () => {
+  it('planner turn with an earlier conversation: four marks, admin lifetime three times then 5 minutes', () => {
     const request = { model: 'm', cacheTtl: '1h' as const, contents: input, inputBlocks, continuation, config: { systemInstruction: 'rules', tools } };
     assert.deepEqual(cacheMarksOf('anthropic', request), [
       { at: 'system', ttl: '1h' },
       { at: 'input', block: 1, ttl: '1h' },
+      { at: 'input', block: 2, ttl: '1h' },
       { at: 'last_message', ttl: '5m' },
     ]);
     assert.deepEqual(sentRequestOf('anthropic', request)!.cacheMarks, cacheMarksOf('anthropic', request));
@@ -449,14 +492,18 @@ describe('cacheMarksOf', () => {
 
   it('with the setting at 5 minutes every mark asks for 5 minutes', () => {
     const request = { model: 'm', contents: input, inputBlocks, continuation, config: { systemInstruction: 'rules', tools } };
-    assert.deepEqual(cacheMarksOf('anthropic', request).map((m) => m.ttl), ['5m', '5m', '5m']);
+    assert.deepEqual(cacheMarksOf('anthropic', request).map((m) => m.ttl), ['5m', '5m', '5m', '5m']);
   });
 
-  it('no earlier message: two marks; a boundary on the last block is ignored', () => {
-    const none = { model: 'm', cacheTtl: '1h' as const, contents: input, inputBlocks: { cuts: [6, 12], cacheBoundary: null }, continuation, config: { systemInstruction: 'rules', tools } };
+  it('no boundary: two marks; only the stable block: three; a boundary on the last block, a repeated one and a third one are ignored', () => {
+    const none = { model: 'm', cacheTtl: '1h' as const, contents: input, inputBlocks: { cuts: [6, 12, 19], cacheBoundaries: [] as number[] }, continuation, config: { systemInstruction: 'rules', tools } };
     assert.deepEqual(cacheMarksOf('anthropic', none).map((m) => m.at), ['system', 'last_message']);
-    const last = { ...none, inputBlocks: { cuts: [6, 12], cacheBoundary: 2 } };
+    const stableOnly = { ...none, inputBlocks: { cuts: [6, 12, 19], cacheBoundaries: [2] } };
+    assert.deepEqual(cacheMarksOf('anthropic', stableOnly), [{ at: 'system', ttl: '1h' }, { at: 'input', block: 2, ttl: '1h' }, { at: 'last_message', ttl: '5m' }]);
+    const last = { ...none, inputBlocks: { cuts: [6, 12, 19], cacheBoundaries: [3] } };
     assert.deepEqual(cacheMarksOf('anthropic', last).map((m) => m.at), ['system', 'last_message']);
+    const tooMany = { ...none, inputBlocks: { cuts: [6, 12, 19], cacheBoundaries: [0, 0, 1, 2] } };
+    assert.deepEqual(cacheMarksOf('anthropic', tooMany).map((m) => m.block ?? m.at), ['system', 0, 1, 'last_message']);
   });
 
   it('a longer lifetime never follows a shorter one, and there are never more than four marks', () => {
@@ -476,7 +523,7 @@ describe('cacheMarksOf', () => {
   });
 
   it('splitInputBlocks ignores cuts that would make an empty block', () => {
-    assert.deepEqual(splitInputBlocks('abcdef', { cuts: [0, 2, 2, 6, 9], cacheBoundary: null }), ['ab', 'cdef']);
+    assert.deepEqual(splitInputBlocks('abcdef', { cuts: [0, 2, 2, 6, 9], cacheBoundaries: [] }), ['ab', 'cdef']);
     assert.deepEqual(splitInputBlocks('abc', undefined), ['abc']);
   });
 });
@@ -520,15 +567,15 @@ describe('the marks on the wire', () => {
   };
   const request = { model: 'm', cacheTtl: '1h' as const, contents: input, inputBlocks, continuation, config: { systemInstruction: 'the fixed rules', tools, httpOptions: { timeout: 60_000 } } };
 
-  it('Anthropic turn 1: the input is three text blocks; marks on the instructions, the end of the earlier conversation and the last block', async () => {
+  it('Anthropic turn 1: the input is four text blocks; marks on the instructions, the end of the earlier conversation, the stable block and the last block', async () => {
     captured.length = 0;
     reply = anthropicReply;
     await generateContentAnthropic(request as never);
     const body = captured[0]!.body;
     const messages = body.messages as Message[];
     assert.equal(messages.length, 1);
-    assert.deepEqual((messages[0]!.content as Block[]).map((b) => b.text), ['OLD-1|', 'OLD-2|', 'STATE+NEW']);
-    assert.deepEqual(marksOf(body), ['system:1h', 'm0.b1:1h', 'm0.b2:5m']);
+    assert.deepEqual((messages[0]!.content as Block[]).map((b) => b.text), ['OLD-1|', 'OLD-2|', 'STABLE|', 'NEW']);
+    assert.deepEqual(marksOf(body), ['system:1h', 'm0.b1:1h', 'm0.b2:1h', 'm0.b3:5m']);
   });
 
   it('Anthropic turn 3: the moving mark sits on the newest tool results only; the earlier marks stay', async () => {
@@ -543,7 +590,7 @@ describe('the marks on the wire', () => {
     await generateContentAnthropic({ ...request, transcript } as never);
     const body = captured[0]!.body;
     assert.equal((body.messages as Message[]).length, 5);
-    assert.deepEqual(marksOf(body), ['system:1h', 'm0.b1:1h', 'm4.b1:5m']);
+    assert.deepEqual(marksOf(body), ['system:1h', 'm0.b1:1h', 'm0.b2:1h', 'm4.b1:5m']);
     assert.ok(marksOf(body).length <= 4);
   });
 

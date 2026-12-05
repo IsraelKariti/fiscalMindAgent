@@ -147,17 +147,18 @@ function withMarkedBlock(message: Anthropic.MessageParam, index: number, mark: C
 }
 
 /**
- * Puts the input mark and the moving mark on the messages (openspec
- * `llm-call-cache-usage`, wireRequest.ts `cacheMarksOf`): the first on its
- * block of the input, the second on the last block of the newest message —
+ * Puts the input marks and the moving mark on the messages (openspec
+ * `llm-call-cache-usage`, wireRequest.ts `cacheMarksOf`): each input mark on
+ * its block of the input, the moving one on the last block of the newest message —
  * the input on turn 1, the tool results (or the corrective note) afterwards.
  * The newest message of a request is always ours (a user message), so its
  * last block can always carry a mark.
  */
 export function withCacheMarks(messages: Anthropic.MessageParam[], marks: readonly CacheMark[]): Anthropic.MessageParam[] {
   const out = [...messages];
-  const input = marks.find((m) => m.at === 'input');
-  if (input && out.length > 0 && input.block !== undefined) out[0] = withMarkedBlock(out[0]!, input.block, input);
+  for (const input of marks) {
+    if (input.at === 'input' && out.length > 0 && input.block !== undefined) out[0] = withMarkedBlock(out[0]!, input.block, input);
+  }
   const last = marks.find((m) => m.at === 'last_message');
   const lastIndex = out.length - 1;
   if (last && lastIndex >= 0 && out[lastIndex]!.role === 'user') out[lastIndex] = withMarkedBlock(out[lastIndex]!, -1, last);

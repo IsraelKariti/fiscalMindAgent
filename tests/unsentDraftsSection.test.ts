@@ -99,7 +99,7 @@ describe('buildPrompt with unsent drafts', () => {
   const threadOf = (contents: string): string =>
     contents.slice(contents.indexOf('--- MESSAGE THREAD - NEW MESSAGES')).replace(/\[[0-9a-f]{8}\]/g, '[T]');
 
-  it('places the block directly before the new messages and leaves them untouched', () => {
+  it('places the block after the document list and before the new messages, and leaves them untouched', () => {
     const without = buildPrompt(client, null, history, [], [], now).contents;
     const withDrafts = buildPrompt(client, null, history, [], [], now, undefined, [], undefined, undefined, [
       draft({}),
@@ -108,8 +108,9 @@ describe('buildPrompt with unsent drafts', () => {
     const blockEnd = withDrafts.indexOf('--- END UNSENT DRAFTS');
     const threadStart = withDrafts.indexOf('--- MESSAGE THREAD - NEW MESSAGES');
     assert.ok(blockEnd > -1 && blockEnd < threadStart, withDrafts);
-    // Nothing but the END fence line and a blank line sits between the two.
-    assert.equal(withDrafts.slice(blockEnd, threadStart).split('\n').length, 3);
+    // The block opens the volatile sections (openspec planner-per-run-cache-mark): the document list is before it, the clock after it.
+    assert.ok(withDrafts.indexOf('--- END REQUIRED DOCUMENTS') < withDrafts.indexOf('--- UNSENT DRAFTS'));
+    assert.ok(blockEnd < withDrafts.indexOf('--- RUN CONTEXT'));
     assert.equal(threadOf(withDrafts), threadOf(without));
   });
 });

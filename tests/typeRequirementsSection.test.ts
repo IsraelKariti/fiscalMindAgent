@@ -111,7 +111,7 @@ describe('the input of the planner with type requirements (buildPrompt)', () => 
   const now = new Date('2026-11-21T10:00:00.000Z');
   const open = `--- ${TYPE_REQUIREMENTS_SECTION} [${token}] ---`;
   /** The cached start of an input: everything up to and including the last earlier message. */
-  const startOf = (prompt: ReturnType<typeof build>): string => splitInputBlocks(prompt.contents, prompt.inputBlocks).slice(0, prompt.inputBlocks.cacheBoundary! + 1).join('');
+  const startOf = (prompt: ReturnType<typeof build>): string => splitInputBlocks(prompt.contents, prompt.inputBlocks).slice(0, prompt.inputBlocks.cacheBoundaries[0]! + 1).join('');
 
   it('orders the start: questionnaire, type requirements, earlier conversation', () => {
     const { contents } = build(answered, four, [doc('d1', 'bank_balance')], now);
@@ -145,9 +145,9 @@ describe('the input of the planner with type requirements (buildPrompt)', () => 
     const { contents, inputBlocks } = build(answered, four, [doc('d1', 'bank_balance')], now);
     const blocks = splitInputBlocks(contents, inputBlocks);
     assert.equal(blocks.join(''), contents);
-    // questionnaire, type requirements, 4 messages, the per-run part.
-    assert.equal(blocks.length, 7);
-    assert.equal(inputBlocks.cacheBoundary, 5);
+    // questionnaire, type requirements, 4 messages, the stable block, the volatile block.
+    assert.equal(blocks.length, 8);
+    assert.deepEqual(inputBlocks.cacheBoundaries, [5, 6]);
     assert.ok(blocks[1]!.startsWith(open));
     assert.ok(blocks[1]!.endsWith(`--- END ${TYPE_REQUIREMENTS_SECTION} [${token}] ---\n\n`));
     assert.ok(blocks[5]!.endsWith('תשובה 2'));

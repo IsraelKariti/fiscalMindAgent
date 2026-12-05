@@ -137,6 +137,19 @@
   .call .res { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); color: var(--ink-2); }
   .statline { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--ink-2); font-size: 13px; margin: 8px 0 12px; }
   .warn { color: var(--ink-2); font-size: 12.5px; border-left: 3px solid var(--axis); padding: 2px 0 2px 10px; margin: 0 0 10px; }
+  /* ---- run control + run status bar */
+  .runrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .runrow input.filter { margin: 0; width: 340px; }
+  .btn.primary { background: var(--ink); color: var(--page); border-color: var(--ink); font-weight: 600; }
+  .btn.primary:hover { opacity: .88; background: var(--ink); }
+  .runmsg { color: var(--bad); font-size: 13px; }
+  .runbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -4px 16px rgba(0,0,0,.10); }
+  .runbar[hidden] { display: none; }
+  .runbar-in { max-width: 1280px; margin: 0 auto; padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13.5px; }
+  .runbar .grow { flex: 1; }
+  .runbar progress { width: 220px; height: 8px; accent-color: var(--good); }
+  .runbar details { flex-basis: 100%; }
+  .runbar details pre.code { max-height: 220px; font-size: 11.5px; }
   @media (max-width: 640px) { .track { width: 90px; } th, td { padding: 7px 6px; } .msg { max-width: 94%; } }
 </style>
 </head>
@@ -241,6 +254,7 @@
     const panel = el('div', { class: 'panel', role: 'tabpanel', hidden: stage !== active });
     panel.dataset.stage = stage;
     const cases = data[0]?.total ?? 0;
+    if (RUN.runner && BOOK.stages[stage]) panel.append(buildRunCard(stage, data));
     if (data.length === 0) panel.append(el('section', { class: 'card' }, el('h2', {}, `${STAGE_TITLES[stage] ?? stage} — no results in this file`), el('p', { class: 'sub' }, 'This results file holds no run of this stage. Its cases are listed below.')));
     else panel.append(
       el('section', { class: 'card' },
@@ -340,6 +354,101 @@
     }
     t.append(body);
     return el('div', { class: 'cases' }, t);
+  }
+
+  // ---- run control (served by evals/serve.ts only): pick a model, start a run of a stage or of chosen cases
+  const MODEL_KEY = 'evals-run-model';
+  const modelSelects = [];
+  function modelSelect() {
+    const models = RUN.runner.models;
+    const saved = localStorage.getItem(MODEL_KEY);
+    const start = models.find((m) => m.id === saved && m.available) ?? models.find((m) => m.available && RUN.models.includes(m.id)) ?? models.find((m) => m.available);
+    const sel = el('select', { class: 'btn', 'aria-label': 'model' });
+    for (const provider of [...new Set(models.map((m) => m.provider))]) {
+      const group = el('optgroup', { label: provider });
+      for (const m of models.filter((x) => x.provider === provider)) {
+        const o = el('option', { value: m.id }, m.available ? m.id : `${m.id} (no API key)`);
+        o.disabled = !m.available;
+        o.selected = m.id === start?.id;
+        group.append(o);
+      }
+      sel.append(group);
+    }
+    // One choice for the whole page: every model dropdown follows the last one changed.
+    sel.addEventListener('change', () => { localStorage.setItem(MODEL_KEY, sel.value); for (const other of modelSelects) other.value = sel.value; });
+    modelSelects.push(sel);
+    return sel;
+  }
+  /** `casesOf()` -> the case ids to run, or null for every case of the stage. */
+  function runControl(stage, casesOf, label) {
+    const sel = modelSelect();
+    const msg = el('span', { class: 'runmsg' });
+    const btn = el('button', { class: 'btn primary', type: 'button' }, label);
+    btn.addEventListener('click', async () => {
+      msg.textContent = '';
+      if (!sel.value) { msg.textContent = 'No model has an API key. Set EVALS_ANTHROPIC_API_KEY in .env.'; return; }
+      try {
+        const res = await fetch('/api/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stage, model: sel.value, cases: casesOf() }) });
+        const body = await res.json();
+        if (!res.ok) { msg.textContent = body.error ?? `the run did not start (${res.status})`; return; }
+        showRun(body);
+      } catch (err) { msg.textContent = `the server did not answer: ${err.message}`; }
+    });
+    return el('span', { class: 'runrow' }, sel, btn, msg);
+  }
+  function buildRunCard(stage, data) {
+    const all = BOOK.stages[stage].cases.map((c) => c.id);
+    const failed = all.filter((id) => data.some((d) => d.rows.some((r) => r.caseId === id && !r.pass)));
+    const ids = el('input', { class: 'filter', type: 'text', placeholder: `all ${all.length} cases — or ids: ${all.slice(0, 2).join(', ')}`, 'aria-label': 'case ids to run' });
+    const chosen = () => { const list = ids.value.split(/[\s,]+/).filter(Boolean); return list.length ? list : null; };
+    return el('section', { class: 'card' },
+      el('h2', {}, `Run ${STAGE_TITLES[stage] ?? stage}`),
+      el('p', { class: 'sub' }, `Starts a real run with the model you pick. It costs money: the run stops by itself at $${RUN.runner.maxSpendUsd}. Leave the cases box empty to run every case.`),
+      el('div', { class: 'runrow' }, ids,
+        failed.length ? el('button', { class: 'btn', type: 'button', onclick: () => { ids.value = failed.join(', '); } }, `the ${failed.length} failed of this file`) : null,
+        runControl(stage, chosen, 'Run')),
+    );
+  }
+
+  // ---- run status bar: follows the run of the server (also one started before this page was opened)
+  const runbar = el('div', { class: 'runbar', hidden: true });
+  document.body.append(runbar);
+  let runTimer = null;
+  let logOpen = false;
+  function showRun(st) {
+    if (!st || st.state === 'idle') { runbar.hidden = true; return; }
+    const running = st.state === 'running';
+    const title = running ? 'Running' : st.state === 'finished' ? 'Finished' : st.state === 'stopped' ? 'Stopped' : 'Failed';
+    const href = st.outFile ? `?run=${encodeURIComponent(st.outFile)}#${st.stage}${st.cases && st.cases.length === 1 ? `/${encodeURIComponent(st.cases[0])}/${encodeURIComponent(st.model)}` : ''}` : null;
+    const bar = el('progress', { max: String(st.total || 1), value: String(st.done) });
+    const log = el('details', {}, el('summary', { class: 'note' }, 'console lines'), el('pre', { class: 'code' }, st.lastLines.join('\n')));
+    log.open = logOpen;
+    log.addEventListener('toggle', () => { logOpen = log.open; });
+    runbar.replaceChildren(el('div', { class: 'runbar-in' },
+      el('b', {}, `${title}: ${STAGE_TITLES[st.stage] ?? st.stage} on ${st.model}`),
+      bar,
+      el('span', {}, `${st.done} of ${st.total} cases`),
+      el('span', { class: 'ok' }, `${st.passed} passed`),
+      st.failed ? el('span', { class: 'fail' }, `${st.failed} failed`) : null,
+      st.errors ? el('span', { class: 'fail' }, `${st.errors} errors`) : null,
+      el('span', {}, `$${st.costUsd.toFixed(4)}`),
+      st.message ? el('span', { class: 'runmsg' }, st.message) : null,
+      el('span', { class: 'grow' }),
+      href && st.done > 0 ? el('a', { class: 'btn', href, onclick: (e) => { e.preventDefault(); const same = new URL(href, location.href).search === location.search; location.href = href; if (same) location.reload(); } }, running ? 'show the results so far' : 'show the results') : null,
+      running ? el('button', { class: 'btn', type: 'button', onclick: async () => { showRun(await (await fetch('/api/run/stop', { method: 'POST' })).json()); } }, 'stop') : el('button', { class: 'btn', type: 'button', onclick: () => { runbar.hidden = true; } }, 'hide'),
+      log,
+    ));
+    runbar.hidden = false;
+    document.querySelector('main').style.paddingBottom = '140px';
+    if (running && !runTimer) runTimer = setInterval(pollRun, 2000);
+    if (!running && runTimer) { clearInterval(runTimer); runTimer = null; }
+  }
+  async function pollRun() {
+    try { showRun(await (await fetch('/api/run')).json()); } catch { /* the server is gone: keep the last state on screen */ }
+  }
+  if (RUN.runner) {
+    // A run that ended before this page was built is already what the page shows: only a live run opens the bar.
+    fetch('/api/run').then((r) => r.json()).then((st) => { if (st.state === 'running') showRun(st); }).catch(() => {});
   }
 
   // ---- case list: every case of the stage as the case file holds it, with each model's result in this file
@@ -512,7 +621,7 @@
     prev.disabled = at <= 0; next.disabled = at < 0 || at >= list.length - 1;
     const inner = el('div', { class: 'cv-in' },
       el('div', { class: 'cv-bar' }, el('h2', {}, id), el('span', { class: 'pill' }, STAGE_TITLES[stage] ?? stage), at >= 0 ? el('span', { class: 'note' }, `case ${at + 1} of ${list.length}`) : null,
-        el('span', { class: 'grow' }), prev, next, el('button', { class: 'btn', type: 'button', onclick: closeCase }, 'close ✕')),
+        el('span', { class: 'grow' }), RUN.runner && c ? runControl(stage, () => [id], 'Run this case') : null, prev, next, el('button', { class: 'btn', type: 'button', onclick: closeCase }, 'close ✕')),
       el('p', { class: 'proves' }, c?.notes ?? results[0]?.notes ?? ''),
     );
 

@@ -55,6 +55,14 @@ answered against an older one. Through `serve.ts` the header also has a picker o
 and the documents load from `/files/<name>`; opened as a plain file, the page finds them at `../files/`. Build the
 page from the repo root (`.env` is read from the working directory).
 
+Through `serve.ts` the page can also **start a run** (`evals/runner.ts`): every stage tab has a Run card — a model
+dropdown (the app's model catalog; a model whose provider has no key is greyed out), a box of case ids (empty = every
+case; one button fills in the cases that failed in the open file) and Run — and the case view has "Run this case".
+The server starts `evals/run.ts` as a child process, one run at a time, into `evals/results/run-<ts>.json`; a bar at
+the bottom of the page follows it (cases done, passed, failed, cost, the console lines), can stop it, and links the
+results (also while the run goes). The run obeys `EVALS_MAX_SPEND_USD` like a terminal run. The server listens on
+127.0.0.1 only and accepts a start / stop from its own page only.
+
 ## What is judged, per stage
 
 | Stage | Cases | Code judge |
@@ -103,7 +111,7 @@ The file is rewritten after every call, so a crashed run still leaves partial re
 - `evals/stages.ts` — per stage: case → request (+ parse), response → checks.
 - `evals/run.ts` — the loop, the results file, the console summary. `evals/isolate.ts` — closes the Redis client
   a transitive import opens.
-- `evals/report.ts` + `evals/report-template.html` — the page; `evals/caseBook.ts` — the cases + prompts it embeds; `evals/serve.ts` — optional local server;
+- `evals/report.ts` + `evals/report-template.html` — the page; `evals/caseBook.ts` — the cases + prompts it embeds; `evals/serve.ts` — optional local server; `evals/runner.ts` — the run it can start;
   `evals/rejudge.ts` — re-judge without calls.
 - `evals/tsconfig.json` — typecheck config (`npx tsc -p evals/tsconfig.json`).
 - `evals/data/` (LLM log) and `evals/results/run-*.json` are gitignored.

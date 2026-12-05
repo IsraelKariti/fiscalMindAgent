@@ -30,8 +30,8 @@ interface ReportRow {
   cachedTokens: number;
 }
 
-export async function buildReport(inFile: string, outFile: string, opts: { runFiles?: string[] } = {}): Promise<string> {
-  const run = JSON.parse(fs.readFileSync(inFile, 'utf8')) as { models?: string[]; results: ReportRow[]; pricing?: Record<string, unknown>; caseBook?: unknown; runFile?: string; runFiles?: string[] };
+export async function buildReport(inFile: string, outFile: string, opts: { runFiles?: string[]; runner?: unknown } = {}): Promise<string> {
+  const run = JSON.parse(fs.readFileSync(inFile, 'utf8')) as { models?: string[]; results: ReportRow[]; pricing?: Record<string, unknown>; caseBook?: unknown; runFile?: string; runFiles?: string[]; runner?: unknown };
   for (const r of run.results) {
     if ((r.costUsd === null || r.costUsd === undefined) && !r.error) {
       const pricing = await getPricingForModel(r.model);
@@ -48,6 +48,8 @@ export async function buildReport(inFile: string, outFile: string, opts: { runFi
   run.caseBook = await buildCaseBook();
   run.runFile = path.basename(inFile);
   run.runFiles = opts.runFiles ?? [];
+  // Set by serve.ts only: the models a run can be started with from the page (absent = a plain file, no Run control).
+  run.runner = opts.runner ?? null;
   const json = JSON.stringify(run).replace(/<\//g, '<\\/');
   const html = fs.readFileSync(TEMPLATE, 'utf8').replace('/*__DATA__*/null', json);
   fs.writeFileSync(outFile, html);

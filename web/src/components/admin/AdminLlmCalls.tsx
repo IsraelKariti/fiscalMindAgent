@@ -832,7 +832,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
               <ModalSection title={t.adminLlmCallRawUsage}>
               {call.rawUsage && call.rawUsage.length > 0 ? (
                 call.rawUsage.map((block, i) => (
-                  <div key={i}>
+                  <div key={i} className="llm-pane-full">
                     {call.rawUsage!.length > 1 && (
                       <span className="muted">
                         {t.adminLlmCallRawUsageTurn} {i + 1}

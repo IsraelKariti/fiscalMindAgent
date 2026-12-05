@@ -2912,6 +2912,11 @@ textarea {
   max-height: 45vh;
   overflow-y: auto;
 }
+/* A short pane (the provider's usage report): shown at its full length, no own scrollbar. */
+.llm-pane-full .llm-pane {
+  max-height: none;
+  overflow: visible;
+}
 .llm-pane-mono {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12.5px;

@@ -1,0 +1,13 @@
+-- The document types whose requirements paragraph the planner query already
+-- showed to this client, in the order they were first shown (openspec
+-- `planner-static-type-requirements`). The query prints one entry per key in
+-- its DOCUMENT TYPE REQUIREMENTS section, before the earlier messages, so the
+-- provider's prompt cache serves the paragraphs instead of rewriting them on
+-- every call.
+--
+-- The list only grows at its end: a key is never removed and never moves,
+-- also when the document of that type is no longer required. That keeps the
+-- start of the query byte-identical between two calls of one client.
+--
+-- No backfill: a client's list fills on its next planner call.
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS planner_type_keys text[] NOT NULL DEFAULT '{}';

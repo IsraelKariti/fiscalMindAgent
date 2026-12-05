@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDocumentsSection } from '../src/agents/declarationOfCapital/prompt.js';
+import { buildDocumentsSection, typeRequirementsReference } from '../src/agents/declarationOfCapital/prompt.js';
 import { getCatalogType } from '../src/agents/declarationOfCapital/catalog.js';
 import type { ClientDocumentRow } from '../src/db/types.js';
 
@@ -64,15 +64,27 @@ describe('REQUIRED DOCUMENTS: a document the client does not have', () => {
   });
 });
 
-describe('REQUIRED DOCUMENTS: other statuses keep their full text', () => {
+// openspec `planner-static-type-requirements`: the paragraph itself is in the
+// DOCUMENT TYPE REQUIREMENTS section; the row points to its type's entry.
+describe('REQUIRED DOCUMENTS: other statuses keep their description and point to the type requirements', () => {
   for (const status of ['pending', 'unresolved', 'approved'] as const) {
-    it(`a ${status} row with a drifted description prints the description and the type requirements`, () => {
+    it(`a ${status} row with a drifted description prints the description and the reference, not the paragraph`, () => {
       const doc = row({ status, description: STORED });
       const line = lineOf(buildDocumentsSection(TOKEN, [doc], TAX_YEAR), 'doc-1');
       assert.ok(line.includes(STORED));
-      assert.ok(line.includes(`${TYPE_LABEL}: ${catalogText('contents_insurance')}`));
+      assert.ok(line.endsWith(`| ${typeRequirementsReference('contents_insurance')}`));
+      assert.ok(line.includes(`${TYPE_LABEL}: `));
+      assert.ok(!line.includes(catalogText('contents_insurance')));
     });
   }
+
+  it('two rows of one type carry the same reference', () => {
+    const section = buildDocumentsSection(TOKEN, [row({ status: 'pending', description: STORED }), row({ id: 'doc-2', status: 'pending', description: 'תיאור אחר' })], TAX_YEAR);
+    const reference = typeRequirementsReference('contents_insurance');
+    assert.ok(lineOf(section, 'doc-1').includes(reference));
+    assert.ok(lineOf(section, 'doc-2').includes(reference));
+    assert.ok(!section.includes(catalogText('contents_insurance')));
+  });
 
   it('a pending row whose description equals the catalog text prints it once, with no type requirements', () => {
     const doc = row({ status: 'pending', description: catalogText('contents_insurance') });

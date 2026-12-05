@@ -103,6 +103,8 @@ const ITEM_RULES: readonly (readonly [string, ItemRule])[] = [
   ['SUBMITTED QUESTIONNAIRE', { itemStart: /^שאלה: /, afterBlankOnly: true }],
   // renderThreadMessage: "[#N] <ISO time> | via: <channel> | FROM: …", messages joined by a blank line.
   ['MESSAGE THREAD', { itemStart: /^\[#\d+\] \d{4}-\d{2}-\d{2}T[\d:.]+Z \| via: /, afterBlankOnly: true }],
+  // buildTypeRequirementsSection: one fixed opening line, a blank line, then one line per type.
+  ['DOCUMENT TYPE REQUIREMENTS', { itemStart: /^\[type: [^\]]+\] / }],
   // buildDocumentsSection: one line per row.
   ['REQUIRED DOCUMENTS', { itemStart: /^\[id: [^\]]+\] / }],
   // buildFilesSection: a group per message, joined by a blank line; inside it only file lines and their analysis are indented.

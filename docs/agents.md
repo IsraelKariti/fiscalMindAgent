@@ -952,6 +952,22 @@ so `buildPrompt` orders the input by how often each part changes:
    last message, then "Decide the next action now.". The model reads what it
    must answer last.
 
+Two fixed sections come before the earlier messages, inside the cached start:
+`SUBMITTED QUESTIONNAIRE` (when one is stored), then
+`DOCUMENT TYPE REQUIREMENTS` (openspec `planner-static-type-requirements`).
+The second holds the requirements paragraph ("דרישות הסוג") of each document
+type of the client, once per type (`buildTypeRequirementsSection`). A
+REQUIRED DOCUMENTS line no longer prints the paragraph; it points to its
+type's entry (`typeRequirementsReference`). The list of shown types is stored
+on the client (`clients.planner_type_keys`, migration 091) and only grows at
+its end: `nextShownTypeKeys` adds a type the first time a document line needs
+it and never removes or moves one, also when the document becomes
+`not_required`. A first document of a new type therefore changes the start
+of the input once (the earlier messages are written to the cache again on
+that run). The section is not in `PLATFORM_SECTIONS` and the system
+instructions do not mention it: the section's opening line and the reference
+on the document line explain the link.
+
 The input stays one string for every provider. `Prompt.inputBlocks` carries
 the block cuts (one block per earlier message, then one block for the rest)
 and the index of the last earlier block. Only the Anthropic adapter uses it:

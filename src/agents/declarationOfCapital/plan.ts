@@ -11,7 +11,7 @@ import * as teamQuestions from '../../db/queries/teamQuestions.js';
 import * as scheduledJobs from '../../db/queries/scheduledJobs.js';
 import { sendWhatsAppTextAndRecord } from '../../twilio/sendAndRecord.js';
 import { closingMessageDelivery } from './closingMessage.js';
-import { buildPrompt, type Prompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
+import { buildPrompt, nextShownTypeKeys, type Prompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
 import { sendClaimedDocumentsEmail, sendGoalCompleteEmail, sendTeamQuestionEmail } from './notifyAccountant.js';
 import { teamQuestionAddressee } from './teamQuestions.js';
 import { applicableFilePairs, fileMatchesDocument, isQuarantined } from '../shared/fileEvidence.js';
@@ -836,6 +836,14 @@ async function buildPlannerPrompt(run: PlanRun): Promise<Prompt> {
     await auditEvents.listForClientAction(clientId, 'file.ingest_failed'),
     files.map((f) => f.provider_attachment_id),
   );
+  // The document types whose requirements paragraph the query shows before
+  // the earlier messages (openspec `planner-static-type-requirements`): the
+  // stored list, plus the types seen now for the first time. Saved before the
+  // model call, so a failed call repeats the same start of the input.
+  const shownTypeKeys = nextShownTypeKeys(client.planner_type_keys ?? [], documents, taxYear);
+  if (shownTypeKeys.length > (client.planner_type_keys ?? []).length) {
+    await clients.setPlannerTypeKeys(clientId, shownTypeKeys);
+  }
   const prompt = buildPrompt(
     client,
     ctx.accountant,
@@ -861,6 +869,7 @@ async function buildPlannerPrompt(run: PlanRun): Promise<Prompt> {
     // The fetch sites a company answer would unlock for each row that names
     // no company (openspec `item-company-clarification`).
     await sitesForUnnamedRows(client, documents, waState),
+    shownTypeKeys,
   );
   return prompt;
 }

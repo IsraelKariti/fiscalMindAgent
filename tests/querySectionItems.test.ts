@@ -13,6 +13,7 @@ import {
   buildOldConversationParts,
   buildRunContextSection,
   buildTeamQuestionsSection,
+  buildTypeRequirementsSection,
   buildUnsentDraftsSection,
   buildVerificationResultsSection,
   buildWhatsAppSection,
@@ -168,6 +169,15 @@ describe('sectionPartsOf: the items of a query section', () => {
     const parts = partsOf(text);
     assert.deepEqual(kinds(parts), ['item', 'item', 'item']);
     assert.equal(parts[0]!.text, '[id: 441b1338-3b20-4abb-abb3-15364ac82394] אישור יתרות בנק ליום 31.12.2025 | status: not_required');
+    assertWhole(text);
+  });
+
+  it('DOCUMENT TYPE REQUIREMENTS: the opening line is text, then one item per type', () => {
+    const text = buildTypeRequirementsSection(TOKEN, ['bank_balance', 'study_fund'], 2025);
+    const parts = partsOf(text);
+    assert.deepEqual(kinds(parts), ['text', 'item', 'item']);
+    assert.ok(parts[1]!.text.startsWith('[type: bank_balance] '));
+    assert.ok(parts[2]!.text.startsWith('[type: study_fund] '));
     assertWhole(text);
   });
 

@@ -352,6 +352,74 @@ export function companyUnknownLine(doc: Pick<ClientDocumentRow, 'id' | 'name' | 
   return `חברה: לא ידועה — שאל את הלקוח באיזו חברה / גוף מנוהל הנכס (יחד עם בקשת המסמך, שאלה אחת), ורשום את תשובתו ב-\`set_company\` עם ציטוט.${fetchable}`;
 }
 
+/** The section that holds each document type's requirements paragraph once (openspec `planner-static-type-requirements`). Not a platform section: like REQUIRED DOCUMENTS, where the paragraphs sat before. */
+export const TYPE_REQUIREMENTS_SECTION = 'DOCUMENT TYPE REQUIREMENTS';
+
+/** The requirements paragraph of a catalog type for the tax year; null when the type is unknown. */
+function typeRequirementsText(typeKey: string, taxYear: number): string | null {
+  const catalogType = getCatalogType(typeKey);
+  return catalogType ? catalogType.descriptionHe.replaceAll('{{tax_year}}', String(taxYear)) : null;
+}
+
+/**
+ * The type whose requirements paragraph this document line needs, or null:
+ * a live row the client may have (not `not_required`, not retired), of a
+ * catalog type, whose stored description drifted from the catalog text
+ * (resolved rows carry instance names/descriptions; old rows were seeded from
+ * an earlier catalog). The line then points to the type's entry in the
+ * DOCUMENT TYPE REQUIREMENTS section.
+ */
+export function typeKeyNeedingRequirements(doc: Pick<ClientDocumentRow, 'status' | 'type_key' | 'description'>, taxYear?: number): string | null {
+  if (doc.status === 'retired' || doc.status === 'not_required') return null;
+  if (!doc.type_key || taxYear === undefined) return null;
+  const text = typeRequirementsText(doc.type_key, taxYear);
+  return text !== null && text !== doc.description ? doc.type_key : null;
+}
+
+/**
+ * The types the DOCUMENT TYPE REQUIREMENTS section shows on this run: the
+ * ones already shown to the client, in their stored order, then every type a
+ * document line needs now and was never shown, in document order. Nothing is
+ * ever removed or moved, so the section only grows at its end and the start
+ * of the input repeats byte for byte (openspec `planner-static-type-requirements`).
+ */
+export function nextShownTypeKeys(stored: readonly string[], documents: readonly Pick<ClientDocumentRow, 'status' | 'type_key' | 'description'>[], taxYear?: number): string[] {
+  const keys = [...stored];
+  const seen = new Set(keys);
+  for (const doc of documents) {
+    const key = typeKeyNeedingRequirements(doc, taxYear);
+    if (key !== null && !seen.has(key)) {
+      seen.add(key);
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+
+/** What a document line prints in place of the requirements paragraph: where the paragraph is. */
+export function typeRequirementsReference(typeKey: string): string {
+  return `דרישות הסוג: ראו ${TYPE_REQUIREMENTS_SECTION}, סוג ${typeKey}`;
+}
+
+/**
+ * The requirements paragraph of each document type of the client, once per
+ * type, in the given order (openspec `planner-static-type-requirements`). It
+ * sits before the earlier conversation and holds nothing that depends on the
+ * run, on a document's status or on the thread, so the provider's prompt
+ * cache serves it. A key the catalog no longer has is skipped. No entry → no
+ * section.
+ */
+export function buildTypeRequirementsSection(token: string, typeKeys: readonly string[], taxYear?: number): string {
+  if (taxYear === undefined) return '';
+  const entries = typeKeys.flatMap((key) => {
+    const text = typeRequirementsText(key, taxYear);
+    return text === null ? [] : [`[type: ${key}] ${text}`];
+  });
+  if (entries.length === 0) return '';
+  const intro = 'דרישות המשרד לכל סוג מסמך: צורות המסמך המתקבלות והפרטים הנדרשים. שורה ב-REQUIRED DOCUMENTS מפנה לכאן לפי מפתח הסוג שלה ("דרישות הסוג: ראו ..., סוג <מפתח>").';
+  return `${fence(token, TYPE_REQUIREMENTS_SECTION)}\n${intro}\n\n${entries.join('\n')}\n${endFence(token, TYPE_REQUIREMENTS_SECTION)}`;
+}
+
 /** Lives in `contents` (not the template) so the system prompt stays static and cacheable. */
 export function buildDocumentsSection(
   token: string,
@@ -390,15 +458,15 @@ export function buildDocumentsSection(
       extras.push(`שאלת בירור: ${catalogType.discoveryQuestionHe}`);
       extras.push(catalogType.multiInstance ? 'ייתכנו מופעים מרובים — בררו כמה ואילו' : 'מופע יחיד');
     }
-    // Rows whose stored description drifted from the catalog (resolved rows
-    // carry instance names/descriptions; old rows were seeded from an earlier
-    // catalog) get the office's current requirements for the type restated —
-    // accepted document forms and the details stated in the declaration — so
-    // the conversation can rely on them when asking for the document.
-    if (catalogType && taxYear !== undefined) {
-      const typeDescription = catalogType.descriptionHe.replaceAll('{{tax_year}}', String(taxYear));
-      if (typeDescription !== doc.description) extras.push(`דרישות הסוג: ${typeDescription}`);
-    }
+    // Rows whose stored description drifted from the catalog get the office's
+    // current requirements for the type — accepted document forms and the
+    // details stated in the declaration — so the conversation can rely on
+    // them when asking for the document. The paragraph itself is in the
+    // DOCUMENT TYPE REQUIREMENTS section, once per type, where the cache
+    // serves it (openspec `planner-static-type-requirements`); the line
+    // points to its entry.
+    const requirementsType = typeKeyNeedingRequirements(doc, taxYear);
+    if (requirementsType !== null) extras.push(typeRequirementsReference(requirementsType));
     // An approved property paper states what it proved (openspec
     // `real-estate-goal-driven-clarification`): the model never asks the
     // client a fact this line settles.
@@ -921,6 +989,8 @@ export function buildPrompt(
   teamQuestions: readonly TeamQuestionRow[] = [],
   /** By row id, the fetch sites a company answer would unlock for a row that names none (openspec `item-company-clarification`). */
   companySites: ReadonlyMap<string, string[]> = new Map(),
+  /** The document types the DOCUMENT TYPE REQUIREMENTS section shows, in order (`nextShownTypeKeys`; openspec `planner-static-type-requirements`). */
+  shownTypeKeys: readonly string[] = [],
 ): Prompt {
   // Fixed per client, so the start of the input repeats on every run of this client.
   const token = plannerFenceToken(client.id, env.SECRET_ENC_KEY);
@@ -940,11 +1010,13 @@ export function buildPrompt(
     buildVerificationResultsSection(token, verificationResults, afterVerification),
   ].filter((s) => s !== '');
   // Ordered by how often each part changes (openspec `planner-prompt-caching`):
-  // the submitted questionnaire (fixed after kickoff), the earlier conversation
-  // (only grows), then the per-run sections, then the client's new messages,
-  // which the model must read last.
+  // the submitted questionnaire (fixed after kickoff), the document type
+  // requirements (grow at their end, only on a first document of a type), the
+  // earlier conversation (only grows), then the per-run sections, then the
+  // client's new messages, which the model must read last.
   const formAnswers = buildFormAnswersSection(token, client);
-  const fixedParts = formAnswers === '' ? [] : [`${formAnswers}\n\n`];
+  const typeRequirements = buildTypeRequirementsSection(token, shownTypeKeys, taxYear);
+  const fixedParts = [formAnswers, typeRequirements].filter((s) => s !== '').map((s) => `${s}\n\n`);
   const oldParts = buildOldConversationParts(token, earlier);
   const tail = [
     `\n${endFence(token, THREAD_SECTIONS.earlier)}`,
@@ -952,7 +1024,7 @@ export function buildPrompt(
     buildNewMessagesSection(token, fresh, earlier.length),
   ].join('\n\n');
   const { contents, cuts } = joinInputParts([...fixedParts, ...oldParts, tail]);
-  // The reusable start ends with the last earlier message; it covers the questionnaire before it.
+  // The reusable start ends with the last earlier message; it covers the questionnaire and the type requirements before it.
   const cacheBoundary = earlier.length > 0 ? fixedParts.length + oldParts.length - 1 : null;
   return {
     systemInstruction: buildSystemPrompt(taxYear, now),

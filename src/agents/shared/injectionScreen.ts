@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import * as llmUsage from '../../db/queries/llmUsage.js';
-import { runLlmCall, type LlmCallSpec } from '../../gemini/llmCall.js';
+import { runLlmCall, type LlmCallSpec } from '../../llm/llmCall.js';
 import { recordAudit } from '../../audit/audit.js';
 import { logger } from '../../util/logger.js';
-import { isProviderHeld } from '../../gemini/providerOutage.js';
+import { isProviderHeld } from '../../llm/providerOutage.js';
 import { injectionRegexChecks, matchInjectionRegex, type InjectionRegexHit } from './injectionRegex.js';
 import { validateInjectionScan, type InjectionScanGateResult } from './injectionScanRules.js';
 import { endFence, fence, makeFenceToken, sanitizeInline } from './promptSafety.js';

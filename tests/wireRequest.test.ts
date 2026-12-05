@@ -1,10 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeLlmStagesStatic } from '../src/gemini/llmStages.js';
-import { emptySchemaChanges, restoreOmittedNulls, toAnthropicSchema } from '../src/gemini/anthropicSchema.js';
-import { toAnthropicTools, toOpenAiTools } from '../src/gemini/toolTransport.js';
-import { requestForLog, type DeclaredTool } from '../src/gemini/requestLog.js';
-import { fallbackStepOf, restoredFieldsOf, sentRequestOf, traceStepsOf, translationOf, translationStepDetail } from '../src/gemini/wireRequest.js';
+import { describeLlmStagesStatic } from '../src/llm/llmStages.js';
+import { emptySchemaChanges, restoreOmittedNulls, toAnthropicSchema } from '../src/llm/anthropicSchema.js';
+import { toAnthropicTools, toOpenAiTools } from '../src/llm/toolTransport.js';
+import { requestForLog, type DeclaredTool } from '../src/llm/requestLog.js';
+import { fallbackStepOf, restoredFieldsOf, sentRequestOf, traceStepsOf, translationOf, translationStepDetail } from '../src/llm/wireRequest.js';
 
 // openspec `conversation-trace` (adapter-translation-visible): the translators
 // report what they changed, the sent copy is computed from the same

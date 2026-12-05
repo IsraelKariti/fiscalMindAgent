@@ -53,7 +53,7 @@ import {
   type TieVerdict,
 } from './toolStepDetails.js';
 import { check, type GateCheck } from '../shared/gateChecks.js';
-import type { ExecuteOutcome } from '../../gemini/toolLoop.js';
+import type { ExecuteOutcome } from '../../llm/toolLoop.js';
 import { vehicleFactsLine } from './vehicleDeclaration.js';
 import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { decide, type DecideResult } from './decide.js';

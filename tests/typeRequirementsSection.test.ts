@@ -23,7 +23,7 @@ for (const [key, value] of Object.entries({
 const { plannerFenceToken } = await import('../src/agents/shared/promptSafety.js');
 const { CAPITAL_DOCUMENT_CATALOG, getCatalogType } = await import('../src/agents/declarationOfCapital/catalog.js');
 const { buildPrompt, buildTypeRequirementsSection, typeRequirementsReference, THREAD_SECTIONS, TYPE_REQUIREMENTS_SECTION } = await import('../src/agents/declarationOfCapital/prompt.js');
-const { splitInputBlocks } = await import('../src/gemini/wireRequest.js');
+const { splitInputBlocks } = await import('../src/llm/wireRequest.js');
 type EmailRow = import('../src/db/types.js').EmailRow;
 type ClientRow = import('../src/db/types.js').ClientRow;
 type ClientDocumentRow = import('../src/db/types.js').ClientDocumentRow;

@@ -1,7 +1,7 @@
 import * as clients from '../db/queries/clients.js';
 import { recordAudit } from '../audit/audit.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
-import { isProviderHeld, type ProviderHeldError } from '../gemini/providerOutage.js';
+import { isProviderHeld, type ProviderHeldError } from '../llm/providerOutage.js';
 import { logger } from '../util/logger.js';
 import type { ClientRow } from '../db/types.js';
 

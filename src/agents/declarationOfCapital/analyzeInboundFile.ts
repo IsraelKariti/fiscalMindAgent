@@ -13,7 +13,7 @@ import { recordAudit } from '../../audit/audit.js';
 import { toModelFile, type ModelFile } from '../shared/modelFile.js';
 import { runInjectionScreen } from '../shared/injectionScreen.js';
 import { holdClientForOutage, isProviderHeld } from '../../orchestration/outageHold.js';
-import type { ProviderHeldError } from '../../gemini/providerOutage.js';
+import type { ProviderHeldError } from '../../llm/providerOutage.js';
 import { sanitizeInline, sanitizeUntrusted } from '../shared/promptSafety.js';
 import { deleteBlob, downloadBlob, uploadBlob } from '../../storage/blob.js';
 import { logger } from '../../util/logger.js';

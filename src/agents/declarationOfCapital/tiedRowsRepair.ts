@@ -5,7 +5,7 @@ import * as documentFiles from '../../db/queries/documentFiles.js';
 import { withClientLock } from '../../db/withClientLock.js';
 import { recordAudit } from '../../audit/audit.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
-import { isProviderHeld } from '../../gemini/providerOutage.js';
+import { isProviderHeld } from '../../llm/providerOutage.js';
 import { isKillSwitchOn } from '../killSwitch.js';
 import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
 import { logger } from '../../util/logger.js';

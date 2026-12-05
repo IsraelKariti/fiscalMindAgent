@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { runToolLoop, type TranscriptItem, type TurnAnswer } from '../src/gemini/toolLoop.js';
+import { runToolLoop, type TranscriptItem, type TurnAnswer } from '../src/llm/toolLoop.js';
 
 // openspec `planner-answer-tools`, "The planner answers with tool calls": the
 // loop sends, executes every turn's calls, answers them with their results and

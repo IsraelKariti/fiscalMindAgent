@@ -17,10 +17,10 @@ for (const [key, value] of Object.entries({
   process.env[key] ??= value;
 }
 
-const { turnUsageOf, turnUsagesOf } = await import('../src/gemini/turnUsage.js');
-const { anthropicUsageMetadata } = await import('../src/gemini/anthropic.js');
-const { usageFromResponse } = await import('../src/gemini/generate.js');
-const { runToolLoop } = await import('../src/gemini/toolLoop.js');
+const { turnUsageOf, turnUsagesOf } = await import('../src/llm/turnUsage.js');
+const { anthropicUsageMetadata } = await import('../src/llm/anthropic.js');
+const { usageFromResponse } = await import('../src/llm/generate.js');
+const { runToolLoop } = await import('../src/llm/toolLoop.js');
 
 const zeros = { inputTokens: 0, outputTokens: 0, thinkingTokens: 0, cachedTokens: 0, cacheWriteTokens: 0, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0 };
 

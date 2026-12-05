@@ -1,8 +1,8 @@
 import { logger } from '../../util/logger.js';
-import type { GeminiUsage, LlmCallLogContext } from '../../gemini/generate.js';
-import { runLlmCall, type LlmCallSpec, type TurnExecutor } from '../../gemini/llmCall.js';
-import type { LoopEnding } from '../../gemini/toolLoop.js';
-import type { InputBlocks } from '../../gemini/wireRequest.js';
+import type { GeminiUsage, LlmCallLogContext } from '../../llm/generate.js';
+import { runLlmCall, type LlmCallSpec, type TurnExecutor } from '../../llm/llmCall.js';
+import type { LoopEnding } from '../../llm/toolLoop.js';
+import type { InputBlocks } from '../../llm/wireRequest.js';
 import type { DecisionContext } from './decisionSchema.js';
 import { endingCorrectionNote, TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson, type ToolCall } from './decisionTools.js';
 
@@ -10,7 +10,7 @@ import { endingCorrectionNote, TERMINAL_TOOL_NAMES, toolJsonSchemas, type Decisi
  * The planner's tools (openspec `planner-answer-tools`,
  * `planner-static-tool-list`): one fixed list, the same for every client and
  * every provider (decisionTools.ts · DECISION_TOOLS). The planner runs a
- * tool loop (gemini/toolLoop.ts): the calls of every turn are judged and
+ * tool loop (llm/toolLoop.ts): the calls of every turn are judged and
  * executed by the caller's `execute` and answered with their results, until
  * an accepted terminal call ends the run, at most MAX_TOOL_TURNS turns.
  */

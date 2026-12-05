@@ -67,22 +67,22 @@ export type AuditAction =
   // A model provider cannot serve calls for a reason on our side (billing,
   // key, quota, outage, the spend cap) and the work that needs it is held
   // (openspec `llm-provider-outage`): platform rows on open and clear
-  // (gemini/providerOutage.ts), and one client step per held turn.
+  // (llm/providerOutage.ts), and one client step per held turn.
   | 'llm.provider_outage'
   | 'llm.provider_recovered'
   | 'outage.held'
   // The provider adapter's translation of an LLM request and the restore of
   // its answer (openspec `conversation-trace`): informational code steps,
-  // recorded by gemini/generate.ts around every Anthropic / OpenAI call.
+  // recorded by llm/generate.ts around every Anthropic / OpenAI call.
   | 'translate_request'
   | 'restore_answer'
   // The primary model did not answer and the stage's backup model on another
-  // provider took the call (openspec `llm-model-settings`); gemini/llmCall.ts.
+  // provider took the call (openspec `llm-model-settings`); llm/llmCall.ts.
   | 'fallback_model'
   // An accountant's dedicated Anthropic keys (openspec `accountant-anthropic-key`):
   // a call moved from one of the accountant's keys to the other (a client
-  // code step, gemini/generate.ts); a key was set aside; the accountant's
-  // waiting work was recovered (platform rows, gemini/anthropicKeys.ts and
+  // code step, llm/generate.ts); a key was set aside; the accountant's
+  // waiting work was recovered (platform rows, llm/anthropicKeys.ts and
   // orchestration/outageRecovery.ts).
   | 'api_key_switch'
   | 'llm.dedicated_key_rejected'

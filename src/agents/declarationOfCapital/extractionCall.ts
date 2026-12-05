@@ -1,5 +1,5 @@
 import type { Buffer } from 'node:buffer';
-import type { LlmCallSpec } from '../../gemini/llmCall.js';
+import type { LlmCallSpec } from '../../llm/llmCall.js';
 import { sanitizeInline } from '../shared/promptSafety.js';
 import { getCatalogPaper } from './catalog.js';
 import { documentTypeSpec, type DocumentTypeSpec } from './documentTypes/index.js';

@@ -20,12 +20,12 @@ for (const [key, value] of Object.entries({
   process.env[key] ??= value;
 }
 
-const { cacheTtlOf, cacheWriteRate, cacheWriteRatesOf, computeCost } = await import('../src/gemini/cost.js');
-const { anthropicUsageMetadata, generateContentAnthropic } = await import('../src/gemini/anthropic.js');
-const { generateContentOpenAI } = await import('../src/gemini/openai.js');
-const { rawUsageOf, usageFromResponse } = await import('../src/gemini/generate.js');
-const { sentCacheTtlOf, sentRequestOf } = await import('../src/gemini/wireRequest.js');
-const { runToolLoop } = await import('../src/gemini/toolLoop.js');
+const { cacheTtlOf, cacheWriteRate, cacheWriteRatesOf, computeCost } = await import('../src/llm/cost.js');
+const { anthropicUsageMetadata, generateContentAnthropic } = await import('../src/llm/anthropic.js');
+const { generateContentOpenAI } = await import('../src/llm/openai.js');
+const { rawUsageOf, usageFromResponse } = await import('../src/llm/generate.js');
+const { sentCacheTtlOf, sentRequestOf } = await import('../src/llm/wireRequest.js');
+const { runToolLoop } = await import('../src/llm/toolLoop.js');
 
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
 

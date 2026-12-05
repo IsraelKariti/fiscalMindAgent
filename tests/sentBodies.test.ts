@@ -18,11 +18,11 @@ for (const [key, value] of Object.entries({
   process.env[key] ??= value;
 }
 
-const { generateContentAnthropic, anthropicBodyOf } = await import('../src/gemini/anthropic.js');
-const { generateContentOpenAI, openAiBodyOf } = await import('../src/gemini/openai.js');
-const { geminiBodyOf, sentBodiesForRow, sentBodiesOf, SENT_BODY_PURPOSES } = await import('../src/gemini/requestLog.js');
-const { toolRequestConfig } = await import('../src/gemini/toolTransport.js');
-type Transcript = import('../src/gemini/toolLoop.js').TranscriptItem[];
+const { generateContentAnthropic, anthropicBodyOf } = await import('../src/llm/anthropic.js');
+const { generateContentOpenAI, openAiBodyOf } = await import('../src/llm/openai.js');
+const { geminiBodyOf, sentBodiesForRow, sentBodiesOf, SENT_BODY_PURPOSES } = await import('../src/llm/requestLog.js');
+const { toolRequestConfig } = await import('../src/llm/toolTransport.js');
+type Transcript = import('../src/llm/toolLoop.js').TranscriptItem[];
 
 const tools = [
   { name: 'send_whatsapp_text', description: 'Sends a message', parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false } },

@@ -109,12 +109,12 @@ Paths are relative to `src/`. `DOC` = `agents/declarationOfCapital/`,
 | The attachment lines of each message, by message id: the stored files with their content analysis; the files that could not be stored (openspec `planner-files-under-messages`) | `DOC/prompt.ts` · `filesByMessage` (`formatFileAnalysis`) |
 | The new client messages, numbered on from the earlier ones, then the decision line — the last thing in the input | `DOC/prompt.ts` · `buildNewMessagesSection` |
 | Join the parts into one input string and the block cuts a caching provider uses | `DOC/prompt.ts` · `joinInputParts` |
-| Which prompt-cache marks an Anthropic request carries: the instructions, the end of the earlier conversation, the end of the stable sections (all three the admin lifetime), the end of the newest message of a tool loop (always 5 minutes) | `gemini/wireRequest.ts` · `cacheMarksOf` (`splitInputBlocks`) → `gemini/anthropic.ts` · `withCacheMarks` |
+| Which prompt-cache marks an Anthropic request carries: the instructions, the end of the earlier conversation, the end of the stable sections (all three the admin lifetime), the end of the newest message of a tool loop (always 5 minutes) | `llm/wireRequest.ts` · `cacheMarksOf` (`splitInputBlocks`) → `llm/anthropic.ts` · `withCacheMarks` |
 | An outgoing text (message, template variable, team question) that repeats the fence token is refused | `shared/promptSafety.ts` · `fenceTokenFault` (called from `DOC/decisionSchema.ts` · `normalizeFollowUpMessage`, `validateTeamQuestion`)
 | Which pending rows name no company, and the fetch sites a company answer would unlock for each (the row's "חברה: לא ידועה" line, openspec `item-company-clarification`) | `DOC/companyClarification.ts` · `rowCompanyUnknown`, `sitesForUnnamedRow` → `DOC/prompt.ts` · `companyUnknownLine` → `DOC/prompt.ts` · `buildPrompt` (`buildSystemPrompt` — its last part is the `send_at` calendar, `buildUpcomingDatesBlock` —, `buildRunContextSection`) |
 | The facts an approved property paper proved (the "הוכח במסמך שאושר" line of the list and of VERIFICATION RESULTS) | `DOC/provenFacts.ts` · `provenFactsOf`, `provenFactsLine` |
 | What the gate may accept this cycle | `DOC/plan.ts` · `buildDecisionContext` |
-| `planner` LLM call — the tool loop (openspec `planner-answer-tools`): the same 15 tools on every request (the list never depends on the client, so the provider cache prefix stays valid); every turn's calls are judged and executed by `executeTurn` and answered with their results; the run ends on an accepted terminal call (`send_whatsapp_text` / `send_whatsapp_template` / `goal_complete` / `client_declined` / `wait`), after two turns without a call (one corrective note in between, `endingCorrectionNote`), or at 12 turns; one llm_calls row for the run; bill usage | `DOC/plan.ts` · `askPlanner` → `DOC/decide.ts` · `decide`, `buildDecisionCall` (`DOC/decisionTools.ts` · `DECISION_TOOLS`, `toolJsonSchemas`) → `gemini/llmCall.ts` · `runLlmCall` → `runToolCallLoop` → `gemini/toolLoop.ts` · `runToolLoop` (transcript replay per provider: `gemini/toolTransport.ts`) |
+| `planner` LLM call — the tool loop (openspec `planner-answer-tools`): the same 15 tools on every request (the list never depends on the client, so the provider cache prefix stays valid); every turn's calls are judged and executed by `executeTurn` and answered with their results; the run ends on an accepted terminal call (`send_whatsapp_text` / `send_whatsapp_template` / `goal_complete` / `client_declined` / `wait`), after two turns without a call (one corrective note in between, `endingCorrectionNote`), or at 12 turns; one llm_calls row for the run; bill usage | `DOC/plan.ts` · `askPlanner` → `DOC/decide.ts` · `decide`, `buildDecisionCall` (`DOC/decisionTools.ts` · `DECISION_TOOLS`, `toolJsonSchemas`) → `llm/llmCall.ts` · `runLlmCall` → `runToolCallLoop` → `llm/toolLoop.ts` · `runToolLoop` (transcript replay per provider: `llm/toolTransport.ts`) |
 | One turn: the `tool_calls` check per call (`parseTurnCalls`: the tool exists, the tool applies to this client now — `toolUnavailableReason` — and the arguments match its schema), the calls in the fixed safe order (`inExecutionOrder`), the checklist units judged and applied, the ties verified, the team question, the fetch step, the terminal call; each call answered with its result; one `validate_message` row per turn (`tool_calls`, one `business_rules` per call, `ending` on the last turn) | `DOC/plan.ts` · `executeTurn` → `runChecklistUnits` (`DOC/decisionJudge.ts` · `judgeChecklistUnits` → `DOC/decisionTools.ts` · `checklistUnits`, `assembleCalls` → `DOC/decisionSchema.ts` · `normalizeChanges`: `validateResolutions`, `validateAddedInstances`, `validateRetirements`, `validateSetCompanies`, `validateStatedCosts`, `validateStatedVehicles`, `validateMatchedFiles`), `runTies` (`judgeTies`), `runAskTeam` (`judgeAskTeam`), `runDocumentFetch` (`judgeDocumentFetch`), `runTerminals` (`judgeMessage`, `judgeGoalComplete`, `judgeDecline`); gate row `recordGateRow`; a refused call `refuseCall` → `DOC/toolStepDetails.ts` · `refusedDetail` |
 | The result text a call is answered with: the step's outcome line, the id of a created row, the tie's verdict | `DOC/toolStepDetails.ts` · `toolResultText`, `tieResultText`; written on the step as `result` (`DOC/plan.ts` · `recordToolStep`) |
 | Which received files prove their own item (a report of a known institution, high confidence, every holder the client or the spouse by first and last name) — the pool `proven_by_file_id` may cite for a needed resolution or an addition of the file's type; their file lines carry the "self-evident" marker | `DOC/selfEvidentFiles.ts` · `selfEvidentFilesOf` (`selfEvidentFileOf`, `selfEvidentMarker`; names via `sharedNameTokens` in `DOC/spouseIdentity.ts`), built in `DOC/plan.ts` · `buildIntakeState` |
@@ -243,13 +243,13 @@ no sent copy.
 
 | Step | File · function |
 | --- | --- |
-| The code computes what the adapter will send (schema / tools as the provider receives them, `temperature` left out) | `gemini/wireRequest.ts` · `translationOf` (`gemini/anthropicSchema.ts` · `toAnthropicSchema`; `gemini/toolTransport.ts` · `toAnthropicTools`, `toOpenAiTools`) |
-| `translate_request`: the trace step listing what changed (null options removed, fields dropped from `required`, keywords stripped, request fields left out, tools strict) | `gemini/generate.ts` · `generateWithRetryDetailed` → `gemini/wireRequest.ts` · `translateStepOf`, `translationStepDetail` |
-| The adapter sends exactly that copy | `gemini/anthropic.ts` · `generateContentAnthropic`; `gemini/openai.ts` · `generateContentOpenAI` (both read `sentRequestOf`) |
-| The call row stores the declared request plus the sent copy | `gemini/generate.ts` · `recordCall` → `gemini/requestLog.ts` · `requestForLog(request, sent)` |
-| Anthropic only: the adapter puts null back into every nullable field the model left out, and marks the paths on the response | `gemini/anthropicSchema.ts` · `restoreOmittedNulls` (`restoredFields`) |
-| `restore_answer`: the trace step listing the filled paths (recorded after the call row, so the trace reads translate → call → restore) | `gemini/generate.ts` · `recordCall` → `gemini/wireRequest.ts` · `restoreStepOf` |
-| Steps are recorded only for a DB-logged call of a client (never for the evals harness) | `gemini/wireRequest.ts` · `traceStepsEnabled` |
+| The code computes what the adapter will send (schema / tools as the provider receives them, `temperature` left out) | `llm/wireRequest.ts` · `translationOf` (`llm/anthropicSchema.ts` · `toAnthropicSchema`; `llm/toolTransport.ts` · `toAnthropicTools`, `toOpenAiTools`) |
+| `translate_request`: the trace step listing what changed (null options removed, fields dropped from `required`, keywords stripped, request fields left out, tools strict) | `llm/generate.ts` · `generateWithRetryDetailed` → `llm/wireRequest.ts` · `translateStepOf`, `translationStepDetail` |
+| The adapter sends exactly that copy | `llm/anthropic.ts` · `generateContentAnthropic`; `llm/openai.ts` · `generateContentOpenAI` (both read `sentRequestOf`) |
+| The call row stores the declared request plus the sent copy | `llm/generate.ts` · `recordCall` → `llm/requestLog.ts` · `requestForLog(request, sent)` |
+| Anthropic only: the adapter puts null back into every nullable field the model left out, and marks the paths on the response | `llm/anthropicSchema.ts` · `restoreOmittedNulls` (`restoredFields`) |
+| `restore_answer`: the trace step listing the filled paths (recorded after the call row, so the trace reads translate → call → restore) | `llm/generate.ts` · `recordCall` → `llm/wireRequest.ts` · `restoreStepOf` |
+| Steps are recorded only for a DB-logged call of a client (never for the evals harness) | `llm/wireRequest.ts` · `traceStepsEnabled` |
 
 Each stage may have a **backup model** on another provider (openspec
 `llm-model-settings`, admin settings → "מודל השפה"). With one set, the
@@ -258,25 +258,25 @@ same request goes to the backup with the full retry loop.
 
 | Step | File · function |
 | --- | --- |
-| The code resolves the stage's backup (null when none, unavailable, or on the primary's provider) | `gemini/modelSettings.ts` · `resolveBackupModel` (`gemini/modelCatalog.ts` · `backupConflict`) |
-| Primary attempted with a cap of 2 attempts when a backup exists; a pinned model (evals harness) never falls back | `gemini/llmCall.ts` · `runWithBackup` → `gemini/generate.ts` · `generateWithRetryDetailed(request, log, maxAttempts)` |
-| Was it the provider that failed? (API error of any status, timeout, network — never the budget stop) | `gemini/generate.ts` · `isProviderFailure`, `failureReasonOf` |
-| `fallback_model`: the trace step naming the primary, the backup, their providers and the failure reason (between the primary's error row and the backup's call row) | `gemini/llmCall.ts` · `runWithBackup` → `gemini/wireRequest.ts` · `fallbackStepOf` |
-| The same request on the backup, full retry loop, own call row; the result names the backup model | `gemini/llmCall.ts` · `runWithBackup` → `gemini/generate.ts` · `generateWithRetryDetailed` |
+| The code resolves the stage's backup (null when none, unavailable, or on the primary's provider) | `llm/modelSettings.ts` · `resolveBackupModel` (`llm/modelCatalog.ts` · `backupConflict`) |
+| Primary attempted with a cap of 2 attempts when a backup exists; a pinned model (evals harness) never falls back | `llm/llmCall.ts` · `runWithBackup` → `llm/generate.ts` · `generateWithRetryDetailed(request, log, maxAttempts)` |
+| Was it the provider that failed? (API error of any status, timeout, network — never the budget stop) | `llm/generate.ts` · `isProviderFailure`, `failureReasonOf` |
+| `fallback_model`: the trace step naming the primary, the backup, their providers and the failure reason (between the primary's error row and the backup's call row) | `llm/llmCall.ts` · `runWithBackup` → `llm/wireRequest.ts` · `fallbackStepOf` |
+| The same request on the backup, full retry loop, own call row; the result names the backup model | `llm/llmCall.ts` · `runWithBackup` → `llm/generate.ts` · `generateWithRetryDetailed` |
 | The admin saves / refuses the pair (backup must be from another provider; a colliding primary change is refused too) | `api/admin.ts` · `adminSetPurposeBackupModel`, `adminSetPurposeModel`, `adminSetModel` (`backupConflictingStage`) |
 
 ## H. A model provider outage (openspec `llm-provider-outage`)
 
 | Step | File · function |
 | --- | --- |
-| Before every call: a held provider gets no request (healthy backup → straight to it; nothing free → refused) | `gemini/llmCall.ts` · `runLlmCall` → `gemini/outageRules.ts` · `routeUnderHold` |
-| After every model of a call failed: does the failure prove an outage kind (billing, auth, quota, rate limit, server, unreachable, budget)? | `gemini/outageRules.ts` · `outageKindOf`, `holdsAfterFailures` |
-| Open the hold (once): critical alert + platform audit row | `gemini/llmCall.ts` · `holdAfterFailure` → `gemini/providerOutage.ts` · `openHold` |
+| Before every call: a held provider gets no request (healthy backup → straight to it; nothing free → refused) | `llm/llmCall.ts` · `runLlmCall` → `llm/outageRules.ts` · `routeUnderHold` |
+| After every model of a call failed: does the failure prove an outage kind (billing, auth, quota, rate limit, server, unreachable, budget)? | `llm/outageRules.ts` · `outageKindOf`, `holdsAfterFailures` |
+| Open the hold (once): critical alert + platform audit row | `llm/llmCall.ts` · `holdAfterFailure` → `llm/providerOutage.ts` · `openHold` |
 | A stage's work stops on the hold: client marked held, one `outage.held` step per turn | `orchestration/outageHold.ts` · `holdClientForOutage` |
 | Planner run hits the hold: held, not draft-failed | `orchestration/setFutureEmail.ts` · `setFutureEmail` (catch) |
 | Verification hits the hold: the batch aborts | `DOC/verifyBatchRules.ts` · `runVerificationBatch` (`abortOn`); `DOC/verifyDocument.ts` · `extractDocumentData`, `verifyBatchAndReplan` |
-| Probe each held provider every `LLM_OUTAGE_PROBE_SECONDS` (admin "retry now" runs the same round) | `queue/outageProbeWorker.ts` · `runOutageProbeTick` → `orchestration/outageRecovery.ts` · `probeAllHolds` → `gemini/outageProbe.ts` · `probeProvider` |
-| Probe answered: release the hold, recover, report | `gemini/providerOutage.ts` · `releaseHold`, `reportRecovered` |
+| Probe each held provider every `LLM_OUTAGE_PROBE_SECONDS` (admin "retry now" runs the same round) | `queue/outageProbeWorker.ts` · `runOutageProbeTick` → `orchestration/outageRecovery.ts` · `probeAllHolds` → `llm/outageProbe.ts` · `probeProvider` |
+| Probe answered: release the hold, recover, report | `llm/providerOutage.ts` · `releaseHold`, `reportRecovered` |
 | Recovery per client: re-screen waiting messages, re-analyze held files, re-verify cut-short documents, one replan | `orchestration/outageRecovery.ts` · `createOutageRecovery` (`recoverFromOutage`); `DOC/index.ts` · `rescreenInboundMessage`, `analyzeInboundFile`; `DOC/outageReverify.ts` · `reverifyCollected` |
 | Boot: held clients' turns re-requested | `queue/replanWorker.ts` · `recoverLostReplans` |
 | The one calm acknowledgement after `LLM_OUTAGE_ACK_AFTER_SECONDS` | `orchestration/outageRecovery.ts` · `acknowledgeHeldClients` |
@@ -290,15 +290,15 @@ their work waits, by the rules of section H.
 
 | Step | File · function |
 | --- | --- |
-| Which keys may this request use? (Anthropic + an accountant + a database-logged call; read fresh every time) | `gemini/generate.ts` · `keysForCall` → `gemini/anthropicKeys.ts` · `resolveAnthropicKeys` (`keyStateOf`) |
-| Before a call: no usable key → Anthropic counts as held for this call alone (backup model on another provider, else refused) | `gemini/llmCall.ts` · `runLlmCall` → `gemini/outageRules.ts` · `holdsForCaller`, `routeUnderHold` |
-| The attempts of one request: main key, then backup key, never the generic key | `gemini/generate.ts` · `generateWithRetryDetailed` → `gemini/keyAttempts.ts` · `runAttempts` |
-| Does this failure say something about the key? (refused → now; rate limit → after the retries; else nothing) | `gemini/outageRules.ts` · `dedicatedKeyRejectionOf` |
-| Set the key aside: audit row, warning alert, critical alert when no key is left | `gemini/anthropicKeys.ts` · `setKeyAside` |
-| `api_key_switch`: the trace step naming the two keys (last 4 characters) and the reason | `gemini/wireRequest.ts` · `keySwitchStepOf` |
-| No key left during a call: the held error; the stage's backup model on another provider takes the request when there is one | `gemini/generate.ts` (`heldError`) → `gemini/llmCall.ts` · `runWithBackup` (`isAccountantKeysHeld`) |
+| Which keys may this request use? (Anthropic + an accountant + a database-logged call; read fresh every time) | `llm/generate.ts` · `keysForCall` → `llm/anthropicKeys.ts` · `resolveAnthropicKeys` (`keyStateOf`) |
+| Before a call: no usable key → Anthropic counts as held for this call alone (backup model on another provider, else refused) | `llm/llmCall.ts` · `runLlmCall` → `llm/outageRules.ts` · `holdsForCaller`, `routeUnderHold` |
+| The attempts of one request: main key, then backup key, never the generic key | `llm/generate.ts` · `generateWithRetryDetailed` → `llm/keyAttempts.ts` · `runAttempts` |
+| Does this failure say something about the key? (refused → now; rate limit → after the retries; else nothing) | `llm/outageRules.ts` · `dedicatedKeyRejectionOf` |
+| Set the key aside: audit row, warning alert, critical alert when no key is left | `llm/anthropicKeys.ts` · `setKeyAside` |
+| `api_key_switch`: the trace step naming the two keys (last 4 characters) and the reason | `llm/wireRequest.ts` · `keySwitchStepOf` |
+| No key left during a call: the held error; the stage's backup model on another provider takes the request when there is one | `llm/generate.ts` (`heldError`) → `llm/llmCall.ts` · `runWithBackup` (`isAccountantKeysHeld`) |
 | The deferred planner run waits while this client's accountant has no usable key | `queue/replanWorker.ts` → `orchestration/outageRecovery.ts` · `plannerHeld(clientId)` (`plannerRouteHeld`) |
-| Check a key with one minimal call (before a save, on the probe tick, on "check again"); an answered check is one `key_check` call row | `gemini/anthropicKeyCheck.ts` · `checkAnthropicKey` (`keyCheckFailureKind`) |
+| Check a key with one minimal call (before a save, on the probe tick, on "check again"); an answered check is one `key_check` call row | `llm/anthropicKeyCheck.ts` · `checkAnthropicKey` (`keyCheckFailureKind`) |
 | Every probe tick: check each set-aside key; a key that answers is used again | `queue/outageProbeWorker.ts` · `runOutageProbeTick` → `orchestration/outageRecovery.ts` · `probeSetAsideKeys` |
 | The accountant can call Anthropic again: recover their waiting clients (the order of section H), one alert with the counts | `orchestration/outageRecovery.ts` · `recoverAccountantIfFree` → `recoverAccountant` |
 | After an Anthropic provider hold clears: clients of a key-held accountant stay held | `orchestration/outageRecovery.ts` · `realRecoveryDeps.heldClients` |

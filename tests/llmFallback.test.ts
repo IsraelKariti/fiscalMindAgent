@@ -21,9 +21,9 @@ for (const [key, value] of Object.entries({
 
 const { ApiError } = await import('@google/genai');
 const Anthropic = (await import('@anthropic-ai/sdk')).default;
-const { OpenAiApiError } = await import('../src/gemini/openai.js');
-const { LlmBudgetExceededError } = await import('../src/gemini/budget.js');
-const { failureReasonOf, isProviderFailure } = await import('../src/gemini/generate.js');
+const { OpenAiApiError } = await import('../src/llm/openai.js');
+const { LlmBudgetExceededError } = await import('../src/llm/budget.js');
+const { failureReasonOf, isProviderFailure } = await import('../src/llm/generate.js');
 
 const timeout = Object.assign(new Error('The operation was aborted'), { name: 'AbortError' });
 const network = new TypeError('fetch failed');
@@ -57,7 +57,7 @@ describe('failureReasonOf', () => {
   });
 });
 
-const { failureReasonLabel, fallbackLogOf } = await import('../src/gemini/wireRequest.js');
+const { failureReasonLabel, fallbackLogOf } = await import('../src/llm/wireRequest.js');
 
 // openspec `fallbacks-dashboard`: the backup call's log context carries the
 // fallback mark the row records; the primary's context is left alone.

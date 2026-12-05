@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeCost, getPricingForModel } from '../src/gemini/pricing.js';
+import { computeCost, getPricingForModel } from '../src/llm/pricing.js';
 
 /**
  * Turns a results JSON (evals/run.ts output) into one self-contained HTML page:
@@ -12,7 +12,7 @@ import { computeCost, getPricingForModel } from '../src/gemini/pricing.js';
  *   npx tsx evals/report.ts --in evals/results/run-2026-09-11T09-16-31.json --out /tmp/r.html
  *
  * Cost is recomputed here from the stored tokens with the current LiteLLM price
- * table (src/gemini/pricing.ts), so a model priced after the run still gets a
+ * table (src/llm/pricing.ts), so a model priced after the run still gets a
  * cost. run.ts calls buildReport() at the end of every run.
  */
 

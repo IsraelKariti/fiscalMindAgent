@@ -57,9 +57,9 @@ const args = parseArgs(process.argv.slice(2));
 // goes first so the Redis client one of them opens at import is closed quietly.
 const { quietRedis } = await import('./isolate.js');
 quietRedis();
-const { runLlmCall } = await import('../src/gemini/llmCall.js');
-const { LLM_MODEL_OPTIONS, providerForModel } = await import('../src/gemini/modelCatalog.js');
-const { computeCost, getPricingForModel } = await import('../src/gemini/pricing.js');
+const { runLlmCall } = await import('../src/llm/llmCall.js');
+const { LLM_MODEL_OPTIONS, providerForModel } = await import('../src/llm/modelCatalog.js');
+const { computeCost, getPricingForModel } = await import('../src/llm/pricing.js');
 const { env } = await import('../src/config/env.js');
 const { loadStage, STAGE_NAMES } = await import('./stages.js');
 const { buildReport } = await import('./report.js');

@@ -27,7 +27,7 @@ showed a shape we did not cover. One behaviour per case.
    outputs. A new id needs one paid call:
    `npm run evals -- --cases <id> --models gemini-2.5-flash --out evals/results/smoke.json`.
 7. If a strong model fails the new case, doubt the case before the model: re-read the prompt
-   (admin → LLM stages, or `describeLlmStagesStatic()` in `src/gemini/llmStages.ts`) and the gate.
+   (admin → LLM stages, or `describeLlmStagesStatic()` in `src/llm/llmStages.ts`) and the gate.
    Fix `expected` or the judge, then re-judge.
 8. Update the "Cases" column for that stage in `evals/README.md`.
 9. Run `npm test` (a judge change can break imports).

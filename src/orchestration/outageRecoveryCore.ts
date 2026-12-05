@@ -1,7 +1,7 @@
 import { logger } from '../util/logger.js';
 import type { AgentContext } from '../agents/types.js';
 import type { ClientRow, DocumentFileRow, EmailRow } from '../db/types.js';
-import type { OutageProvider } from '../gemini/outageRules.js';
+import type { OutageProvider } from '../llm/outageRules.js';
 
 /**
  * The pure core of the recovery after a provider outage hold (openspec

@@ -21,15 +21,15 @@ for (const [key, value] of Object.entries({
 }
 
 const Anthropic = (await import('@anthropic-ai/sdk')).default;
-const { runAttempts } = await import('../src/gemini/keyAttempts.js');
-const { dedicatedKeyRejectionOf, holdsAfterFailures, holdsForCaller, isKeyHeld, keyHoldReason, outageKindOf, routeUnderHold } = await import('../src/gemini/outageRules.js');
-const { ProviderHeldError, isAccountantKeysHeld, isProviderHeld } = await import('../src/gemini/providerOutage.js');
-const { keyRejectionReports, keyStateOf, looksLikeAnthropicKey } = await import('../src/gemini/anthropicKeys.js');
-const { keyCheckFailureKind } = await import('../src/gemini/anthropicKeyCheck.js');
-const { keySwitchStepOf } = await import('../src/gemini/wireRequest.js');
-type AccountantKeyState = import('../src/gemini/outageRules.js').AccountantKeyState;
-type DedicatedKey = import('../src/gemini/outageRules.js').DedicatedKey;
-type AttemptDeps<T> = import('../src/gemini/keyAttempts.js').AttemptDeps<T>;
+const { runAttempts } = await import('../src/llm/keyAttempts.js');
+const { dedicatedKeyRejectionOf, holdsAfterFailures, holdsForCaller, isKeyHeld, keyHoldReason, outageKindOf, routeUnderHold } = await import('../src/llm/outageRules.js');
+const { ProviderHeldError, isAccountantKeysHeld, isProviderHeld } = await import('../src/llm/providerOutage.js');
+const { keyRejectionReports, keyStateOf, looksLikeAnthropicKey } = await import('../src/llm/anthropicKeys.js');
+const { keyCheckFailureKind } = await import('../src/llm/anthropicKeyCheck.js');
+const { keySwitchStepOf } = await import('../src/llm/wireRequest.js');
+type AccountantKeyState = import('../src/llm/outageRules.js').AccountantKeyState;
+type DedicatedKey = import('../src/llm/outageRules.js').DedicatedKey;
+type AttemptDeps<T> = import('../src/llm/keyAttempts.js').AttemptDeps<T>;
 
 const apiError = (status: number, message: string) => new Anthropic.APIError(status, { type: 'error', error: { type: 'x', message } }, message, undefined);
 const invalidKey = apiError(401, 'invalid x-api-key');

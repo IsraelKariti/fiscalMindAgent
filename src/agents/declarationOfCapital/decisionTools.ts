@@ -12,7 +12,7 @@ import type { DecisionContext, DecisionResponse } from './decisionSchema.js';
  * model is offered small tools, each with a FLAT parameter list — every
  * parameter required, never nullable, never an object or a list of objects.
  *
- * Since 2026-11-27 the planner is a tool loop (gemini/toolLoop.ts): every
+ * Since 2026-11-27 the planner is a tool loop (llm/toolLoop.ts): every
  * turn's calls are judged and executed at once and answered with their real
  * result, and the run ends on an accepted TERMINAL call — a message
  * (`send_whatsapp_text` / `send_whatsapp_template`), `goal_complete`,

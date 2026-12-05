@@ -8,7 +8,7 @@ import { HeldProviderChip } from './OutageBar';
 
 /**
  * The pipeline's LLM stages as the code defines them right now — served from
- * the same constants the call sites use (src/gemini/llmStages.ts), so this
+ * the same constants the call sites use (src/llm/llmStages.ts), so this
  * page cannot drift from what the app sends. One card per purpose: prompt
  * template(s) with the {{placeholders}} highlighted, the user-turn layout,
  * the response schema as a field table, the resolved model and the code

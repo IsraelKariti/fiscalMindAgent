@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { backupConflict, LLM_MODEL_OPTIONS, providerForModel } from '../src/gemini/modelCatalog.js';
+import { backupConflict, LLM_MODEL_OPTIONS, providerForModel } from '../src/llm/modelCatalog.js';
 
 // openspec `llm-model-settings`: a stage's backup model must be served by a
 // different provider than its primary — the pure rule the admin routes and

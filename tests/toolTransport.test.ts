@@ -13,9 +13,9 @@ import {
   toAnthropicTools,
   toOpenAiTools,
   toolRequestConfig,
-} from '../src/gemini/toolTransport.js';
-import type { TranscriptItem } from '../src/gemini/toolLoop.js';
-import { declaredToolsOf, requestForLog, responseForLog, toolCallsOf } from '../src/gemini/requestLog.js';
+} from '../src/llm/toolTransport.js';
+import type { TranscriptItem } from '../src/llm/toolLoop.js';
+import { declaredToolsOf, requestForLog, responseForLog, toolCallsOf } from '../src/llm/requestLog.js';
 import { toolJsonSchemas } from '../src/agents/declarationOfCapital/decisionTools.js';
 
 // openspec `planner-answer-tools`: the same flat tools go to every provider with

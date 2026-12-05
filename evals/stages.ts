@@ -52,8 +52,8 @@ import { documentTypeState } from '../src/agents/declarationOfCapital/documentFe
 import { rowCompanyUnknown, sitesForUnnamedRow } from '../src/agents/declarationOfCapital/companyClarification.js';
 import { env } from '../src/config/env.js';
 import { zonedTimeToUtc } from '../src/util/time.js';
-import type { LlmCallPurpose } from '../src/gemini/modelCatalog.js';
-import type { LlmCallSpec, LlmToolCall } from '../src/gemini/llmCall.js';
+import type { LlmCallPurpose } from '../src/llm/modelCatalog.js';
+import type { LlmCallSpec, LlmToolCall } from '../src/llm/llmCall.js';
 import { isTerminalTool } from '../src/agents/declarationOfCapital/decisionTools.js';
 type ToolCall = LlmToolCall;
 import type {

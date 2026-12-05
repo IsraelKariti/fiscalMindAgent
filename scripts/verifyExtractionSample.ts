@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { env } from '../src/config/env.js';
-import { generateWithRetry, usageFromResponse } from '../src/gemini/generate.js';
+import { generateWithRetry, usageFromResponse } from '../src/llm/generate.js';
 import { getCatalogType } from '../src/agents/declarationOfCapital/catalog.js';
 import { buildExtractionCall, documentTypeSpec } from '../src/agents/declarationOfCapital/extractionCall.js';
 

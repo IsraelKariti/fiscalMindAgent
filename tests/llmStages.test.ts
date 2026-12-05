@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { describeLlmStagesStatic, undocumentedPurposes } from '../src/gemini/llmStages.js';
-import { LLM_CALL_PURPOSES } from '../src/gemini/modelCatalog.js';
+import { describeLlmStagesStatic, undocumentedPurposes } from '../src/llm/llmStages.js';
+import { LLM_CALL_PURPOSES } from '../src/llm/modelCatalog.js';
 
 test('every LLM purpose is documented as a stage', () => {
   assert.deepEqual(undocumentedPurposes(), []);

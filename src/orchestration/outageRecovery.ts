@@ -4,14 +4,14 @@ import * as documentFiles from '../db/queries/documentFiles.js';
 import * as waSenders from '../db/queries/waSenders.js';
 import * as keyRows from '../db/queries/accountantAnthropicKeys.js';
 import * as users from '../db/queries/users.js';
-import { resolveAnthropicKeys } from '../gemini/anthropicKeys.js';
-import { checkAnthropicKey } from '../gemini/anthropicKeyCheck.js';
+import { resolveAnthropicKeys } from '../llm/anthropicKeys.js';
+import { checkAnthropicKey } from '../llm/anthropicKeyCheck.js';
 import { raiseAlert } from '../alerts/raiseAlert.js';
 import { recordAudit } from '../audit/audit.js';
 import { loadAgentContext } from '../agents/resolve.js';
-import { getGeminiModel, resolveBackupModel } from '../gemini/modelSettings.js';
-import { providerForModel } from '../gemini/modelCatalog.js';
-import { getHolds, getHoldsFresh, noteProbeFailure, releaseHold, reportRecovered } from '../gemini/providerOutage.js';
+import { getGeminiModel, resolveBackupModel } from '../llm/modelSettings.js';
+import { providerForModel } from '../llm/modelCatalog.js';
+import { getHolds, getHoldsFresh, noteProbeFailure, releaseHold, reportRecovered } from '../llm/providerOutage.js';
 import {
   heldProviders,
   holdOldEnoughToAcknowledge,
@@ -22,8 +22,8 @@ import {
   type DedicatedKeySlot,
   type OutageProvider,
   type ProviderHold,
-} from '../gemini/outageRules.js';
-import { probeProvider, type ProbeResult } from '../gemini/outageProbe.js';
+} from '../llm/outageRules.js';
+import { probeProvider, type ProbeResult } from '../llm/outageProbe.js';
 import { withInboundInFlight } from './inboundTurn.js';
 import { requestReplan } from './requestReplan.js';
 import { isWhatsAppWindowOpen } from './whatsappWindow.js';

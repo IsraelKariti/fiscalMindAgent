@@ -21,7 +21,7 @@ for (const [key, value] of Object.entries({
 }
 
 const { screenFailureHandling } = await import('../src/agents/shared/injectionScreen.js');
-const { ProviderHeldError } = await import('../src/gemini/providerOutage.js');
+const { ProviderHeldError } = await import('../src/llm/providerOutage.js');
 const { renderThreadMessage } = await import('../src/agents/declarationOfCapital/prompt.js');
 type EmailRow = import('../src/db/types.js').EmailRow;
 

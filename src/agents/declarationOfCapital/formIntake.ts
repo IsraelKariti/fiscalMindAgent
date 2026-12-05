@@ -1,6 +1,6 @@
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as llmUsage from '../../db/queries/llmUsage.js';
-import { runLlmCall } from '../../gemini/llmCall.js';
+import { runLlmCall } from '../../llm/llmCall.js';
 import { recordAudit } from '../../audit/audit.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
 import { sanitizeInline, sanitizeUntrusted } from '../shared/promptSafety.js';

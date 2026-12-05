@@ -1,7 +1,7 @@
 import { pool } from '../src/db/pool.js';
 import * as clients from '../src/db/queries/clients.js';
 import * as llmCalls from '../src/db/queries/llmCalls.js';
-import { turnUsagesOf } from '../src/gemini/turnUsage.js';
+import { turnUsagesOf } from '../src/llm/turnUsage.js';
 
 /**
  * Prints one LLM call as JSON, from a call link copied in the call detail

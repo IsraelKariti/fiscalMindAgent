@@ -3,7 +3,7 @@ import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as documentFiles from '../../db/queries/documentFiles.js';
 import * as llmUsage from '../../db/queries/llmUsage.js';
 import { downloadBlob } from '../../storage/blob.js';
-import { runLlmCall } from '../../gemini/llmCall.js';
+import { runLlmCall } from '../../llm/llmCall.js';
 import { recordAudit } from '../../audit/audit.js';
 import { withClientLock } from '../../db/withClientLock.js';
 import { removeFutureEmail } from '../../orchestration/removeFutureEmail.js';

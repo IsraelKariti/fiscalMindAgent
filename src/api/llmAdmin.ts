@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { describeLlmStages } from '../gemini/llmStages.js';
-import { turnUsagesOf } from '../gemini/turnUsage.js';
-import { SENT_BODY_PURPOSES } from '../gemini/requestLog.js';
+import { describeLlmStages } from '../llm/llmStages.js';
+import { turnUsagesOf } from '../llm/turnUsage.js';
+import { SENT_BODY_PURPOSES } from '../llm/requestLog.js';
 import type { RequestHandler } from 'express';
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as auditEvents from '../db/queries/auditEvents.js';

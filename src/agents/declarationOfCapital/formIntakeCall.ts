@@ -1,5 +1,5 @@
 import { zodToJsonSchema } from 'zod-to-json-schema';
-import type { LlmCallSpec } from '../../gemini/llmCall.js';
+import type { LlmCallSpec } from '../../llm/llmCall.js';
 import { endFence, fence, makeFenceToken } from '../shared/promptSafety.js';
 import { getCatalogType } from './catalog.js';
 import { buildFormIntakeSchema, type FormAnswer, type FormResolvableRow } from './formIntakeRules.js';

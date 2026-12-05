@@ -21,7 +21,7 @@ for (const [key, value] of Object.entries({
   process.env[key] ??= value;
 }
 
-const { cacheWriteRowFields, computeCost } = await import('../src/gemini/cost.js');
+const { cacheWriteRowFields, computeCost } = await import('../src/llm/cost.js');
 const { cacheWriteCost, cacheWriteLines } = await import('../web/src/components/tokens.js');
 const { fenceTokenFault, plannerFenceToken } = await import('../src/agents/shared/promptSafety.js');
 const { normalizeFollowUpMessage, validateTeamQuestion } = await import('../src/agents/declarationOfCapital/decisionSchema.js');
@@ -43,14 +43,14 @@ const {
   THREAD_SECTIONS,
   TYPE_REQUIREMENTS_SECTION,
 } = await import('../src/agents/declarationOfCapital/prompt.js');
-const { cacheMarksOf, sentRequestOf, splitInputBlocks } = await import('../src/gemini/wireRequest.js');
-const { generateContentAnthropic } = await import('../src/gemini/anthropic.js');
-const { generateContentOpenAI } = await import('../src/gemini/openai.js');
+const { cacheMarksOf, sentRequestOf, splitInputBlocks } = await import('../src/llm/wireRequest.js');
+const { generateContentAnthropic } = await import('../src/llm/anthropic.js');
+const { generateContentOpenAI } = await import('../src/llm/openai.js');
 type EmailRow = import('../src/db/types.js').EmailRow;
 type ClientRow = import('../src/db/types.js').ClientRow;
 type DocumentFileRow = import('../src/db/types.js').DocumentFileRow;
 type DecisionContext = import('../src/agents/declarationOfCapital/decisionSchema.js').DecisionContext;
-type TranscriptItem = import('../src/gemini/toolLoop.js').TranscriptItem;
+type TranscriptItem = import('../src/llm/toolLoop.js').TranscriptItem;
 
 const near = (actual: number | null, expected: number) => assert.ok(actual !== null && Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
 

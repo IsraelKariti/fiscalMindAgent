@@ -17,7 +17,7 @@ describe('accountant anthropic keys (DB)', { skip: enabled ? false : 'run with `
   // Imported lazily so a plain `npm test` never opens a pool.
   let pool: typeof import('../src/db/pool.js')['pool'];
   let keys: typeof import('../src/db/queries/accountantAnthropicKeys.js');
-  let resolveAnthropicKeys: typeof import('../src/gemini/anthropicKeys.js')['resolveAnthropicKeys'];
+  let resolveAnthropicKeys: typeof import('../src/llm/anthropicKeys.js')['resolveAnthropicKeys'];
   let userId = '';
   const MAIN = 'sk-ant-api03-test-main-key-000000000000000000Ab3d';
   const BACKUP = 'sk-ant-api03-test-backup-key-0000000000000000Zx9q';
@@ -25,7 +25,7 @@ describe('accountant anthropic keys (DB)', { skip: enabled ? false : 'run with `
   before(async () => {
     ({ pool } = await import('../src/db/pool.js'));
     keys = await import('../src/db/queries/accountantAnthropicKeys.js');
-    ({ resolveAnthropicKeys } = await import('../src/gemini/anthropicKeys.js'));
+    ({ resolveAnthropicKeys } = await import('../src/llm/anthropicKeys.js'));
     const { rows } = await pool.query<{ id: string }>(`INSERT INTO users (email, name) VALUES ($1, 'anthropic keys test') RETURNING id`, [
       `keys-${Date.now()}@test.invalid`,
     ]);

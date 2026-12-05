@@ -61,7 +61,7 @@ activation is not email-gated and no mailbox is required — the instance's
   once by `plan.ts` · `executeTurn` (the pure judges live in
   `decisionJudge.ts`; `assembleCalls` rebuilds the `DecisionResponse` shape of
   one unit that `normalizeChanges` reads) and answered with their real result
-  — a tie with its verification verdict — through `gemini/toolLoop.ts`; the run
+  — a tie with its verification verdict — through `llm/toolLoop.ts`; the run
   ends on the first accepted terminal call, at most `MAX_TOOL_TURNS` (12). No
   `conclude`, no decision label: the code-written `conclude` step records how
   the run ended. No channel and no email tool: the message is
@@ -773,10 +773,10 @@ Industry pattern followed: one app with an agent registry
   out on the generic key** (`ANTHROPIC_API_KEY`): the cost of such an
   accountant must be exact in Anthropic's console. The keys are read from the
   database before every Anthropic request, never cached
-  (`gemini/anthropicKeys.ts` · `resolveAnthropicKeys`, called from
-  `gemini/generate.ts` · `keysForCall` only for an Anthropic call with a
+  (`llm/anthropicKeys.ts` · `resolveAnthropicKeys`, called from
+  `llm/generate.ts` · `keysForCall` only for an Anthropic call with a
   `userId` and the database sink — the evals harness and the provider probe
-  stay on the generic key). The attempt loop (`gemini/keyAttempts.ts` ·
+  stay on the generic key). The attempt loop (`llm/keyAttempts.ts` ·
   `runAttempts`) walks main → backup: a refusal of the key or its workspace
   (`outageRules.ts` · `dedicatedKeyRejectionOf`: auth, billing, quota at
   once; a rate limit only after the retries) sets the key aside
@@ -791,7 +791,7 @@ Industry pattern followed: one app with an agent registry
   provider hold opens. Nothing is stored for that state: it is derived from
   the key rows (`outageRules.ts` · `isKeyHeld`, `holdsForCaller`). The probe
   tick (`queue/outageProbeWorker.ts`) checks every set-aside key with one
-  minimal direct call (`gemini/anthropicKeyCheck.ts` · `checkAnthropicKey`,
+  minimal direct call (`llm/anthropicKeyCheck.ts` · `checkAnthropicKey`,
   model `claude-haiku-4-5`; an answered check is an `llm_calls` row with
   purpose `key_check`); a key that answers is used again and the accountant's
   waiting clients are recovered (`orchestration/outageRecovery.ts` ·
@@ -821,11 +821,11 @@ Industry pattern followed: one app with an agent registry
   `tests/accountantAnthropicKeys.test.ts` (`npm run test:db`).
 - **Fallback mark + fallbacks page** (openspec `fallbacks-dashboard`):
   when a stage's primary model does not serve a call and the backup takes it
-  (`runWithBackup` / the held route in `gemini/llmCall.ts`), the backup's
+  (`runWithBackup` / the held route in `llm/llmCall.ts`), the backup's
   `llm_calls` row carries `fallback_from_model`, `fallback_from_provider`
   and `fallback_reason` (`'status 400'`, `'timeout'`, `'network'`,
   `'error'`, `'provider held'`; migration 081, `fallbackLogOf` in
-  `gemini/wireRequest.ts` builds the backup call's log context, the primary's
+  `llm/wireRequest.ts` builds the backup call's log context, the primary's
   error row stays unmarked). 081 backfilled client calls from their
   `fallback_model` trace steps; client-less fallbacks before 081 stay
   unmarked. The admin "נפילות לגיבוי" page (`#/fallbacks`, after versions,
@@ -1061,7 +1061,7 @@ Dispatch seams: `src/orchestration/setFutureEmail.ts` (generic dispatcher),
 
 Shared infrastructure (agent-agnostic, reuse as-is): Resend/Twilio transport,
 `emails` messages table, BullMQ delayed-send queue + `scheduled_jobs` +
-`withClientLock`, Azure blob storage, Gemini plumbing (`src/gemini/`), auth /
+`withClientLock`, Azure blob storage, Gemini plumbing (`src/llm/`), auth /
 tenancy / admin impersonation / monday token auth.
 
 ## API
@@ -1740,7 +1740,7 @@ Tests for the pure helpers live in `tests/` (`npm test`, node:test via tsx).
   `llm_usage_daily` bucket per (day, accountant, agent instance, model), days
   bucketed in `ACCOUNTANT_TIMEZONE`; both carry `cached_tokens` since 049
   (prompt-cache reads, a subset of input, billed at the discounted
-  `cache_read_input_token_cost` rate — `computeCost` in `src/gemini/pricing.ts`
+  `cache_read_input_token_cost` rate — `computeCost` in `src/llm/pricing.ts`
   is the single arithmetic path). `GET /api/admin/llm-usage/daily?days=N`
   returns the priced cube; the admin `#/usage` page (AdminUsage.tsx) charts it
   with client-side grouping (accountants / agent types) and filters. Every new
@@ -1916,7 +1916,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   sends (`buildFormIntakeCall`, `buildInjectionScreenCall` /
   `buildFileScreenCall`, `buildFileSplitCall`, `buildAnalysisCall`, `buildExtractionCall`,
   `buildDecisionCall`) and the runtime does `runLlmCall(build…(), { log })`
-  (`gemini/llmCall.ts`). The evals harness (`evals/`) calls the same builders
+  (`llm/llmCall.ts`). The evals harness (`evals/`) calls the same builders
   with a per-call `model` override and a file log sink, so it tests what the
   app sends and leaves no trace in `llm_calls`.
 - **Three injection layers on every untrusted input** — form answers
@@ -2331,7 +2331,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   the row note "קובץ קודם נפסל באימות" and described just-rejected files as
   "received, being checked" (live test 2026-09-19). `prompt.md` keys its
   report-the-verdict rule on this block, not on "the last message is yours".
-- **Spend cap** (`gemini/budget.ts`, admin Settings → "תקרת הוצאה למודלים",
+- **Spend cap** (`llm/budget.ts`, admin Settings → "תקרת הוצאה למודלים",
   `GET/PUT /api/admin/llm-budget`): two daily USD ceilings in `app_settings`
   (`llm_budget_daily_usd` platform-wide, `llm_budget_daily_instance_usd` per
   agent instance) judged against today's priced `llm_calls` rows (cached per
@@ -2351,7 +2351,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `EVALS_MAX_SPEND_USD`. Sends the app's exact requests via the builders
   with a per-call model override and the file log sink.
 - **Admin observability**: `#/llm-stages` (`GET /api/admin/llm-stages`,
-  `gemini/llmStages.ts` — every stage from the call sites' own constants, a
+  `llm/llmStages.ts` — every stage from the call sites' own constants, a
   unit test fails on an undocumented purpose) and the admin conversation
   viewer now interleaves messages, LLM calls and code steps (gates, the
   planner's tool-call steps, `send_closing`) into one timeline (`GET /api/admin/clients/:id/conversation`

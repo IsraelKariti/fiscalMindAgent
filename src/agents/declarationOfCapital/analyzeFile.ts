@@ -1,7 +1,7 @@
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { logger } from '../../util/logger.js';
-import type { GeminiUsage, LlmCallLogContext } from '../../gemini/generate.js';
-import { runLlmCall, type LlmCallSpec } from '../../gemini/llmCall.js';
+import type { GeminiUsage, LlmCallLogContext } from '../../llm/generate.js';
+import { runLlmCall, type LlmCallSpec } from '../../llm/llmCall.js';
 import { sanitizeInline } from '../shared/promptSafety.js';
 import { isSpreadsheetType } from '../shared/spreadsheetText.js';
 import { CAPITAL_DOCUMENT_CATALOG, getCatalogPaper, getCatalogType, isEmployerBound, isInstitutionBound } from './catalog.js';

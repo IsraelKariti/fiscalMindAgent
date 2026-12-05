@@ -11,7 +11,7 @@ import * as whitelist from '../db/queries/whitelist.js';
 import { getAgentType, getAgentTypeIfKnown, listAgentTypes } from '../agents/registry.js';
 import { getKillSwitchState, setKillSwitch } from '../agents/killSwitch.js';
 import * as clients from '../db/queries/clients.js';
-import { getHoldsFresh } from '../gemini/providerOutage.js';
+import { getHoldsFresh } from '../llm/providerOutage.js';
 import * as accountantKeys from '../db/queries/accountantAnthropicKeys.js';
 import { probeAllHolds } from '../orchestration/outageRecovery.js';
 import { defaultTaxYear } from '../agents/shared/taxYear.js';
@@ -19,7 +19,7 @@ import { loadSiteAccessReport } from '../agents/declarationOfCapital/documentFet
 import { saveSiteRoute } from '../agents/declarationOfCapital/documentFetch/fetchRoute.js';
 import { RESERVED } from './mailbox.js';
 import { env } from '../config/env.js';
-import { computeCost, getPricingForModel } from '../gemini/pricing.js';
+import { computeCost, getPricingForModel } from '../llm/pricing.js';
 import {
   LLM_MODEL_OPTIONS,
   availableModelOptions,
@@ -36,8 +36,8 @@ import {
   CACHE_TTL_OPTIONS,
   getAnthropicCacheTtl,
   saveAnthropicCacheTtl,
-} from '../gemini/modelSettings.js';
-import { getBudgetState, saveBudgetSettings } from '../gemini/budget.js';
+} from '../llm/modelSettings.js';
+import { getBudgetState, saveBudgetSettings } from '../llm/budget.js';
 import { getMessageTiming, MessageTimingError, saveMessageTiming } from '../orchestration/timingSettings.js';
 import { startTiedRowsRepair, tiedRowsRepairStatus } from '../agents/declarationOfCapital/tiedRowsRepair.js';
 import type { RepairStartRefusal } from '../agents/declarationOfCapital/tiedRowsRepairRules.js';

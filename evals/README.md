@@ -1,7 +1,7 @@
 # Evals harness
 
 Runs a fixed case set for each of the platform's five LLM stages (`LLM_CALL_PURPOSES` in
-`src/gemini/modelCatalog.ts`) against a list of models, judges every answer **in code**, and stores
+`src/llm/modelCatalog.ts`) against a list of models, judges every answer **in code**, and stores
 tokens, latency, cost and the verdicts in one JSON file.
 
 ```
@@ -77,7 +77,7 @@ turns them into `ClientRow` / `EmailRow[]` / `ClientDocumentRow[]` and the `Deci
 ```
 
 `output` is the model's parsed answer (the stage's own zod schema), so a failed case can be re-judged by hand or
-by `rejudge.ts`. `costUsd` comes from the LiteLLM price table the app uses (`src/gemini/pricing.ts`) and is
+by `rejudge.ts`. `costUsd` comes from the LiteLLM price table the app uses (`src/llm/pricing.ts`) and is
 `null` for a model missing there. `latencyMs` is wall-clock around `runLlmCall()` including retries (`attempts`).
 The file is rewritten after every call, so a crashed run still leaves partial results.
 

@@ -22,7 +22,7 @@ import { readMaritalStatus, readSpouse, type SpouseSource } from './spouseIdenti
 import type { LostFilesByMessage } from './lostFiles.js';
 import { selfEvidentMarker, type SelfEvidentFile } from './selfEvidentFiles.js';
 import { rowCompanyUnknown } from './companyClarification.js';
-import type { InputBlocks } from '../../gemini/wireRequest.js';
+import type { InputBlocks } from '../../llm/wireRequest.js';
 
 /**
  * The fenced sections the platform itself writes. The input-safety rule names

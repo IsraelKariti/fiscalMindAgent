@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { zodToJsonSchema } from 'zod-to-json-schema';
-import { toAnthropicSchema, restoreOmittedNulls } from '../src/gemini/anthropicSchema.js';
+import { toAnthropicSchema, restoreOmittedNulls } from '../src/llm/anthropicSchema.js';
 import { DecisionResponseSchema } from '../src/agents/declarationOfCapital/decisionSchema.js';
 
 // The 2026-09-01 prod incident: Anthropic 400 "19 parameters with type arrays

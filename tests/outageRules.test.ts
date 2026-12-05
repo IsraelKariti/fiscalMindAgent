@@ -22,10 +22,10 @@ for (const [key, value] of Object.entries({
 
 const { ApiError } = await import('@google/genai');
 const Anthropic = (await import('@anthropic-ai/sdk')).default;
-const { OpenAiApiError } = await import('../src/gemini/openai.js');
-const { LlmBudgetExceededError } = await import('../src/gemini/budget.js');
+const { OpenAiApiError } = await import('../src/llm/openai.js');
+const { LlmBudgetExceededError } = await import('../src/llm/budget.js');
 const { outageKindOf, openHoldIn, clearHoldIn, noteProbeFailureIn, parseHoldState, routeUnderHold, holdOldEnoughToAcknowledge, holdsAfterFailures } =
-  await import('../src/gemini/outageRules.js');
+  await import('../src/llm/outageRules.js');
 
 const now = new Date('2026-11-22T12:49:49Z');
 const anthropicBilling = new Anthropic.APIError(

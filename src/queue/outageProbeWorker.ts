@@ -2,7 +2,7 @@ import { Queue, Worker } from 'bullmq';
 import { bullOpts } from './connection.js';
 import { acknowledgeHeldClients, probeAllHolds, probeSetAsideKeys } from '../orchestration/outageRecovery.js';
 import * as keyRows from '../db/queries/accountantAnthropicKeys.js';
-import { getHoldsFresh } from '../gemini/providerOutage.js';
+import { getHoldsFresh } from '../llm/providerOutage.js';
 import { env } from '../config/env.js';
 import { logger } from '../util/logger.js';
 

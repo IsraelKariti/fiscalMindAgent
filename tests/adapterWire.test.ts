@@ -19,9 +19,9 @@ for (const [key, value] of Object.entries({
   process.env[key] ??= value;
 }
 
-const { generateContentAnthropic } = await import('../src/gemini/anthropic.js');
-const { generateContentOpenAI } = await import('../src/gemini/openai.js');
-const { sentRequestOf, restoredFieldsOf } = await import('../src/gemini/wireRequest.js');
+const { generateContentAnthropic } = await import('../src/llm/anthropic.js');
+const { generateContentOpenAI } = await import('../src/llm/openai.js');
+const { sentRequestOf, restoredFieldsOf } = await import('../src/llm/wireRequest.js');
 
 const schema = {
   type: 'object',

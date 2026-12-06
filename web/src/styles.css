@@ -2887,6 +2887,10 @@ textarea {
   margin: 0;
 }
 
+.danger-zone-row + .danger-zone-row {
+  margin-top: 12px;
+}
+
 .danger-action {
   color: var(--error);
   border-color: rgba(251, 113, 133, 0.4);

@@ -23,13 +23,14 @@ interface Props {
 /**
  * One accountant's full page: identity + access actions, per-account stats,
  * the agent roster (summaries only — configuration lives on the agent page),
- * LLM usage, and the revoke-access danger zone.
+ * LLM usage, and the danger zone (revoke access, delete account).
  */
 export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
   const { t } = useT();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmingRevoke, setConfirmingRevoke] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   // 'activate' collects the Hebrew name while whitelisting; 'edit' updates it later.
   const [nameModal, setNameModal] = useState<'activate' | 'edit' | null>(null);
   const [addingAgent, setAddingAgent] = useState(false);
@@ -129,6 +130,23 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t.revokeFailed);
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      // Any row with an account (signed-in or invited): full deletion, data +
+      // whitelist entry. The whitelist-only fallback covers rows whose user
+      // record is missing (e.g. a stale roster after a partial refresh).
+      if (row.user) await api.adminDeleteAccountant(row.user.id);
+      else await api.adminRemoveFromWhitelist(row.email);
+      await onChanged();
+      onBack();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t.deleteAccountFailed);
       setBusy(false);
     }
   };
@@ -313,17 +331,23 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
         </section>
       )}
 
-      {row.whitelisted && (
-        <section className="card danger-zone">
-          <h3>{t.adminDangerZone}</h3>
+      <section className="card danger-zone">
+        <h3>{t.adminDangerZone}</h3>
+        {row.whitelisted && (
           <div className="danger-zone-row">
             <p className="muted">{t.adminRevokeDesc}</p>
             <button className="btn btn-ghost btn-small danger-action" disabled={busy} onClick={() => setConfirmingRevoke(true)}>
               {t.revokeAccess}
             </button>
           </div>
-        </section>
-      )}
+        )}
+        <div className="danger-zone-row">
+          <p className="muted">{t.adminDeleteDesc}</p>
+          <button className="btn btn-ghost btn-small danger-action" disabled={busy} onClick={() => setConfirmingDelete(true)}>
+            {t.deleteAccountTitle}
+          </button>
+        </div>
+      </section>
 
       <p className="muted admin-detail-note">{t.adminDetailNote}</p>
 
@@ -335,6 +359,18 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
           danger
           onConfirm={revoke}
           onClose={() => setConfirmingRevoke(false)}
+        />
+      )}
+
+      {confirmingDelete && (
+        <ConfirmModal
+          title={t.deleteAccountTitle}
+          note={t.deleteAccountConfirm(row.email)}
+          confirmLabel={t.deleteAccountTitle}
+          danger
+          warning
+          onConfirm={deleteAccount}
+          onClose={() => setConfirmingDelete(false)}
         />
       )}
 

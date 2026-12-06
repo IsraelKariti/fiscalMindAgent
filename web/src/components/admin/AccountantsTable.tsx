@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
-import { api, ApiError } from '../../api';
 import { getAgentUI } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { AddAccountantModal } from '../AddAccountantModal';
-import { ConfirmModal } from '../ConfirmModal';
 import { StatusBadge, rowStatus, type AccountantRow, type RowStatus } from './shared';
 
 interface Props {
@@ -18,22 +16,6 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<RowStatus | 'all'>('all');
   const [adding, setAdding] = useState(false);
-  const [deleting, setDeleting] = useState<AccountantRow | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const deleteAccount = async (row: AccountantRow) => {
-    setDeleteError(null);
-    try {
-      // Any row with an account (signed-in or invited): full deletion, data +
-      // whitelist entry. The whitelist-only fallback covers rows whose user
-      // record is missing (e.g. a stale roster after a partial refresh).
-      if (row.user) await api.adminDeleteAccountant(row.user.id);
-      else await api.adminRemoveFromWhitelist(row.email);
-      onChanged();
-    } catch (err) {
-      setDeleteError(err instanceof ApiError ? err.message : t.deleteAccountFailed);
-    }
-  };
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -84,8 +66,6 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
             </select>
           </div>
 
-          {deleteError && <div className="error-banner">{deleteError}</div>}
-
           {visible.length === 0 ? (
             <div className="muted">{t.adminNoMatches}</div>
           ) : (
@@ -97,7 +77,6 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
                     <th className="admin-col-email">{t.emailLabel}</th>
                     <th>{t.adminStatusLabel}</th>
                     <th>{t.adminAgentsTitle}</th>
-                    <th aria-label={t.deleteAccountTitle} />
                   </tr>
                 </thead>
                 <tbody>
@@ -132,17 +111,6 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
                           <span className="muted">—</span>
                         )}
                       </td>
-                      <td className="admin-col-actions">
-                        <button
-                          className="btn btn-ghost btn-small danger-action"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleting(row);
-                          }}
-                        >
-                          {t.deleteAccountTitle}
-                        </button>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -159,18 +127,6 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
             setAdding(false);
             onChanged();
           }}
-        />
-      )}
-
-      {deleting && (
-        <ConfirmModal
-          title={t.deleteAccountTitle}
-          note={t.deleteAccountConfirm(deleting.email)}
-          confirmLabel={t.deleteAccountTitle}
-          danger
-          warning
-          onConfirm={() => deleteAccount(deleting)}
-          onClose={() => setDeleting(null)}
         />
       )}
     </section>

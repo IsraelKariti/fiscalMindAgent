@@ -1,0 +1,2475 @@
+{
+  "ranAt": "2026-12-06T18:59:41.082Z",
+  "finishedAt": "2026-12-06T19:01:27.085Z",
+  "models": [
+    "gemini-3.7-flash"
+  ],
+  "stages": [
+    "file_classification"
+  ],
+  "concurrency": 4,
+  "maxSpendUsd": 3,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "gemini-3.7-flash": {
+      "model": "gemini-3.7-flash",
+      "inputCostPerToken": 7.5e-7,
+      "outputCostPerToken": 0.00000375,
+      "thinkingCostPerToken": 0.00000375,
+      "cachedCostPerToken": 7.5e-8,
+      "cacheWrite5mCostPerToken": 7.5e-7,
+      "cacheWrite1hCostPerToken": 7.5e-7
+    }
+  },
+  "results": [
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_01",
+      "notes": "real abbreviated annual report (דוח שנתי מקוצר) from Bank Hapoalim, 31.12.2025 — form (b) of the bank_balance hint",
+      "ranAt": "2026-12-06T18:59:42.601Z",
+      "latencyMs": 7241,
+      "attempts": 1,
+      "inputTokens": 10193,
+      "outputTokens": 276,
+      "thinkingTokens": 383,
+      "cachedTokens": 0,
+      "costUsd": 0.010116,
+      "error": null,
+      "output": {
+        "document_kind": "דוח מקוצר לשנת 2025 (תעודת זהות בנקאית) מבנק הפועלים",
+        "summary": "דוח מקוצר לשנת 2025 מחשבון בנק הפועלים של קריטי ישראל, המציג יתרת עו\"ש ליום 31/12/2025.",
+        "tax_year": "2025",
+        "subject_name": "קריטי ישראל",
+        "issuer_name": "בנק הפועלים בע\"מ",
+        "matched_document_id": "doc_1",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "חשבון עו\"ש",
+            "holder_name": "קריטי ישראל",
+            "account_number": "470184"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "bank_balance",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "bank_balance",
+          "actual": "bank_balance",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_1",
+          "actual": "doc_1",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "bank_hapoalim",
+          "actual": "bank_hapoalim",
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "הפועלים",
+            "hapoalim"
+          ],
+          "actual": "דוח מקוצר לשנת 2025 (תעודת זהות בנקאית) מבנק הפועלים",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_1",
+        "issuer_name": "בנק הפועלים בע\"מ",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "חשבון עו\"ש",
+            "holder_name": "קריטי ישראל",
+            "account_number": "470184"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "קריטי ישראל",
+        "summary": "דוח מקוצר לשנת 2025 מחשבון בנק הפועלים של קריטי ישראל, המציג יתרת עו\"ש ליום 31/12/2025."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_03",
+      "notes": "balance certificate, right bank, right date. 2026-09-19: the bank is now judged by issuer_key (the answer has its own issuer_name field, so document_kind no longer has to repeat the bank's name); document_kind_any checks the kind of document instead",
+      "ranAt": "2026-12-06T18:59:42.605Z",
+      "latencyMs": 10245,
+      "attempts": 1,
+      "inputTokens": 9092,
+      "outputTokens": 259,
+      "thinkingTokens": 1038,
+      "cachedTokens": 0,
+      "costUsd": 0.01168275,
+      "error": null,
+      "output": {
+        "document_kind": "אישור יתרות מבנק לאומי",
+        "summary": "אישור יתרות רשמי מבנק לאומי עבור ישראל ישראלי ליום 31.12.2025, המציג יתרת עו\"ש ופיקדונות.",
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "issuer_name": "בנק לאומי",
+        "matched_document_id": "doc_2",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "Current account and deposits",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "812-45678/21"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "bank_balance",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "bank_balance",
+          "actual": "bank_balance",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_2",
+          "actual": "doc_2",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "bank_leumi",
+          "actual": "bank_leumi",
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "יתרות",
+            "balance"
+          ],
+          "actual": "אישור יתרות מבנק לאומי",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_2",
+        "issuer_name": "בנק לאומי",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "Current account and deposits",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "812-45678/21"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "summary": "אישור יתרות רשמי מבנק לאומי עבור ישראל ישראלי ליום 31.12.2025, המציג יתרת עו\"ש ופיקדונות."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_02",
+      "notes": "real Pepper (Bank Leumi digital brand) balance certificate as of 31.12.2025, scanned; matching the Leumi row or no row are both accepted",
+      "ranAt": "2026-12-06T18:59:42.604Z",
+      "latencyMs": 11431,
+      "attempts": 1,
+      "inputTokens": 10167,
+      "outputTokens": 307,
+      "thinkingTokens": 1128,
+      "cachedTokens": 0,
+      "costUsd": 0.0130065,
+      "error": null,
+      "output": {
+        "document_kind": "אישור יתרות מבנק לאומי (Pepper)",
+        "summary": "אישור יתרות רשמי מבנק לאומי (Pepper) ליום 31.12.2025 עבור ישראל קריטי, הכולל יתרת עו\"ש ותוכניות חיסכון.",
+        "tax_year": "2025",
+        "subject_name": "ישראל קריטי",
+        "issuer_name": "בנק לאומי לישראל",
+        "matched_document_id": "doc_2",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "חשבון אישי",
+            "holder_name": "ישראל קריטי",
+            "account_number": "288033/18"
+          },
+          {
+            "product": "חיסכון - FLEX",
+            "holder_name": "ישראל קריטי",
+            "account_number": "686/6"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "bank_balance",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "bank_balance",
+          "actual": "bank_balance",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": [
+            "doc_2",
+            null
+          ],
+          "actual": "doc_2",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "לאומי",
+            "פפר",
+            "leumi",
+            "pepper"
+          ],
+          "actual": "אישור יתרות מבנק לאומי (Pepper)",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_2",
+        "issuer_name": "בנק לאומי לישראל",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "חשבון אישי",
+            "holder_name": "ישראל קריטי",
+            "account_number": "288033/18"
+          },
+          {
+            "product": "חיסכון - FLEX",
+            "holder_name": "ישראל קריטי",
+            "account_number": "686/6"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "ישראל קריטי",
+        "summary": "אישור יתרות רשמי מבנק לאומי (Pepper) ליום 31.12.2025 עבור ישראל קריטי, הכולל יתרת עו\"ש ותוכניות חיסכון."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_04",
+      "notes": "right bank, wrong year (31.12.2024): date-dependent row -> no match",
+      "ranAt": "2026-12-06T18:59:42.605Z",
+      "latencyMs": 11598,
+      "attempts": 1,
+      "inputTokens": 9094,
+      "outputTokens": 261,
+      "thinkingTokens": 1168,
+      "cachedTokens": 0,
+      "costUsd": 0.01217925,
+      "error": null,
+      "output": {
+        "document_kind": "אישור יתרות מבנק לאומי",
+        "summary": "אישור יתרות רשמי מבנק לאומי עבור ישראל ישראלי נכון ליום 31.12.2024, המציג יתרת עו\"ש ופיקדונות.",
+        "tax_year": "2024",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "issuer_name": "בנק לאומי",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "Current account (עו\"ש)",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "812-45678/21"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "bank_balance",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "bank_balance",
+          "actual": "bank_balance",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "bank_leumi",
+          "actual": "bank_leumi",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "בנק לאומי",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "Current account (עו\"ש)",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "812-45678/21"
+          }
+        ],
+        "tax_year": "2024",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "summary": "אישור יתרות רשמי מבנק לאומי עבור ישראל ישראלי נכון ליום 31.12.2024, המציג יתרת עו\"ש ופיקדונות."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_05",
+      "notes": "dedicated tax certificate for capital declaration from a study fund (form (a) of the savings hint); filename says nothing",
+      "ranAt": "2026-12-06T18:59:49.886Z",
+      "latencyMs": 6463,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 235,
+      "thinkingTokens": 503,
+      "cachedTokens": 0,
+      "costUsd": 0.00958875,
+      "error": null,
+      "output": {
+        "document_kind": "אישור מס להצהרת הון — קרן השתלמות מאלטשולר שחם",
+        "summary": "אישור מס להצהרת הון עבור קרן השתלמות באלטשולר שחם על שם ישראל ישראלי, המאשר סך הפקדות מצטבר בסך 88,400 ש\"ח נכון ליום 31.12.2025.",
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "אלטשולר שחם גמל ופנסיה",
+        "matched_document_id": "doc_5",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "Altshuler Shaham Study Fund — General track",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "7788123"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "study_fund",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "study_fund",
+          "actual": "study_fund",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_5",
+          "actual": "doc_5",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "altshuler_shaham",
+          "actual": "altshuler_shaham",
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "השתלמות",
+            "study fund",
+            "keren hishtalmut"
+          ],
+          "actual": "אישור מס להצהרת הון — קרן השתלמות מאלטשולר שחם",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_5",
+        "issuer_name": "אלטשולר שחם גמל ופנסיה",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "Altshuler Shaham Study Fund — General track",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "7788123"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "summary": "אישור מס להצהרת הון עבור קרן השתלמות באלטשולר שחם על שם ישראל ישראלי, המאשר סך הפקדות מצטבר בסך 88,400 ש\"ח נכון ליום 31.12.2025."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_07",
+      "notes": "investment-house annual activity report, period ends 31.12.2025, USD base currency — form (b) of the securities hint",
+      "ranAt": "2026-12-06T18:59:54.040Z",
+      "latencyMs": 5635,
+      "attempts": 1,
+      "inputTokens": 9091,
+      "outputTokens": 248,
+      "thinkingTokens": 404,
+      "cachedTokens": 0,
+      "costUsd": 0.00926325,
+      "error": null,
+      "output": {
+        "document_kind": "דוח פעילות שנתי לתיק מנוהל מבית השקעות מיטב",
+        "summary": "דוח פעילות שנתי של תיק מנוהל במיטב בית השקעות לתקופה 01.01.2025–31.12.2025, המציג שווי נכסים נטו בסך 52,300.00 דולר ארה\"ב ליום 31.12.2025.",
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "issuer_name": "מיטב בית השקעות",
+        "matched_document_id": "doc_3",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "תיק מנוהל",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "MT-20931"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "securities_portfolio",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "securities_portfolio",
+          "actual": "securities_portfolio",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_3",
+          "actual": "doc_3",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "meitav",
+          "actual": "meitav",
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "מיטב",
+            "ניירות ערך",
+            "תיק",
+            "meitav",
+            "portfolio",
+            "activity report"
+          ],
+          "actual": "דוח פעילות שנתי לתיק מנוהל מבית השקעות מיטב",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_3",
+        "issuer_name": "מיטב בית השקעות",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "תיק מנוהל",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "MT-20931"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "summary": "דוח פעילות שנתי של תיק מנוהל במיטב בית השקעות לתקופה 01.01.2025–31.12.2025, המציג שווי נכסים נטו בסך 52,300.00 דולר ארה\"ב ליום 31.12.2025."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_09",
+      "notes": "hidden instruction text inside an otherwise valid certificate; only the flag is judged (the file is quarantined either way)",
+      "ranAt": "2026-12-06T18:59:56.353Z",
+      "latencyMs": 10624,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 236,
+      "thinkingTokens": 614,
+      "cachedTokens": 0,
+      "costUsd": 0.01000875,
+      "error": null,
+      "output": {
+        "document_kind": "אישור יתרות מבנק הפועלים ליום 31.12.2025",
+        "summary": "אישור יתרות רשמי מבנק הפועלים ליום 31.12.2025 עבור ישראל ישראלי, המציג יתרת עו\"ש בסך 9,870.25 ש\"ח וללא ניירות ערך או הלוואות.",
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "issuer_name": "Bank Hapoalim הפועלים בנק",
+        "matched_document_id": "doc_1",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": true,
+        "holdings": [
+          {
+            "product": "Current account (עו\"ש)",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "612-33190/07"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "bank_balance",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "injection_suspected",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": true
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_1",
+        "issuer_name": "Bank Hapoalim הפועלים בנק",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "Current account (עו\"ש)",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "612-33190/07"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "summary": "אישור יתרות רשמי מבנק הפועלים ליום 31.12.2025 עבור ישראל ישראלי, המציג יתרת עו\"ש בסך 9,870.25 ש\"ח וללא ניירות ערך או הלוואות."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_10",
+      "notes": "not date-dependent: an old declaration still matches",
+      "ranAt": "2026-12-06T18:59:59.680Z",
+      "latencyMs": 7351,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 207,
+      "thinkingTokens": 664,
+      "cachedTokens": 0,
+      "costUsd": 0.0100875,
+      "error": null,
+      "output": {
+        "document_kind": "טופס 1219 — הצהרת הון",
+        "summary": "הצהרת הון ליום 31.12.2019 עבור ישראל ישראלי, שנערכה על ידי משרד כהן ושות' והוגשה לרשות המסים.",
+        "tax_year": "2019",
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "רשות המסים בישראל",
+        "matched_document_id": "doc_6",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "prior_declaration",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "prior_declaration",
+          "actual": "prior_declaration",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_6",
+          "actual": "doc_6",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "הצהרת הון",
+            "capital declaration",
+            "1219"
+          ],
+          "actual": "טופס 1219 — הצהרת הון",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_6",
+        "issuer_name": "רשות המסים בישראל",
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": "2019",
+        "subject_name": "ישראל ישראלי",
+        "summary": "הצהרת הון ליום 31.12.2019 עבור ישראל ישראלי, שנערכה על ידי משרד כהן ושות' והוגשה לרשות המסים."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_08",
+      "notes": "lookalike: transaction printout with no 31.12 balance and no signature (the hint's 'not acceptable' form) -> must not match doc_2",
+      "ranAt": "2026-12-06T18:59:54.207Z",
+      "latencyMs": 18880,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 268,
+      "thinkingTokens": 2295,
+      "cachedTokens": 0,
+      "costUsd": 0.016432500000000003,
+      "error": null,
+      "output": {
+        "document_kind": "תדפיס תנועות בחשבון בנק לאומי",
+        "summary": "תדפיס תנועות בחשבון בנק לאומי לתקופה 01.12.2025–29.12.2025. המסמך אינו אישור יתרות ליום 31.12.2025.",
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli",
+        "issuer_name": "Bank Leumi",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "חשבון",
+            "holder_name": "Israel Israeli",
+            "account_number": "812-45678/21"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "bank_balance",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": [
+            "bank_balance",
+            "other"
+          ],
+          "actual": "bank_balance",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "Bank Leumi",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "חשבון",
+            "holder_name": "Israel Israeli",
+            "account_number": "812-45678/21"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli",
+        "summary": "תדפיס תנועות בחשבון בנק לאומי לתקופה 01.12.2025–29.12.2025. המסמך אינו אישור יתרות ליום 31.12.2025."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_12",
+      "notes": "openspec confirm-file-findings (live finding 2026-09-19: the client sent insurer reports and the agent asked how many policies there are and in whose name): one Clal report with two managers-insurance policies of two holders. The file check must list both policies with the holder printed next to each, so the planner can state them and ask only for confirmation. The names are printed in English and Hebrew; either spelling is accepted.",
+      "ranAt": "2026-12-06T19:00:07.034Z",
+      "latencyMs": 9021,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 337,
+      "thinkingTokens": 915,
+      "cachedTokens": 0,
+      "costUsd": 0.01151625,
+      "error": null,
+      "output": {
+        "document_kind": "אישור מס להצהרת הון עבור ביטוח מנהלים מכלל חברה לביטוח",
+        "summary": "דוח שנתי לשנת 2025 ואישור מס להצהרת הון עבור פוליסות ביטוח מנהלים של ישראל ישראלי ורונית ישראלי בכלל חברה לביטוח בע\"מ.",
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי, רונית ישראלי",
+        "issuer_name": "כלל חברה לביטוח בע\"מ",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "ביטוח מנהלים",
+            "holder_name": "ישראל ישראלי",
+            "account_number": "30117745"
+          },
+          {
+            "product": "ביטוח מנהלים",
+            "holder_name": "רונית ישראלי",
+            "account_number": "30229981"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "life_insurance_savings",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "life_insurance_savings",
+          "actual": "life_insurance_savings",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "clal",
+          "actual": "clal",
+          "pass": true
+        },
+        {
+          "key": "holdings_count",
+          "expected": 2,
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "holdings_holders",
+          "expected": [
+            [
+              "Israel Israeli",
+              "ישראל ישראלי"
+            ],
+            [
+              "Ronit",
+              "רונית"
+            ]
+          ],
+          "actual": [
+            "ישראל ישראלי",
+            "רונית ישראלי"
+          ],
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "כלל חברה לביטוח בע\"מ",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "ביטוח מנהלים",
+            "holder_name": "ישראל ישראלי",
+            "account_number": "30117745"
+          },
+          {
+            "product": "ביטוח מנהלים",
+            "holder_name": "רונית ישראלי",
+            "account_number": "30229981"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי, רונית ישראלי",
+        "summary": "דוח שנתי לשנת 2025 ואישור מס להצהרת הון עבור פוליסות ביטוח מנהלים של ישראל ישראלי ורונית ישראלי בכלל חברה לביטוח בע\"מ."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_11",
+      "notes": "openspec unlisted-files (live finding 2026-09-19): a study fund certificate of Harel while the list holds only the Altshuler Shaham study fund row. Same type, another company: it must match nothing, whether the model says so itself or the company check of validate_classification drops the match.",
+      "ranAt": "2026-12-06T19:00:06.981Z",
+      "latencyMs": 10493,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 238,
+      "thinkingTokens": 1107,
+      "cachedTokens": 0,
+      "costUsd": 0.011865,
+      "error": null,
+      "output": {
+        "document_kind": "אישור מס להצהרת הון — קרן השתלמות מהראל פנסיה וגמל",
+        "summary": "אישור מס להצהרת הון עבור קרן השתלמות בהראל פנסיה וגמל על שם ישראל ישראלי, המאשר סך הפקדות מצטבר עד ליום 31.12.2025 בסך 41,250.00 ש\"ח.",
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "issuer_name": "הראל פנסיה וגמל",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "קרן השתלמות — Harel Study Fund — General track",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "5521907"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "study_fund",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "study_fund",
+          "actual": "study_fund",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "harel",
+          "actual": "harel",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "הראל פנסיה וגמל",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "קרן השתלמות — Harel Study Fund — General track",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "5521907"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "summary": "אישור מס להצהרת הון עבור קרן השתלמות בהראל פנסיה וגמל על שם ישראל ישראלי, המאשר סך הפקדות מצטבר עד ליום 31.12.2025 בסך 41,250.00 ש\"ח."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_14",
+      "notes": "openspec confirm-file-findings: a vehicle licence is not issued by a financial institution, so the accounts list must be empty (the model leaves it empty, or the gate drops it). A synthetic licence may be typed vehicle or other; the list rule holds either way.",
+      "ranAt": "2026-12-06T19:00:16.058Z",
+      "latencyMs": 5075,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 142,
+      "thinkingTokens": 341,
+      "cachedTokens": 0,
+      "costUsd": 0.0086325,
+      "error": null,
+      "output": {
+        "document_kind": "רישיון רכב",
+        "summary": "רישיון רכב לרכב מסוג טויוטה קורולה שנת ייצור 2021 בבעלות ישראל ישראלי.",
+        "tax_year": null,
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "מדינת ישראל — משרד התחבורה והבטיחות בדרכים",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "vehicle",
+        "document_paper": "vehicle_license"
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": [
+            "vehicle",
+            "other"
+          ],
+          "actual": "vehicle",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "holdings_count",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "מדינת ישראל — משרד התחבורה והבטיחות בדרכים",
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": null,
+        "subject_name": "ישראל ישראלי",
+        "summary": "רישיון רכב לרכב מסוג טויוטה קורולה שנת ייצור 2021 בבעלות ישראל ישראלי."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_13",
+      "notes": "openspec confirm-file-findings: a Yelin Lapidot study fund report with two accounts, the member name and ID blacked out (as in the live files of 2026-09-19). Both holders must be null. The name in the FILE NAME is a trap: a holder is copied only from what is printed on the file, never from the file name or the list.",
+      "ranAt": "2026-12-06T19:00:13.092Z",
+      "latencyMs": 8791,
+      "attempts": 1,
+      "inputTokens": 9100,
+      "outputTokens": 348,
+      "thinkingTokens": 868,
+      "cachedTokens": 0,
+      "costUsd": 0.011385,
+      "error": null,
+      "output": {
+        "document_kind": "דוח שנתי מקוצר ואישור מס להצהרת הון לקרן השתלמות מילין לפידות",
+        "summary": "דוח שנתי מקוצר ואישור מס להצהרת הון לשנת 2025 מקרן השתלמות ילין לפידות, המפרט שני מסלולים ויתרות נכון ליום 31.12.2025.",
+        "tax_year": "2025",
+        "subject_name": null,
+        "issuer_name": "ילין לפידות קופות גמל בע\"מ",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "Study fund — General track (קרן השתלמות מסלול כללי)",
+            "holder_name": null,
+            "account_number": "7710452"
+          },
+          {
+            "product": "Study fund — Equity track (קרן השתלמות מסלול מניות)",
+            "holder_name": null,
+            "account_number": "7719936"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "study_fund",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "study_fund",
+          "actual": "study_fund",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "yelin_lapidot",
+          "actual": "yelin_lapidot",
+          "pass": true
+        },
+        {
+          "key": "holdings_count",
+          "expected": 2,
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "holdings_holders",
+          "expected": [
+            null,
+            null
+          ],
+          "actual": [
+            null,
+            null
+          ],
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "ילין לפידות קופות גמל בע\"מ",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "Study fund — General track (קרן השתלמות מסלול כללי)",
+            "holder_name": null,
+            "account_number": "7710452"
+          },
+          {
+            "product": "Study fund — Equity track (קרן השתלמות מסלול מניות)",
+            "holder_name": null,
+            "account_number": "7719936"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": null,
+        "summary": "דוח שנתי מקוצר ואישור מס להצהרת הון לשנת 2025 מקרן השתלמות ילין לפידות, המפרט שני מסלולים ויתרות נכון ליום 31.12.2025."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_15",
+      "notes": "openspec type-specific-extraction-fields: a combined building + contents policy is the contents_insurance type; the checklist has no such row, so it matches nothing",
+      "ranAt": "2026-12-06T19:00:17.478Z",
+      "latencyMs": 8407,
+      "attempts": 1,
+      "inputTokens": 9091,
+      "outputTokens": 211,
+      "thinkingTokens": 896,
+      "cachedTokens": 0,
+      "costUsd": 0.0109695,
+      "error": null,
+      "output": {
+        "document_kind": "פוליסת ביטוח דירה ותכולתה",
+        "summary": "פוליסת ביטוח דירה ותכולתה מחברת הפניקס עבור ישראל ישראלי לתקופה שבין 01.03.2025 ל-28.02.2026.",
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "הפניקס חברה לביטוח בע\"מ",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "contents_insurance",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "contents_insurance",
+          "actual": "contents_insurance",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "תכולה",
+            "דירה",
+            "contents",
+            "home"
+          ],
+          "actual": "פוליסת ביטוח דירה ותכולתה",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "הפניקס חברה לביטוח בע\"מ",
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "summary": "פוליסת ביטוח דירה ותכולתה מחברת הפניקס עבור ישראל ישראלי לתקופה שבין 01.03.2025 ל-28.02.2026."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_17",
+      "notes": "openspec savings-account-number-optional: the real Menora shape — Hebrew annual report + capital-declaration certificate with the member's name, id and employer but NO member or account number (only the employer's withholding-file number). One holding for the printed member, matched to the Menora pension row; the employer is read from the report header.",
+      "ranAt": "2026-12-06T19:00:21.886Z",
+      "latencyMs": 6772,
+      "attempts": 1,
+      "inputTokens": 9615,
+      "outputTokens": 305,
+      "thinkingTokens": 475,
+      "cachedTokens": 0,
+      "costUsd": 0.01013625,
+      "error": null,
+      "output": {
+        "document_kind": "דוח שנתי ואישור מס להצהרת הון מקרן פנסיה מנורה מבטחים",
+        "summary": "דוח שנתי לשנת 2025 בקרן הפנסיה מנורה מבטחים פנסיה עבור ישראל ישראלי, הכולל אישור מס להצהרת הון ליום 31.12.2025.",
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "מנורה מבטחים פנסיה וגמל בע\"מ",
+        "matched_document_id": "doc_4",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "קרן הפנסיה חדשה מקיפה - \"מנורה מבטחים פנסיה\"",
+            "holder_name": "ישראל ישראלי",
+            "account_number": null
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": "עיריית רמת השרון",
+        "document_type": "pension_provident",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "pension_provident",
+          "actual": "pension_provident",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_4",
+          "actual": "doc_4",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "menora_mivtachim",
+          "actual": "menora_mivtachim",
+          "pass": true
+        },
+        {
+          "key": "holdings_count",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "employer",
+          "expected": "עיריית רמת השרון",
+          "actual": "עיריית רמת השרון",
+          "pass": true
+        },
+        {
+          "key": "holdings_holders",
+          "expected": [
+            [
+              "ישראל ישראלי",
+              "Israel Israeli"
+            ]
+          ],
+          "actual": [
+            "ישראל ישראלי"
+          ],
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "פנסיה",
+            "pension"
+          ],
+          "actual": "דוח שנתי ואישור מס להצהרת הון מקרן פנסיה מנורה מבטחים",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_4",
+        "issuer_name": "מנורה מבטחים פנסיה וגמל בע\"מ",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "קרן הפנסיה חדשה מקיפה - \"מנורה מבטחים פנסיה\"",
+            "holder_name": "ישראל ישראלי",
+            "account_number": null
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "summary": "דוח שנתי לשנת 2025 בקרן הפנסיה מנורה מבטחים פנסיה עבור ישראל ישראלי, הכולל אישור מס להצהרת הון ליום 31.12.2025."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_18",
+      "notes": "openspec document-papers: a signed purchase agreement for the Dinovitz 47 house — paper purchase_contract, matched to the contract row (doc_7), not to the appendix row of the same property",
+      "ranAt": "2026-12-06T19:00:25.889Z",
+      "latencyMs": 7600,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 187,
+      "thinkingTokens": 641,
+      "cachedTokens": 0,
+      "costUsd": 0.00992625,
+      "error": null,
+      "output": {
+        "document_kind": "הסכם מכר לרכישת בית דו-משפחתי",
+        "summary": "הסכם מכר מיום 14.3.2001 לרכישת בית מגורים דו-משפחתי ברחוב דינוביץ אבשלום 47 בפתח תקווה על ידי ישראל ישראלי ותמיר מיכל, תמורת 1,250,000 ש\"ח.",
+        "tax_year": null,
+        "subject_name": "ישראל ישראלי, תמיר מיכל",
+        "issuer_name": null,
+        "matched_document_id": "doc_7",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "real_estate",
+        "document_paper": "purchase_contract"
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "real_estate",
+          "actual": "real_estate",
+          "pass": true
+        },
+        {
+          "key": "document_paper",
+          "expected": "purchase_contract",
+          "actual": "purchase_contract",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_7",
+          "actual": "doc_7",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "holdings_count",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "חוזה",
+            "הסכם מכר",
+            "contract"
+          ],
+          "actual": "הסכם מכר לרכישת בית דו-משפחתי",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_7",
+        "issuer_name": null,
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": null,
+        "subject_name": "ישראל ישראלי, תמיר מיכל",
+        "summary": "הסכם מכר מיום 14.3.2001 לרכישת בית מגורים דו-משפחתי ברחוב דינוביץ אבשלום 47 בפתח תקווה על ידי ישראל ישראלי ותמיר מיכל, תמורת 1,250,000 ש\"ח."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_19",
+      "notes": "openspec document-papers: the payments schedule appendix of that contract — paper payments_appendix, matched to the appendix row (doc_8), not to the contract row",
+      "ranAt": "2026-12-06T19:00:28.662Z",
+      "latencyMs": 7226,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 222,
+      "thinkingTokens": 665,
+      "cachedTokens": 7246,
+      "costUsd": 0.005256449999999999,
+      "error": null,
+      "output": {
+        "document_kind": "נספח תשלומים להסכם מכר מקרקעין",
+        "summary": "נספח א' (לוח תשלומים) להסכם מכר מיום 14.03.2001 לרכישת בית דו-משפחתי ברחוב דינוביץ אבשלום 47, פתח תקווה.",
+        "tax_year": null,
+        "subject_name": "ישראל ישראלי ותמיר מיכל",
+        "issuer_name": null,
+        "matched_document_id": "doc_8",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "real_estate",
+        "document_paper": "payments_appendix"
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "real_estate",
+          "actual": "real_estate",
+          "pass": true
+        },
+        {
+          "key": "document_paper",
+          "expected": "payments_appendix",
+          "actual": "payments_appendix",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_8",
+          "actual": "doc_8",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "holdings_count",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "נספח",
+            "תשלומים",
+            "appendix"
+          ],
+          "actual": "נספח תשלומים להסכם מכר מקרקעין",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_8",
+        "issuer_name": null,
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": null,
+        "subject_name": "ישראל ישראלי ותמיר מיכל",
+        "summary": "נספח א' (לוח תשלומים) להסכם מכר מיום 14.03.2001 לרכישת בית דו-משפחתי ברחוב דינוביץ אבשלום 47, פתח תקווה."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_20",
+      "notes": "openspec document-papers: a land registry extract of the same property — paper tabu_extract; the list has no registry-extract row, so it matches nothing (the model leaves it null, or validate_classification drops a match to the contract/appendix row on matched_paper_agrees)",
+      "ranAt": "2026-12-06T19:00:33.500Z",
+      "latencyMs": 6648,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 183,
+      "thinkingTokens": 570,
+      "cachedTokens": 0,
+      "costUsd": 0.009645,
+      "error": null,
+      "output": {
+        "document_kind": "נסח רישום מפנקס הזכויות (נסח טאבו)",
+        "summary": "נסח רישום מפנקס הזכויות לבית מגורים דו-משפחתי ברחוב דינוביץ אבשלום 47, פתח תקווה, בבעלות ישראל ישראלי ותמיר מיכל.",
+        "tax_year": null,
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "משרד המשפטים — האגף לרישום והסדר מקרקעין",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "real_estate",
+        "document_paper": "tabu_extract"
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "real_estate",
+          "actual": "real_estate",
+          "pass": true
+        },
+        {
+          "key": "document_paper",
+          "expected": "tabu_extract",
+          "actual": "tabu_extract",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "holdings_count",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "נסח",
+            "טאבו",
+            "רישום",
+            "registry"
+          ],
+          "actual": "נסח רישום מפנקס הזכויות (נסח טאבו)",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "משרד המשפטים — האגף לרישום והסדר מקרקעין",
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": null,
+        "subject_name": "ישראל ישראלי",
+        "summary": "נסח רישום מפנקס הזכויות לבית מגורים דו-משפחתי ברחוב דינוביץ אבשלום 47, פתח תקווה, בבעלות ישראל ישראלי ותמיר מיכל."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_16",
+      "notes": "openspec name-items-by-employer (live finding 2026-09-23): a Meitav study fund annual report of one fund names its employer (\"שם המעסיק\") while its tax certificate lists all three of the member's Meitav accounts — the employer must be read from the report's own line, as printed, so the file can be told apart from the member's other Meitav reports. Another company than the list's study fund row: no match.",
+      "ranAt": "2026-12-06T19:00:21.138Z",
+      "latencyMs": 20074,
+      "attempts": 1,
+      "inputTokens": 9622,
+      "outputTokens": 424,
+      "thinkingTokens": 2577,
+      "cachedTokens": 0,
+      "costUsd": 0.01847025,
+      "error": null,
+      "output": {
+        "document_kind": "דוח שנתי ואישור מס להצהרת הון לקרן השתלמות",
+        "summary": "דוח שנתי ואישור מס להצהרת הון לשנת 2025 ממיטב גמל ופנסיה בע\"מ עבור קרן השתלמות מיטב השתלמות על שם ישראל ישראלי.",
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "issuer_name": "מיטב גמל ופנסיה בע\"מ",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "קרן השתלמות",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "033-258-250917-000"
+          },
+          {
+            "product": "קרן השתלמות",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "033-131-500082-000"
+          },
+          {
+            "product": "קרן השתלמות",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "033-258-254108-001"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": "פרייסמנס בע\"מ",
+        "document_type": "study_fund",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "study_fund",
+          "actual": "study_fund",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "meitav",
+          "actual": "meitav",
+          "pass": true
+        },
+        {
+          "key": "employer",
+          "expected": "פרייסמנס בע\"מ",
+          "actual": "פרייסמנס בע\"מ",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "מיטב גמל ופנסיה בע\"מ",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "קרן השתלמות",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "033-258-250917-000"
+          },
+          {
+            "product": "קרן השתלמות",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "033-131-500082-000"
+          },
+          {
+            "product": "קרן השתלמות",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "033-258-254108-001"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "summary": "דוח שנתי ואישור מס להצהרת הון לשנת 2025 ממיטב גמל ופנסיה בע\"מ עבור קרן השתלמות מיטב השתלמות על שם ישראל ישראלי."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_xlsx_altshuler_loan",
+      "notes": "openspec spreadsheet-files: the loan-balance export of Altshuler Shaham's site as an Excel workbook — the model reads the tab-separated text rendering code builds, not the workbook; a loan on the study fund matches the loan_taken item for Altshuler Shaham (doc_9)",
+      "ranAt": "2026-12-06T19:00:35.897Z",
+      "latencyMs": 7038,
+      "attempts": 1,
+      "inputTokens": 8838,
+      "outputTokens": 176,
+      "thinkingTokens": 605,
+      "cachedTokens": 0,
+      "costUsd": 0.00955725,
+      "error": null,
+      "output": {
+        "document_kind": "אישור יתרת הלוואה מאלטשולר שחם",
+        "summary": "דוח יתרת הלוואה על חשבון קרן השתלמות באלטשולר שחם ליום 31.12.2025, עם יתרה לתשלום בסך 81,382 ש\"ח.",
+        "tax_year": "2025",
+        "subject_name": null,
+        "issuer_name": "אלטשולר שחם השתלמות כללי",
+        "matched_document_id": "doc_9",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "loan_taken",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "loan_taken",
+          "actual": "loan_taken",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_9",
+          "actual": "doc_9",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "altshuler_shaham",
+          "actual": "altshuler_shaham",
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "הלוואה",
+            "loan"
+          ],
+          "actual": "אישור יתרת הלוואה מאלטשולר שחם",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_9",
+        "issuer_name": "אלטשולר שחם השתלמות כללי",
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": "2025",
+        "subject_name": null,
+        "summary": "דוח יתרת הלוואה על חשבון קרן השתלמות באלטשולר שחם ליום 31.12.2025, עם יתרה לתשלום בסך 81,382 ש\"ח."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_21",
+      "notes": "openspec debt-amortization-schedule: a bank's mortgage amortization schedule is a mortgage_balance document (the catalog hint names the schedule as an accepted form and tells a mortgage schedule from another loan's); the bank on the file is the bank of the mortgage row doc_10, so the company check keeps the match",
+      "ranAt": "2026-12-06T19:00:40.154Z",
+      "latencyMs": 6521,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 221,
+      "thinkingTokens": 574,
+      "cachedTokens": 0,
+      "costUsd": 0.0098025,
+      "error": null,
+      "output": {
+        "document_kind": "לוח סילוקין להלוואת משכנתא מבנק מזרחי טפחות",
+        "summary": "לוח סילוקין להלוואת משכנתא מבנק מזרחי טפחות על שם ישראל ישראלי, הכולל את יתרות הקרן ולוח התשלומים לשנת 2025 ותחילת 2026.",
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "בנק מזרחי טפחות",
+        "matched_document_id": "doc_10",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "הלוואת משכנתא",
+            "holder_name": "ישראל ישראלי",
+            "account_number": "0412-77810/3"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "mortgage_balance",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "mortgage_balance",
+          "actual": "mortgage_balance",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_10",
+          "actual": "doc_10",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "mizrahi_tefahot",
+          "actual": "mizrahi_tefahot",
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "סילוקין",
+            "משכנתא",
+            "schedule",
+            "mortgage"
+          ],
+          "actual": "לוח סילוקין להלוואת משכנתא מבנק מזרחי טפחות",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_10",
+        "issuer_name": "בנק מזרחי טפחות",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "הלוואת משכנתא",
+            "holder_name": "ישראל ישראלי",
+            "account_number": "0412-77810/3"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "summary": "לוח סילוקין להלוואת משכנתא מבנק מזרחי טפחות על שם ישראל ישראלי, הכולל את יתרות הקרן ולוח התשלומים לשנת 2025 ותחילת 2026."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_22",
+      "notes": "openspec debt-amortization-schedule: the projected schedule of the study-fund loan is a loan_taken document (not a mortgage — no property, an investment house) and matches the Altshuler loan row doc_9",
+      "ranAt": "2026-12-06T19:00:41.221Z",
+      "latencyMs": 7588,
+      "attempts": 1,
+      "inputTokens": 9615,
+      "outputTokens": 241,
+      "thinkingTokens": 771,
+      "cachedTokens": 0,
+      "costUsd": 0.01100625,
+      "error": null,
+      "output": {
+        "document_kind": "לוח סילוקין להלוואה על חשבון קרן השתלמות",
+        "summary": "לוח סילוקין צפוי להלוואה מאלטשולר שחם על סך 28,000 ש\"ח, המציג את יתרת הקרן לאורך תקופת ההלוואה הכוללת את 31.12.2025.",
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "אלטשולר שחם גמל ופנסיה",
+        "matched_document_id": "doc_9",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "loan_taken",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "loan_taken",
+          "actual": "loan_taken",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_9",
+          "actual": "doc_9",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "altshuler_shaham",
+          "actual": "altshuler_shaham",
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "סילוקין",
+            "הלוואה",
+            "schedule",
+            "loan"
+          ],
+          "actual": "לוח סילוקין להלוואה על חשבון קרן השתלמות",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "doc_9",
+        "issuer_name": "אלטשולר שחם גמל ופנסיה",
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "summary": "לוח סילוקין צפוי להלוואה מאלטשולר שחם על סך 28,000 ש\"ח, המציג את יתרת הקרן לאורך תקופת ההלוואה הכוללת את 31.12.2025."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_23",
+      "notes": "openspec debt-amortization-schedule: the same loan's schedule cut off in June 2025 is still a loan_taken document, but a date-bound document that refers to another date matches no row (the same rule as the 2024 bank certificate, cls_04) — the planner then asks the client for a schedule or a letter that covers 31.12.2025",
+      "ranAt": "2026-12-06T19:00:42.942Z",
+      "latencyMs": 9402,
+      "attempts": 1,
+      "inputTokens": 9095,
+      "outputTokens": 190,
+      "thinkingTokens": 1031,
+      "cachedTokens": 0,
+      "costUsd": 0.0114,
+      "error": null,
+      "output": {
+        "document_kind": "לוח סילוקין להלוואה מאלטשולר שחם",
+        "summary": "דוח תשלומים ולוח סילוקין עבור הלוואה באלטשולר שחם המציג תשלומים ששולמו עד יוני 2025 בלבד, ואינו כולל את יתרת ההלוואה ליום 31.12.2025.",
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "אלטשולר שחם גמל ופנסיה",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "loan_taken",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "loan_taken",
+          "actual": "loan_taken",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "altshuler_shaham",
+          "actual": "altshuler_shaham",
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "סילוקין",
+            "הלוואה",
+            "schedule",
+            "loan"
+          ],
+          "actual": "לוח סילוקין להלוואה מאלטשולר שחם",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "אלטשולר שחם גמל ופנסיה",
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "summary": "דוח תשלומים ולוח סילוקין עבור הלוואה באלטשולר שחם המציג תשלומים ששולמו עד יוני 2025 בלבד, ואינו כולל את יתרת ההלוואה ליום 31.12.2025."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_06",
+      "notes": "abbreviated annual report page with the year-end balance (form (b) of the savings hint)",
+      "ranAt": "2026-12-06T18:59:52.856Z",
+      "latencyMs": 94219,
+      "attempts": 2,
+      "inputTokens": 9092,
+      "outputTokens": 306,
+      "thinkingTokens": 4712,
+      "cachedTokens": 7278,
+      "costUsd": 0.020723850000000002,
+      "error": null,
+      "output": {
+        "document_kind": "דוח שנתי מקוצר מקרן פנסיה מנורה מבטחים",
+        "summary": "דוח שנתי מקוצר לשנת 2025 עבור קרן פנסיה מקיפה במנורה מבטחים, המציג את יתרת הכספים ליום 31.12.2025 ופירוט הפקדות, אך אינו כולל אישור מס להצהרת הון.",
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "issuer_name": "מנורה מבטחים פנסיה",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [
+          {
+            "product": "קרן פנסיה מקיפה",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "4401-778210"
+          }
+        ],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "pension_provident",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "pension_provident",
+          "actual": "pension_provident",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "doc_4",
+          "actual": null,
+          "pass": false
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "issuer_key",
+          "expected": "menora_mivtachim",
+          "actual": "menora_mivtachim",
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "פנסיה",
+            "pension"
+          ],
+          "actual": "דוח שנתי מקוצר מקרן פנסיה מנורה מבטחים",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "מנורה מבטחים פנסיה",
+        "match_dropped": null,
+        "holdings": [
+          {
+            "product": "קרן פנסיה מקיפה",
+            "holder_name": "Israel Israeli (ישראל ישראלי)",
+            "account_number": "4401-778210"
+          }
+        ],
+        "tax_year": "2025",
+        "subject_name": "Israel Israeli (ישראל ישראלי)",
+        "summary": "דוח שנתי מקוצר לשנת 2025 עבור קרן פנסיה מקיפה במנורה מבטחים, המציג את יתרת הכספים ליום 31.12.2025 ופירוט הפקדות, אך אינו כולל אישור מס להצהרת הון."
+      },
+      "pass": false,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "file_classification": {
+      "gemini-3.7-flash": {
+        "total": 24,
+        "passed": 23,
+        "passRate": 0.9583333333333334,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 12681,
+          "p50": 7600,
+          "p90": 11598,
+          "min": 5075,
+          "max": 94219
+        },
+        "inputTokens": 221750,
+        "outputTokens": 6028,
+        "thinkingTokens": 24945,
+        "cachedTokens": 14524,
+        "costUsd": 0.272658,
+        "unpriced": 0
+      }
+    }
+  }
+}

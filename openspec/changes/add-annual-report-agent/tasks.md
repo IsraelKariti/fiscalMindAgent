@@ -17,7 +17,7 @@
 
 - [x] 3.1 Add migration `093_client_answers.sql` and `src/db/queries/clientAnswers.ts` (`listForClient`, `upsert` returning the previous answer); verify `npm run db:migrate` applies it locally and a DB test upserts twice and reads one row
 - [x] 3.2 Add the `record_answer` tool definition (flat: `question_key`, `answer`, `quote`) and the pure judge `judgeRecordAnswer` (unknown key → reason listing valid keys; quote not found in the sanitized inbound messages → reason; returns the message id); verify unit tests for the four spec scenarios (valid, invented quote, unknown key, withheld message)
-- [x] 3.3 Add `applyRecordedAnswers` to `executeTurn` (upsert, audit `client.answer_recorded` with the previous answer, trace step `record_answer` in `toolStepDetails.ts`); verify a test run with two calls writes two rows, two audit entries and two steps
+- [x] 3.3 Add `runRecordAnswers` → `applyRecordedAnswer` to `executeTurn` (upsert, audit `client.answer_recorded` with the previous answer, trace step `record_answer` in `toolStepDetails.ts`); verify a test run with two calls writes two rows, two audit entries and two steps
 - [x] 3.4 Add `buildIntakeQuestionsSection` and place it after the documents section for a profile with questions; verify a prompt test shows seven questions with three answered / four unanswered, and that the capital prompt holds no such section
 - [x] 3.5 Add `unansweredQuestions` to the `goal_complete` judge; verify a test refuses completion with one open question (reason names it) and accepts it when all are answered and the list is settled
 
@@ -39,7 +39,7 @@
 - [x] 5.2 Add `fetchTypeKey` to the profile and use it in `fetchedRows.ts`; verify a test where a take-everything site returns a study fund for an annual report client creates an `ar_study_fund` row, and the same test for a capital client still creates `study_fund`
 - [x] 5.3 Replace capital wording in the download texts of `providers.ts` (progress lines, WhatsApp confirmation, email subject and body, file labels) with `profile.workLabelHe` where they name the work; verify the capital texts are unchanged by snapshot and the annual report texts hold no "הצהרת הון"
 - [x] 5.4 Verify with unit tests on an annual report client that the WEBSITE DOWNLOADS section lists the matching sites, `document_fetch` is accepted, a fund row without a company is sent to company clarification first, and an inbound one-time code is routed to the download with no planner run
-- [ ] 5.5 Run the tax authority Form 106 download against the mock for an annual report test client; verify the forms are delivered and tied to the Form 106 item
+- [ ] 5.5 Run the tax authority Form 106 download against the mock for an annual report test client; verify the forms are delivered and tied to the Form 106 item — owner step, with 9.1: it needs `DOCUMENT_FETCH_MOCK=true` in the running dev stack and the test phone for the code; the matching and the row planning are covered by `tests/annualReportFetch.test.ts`
 
 ## 6. Web
 
@@ -52,15 +52,15 @@
 
 - [ ] 7.1 Owner: create `annual_report_intro` (quick-reply, buttons `start` / `decline`), `annual_report_update` and `annual_report_finish` in the Twilio Content Template Builder with the bodies in design.md, and submit them to Meta; done when the three Content SIDs are in hand
 - [ ] 7.2 Add migration `095_seed_annual_report_templates.sql` with the three SIDs, bodies copied verbatim from Twilio, `agent_type = 'annual_report_assistant'`, purposes `intro` / `reopen` / `handoff`; verify after `npm run db:migrate` that the admin template list shows them and a capital client's planner input lists none of them
-- [ ] 7.3 Add a test that a missing intro for `annual_report_assistant` fails planning with the missing-purpose message and never offers a capital template
+- [x] 7.3 Add a test that a missing intro for `annual_report_assistant` fails planning with the missing-purpose message and never offers a capital template
 
 ## 8. Evals and tests
 
-- [ ] 8.1 Let a `planner` eval case name its agent type (default capital) and add five annual report cases: first free-form message asks the questions; an answer is recorded and its document settled in one run; a "no" answer makes the item not required; `goal_complete` is not called with an open question; a download is offered for a pending Form 106 item and started only after the client agrees; verify with the evals harness on the configured planner model that the five pass
-- [ ] 8.2 Re-run the capital `planner` and `file_classification` evals and compare with the 1.2 baseline; verify no case flipped
-- [ ] 8.3 Run the full unit suite, `npm run test:db` and `npm run typecheck`; verify all pass
+- [x] 8.1 Let a `planner` eval case name its agent type (default capital) and add five annual report cases: first free-form message asks the questions; an answer is recorded and its document settled in one run; a "no" answer makes the item not required; `goal_complete` is not called with an open question; a download is offered for a pending Form 106 item and started only after the client agrees; verify with the evals harness on the configured planner model that the five pass
+- [x] 8.2 Re-run the capital `planner` and `file_classification` evals and compare with the 1.2 baseline; verify no case flipped — done 2026-12-06 (`evals/results/annual-report-baseline/after-planner.json`, `after-files.json`): every capital request is byte-identical to the baseline run (same request hashes in `evals/data/llm_calls.jsonl`), planner 51/61 vs 50/61, file_classification 23/24 vs 24/24; the four verdicts that differ (dec_19, cls_06 down; dec_43, dec_53 up) are the model answering the same request differently, not a change of the input
+- [x] 8.3 Run the full unit suite, `npm run test:db` and `npm run typecheck`; verify all pass
 
 ## 9. End-to-end check and docs
 
 - [ ] 9.1 On the local dev stack (the user runs `npm run dev`): enable the type for the test accountant, add an admin test client, resume it, answer two questions from the test phone, send one file; verify the intro (or the loud missing-template failure before 7.2), the two answers on the answers tab, the settled items on the documents tab and an `ask_team` question on the questions tab
-- [ ] 9.2 Update `docs/agents.md` (two agent types, the collector profile, the engine folder name, the "Adding an agent type" checklist, the answers table and tab, downloads for both types) and `docs/pipeline.md` (`judgeRecordAnswer`, `applyRecordedAnswers`, `unansweredQuestions`, `buildIntakeQuestionsSection`); verify every new junction function is listed once
+- [x] 9.2 Update `docs/agents.md` (two agent types, the collector profile, the engine folder name, the "Adding an agent type" checklist, the answers table and tab, downloads for both types) and `docs/pipeline.md` (`judgeRecordAnswer`, `runRecordAnswers` → `applyRecordedAnswer`, `unansweredQuestions`, `buildIntakeQuestionsSection`); verify every new junction function is listed once

@@ -10,6 +10,16 @@ a WhatsApp collector of the documents a הצהרת הון needs as of the
 the admin activation flow and the `AgentTypeDefinition`/`AgentTypeUI` seams
 stay generic so another type can be added, but nothing else is registered.
 
+**Since 2026-12-06 a second agent type is registered: `annual_report_assistant`**
+(openspec `add-annual-report-agent`; `src/agents/annualReport/`, UI
+`web/src/agents/annualReport.tsx`). It is not a second engine: both types run
+on the collector engine in `src/agents/declarationOfCapital/` (the folder keeps
+its name), each through its own **collector profile** — see "Collector
+profiles" below. The type id is the one the retired email agent used
+(migration 041): the platform has one annual report agent, and migration 094
+removed the first version's clients, cost records and logs (the instance rows
+stay, disabled, until the admin enables the new agent per accountant).
+
 History: the document collector (`doc_collector`, agent #1 — the annual
 tax-return checklist chased over email/WhatsApp) was the engine the
 declaration-of-capital collector was built on (2026-08-18, as a
@@ -916,6 +926,53 @@ Industry pattern followed: one app with an agent registry
 - `buildRouter?()` — agent-specific API routes composed into the workspace
   router (guard on `req.agentInstance.agent_type`, `next('router')` otherwise).
 
+### Collector profiles (two agent types, one engine)
+
+`CollectorProfile` (`shared/collectorProfileTypes.ts`) is everything the engine
+needs to know about a collector agent type. `shared/collectorProfile.ts` holds
+the map (`profileFor(type)`, `profileOrCapital(type)`); a client's profile is
+read through its instance (`shared/clientWork.ts` · `profileOfClient`). The
+type ids alone live in the leaf `src/agents/collectorTypes.ts`
+(`COLLECTOR_AGENT_TYPES`, `isCollectorType`) for the DB layer and the scans.
+
+| Field | Capital declaration (`declarationOfCapital/profile.ts`) | Annual report (`annualReport/profile.ts`) |
+| --- | --- | --- |
+| `catalog` | `CAPITAL_DOCUMENT_CATALOG` (17 types) | `ANNUAL_REPORT_DOCUMENT_CATALOG` (7 placeholder types, keys prefixed `ar_`) |
+| `promptTemplate` | `declarationOfCapital/prompt.md` | `annualReport/prompt.md` (placeholder) |
+| `tools` | `DECISION_TOOLS` | `ANNUAL_REPORT_TOOLS`: no `state_cost` / `state_vehicle`, plus `record_answer` |
+| `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — seven predefined questions asked in the chat |
+| `questions` | none | `annualReport/questions.ts` (placeholder list; keys are stored, never rename one) |
+| `forWorkHe`, `yearContextHe`, `dateRuleHe` | the 31.12 valuation date wording | the tax-year wording; no date rule |
+| `features` | downloads, company clarification, chat-stated facts | downloads, company clarification |
+| `fetchTypeKey` | identity | the fund sites' `pension_provident` / `study_fund` map to `ar_pension_provident` / `ar_study_fund` |
+
+Rules that keep the two types apart:
+
+- Type keys are unique across the catalogs; `getCatalogType` and the paper
+  lookups search every catalog, while a listing (seed, prompt sections, the
+  file-classification schema) takes the profile's catalog.
+- The capital declaration's system prompt and tool list are pinned byte for
+  byte by `tests/capitalPins.test.ts`: a change for the annual report must not
+  move them (the provider prompt cache depends on it).
+- A `wa_templates` row belongs to one agent type (`agent_type`); the annual
+  report has its own `intro` / `reopen` / `handoff` templates and is never
+  offered a capital one. With no `intro` template the first cycle fails loudly.
+- Annual report types have no type module in `documentTypes/`: a file is
+  checked with the generic verification (legible, expected type, identity).
+- Website downloads work for both types: a provider finds a list item by its
+  name, so the annual report item names carry the words the providers look for
+  ("106", "פנסיה", "גמל", "השתלמות").
+
+**Intake questions** (`intake: 'questions'`): the answers live in
+`client_answers` (migration 093: one row per client and question — answer,
+the client's quote, the message it came from). The planner sees them in the
+INTAKE QUESTIONS section and stores one with `record_answer`; `goal_complete`
+is refused while a question is open. `GET /clients/:id/answers` serves every
+question in order with its answer (`annualReport/answersView.ts`); it answers
+404 for a type without questions. The web shows it as the "answers" tab
+(`components/AnswersCard.tsx`), which replaces the admin-only questionnaire
+tab for this type.
+
 **Agent prompts are plain Markdown files**, not inline strings: each agent's
 system-prompt template lives in `src/agents/<type>/prompt.md` next to its
 `prompt.ts`. They use `{{placeholder}}` substitution and are loaded
@@ -1247,6 +1304,15 @@ three after `requireMondayUser`:
    tables keyed by `client_id` (own migration).
 5. No migration needed for the type itself (`agent_type` is TEXT, validated in
    code). Enable it per accountant from the admin panel.
+6. A new **collector** type (documents chased over WhatsApp) is a profile, not
+   a new engine: add `src/agents/<type>/profile.ts` (catalog with its own key
+   prefix, `prompt.md`, tool list, questions), list it in
+   `shared/collectorProfile.ts` and `collectorTypes.ts`, and export
+   `collectorAgentDefinition(profile)` (`declarationOfCapital/collectorAgent.ts`)
+   as its definition. Seed its own WhatsApp templates (`wa_templates.agent_type`),
+   add a second `planner` prompt variant in `llm/llmStages.ts`, and give the
+   planner evals cases that name the type (`agent_type` on a case in
+   `evals/cases/planner.json`).
 
 ## Collection lifecycle (completion & due date)
 

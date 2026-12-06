@@ -85,7 +85,7 @@ import { env } from '../../config/env.js';
 import { logger } from '../../util/logger.js';
 import type { AgentContext } from '../types.js';
 import type { ClientAnswerRow, ClientDocumentRow, ClientRow, DocumentFileRow, EmailRow, TeamQuestionRow } from '../../db/types.js';
-import { splitTemplatesByPurpose } from './templatePurpose.js';
+import { missingTemplateReason, splitTemplatesByPurpose } from './templatePurpose.js';
 import { handleClientDecline } from './clientDecline.js';
 
 /** Covers a realistic burst of client messages; older drafts add nothing the documents list doesn't already show. */
@@ -127,11 +127,11 @@ export async function getWaChannelState(client: ClientRow, now: Date, agentType:
   const windowClosesAt = windowCloseTime(lastInboundAt);
   const windowOpen = windowClosesAt !== null && now < windowClosesAt;
   const { templates, hiddenTemplates } = splitTemplatesByPurpose(allTemplates, firstContactDone);
-  if (!windowOpen && templates.length === 0) {
-    const missing = firstContactDone ? 'reopen' : 'intro';
+  const unavailableReason = missingTemplateReason(windowOpen, templates.length, firstContactDone);
+  if (unavailableReason) {
     return {
       allowed: false,
-      unavailableReason: `the 24h window is closed and no '${missing}' template is registered for this agent type`,
+      unavailableReason,
       windowOpen: false,
       windowClosesAt: null,
       templates: [],

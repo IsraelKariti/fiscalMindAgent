@@ -1,3 +1,5 @@
+import { missingTemplateReason, splitTemplatesByPurpose } from '../src/agents/declarationOfCapital/templatePurpose.js';
+import type { WaTemplateRow } from '../src/db/types.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -269,5 +271,35 @@ describe('intake questions', () => {
     const refused = judgeRun([{ name: 'goal_complete', args: { reasoning: 'הכול הוסדר' } }], oneOpen);
     assert.equal(refused.ending, 'none');
     assert.match(refused.refusals[0]!.reason, /still unanswered: donations/);
+  });
+});
+
+describe('annual report templates not seeded yet', () => {
+  // openspec `whatsapp-templates`, "Templates not yet seeded".
+  const tpl = (name: string, purpose: WaTemplateRow['purpose'], agentType: string | null): WaTemplateRow => ({
+    id: name, content_sid: 'HX' + name, name, body: 'x', variable_count: 0, agent_type: agentType, purpose, created_at: new Date(),
+  });
+
+  it('a first message with no intro template fails with the missing-purpose message', () => {
+    // What the template query returns for the annual report type before its templates exist: nothing.
+    const { templates, hiddenTemplates } = splitTemplatesByPurpose([], false);
+    assert.deepEqual(templates, []);
+    assert.deepEqual(hiddenTemplates, []);
+    assert.equal(missingTemplateReason(false, templates.length, false), "the 24h window is closed and no 'intro' template is registered for this agent type");
+  });
+
+  it('only the handoff template seeded: still no intro to send', () => {
+    const { templates } = splitTemplatesByPurpose([tpl('annual_report_finish', 'handoff', 'annual_report_assistant')], false);
+    assert.match(missingTemplateReason(false, templates.length, false)!, /no 'intro' template/);
+  });
+
+  it('later, a closed window with no reopen template names the reopen purpose', () => {
+    const { templates } = splitTemplatesByPurpose([tpl('annual_report_intro', 'intro', 'annual_report_assistant')], true);
+    assert.match(missingTemplateReason(false, templates.length, true)!, /no 'reopen' template/);
+  });
+
+  it('an open window or a usable template: nothing is missing', () => {
+    assert.equal(missingTemplateReason(true, 0, false), null);
+    assert.equal(missingTemplateReason(false, 1, false), null);
   });
 });

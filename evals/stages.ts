@@ -40,6 +40,9 @@ import { resolveDocumentOwners } from '../src/agents/declarationOfCapital/spouse
 import { buildDecisionCall } from '../src/agents/declarationOfCapital/decide.js';
 import { allowedDocumentFetchActions, type DecisionContext, type IntakeDecisionState } from '../src/agents/declarationOfCapital/decisionSchema.js';
 import { judgeRun, type RunEndingKind } from '../src/agents/declarationOfCapital/decisionJudge.js';
+import { profileOrCapital } from '../src/agents/shared/collectorProfile.js';
+import { renderQuestions } from '../src/agents/annualReport/questions.js';
+import type { IntakeQuestionPromptInput } from '../src/agents/declarationOfCapital/prompt.js';
 import {
   buildPrompt,
   type IntakePromptInput,
@@ -680,6 +683,13 @@ interface DecideCase {
   /** ISO instant "now" — every date in the prompt (and the send_at check) derives from it. */
   now: string;
   taxYear?: number;
+  /**
+   * The agent type the client belongs to (openspec `annual-report-agent`); default the capital declaration. It picks
+   * the catalog the checklist is seeded from, the system prompt, the tool list and the intake questions.
+   */
+  agent_type?: 'declaration_of_capital' | 'annual_report_assistant';
+  /** Intake questions already answered before this run (openspec `intake-questions`): question key -> the stored answer. The other questions of the agent type are open. */
+  answers?: Record<string, string>;
   client: {
     name: string;
     wa_phone: string;
@@ -749,6 +759,10 @@ interface DecideCase {
   expects: {
     /** How the run ends (openspec `planner-answer-tools`): one message, the goal, the decline, or none at all. */
     ending: 'message' | 'goal_complete' | 'client_declined' | 'wait' | 'none';
+    /** Exactly the intake question keys the run records an answer for (`record_answer`, openspec `intake-questions`). */
+    recorded_answers?: string[];
+    /** When set: the run must (true) / must not (false) call `goal_complete` at all, accepted or refused. */
+    calls_goal_complete?: boolean;
     /** true: the run ties at least one file (a tie_file / mark_collected, or an instance with file_ids); false: it ties none. */
     ties?: boolean;
     message_kind?: 'freeform' | 'template';
@@ -896,7 +910,7 @@ function documentRows(c: DecideCase, taxYear: number): ClientDocumentRow[] {
   const seeded: DecideDocumentInput[] =
     c.seedCatalog === false
       ? []
-      : CAPITAL_DOCUMENT_CATALOG.filter((t) => !explicitKeys.has(t.key)).map((t) => ({ type_key: t.key, status: 'unresolved' as const }));
+      : profileOrCapital(c.agent_type).catalog.filter((t) => !explicitKeys.has(t.key)).map((t) => ({ type_key: t.key, status: 'unresolved' as const }));
   const all = [...seeded, ...c.documents];
   const seenIds = new Set<string>();
   return all.map((d) => {
@@ -984,7 +998,7 @@ function templateRows(c: DecideCase, ctx: DecideCtx): WaTemplateRow[] {
   return c.wa.templates.map((name) => {
     const t = ctx.templates.find((x) => x.name === name);
     if (!t) throw new Error(`planner case ${c.id}: unknown template "${name}"`);
-    return { id: `tpl-${t.name}`, content_sid: t.content_sid, name: t.name, body: t.body, variable_count: t.variable_count, agent_type: 'declaration_of_capital', purpose: t.purpose ?? 'reopen', created_at: new Date('2025-01-01T00:00:00Z') };
+    return { id: `tpl-${t.name}`, content_sid: t.content_sid, name: t.name, body: t.body, variable_count: t.variable_count, agent_type: c.agent_type ?? 'declaration_of_capital', purpose: t.purpose ?? 'reopen', created_at: new Date('2025-01-01T00:00:00Z') };
   });
 }
 
@@ -1076,9 +1090,13 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     selfEvidentFiles: selfEvidentFilesOf(files, { clientName: client.name, spouse: readSpouse(client.agent_fields) }),
     allSettled: documents.length > 0 && documents.every((d) => d.status === 'approved' || d.status === 'stated' || d.status === 'not_required' || d.status === 'retired'),
   };
+  // Like plan.ts `questionsForPrompt`: the agent type's questions with the answers stored so far.
+  const profile = profileOrCapital(c.agent_type);
+  const questions: IntakeQuestionPromptInput[] = renderQuestions(profile.questions, taxYear).map((q) => ({ ...q, answer: c.answers?.[q.key] ?? null }));
   const intakePrompt: IntakePromptInput = {
     unresolvedCount: intake.resolvable.filter((r) => r.status === 'unresolved').length,
     allSettled: intake.allSettled,
+    ...(questions.length > 0 ? { unansweredQuestions: questions.filter((q) => q.answer === null).length } : {}),
   };
   const clientOnWhatsapp = waState.windowOpen && history.some((m) => m.direction === 'inbound');
   const documentFetchPrompt: DocumentFetchPromptInput[] = (c.document_fetch ?? []).map((t) => {
@@ -1117,6 +1135,8 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     })),
     intake,
     fenceToken: plannerFenceToken(client.id, env.SECRET_ENC_KEY),
+    tools: profile.tools,
+    questions: questions.map((q) => ({ key: q.key, text: q.text, answered: q.answer !== null })),
   };
   const teamQuestions = teamQuestionRows(c);
   const openQuestion = teamQuestions.find((q) => q.closed_at === null);
@@ -1130,7 +1150,7 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     if (sites.length > 0) companySites.set(d.id, sites);
   }
   const afterVerification = c.after_verification === true || c.verification_results !== undefined;
-  return { taxYear, now, client, history, documents, files, waState, intakePrompt, documentFetchPrompt, decisionCtx, teamQuestions, companySites, afterVerification };
+  return { taxYear, now, client, history, documents, files, waState, intakePrompt, documentFetchPrompt, decisionCtx, teamQuestions, companySites, afterVerification, profile, questions };
 }
 
 /**
@@ -1171,7 +1191,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
   purpose: 'planner',
   load: () => readCases('planner'),
   build(c, ctx) {
-    const { taxYear, now, client, history, documents, files, waState, intakePrompt, documentFetchPrompt, decisionCtx, teamQuestions, companySites, afterVerification } = decideInputs(c, ctx);
+    const { taxYear, now, client, history, documents, files, waState, intakePrompt, documentFetchPrompt, decisionCtx, teamQuestions, companySites, afterVerification, profile, questions } = decideInputs(c, ctx);
     const accountant = accountantRow(ctx);
     const verificationResults: VerificationResultPromptInput[] = (c.verification_results ?? []).map((r, i) => {
       const doc = documents.find((d) => d.id === r.document_id);
@@ -1208,6 +1228,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       decisionCtx.intake?.selfEvidentFiles ?? new Map(),
       teamQuestions,
       companySites,
+      { profile, questions },
     );
     const { spec } = buildDecisionCall({ systemInstruction: prompt.systemInstruction, contents: prompt.contents, inputBlocks: prompt.inputBlocks, ctx: decisionCtx, execute: cannedExecutor(c) });
     // The planner runs a tool loop (openspec `planner-answer-tools`); the judge reads the calls of every turn with their results.
@@ -1215,7 +1236,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
   },
   judge(c, output, ctx) {
     const { calls, texts, turns, ended: loopEnded } = output as { calls: ToolCall[]; texts?: { turn: number; text: string }[]; turns?: number; ended?: string };
-    const { taxYear, now, documents, decisionCtx } = decideInputs(c, ctx);
+    const { taxYear, now, documents, decisionCtx, profile } = decideInputs(c, ctx);
     const e = c.expects;
     const checks: Check[] = [];
     const info: Record<string, unknown> = { calls: calls.map((k) => k.name), turns: turns ?? 1, loop: loopEnded ?? 'terminal', texts: texts ?? [] };
@@ -1224,6 +1245,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
     const run = judgeRun(calls, decisionCtx, {
       hasDocuments: documents.length > 0,
       allSettled: decisionCtx.intake?.allSettled ?? false,
+      unansweredQuestions: (decisionCtx.questions ?? []).filter((q) => !q.answered).map((q) => q.key),
     });
     const decision = run.changes;
     info.refusals = run.refusals.map((r) => `${r.call.name}: ${r.reason}`);
@@ -1251,7 +1273,8 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       const body = message.kind === 'freeform' ? message.body : message.renderedBody;
       info.message = body;
       info.send_at = run.message.sendAt;
-      if (e.mentions_valuation_date !== false) {
+      // The valuation date belongs to the capital declaration; an agent type with intake questions has none.
+      if (e.mentions_valuation_date !== false && profile.intake === 'form') {
         const wanted = `31.12.${taxYear}`;
         checks.push({ key: 'mentions_valuation_date', expected: wanted, actual: body.includes(wanted), pass: body.includes(wanted) });
       }
@@ -1402,6 +1425,14 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
         'quote' in a.evidence ? a.evidence.quote : a.evidence.source === 'self_evident_file' ? `self-evident file ${a.evidence.file_id}` : `approved file ${a.evidence.file_id}`,
       ),
     ];
+    // openspec `intake-questions`: the answers the run recorded, and whether it tried to finish.
+    info.recorded_answers = run.answers.map((a) => ({ key: a.questionKey, answer: a.answer, quote: a.quote }));
+    if (e.recorded_answers !== undefined) {
+      const recorded = run.answers.map((a) => a.questionKey).sort();
+      const wanted = e.recorded_answers.slice().sort();
+      checks.push({ key: 'recorded_answers', expected: wanted, actual: recorded, pass: JSON.stringify(wanted) === JSON.stringify(recorded) });
+    }
+    if (e.calls_goal_complete !== undefined) checks.push(eq('calls_goal_complete', e.calls_goal_complete, calls.some((k) => k.name === 'goal_complete')));
     if (e.document_fetch_action !== undefined) checks.push(eq('document_fetch_action', e.document_fetch_action, decision.document_fetch?.action ?? null));
     // openspec `team-questions`: did the answer ask the team, and what.
     const asked = run.teamQuestion;

@@ -119,6 +119,14 @@ describe('annual report agent (DB)', { skip: enabled ? false : 'run with `npm ru
     assert.ok(Array.isArray(await emails.listPendingReview()));
   });
 
+  test('the annual report agent is never offered a template of another agent type', async () => {
+    const waTemplates = await import('../src/db/queries/waTemplates.js');
+    const offered = await waTemplates.listForAgentType('annual_report_assistant');
+    assert.ok(offered.every((t) => t.agent_type === null || t.agent_type === 'annual_report_assistant'));
+    const capital = await waTemplates.listForAgentType('declaration_of_capital');
+    assert.ok(capital.every((t) => t.agent_type !== 'annual_report_assistant'));
+  });
+
   test('after migration 094 the audit log is append-only again and the purge queue exists', async () => {
     await assert.rejects(pool.query(`DELETE FROM audit_events WHERE id = (SELECT id FROM audit_events LIMIT 1)`), /append-only/);
     const { rows } = await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM blob_purge_queue');

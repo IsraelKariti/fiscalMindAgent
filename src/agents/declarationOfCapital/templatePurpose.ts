@@ -29,6 +29,18 @@ export function splitTemplatesByPurpose(
   return { templates, hiddenTemplates };
 }
 
+/**
+ * Why nothing can be sent while the 24h window is closed and the agent type
+ * has no template of the purpose this client needs (openspec
+ * `whatsapp-templates`, "Templates not yet seeded"); null when something is
+ * sendable. Pure.
+ */
+export function missingTemplateReason(windowOpen: boolean, usableTemplates: number, firstContactDone: boolean): string | null {
+  if (windowOpen || usableTemplates > 0) return null;
+  const missing = firstContactDone ? 'reopen' : 'intro';
+  return `the 24h window is closed and no '${missing}' template is registered for this agent type`;
+}
+
 /** One sentence the prompt and the gate both use for a template of the wrong purpose. */
 export function hiddenTemplateReason(t: WaTemplateRow): string {
   return t.purpose === 'intro'

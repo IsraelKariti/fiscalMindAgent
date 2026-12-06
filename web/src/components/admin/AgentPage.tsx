@@ -8,7 +8,7 @@ import {
   type AgentTypeEmailInfo,
   type OrphanedWaNumber,
 } from '../../api';
-import { getAgentUI } from '../../agents/registry';
+import { getAgentUI, getAgentUIIfKnown } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { AgentConversationsCard } from './AgentConversationsCard';
 import { ConfirmModal } from '../ConfirmModal';
@@ -198,7 +198,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
     void loadOrphans();
   }, [loadOrphans]);
 
-  // Pilot supervision (declaration_of_capital only): review mode + the hidden
+  // Pilot supervision (the collector agent types): review mode + the hidden
   // admin pause. Both invisible to the accountant.
   const [confirmingReviewMode, setConfirmingReviewMode] = useState(false);
   const [confirmingAdminPause, setConfirmingAdminPause] = useState(false);
@@ -504,7 +504,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
         </section>
       )}
 
-      {instance && agentType === 'declaration_of_capital' && (
+      {instance && getAgentUIIfKnown(agentType) !== undefined && (
         <section className="card">
           <div className="settings-section">
             <h3>{t.adminSupervisionTitle}</h3>

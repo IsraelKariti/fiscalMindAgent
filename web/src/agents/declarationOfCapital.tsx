@@ -18,7 +18,8 @@ import type { AgentTypeUI, ClientTab } from './types';
 /** WhatsApp is the only client channel — no email surfaces anywhere. */
 const CHANNELS: readonly MessageChannel[] = ['whatsapp'];
 
-const clientTabs: ClientTab[] = [
+/** The collector workspace tabs; the annual report agent reuses them without the questionnaire tab (agents/annualReport.tsx). */
+export const clientTabs: ClientTab[] = [
   {
     id: 'conversation',
     labelKey: 'tabConversation',

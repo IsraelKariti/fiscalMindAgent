@@ -2644,6 +2644,27 @@ textarea {
   line-height: 1.5;
 }
 
+/* The answers tab (openspec `client-answers-tab`): the client's own words under the recorded answer. */
+.answer-quote {
+  margin-top: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-muted, var(--muted));
+  font-size: 0.9rem;
+}
+
+.answer-meta {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 0.85rem;
+}
+
+.answer-card-open {
+  opacity: 0.75;
+}
+
 .questionnaire-empty p {
   margin: 0 0 6px;
 }

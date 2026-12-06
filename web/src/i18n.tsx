@@ -65,6 +65,8 @@ const he = {
   agentsHomeHint: 'בחרו סוכן כדי להיכנס לסביבת העבודה שלו.',
   agentsNoneEnabled: 'אין סוכנים פעילים בחשבון זה.',
   agentDeclarationOfCapitalName: 'הצהרת הון',
+  agentAnnualReportName: 'דוח שנתי',
+  agentAnnualReportDesc: 'שואל את הלקוח בוואטסאפ את שאלות המשרד לדוח השנתי, ואוסף ממנו את המסמכים הנדרשים לפי תשובותיו, עם תזכורות אוטומטיות.',
   agentDeclarationOfCapitalDesc: 'אוסף מהלקוחות את המסמכים הנדרשים להכנת הצהרת ההון באימייל ובוואטסאפ, עם תזכורות אוטומטיות.',
   // Client-import sources (settings panel)
   // (keys keep their historical cs*/dc* prefixes — shared by ClientSourcesSettings + the mapping/picker modals)
@@ -455,6 +457,12 @@ const he = {
   teamQuestionCloseFailed: (detail: string) => `סגירת השאלה נכשלה: ${detail}`,
   // Admin view-as only (openspec `admin-questionnaire-tab`)
   tabQuestionnaire: 'שאלון',
+  tabAnswers: 'תשובות הלקוח',
+  answersTitle: 'תשובות הלקוח לשאלות המשרד',
+  answersCount: (answered: number, total: number) => `${answered} מתוך ${total} נענו`,
+  answersNotAnswered: 'טרם נענתה',
+  answersShowMessage: 'הצג בשיחה',
+  answersLoadFailed: 'טעינת התשובות נכשלה.',
   questionnaireTitle: 'השאלון שהלקוח מילא',
   questionnaireCount: (n: number) => (n === 1 ? 'שאלה אחת' : `${n} שאלות`),
   questionnaireEmpty: 'לא שמור שאלון ללקוח הזה.',
@@ -1492,6 +1500,7 @@ const he = {
     add_instance: 'add_instance',
     retire_document: 'retire_document',
     set_company: 'set_company',
+    record_answer: 'record_answer',
     state_cost: 'state_cost',
     state_vehicle: 'state_vehicle',
     attestation: 'attestation', // old rows only: the tool was removed (openspec declaration-completion)

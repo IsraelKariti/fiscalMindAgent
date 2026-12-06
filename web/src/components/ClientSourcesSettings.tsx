@@ -57,6 +57,8 @@ interface Props {
   withStatusColumn?: boolean;
   /** Maps the declaration-flow board columns: CRM link, questionnaire link, file number, year (declaration of capital). */
   withDeclarationColumns?: boolean;
+  /** Also map the questionnaire link column; off for an agent type that asks its questions in the chat (annual report). */
+  withFormLink?: boolean;
   /** Show the Google Sheets source section; off for agents that enroll from monday links only (declaration of capital). */
   withSheets?: boolean;
 }
@@ -70,7 +72,7 @@ interface Props {
  * workspace Settings view via AgentTypeUI.settingsPanel; the debt collector
  * wraps it too.
  */
-export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDescKey, sheetMappingDescKey, boardMappingDescKey, keyKind = 'email', withDocuments = false, withPortalCredentials = false, withStatusColumn = false, withDeclarationColumns = false, withSheets = true }: Props) {
+export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDescKey, sheetMappingDescKey, boardMappingDescKey, keyKind = 'email', withDocuments = false, withPortalCredentials = false, withStatusColumn = false, withDeclarationColumns = false, withFormLink = true, withSheets = true }: Props) {
   const { t } = useT();
   const refreshClients = useClientsRefresh();
   const [connection, setConnection] = useState<MondayConnection | null>(null);
@@ -592,7 +594,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                             : keyKind === 'phone'
                               ? `${t.csPhoneColumn}: ${chosen.phoneColumnId ? columnTitle(chosen.phoneColumnId) : '—'}`
                               : `${t.dcEmailColumn}: ${chosen.emailColumnId ? columnTitle(chosen.emailColumnId) : '—'}`}
-                          {chosen.formLinkColumnId ? ` · ${t.sourcesFormLinkColumn}: ${columnTitle(chosen.formLinkColumnId)}` : ''}
+                          {withFormLink && chosen.formLinkColumnId ? ` · ${t.sourcesFormLinkColumn}: ${columnTitle(chosen.formLinkColumnId)}` : ''}
                           {chosen.fileNumberColumnId ? ` · ${t.sourcesFileNumberColumn}: ${columnTitle(chosen.fileNumberColumnId)}` : ''}
                           {chosen.yearColumnId ? ` · ${t.sourcesYearColumn}: ${columnTitle(chosen.yearColumnId)}` : ''}
                           {chosen.taxAdvisorColumnId ? ` · ${t.sourcesTaxAdvisorColumn}: ${columnTitle(chosen.taxAdvisorColumnId)}` : ''}
@@ -754,6 +756,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
           withDocumentsColumn={withDocuments}
           withStatusColumn={withStatusColumn}
           withDeclarationColumns={withDeclarationColumns}
+          withFormLink={withFormLink}
           onConfirm={(mapping) => applyBoardMapping(mappingBoards[0]!, mapping)}
           onClose={() => setMappingBoards((queue) => queue.slice(1))}
         />
@@ -769,6 +772,7 @@ export function ClientImportSettings({
   withPortalCredentials = false,
   withStatusColumn = false,
   withDeclarationColumns = false,
+  withFormLink = true,
   withSheets = true,
   withImportScan = true,
 }: {
@@ -778,6 +782,8 @@ export function ClientImportSettings({
   withPortalCredentials?: boolean;
   withStatusColumn?: boolean;
   withDeclarationColumns?: boolean;
+  /** Also map the questionnaire link column; off for an agent type that asks its questions in the chat (annual report). */
+  withFormLink?: boolean;
   withSheets?: boolean;
   /**
    * Off for kickoff-only agents (declaration of capital): the sweep refuses
@@ -810,6 +816,7 @@ export function ClientImportSettings({
         withPortalCredentials={withPortalCredentials}
         withStatusColumn={withStatusColumn}
         withDeclarationColumns={withDeclarationColumns}
+        withFormLink={withFormLink}
         withSheets={withSheets}
       />
       <WhatsAppBusinessSettings />

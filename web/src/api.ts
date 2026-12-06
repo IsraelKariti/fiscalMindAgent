@@ -75,6 +75,19 @@ export interface Client {
 }
 
 /** A question the agent asked the client's team member (openspec `team-questions`). */
+/** One intake question of the agent with the client's stored answer (openspec `client-answers-tab`). */
+export interface ClientAnswer {
+  key: string;
+  question: string;
+  /** The agent's summary of the client's answer; null while unanswered. */
+  answer: string | null;
+  /** The client's own words. */
+  quote: string | null;
+  /** The message the quote was found in; null when unanswered or the message is gone. */
+  messageId: string | null;
+  answeredAt: string | null;
+}
+
 export interface TeamQuestion {
   id: string;
   question: string;
@@ -1467,6 +1480,8 @@ function makeWorkspaceApi(prefix: string) {
         undefined,
         opts,
       ),
+    /** The agent's intake questions with the client's answers (openspec `client-answers-tab`); 404 for an agent without questions. */
+    getClientAnswers: (clientId: string) => request<{ answers: ClientAnswer[] }>(`${prefix}/clients/${clientId}/answers`),
     addDocument: (clientId: string, args: { name: string; description?: string | null }) =>
       request<{ document: ClientDocument }>(`${prefix}/clients/${clientId}/documents`, {
         method: 'POST',

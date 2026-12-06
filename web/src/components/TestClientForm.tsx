@@ -6,6 +6,8 @@ import { SettingsGroup } from './SettingsUI';
 
 interface Props {
   onCreated: (client: Client) => void;
+  /** Show the questionnaire block; off for an agent type that asks its questions in the chat (annual report). */
+  withQuestionnaire?: boolean;
 }
 
 interface AnswerRow {
@@ -23,7 +25,7 @@ function defaultTaxYear(): number {
  * the monday kickoff reads from the CRM card and the questionnaire item,
  * typed by hand. Posts to the agent's `/clients/test` (view-as only).
  */
-export function TestClientForm({ onCreated }: Props) {
+export function TestClientForm({ onCreated, withQuestionnaire = true }: Props) {
   const { t } = useT();
   const api = useWorkspaceApi();
   const [name, setName] = useState('');
@@ -124,6 +126,7 @@ export function TestClientForm({ onCreated }: Props) {
         </div>
       </SettingsGroup>
 
+      {withQuestionnaire && (
       <SettingsGroup title={t.testClientGroupForm}>
         <p className="muted">{t.testClientFormHint}</p>
         {answers.length > 0 && (
@@ -165,6 +168,7 @@ export function TestClientForm({ onCreated }: Props) {
           </button>
         </div>
       </SettingsGroup>
+      )}
 
       {error && <div className="error-banner">{error}</div>}
       <div className="btn-row">

@@ -117,6 +117,11 @@ describe('the annual report tool list', () => {
     const stated = parseTurnCalls([{ name: 'state_cost', args: {} }], annual);
     assert.equal(stated.accepted.length, 0);
     assert.match(stated.faults[0]!.reason, /tool "state_cost" is not offered in this request/);
+    // A website download is accepted for the type when one is offered to the client.
+    const withFetch: DecisionContext = { ...annual, documentFetch: [{ provider: 'israel_tax_authority', state: 'none', available: true, clientOnWhatsapp: true, documentKeys: ['form_106'] }] };
+    const fetch = { name: 'document_fetch', args: { provider: 'israel_tax_authority', action: 'client_agreed', document_keys: ['form_106'] } };
+    assert.equal(parseTurnCalls([fetch], withFetch).faults.length, 0);
+    assert.match(parseTurnCalls([fetch], annual).faults[0]!.reason, /no website download is offered/);
     const capital: DecisionContext = { windowOpen: true, templates: [] };
     const answer = parseTurnCalls([{ name: 'record_answer', args: { question_key: 'employment', answer: 'כן', quote: 'כן' } }], capital);
     assert.match(answer.faults[0]!.reason, /tool "record_answer" is not offered in this request/);

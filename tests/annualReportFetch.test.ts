@@ -1,0 +1,111 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { planFetchedRows } from '../src/agents/declarationOfCapital/documentFetch/fetchedRows.js';
+import { getProviderSpec, listProviderSpecs } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
+import { catalogSeedRows } from '../src/agents/declarationOfCapital/catalog.js';
+import { institutionLabelHe } from '../src/agents/declarationOfCapital/institutions.js';
+import { rowCompanyUnknown } from '../src/agents/declarationOfCapital/companyClarification.js';
+import { ANNUAL_REPORT_DOCUMENT_CATALOG } from '../src/agents/annualReport/catalog.js';
+import type { FetchedDocument } from '../src/agents/declarationOfCapital/documentFetch/types.js';
+import type { ClientDocumentRow, DocumentStatus } from '../src/db/types.js';
+
+// openspec `annual-report-agent`, "Website downloads": the fetch providers
+// find a list item by its NAME, so the annual report item names carry the
+// words the providers look for, and a downloaded fund report lands on the
+// annual report's own fund types.
+
+const SEEDED = catalogSeedRows(2025, ANNUAL_REPORT_DOCUMENT_CATALOG);
+const seededName = (typeKey: string): string => SEEDED.find((r) => r.typeKey === typeKey)!.name;
+const FUND_SITES = listProviderSpecs().filter((s) => s.id !== 'israel_tax_authority');
+
+let seq = 0;
+const row = (name: string, typeKey: string | null, status: DocumentStatus): ClientDocumentRow => ({
+  id: `row-${++seq}`,
+  client_id: 'c1',
+  name,
+  description: null,
+  status,
+  type_key: typeKey,
+  paper_key: null,
+  verification: null,
+  resolution_evidence: null,
+  replaced_by: null,
+  created_at: new Date(),
+  updated_at: new Date(),
+});
+
+describe('annual report items and the download sites', () => {
+  it('the tax authority matches the Form 106 item and no other seeded item', () => {
+    const tax = getProviderSpec('israel_tax_authority');
+    const matched = SEEDED.filter((r) => tax.documents.some((d) => d.matchesRequiredDocument({ name: r.name }))).map((r) => r.typeKey);
+    assert.deepEqual(matched, ['ar_form_106']);
+    // An instance named after its employer still matches.
+    assert.ok(tax.documents.some((d) => d.matchesRequiredDocument({ name: 'טופס 106 לשנת 2025 - אינטל' })));
+  });
+
+  it('no fund site matches a seeded item: an item must name its company first', () => {
+    for (const site of FUND_SITES) {
+      for (const r of SEEDED) {
+        assert.equal(site.documents.some((d) => d.matchesRequiredDocument({ name: r.name })), false, `${site.id} / ${r.typeKey}`);
+      }
+    }
+  });
+
+  it('each fund site matches the pension and study fund items of its own company, and nothing else', () => {
+    assert.ok(FUND_SITES.length >= 5);
+    for (const site of FUND_SITES) {
+      const company = institutionLabelHe(site.id);
+      const pension = `${seededName('ar_pension_provident')} — ${company}`;
+      const study = `${seededName('ar_study_fund')} — ${company}`;
+      const kindsOf = (name: string) => site.documents.filter((d) => d.matchesRequiredDocument({ name })).map((d) => d.key);
+      // One document kind of the site per item, and not the same one for both.
+      assert.equal(kindsOf(pension).length, 1, `${site.id} pension`);
+      assert.equal(kindsOf(study).length, 1, `${site.id} study fund`);
+      assert.notEqual(kindsOf(pension)[0], kindsOf(study)[0], site.id);
+      assert.match(kindsOf(study)[0]!, /study/, site.id);
+      // The other items of the list, even with the company's name on them, are not downloadable.
+      for (const typeKey of ['ar_form_106', 'ar_rental_contract', 'ar_form_867', 'ar_donation_receipts', 'ar_other']) {
+        assert.deepEqual(kindsOf(`${seededName(typeKey)} — ${company}`), [], `${site.id} ${typeKey}`);
+      }
+      // Another site does not match this company's items.
+      for (const other of FUND_SITES.filter((s) => s.id !== site.id)) {
+        assert.equal(other.documents.some((d) => d.matchesRequiredDocument({ name: pension })), false, `${other.id} on ${site.id}`);
+      }
+    }
+  });
+
+  it('a seeded fund item names no company, so the agent asks for it first', () => {
+    assert.equal(rowCompanyUnknown({ name: seededName('ar_pension_provident'), type_key: 'ar_pension_provident', status: 'pending' }), true);
+    assert.equal(rowCompanyUnknown({ name: `${seededName('ar_study_fund')} — הראל`, type_key: 'ar_study_fund', status: 'pending' }), false);
+    assert.equal(rowCompanyUnknown({ name: seededName('ar_form_106'), type_key: 'ar_form_106', status: 'pending' }), false);
+  });
+});
+
+describe('a take-everything site on an annual report client', () => {
+  const phoenix = getProviderSpec('phoenix');
+  const study: FetchedDocument = { buffer: Buffer.from('%PDF-'), filename: 'a.pdf', contentType: 'application/pdf', title: 'דוח שנתי 2025', kind: 'study_fund_annual' };
+  const annualKey = (key: string): string => ({ pension_provident: 'ar_pension_provident', study_fund: 'ar_study_fund' })[key] ?? key;
+
+  it('a study fund found that was not on the list settles the annual report study fund row', () => {
+    const open = row(seededName('ar_study_fund'), 'ar_study_fund', 'unresolved');
+    const plans = planFetchedRows(phoenix, [study], [open, row(seededName('ar_form_106'), 'ar_form_106', 'pending')], 2025, annualKey);
+    assert.equal(plans.length, 1);
+    assert.equal(plans[0]!.catalogTypeKey, 'ar_study_fund');
+    assert.equal(plans[0]!.action, 'resolve');
+    assert.equal(plans[0]!.targetRowId, open.id);
+    assert.ok(plans[0]!.name.startsWith('דוח שנתי ואישור מס — קרן השתלמות לשנת 2025 — '));
+    // The new row is one the site itself matches, so the files attach to it.
+    assert.ok(phoenix.documents.some((d) => d.catalogTypeKey === 'study_fund' && d.matchesRequiredDocument({ name: plans[0]!.name })));
+  });
+
+  it('the same delivery for a capital declaration client still creates a study_fund row', () => {
+    const open = row('אישור יתרת קרן השתלמות ליום 31.12.2025', 'study_fund', 'unresolved');
+    const plans = planFetchedRows(phoenix, [study], [open], 2025);
+    assert.equal(plans[0]!.catalogTypeKey, 'study_fund');
+  });
+
+  it('without the mapping an annual report list has no row of the capital type, so nothing is created', () => {
+    const open = row(seededName('ar_study_fund'), 'ar_study_fund', 'unresolved');
+    assert.deepEqual(planFetchedRows(phoenix, [study], [open], 2025), []);
+  });
+});

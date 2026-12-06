@@ -35,18 +35,18 @@
 
 ## 5. Website downloads
 
-- [ ] 5.1 Word the names of `ar_form_106`, `ar_pension_provident` and `ar_study_fund` so the provider rules match, and add a test that runs every provider's `matchesRequiredDocument` over the seeded rows and over fund rows named with each supported company; verify the tax authority matches the 106 row and each fund site matches its company's pension and study fund rows and nothing else
-- [ ] 5.2 Add `fetchTypeKey` to the profile and use it in `fetchedRows.ts`; verify a test where a take-everything site returns a study fund for an annual report client creates an `ar_study_fund` row, and the same test for a capital client still creates `study_fund`
-- [ ] 5.3 Replace capital wording in the download texts of `providers.ts` (progress lines, WhatsApp confirmation, email subject and body, file labels) with `profile.workLabelHe` where they name the work; verify the capital texts are unchanged by snapshot and the annual report texts hold no "הצהרת הון"
-- [ ] 5.4 Verify with unit tests on an annual report client that the WEBSITE DOWNLOADS section lists the matching sites, `document_fetch` is accepted, a fund row without a company is sent to company clarification first, and an inbound one-time code is routed to the download with no planner run
+- [x] 5.1 Word the names of `ar_form_106`, `ar_pension_provident` and `ar_study_fund` so the provider rules match, and add a test that runs every provider's `matchesRequiredDocument` over the seeded rows and over fund rows named with each supported company; verify the tax authority matches the 106 row and each fund site matches its company's pension and study fund rows and nothing else
+- [x] 5.2 Add `fetchTypeKey` to the profile and use it in `fetchedRows.ts`; verify a test where a take-everything site returns a study fund for an annual report client creates an `ar_study_fund` row, and the same test for a capital client still creates `study_fund`
+- [x] 5.3 Replace capital wording in the download texts of `providers.ts` (progress lines, WhatsApp confirmation, email subject and body, file labels) with `profile.workLabelHe` where they name the work; verify the capital texts are unchanged by snapshot and the annual report texts hold no "הצהרת הון"
+- [x] 5.4 Verify with unit tests on an annual report client that the WEBSITE DOWNLOADS section lists the matching sites, `document_fetch` is accepted, a fund row without a company is sent to company clarification first, and an inbound one-time code is routed to the download with no planner run
 - [ ] 5.5 Run the tax authority Form 106 download against the mock for an annual report test client; verify the forms are delivered and tied to the Form 106 item
 
 ## 6. Web
 
-- [ ] 6.1 Add `withFormLink` to `ClientImportSettings` (default true) and `withQuestionnaire` to `TestClientForm` (default true); verify the capital settings panel and test form render exactly as before
-- [ ] 6.2 Add the answers API call to `web/src/api.ts` and `AnswersCard` (header "N of M", one card per question, answer / quote / date or "not answered yet", plain text only, jump control via `ctx.focusMessage`, refetch when `ctx.emails` changes, no edit controls); add a pure helper with a unit test for the header count and the unanswered state
-- [ ] 6.3 Create `web/src/agents/annualReport.tsx` (tabs: conversation, dashboard, documents, questions, details, answers, cost, cost graph; settings panel with `withFormLink={false}`; test panel with `withQuestionnaire={false}`) and register it; add `agentAnnualReportName`, `agentAnnualReportDesc`, `tabAnswers` and the card's strings to all three locales in `i18n.tsx`; verify `npm run typecheck` and `npm run build:gui`
-- [ ] 6.4 Show the supervision card on `AgentPage.tsx` for every collector type; verify in the local browser check (headless Playwright with a minted cookie) that the admin agent page of an annual report instance shows the review and first-message-approval switches
+- [x] 6.1 Add `withFormLink` to `ClientImportSettings` (default true) and `withQuestionnaire` to `TestClientForm` (default true); verify the capital settings panel and test form render exactly as before
+- [x] 6.2 Add the answers API call to `web/src/api.ts` and `AnswersCard` (header "N of M", one card per question, answer / quote / date or "not answered yet", plain text only, jump control via `ctx.focusMessage`, refetch when `ctx.emails` changes, no edit controls); add a pure helper with a unit test for the header count and the unanswered state
+- [x] 6.3 Create `web/src/agents/annualReport.tsx` (tabs: conversation, dashboard, documents, questions, details, answers, cost, cost graph; settings panel with `withFormLink={false}`; test panel with `withQuestionnaire={false}`) and register it; add `agentAnnualReportName`, `agentAnnualReportDesc`, `tabAnswers` and the card's strings to all three locales in `i18n.tsx`; verify `npm run typecheck` and `npm run build:gui`
+- [x] 6.4 Show the supervision card on `AgentPage.tsx` for every collector type; verify in the local browser check (headless Playwright with a minted cookie) that the admin agent page of an annual report instance shows the review and first-message-approval switches
 
 ## 7. WhatsApp templates
 

@@ -1,3 +1,4 @@
+import { profileOfClient } from '../../shared/clientWork.js';
 import { isCollectorType } from '../../collectorTypes.js';
 import { createHash } from 'node:crypto';
 import * as agentInstances from '../../../db/queries/agentInstances.js';
@@ -67,7 +68,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   // have fetched a kind the list lacks: those get their own row below, and the
   // confirmation tells the client after the fact — so the plan comes first.
   const clientDocs = await clientDocuments.listForClient(client.id);
-  const rowPlans = planFetchedRows(spec, docs, clientDocs, session.tax_year);
+  const rowPlans = planFetchedRows(spec, docs, clientDocs, session.tax_year, (await profileOfClient(client)).fetchTypeKey);
   const plannedDocIndexes = new Set(rowPlans.flatMap((p) => p.docIndexes));
 
   // Confirmation text first, so a timeline row exists to hang the files off of

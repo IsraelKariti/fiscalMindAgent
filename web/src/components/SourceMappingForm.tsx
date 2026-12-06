@@ -104,6 +104,7 @@ export function SourceMappingForm({
   withDocumentsColumn = false,
   documentsStatusOptions,
   declarationLinkOptions,
+  withFormLink = true,
   taxAdvisorOptions,
 }: {
   /** Label of the required key column (email for client-import agents, phone for CS). */
@@ -132,6 +133,8 @@ export function SourceMappingForm({
    * key (phone) column becomes optional — the phone lives on the linked CRM item.
    */
   declarationLinkOptions?: MappingOption[];
+  /** Also map the questionnaire link column; off for an agent type that asks its questions in the chat (annual report). */
+  withFormLink?: boolean;
   /** Declaration boards: people-typed columns that may name the client's tax advisor (openspec `client-tax-advisor`). */
   taxAdvisorOptions?: MappingOption[];
 }) {
@@ -202,14 +205,16 @@ export function SourceMappingForm({
               placeholder={t.csSheetChooseColumn}
             />
           </label>
-          <label className="field">
-            <span>{t.sourcesFormLinkColumn}</span>
-            <Dropdown
-              value={formLinkColumn}
-              onChange={setFormLinkColumn}
-              options={[{ value: '', label: t.csSheetNameColumnNone }, ...declarationLinkOptions!]}
-            />
-          </label>
+          {withFormLink && (
+            <label className="field">
+              <span>{t.sourcesFormLinkColumn}</span>
+              <Dropdown
+                value={formLinkColumn}
+                onChange={setFormLinkColumn}
+                options={[{ value: '', label: t.csSheetNameColumnNone }, ...declarationLinkOptions!]}
+              />
+            </label>
+          )}
           <label className="field">
             <span>{t.sourcesFileNumberColumn}</span>
             <Dropdown value={fileNumberColumn} onChange={setFileNumberColumn} options={optionalColumnOptions} />

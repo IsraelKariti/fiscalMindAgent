@@ -52,12 +52,18 @@ export function planFetchedRows(
   docs: readonly FetchedDocument[],
   clientDocs: readonly ClientDocumentRow[],
   taxYear: number,
+  /**
+   * The type of the client's own catalog a provider's capital-declaration type
+   * stands for (the collector profile's `fetchTypeKey`, openspec
+   * `annual-report-agent`); the same key by default.
+   */
+  fetchTypeKey: (capitalTypeKey: string) => string = (key) => key,
 ): FetchedRowPlan[] {
   if (!spec.takesAllDocuments) return [];
   const plans: FetchedRowPlan[] = [];
   for (const type of spec.documents) {
-    const typeKey = type.catalogTypeKey;
-    if (!typeKey) continue;
+    if (!type.catalogTypeKey) continue;
+    const typeKey = fetchTypeKey(type.catalogTypeKey);
     const docIndexes = docs.flatMap((doc, i) => (typeOwnsFetched(type, doc) ? [i] : []));
     if (docIndexes.length === 0) continue;
     if (clientDocs.some((row) => !DEAD.has(row.status) && type.matchesRequiredDocument(row))) continue;

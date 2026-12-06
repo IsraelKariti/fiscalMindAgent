@@ -28,6 +28,7 @@ export const PLANNER_TOOL_STEPS: ReadonlySet<string> = new Set([
   'wait', // the agent ended the run with no message (openspec `wait-for-team-answer`)
   'conclude', // a model call before 2026-11-27; since then the code-written end-of-run step, kept under the tool icon
   'ask_team',
+  'record_answer', // the annual report agent stores the client's answer to an intake question (openspec `intake-questions`)
 ]);
 
 /** Code-only steps that change state (not a check, not a tool call). */

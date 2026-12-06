@@ -42,6 +42,7 @@ export function BoardMappingModal({
   withDocumentsColumn = false,
   withStatusColumn = false,
   withDeclarationColumns = false,
+  withFormLink = true,
 }: {
   board: MondayBoardMeta;
   description: string;
@@ -57,6 +58,8 @@ export function BoardMappingModal({
   withStatusColumn?: boolean;
   /** Also map the declaration-flow columns: CRM link, questionnaire link, file number, year (declaration of capital). */
   withDeclarationColumns?: boolean;
+  /** Also map the questionnaire link column; off for an agent type that asks its questions in the chat (annual report). */
+  withFormLink?: boolean;
 }) {
   const { t } = useT();
   // The key lives in a matching typed column or a free-text one; any non-name
@@ -89,7 +92,7 @@ export function BoardMappingModal({
   const crmLinkAuto = withDeclarationColumns
     ? linkByTitle(/crm/i) || (linkColumns.length === 1 ? linkColumns[0]!.id : '')
     : '';
-  const formLinkAuto = withDeclarationColumns ? linkByTitle(/שאלון|form/i, crmLinkAuto) : '';
+  const formLinkAuto = withDeclarationColumns && withFormLink ? linkByTitle(/שאלון|form/i, crmLinkAuto) : '';
   const scalarByTitle = (re: RegExp) =>
     board.columns.find((c) => c.type !== 'name' && c.type !== 'board_relation' && re.test(c.title))?.id ?? '';
   // Tax advisor (openspec `client-tax-advisor`): a people column, conventionally
@@ -134,6 +137,7 @@ export function BoardMappingModal({
           withDocumentsColumn={withDocumentsColumn}
           documentsStatusOptions={withStatusColumn ? statusOptions : undefined}
           declarationLinkOptions={withDeclarationColumns ? linkOptions : undefined}
+          withFormLink={withFormLink}
           taxAdvisorOptions={withDeclarationColumns ? peopleOptions : undefined}
           onConfirm={(mapping: ColumnMapping) =>
             onConfirm({

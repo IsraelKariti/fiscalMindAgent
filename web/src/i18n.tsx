@@ -56,8 +56,10 @@ const he = {
   staffRefuseAccountant: 'הכתובת הזו היא חשבון של רואה חשבון.',
   staffRefuseOtherStaff: 'הכתובת הזו כבר שייכת לצוות של חשבון אחר.',
   staffRefuseDuplicate: 'הכתובת הזו כבר ברשימה.',
-  staffOfBadge: (email: string) => `צוות של ${email}`,
-  staffOfTitle: 'עובד/ת ברשימת הצוות של רואה החשבון — צופה בחשבון במצב קריאה בלבד.',
+  adminTeamTitle: 'צוות',
+  adminTeamEmpty: 'אין אנשי צוות.',
+  adminTeamManagedNote: 'צופים בחשבון במצב קריאה בלבד. הרשימה מנוהלת בהגדרות החשבון, בלשונית "גישת צוות".',
+  adminTeamMatch: 'בצוות:',
 
   // Agents
   agentsHomeTitle: 'הסוכנים שלי',

@@ -1,4 +1,4 @@
-import type { Accountant, WhitelistEntry } from '../../api';
+import type { Accountant, AccountantStaffMember, WhitelistEntry } from '../../api';
 import { useT } from '../../i18n';
 
 /**
@@ -68,8 +68,6 @@ export interface AccountantRow {
   /** Admin-entered Hebrew name of the accountant/firm — the name agents sign with. */
   hebrewName: string | null;
   whitelisted: boolean;
-  /** The accountant whose staff list carries this email (a read-only viewer, openspec `accountant-employee-access`). */
-  staffOf: string | null;
   user: Accountant | null;
 }
 
@@ -81,7 +79,6 @@ export function buildAccountantRows(accountants: Accountant[], whitelist: Whitel
       name: entry.name,
       hebrewName: entry.hebrewName,
       whitelisted: true,
-      staffOf: null,
       user: null,
     });
   }
@@ -98,12 +95,22 @@ export function buildAccountantRows(accountants: Accountant[], whitelist: Whitel
         name: user.name,
         hebrewName: user.hebrewName,
         whitelisted: user.whitelisted,
-        staffOf: user.staffOf ?? null,
         user,
       });
     }
   }
   return [...byEmail.values()];
+}
+
+/**
+ * The first person on the accountant's staff list whose email or name holds
+ * the search text (already trimmed and lowercased); null when none does.
+ */
+export function matchingStaff(row: AccountantRow, q: string): AccountantStaffMember | null {
+  if (!q) return null;
+  return (
+    (row.user?.staff ?? []).find((s) => s.email.includes(q) || (s.name ?? '').toLowerCase().includes(q)) ?? null
+  );
 }
 
 export type RowStatus = 'active' | 'invited' | 'none';
@@ -130,13 +137,6 @@ export function taxYearOptions(configured: number | null): { value: string; labe
 export function StatusBadge({ row }: { row: AccountantRow }) {
   const { t } = useT();
   const status = rowStatus(row);
-  if (status === 'none' && row.staffOf) {
-    return (
-      <span className="badge badge-neutral" title={t.staffOfTitle}>
-        {t.staffOfBadge(row.staffOf)}
-      </span>
-    );
-  }
   if (status === 'none') {
     return (
       <span className="badge badge-pending" title={t.noAccessTitle}>

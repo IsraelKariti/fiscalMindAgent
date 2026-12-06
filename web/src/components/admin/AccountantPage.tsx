@@ -280,8 +280,48 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
         </section>
       )}
 
-      {/* Dedicated Anthropic keys (openspec `accountant-anthropic-key`): not for a staff viewer's row. */}
-      {row.user && !row.staffOf && <AnthropicKeysCard userId={row.user.id} />}
+      {/* The accountant's team (openspec `accountant-staff-access`): read-only here — the list is managed in the workspace Staff tab. */}
+      {row.user && (
+        <section className="card">
+          <div className="card-header">
+            <div>
+              <h2>{t.adminTeamTitle}</h2>
+              <p className="muted">{t.adminTeamManagedNote}</p>
+            </div>
+          </div>
+          {row.user.staff.length === 0 ? (
+            <p className="muted">{t.adminTeamEmpty}</p>
+          ) : (
+            <ul className="doc-list">
+              {row.user.staff.map((member) => (
+                <li key={member.id} className="doc-row admin-agent-summary">
+                  <span className="doc-text">
+                    <span className="doc-name">{member.name ?? <span dir="ltr">{member.email}</span>}</span>
+                    {member.name && (
+                      <span className="doc-desc muted" dir="ltr">
+                        {member.email}
+                      </span>
+                    )}
+                  </span>
+                  <span className="admin-agent-summary-meta">
+                    <span className="muted">{t.staffAddedOn(formatTimestamp(member.createdAt))}</span>
+                    {member.signedIn ? (
+                      <span className="badge badge-success">{t.staffSignedIn}</span>
+                    ) : (
+                      <span className="badge badge-neutral" title={t.staffNotSignedInTitle}>
+                        {t.staffNotSignedIn}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* Dedicated Anthropic keys (openspec `accountant-anthropic-key`). */}
+      {row.user && <AnthropicKeysCard userId={row.user.id} />}
 
       {usage.length > 0 && (
         <section className="card">

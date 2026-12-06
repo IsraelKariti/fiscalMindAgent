@@ -2823,6 +2823,12 @@ textarea {
   font-weight: 600;
 }
 
+/* Under an accountant's name: the team member a search found the row through. */
+.admin-table-note {
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
 /* Agent cell on the platform agent catalog: icon + type name over a one-line
    description (truncated — the description is a summary, not documentation). */
 .admin-agent-cell {

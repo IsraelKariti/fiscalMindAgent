@@ -446,6 +446,16 @@ export interface AccountantAgentSummary {
   clientCount: number;
 }
 
+/** One person on an accountant's staff list, as the admin panel shows them (openspec `accountant-staff-access`). */
+export interface AccountantStaffMember {
+  id: string;
+  email: string;
+  /** The person's Google name; null until they sign in. */
+  name: string | null;
+  signedIn: boolean;
+  createdAt: string;
+}
+
 export interface Accountant {
   id: string;
   email: string;
@@ -457,8 +467,8 @@ export interface Accountant {
   whitelisted: boolean;
   /** False for invited accounts — admin-created at activation, no Google sign-in yet. */
   signedIn: boolean;
-  /** The accountant whose staff list carries this email (a read-only viewer); null otherwise. */
-  staffOf: string | null;
+  /** The people on this accountant's staff list (read-only viewers), oldest first. */
+  staff: AccountantStaffMember[];
   /** Every agent instance incl. disabled ones (agent-specific stats live on the agent pages). */
   agents: AccountantAgentSummary[];
   llmUsage: AccountantModelUsage[];

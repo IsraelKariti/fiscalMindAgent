@@ -1285,8 +1285,13 @@ three after `requireMondayUser`:
   cannot change anything else"), and renders Settings with the dashboard
   tab only (`viewerOnly`). `ViewerContext.readOnly` is set for components
   that read it directly.
-- The admin accountants list labels a signed-in employee "צוות של
-  <accountant>" (`users.listAll().staff_of_email`) instead of "no access".
+- The admin accountants list holds accountants only: a staff viewer
+  (`isStaffViewer` in `src/api/adminRoster.ts`) gets no row. Each accountant
+  carries a `staff` array (`accountantStaff.listAllWithNames()`), shown as
+  the team count column in the list and the read-only team card on the
+  accountant page. The list search also matches staff emails and names
+  (`matchingStaff`), and a staff email in an admin link opens the
+  accountant's page.
 - The Staff tab's "signed in" column (`signedInSql`) counts Google sign-ins
   only: an employee who has only ever opened the monday object shows as not
   signed in yet.

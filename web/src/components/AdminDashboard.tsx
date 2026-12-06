@@ -71,7 +71,12 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
     [accountants, whitelist],
   );
 
-  const rowByEmail = (email: string): AccountantRow | null => rows?.find((r) => r.email === email) ?? null;
+  // A staff member has no page of their own: their email (an old link) opens
+  // the page of the accountant whose team holds it.
+  const rowByEmail = (email: string): AccountantRow | null =>
+    rows?.find((r) => r.email === email) ??
+    rows?.find((r) => (r.user?.staff ?? []).some((s) => s.email === email)) ??
+    null;
 
   // The routed screen highlights its top-level tab; accountant/agent pages
   // belong under the Accountants tab.

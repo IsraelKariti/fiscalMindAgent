@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { getAgentUI } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { AddAccountantModal } from '../AddAccountantModal';
-import { StatusBadge, rowStatus, type AccountantRow, type RowStatus } from './shared';
+import { StatusBadge, matchingStaff, rowStatus, type AccountantRow, type RowStatus } from './shared';
 
 interface Props {
   rows: AccountantRow[];
@@ -17,17 +17,22 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
   const [statusFilter, setStatusFilter] = useState<RowStatus | 'all'>('all');
   const [adding, setAdding] = useState(false);
 
+  // Each visible row with the team member the search found it through — null
+  // when the accountant's own name or email matched (or there is no search).
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rows.filter((row) => {
-      if (statusFilter !== 'all' && rowStatus(row) !== statusFilter) return false;
-      if (!q) return true;
-      return (
+    const found: { row: AccountantRow; viaStaff: ReturnType<typeof matchingStaff> }[] = [];
+    for (const row of rows) {
+      if (statusFilter !== 'all' && rowStatus(row) !== statusFilter) continue;
+      const own =
+        !q ||
         row.email.includes(q) ||
         (row.name ?? '').toLowerCase().includes(q) ||
-        (row.hebrewName ?? '').toLowerCase().includes(q)
-      );
-    });
+        (row.hebrewName ?? '').toLowerCase().includes(q);
+      const viaStaff = own ? null : matchingStaff(row, q);
+      if (own || viaStaff) found.push({ row, viaStaff });
+    }
+    return found;
   }, [rows, query, statusFilter]);
 
   return (
@@ -77,10 +82,11 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
                     <th className="admin-col-email">{t.emailLabel}</th>
                     <th>{t.adminStatusLabel}</th>
                     <th>{t.adminAgentsTitle}</th>
+                    <th>{t.adminTeamTitle}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((row) => (
+                  {visible.map(({ row, viaStaff }) => (
                     <tr
                       key={row.email}
                       className="admin-table-row"
@@ -90,7 +96,14 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
                         if (e.key === 'Enter') onOpen(row.email);
                       }}
                     >
-                      <td className="admin-table-name">{row.hebrewName ?? row.name ?? <span className="muted">—</span>}</td>
+                      <td className="admin-table-name">
+                        {row.hebrewName ?? row.name ?? <span className="muted">—</span>}
+                        {viaStaff && (
+                          <div className="admin-table-note muted">
+                            {t.adminTeamMatch} <bdi>{viaStaff.name ?? viaStaff.email}</bdi>
+                          </div>
+                        )}
+                      </td>
                       <td>
                         <span dir="ltr">{row.email}</span>
                       </td>
@@ -107,6 +120,13 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
                           >
                             {row.user.agents.filter((a) => a.enabled).length}
                           </span>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                      <td>
+                        {row.user && row.user.staff.length > 0 ? (
+                          row.user.staff.length
                         ) : (
                           <span className="muted">—</span>
                         )}

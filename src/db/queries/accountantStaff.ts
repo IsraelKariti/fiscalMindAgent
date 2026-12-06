@@ -20,6 +20,22 @@ export async function listForAccountant(accountantUserId: string): Promise<Staff
   return rows;
 }
 
+export interface StaffWithNameRow extends StaffListRow {
+  /** The person's Google name; null until they sign in (the staff table holds no name). */
+  name: string | null;
+}
+
+/** Every accountant's staff list in one read, oldest first, with each person's name and whether they signed in — admin panel only. */
+export async function listAllWithNames(): Promise<StaffWithNameRow[]> {
+  const { rows } = await pool.query<StaffWithNameRow>(
+    `SELECT s.*, u.name, ${signedInSql('u')} AS signed_in
+     FROM accountant_staff s
+     LEFT JOIN users u ON lower(u.email) = s.email
+     ORDER BY s.created_at ASC`,
+  );
+  return rows;
+}
+
 /** The staff row for an email (any casing), whichever accountant owns it. */
 export async function findByEmail(email: string): Promise<AccountantStaffRow | null> {
   const { rows } = await pool.query<AccountantStaffRow>('SELECT * FROM accountant_staff WHERE email = $1', [

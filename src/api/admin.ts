@@ -6,6 +6,7 @@ import * as anomalyAlerts from '../db/queries/anomalyAlerts.js';
 import * as auditEvents from '../db/queries/auditEvents.js';
 import * as llmUsage from '../db/queries/llmUsage.js';
 import * as users from '../db/queries/users.js';
+import * as accountantStaff from '../db/queries/accountantStaff.js';
 import * as waSenders from '../db/queries/waSenders.js';
 import * as whitelist from '../db/queries/whitelist.js';
 import { getAgentType, getAgentTypeIfKnown, listAgentTypes } from '../agents/registry.js';
@@ -18,6 +19,7 @@ import { defaultTaxYear } from '../agents/shared/taxYear.js';
 import { loadSiteAccessReport } from '../agents/declarationOfCapital/documentFetch/siteAccessReport.js';
 import { saveSiteRoute } from '../agents/declarationOfCapital/documentFetch/fetchRoute.js';
 import { RESERVED } from './mailbox.js';
+import { groupStaffByAccountant, isStaffViewer } from './adminRoster.js';
 import { env } from '../config/env.js';
 import { computeCost, getPricingForModel } from '../llm/pricing.js';
 import {
@@ -95,14 +97,17 @@ export const requireAdmin: RequestHandler = async (req, res, next) => {
  * tokens priced at its own rates (cost null while the pricing registry has no
  * entry for it). Agent-specific progress lives on the per-agent admin pages,
  * not here. Admin accounts (users.is_admin) are not accountants and are
- * excluded.
+ * excluded. A staff viewer is not an accountant either: they are listed in
+ * their accountant's `staff` instead (openspec `accountant-staff-access`).
  */
 export const adminListAccountants: RequestHandler = async (_req, res) => {
-  const [list, usageRows, instances] = await Promise.all([
+  const [list, usageRows, instances, staffRows] = await Promise.all([
     users.listAll(),
     llmUsage.listAll(),
     agentInstances.listAllWithClientCounts(),
+    accountantStaff.listAllWithNames(),
   ]);
+  const staffByAccountant = groupStaffByAccountant(staffRows);
 
   const known = knownAgentTypes();
   const agentsByUser = new Map<string, object[]>();
@@ -154,7 +159,7 @@ export const adminListAccountants: RequestHandler = async (_req, res) => {
 
   res.json({
     accountants: list
-      .filter((u) => !u.is_admin)
+      .filter((u) => !u.is_admin && !isStaffViewer(u))
       .map((u) => ({
         id: u.id,
         email: u.email,
@@ -164,7 +169,7 @@ export const adminListAccountants: RequestHandler = async (_req, res) => {
         mailbox: u.mailbox_address,
         whitelisted: u.whitelisted,
         signedIn: u.signed_in,
-        staffOf: u.staff_of_email,
+        staff: staffByAccountant.get(u.id) ?? [],
         agents: agentsByUser.get(u.id) ?? [],
         llmUsage: usageByUser.get(u.id) ?? [],
       })),

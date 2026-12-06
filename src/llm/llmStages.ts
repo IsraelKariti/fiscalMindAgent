@@ -5,7 +5,8 @@ import { FORM_INTAKE_PROMPT } from '../agents/declarationOfCapital/formIntakeCal
 import { buildFormIntakeSchema } from '../agents/declarationOfCapital/formIntakeRules.js';
 import { CAPITAL_DOCUMENT_CATALOG } from '../agents/declarationOfCapital/catalog.js';
 import { DOCUMENT_TYPES, GENERIC_DOCUMENT_TYPE } from '../agents/declarationOfCapital/documentTypes/index.js';
-import { PLATFORM_SECTIONS, PROMPT_TEMPLATE } from '../agents/declarationOfCapital/prompt.js';
+import { PLATFORM_SECTIONS, PROMPT_TEMPLATE, platformSectionNames } from '../agents/declarationOfCapital/prompt.js';
+import { ANNUAL_REPORT_PROFILE } from '../agents/annualReport/profile.js';
 import { FILE_SCREEN_PROMPT, InjectionScreenSchema, SCREEN_PROMPT } from '../agents/shared/injectionScreen.js';
 import { ANALYSIS_PROMPT, YEAR_CONTEXT } from '../agents/declarationOfCapital/analyzeFile.js';
 import { CapitalFileAnalysisSchema } from '../agents/declarationOfCapital/analyzeFileRules.js';
@@ -130,6 +131,12 @@ const STAGES: StageStatic[] = [
       {
         variant: 'template + untrusted-data doctrine (at call time the send_at calendar of the coming 42 days is appended last; it changes at local midnight)',
         systemPrompt: `${PROMPT_TEMPLATE}\n\n${buildUntrustedDataDoctrine(Object.values(PLATFORM_SECTIONS))}`,
+      },
+      // The annual report agent runs the same stage with its own prompt and tool list (openspec `annual-report-agent`):
+      // its tools are the shared ones without state_cost / state_vehicle, plus record_answer (decisionTools.ts · ANNUAL_REPORT_TOOLS).
+      {
+        variant: 'annual report agent (placeholder prompt): template + untrusted-data doctrine; tools: ' + ANNUAL_REPORT_PROFILE.tools.map((t) => t.name).join(', '),
+        systemPrompt: ANNUAL_REPORT_PROFILE.promptTemplate + '\n\n' + buildUntrustedDataDoctrine(platformSectionNames(ANNUAL_REPORT_PROFILE)),
       },
     ],
     query: [

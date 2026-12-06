@@ -1,3 +1,4 @@
+import { profileOrCapital } from '../shared/collectorProfile.js';
 import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import { fetchItemDetails, fetchUsers, type ItemDetails } from '../shared/mondayData.js';
@@ -185,7 +186,8 @@ export async function enrollDeclarationClient(
     },
   });
   // The catalog checklist, rendered for THIS client's declaration year.
-  for (const doc of catalogSeedRows(identity.taxYear)) {
+  // The catalog of the instance's agent type (openspec `annual-report-agent`).
+  for (const doc of catalogSeedRows(identity.taxYear, profileOrCapital(instance.agent_type).catalog)) {
     await clientDocuments.insert({
       clientId: client.id,
       name: doc.name,
@@ -249,7 +251,11 @@ export async function resolveDeclarationClient(
 
   // The submitted questionnaire: every answerable column of the linked
   // responses-board item, as question (column title) / answer (cell text).
-  const formItemId = column(board.formLinkColumnId)?.linkedItemIds[0];
+  // Only a type whose intake is a questionnaire has one (openspec
+  // `annual-report-agent`): a type that asks its questions in the chat reads
+  // no form item and is not warned about a missing link.
+  const hasForm = profileOrCapital(instance.agent_type).intake === 'form';
+  const formItemId = hasForm ? column(board.formLinkColumnId)?.linkedItemIds[0] : undefined;
   let formAnswers: FormAnswer[] = [];
   let formColumns: ItemColumnDetail[] = [];
   if (formItemId) {
@@ -264,7 +270,7 @@ export async function resolveDeclarationClient(
         .filter((c) => !NON_ANSWER_TYPES.has(c.type))
         .map((c) => ({ question: c.title, answer: c.text }));
     }
-  } else {
+  } else if (hasForm) {
     logger.warn('declaration kickoff: row has no linked questionnaire item', log);
   }
 

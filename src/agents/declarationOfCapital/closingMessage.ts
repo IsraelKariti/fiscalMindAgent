@@ -11,12 +11,14 @@ export function closingMessageDelivery(
   accountant: Pick<UserRow, 'name' | 'email' | 'hebrew_name'> | null | undefined,
   wa: { allowed: boolean; windowOpen: boolean },
   sender: { phone_number: string } | null,
+  /** "for the <work>" of the client's agent type (shared/clientWork.ts); the declaration of capital's by default. */
+  forWorkHe: string = 'להצהרת ההון',
 ): { send: true; from: string; to: string; body: string } | { send: false; reason: string } {
   if (!wa.allowed) return { send: false, reason: 'whatsapp not available for this client' };
   if (!wa.windowOpen) return { send: false, reason: '24h window closed' };
   if (!sender) return { send: false, reason: 'no whatsapp sender on the instance' };
   if (!client.wa_phone) return { send: false, reason: 'client has no whatsapp number' };
-  return { send: true, from: sender.phone_number, to: client.wa_phone, body: closingMessageText(client, accountant) };
+  return { send: true, from: sender.phone_number, to: client.wa_phone, body: closingMessageText(client, accountant, forWorkHe) };
 }
 
 /**
@@ -42,9 +44,14 @@ export function clientFirstName(client: Pick<ClientRow, 'name'>): string {
  * the goal_complete answer carries no message, and a fixed text needs no review
  * or scheduling once the goal-complete guards are in force.
  */
-export function closingMessageText(client: Pick<ClientRow, 'name'>, accountant: Pick<UserRow, 'name' | 'email' | 'hebrew_name'> | null | undefined): string {
+export function closingMessageText(
+  client: Pick<ClientRow, 'name'>,
+  accountant: Pick<UserRow, 'name' | 'email' | 'hebrew_name'> | null | undefined,
+  /** "for the <work>" of the client's agent type (shared/clientWork.ts); the declaration of capital's by default. */
+  forWorkHe: string = 'להצהרת ההון',
+): string {
   const first = clientFirstName(client);
   const greeting = first ? `תודה רבה ${first}!` : 'תודה רבה!';
   const accountantName = accountantDisplayName(accountant);
-  return `${greeting} קיבלנו את כל מה שצריך להצהרת ההון. אם יהיה צורך במשהו נוסף, רואה החשבון ${accountantName} ייצור איתך קשר.`;
+  return `${greeting} קיבלנו את כל מה שצריך ${forWorkHe}. אם יהיה צורך במשהו נוסף, רואה החשבון ${accountantName} ייצור איתך קשר.`;
 }

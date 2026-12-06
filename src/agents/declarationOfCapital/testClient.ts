@@ -1,3 +1,4 @@
+import { profileOrCapital } from '../shared/collectorProfile.js';
 import * as clients from '../../db/queries/clients.js';
 import { recordAudit } from '../../audit/audit.js';
 import { draftFirstEmail } from '../../api/draftFirstEmail.js';
@@ -49,7 +50,8 @@ export async function createTestClient(
     nameSource: input.spouseName ? 'questionnaire' : null,
     idSource: input.spouseIdNumber ? 'questionnaire' : null,
   };
-  const formAnswers = input.formAnswers ?? [];
+  // A type that asks its questions in the chat has no questionnaire (openspec `annual-report-agent`): answers sent for it are ignored.
+  const formAnswers = profileOrCapital(instance.agent_type).intake === 'form' ? (input.formAnswers ?? []) : [];
   const client = await enrollDeclarationClient(
     instance,
     {

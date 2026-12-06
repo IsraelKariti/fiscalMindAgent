@@ -47,7 +47,7 @@ export function buildDecisionCall({ systemInstruction, contents, inputBlocks, ct
   spec: LlmCallSpec;
   tools: DecisionToolJson[];
 } {
-  const tools = toolJsonSchemas();
+  const tools = toolJsonSchemas(ctx.tools);
   return {
     spec: {
       purpose: 'planner',

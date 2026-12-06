@@ -79,6 +79,27 @@ export const CapitalFileAnalysisSchema = FileAnalysisSchema.extend({
   document_paper: z.enum(CAPITAL_DOCUMENT_PAPER_ENUM).nullable(),
 });
 
+/**
+ * The classification schema of a catalog (openspec `annual-report-agent`):
+ * `document_type` is one of that catalog's keys or 'other'. Built once per
+ * catalog. The paper list stays the shared one: a catalog without papers
+ * names none in its prompt, and the gate nulls a paper that does not belong
+ * to the answered type.
+ */
+const schemaByCatalog = new Map<readonly { key: string }[], typeof CapitalFileAnalysisSchema>([[CAPITAL_DOCUMENT_CATALOG, CapitalFileAnalysisSchema]]);
+
+export function fileAnalysisSchemaFor(catalog: readonly { key: string }[]): typeof CapitalFileAnalysisSchema {
+  let schema = schemaByCatalog.get(catalog);
+  if (!schema) {
+    schema = FileAnalysisSchema.extend({
+      document_type: z.enum([...catalog.map((t) => t.key), 'other'] as unknown as [string, ...string[]]),
+      document_paper: z.enum(CAPITAL_DOCUMENT_PAPER_ENUM).nullable(),
+    });
+    schemaByCatalog.set(catalog, schema);
+  }
+  return schema;
+}
+
 export type FileAnalysis = Omit<z.infer<typeof FileAnalysisSchema>, 'issuer_name' | 'holdings' | 'holdings_partial' | 'employer_name'> & {
   /** Absent on rows analyzed before the field existed. */
   issuer_name?: string | null;

@@ -1,0 +1,68 @@
+import type { CatalogDocumentType } from '../declarationOfCapital/catalog.js';
+import type { DecisionTool } from '../declarationOfCapital/decisionTools.js';
+
+/**
+ * One predefined intake question of an agent type (openspec `intake-questions`):
+ * the agent asks it in the chat and records the client's answer with the
+ * `record_answer` tool. Keys are persisted (client_answers.question_key) —
+ * treat them as frozen once shipped.
+ */
+export interface IntakeQuestion {
+  /** Stable id, persisted in client_answers.question_key. */
+  key: string;
+  /** The question as the client is asked it; {{tax_year}} is rendered per client. */
+  textHe: string;
+  /** The catalog type keys this question's answer decides (possibly none). */
+  decides: readonly string[];
+}
+
+/**
+ * What differs between the collector agent types that share the engine in
+ * `declarationOfCapital/` (openspec `annual-report-agent`): the document
+ * catalog, the planner's prompt and tool list, how intake starts, and the
+ * fixed Hebrew wording that names the work. The engine asks for the profile of
+ * the client's agent type (`profileFor`) instead of reading capital-declaration
+ * constants.
+ */
+export interface CollectorProfile {
+  /** Registry id, matches agent_instances.agent_type. */
+  agentType: string;
+  /** The document types every new client is seeded with. */
+  catalog: readonly CatalogDocumentType[];
+  /** The planner's system-prompt template (prompt.md of the type). */
+  promptTemplate: string;
+  /** The planner's tools: the same list in the same order on every request of this type. */
+  tools: readonly DecisionTool[];
+  /**
+   * How the document list is first settled: `form` = a questionnaire the client
+   * filled before the conversation pre-resolves it (declaration of capital);
+   * `questions` = the agent asks the type's intake questions in the chat.
+   */
+  intake: 'form' | 'questions';
+  /** The intake questions of the type; empty for a `form` type. */
+  questions: readonly IntakeQuestion[];
+  /** "for the <work>" as fixed texts say it: "להצהרת ההון" / "לדוח השנתי לשנת 2025". */
+  forWorkHe(taxYear: number): string;
+  /**
+   * The sentence the file-reading prompt opens with: what the documents are
+   * collected for and how a document of another year is treated.
+   * {{tax_year}} is rendered by the caller.
+   */
+  yearContextHe: string;
+  /** What the file-reading prompt says of a date-dependent list item; {{tax_year}} is rendered by the caller. */
+  dateRuleHe: string;
+  features: {
+    /** Website downloads (WEBSITE DOWNLOADS section, `document_fetch`, the one-time-code routing). */
+    documentFetch: boolean;
+    /** A fund / account row without a company is clarified with the client (`set_company`). */
+    companyClarification: boolean;
+    /** Facts the client states in the chat instead of a paper (`state_cost`, `state_vehicle`). */
+    chatStatedFacts: boolean;
+  };
+  /**
+   * The catalog type of THIS profile a downloaded document belongs to, given
+   * the capital-declaration type key a fetch provider names
+   * (`FetchDocumentType.catalogTypeKey`).
+   */
+  fetchTypeKey(capitalTypeKey: string): string;
+}

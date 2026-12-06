@@ -1,3 +1,4 @@
+import { COLLECTOR_AGENT_TYPES } from '../collectorTypes.js';
 import * as appSettings from '../../db/queries/appSettings.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as clients from '../../db/queries/clients.js';
@@ -9,7 +10,6 @@ import { isProviderHeld } from '../../llm/providerOutage.js';
 import { isKillSwitchOn } from '../killSwitch.js';
 import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
 import { logger } from '../../util/logger.js';
-import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { isAnalyzable } from './analyzeFile.js';
 import { isListSettled } from './goalCompletion.js';
 import { createTiedRowsRepair, type RepairAdmin, type RepairDeps, type RepairRowResult } from './tiedRowsRepairCore.js';
@@ -62,7 +62,7 @@ async function recordRepairStep(client: ClientRow, results: readonly RepairRowRe
 export const realRepairDeps: RepairDeps = {
   now: () => new Date(),
   killSwitchOn: () => isKillSwitchOn(),
-  candidateClients: () => clients.listOpenWithUncheckedTiedRows([DECLARATION_OF_CAPITAL]),
+  candidateClients: () => clients.listOpenWithUncheckedTiedRows([...COLLECTOR_AGENT_TYPES]),
   getClient: (clientId) => clients.getById(clientId),
   async loadRows(clientId) {
     const [documents, files] = await Promise.all([clientDocuments.listForClient(clientId), documentFiles.listForClient(clientId)]);

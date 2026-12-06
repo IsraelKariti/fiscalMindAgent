@@ -504,6 +504,8 @@ export interface IntakeDecisionState {
   typedRows: TypedRow[];
   /** Inbound message texts by id — the only pool evidence quotes may cite. */
   inboundTexts: Map<string, string>;
+  /** The inbound messages the injection screen withheld: the model never saw them, so no quote may rest on them (openspec `intake-questions`). Absent = none. */
+  withheldMessageIds?: ReadonlySet<string>;
   /**
    * The client's approved property papers by verified file id, with the seller
    * kind each proved — the only pool `proven_by_file_id` may cite (openspec
@@ -540,6 +542,18 @@ export interface DecisionContext {
   openTeamQuestion?: { id: string; question: string; askedAt: Date } | null;
   /** The client's fence token (openspec `planner-prompt-caching`): an outgoing text that contains it is refused. Absent = no check. */
   fenceToken?: string;
+  /**
+   * The fixed tool list of the client's agent type (its collector profile,
+   * openspec `annual-report-agent`); absent = the capital declaration's list.
+   */
+  tools?: readonly import('./decisionTools.js').DecisionTool[];
+  /**
+   * The intake questions of the client's agent type with the answers stored
+   * so far (openspec `intake-questions`); absent or empty for a type without
+   * questions. `record_answer` is judged against it and `goal_complete` is
+   * refused while one is unanswered.
+   */
+  questions?: { key: string; text: string; answered: boolean }[];
 }
 
 /** Refuses an outgoing text that repeats the client's fence token: the token is fixed per client, so it must never reach anyone. */
@@ -691,7 +705,7 @@ export function validateDocumentFetch(raw: DecisionResponse, ctx: DecisionContex
 const MAX_RESOLUTION_INSTANCES = 10;
 
 /** Whitespace-insensitive containment — the transcript the model quotes from collapses whitespace differently than the raw body. */
-function quoteAppearsIn(quote: string, text: string): boolean {
+export function quoteAppearsIn(quote: string, text: string): boolean {
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
   const q = norm(quote);
   return q.length > 0 && norm(text).includes(q);

@@ -1,3 +1,4 @@
+import { COLLECTOR_AGENT_TYPES } from '../collectorTypes.js';
 import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import { withClientLock } from '../../db/withClientLock.js';
@@ -5,7 +6,6 @@ import { adminCommsPaused } from '../../orchestration/adminPause.js';
 import { pauseFutureEmail } from '../../orchestration/pauseFutureEmail.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
 import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
-import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { sendOverdueEmail } from './notifyAccountant.js';
 import { isKillSwitchOn } from '../killSwitch.js';
 import { env } from '../../config/env.js';
@@ -28,7 +28,7 @@ export async function runOverdueScan(): Promise<void> {
     logger.warn('platform kill switch on, skipping overdue scan');
     return;
   }
-  const candidates = await clients.listOverdueForAgentTypes(todayLocal(), [DECLARATION_OF_CAPITAL]);
+  const candidates = await clients.listOverdueForAgentTypes(todayLocal(), [...COLLECTOR_AGENT_TYPES]);
   let stopped = 0;
   for (const candidate of candidates) {
     // Admin-paused clients (048) aren't ignoring the agent — the agent is

@@ -1,3 +1,4 @@
+import { forWorkHeOfClient } from '../shared/clientWork.js';
 import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as emails from '../../db/queries/emails.js';
@@ -38,11 +39,12 @@ export function handleClientDecline(ctx: AgentContext, source: DeclineSource): P
     syncDocumentsStatus: syncMondayDocumentsStatus,
     removeFutureEmail: (id) => removeFutureEmail(id, 'client_declined'),
     clearDraftingState: clients.clearDraftingState,
-    channelState: (client, now) => getWaChannelState(client, now, DECLARATION_OF_CAPITAL),
+    channelState: (client, now) => getWaChannelState(client, now, ctx.instance?.agent_type ?? DECLARATION_OF_CAPITAL),
     getSender: waSenders.getByInstanceId,
     sendText: sendWhatsAppTextAndRecord,
     listDocuments: clientDocuments.listForClient,
     sendDeclinedEmail,
+    forWorkHe: (client) => forWorkHeOfClient(client),
     recordAudit,
     publishClientUpdated,
     now: () => new Date(),

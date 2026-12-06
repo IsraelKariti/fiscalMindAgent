@@ -1,3 +1,4 @@
+import { forWorkHeOfClient } from '../shared/clientWork.js';
 import * as users from '../../db/queries/users.js';
 import { recordAudit } from '../../audit/audit.js';
 import { sendEmail } from '../../resend/send.js';
@@ -129,11 +130,12 @@ export async function sendOverdueEmail(client: ClientRow, missingDocNames: strin
  */
 export async function sendDeclinedEmail(client: ClientRow, missingDocNames: string[]): Promise<void> {
   const missing = missingDocNames.map((name) => `• ${name}`).join('\n');
+  const forWorkHe = await forWorkHeOfClient(client);
   const subject = `הלקוח ${client.name} סירב לאיסוף בוואטסאפ — יעביר את המסמכים למשרד בעצמו`;
   const body = [
     'שלום,',
     '',
-    `הלקוח ${client.name} הודיע שאינו מעוניין לאסוף את המסמכים להצהרת ההון בוואטסאפ, ושיעביר אותם למשרד בעצמו.`,
+    `הלקוח ${client.name} הודיע שאינו מעוניין לאסוף את המסמכים ${forWorkHe} בוואטסאפ, ושיעביר אותם למשרד בעצמו.`,
     'המסמכים שעדיין חסרים:',
     missing || '• (לא הוגדרו מסמכים)',
     '',

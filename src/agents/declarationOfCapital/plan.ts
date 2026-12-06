@@ -1,3 +1,4 @@
+import { profileOfClient } from '../shared/clientWork.js';
 import * as llmUsage from '../../db/queries/llmUsage.js';
 import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
@@ -8,10 +9,13 @@ import * as waSenders from '../../db/queries/waSenders.js';
 import * as waTemplates from '../../db/queries/waTemplates.js';
 import * as users from '../../db/queries/users.js';
 import * as teamQuestions from '../../db/queries/teamQuestions.js';
+import * as clientAnswers from '../../db/queries/clientAnswers.js';
+import { profileOrCapital, type CollectorProfile } from '../shared/collectorProfile.js';
+import { renderQuestions } from '../annualReport/questions.js';
 import * as scheduledJobs from '../../db/queries/scheduledJobs.js';
 import { sendWhatsAppTextAndRecord } from '../../twilio/sendAndRecord.js';
 import { closingMessageDelivery } from './closingMessage.js';
-import { buildPrompt, type Prompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
+import { buildPrompt, type IntakeQuestionPromptInput, type Prompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
 import { sendClaimedDocumentsEmail, sendGoalCompleteEmail, sendTeamQuestionEmail } from './notifyAccountant.js';
 import { teamQuestionAddressee } from './teamQuestions.js';
 import { applicableFilePairs, fileMatchesDocument, isQuarantined } from '../shared/fileEvidence.js';
@@ -58,7 +62,7 @@ import { vehicleFactsLine } from './vehicleDeclaration.js';
 import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { decide, type DecideResult } from './decide.js';
 import { describeCall, describeCalls, inExecutionOrder, isChecklistTool, isTerminalTool, parseTurnCalls, type ParsedToolCall, type ToolCall } from './decisionTools.js';
-import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeTies, judgeWait, type RunJudgeState } from './decisionJudge.js';
+import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeRecordAnswer, judgeTies, judgeWait, type RecordedAnswer, type RunJudgeState } from './decisionJudge.js';
 import {
   allowedDocumentFetchActions,
   type DecisionContext,
@@ -80,7 +84,7 @@ import { windowCloseTime } from '../../orchestration/whatsappWindow.js';
 import { env } from '../../config/env.js';
 import { logger } from '../../util/logger.js';
 import type { AgentContext } from '../types.js';
-import type { ClientDocumentRow, ClientRow, DocumentFileRow, EmailRow, TeamQuestionRow } from '../../db/types.js';
+import type { ClientAnswerRow, ClientDocumentRow, ClientRow, DocumentFileRow, EmailRow, TeamQuestionRow } from '../../db/types.js';
 import { splitTemplatesByPurpose } from './templatePurpose.js';
 import { handleClientDecline } from './clientDecline.js';
 
@@ -189,6 +193,10 @@ interface PlanRun {
   clientId: string;
   now: Date;
   agentType: string;
+  /** What the client's agent type brings to the engine: catalog, prompt, tools, questions (openspec `annual-report-agent`). */
+  profile: CollectorProfile;
+  /** The client's stored answers to the type's intake questions (openspec `intake-questions`); empty for a type without questions. */
+  answers: ClientAnswerRow[];
   /** The declaration year is per client (from the monday board row) — the instance has no year. */
   taxYear: number;
   /** Delivered messages only: every rule reads what the client saw. */
@@ -331,6 +339,7 @@ async function executeTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: nu
   if (run.state.ended) {
     for (const call of run.calls) refuseCall(run, call, `the run already ended with ${run.state.ended.call.name} — nothing runs after the ending`);
   } else {
+    await runRecordAnswers(run, ctx);
     await runChecklistUnits(run, ctx, checks);
     await runTies(run, ctx);
     await runAskTeam(run, ctx);
@@ -479,6 +488,65 @@ async function reloadSnapshot(run: PlanRun): Promise<void> {
   run.files = await documentFiles.listForClient(clientId);
   run.fileById = new Map(run.files.map((f) => [f.id, f]));
   run.intake = buildIntakeState(client, run.history, run.documents, run.files);
+  run.answers = await loadAnswers(run.profile, clientId);
+}
+
+/** The client's stored answers, for a type that has intake questions. */
+async function loadAnswers(profile: CollectorProfile, clientId: string): Promise<ClientAnswerRow[]> {
+  return profile.questions.length > 0 ? clientAnswers.listForClient(clientId) : [];
+}
+
+/** The keys of the type's intake questions the client has not answered yet. */
+function unansweredQuestions(run: Pick<PlanRun, 'profile' | 'answers'>): string[] {
+  const answered = new Set(run.answers.map((a) => a.question_key));
+  return run.profile.questions.filter((q) => !answered.has(q.key)).map((q) => q.key);
+}
+
+/**
+ * The `record_answer` calls of the turn (openspec `intake-questions`): each
+ * judged on its own — a known question, a quote found in a message the model
+ * was shown — then stored. They run before the checklist calls of the turn,
+ * which rest on the answers.
+ */
+async function runRecordAnswers(run: PlanRun, ctx: DecisionContext): Promise<void> {
+  const seen = new Set<string>();
+  for (const call of run.calls.filter((c) => c.name === 'record_answer')) {
+    const judged = judgeRecordAnswer(call, ctx, judgeStateOf(run.state), seen);
+    if (!judged.ok) {
+      refuseCall(run, call, judged.refusal);
+      continue;
+    }
+    seen.add(judged.value.questionKey);
+    await applyRecordedAnswer(run, judged.value, call);
+  }
+}
+
+/** Stores one accepted answer: the row, the audit entry (with the answer it replaced) and the trace step. */
+async function applyRecordedAnswer(run: PlanRun, answer: RecordedAnswer, call: ParsedToolCall): Promise<void> {
+  const { client, clientId } = run;
+  const { row, previousAnswer } = await clientAnswers.upsert({ clientId, questionKey: answer.questionKey, answer: answer.answer, quote: answer.quote, messageId: answer.messageId });
+  run.answers = [...run.answers.filter((a) => a.question_key !== row.question_key), row];
+  run.state.changed = true;
+  recordAudit({
+    actorType: 'agent',
+    action: 'client.answer_recorded',
+    agentInstanceId: client.agent_instance_id,
+    clientId,
+    detail: { questionKey: answer.questionKey, answer: answer.answer, previousAnswer, messageId: answer.messageId },
+  });
+  recordToolStep(run, call, {
+    tool: call.name,
+    ...(call.turn !== undefined ? { turn: call.turn } : {}),
+    question_key: answer.questionKey,
+    answer: answer.answer,
+    quote: answer.quote,
+    messageId: answer.messageId,
+    previousAnswer,
+    applied: true,
+  });
+  const left = unansweredQuestions(run);
+  run.turnResults.set(call, `recorded: ${answer.questionKey}${previousAnswer !== null ? ' (replaced the earlier answer)' : ''} — ${left.length > 0 ? `still unanswered: ${left.join(', ')}` : 'every intake question is answered'}`);
+  publishClientUpdated(clientId);
 }
 
 /** The `ask_team` call of the turn: once per run, before the message, never while a question is open (openspec `team-questions`). */
@@ -693,6 +761,7 @@ async function loadPlanningContext(ctx: AgentContext): Promise<PlanRun> {
   const clientId = client.id;
   const now = new Date();
   const agentType = ctx.instance?.agent_type ?? DECLARATION_OF_CAPITAL;
+  const profile = profileOrCapital(agentType);
   const taxYear = capitalClientTaxYear(client, now);
   const history = await emails.listForClient(clientId);
   const documents = await clientDocuments.listForClient(clientId);
@@ -707,6 +776,8 @@ async function loadPlanningContext(ctx: AgentContext): Promise<PlanRun> {
     clientId,
     now,
     agentType,
+    profile,
+    answers: await loadAnswers(profile, clientId),
     taxYear,
     history,
     documents,
@@ -792,6 +863,7 @@ function buildIntakeState(
         paperKey: d.paper_key,
       })),
     inboundTexts,
+    withheldMessageIds: new Set(history.filter((m) => m.direction === 'inbound' && m.blocked != null).map((m) => m.id)),
     // The approved property papers the planner may cite instead of a quote
     // (openspec `real-estate-goal-driven-clarification`).
     approvedPropertyFiles: approvedPropertyFilesOf(documents),
@@ -849,6 +921,7 @@ async function buildPlannerPrompt(run: PlanRun): Promise<Prompt> {
     {
       unresolvedCount: intake.resolvable.filter((r) => r.status === 'unresolved').length,
       allSettled: intake.allSettled,
+      ...(run.profile.questions.length > 0 ? { unansweredQuestions: unansweredQuestions(run).length } : {}),
     },
     await loadUnsentDrafts(run),
     verificationResultsForPrompt(run),
@@ -861,8 +934,15 @@ async function buildPlannerPrompt(run: PlanRun): Promise<Prompt> {
     // The fetch sites a company answer would unlock for each row that names
     // no company (openspec `item-company-clarification`).
     await sitesForUnnamedRows(client, documents, waState),
+    { profile: run.profile, questions: questionsForPrompt(run) },
   );
   return prompt;
+}
+
+/** The type's intake questions with the year rendered and the stored answer of each, for the prompt (openspec `intake-questions`). */
+function questionsForPrompt(run: Pick<PlanRun, 'profile' | 'answers' | 'taxYear'>): IntakeQuestionPromptInput[] {
+  const stored = new Map(run.answers.map((a) => [a.question_key, a.answer]));
+  return renderQuestions(run.profile.questions, run.taxYear).map((q) => ({ ...q, answer: stored.get(q.key) ?? null }));
 }
 
 /** The document-fetch section of the prompt: per website, its state and the actions the model may pick. */
@@ -941,6 +1021,8 @@ function buildDecisionContext(run: PlanRun): DecisionContext {
       documentKeys: pendingKeys(c),
     })),
     intake: run.intake,
+    tools: run.profile.tools,
+    questions: questionsForPrompt(run).map((q) => ({ key: q.key, text: q.text, answered: q.answer !== null })),
     openTeamQuestion: openTeamQuestionOf(run.teamQuestions),
     // The token of this client's prompt: an outgoing text that repeats it is refused (openspec `planner-prompt-caching`).
     fenceToken: plannerFenceToken(run.client.id, env.SECRET_ENC_KEY),
@@ -1608,7 +1690,12 @@ async function completeGoal(run: PlanRun, call: ParsedToolCall): Promise<void> {
   const { client, clientId, documents, agentType, taxYear } = run;
   const judged = judgeGoalComplete(
     call,
-    { hasDocuments: documents.length > 0, allSettled: isListSettled(documents), unsettled: documents.filter((d) => !isSettledStatus(d.status)).map((d) => d.name) },
+    {
+      hasDocuments: documents.length > 0,
+      allSettled: isListSettled(documents),
+      unsettled: documents.filter((d) => !isSettledStatus(d.status)).map((d) => d.name),
+      unansweredQuestions: unansweredQuestions(run),
+    },
     judgeStateOf(run.state),
   );
   if (!judged.ok) {
@@ -1671,12 +1758,13 @@ export async function sendClosingMessage(
   now: Date,
 ): Promise<{ sent: true; emailId: string } | { sent: false; reason: string }> {
   try {
+    const profile = await profileOfClient(client);
     const [wa, sender, accountant] = await Promise.all([
-      getWaChannelState(client, now, DECLARATION_OF_CAPITAL),
+      getWaChannelState(client, now, profile.agentType),
       client.agent_instance_id ? waSenders.getByInstanceId(client.agent_instance_id) : null,
       client.user_id ? users.getById(client.user_id) : null,
     ]);
-    const delivery = closingMessageDelivery(client, accountant, wa, sender);
+    const delivery = closingMessageDelivery(client, accountant, wa, sender, profile.forWorkHe(capitalClientTaxYear(client, now)));
     if (!delivery.send) {
       logger.info('closing message skipped', { clientId: client.id, reason: delivery.reason });
       return { sent: false, reason: delivery.reason };

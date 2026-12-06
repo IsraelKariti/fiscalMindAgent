@@ -1,3 +1,4 @@
+import { isCollectorType } from '../../collectorTypes.js';
 import { createHash } from 'node:crypto';
 import * as agentInstances from '../../../db/queries/agentInstances.js';
 import * as clientDocuments from '../../../db/queries/clientDocuments.js';
@@ -218,7 +219,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     // one planning cycle that reports the outcomes (openspec
     // `verification-reply`). Started at the end of the delivery, below.
     const owningInstance = client.agent_instance_id ? await agentInstances.getById(client.agent_instance_id) : null;
-    if (owningInstance?.agent_type === 'declaration_of_capital') {
+    if (owningInstance && isCollectorType(owningInstance.agent_type)) {
       const targets = [...verifyPairs].map(([documentId, fileIds]) => ({
         documentId,
         fileId: fileIds[0]!,

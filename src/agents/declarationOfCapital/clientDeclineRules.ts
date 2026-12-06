@@ -75,13 +75,15 @@ export function declineAckBodies(
   client: Pick<ClientRow, 'name' | 'agent_fields'>,
   accountant: Pick<UserRow, 'name' | 'email' | 'hebrew_name'> | null | undefined,
   missing: string[],
+  /** "for the <work>" of the client's agent type (shared/clientWork.ts); the declaration of capital's by default. */
+  forWorkHe: string = 'להצהרת ההון',
 ): string[] {
   const first = clientFirstName(client);
   const opening = first ? `הבנתי, תודה ${first}.` : 'הבנתי, תודה.';
   const contact = declineContact(client, accountant);
   const route = contact.email
-    ? `הטיפול בתיק שלך בידי ${contact.name}. את המסמכים להצהרת ההון אפשר לשלוח ישירות למייל ${contact.email}.`
-    : `הטיפול בתיק שלך בידי ${contact.name}. את המסמכים להצהרת ההון אפשר להעביר ישירות למשרד.`;
+    ? `הטיפול בתיק שלך בידי ${contact.name}. את המסמכים ${forWorkHe} אפשר לשלוח ישירות למייל ${contact.email}.`
+    : `הטיפול בתיק שלך בידי ${contact.name}. את המסמכים ${forWorkHe} אפשר להעביר ישירות למשרד.`;
   const sentences = `${opening} לא אשלח עוד הודעות מכאן. ${route}`;
   if (missing.length === 0) return [sentences];
   const heading = 'המסמכים שעדיין חסרים:';
@@ -127,12 +129,14 @@ export function declineAckDelivery(
   wa: { allowed: boolean; windowOpen: boolean },
   sender: { phone_number: string } | null,
   missing: string[],
+  /** "for the <work>" of the client's agent type (shared/clientWork.ts); the declaration of capital's by default. */
+  forWorkHe: string = 'להצהרת ההון',
 ): { send: true; from: string; to: string; bodies: string[] } | { send: false; reason: string } {
   if (!wa.allowed) return { send: false, reason: 'whatsapp not available for this client' };
   if (!wa.windowOpen) return { send: false, reason: '24h window closed' };
   if (!sender) return { send: false, reason: 'no whatsapp sender on the instance' };
   if (!client.wa_phone) return { send: false, reason: 'client has no whatsapp number' };
-  return { send: true, from: sender.phone_number, to: client.wa_phone, bodies: declineAckBodies(client, accountant, missing) };
+  return { send: true, from: sender.phone_number, to: client.wa_phone, bodies: declineAckBodies(client, accountant, missing, forWorkHe) };
 }
 
 /** Names of the documents the accountant still has to get from the client: pending and never-resolved rows. */
@@ -152,6 +156,8 @@ export interface ClientDeclineDeps {
   sendText: (clientId: string, args: { from: string; to: string; body: string; reasoning: string; agentInstanceId: string | null }) => Promise<{ id: string }>;
   listDocuments: (clientId: string) => Promise<Pick<ClientDocumentRow, 'name' | 'status'>[]>;
   sendDeclinedEmail: (client: ClientRow, missing: string[]) => Promise<void>;
+  /** "for the <work>" of the client's agent type (shared/clientWork.ts); absent = the declaration of capital's wording. */
+  forWorkHe?: (client: ClientRow) => Promise<string>;
   recordAudit: typeof recordAudit;
   publishClientUpdated: (clientId: string) => void;
   now: () => Date;
@@ -203,7 +209,7 @@ export async function handleClientDeclineWith(ctx: AgentContext, source: Decline
       deps.channelState(claimed, deps.now()),
       client.agent_instance_id ? deps.getSender(client.agent_instance_id) : null,
     ]);
-    const delivery = declineAckDelivery(claimed, ctx.accountant, wa, sender, missing ?? []);
+    const delivery = declineAckDelivery(claimed, ctx.accountant, wa, sender, missing ?? [], deps.forWorkHe ? await deps.forWorkHe(claimed) : undefined);
     if (delivery.send) {
       const ids: string[] = [];
       for (const body of delivery.bodies) {

@@ -480,3 +480,22 @@ export interface TeamQuestionRow {
   reminder_count: number;
   created_at: Date;
 }
+
+/**
+ * One answer of a client to a predefined intake question of its agent type
+ * (openspec `intake-questions`, migration 093).
+ */
+export interface ClientAnswerRow {
+  id: string;
+  client_id: string;
+  /** The question's key in the agent type's code (annualReport/questions.ts). */
+  question_key: string;
+  /** The agent's short summary of the client's answer. */
+  answer: string;
+  /** The client's own words, verbatim from the message. */
+  quote: string;
+  /** The inbound message (emails.id) the quote was found in; null once that message is gone. */
+  message_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+}

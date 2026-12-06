@@ -1,3 +1,5 @@
+import { COLLECTOR_AGENT_TYPES } from '../collectorTypes.js';
+import { profileOfClient } from '../shared/clientWork.js';
 import * as clients from '../../db/queries/clients.js';
 import * as users from '../../db/queries/users.js';
 import * as waSenders from '../../db/queries/waSenders.js';
@@ -9,7 +11,6 @@ import { sendWhatsAppTemplateAndRecord } from '../../twilio/sendAndRecord.js';
 import { isKillSwitchOn } from '../killSwitch.js';
 import { env } from '../../config/env.js';
 import type { ClientRow, WaTemplateRow } from '../../db/types.js';
-import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import {
   handoffNoticeDelivery,
   runHandoffNoticeScanWith,
@@ -34,7 +35,7 @@ async function resolveDelivery(client: ClientRow): Promise<HandoffNoticeDelivery
   const [sender, accountant, template] = await Promise.all([
     client.agent_instance_id ? waSenders.getByInstanceId(client.agent_instance_id) : null,
     client.user_id ? users.getById(client.user_id) : null,
-    handoffTemplate(DECLARATION_OF_CAPITAL),
+    profileOfClient(client).then((profile) => handoffTemplate(profile.agentType)),
   ]);
   return handoffNoticeDelivery(client, accountant, sender, template);
 }
@@ -68,7 +69,7 @@ export function sendHandoffNotice(client: ClientRow, now: Date): Promise<Handoff
 export function runHandoffNoticeScan(now: Date = new Date()): Promise<{ due: number; sent: number }> {
   return runHandoffNoticeScanWith(now, env.ACCOUNTANT_TIMEZONE, {
     killSwitchOn: isKillSwitchOn,
-    listDue: (sinceIso) => clients.listHandoffNoticeDue([DECLARATION_OF_CAPITAL], sinceIso),
+    listDue: (sinceIso) => clients.listHandoffNoticeDue([...COLLECTOR_AGENT_TYPES], sinceIso),
     sendOne: sendHandoffNotice,
   });
 }

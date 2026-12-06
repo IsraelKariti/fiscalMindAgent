@@ -1,3 +1,4 @@
+import { isCollectorType } from '../agents/collectorTypes.js';
 import * as clients from '../db/queries/clients.js';
 import * as agentInstances from '../db/queries/agentInstances.js';
 import { withClientLock } from '../db/withClientLock.js';
@@ -7,12 +8,12 @@ import { logger } from '../util/logger.js';
 import type { AgentInstanceRow, ClientRow } from '../db/types.js';
 
 /**
- * Admin-only pilot supervision (048) is scoped to the declaration_of_capital
- * live pilot: the flags exist on every instance/client but only take effect
+ * Admin-only pilot supervision (048) is scoped to the collector agent types (collectorTypes.ts)
+ * : the flags exist on every instance/client but only take effect
  * here, so a flag accidentally set elsewhere does nothing.
  */
 export function isSupervisedInstance(instance: AgentInstanceRow | null): instance is AgentInstanceRow {
-  return instance?.agent_type === 'declaration_of_capital';
+  return isCollectorType(instance?.agent_type);
 }
 
 /**

@@ -231,6 +231,25 @@ const DOCUMENT_FETCH_TOOL: DecisionTool = {
     .strict(),
 };
 
+/**
+ * The annual report agent's own tool (openspec `intake-questions`): the
+ * client's answer to one predefined intake question, with the client's words.
+ * Not a tool of the capital declaration list.
+ */
+const RECORD_ANSWER_TOOL: DecisionTool = {
+  name: 'record_answer',
+  description:
+    "Record the client's answer to one intake question of the INTAKE QUESTIONS section, on the client's own words. One call per question; a later call for the same question replaces the stored answer (a correction). In the same turn, settle the document types the question decides (set_required, add_instance).",
+  params: z
+    .object({
+      question_key: z.string().describe('The key of the question, from the INTAKE QUESTIONS section.'),
+      answer: z.string().describe("A short summary of the client's answer, in Hebrew."),
+      quote: z.string().describe("Verbatim quote of the client's words, from one of the client's messages."),
+    })
+    .strict(),
+};
+
+/** The names of the capital declaration list (DECISION_TOOLS). */
 export const DECISION_TOOL_NAMES = [
   'send_whatsapp_text',
   'send_whatsapp_template',
@@ -248,7 +267,9 @@ export const DECISION_TOOL_NAMES = [
   'document_fetch',
   'ask_team',
 ] as const;
-export type DecisionToolName = (typeof DECISION_TOOL_NAMES)[number];
+/** Every tool of every collector agent type: the step names of the trace and the parsed-call type. */
+export const ALL_TOOL_NAMES = [...DECISION_TOOL_NAMES, 'record_answer'] as const;
+export type DecisionToolName = (typeof ALL_TOOL_NAMES)[number];
 
 export function isTerminalTool(name: string): name is TerminalToolName {
   return (TERMINAL_TOOL_NAMES as readonly string[]).includes(name);
@@ -263,6 +284,32 @@ export function isTerminalTool(name: string): name is TerminalToolName {
  * `tool_calls` check (`toolUnavailableReason`).
  */
 export const DECISION_TOOLS: readonly DecisionTool[] = [...ALWAYS_TOOLS, ...INTAKE_TOOLS, DOCUMENT_FETCH_TOOL];
+
+const toolNamed = (name: DecisionToolName): DecisionTool => {
+  const tool = DECISION_TOOLS.find((t) => t.name === name);
+  if (!tool) throw new Error(`decisionTools: no tool named ${name}`);
+  return tool;
+};
+
+/**
+ * The annual report agent's fixed list (openspec `annual-report-agent`, "Each
+ * agent type has its own fixed planner tool list"): the shared tools — the same
+ * definitions the capital declaration list sends — without the chat-stated
+ * facts (`state_cost`, `state_vehicle`), and `record_answer` last. The same
+ * list in the same order on every request of the type.
+ */
+export const ANNUAL_REPORT_TOOLS: readonly DecisionTool[] = [
+  ...TERMINAL_TOOLS,
+  toolNamed('ask_team'),
+  toolNamed('mark_collected'),
+  toolNamed('tie_file'),
+  toolNamed('set_required'),
+  toolNamed('add_instance'),
+  toolNamed('retire_document'),
+  toolNamed('set_company'),
+  DOCUMENT_FETCH_TOOL,
+  RECORD_ANSWER_TOOL,
+];
 
 const INTAKE_TOOL_NAMES: ReadonlySet<string> = new Set(INTAKE_TOOLS.map((t) => t.name));
 
@@ -296,12 +343,20 @@ export function toolParametersJsonSchema(tool: DecisionTool): Record<string, unk
   return json;
 }
 
-let toolJsonSchemasOnce: DecisionToolJson[] | null = null;
+const toolJsonSchemasOnce = new Map<readonly DecisionTool[], DecisionToolJson[]>();
 
-/** The fixed tool list as sent to a provider, built once: the same objects in the same order on every request. */
-export function toolJsonSchemas(): DecisionToolJson[] {
-  toolJsonSchemasOnce ??= DECISION_TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toolParametersJsonSchema(t) }));
-  return toolJsonSchemasOnce;
+/**
+ * A fixed tool list (the capital declaration's by default) as sent to a
+ * provider, built once per list: the same objects in the same order on every
+ * request of the agent type.
+ */
+export function toolJsonSchemas(tools: readonly DecisionTool[] = DECISION_TOOLS): DecisionToolJson[] {
+  let json = toolJsonSchemasOnce.get(tools);
+  if (!json) {
+    json = tools.map((t) => ({ name: t.name, description: t.description, parameters: toolParametersJsonSchema(t) }));
+    toolJsonSchemasOnce.set(tools, json);
+  }
+  return json;
 }
 
 /** One call as a provider returns it: the tool name and its raw arguments. */
@@ -340,8 +395,12 @@ export interface ShapeFault {
  * returned parsed (with their turn position); the others as faults, each with
  * the reason the model is answered with.
  */
-export function parseTurnCalls(calls: readonly ToolCall[], ctx: DecisionContext): { accepted: ParsedToolCall[]; faults: ShapeFault[] } {
-  const tools = DECISION_TOOLS;
+export function parseTurnCalls(
+  calls: readonly ToolCall[],
+  ctx: DecisionContext,
+  /** The fixed list of the client's agent type (its collector profile); the capital declaration's by default. */
+  tools: readonly DecisionTool[] = ctx.tools ?? DECISION_TOOLS,
+): { accepted: ParsedToolCall[]; faults: ShapeFault[] } {
   const byName = new Map(tools.map((t) => [t.name as string, t]));
   const accepted: ParsedToolCall[] = [];
   const faults: ShapeFault[] = [];
@@ -376,6 +435,8 @@ export function parseTurnCalls(calls: readonly ToolCall[], ctx: DecisionContext)
  * terminal call. Stable within a group.
  */
 const EXECUTION_ORDER: Record<DecisionToolName, number> = {
+  // The answer first: the resolutions of the same turn rest on it.
+  record_answer: -1,
   set_required: 0,
   set_company: 1,
   add_instance: 2,
@@ -631,7 +692,7 @@ export function describeCalls(calls: readonly ToolCall[]): string {
 /** The key parameters of a call as the gate row's `observed` shows them: ids with the names the caller resolves, capped. */
 export function describeCall(call: ParsedToolCall, nameOf: (id: string) => string | undefined): string {
   const parts: string[] = [];
-  for (const key of ['document_id', 'anchor_document_id', 'file_id', 'instance_name', 'resolution', 'action', 'provider', 'send_at', 'template_id', 'company'] as const) {
+  for (const key of ['document_id', 'anchor_document_id', 'file_id', 'instance_name', 'resolution', 'action', 'provider', 'send_at', 'template_id', 'company', 'question_key'] as const) {
     const v = call.args[key];
     if (typeof v !== 'string' || v === '') continue;
     const name = key.endsWith('_id') ? nameOf(v) : undefined;

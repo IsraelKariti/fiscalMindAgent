@@ -2,6 +2,10 @@ import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
+import * as clientAnswers from '../../db/queries/clientAnswers.js';
+import { profileOrCapital } from '../shared/collectorProfile.js';
+import { capitalClientTaxYear } from '../shared/taxYear.js';
+import { answersView } from '../annualReport/answersView.js';
 import { withClientLock } from '../../db/withClientLock.js';
 import { recordAudit } from '../../audit/audit.js';
 import { clientScope, isViewingAs } from '../../api/viewAs.js';
@@ -200,6 +204,28 @@ export function buildRouter(): Router {
         return;
       }
       res.json({ documents: await clientDocuments.listForClient(client.id) });
+    }),
+  );
+
+  // The client's answers to the intake questions of the agent type (openspec
+  // `client-answers-tab`): the question list in its fixed order, each with the
+  // stored answer or none. 404 for a type that has no questions.
+  router.get(
+    '/clients/:id/answers',
+    wrap(async (req, res) => {
+      const profile = profileOrCapital(req.agentInstance!.agent_type);
+      if (profile.questions.length === 0) {
+        res.status(404).json({ error: 'This agent has no intake questions.' });
+        return;
+      }
+      const id = uuidParam(req.params.id);
+      // Read route: an admin viewing as also sees a deleted client's answers (openspec `soft-delete-clients`).
+      const client = id ? await clients.getByIdForInstance(id, req.agentInstance!.id, { includeDeleted: isViewingAs(req), ...clientScope(req) }) : null;
+      if (!client) {
+        res.status(404).json({ error: 'Client not found.' });
+        return;
+      }
+      res.json({ answers: answersView(profile.questions, await clientAnswers.listForClient(client.id), capitalClientTaxYear(client, new Date())) });
     }),
   );
 

@@ -5,6 +5,7 @@ import {
   normalizeChanges,
   normalizeFollowUpMessage,
   normalizeSendAt,
+  quoteAppearsIn,
   validateDocumentFetch,
   validateTeamQuestion,
   type DecisionContext,
@@ -197,6 +198,41 @@ export function judgeWait(call: ParsedToolCall, state: RunJudgeState, trigger: s
   return { ok: true, value: { reason } };
 }
 
+/** One accepted `record_answer` call: the question, the summary, the client's words and the message they were found in. */
+export interface RecordedAnswer {
+  questionKey: string;
+  answer: string;
+  quote: string;
+  messageId: string;
+}
+
+/**
+ * `record_answer` (openspec `intake-questions`): the key must be a question of
+ * the client's agent type, the answer must not be empty, and the quote must
+ * appear verbatim in an inbound message the model was shown (a message the
+ * injection screen withheld does not count). Returns the newest message that
+ * holds the quote. `seen` holds the keys already recorded in this turn.
+ */
+export function judgeRecordAnswer(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState, seen: ReadonlySet<string> = new Set()): Judged<RecordedAnswer> {
+  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — nothing runs after the ending`);
+  const questions = ctx.questions ?? [];
+  if (questions.length === 0) return refused('record_answer: this agent has no intake questions');
+  const questionKey = String(call.args.question_key ?? '').trim();
+  if (!questions.some((q) => q.key === questionKey)) {
+    return refused(`record_answer: "${questionKey}" is not a question key — the keys are: ${questions.map((q) => q.key).join(', ')}`);
+  }
+  if (seen.has(questionKey)) return refused(`record_answer targets question ${questionKey} twice in this turn — one call per question`);
+  const answer = String(call.args.answer ?? '').trim();
+  if (answer === '') return refused(`record_answer for ${questionKey}: the answer is empty — summarise what the client said`);
+  const quote = String(call.args.quote ?? '').trim();
+  if (quote === '') return refused(`record_answer for ${questionKey}: the quote is empty — quote the client's own words from one of the client's messages`);
+  const withheld = ctx.intake?.withheldMessageIds ?? new Set<string>();
+  const messages = [...(ctx.intake?.inboundTexts ?? new Map<string, string>())].filter(([id]) => !withheld.has(id)).reverse();
+  const found = messages.find(([, text]) => quoteAppearsIn(quote, text));
+  if (!found) return refused(`record_answer for ${questionKey}: the quote is not contained verbatim in any message of the client — quote the client's exact words`);
+  return { ok: true, value: { questionKey, answer: answer.slice(0, 1000), quote: quote.slice(0, 1000), messageId: found[0] } };
+}
+
 /** The goal state `goal_complete` is judged on: the live checklist the caller supplies. */
 export interface LiveGoalState {
   hasDocuments: boolean;
@@ -204,6 +240,8 @@ export interface LiveGoalState {
   allSettled: boolean;
   /** The names of the rows that are not settled yet — the refusal names them. */
   unsettled?: readonly string[];
+  /** The keys of the intake questions still without an answer (openspec `intake-questions`); absent or empty = none open. */
+  unansweredQuestions?: readonly string[];
 }
 
 /**
@@ -213,6 +251,10 @@ export interface LiveGoalState {
  */
 export function judgeGoalComplete(call: ParsedToolCall, live: LiveGoalState, state: RunJudgeState): Judged<{ reasoning: string }> {
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
+  const open = live.unansweredQuestions ?? [];
+  if (open.length > 0) {
+    return refused(`goal_complete refused: intake questions are still unanswered: ${open.join(', ')} — ask the client and record each answer with record_answer`);
+  }
   if (live.hasDocuments && !live.allSettled) {
     const names = (live.unsettled ?? []).slice(0, 5);
     const which = names.length > 0 ? `: ${names.join(', ')}${(live.unsettled?.length ?? 0) > names.length ? ', …' : ''}` : '';
@@ -236,6 +278,8 @@ export interface JudgedRun {
   checks: GateCheck[];
   /** The checklist changes and ties of the whole run, merged. */
   changes: NormalizedChanges;
+  /** The accepted `record_answer` calls, in order (openspec `intake-questions`). */
+  answers: RecordedAnswer[];
   teamQuestion: TeamQuestionDecision | null;
   documentFetch: DocumentFetchDecision | null;
   ending: RunEndingKind;
@@ -255,7 +299,7 @@ export interface JudgedRun {
 export function judgeRun(
   calls: readonly ToolCall[],
   ctx: DecisionContext,
-  live: LiveGoalState = { hasDocuments: true, allSettled: ctx.intake?.allSettled ?? false },
+  live: LiveGoalState = { hasDocuments: true, allSettled: ctx.intake?.allSettled ?? false, unansweredQuestions: (ctx.questions ?? []).filter((q) => !q.answered).map((q) => q.key) },
   trigger: string | null = null,
 ): JudgedRun {
   const { accepted, faults } = parseTurnCalls(calls, ctx);
@@ -263,6 +307,15 @@ export function judgeRun(
   const refusals: JudgedRun['refusals'] = faults.map((f) => ({ call: f.call, reason: f.reason }));
   const checks: GateCheck[] = [];
   const state = freshRunState();
+  // The answers first (the resolutions of the same run rest on them); an answer recorded here closes its question for goal_complete.
+  const answers: RecordedAnswer[] = [];
+  for (const call of ordered.filter((c) => c.name === 'record_answer')) {
+    const j = judgeRecordAnswer(call, ctx, state, new Set(answers.map((a) => a.questionKey)));
+    if (j.ok) answers.push(j.value);
+    else refusals.push({ call, reason: j.refusal });
+  }
+  const answeredNow = new Set(answers.map((a) => a.questionKey));
+  const liveNow: LiveGoalState = { ...live, unansweredQuestions: (live.unansweredQuestions ?? []).filter((k) => !answeredNow.has(k)) };
   const units = judgeChecklistUnits(ordered, ctx, state, checks);
   for (const r of units.refused) refusals.push({ call: r.call, reason: r.reason });
   if (changeCount(units.merged) > 0) state.changesBefore = true;
@@ -302,7 +355,7 @@ export function judgeRun(
           state.endedBy = call.name;
         } else refusals.push({ call, reason: j.refusal });
       } else if (call.name === 'goal_complete') {
-        const j = judgeGoalComplete(call, live, state);
+        const j = judgeGoalComplete(call, liveNow, state);
         if (j.ok) {
           reasoning = j.value.reasoning;
           ending = 'goal_complete';
@@ -325,5 +378,5 @@ export function judgeRun(
       }
     }
   }
-  return { accepted: ordered, refusals, checks, changes: { ...changes, document_fetch: documentFetch, teamQuestion }, teamQuestion, documentFetch, ending, message, reasoning };
+  return { accepted: ordered, refusals, checks, answers, changes: { ...changes, document_fetch: documentFetch, teamQuestion }, teamQuestion, documentFetch, ending, message, reasoning };
 }

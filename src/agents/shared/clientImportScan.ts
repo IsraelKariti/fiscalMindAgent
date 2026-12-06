@@ -1,3 +1,4 @@
+import { COLLECTOR_AGENT_TYPES } from '../collectorTypes.js';
 import * as agentInstances from '../../db/queries/agentInstances.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as clientPortalCredentials from '../../db/queries/clientPortalCredentials.js';
@@ -14,7 +15,6 @@ import { syntheticWaEmail } from '../../util/syntheticEmail.js';
 import { logger } from '../../util/logger.js';
 import { enrollsPaused } from '../../orchestration/holdRule.js';
 import type { AgentInstanceRow } from '../../db/types.js';
-import { DECLARATION_OF_CAPITAL } from '../declarationOfCapital/agentType.js';
 import { parseSettings } from '../declarationOfCapital/settings.js';
 import {
   collectCandidates,
@@ -30,7 +30,7 @@ import {
 } from './clientSources.js';
 
 /** Agent types whose clients are auto-enrolled from the configured sources (every row, no screening). */
-export const CLIENT_IMPORT_AGENT_TYPES = [DECLARATION_OF_CAPITAL] as const;
+export const CLIENT_IMPORT_AGENT_TYPES: readonly string[] = COLLECTOR_AGENT_TYPES;
 
 /** New clients enrolled per instance per run — keeps a huge board from flooding the send pipeline. */
 const MAX_ENROLL = 500;

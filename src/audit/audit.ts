@@ -96,6 +96,8 @@ export type AuditAction =
   | 'add_instance'
   | 'retire_document'
   | 'set_company'
+  // The annual report agent's answer tool (openspec `intake-questions`): one step per call.
+  | 'record_answer'
   | 'state_cost'
   | 'state_vehicle'
   | 'attestation' // old rows only: the tool was removed (openspec declaration-completion)
@@ -138,6 +140,10 @@ export type AuditAction =
   | 'client.declined'
   | 'client.auto_enrolled'
   | 'client.kickoff_triggered'
+  // An intake question's answer was stored or replaced (openspec `intake-questions`).
+  | 'client.answer_recorded'
+  // Migration 094 removed the first version's annual report history (openspec `annual-report-agent`).
+  | 'admin.annual_report_history_purged'
   // The kickoff did not start the client: no tax advisor with an email on the
   // row (openspec `client-tax-advisor`). detail.reason names which.
   | 'client.kickoff_refused'

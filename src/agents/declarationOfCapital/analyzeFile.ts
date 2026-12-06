@@ -8,16 +8,35 @@ import { CAPITAL_DOCUMENT_CATALOG, getCatalogPaper, getCatalogType, isEmployerBo
 import {
   CAPITAL_DOCUMENT_TYPE_VALUES,
   CapitalFileAnalysisSchema,
+  fileAnalysisSchemaFor,
   validateClassification,
   type ClassificationGateResult,
   type FileAnalysis,
 } from './analyzeFileRules.js';
 import type { ClientDocumentRow } from '../../db/types.js';
+import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
+import { CAPITAL_DATE_RULE, YEAR_CONTEXT } from './yearContext.js';
 
 export { CapitalFileAnalysisSchema, type FileAnalysis } from './analyzeFileRules.js';
 
 const capitalAnalysisJsonSchema = zodToJsonSchema(CapitalFileAnalysisSchema) as Record<string, unknown>;
 delete capitalAnalysisJsonSchema.$schema;
+
+/** What the classifier needs of the client's agent type: its catalog and its year wording (openspec `annual-report-agent`). */
+export type AnalysisProfile = Pick<CollectorProfile, 'catalog' | 'yearContextHe' | 'dateRuleHe'>;
+
+const analysisJsonSchemas = new Map<AnalysisProfile['catalog'], Record<string, unknown>>([[CAPITAL_DOCUMENT_CATALOG, capitalAnalysisJsonSchema]]);
+
+/** The response schema of a catalog, built once: the same object on every request of the type. */
+function analysisJsonSchemaFor(catalog: AnalysisProfile['catalog']): Record<string, unknown> {
+  let schema = analysisJsonSchemas.get(catalog);
+  if (!schema) {
+    schema = zodToJsonSchema(fileAnalysisSchemaFor(catalog)) as Record<string, unknown>;
+    delete schema.$schema;
+    analysisJsonSchemas.set(catalog, schema);
+  }
+  return schema;
+}
 
 // Types Gemini reads natively as documents/images. A spreadsheet (xlsx, CSV)
 // is analyzable too: code renders it to plain text before every model call
@@ -70,9 +89,14 @@ export const ANALYSIS_PROMPT = `אתה בודק מסמכים עבור משרד �
 
 הקובץ עצמו ושם הקובץ כפי שנשלח (לידיעה בלבד, אין להסתמך עליו) מגיעים בהודעת המשתמש.`;
 
-/** The valuation-date framing of the analyzer prompt: date-dependent documents must reflect 31.12 of the declaration year. */
-export const YEAR_CONTEXT =
-  'המסמכים נאספים עבור הצהרת הון ליום 31.12.{{tax_year}} (המועד הקובע). אם המסמך הוא מסמך תלוי-תאריך (כמו אישור יתרות בנק, תדפיס תיק השקעות או אישור יתרת הלוואה) והוא מתייחס במפורש למועד או לשנה אחרים - אל תקבע התאמה (matched_document_id: null). מסמכים שאינם תלויי-תאריך (כמו צילום תעודת זהות או חוזה רכישה) אינם מושפעים מכך.';
+export { YEAR_CONTEXT } from './yearContext.js';
+
+/** The declaration of capital's classifier wording — the default, byte-identical to the profile's (declarationOfCapital/profile.ts). */
+const CAPITAL_ANALYSIS_PROFILE: AnalysisProfile = {
+  catalog: CAPITAL_DOCUMENT_CATALOG,
+  yearContextHe: YEAR_CONTEXT,
+  dateRuleHe: CAPITAL_DATE_RULE,
+};
 
 export interface AnalyzeFileResult {
   analysis: FileAnalysis;
@@ -96,10 +120,12 @@ export interface AnalysisCallInput {
   requiredDocuments: AnalyzableDocument[];
   /** The client's declaration year — date-mismatched documents must not match. */
   taxYear: number;
+  /** The collector profile of the client's agent type; the declaration of capital's by default. */
+  profile?: AnalysisProfile;
 }
 
 /** The exact file_classification request — shared with the evals harness so it tests what the app sends. */
-export function buildAnalysisCall({ bytes, contentType, filename, requiredDocuments, taxYear }: AnalysisCallInput): LlmCallSpec {
+export function buildAnalysisCall({ bytes, contentType, filename, requiredDocuments, taxYear, profile = CAPITAL_ANALYSIS_PROFILE }: AnalysisCallInput): LlmCallSpec {
   const documentLines =
     requiredDocuments.length > 0
       ? requiredDocuments
@@ -110,7 +136,7 @@ export function buildAnalysisCall({ bytes, contentType, filename, requiredDocume
             const catalogType = doc.type_key ? getCatalogType(doc.type_key) : undefined;
             const dateRule = catalogType
               ? catalogType.dateDependent
-                ? ` (תלוי-תאריך: חייב לשקף את המצב ליום 31.12.${taxYear})`
+                ? ` (${profile.dateRuleHe.replace('{{tax_year}}', String(taxYear))})`
                 : ' (אינו תלוי-תאריך)'
               : '';
             // Resolved catalog rows carry instance names/descriptions; restate
@@ -131,13 +157,13 @@ export function buildAnalysisCall({ bytes, contentType, filename, requiredDocume
       : '(אין מסמכים מוגדרים)';
   // Instructions + the required list (trusted) in the system turn; only the
   // bytes and the (untrusted) filename in the user turn.
-  const systemInstruction = ANALYSIS_PROMPT.replace('{{year_context}}', YEAR_CONTEXT)
+  const systemInstruction = ANALYSIS_PROMPT.replace('{{year_context}}', profile.yearContextHe)
     .replace('{{documents}}', documentLines)
-    .replace('{{document_types}}', `\n${capitalDocumentTypesBlock(taxYear)}\n`)
+    .replace('{{document_types}}', `\n${documentTypesBlock(profile.catalog, taxYear)}\n`)
     // The institution-bound types, from the catalog, so the prompt and the gate's filter cannot drift.
-    .replace('{{holdings_types}}', CAPITAL_DOCUMENT_CATALOG.filter((t) => isInstitutionBound(t.key)).map((t) => `"${t.key}"`).join(', '))
+    .replace('{{holdings_types}}', profile.catalog.filter((t) => isInstitutionBound(t.key)).map((t) => `"${t.key}"`).join(', '))
     // The employer-bound types (funds opened per employer), from the catalog too.
-    .replace('{{employer_types}}', CAPITAL_DOCUMENT_CATALOG.filter((t) => isEmployerBound(t.key)).map((t) => `"${t.key}"`).join(', '))
+    .replace('{{employer_types}}', profile.catalog.filter((t) => isEmployerBound(t.key)).map((t) => `"${t.key}"`).join(', '))
     .replace('{{tax_year}}', String(taxYear));
   return {
     purpose: 'file_classification',
@@ -151,7 +177,7 @@ export function buildAnalysisCall({ bytes, contentType, filename, requiredDocume
         ],
       },
     ],
-    responseJsonSchema: capitalAnalysisJsonSchema,
+    responseJsonSchema: analysisJsonSchemaFor(profile.catalog),
     temperature: 0.1,
   };
 }
@@ -161,8 +187,8 @@ export function buildAnalysisCall({ bytes, contentType, filename, requiredDocume
  * independent of the checklist, so the gate can reject a match to a row of a
  * different type.
  */
-function capitalDocumentTypesBlock(taxYear: number): string {
-  const lines = CAPITAL_DOCUMENT_CATALOG.map((t) => {
+function documentTypesBlock(catalog: AnalysisProfile['catalog'], taxYear: number): string {
+  const lines = catalog.map((t) => {
     const name = t.nameHe.replaceAll('{{tax_year}}', String(taxYear));
     // The papers of the type (openspec `document-papers`): the closed list document_paper comes from.
     const papers = t.papers?.length ? `\n  ניירות (document_paper): ${t.papers.map((p) => `"${p.key}" = ${p.shortNameHe}`).join('; ')}` : '';
@@ -185,14 +211,16 @@ export async function analyzeFile(
   opts: {
     /** Per-call llm_calls attribution. */
     log?: LlmCallLogContext;
+    /** The collector profile of the client's agent type; the declaration of capital's by default. */
+    profile?: AnalysisProfile;
   } = {},
 ): Promise<AnalyzeFileResult> {
   const { text, usage, model } = await runLlmCall(
-    buildAnalysisCall({ bytes, contentType, filename, requiredDocuments, taxYear }),
+    buildAnalysisCall({ bytes, contentType, filename, requiredDocuments, taxYear, ...(opts.profile ? { profile: opts.profile } : {}) }),
     { log: opts.log },
   );
   logger.info('gemini tokens used (file analysis)', { model, filename, ...usage });
-  const raw: FileAnalysis = CapitalFileAnalysisSchema.parse(JSON.parse(text));
+  const raw: FileAnalysis = fileAnalysisSchemaFor(opts.profile?.catalog ?? CAPITAL_DOCUMENT_CATALOG).parse(JSON.parse(text));
   // Step validate_classification: the model (which just read attacker-controlled
   // bytes) can't smuggle an id it wasn't shown, nor match a row of another type.
   const gate = validateClassification(raw, requiredDocuments);

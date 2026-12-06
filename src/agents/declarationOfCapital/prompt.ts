@@ -11,7 +11,7 @@ import {
   sanitizeInline,
   sanitizeUntrusted,
 } from '../shared/promptSafety.js';
-import { loadPrompt, renderTemplate } from '../shared/promptFile.js';
+import { renderTemplate } from '../shared/promptFile.js';
 import type { HiddenTemplate } from './templatePurpose.js';
 import { formatUpcomingDates } from '../shared/upcomingDates.js';
 import { CAPITAL_DOCUMENT_CATALOG, getCatalogPaper, getCatalogType, isEmployerBound, isInstitutionBound } from './catalog.js';
@@ -23,6 +23,8 @@ import type { LostFilesByMessage } from './lostFiles.js';
 import { selfEvidentMarker, type SelfEvidentFile } from './selfEvidentFiles.js';
 import { rowCompanyUnknown } from './companyClarification.js';
 import type { InputBlocks } from '../../llm/wireRequest.js';
+import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
+import { CAPITAL_PROFILE } from './profile.js';
 
 /**
  * The fenced sections the platform itself writes. The input-safety rule names
@@ -103,7 +105,16 @@ export type PromptPlaceholder = (typeof PROMPT_PLACEHOLDERS)[number];
  * this file ({{tax_year}} is the year of the declaration's 31.12 valuation
  * date). Not accountant-editable.
  */
-export const PROMPT_TEMPLATE = loadPrompt(new URL('./prompt.md', import.meta.url));
+export const PROMPT_TEMPLATE = CAPITAL_PROFILE.promptTemplate;
+
+/** The section of the intake questions and their recorded answers (openspec `intake-questions`): only in the input of a type that has questions. */
+export const INTAKE_QUESTIONS_SECTION = 'INTAKE QUESTIONS';
+
+/** The platform sections the untrusted-data doctrine of a type names: the shared ones, and the questions section for a type that has questions. */
+export function platformSectionNames(profile: CollectorProfile = CAPITAL_PROFILE): string[] {
+  const shared: string[] = Object.values(PLATFORM_SECTIONS);
+  return profile.questions.length > 0 ? [...shared, INTAKE_QUESTIONS_SECTION] : shared;
+}
 
 /**
  * The scheduling contract, appended after the template so no template edit
@@ -146,12 +157,14 @@ export function buildSystemPrompt(
   taxYear: number | undefined,
   /** The run's clock — the same instant RUN CONTEXT states, so "today" agrees in both. */
   now: Date,
+  /** The collector profile of the client's agent type; the declaration of capital's by default. */
+  profile: CollectorProfile = CAPITAL_PROFILE,
 ): string {
-  const rendered = renderPromptTemplate(PROMPT_TEMPLATE, {
+  const rendered = renderPromptTemplate(profile.promptTemplate, {
     tax_year: String(taxYear ?? now.getFullYear() - 1),
   });
   // The doctrine is appended AFTER the template so no template edit can drop it.
-  return `${rendered}\n\n${KEEPALIVE_CONTRACT}\n\n${buildUntrustedDataDoctrine(Object.values(PLATFORM_SECTIONS))}\n\n${buildUpcomingDatesBlock(now)}`;
+  return `${rendered}\n\n${KEEPALIVE_CONTRACT}\n\n${buildUntrustedDataDoctrine(platformSectionNames(profile))}\n\n${buildUpcomingDatesBlock(now)}`;
 }
 
 /** The accountant's display name as the planner prompt shows it (same chain as closingMessage.ts). */
@@ -393,9 +406,9 @@ export function typeRequirementsReference(typeKey: string): string {
  * the earlier conversation to the cache, on every first document of a type.
  * No tax year → no line can need a paragraph → no section.
  */
-export function buildTypeRequirementsSection(token: string, taxYear?: number): string {
+export function buildTypeRequirementsSection(token: string, taxYear?: number, catalog: CollectorProfile['catalog'] = CAPITAL_DOCUMENT_CATALOG): string {
   if (taxYear === undefined) return '';
-  const entries = CAPITAL_DOCUMENT_CATALOG.map((type) => `[type: ${type.key}] ${type.descriptionHe.replaceAll('{{tax_year}}', String(taxYear))}`);
+  const entries = catalog.map((type) => `[type: ${type.key}] ${type.descriptionHe.replaceAll('{{tax_year}}', String(taxYear))}`);
   const intro = 'דרישות המשרד לכל סוג מסמך: צורות המסמך המתקבלות והפרטים הנדרשים. שורה ב-REQUIRED DOCUMENTS מפנה לכאן לפי מפתח הסוג שלה ("דרישות הסוג: ראו ..., סוג <מפתח>").';
   return `${fence(token, TYPE_REQUIREMENTS_SECTION)}\n${intro}\n\n${entries.join('\n')}\n${endFence(token, TYPE_REQUIREMENTS_SECTION)}`;
 }
@@ -536,12 +549,42 @@ export interface IntakePromptInput {
   unresolvedCount: number;
   /** Every row is approved / stated / not_required / retired — the goal completes, with no confirmation from the client. */
   allSettled: boolean;
+  /** The intake questions still without an answer (openspec `intake-questions`); absent for a type without questions. */
+  unansweredQuestions?: number;
+}
+
+/** One intake question as the planner sees it: the rendered text and the stored answer, if any. */
+export interface IntakeQuestionPromptInput {
+  key: string;
+  text: string;
+  decides: readonly string[];
+  /** The stored answer (the agent's summary of the client's words), or null when not answered yet. */
+  answer: string | null;
+}
+
+/**
+ * The predefined intake questions of the client's agent type and the answers
+ * recorded so far (openspec `intake-questions`). Lives in `contents`: the
+ * answers are summaries of client-typed text, hence fenced and sanitized.
+ * Empty for a type without questions.
+ */
+export function buildIntakeQuestionsSection(token: string, questions: readonly IntakeQuestionPromptInput[]): string {
+  if (questions.length === 0) return '';
+  const lines = questions.map((q) => {
+    const decides = q.decides.length > 0 ? q.decides.join(', ') : 'none';
+    const state = q.answer === null ? 'NOT ANSWERED' : `ANSWERED: ${sanitizeInline(q.answer, 400)}`;
+    return `[key: ${q.key}] ${q.text} | decides: ${decides} | ${state}`;
+  });
+  return [fence(token, INTAKE_QUESTIONS_SECTION), ...lines, endFence(token, INTAKE_QUESTIONS_SECTION)].join('\n');
 }
 
 /** Lives in `contents` (declaration of capital only): where the intake stands right now. */
 export function buildIntakeSection(token: string, intake?: IntakePromptInput): string {
   if (!intake) return '';
-  const listLine = intake.allSettled
+  const questionsOpen = (intake.unansweredQuestions ?? 0) > 0;
+  const listLine = questionsOpen
+    ? `שאלות קבועות שטרם נענו (מקטע ${INTAKE_QUESTIONS_SECTION}): ${intake.unansweredQuestions} — עדיין אין להשלים את היעד.`
+    : intake.allSettled
     ? 'מצב הרשימה: כל המסמכים הוסדרו — סיים את הריצה בקריאה ל-goal_complete. אין לשלוח הודעת סיכום ואין לבקש מהלקוח אישור. חריג יחיד: קובץ שהתקבל, אינו תואם לאף פריט ברשימה ועדיין לא בורר עם הלקוח - שאל עליו קודם, בהודעה רגילה.'
     : 'מצב הרשימה: יש מסמכים שטרם הוסדרו — עדיין אין להשלים את היעד.';
   return [
@@ -970,7 +1013,10 @@ export function buildPrompt(
   teamQuestions: readonly TeamQuestionRow[] = [],
   /** By row id, the fetch sites a company answer would unlock for a row that names none (openspec `item-company-clarification`). */
   companySites: ReadonlyMap<string, string[]> = new Map(),
+  /** The collector profile of the client's agent type and its intake questions with the stored answers (openspec `annual-report-agent`); the declaration of capital by default. */
+  collector: { profile?: CollectorProfile; questions?: readonly IntakeQuestionPromptInput[] } = {},
 ): Prompt {
+  const profile = collector.profile ?? CAPITAL_PROFILE;
   // Fixed per client, so the start of the input repeats on every run of this client.
   const token = plannerFenceToken(client.id, env.SECRET_ENC_KEY);
   const { earlier, fresh } = splitThreadAtLastOutbound(history);
@@ -981,6 +1027,7 @@ export function buildPrompt(
     buildIntakeSection(token, intake),
     buildTeamQuestionsSection(token, teamQuestions),
     buildDocumentsSection(token, documents, taxYear, companySites),
+    buildIntakeQuestionsSection(token, collector.questions ?? []),
     buildDocumentFetchSection(token, documentFetch),
   ].filter((s) => s !== '');
   // The volatile sections: they change on most runs (a turn's own drafts and
@@ -999,8 +1046,9 @@ export function buildPrompt(
   // sections, then the client's new messages, which the model must read last. Each message carries its
   // files (openspec `planner-files-under-messages`).
   const attachments = filesByMessage(history, files, lostFiles, selfEvidentFiles);
-  const formAnswers = buildFormAnswersSection(token, client);
-  const typeRequirements = buildTypeRequirementsSection(token, taxYear);
+  // A type whose intake is the chat questions has no submitted questionnaire.
+  const formAnswers = profile.intake === 'form' ? buildFormAnswersSection(token, client) : '';
+  const typeRequirements = buildTypeRequirementsSection(token, taxYear, profile.catalog);
   const fixedParts = [formAnswers, typeRequirements].filter((s) => s !== '').map((s) => `${s}\n\n`);
   const oldParts = buildOldConversationParts(token, earlier, attachments);
   // Two blocks: the stable one ends exactly where its last section ends, so a
@@ -1015,7 +1063,7 @@ export function buildPrompt(
   const lastOld = fixedParts.length + oldParts.length - 1;
   const cacheBoundaries = earlier.length > 0 ? [lastOld, lastOld + 1] : [lastOld + 1];
   return {
-    systemInstruction: buildSystemPrompt(taxYear, now),
+    systemInstruction: buildSystemPrompt(taxYear, now, profile),
     contents,
     inputBlocks: { cuts, cacheBoundaries },
   };

@@ -1,3 +1,4 @@
+import { profileOrCapital } from '../shared/collectorProfile.js';
 import { createHash } from 'node:crypto';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as clients from '../../db/queries/clients.js';
@@ -373,6 +374,7 @@ async function classifyAndStore(ctx: AgentContext, file: DocumentFileRow, model:
     // frame the classifier around it, like plan.ts and verifyDocument.ts do.
     const taxYear = capitalClientTaxYear(ctx.client, new Date());
     const { analysis, gate, usage, model: servedModel } = await analyzeFile(model.bytes, model.contentType, file.filename, requiredDocuments, taxYear, {
+      profile: profileOrCapital(ctx.instance?.agent_type),
       log: {
         userId: ctx.client.user_id,
         agentInstanceId: ctx.client.agent_instance_id,

@@ -14,6 +14,8 @@
  * WhatsApp interview only covers what the form left open.
  */
 
+import { ANNUAL_REPORT_DOCUMENT_CATALOG } from '../annualReport/catalog.js';
+
 /**
  * One concrete kind of paper the office accepts under a type (openspec
  * `document-papers`): a property is documented by a purchase contract, a
@@ -44,7 +46,7 @@ export interface CatalogPaper {
  * the extra fields, the checks) is NOT here: it lives in the type's own module
  * under documentTypes/ (openspec `document-extraction`), keyed by `key`.
  */
-export interface CapitalDocumentType {
+export interface CatalogDocumentType {
   /** Stable id, persisted in client_documents.type_key. */
   key: string;
   /**
@@ -179,7 +181,7 @@ const VEHICLE_PAPERS: readonly CatalogPaper[] = [
 const FUND_TAX_CERTIFICATE_HINT_HE =
   'צורה קבילה אחת למסמך, לכל קופה/קרן בנפרד: המסמך חייב לכלול את "אישור מס להצהרת הון" — עמוד או מקטע שזו כותרתו (לעיתים מתחת לכותרת "אישור מס עבור קרן השתלמות" / "אישור מס עבור קופת גמל להשקעה"), המופק מהאזור האישי באתר הגוף המנהל; מופיעים בו שם העמית, מספר תיק ניכויים ושם הקופה/הקרן (בחלק מהקופות גם מספר חשבון או מספר עמית, ובאחרות — למשל מנורה מבטחים — לא מודפס מספר כזה כלל), עם הנוסח "הרינו לאשר כי סך ההפקדות... מיום ההפקדה הראשונה ועד ליום 31.12" של שנת המס. שים לב: אישור זה מאשר סך הפקדות מצטבר (לא יתרה צבורה), וסכום מאושר של 0 ש"ח הוא לגיטימי (למשל חשבון שרוקן) — חלץ גם אותו כסכום. האישור מגיע לבדו, או כעמוד (לרוב האחרון) בתוך הדוח השנתי של הקופה, המקוצר או המלא — שתי האפשרויות קבילות, ובדוח כזה מופיעה גם יתרת הכספים לסוף השנה ("יתרת הכספים בחשבונך נכון ל-31.12..." / "יתרת הכספים בחשבון בסוף השנה"). דוח שנתי של הקופה שאין בו "אישור מס להצהרת הון" שייך לסוג מסמך זה, אך אינו קביל: חסר בו האישור. אינו קביל גם: דוח רבעוני, או עמוד פירוט ההפקדות השנתי בלבד (טבלת "פירוט ההפקדות לחשבון").';
 
-export const CAPITAL_DOCUMENT_CATALOG: readonly CapitalDocumentType[] = [
+export const CAPITAL_DOCUMENT_CATALOG: readonly CatalogDocumentType[] = [
   {
     key: 'bank_balance',
     institutionBound: true,
@@ -394,15 +396,26 @@ export const CAPITAL_DOCUMENT_CATALOG: readonly CapitalDocumentType[] = [
   },
 ] as const;
 
-const BY_KEY = new Map(CAPITAL_DOCUMENT_CATALOG.map((t) => [t.key, t]));
+/**
+ * Every document type of every collector agent type (openspec
+ * `annual-report-agent`). Type keys are unique across the catalogs
+ * (tests/collectorProfile.test.ts), so the lookups below find a type by its
+ * key alone, whichever agent type the row belongs to. Code that LISTS a
+ * catalog (seeding, the classifier's type list, the requirements section)
+ * takes the catalog of the client's agent type from its collector profile.
+ */
+export const ALL_DOCUMENT_CATALOGS: readonly (readonly CatalogDocumentType[])[] = [CAPITAL_DOCUMENT_CATALOG, ANNUAL_REPORT_DOCUMENT_CATALOG];
 
-export function getCatalogType(key: string): CapitalDocumentType | undefined {
+const BY_KEY = new Map(ALL_DOCUMENT_CATALOGS.flat().map((t) => [t.key, t]));
+
+/** The document type with this key, from the catalog of any agent type. */
+export function getCatalogType(key: string): CatalogDocumentType | undefined {
   return BY_KEY.get(key);
 }
 
 /** Every paper of the catalog with the type that declares it (openspec `document-papers`). */
 const PAPERS_BY_KEY = new Map<string, { paper: CatalogPaper; typeKey: string }>(
-  CAPITAL_DOCUMENT_CATALOG.flatMap((t) => (t.papers ?? []).map((paper) => [paper.key, { paper, typeKey: t.key }] as const)),
+  ALL_DOCUMENT_CATALOGS.flat().flatMap((t) => (t.papers ?? []).map((paper) => [paper.key, { paper, typeKey: t.key }] as const)),
 );
 
 /** All paper keys across the catalog — the closed enum the classifier and the item schemas use. */
@@ -462,10 +475,10 @@ export interface CatalogSeedRow {
   description: string;
 }
 
-/** The rows every new declaration-of-capital client starts with — the catalog with {{tax_year}} rendered. */
-export function catalogSeedRows(taxYear: number): CatalogSeedRow[] {
+/** The rows every new client of a collector type starts with — its catalog (the capital declaration's by default) with {{tax_year}} rendered. */
+export function catalogSeedRows(taxYear: number, catalog: readonly CatalogDocumentType[] = CAPITAL_DOCUMENT_CATALOG): CatalogSeedRow[] {
   const year = String(taxYear);
-  return CAPITAL_DOCUMENT_CATALOG.map((t) => ({
+  return catalog.map((t) => ({
     typeKey: t.key,
     name: t.nameHe.replaceAll('{{tax_year}}', year),
     description: t.descriptionHe.replaceAll('{{tax_year}}', year),

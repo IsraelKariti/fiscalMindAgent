@@ -1,0 +1,496 @@
+[
+  {
+    "name": "send_whatsapp_text",
+    "description": "Schedule the one free-form WhatsApp message of this run (only while the 24h window is open) and END the run. Call it after the results of your other calls (a tie returns its verification verdict).",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The message text, plain text."
+        },
+        "send_at": {
+          "type": "string",
+          "description": "\"YYYY-MM-DD HH:MM\" in the accountant's timezone, or \"asap\" for a reply to a client who is waiting now."
+        },
+        "reasoning": {
+          "type": "string",
+          "description": "Short reasoning for how this run ends, in Hebrew."
+        }
+      },
+      "required": [
+        "text",
+        "send_at",
+        "reasoning"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "send_whatsapp_template",
+    "description": "Schedule the one approved WhatsApp template message of this run (the only option outside the 24h window) and END the run.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "template_id": {
+          "type": "string",
+          "description": "The template id from the WHATSAPP CHANNEL section."
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The {{n}} variable values, exactly as many as the template needs."
+        },
+        "send_at": {
+          "type": "string",
+          "description": "\"YYYY-MM-DD HH:MM\" in the accountant's timezone, or \"asap\"."
+        },
+        "reasoning": {
+          "type": "string",
+          "description": "Short reasoning for how this run ends, in Hebrew."
+        }
+      },
+      "required": [
+        "template_id",
+        "variables",
+        "send_at",
+        "reasoning"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "goal_complete",
+    "description": "END the run with the goal complete: every checklist row is approved / stated / not_required. No confirmation from the client is needed and none is asked for. The system sends the fixed closing message; no send_* call.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "reasoning": {
+          "type": "string",
+          "description": "Short reasoning for how this run ends, in Hebrew."
+        }
+      },
+      "required": [
+        "reasoning"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "client_declined",
+    "description": "END the run: the client refused the WhatsApp collection in words. Call it alone — no message, no tie, no checklist change; the system sends the fixed acknowledgement.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "reasoning": {
+          "type": "string",
+          "description": "Short reasoning for how this run ends, in Hebrew."
+        }
+      },
+      "required": [
+        "reasoning"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "wait",
+    "description": "END the run with NO message and nothing scheduled: you write nothing to the client until the client writes or the office acts. Your own decision, for when a message now would tell the client nothing new and ask for nothing useful because the next step is in someone else's hands (for example: everything left depends on an open question to the team; the client asked for no reminders and will write). Not in a run that asked the team, tied a file or changed the checklist: the client hears that first. Never instead of a message that can still move the collection forward.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "One short sentence in Hebrew: what you are waiting for. The accountant sees it."
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "ask_team",
+    "description": "Ask the client's team member at the office one question you cannot settle yourself (office practice, an unusual document, a tax judgement). Before this run's message, which tells the client you will check with the office (send_at \"asap\"); never while a question is still open (see TEAM QUESTIONS).",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "description": "The question for the team member, in Hebrew, self-contained."
+        },
+        "why": {
+          "type": "string",
+          "description": "Why you cannot answer it yourself, in one or two sentences; '' when obvious."
+        },
+        "evidence_message_id": {
+          "type": "string",
+          "description": "Id of the client's inbound message that raised it; '' when none."
+        }
+      },
+      "required": [
+        "question",
+        "why",
+        "evidence_message_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "mark_collected",
+    "description": "A required document the client provided without a file in this thread (handed to the office another way); it waits for the accountant as \"claimed\".",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "tie_file",
+    "description": "A received file IS this required document. The system verifies the document at once and the result is the verdict (approved with the facts read / rejected with the reasons / not yet checked). Evidence (\"\" / \"\") is needed only when the code cannot confirm the company of the file or of the item.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file_id": {
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string"
+        },
+        "evidence_message_id": {
+          "type": "string",
+          "description": "Id of the client's inbound message this rests on; '' when none."
+        },
+        "evidence_quote": {
+          "type": "string",
+          "description": "Verbatim quote from that message; '' when none."
+        }
+      },
+      "required": [
+        "file_id",
+        "document_id",
+        "evidence_message_id",
+        "evidence_quote"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "set_required",
+    "description": "Settle an unresolved catalog row on the client's explicit words: required (then add_instance for each concrete item) or not_required. For required only, a self-evident file (its content analysis says so) may stand instead of the quote: then exactly one of the evidence pair or proven_by_file_id is non-empty.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string"
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "required",
+            "not_required"
+          ]
+        },
+        "evidence_message_id": {
+          "type": "string",
+          "description": "Id of the client's inbound message this rests on; '' when none."
+        },
+        "evidence_quote": {
+          "type": "string",
+          "description": "Verbatim quote from that message; '' when none."
+        },
+        "proven_by_file_id": {
+          "type": "string",
+          "description": "Id of a SELF-EVIDENT file (marked so in its content analysis) that proves the one instance of this required row; '' otherwise."
+        }
+      },
+      "required": [
+        "document_id",
+        "resolution",
+        "evidence_message_id",
+        "evidence_quote",
+        "proven_by_file_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "add_instance",
+    "description": "One concrete item under a catalog row: a row resolved required in this same turn, or an already-resolved row. Exactly one of the evidence pair or proven_by_file_id is non-empty. The result names the id of the row it created.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "anchor_document_id": {
+          "type": "string",
+          "description": "The catalog row this item belongs to."
+        },
+        "name": {
+          "type": "string",
+          "description": "Specific item name, including the company for a bank/fund/policy."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short description; '' when none."
+        },
+        "already_provided": {
+          "type": "boolean",
+          "description": "The office already holds this document (claimed)."
+        },
+        "file_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids of already-received files that ARE this document; [] when none."
+        },
+        "paper_key": {
+          "type": "string",
+          "enum": [
+            "",
+            "purchase_contract",
+            "payments_appendix",
+            "tabu_extract",
+            "purchase_tax_assessment",
+            "cost_declaration",
+            "inheritance_order",
+            "builder_payments_report",
+            "vehicle_license",
+            "vehicle_purchase_document",
+            "vehicle_declaration"
+          ],
+          "description": "The paper this item stands for; '' for a type without papers."
+        },
+        "evidence_message_id": {
+          "type": "string",
+          "description": "Id of the client's inbound message this rests on; '' when none."
+        },
+        "evidence_quote": {
+          "type": "string",
+          "description": "Verbatim quote from that message; '' when none."
+        },
+        "proven_by_file_id": {
+          "type": "string",
+          "description": "Instead of the evidence pair: the id of a SELF-EVIDENT file (marked so in its content analysis) that IS this item, or of an APPROVED purchase contract whose proven seller kind calls for this item; '' otherwise."
+        }
+      },
+      "required": [
+        "anchor_document_id",
+        "name",
+        "description",
+        "already_provided",
+        "file_ids",
+        "paper_key",
+        "evidence_message_id",
+        "evidence_quote",
+        "proven_by_file_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "state_cost",
+    "description": "A purchase cost the client stated in the chat for a PROPERTY cost-declaration item (paper cost_declaration only — a vehicle is stated with state_vehicle, never here): an existing item (document_id set, instance_name \"\"), or an item added in this same turn (document_id \"\", instance_name = that add_instance name); an item added in an earlier turn is named by the id its result returned.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string"
+        },
+        "instance_name": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount as a number."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Three-letter code; ILS unless the client named another currency."
+        },
+        "evidence_message_id": {
+          "type": "string",
+          "description": "Id of the client's inbound message this rests on; '' when none."
+        },
+        "evidence_quote": {
+          "type": "string",
+          "description": "Verbatim quote from that message; '' when none."
+        }
+      },
+      "required": [
+        "document_id",
+        "instance_name",
+        "amount",
+        "currency",
+        "evidence_message_id",
+        "evidence_quote"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "state_vehicle",
+    "description": "Vehicle facts the client stated in the chat for a client-vehicle-declaration item (paper vehicle_declaration): an existing item (document_id set, instance_name \"\") — pending, or already stated when adding facts — or an item added in this same turn (document_id \"\", instance_name = that add_instance name). Give ONLY facts the client wrote in the quoted message, spelled as there — the car's name in the item name or the questionnaire is not a quote and must stay ''; '' / 0 = not stated. All empty with a quote = the client knows nothing more (the item still closes).",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string"
+        },
+        "instance_name": {
+          "type": "string"
+        },
+        "manufacturer": {
+          "type": "string",
+          "description": "The make as the client wrote it; '' when not stated."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model as the client wrote it; '' when not stated."
+        },
+        "production_year": {
+          "type": "number",
+          "description": "Four-digit production year; 0 when not stated."
+        },
+        "license_plate": {
+          "type": "string",
+          "description": "The plate, digits only; '' when not stated."
+        },
+        "purchase_cost": {
+          "type": "number",
+          "description": "The purchase cost as a number; 0 when not stated."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Three-letter code; ILS unless the client named another currency; '' when no cost."
+        },
+        "evidence_message_id": {
+          "type": "string",
+          "description": "Id of the client's inbound message this rests on; '' when none."
+        },
+        "evidence_quote": {
+          "type": "string",
+          "description": "Verbatim quote from that message; '' when none."
+        }
+      },
+      "required": [
+        "document_id",
+        "instance_name",
+        "manufacturer",
+        "model",
+        "production_year",
+        "license_plate",
+        "purchase_cost",
+        "currency",
+        "evidence_message_id",
+        "evidence_quote"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "retire_document",
+    "description": "Remove a checklist row the requirements ladder replaced. Exactly one of the evidence pair or proven_by_file_id is non-empty.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string"
+        },
+        "evidence_message_id": {
+          "type": "string",
+          "description": "Id of the client's inbound message this rests on; '' when none."
+        },
+        "evidence_quote": {
+          "type": "string",
+          "description": "Verbatim quote from that message; '' when none."
+        },
+        "proven_by_file_id": {
+          "type": "string",
+          "description": "Id of an APPROVED purchase contract whose proven seller kind calls for this retirement; '' otherwise."
+        }
+      },
+      "required": [
+        "document_id",
+        "evidence_message_id",
+        "evidence_quote",
+        "proven_by_file_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "set_company",
+    "description": "The company that manages a pending fund / account / policy row whose line says \"חברה: לא ידועה\", on the client's words: the row keeps its id and status and its name gains the company. One row per call; a further company the client names for the same row is an add_instance.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string"
+        },
+        "company": {
+          "type": "string",
+          "description": "The company as the client named it."
+        },
+        "evidence_message_id": {
+          "type": "string",
+          "description": "Id of the client's inbound message this rests on; '' when none."
+        },
+        "evidence_quote": {
+          "type": "string",
+          "description": "Verbatim quote from that message; '' when none."
+        }
+      },
+      "required": [
+        "document_id",
+        "company",
+        "evidence_message_id",
+        "evidence_quote"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "document_fetch",
+    "description": "A document-fetch step for one provider (see the WEBSITE DOWNLOADS sections for the actions allowed now). Applied together with this run's message.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "client_agreed",
+            "start_login",
+            "cancel"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "description": "The provider id of a WEBSITE DOWNLOADS section."
+        },
+        "document_keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The provider's document-type keys the client agreed to; [] = all pending."
+        }
+      },
+      "required": [
+        "action",
+        "provider",
+        "document_keys"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

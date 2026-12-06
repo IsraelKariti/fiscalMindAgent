@@ -1,3 +1,4 @@
+import { profileFor } from '../agents/shared/collectorProfile.js';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import * as clients from '../db/queries/clients.js';
@@ -617,7 +618,7 @@ workspaceRouter.put(
         // so the opening interview asks only what the form left open. Skipped
         // when a resolution already happened (a re-resume) or nothing is stored.
         const formAnswers = updated.agent_fields['form_answers'];
-        if (req.agentInstance!.agent_type === 'declaration_of_capital' && Array.isArray(formAnswers) && formAnswers.length > 0) {
+        if (profileFor(req.agentInstance!.agent_type)?.intake === 'form' && Array.isArray(formAnswers) && formAnswers.length > 0) {
           const docs = await clientDocuments.listForClient(client.id);
           if (docs.length > 0 && docs.every((d) => d.status === 'unresolved')) {
             try {

@@ -44,12 +44,12 @@ export function teamQuestionAddressee(
  * the reason, so nobody answers by replying to the no-reply address — the
  * answer is typed in the questions tab (openspec `team-questions`).
  */
-export function teamQuestionEmail(client: Pick<ClientRow, 'name'>): { subject: string; body: string } {
+export function teamQuestionEmail(client: Pick<ClientRow, 'name'>, forWorkHe: string = 'להצהרת ההון'): { subject: string; body: string } {
   const subject = `הסוכן מבקש את עזרתך לגבי הלקוח ${client.name}`;
   const body = [
     'שלום,',
     '',
-    `במהלך איסוף המסמכים להצהרת ההון של הלקוח ${client.name} עלתה שאלה שהסוכן אינו יכול לענות עליה בעצמו.`,
+    `במהלך איסוף המסמכים ${forWorkHe} של הלקוח ${client.name} עלתה שאלה שהסוכן אינו יכול לענות עליה בעצמו.`,
     'השאלה ותיבת התשובה נמצאות בלשונית "שאלות" בתיק הלקוח באפליקציה.',
     'הסוכן אמר ללקוח שיבדוק מול המשרד ויחזור אליו. עד שתענו, הסוכן לא יענה בעצמו בנושא הזה.',
     'אם כבר דיברתם עם הלקוח בעצמכם — סמנו זאת באותו מקום, והסוכן ימשיך באיסוף.',

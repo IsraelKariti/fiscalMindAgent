@@ -234,12 +234,20 @@ export const harelProvider: DocumentFetchProvider = {
         await page.waitForTimeout(1_200);
       }
       await humanPause(page, 1_000, 4_000); // scan the open menu before picking the link
+      // The step name says which way reached the reports page: this one is
+      // recorded only on the menu way, `harel-06b-menu-failed` only on the
+      // direct-address way (the container's own log dies with it).
+      await debugShot(page, 'harel-06b-menu-open');
       await reportsLink.click({ timeout: 5_000 });
-    } catch {
+    } catch (err) {
       logger.warn('harel fetch: nav menu path failed, navigating directly to the reports URL');
+      await debugShot(page, 'harel-06b-menu-failed', err instanceof Error ? err.message : String(err));
       await page.goto(ANNUAL_REPORTS_URL, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     }
     await page.waitForURL((url) => url.href.includes('quarter-reports'), { timeout: 60_000 });
+    // The reports page as it stands right after the navigation, before the
+    // wait for its filters — a page whose reports app never renders is seen here.
+    await debugShot(page, 'harel-06c-reports-page-loaded');
 
     // The reports app iframe; located by element — its frame URL goes empty
     // after the JSP ticket exchange.

@@ -305,19 +305,51 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.equal(contents.split('טיוטה שלא נשלחה').length, 2);
   });
 
-  it('the blocks rebuild the input; the boundaries are the last earlier message and the stable block; the volatile rest is one block', () => {
+  it('the blocks rebuild the input; every section is its own block; the boundaries are the last earlier message and the last stable section', () => {
     const history = [...eight, message('in5', 'inbound', 'הודעה חדשה')];
     const { contents, inputBlocks } = build(history, [], new Date('2026-11-21T10:00:00.000Z'));
     const blocks = splitInputBlocks(contents, inputBlocks);
     assert.equal(blocks.join(''), contents);
-    assert.equal(blocks.length, 11);
-    assert.deepEqual(inputBlocks.cacheBoundaries, [8, 9]);
+    // type requirements, 8 messages, 3 stable sections, 3 volatile sections, the new messages.
+    assert.equal(blocks.length, 16);
+    assert.deepEqual(inputBlocks.cacheBoundaries, [8, 11]);
     assert.ok(blocks[8]!.endsWith('תשובה 4'));
     assert.ok(blocks[9]!.startsWith(`\n--- END ${THREAD_SECTIONS.earlier} [${token}] ---\n\n--- ${PLATFORM_SECTIONS.identity}`));
-    assert.ok(blocks[9]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`), 'the stable block ends exactly where its last section ends');
-    assert.ok(!blocks[9]!.includes(PLATFORM_SECTIONS.runContext) && !blocks[9]!.includes(PLATFORM_SECTIONS.whatsapp) && !blocks[9]!.includes('UNSENT DRAFTS'));
-    assert.ok(blocks[10]!.startsWith('\n\n--- UNSENT DRAFTS'));
-    assert.ok(blocks[10]!.includes(`--- END ${PLATFORM_SECTIONS.runContext} [${token}] ---\n\n--- ${THREAD_SECTIONS.fresh} [${token}] ---`), 'RUN CONTEXT is directly before the new messages');
+    assert.ok(blocks[9]!.endsWith(`--- END ${PLATFORM_SECTIONS.identity} [${token}] ---`));
+    assert.ok(blocks[10]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`));
+    assert.ok(blocks[11]!.startsWith(`\n\n--- REQUIRED DOCUMENTS [${token}] ---`));
+    assert.ok(blocks[11]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`), 'the last stable block ends exactly where its section ends');
+    assert.ok(blocks[12]!.startsWith('\n\n--- UNSENT DRAFTS'));
+    assert.ok(blocks[13]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.whatsapp} [${token}] ---`));
+    assert.ok(blocks[14]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`));
+    assert.ok(blocks[14]!.endsWith(`--- END ${PLATFORM_SECTIONS.runContext} [${token}] ---`));
+    assert.ok(blocks[15]!.startsWith(`\n\n--- ${THREAD_SECTIONS.fresh} [${token}] ---`), 'RUN CONTEXT is directly before the new messages');
+    // No block opens two sections (openspec `cache-map-section-blocks`).
+    for (const block of blocks) assert.ok(block.split('\n').filter((l) => /^--- (?!END )/.test(l)).length <= 1, block.slice(0, 60));
+  });
+
+  it('the text is the one the two-block cut produced: the closing fence, then the sections joined by an empty line', () => {
+    const history = [...eight, message('in5', 'inbound', 'הודעה חדשה')];
+    const now = new Date('2026-11-21T10:00:00.000Z');
+    for (const prompt of [build(history, [], now), build([], [], now), buildPrompt(client, null, history, [], [], now), buildPrompt(client, null, [], [], [], now)]) {
+      const blocks = splitInputBlocks(prompt.contents, prompt.inputBlocks);
+      assert.equal(blocks.join(''), prompt.contents);
+      const close = `\n--- END ${THREAD_SECTIONS.earlier} [${token}] ---`;
+      const firstStable = blocks.findIndex((b) => b.startsWith(close));
+      const lastStable = prompt.inputBlocks.cacheBoundaries[prompt.inputBlocks.cacheBoundaries.length - 1]!;
+      assert.ok(firstStable > 0 && lastStable >= firstStable);
+      // The old cut: one stable block, one volatile block.
+      const stable = blocks.slice(firstStable, lastStable + 1).join('');
+      const volatile = blocks.slice(lastStable + 1).join('');
+      const sections = (text: string): string[] => text.split(/\n\n(?=--- (?!END ))/);
+      assert.equal(stable, sections(stable).join('\n\n'));
+      assert.equal(sections(stable)[0], close);
+      assert.equal(sections(stable).length - 1, lastStable - firstStable + 1, 'one block per stable section');
+      assert.ok(!stable.endsWith('\n'));
+      assert.ok(volatile.startsWith('\n\n--- ') && volatile.endsWith('Decide the next action now.'));
+      assert.equal(sections(volatile).length - 1, blocks.length - lastStable - 1, 'one block per volatile section and one for the new messages');
+      assert.ok(!prompt.contents.includes('\n\n\n'));
+    }
   });
 
   it('every section keeps the text its builder wrote (only the order changed)', () => {
@@ -341,18 +373,18 @@ describe('the input of the planner (buildPrompt)', () => {
     const later = build(eight, [], new Date('2026-11-21T11:00:00.000Z'));
     const a = splitInputBlocks(first.contents, first.inputBlocks);
     const b = splitInputBlocks(later.contents, later.inputBlocks);
-    assert.deepEqual(later.inputBlocks.cacheBoundaries, [8, 9]);
-    assert.deepEqual(b.slice(0, 10), a.slice(0, 10));
-    assert.notEqual(a[10], b[10], 'the clock is in the volatile block');
+    assert.deepEqual(later.inputBlocks.cacheBoundaries, [8, 11]);
+    assert.deepEqual(b.slice(0, 12), a.slice(0, 12));
+    assert.notEqual(a[14], b[14], 'the clock is in the RUN CONTEXT block');
   });
 
   it('no earlier message: the only boundary is the stable block, and the first line still carries the token', () => {
     const first = build([], [], new Date('2026-11-21T10:00:00.000Z'));
-    assert.deepEqual(first.inputBlocks.cacheBoundaries, [2]);
-    assert.ok(splitInputBlocks(first.contents, first.inputBlocks)[2]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`));
+    assert.deepEqual(first.inputBlocks.cacheBoundaries, [4]);
+    assert.ok(splitInputBlocks(first.contents, first.inputBlocks)[4]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`));
     assert.equal(first.contents.split('\n')[0], `--- ${TYPE_REQUIREMENTS_SECTION} [${token}] ---`);
     const inboundOnly = build([message('x1', 'inbound', 'שלום')], [], new Date('2026-11-21T10:00:00.000Z'));
-    assert.deepEqual(inboundOnly.inputBlocks.cacheBoundaries, [2]);
+    assert.deepEqual(inboundOnly.inputBlocks.cacheBoundaries, [4]);
     assert.match(inboundOnly.contents, new RegExp(`--- ${THREAD_SECTIONS.fresh.replace(/[()+]/g, '\\$&')} \\[${token}\\] ---\\n\\[#1\\] `));
   });
 
@@ -365,8 +397,8 @@ describe('the input of the planner (buildPrompt)', () => {
     );
     const a = splitInputBlocks(first.contents, first.inputBlocks);
     const b = splitInputBlocks(later.contents, later.inputBlocks);
-    assert.deepEqual(first.inputBlocks.cacheBoundaries, [8, 9]);
-    assert.deepEqual(later.inputBlocks.cacheBoundaries, [10, 11]);
+    assert.deepEqual(first.inputBlocks.cacheBoundaries, [8, 11]);
+    assert.deepEqual(later.inputBlocks.cacheBoundaries, [10, 13]);
     assert.deepEqual(b.slice(0, 9), a.slice(0, 9));
     assert.ok(later.contents.startsWith(a.slice(0, 9).join('')), 'the earlier conversation of the first run opens the later input');
     assert.notEqual(a[9], b[9]);
@@ -415,8 +447,8 @@ describe('the input of the planner (buildPrompt)', () => {
       const { contents, inputBlocks } = buildAnswered([...eight, message('in5', 'inbound', 'הודעה חדשה')], [], new Date('2026-11-21T10:00:00.000Z'));
       const blocks = splitInputBlocks(contents, inputBlocks);
       assert.equal(blocks.join(''), contents);
-      assert.equal(blocks.length, 12);
-      assert.deepEqual(inputBlocks.cacheBoundaries, [9, 10]);
+      assert.equal(blocks.length, 17);
+      assert.deepEqual(inputBlocks.cacheBoundaries, [9, 12]);
       assert.ok(blocks[0]!.startsWith(open));
       assert.ok(blocks[0]!.endsWith(`--- END SUBMITTED QUESTIONNAIRE [${token}] ---\n\n`));
       assert.ok(blocks[2]!.startsWith(`--- ${THREAD_SECTIONS.earlier} [${token}] ---`));
@@ -425,7 +457,7 @@ describe('the input of the planner (buildPrompt)', () => {
 
     it('no earlier message: the only boundary is the stable block, and the first line is the questionnaire fence with the token', () => {
       const first = buildAnswered([], [], new Date('2026-11-21T10:00:00.000Z'));
-      assert.deepEqual(first.inputBlocks.cacheBoundaries, [3]);
+      assert.deepEqual(first.inputBlocks.cacheBoundaries, [5]);
       assert.equal(first.contents.split('\n')[0], open);
     });
 
@@ -438,8 +470,8 @@ describe('the input of the planner (buildPrompt)', () => {
       );
       const a = splitInputBlocks(first.contents, first.inputBlocks);
       const b = splitInputBlocks(later.contents, later.inputBlocks);
-      assert.deepEqual(first.inputBlocks.cacheBoundaries, [9, 10]);
-      assert.deepEqual(later.inputBlocks.cacheBoundaries, [11, 12]);
+      assert.deepEqual(first.inputBlocks.cacheBoundaries, [9, 12]);
+      assert.deepEqual(later.inputBlocks.cacheBoundaries, [11, 14]);
       assert.deepEqual(b.slice(0, 10), a.slice(0, 10));
       assert.ok(later.contents.startsWith(a.slice(0, 10).join('')), 'the questionnaire and the earlier conversation of the first run open the later input');
     });

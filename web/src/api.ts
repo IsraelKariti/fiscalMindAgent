@@ -956,9 +956,13 @@ export interface CacheMapPart {
   kind: 'tools' | 'instructions' | 'input';
   /** 1-based input block number; absent for the tools and the instructions. */
   block?: number;
-  /** The tools: their count. An input block: its first line. */
-  label: string;
+  /** The tools: their count. An input block: its section name (a message block: the section and the message number). */
+  name: string;
   chars: number | null;
+  /** The lifetime of the cache mark on this part; null when it carries none. */
+  mark: '5m' | '1h' | null;
+  /** The counted tokens of an input block; on the instructions, of the tools and the instructions together; null when not recorded. */
+  tokens: number | null;
   status: CacheMapPartStatus;
 }
 

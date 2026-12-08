@@ -3,7 +3,7 @@
  * against a real database: which rows the run over the old calls picks up,
  * and that a stored map takes a row off the list. Runs only through
  * `npm run test:db` (or with DB_TESTS=1) against the local stack's
- * DATABASE_URL (migration 095 applied); it creates a throwaway accountant
+ * DATABASE_URL (migrations 095 and 096 applied); it creates a throwaway accountant
  * and deletes it and its calls at the end. Not part of `npm test`, which
  * never opens a database.
  */
@@ -76,10 +76,28 @@ describe('calls with no cache map (DB)', { skip: enabled ? false : 'run with `np
     assert.equal(row?.cache_block_map, null);
   });
 
-  test('a stored map takes the call off the list', async () => {
-    await llmCalls.setCacheBlockMap(ids['eligible']!, { state: 'done', source: 'usage', readEnd: { kind: 'input', block: 1 }, readTokens: 100, countedTokens: null, countRequests: 0 });
+  test('a map from the first release keeps the call on the list; a version-2 map takes it off', async () => {
+    const first = { state: 'done', source: 'usage', readEnd: { kind: 'input', block: 1 }, readTokens: 100, countedTokens: null, countRequests: 0 };
+    await llmCalls.setCacheBlockMap(ids['eligible']!, first);
+    assert.deepEqual([...(await waiting())], [ids['eligible']]);
+    await llmCalls.setCacheBlockMap(ids['eligible']!, { ...first, version: 2, countedTokens: 100, borderTokens: [90, 100] });
     assert.equal((await waiting()).size, 0);
     const row = await llmCalls.getCacheMapRow(ids['eligible']!);
-    assert.equal((row?.cache_block_map as { state: string }).state, 'done');
+    assert.deepEqual((row?.cache_block_map as { borderTokens: number[] }).borderTokens, [90, 100]);
+  });
+
+  test('stored counts of request starts come back by hash and model; a second store of a start is ignored', async () => {
+    const model = `test-model-${Date.now()}`;
+    try {
+      await llmCalls.putPrefixTokenCount(model, 'hash-a', 1000);
+      await llmCalls.putPrefixTokenCount(model, 'hash-b', 1100);
+      await llmCalls.putPrefixTokenCount(model, 'hash-a', 9999);
+      const counts = await llmCalls.getPrefixTokenCounts(model, ['hash-a', 'hash-b', 'hash-c']);
+      assert.deepEqual([...counts].sort(), [['hash-a', 1000], ['hash-b', 1100]]);
+      assert.equal((await llmCalls.getPrefixTokenCounts(`${model}-other`, ['hash-a'])).size, 0);
+      assert.equal((await llmCalls.getPrefixTokenCounts(model, [])).size, 0);
+    } finally {
+      await pool.query('DELETE FROM llm_prefix_token_counts WHERE model = $1', [model]);
+    }
   });
 });

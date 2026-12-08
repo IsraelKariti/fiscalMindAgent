@@ -508,7 +508,7 @@ function CacheMapSection({ map }: { map: CacheMapView }) {
     not_stored: t.cacheMapStatusNotStored,
   };
   const nameOf = (part: CacheMapPart): string =>
-    part.kind === 'tools' ? t.cacheMapTools(part.label) : part.kind === 'instructions' ? t.cacheMapInstructions : t.cacheMapBlock(part.block ?? 0);
+    part.kind === 'tools' ? t.cacheMapTools(part.name) : part.kind === 'instructions' ? t.cacheMapInstructions : t.cacheMapBlock(part.block ?? 0);
   const blockCount = map.parts.filter((p) => p.kind === 'input').length;
   const summary =
     map.readEnd.kind === 'none'
@@ -523,10 +523,10 @@ function CacheMapSection({ map }: { map: CacheMapView }) {
         {map.firstMissed ? (
           <>
             {t.cacheMapFirstMissed}: <strong>{nameOf(map.firstMissed)}</strong>
-            {map.firstMissed.kind === 'input' && map.firstMissed.label && (
+            {map.firstMissed.kind === 'input' && map.firstMissed.name && (
               <>
                 {' — '}
-                <span dir="auto">{map.firstMissed.label}</span>
+                <span dir="auto">{map.firstMissed.name}</span>
               </>
             )}
           </>
@@ -548,16 +548,21 @@ function CacheMapSection({ map }: { map: CacheMapView }) {
           <dd>{map.source === 'usage' ? `0 · ${t.cacheMapFromUsage}` : map.countRequests}</dd>
         </div>
       </dl>
+      <p className="cache-map-legend muted">
+        <span className="cache-map-mark">{t.cacheMapMark}</span> {t.cacheMapMarkLegend}
+      </p>
       <ol className="cache-map-parts">
         {map.parts.map((part, i) => (
-          <li key={i} className={`cache-map-part cache-map-${part.status}`}>
+          <li key={i} className={`cache-map-part cache-map-${part.status}${part.mark ? ' cache-map-marked' : ''}`}>
             <span className="cache-map-status">{statusLabel[part.status]}</span>
             <span className="cache-map-name">{nameOf(part)}</span>
-            {part.kind === 'input' && (
-              <span className="cache-map-label" dir="auto">
-                {part.label}
-              </span>
-            )}
+            <span className="cache-map-label" dir="auto">
+              {part.kind === 'input' ? part.name : part.kind === 'instructions' && part.tokens !== null ? t.cacheMapToolsAndInstructions : ''}
+            </span>
+            {part.mark && <span className="cache-map-mark">{part.mark === '1h' ? t.cacheMapMark1h : t.cacheMapMark5m}</span>}
+            <span className="cache-map-tokens" dir="ltr" title={t.cacheMapTokensTitle}>
+              {part.kind === 'tools' ? '' : part.tokens !== null ? part.tokens.toLocaleString(LOCALE) : '—'}
+            </span>
           </li>
         ))}
       </ol>

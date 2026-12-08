@@ -323,15 +323,19 @@ export async function setCacheBlockMap(id: string, map: unknown): Promise<void> 
 }
 
 /**
- * The calls that get a cache map and have none yet, newest first (openspec
- * `planner-cache-block-map`): Anthropic calls of the given stages with a
- * stored first-turn body and a first-turn usage block. Keyset pages: pass the
+ * The calls that get a cache map and have none yet, or have one from before
+ * the token numbers (a done map with a version below 2; openspec
+ * `cache-map-section-blocks`), newest first: Anthropic calls of the given
+ * stages with a stored first-turn body and a first-turn usage block. A map
+ * that records a failure is final and is not listed. Keyset pages: pass the
  * last row's `created_at` back as `before`.
  */
 export async function listIdsMissingCacheBlockMap(purposes: readonly string[], limit: number, before?: Date): Promise<{ id: string; created_at: Date }[]> {
   const { rows } = await pool.query<{ id: string; created_at: Date }>(
     `SELECT id, created_at FROM llm_calls
-     WHERE cache_block_map IS NULL AND provider = 'anthropic' AND purpose = ANY($1)
+     WHERE (cache_block_map IS NULL
+            OR (cache_block_map->>'state' = 'done' AND COALESCE((cache_block_map->>'version')::int, 1) < 2))
+       AND provider = 'anthropic' AND purpose = ANY($1)
        AND sent_bodies IS NOT NULL AND json_typeof(sent_bodies->0) = 'object'
        AND raw_usage IS NOT NULL AND jsonb_typeof(raw_usage->0) = 'object'
        AND ($3::timestamptz IS NULL OR created_at < $3)
@@ -340,4 +344,19 @@ export async function listIdsMissingCacheBlockMap(purposes: readonly string[], l
     [purposes, limit, before ?? null],
   );
   return rows;
+}
+
+/** The stored token counts of request starts on a model, by hash (migration 096). */
+export async function getPrefixTokenCounts(model: string, hashes: readonly string[]): Promise<Map<string, number>> {
+  if (hashes.length === 0) return new Map();
+  const { rows } = await pool.query<{ prefix_hash: string; tokens: number }>(
+    'SELECT prefix_hash, tokens FROM llm_prefix_token_counts WHERE model = $1 AND prefix_hash = ANY($2)',
+    [model, hashes],
+  );
+  return new Map(rows.map((r) => [r.prefix_hash, r.tokens]));
+}
+
+/** Stores the token count of a request start; a start that is already stored keeps its count. */
+export async function putPrefixTokenCount(model: string, hash: string, tokens: number): Promise<void> {
+  await pool.query('INSERT INTO llm_prefix_token_counts (model, prefix_hash, tokens) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [model, hash, tokens]);
 }

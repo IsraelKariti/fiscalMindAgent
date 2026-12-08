@@ -6783,6 +6783,36 @@ div.llm-query-item > .llm-query-item-text {
 .cache-map-name {
   flex: 0 0 76px;
 }
+.cache-map-legend {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.cache-map-mark {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border: 1px solid var(--text);
+  border-radius: 999px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cache-map-mark::before {
+  content: '◆ ';
+}
+.cache-map-tokens {
+  flex: 0 0 64px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+/* A cache mark sits at the end of its part: a strong line under the row. */
+.cache-map-part.cache-map-marked {
+  border-bottom: 3px solid var(--text);
+}
+.cache-map-part.cache-map-marked + .cache-map-part {
+  border-top: 0;
+}
 .cache-map-label {
   flex: 1 1 auto;
   min-width: 0;

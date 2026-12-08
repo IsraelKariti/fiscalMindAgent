@@ -14,6 +14,8 @@ export const cacheBlockMapDeps: CacheBlockMapDeps = {
   setMap: llmCalls.setCacheBlockMap,
   listKeys: keyRows.listForUser,
   countTokens: countTokensAnthropic,
+  getCounts: llmCalls.getPrefixTokenCounts,
+  putCount: llmCalls.putPrefixTokenCount,
 };
 
 /**
@@ -45,9 +47,9 @@ export function createCacheBlockMapWorker(): Worker<CacheBlockMapJobData> {
 }
 
 /**
- * Adds the jobs of every call that has no cache map yet: the calls recorded
- * before the map existed, on the first start after the deploy, and nothing on
- * later starts. No manual step.
+ * Adds the jobs of every call that has no cache map yet, or one with no token
+ * numbers: on the first start after a deploy, and nothing on later starts. No
+ * manual step.
  */
 export async function enqueueMissingCacheBlockMapJobs(): Promise<void> {
   const added = await enqueueMissingCacheBlockMaps({ listMissing: llmCalls.listIdsMissingCacheBlockMap, add: addCacheBlockMapJob });

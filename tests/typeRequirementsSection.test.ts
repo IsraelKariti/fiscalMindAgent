@@ -145,9 +145,9 @@ describe('the input of the planner with type requirements (buildPrompt)', () => 
     const { contents, inputBlocks } = build(answered, four, [doc('d1', 'bank_balance')], now);
     const blocks = splitInputBlocks(contents, inputBlocks);
     assert.equal(blocks.join(''), contents);
-    // questionnaire, type requirements, 4 messages, the stable block, the volatile block.
-    assert.equal(blocks.length, 8);
-    assert.deepEqual(inputBlocks.cacheBoundaries, [5, 6]);
+    // questionnaire, type requirements, 4 messages, 2 stable sections, 2 volatile sections, the new messages.
+    assert.equal(blocks.length, 11);
+    assert.deepEqual(inputBlocks.cacheBoundaries, [5, 7]);
     assert.ok(blocks[1]!.startsWith(open));
     assert.ok(blocks[1]!.endsWith(`--- END ${TYPE_REQUIREMENTS_SECTION} [${token}] ---\n\n`));
     assert.ok(blocks[5]!.endsWith('תשובה 2'));

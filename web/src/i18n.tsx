@@ -1436,6 +1436,12 @@ const he = {
   cacheMapTools: (count: string) => `כלים (${count})`,
   cacheMapInstructions: 'הנחיות',
   cacheMapBlock: (block: number) => `בלוק ${block}`,
+  cacheMapMark: 'סימון מטמון',
+  cacheMapMark1h: 'סימון מטמון · שעה',
+  cacheMapMark5m: 'סימון מטמון · 5 דקות',
+  cacheMapMarkLegend: 'מקום שבו הספק שומר עותק של כל מה שלפניו. המספר בסוף כל שורה הוא מספר הטוקנים של החלק.',
+  cacheMapToolsAndInstructions: 'הכלים וההנחיות נספרים יחד',
+  cacheMapTokensTitle: 'טוקנים',
   adminLlmCallRawUsageNone: 'לא נשמר דיווח שימוש גולמי לקריאה זו.',
   // The raw request body of a planner call (openspec `llm-call-modal-raw-payload`)
   adminLlmCallPayload: 'הבקשה הגולמית כפי שנשלחה',

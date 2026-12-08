@@ -1051,17 +1051,27 @@ export function buildPrompt(
   const typeRequirements = buildTypeRequirementsSection(token, taxYear, profile.catalog);
   const fixedParts = [formAnswers, typeRequirements].filter((s) => s !== '').map((s) => `${s}\n\n`);
   const oldParts = buildOldConversationParts(token, earlier, attachments);
-  // Two blocks: the stable one ends exactly where its last section ends, so a
-  // run that changed only the clock repeats it byte for byte; the separator
-  // opens the volatile block. The closing fence of the earlier messages opens
-  // the stable block (text after the last message would differ on the next run).
-  const stable = [`\n${endFence(token, THREAD_SECTIONS.earlier)}`, ...stableSections].join('\n\n');
-  const volatile = `\n\n${[...volatileSections, buildNewMessagesSection(token, fresh, earlier.length, attachments)].join('\n\n')}`;
-  const { contents, cuts } = joinInputParts([...fixedParts, ...oldParts, stable, volatile]);
+  // One block per section (openspec `cache-map-section-blocks`): a block ends
+  // exactly where its section ends, and the separator opens the next block, so
+  // a run that changed only the clock repeats every stable block byte for
+  // byte. The closing fence of the earlier messages opens the first block
+  // after them (text after the last message would differ on the next run).
+  const closeEarlier = `
+${endFence(token, THREAD_SECTIONS.earlier)}`;
+  const stableParts = stableSections.length > 0 ? stableSections.map((s, i) => (i === 0 ? `${closeEarlier}
+
+${s}` : `
+
+${s}`)) : [closeEarlier];
+  const volatileParts = [...volatileSections, buildNewMessagesSection(token, fresh, earlier.length, attachments)].map((s) => `
+
+${s}`);
+  const { contents, cuts } = joinInputParts([...fixedParts, ...oldParts, ...stableParts, ...volatileParts]);
   // The reusable starts: the last earlier message (it covers the questionnaire
-  // and the type requirements before it), then the stable block.
+  // and the type requirements before it), then the last stable section.
   const lastOld = fixedParts.length + oldParts.length - 1;
-  const cacheBoundaries = earlier.length > 0 ? [lastOld, lastOld + 1] : [lastOld + 1];
+  const lastStable = lastOld + stableParts.length;
+  const cacheBoundaries = earlier.length > 0 ? [lastOld, lastStable] : [lastStable];
   return {
     systemInstruction: buildSystemPrompt(taxYear, now, profile),
     contents,

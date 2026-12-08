@@ -1,10 +1,14 @@
 import type { CacheMapCallRow } from '../db/queries/llmCalls.js';
 import {
+  borderOfReadEnd,
   bordersOf,
   cacheMapInputOf,
   CACHE_MAP_PURPOSES,
+  CACHE_MAP_VERSION,
   countRequestOf,
-  findReadEnd,
+  isCurrentStoredMap,
+  nearestBorder,
+  prefixHashesOf,
   readEndFromUsage,
   readEndOfBorder,
   readEndRange,
@@ -51,21 +55,29 @@ export interface CacheBlockMapDeps {
   listKeys: (userId: string) => Promise<readonly CountKeyRow[]>;
   /** The token count of a request on the given key (undefined = the platform's key). */
   countTokens: (request: Record<string, unknown>, apiKey: string | undefined) => Promise<number>;
+  /** The stored token counts of request starts on a model, by hash (cacheBlockMap.ts `prefixHashesOf`). */
+  getCounts: (model: string, hashes: readonly string[]) => Promise<ReadonlyMap<string, number>>;
+  /** Stores the token count of a request start; a second store of the same start changes nothing. */
+  putCount: (model: string, hash: string, tokens: number) => Promise<void>;
 }
 
 /** 'skipped': the call gets no map, or already has one. 'failed': recorded as not worked out, no retry. */
 export type CacheBlockMapOutcome = 'done' | 'skipped' | 'failed';
 
 /**
- * Works out and stores the cache map of one call. A count request that fails
- * throws, and the queue tries the job again later; everything else ends here.
- * `forceCount` skips the usage-only answer and always counts (the live check
- * of the shortcut).
+ * Works out and stores the cache map of one call: the counted tokens of every
+ * border of its first turn, and where the cache read ended. A count is asked
+ * for only when no earlier call stored it, one request at a time, and each
+ * answer is stored at once. A count request that fails throws, and the queue
+ * tries the job again later: the next try continues from the stored counts.
+ * `forceCount` ignores the usage-only answer and picks the nearest counted
+ * border of the whole request (the live check of the shortcut). A call with a
+ * map of the current version is left alone unless `replace` is set.
  */
 export async function workOutCacheBlockMap(callId: string, deps: CacheBlockMapDeps, opts: { forceCount?: boolean; replace?: boolean } = {}): Promise<CacheBlockMapOutcome> {
   const row = await deps.getRow(callId);
   if (!row) return 'skipped';
-  if (row.cache_block_map !== null && row.cache_block_map !== undefined && !opts.replace) return 'skipped';
+  if (isCurrentStoredMap(row.cache_block_map) && !opts.replace) return 'skipped';
   const input = cacheMapInputOf({
     purpose: row.purpose,
     provider: row.provider,
@@ -74,30 +86,50 @@ export async function workOutCacheBlockMap(callId: string, deps: CacheBlockMapDe
   });
   if (!input) return 'skipped';
   const borders = bordersOf(input.body);
-  if (!borders) {
+  const hashes = prefixHashesOf(input.body);
+  if (!borders || !hashes) {
     await deps.setMap(callId, { state: 'failed', error: 'the stored request body cannot be read' });
     return 'failed';
   }
   const { usage } = input;
   const known = opts.forceCount && usage.readTokens > 0 ? null : readEndFromUsage(borders, usage);
-  if (known) {
-    await deps.setMap(callId, { state: 'done', source: 'usage', readEnd: known, readTokens: usage.readTokens, countedTokens: null, countRequests: 0 });
-    return 'done';
+  // The model of the request itself: the counts are per model.
+  const model = typeof (input.body as { model?: unknown }).model === 'string' ? (input.body as { model: string }).model : row.model;
+  const stored = await deps.getCounts(model, hashes);
+  const borderTokens: (number | undefined)[] = hashes.map((hash) => stored.get(hash));
+  let countRequests = 0;
+  if (borderTokens.some((tokens) => tokens === undefined)) {
+    const key = await resolveCountKey(row, deps.listKeys);
+    if (!key.ok) {
+      // No key to count with: the end of the read is still recorded when the usage report gives it.
+      if (known) {
+        await deps.setMap(callId, { state: 'done', version: CACHE_MAP_VERSION, source: 'usage', readEnd: known, readTokens: usage.readTokens, countedTokens: null, borderTokens: null, countRequests: 0 });
+        return 'done';
+      }
+      await deps.setMap(callId, { state: 'failed', error: key.error });
+      return 'failed';
+    }
+    for (let border = 0; border < hashes.length; border++) {
+      if (borderTokens[border] !== undefined) continue;
+      const tokens = await deps.countTokens(countRequestOf(input.body, border), key.apiKey);
+      await deps.putCount(model, hashes[border]!, tokens);
+      borderTokens[border] = tokens;
+      countRequests += 1;
+    }
   }
-  const key = await resolveCountKey(row, deps.listKeys);
-  if (!key.ok) {
-    await deps.setMap(callId, { state: 'failed', error: key.error });
-    return 'failed';
-  }
-  const range = opts.forceCount ? { lo: 0, hi: borders.blocks.length } : (readEndRange(borders, usage) ?? { lo: 0, hi: borders.blocks.length });
-  const found = await findReadEnd(range.lo, range.hi, usage.readTokens, (border) => deps.countTokens(countRequestOf(input.body, border), key.apiKey));
+  const counts = borderTokens as number[];
+  const whole = { lo: 0, hi: borders.blocks.length };
+  const readEnd = known ?? readEndOfBorder(nearestBorder(opts.forceCount ? whole : (readEndRange(borders, usage) ?? whole), counts, usage.readTokens));
+  const readBorder = borderOfReadEnd(readEnd);
   await deps.setMap(callId, {
     state: 'done',
-    source: 'counted',
-    readEnd: readEndOfBorder(found.border),
+    version: CACHE_MAP_VERSION,
+    source: known ? 'usage' : 'counted',
+    readEnd,
     readTokens: usage.readTokens,
-    countedTokens: found.countedTokens,
-    countRequests: found.countRequests,
+    countedTokens: readBorder >= 0 ? counts[readBorder]! : null,
+    borderTokens: counts,
+    countRequests,
   });
   return 'done';
 }
@@ -110,8 +142,9 @@ export interface MissingMapsDeps {
 const MISSING_PAGE_SIZE = 200;
 
 /**
- * Adds a job for every call that gets a cache map and has none yet — the
- * calls recorded before the map existed, and any call whose job was lost.
+ * Adds a job for every call that gets a cache map and has none yet, or has
+ * one from before the token numbers (openspec `cache-map-section-blocks`) —
+ * the calls recorded before the map existed, and any call whose job was lost.
  * Runs at every worker start and is safe to repeat: the job id is the call
  * id, so a call that already waits is not added twice, and a call whose job
  * ended (with a map or with a recorded failure) is no longer listed. Returns

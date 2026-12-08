@@ -252,7 +252,7 @@ export const harelProvider: DocumentFetchProvider = {
     // The reports app iframe; located by element — its frame URL goes empty
     // after the JSP ticket exchange.
     const reports = page.frameLocator('#quarter-reports');
-    await reports.locator('#madorCurrentValue').waitFor({ state: 'visible', timeout: 60_000 });
+    await waitForReportsApp(page, reports);
     await debugShot(page, 'harel-07-reports-app');
 
     // The תחום option per kind, by label; a kind with no option fails here,
@@ -279,6 +279,31 @@ export const harelProvider: DocumentFetchProvider = {
     return docs;
   },
 };
+
+/** Reloads of the reports page before a reports app that never renders fails the fetch. */
+const REPORTS_APP_RELOADS = 2;
+
+/**
+ * Waits for the reports app's filters to show, reloading the reports page when
+ * they do not. Harel's server sometimes answers 404 for one of the app's own
+ * scripts (DimutWebDocs/assets/js/picker.js, seen in production 2026-12-03 and
+ * 2026-12-07): the app then never starts and its selects stay hidden for good,
+ * so waiting longer cannot help — only a fresh load can. Each failed wait is
+ * recorded as its own evidence step; the last one's error is thrown.
+ */
+async function waitForReportsApp(page: Page, reports: FrameLocator): Promise<void> {
+  for (let reload = 0; ; reload++) {
+    try {
+      await reports.locator('#madorCurrentValue').waitFor({ state: 'visible', timeout: 60_000 });
+      return;
+    } catch (err) {
+      if (reload >= REPORTS_APP_RELOADS) throw err;
+      logger.warn('harel fetch: reports app did not render, reloading the reports page', { reload: reload + 1 });
+      await debugShot(page, 'harel-06d-reports-app-missing', err instanceof Error ? err.message : String(err));
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 });
+    }
+  }
+}
 
 /**
  * One filter round: sets תחום to the round's label, the annual period and the

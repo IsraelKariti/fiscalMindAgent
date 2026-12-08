@@ -948,8 +948,40 @@ export interface LlmCallPayload {
   bodies: unknown[] | null;
 }
 
+/** How one part of a planner call's first turn met the prompt cache (openspec `planner-cache-block-map`). */
+export type CacheMapPartStatus = 'read' | 'stored_1h' | 'stored_5m' | 'not_stored';
+
+/** One part of the first turn's request, in the order the provider reads them. */
+export interface CacheMapPart {
+  kind: 'tools' | 'instructions' | 'input';
+  /** 1-based input block number; absent for the tools and the instructions. */
+  block?: number;
+  /** The tools: their count. An input block: its first line. */
+  label: string;
+  chars: number | null;
+  status: CacheMapPartStatus;
+}
+
+/** The cache map of a planner call's first turn: being worked out, not worked out, or the parts with their statuses. */
+export type CacheMapView =
+  | { state: 'pending' }
+  | { state: 'failed'; error: string }
+  | {
+      state: 'done';
+      /** 'usage': known from the usage report alone. 'counted': found with count requests. */
+      source: 'usage' | 'counted';
+      readEnd: { kind: 'none' | 'instructions' | 'input'; block?: number };
+      firstMissed: CacheMapPart | null;
+      readTokens: number;
+      countedTokens: number | null;
+      countRequests: number;
+      parts: CacheMapPart[];
+    };
+
 /** One call with the exact request payload and the raw response (GET /admin/llm-calls/:id). */
 export interface LlmCallDetail extends LlmCallSummary {
+  /** Which parts of the first turn were read from the prompt cache; null or absent when the call gets no cache map. */
+  cacheMap?: CacheMapView | null;
   /** The provider's usage block(s) as returned, one per model turn; null when none was recorded (failed calls, older rows). */
   rawUsage: unknown[] | null;
   /** The token counts of every model turn, in turn order, worked out from rawUsage; null when none was recorded. */

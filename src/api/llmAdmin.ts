@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { describeLlmStages } from '../llm/llmStages.js';
 import { turnUsagesOf } from '../llm/turnUsage.js';
+import { cacheMapViewOfCallRow, type CacheMapView } from '../llm/cacheBlockMap.js';
 import { SENT_BODY_PURPOSES } from '../llm/requestLog.js';
 import type { RequestHandler } from 'express';
 import * as agentInstances from '../db/queries/agentInstances.js';
@@ -392,6 +393,12 @@ export const adminGetLlmCallPayload: RequestHandler = async (req, res) => {
   res.json({ provider: row.provider, bodies: Array.isArray(row.sent_bodies) && row.sent_bodies.length > 0 ? row.sent_bodies : null });
 };
 
+/** The cache map of a call as the call page shows it; null when the call gets none. */
+async function cacheMapOfCall(callId: string): Promise<CacheMapView | null> {
+  const row = await llmCalls.getCacheMapRow(callId);
+  return row ? cacheMapViewOfCallRow(row) : null;
+}
+
 /** GET /api/admin/llm-calls/:id — one call with the exact request payload and the raw response. */
 export const adminGetLlmCall: RequestHandler = async (req, res) => {
   const id = z.string().uuid().safeParse(req.params.id);
@@ -405,6 +412,8 @@ export const adminGetLlmCall: RequestHandler = async (req, res) => {
     call: {
       ...toAdminCall(row),
       clientName: client?.name ?? null,
+      // Which parts of the first turn were read from the prompt cache (openspec `planner-cache-block-map`); null when the call gets no cache map.
+      cacheMap: await cacheMapOfCall(row.id),
       request: row.request,
       response: row.response,
       // The provider's usage block(s) as returned, one per model turn; null when none was recorded.

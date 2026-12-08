@@ -14,6 +14,7 @@ import { assertWithinBudget, LlmBudgetExceededError, noteSpend } from './budget.
 import { restoreStepOf, sentCacheTtlOf, traceStepsEnabled, translateStepOf, translationOf, type InputBlocks, type Translation } from './wireRequest.js';
 import { recordAudit } from '../audit/audit.js';
 import { resolveAnthropicKeys, setKeyAside } from './anthropicKeys.js';
+import { requestCacheBlockMap } from './cacheBlockMapRequest.js';
 import { runAttempts } from './keyAttempts.js';
 import { dedicatedKeyRejectionOf, isKeyHeld, keyHoldReason, type AccountantKeyState } from './outageRules.js';
 import { ProviderHeldError } from './providerOutage.js';
@@ -200,7 +201,9 @@ export async function recordLlmCall(
       return;
     }
     noteSpend(log.agentInstanceId, row.cost);
-    await llmCalls.insert(row);
+    const callId = await llmCalls.insert(row);
+    // The cache map of the call is worked out in the background (openspec `planner-cache-block-map`); this never throws and is not awaited.
+    void requestCacheBlockMap(callId, row);
     // The adapter put nulls back into the answer (Anthropic, schema stages):
     // the second code step of the translation, timestamped after the call row.
     const restoreStep = 'response' in outcome && outcome.traceSteps ? restoreStepOf(outcome.response, provider, log.purpose, request.model) : null;

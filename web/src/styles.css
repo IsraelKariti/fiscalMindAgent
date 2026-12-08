@@ -6747,3 +6747,62 @@ div.llm-query-item > .llm-query-item-text {
   justify-content: space-between;
   gap: 12px;
 }
+
+/* The cache map of a planner call's first turn (openspec `planner-cache-block-map`). */
+.cache-map-summary {
+  margin: 0 0 6px;
+}
+.cache-map-numbers {
+  margin: 10px 0;
+}
+.cache-map-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 340px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.cache-map-part {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 10px;
+  font-size: 13px;
+  border-inline-start: 4px solid var(--status-color);
+}
+.cache-map-part + .cache-map-part {
+  border-top: 1px solid var(--border);
+}
+.cache-map-status {
+  flex: 0 0 120px;
+  font-weight: 600;
+  color: var(--status-color);
+}
+.cache-map-name {
+  flex: 0 0 76px;
+}
+.cache-map-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.cache-map-read {
+  --status-color: var(--success);
+  background: var(--success-bg);
+}
+.cache-map-stored_1h {
+  --status-color: var(--warning);
+  background: var(--warning-bg);
+}
+.cache-map-stored_5m {
+  --status-color: var(--info);
+  background: var(--info-bg);
+}
+.cache-map-not_stored {
+  --status-color: var(--text-muted);
+}

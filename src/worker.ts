@@ -9,6 +9,7 @@ import { createAnomalyScanWorker, ensureAnomalyScanScheduler } from './queue/ano
 import { createDebugCleanupWorker, ensureDebugCleanupScheduler } from './queue/debugCleanupWorker.js';
 import { createReplanWorker, recoverLostReplans } from './queue/replanWorker.js';
 import { createOutageProbeWorker, ensureOutageProbeScheduler } from './queue/outageProbeWorker.js';
+import { createCacheBlockMapWorker, enqueueMissingCacheBlockMapJobs } from './queue/cacheBlockMapWorker.js';
 import { env } from './config/env.js';
 import { runOverdueScan } from './agents/declarationOfCapital/overdueScan.js';
 import { runClientImportScan } from './agents/shared/clientImportScan.js';
@@ -73,6 +74,11 @@ await ensureDebugCleanupScheduler();
 const debugCleanupWorker = createDebugCleanupWorker();
 logger.info('debug_cleanup worker started');
 
+const cacheBlockMapWorker = createCacheBlockMapWorker();
+logger.info('cache_block_map worker started');
+// The calls with no cache map yet (openspec `planner-cache-block-map`): the old calls on the first start after the deploy, none afterwards.
+enqueueMissingCacheBlockMapJobs().catch((err) => logger.error('boot cache map run failed', err));
+
 const documentFetchWorker = createDocumentFetchWorker();
 logger.info('document_fetch worker started');
 // Any live-browser session in the DB was orphaned by the last restart (pages are in-memory).
@@ -88,6 +94,7 @@ async function shutdown(): Promise<void> {
     clientImportScanWorker.close(),
     anomalyScanWorker.close(),
     debugCleanupWorker.close(),
+    cacheBlockMapWorker.close(),
     documentFetchWorker.close(),
   ]);
   process.exit(0);

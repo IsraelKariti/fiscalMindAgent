@@ -133,8 +133,9 @@ export async function costByClient(clientIds: string[]): Promise<Map<string, num
   return new Map(rows.map((r) => [r.client_id, Number(r.spent ?? 0) || 0]));
 }
 
-export async function insert(call: InsertLlmCall): Promise<void> {
-  await pool.query(
+/** Writes the call row and returns its id. */
+export async function insert(call: InsertLlmCall): Promise<string> {
+  const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO llm_calls (
        user_id, agent_instance_id, client_id, document_file_id, plan_run_id, purpose, provider, model,
        status, error, attempts, duration_ms,
@@ -145,7 +146,8 @@ export async function insert(call: InsertLlmCall): Promise<void> {
        cache_write_tokens, cache_write_price_per_token, cache_ttl, raw_usage,
        cache_write_5m_tokens, cache_write_1h_tokens, cache_write_5m_price_per_token, cache_write_1h_price_per_token,
        dedicated_key_hint, sent_bodies
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37)`,
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37)
+     RETURNING id`,
     [
       call.userId,
       call.agentInstanceId,
@@ -186,6 +188,7 @@ export async function insert(call: InsertLlmCall): Promise<void> {
       call.sentBodies && call.sentBodies.length > 0 ? JSON.stringify(call.sentBodies) : null,
     ],
   );
+  return rows[0]!.id;
 }
 
 export interface LlmCallFilters {
@@ -284,4 +287,57 @@ export async function getById(id: string): Promise<LlmCallRow | null> {
     [id],
   );
   return rows[0] ?? null;
+}
+
+/**
+ * What the cache map of a call is worked out and shown from (openspec
+ * `planner-cache-block-map`): the first model turn's request body and usage
+ * block only, never the later turns, plus the stored map and the key the
+ * call was sent on.
+ */
+export interface CacheMapCallRow {
+  id: string;
+  purpose: string;
+  provider: string;
+  model: string;
+  user_id: string | null;
+  dedicated_key_hint: string | null;
+  first_body: unknown;
+  first_usage: unknown;
+  cache_block_map: unknown;
+}
+
+export async function getCacheMapRow(id: string): Promise<CacheMapCallRow | null> {
+  const { rows } = await pool.query<CacheMapCallRow>(
+    `SELECT id, purpose, provider, model, user_id, dedicated_key_hint,
+            sent_bodies->0 AS first_body, raw_usage->0 AS first_usage, cache_block_map
+     FROM llm_calls WHERE id = $1`,
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
+/** Stores the cache map of a call; a later write replaces an earlier one. */
+export async function setCacheBlockMap(id: string, map: unknown): Promise<void> {
+  await pool.query('UPDATE llm_calls SET cache_block_map = $2 WHERE id = $1', [id, JSON.stringify(map)]);
+}
+
+/**
+ * The calls that get a cache map and have none yet, newest first (openspec
+ * `planner-cache-block-map`): Anthropic calls of the given stages with a
+ * stored first-turn body and a first-turn usage block. Keyset pages: pass the
+ * last row's `created_at` back as `before`.
+ */
+export async function listIdsMissingCacheBlockMap(purposes: readonly string[], limit: number, before?: Date): Promise<{ id: string; created_at: Date }[]> {
+  const { rows } = await pool.query<{ id: string; created_at: Date }>(
+    `SELECT id, created_at FROM llm_calls
+     WHERE cache_block_map IS NULL AND provider = 'anthropic' AND purpose = ANY($1)
+       AND sent_bodies IS NOT NULL AND json_typeof(sent_bodies->0) = 'object'
+       AND raw_usage IS NOT NULL AND jsonb_typeof(raw_usage->0) = 'object'
+       AND ($3::timestamptz IS NULL OR created_at < $3)
+     ORDER BY created_at DESC
+     LIMIT $2`,
+    [purposes, limit, before ?? null],
+  );
+  return rows;
 }

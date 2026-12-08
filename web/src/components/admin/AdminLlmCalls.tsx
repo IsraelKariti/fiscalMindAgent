@@ -4,6 +4,9 @@ import {
   api,
   type Accountant,
   type AdminClient,
+  type CacheMapPart,
+  type CacheMapPartStatus,
+  type CacheMapView,
   type LlmCallDetail,
   type LlmCallPayload,
   type LlmCallSummary,
@@ -478,6 +481,91 @@ function ModalSection({ title, defaultOpen = false, action, children }: { title:
 const RAW_PAYLOAD_PURPOSE = 'planner';
 
 /**
+ * The cache map of a planner call's first turn (openspec
+ * `planner-cache-block-map`): where the read from the prompt cache ended, the
+ * first part that was not read, and every part of the request with its
+ * status — a colour and the same status as text.
+ */
+function CacheMapSection({ map }: { map: CacheMapView }) {
+  const { t } = useT();
+  if (map.state === 'pending') return <p className="muted">{t.cacheMapPending}</p>;
+  if (map.state === 'failed') {
+    return (
+      <div className="error-banner">
+        {t.cacheMapFailed}
+        {map.error && (
+          <>
+            : <span dir="ltr">{map.error}</span>
+          </>
+        )}
+      </div>
+    );
+  }
+  const statusLabel: Record<CacheMapPartStatus, string> = {
+    read: t.cacheMapStatusRead,
+    stored_1h: t.cacheMapStatusStored1h,
+    stored_5m: t.cacheMapStatusStored5m,
+    not_stored: t.cacheMapStatusNotStored,
+  };
+  const nameOf = (part: CacheMapPart): string =>
+    part.kind === 'tools' ? t.cacheMapTools(part.label) : part.kind === 'instructions' ? t.cacheMapInstructions : t.cacheMapBlock(part.block ?? 0);
+  const blockCount = map.parts.filter((p) => p.kind === 'input').length;
+  const summary =
+    map.readEnd.kind === 'none'
+      ? t.cacheMapReadEndNone
+      : map.readEnd.kind === 'instructions'
+        ? t.cacheMapReadEndInstructions
+        : t.cacheMapReadEndInput(map.readEnd.block ?? 0, blockCount);
+  return (
+    <div className="cache-map">
+      <p className="cache-map-summary">{summary}</p>
+      <p className="cache-map-summary">
+        {map.firstMissed ? (
+          <>
+            {t.cacheMapFirstMissed}: <strong>{nameOf(map.firstMissed)}</strong>
+            {map.firstMissed.kind === 'input' && map.firstMissed.label && (
+              <>
+                {' — '}
+                <span dir="auto">{map.firstMissed.label}</span>
+              </>
+            )}
+          </>
+        ) : (
+          t.cacheMapAllRead
+        )}
+      </p>
+      <dl className="detail-grid llm-meta-grid cache-map-numbers">
+        <div>
+          <dt>{t.cacheMapReadTokens}</dt>
+          <dd>{map.readTokens.toLocaleString(LOCALE)}</dd>
+        </div>
+        <div>
+          <dt>{t.cacheMapCountedTokens}</dt>
+          <dd>{map.countedTokens !== null ? map.countedTokens.toLocaleString(LOCALE) : '—'}</dd>
+        </div>
+        <div>
+          <dt>{t.cacheMapCountRequests}</dt>
+          <dd>{map.source === 'usage' ? `0 · ${t.cacheMapFromUsage}` : map.countRequests}</dd>
+        </div>
+      </dl>
+      <ol className="cache-map-parts">
+        {map.parts.map((part, i) => (
+          <li key={i} className={`cache-map-part cache-map-${part.status}`}>
+            <span className="cache-map-status">{statusLabel[part.status]}</span>
+            <span className="cache-map-name">{nameOf(part)}</span>
+            {part.kind === 'input' && (
+              <span className="cache-map-label" dir="auto">
+                {part.label}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/**
  * The bodies asked for, by call id: closing and reopening the section (or a
  * second mount) asks the server once. A failed load is forgotten, so "retry"
  * asks again. A few calls only — a body is as large as the query.
@@ -826,6 +914,13 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                 <div className="error-banner" dir="ltr">
                   {t.adminLlmCallErrorLabel}: {call.error}
                 </div>
+              )}
+
+              {/* Which parts of the first turn were read from the prompt cache (openspec `planner-cache-block-map`). */}
+              {call.cacheMap && (
+                <ModalSection title={t.cacheMapTitle} defaultOpen>
+                  <CacheMapSection map={call.cacheMap} />
+                </ModalSection>
               )}
 
               {/* The provider's own usage report, unchanged, one block per model turn. */}

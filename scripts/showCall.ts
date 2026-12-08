@@ -2,6 +2,7 @@ import { pool } from '../src/db/pool.js';
 import * as clients from '../src/db/queries/clients.js';
 import * as llmCalls from '../src/db/queries/llmCalls.js';
 import { turnUsagesOf } from '../src/llm/turnUsage.js';
+import { cacheMapViewOfCallRow } from '../src/llm/cacheBlockMap.js';
 
 /**
  * Prints one LLM call as JSON, from a call link copied in the call detail
@@ -32,6 +33,7 @@ async function main(): Promise<number> {
     return 1;
   }
   const client = row.client_id ? await clients.getById(row.client_id) : null;
+  const cacheMapRow = await llmCalls.getCacheMapRow(row.id);
   console.log(
     JSON.stringify(
       {
@@ -70,6 +72,8 @@ async function main(): Promise<number> {
         rawUsage: row.raw_usage,
         // The token counts of every model turn (openspec `token-tiles-cost-and-per-turn`).
         turnUsage: turnUsagesOf(row.provider, row.raw_usage, row.cache_ttl),
+        // Which parts of the first turn were read from the prompt cache (openspec `planner-cache-block-map`).
+        cacheMap: cacheMapRow ? cacheMapViewOfCallRow(cacheMapRow) : null,
         cost: row.cost,
         request: row.request,
         response: row.response,

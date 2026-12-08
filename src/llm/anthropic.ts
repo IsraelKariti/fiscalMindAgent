@@ -90,6 +90,17 @@ function getClient(apiKey?: string): Anthropic {
   return client;
 }
 
+/**
+ * The token count of a request, from Anthropic's token-counting endpoint
+ * (openspec `planner-cache-block-map`). The endpoint is free and has its own
+ * rate limit; the count is the provider's estimate. `apiKey` is an
+ * accountant's dedicated key; without it the generic key serves.
+ */
+export async function countTokensAnthropic(request: Record<string, unknown>, apiKey?: string): Promise<number> {
+  const result = await getClient(apiKey).messages.countTokens(request as unknown as Anthropic.MessageCountTokensParams, { timeout: 60_000 });
+  return result.input_tokens;
+}
+
 function partToBlock(part: Part): Anthropic.ContentBlockParam {
   if (part.text !== undefined) return { type: 'text', text: part.text };
   const inline = part.inlineData;

@@ -93,11 +93,11 @@ The planner's input SHALL consist of six parts, in this order:
 1. **The submitted questionnaire**: the question and answer pairs stored on the client at enrollment, in their own fenced section. This part SHALL be present only when the client has stored pairs. It SHALL be in the input and never in the system instructions.
 2. **The document type requirements**: the DOCUMENT TYPE REQUIREMENTS section (see "Type requirements are listed once, in a section that never changes"). This part SHALL be present whenever a tax year is known for the client. It SHALL be in the input and never in the system instructions.
 3. **The old conversation**: every delivered message of the client's thread up to and including the agent's last delivered outbound message, oldest first, each followed by the files that came with it. When the agent has not delivered any message yet, this part holds no message.
-4. **The stable sections**: the sections that change only when the client's record changes, in this order: client identity, intake status, team questions, required documents, document fetch. Each is present under the same rules as before this change.
-5. **The volatile sections**: the sections that change on most runs, in this order: unsent drafts, verification results, collection deadline, WhatsApp channel, per-request facts. Each is present under the same rules as before this change.
+4. **The stable sections**: the sections that change only when the client's record changes or when the calendar day changes, in this order: client identity, intake status, team questions, required documents, document fetch, collection deadline. Each is present under the same rules as before this change.
+5. **The volatile sections**: the sections that change on most runs, in this order: unsent drafts, verification results, WhatsApp channel, per-request facts. Each is present under the same rules as before this change.
 6. **The new client messages**: every delivered message after the agent's last delivered outbound message, oldest first, each followed by the files that came with it, then the closing line that tells the model to decide now. When there is none, the section says so.
 
-Nothing SHALL come after the new client messages except that closing line. No stable section SHALL show a fact that depends on the time of the run. The text of every section SHALL be the same as before this change; only the order of the sections changes. Message numbers SHALL run continuously across the old conversation and the new client messages. The instructions SHALL name the two message sections and state that together they are the message thread, and that the new client messages are the ones waiting for an answer. The instructions SHALL state that the submitted questionnaire, when one was submitted, is the first section of the input. The input SHALL NOT carry a separate section that lists files.
+Nothing SHALL come after the new client messages except that closing line. No stable section SHALL show a fact that depends on the time of the run, with one exception: the collection deadline shows the number of days left, which changes once per UTC day. The collection deadline SHALL be the last stable section, so that a change of the day changes no other stable section's place in the input. The text of every section SHALL be the same as before this change; only the order of the sections changes. Message numbers SHALL run continuously across the old conversation and the new client messages. The instructions SHALL name the two message sections and state that together they are the message thread, and that the new client messages are the ones waiting for an answer. The instructions SHALL state that the submitted questionnaire, when one was submitted, is the first section of the input. The input SHALL NOT carry a separate section that lists files.
 
 #### Scenario: Client replied after the agent's last message
 - **WHEN** the thread holds 8 messages ending with the agent's message, and the client then sends message 9
@@ -139,9 +139,21 @@ Nothing SHALL come after the new client messages except that closing line. No st
 - **WHEN** the planner runs for a client with a document list, a collection deadline and an enabled WhatsApp channel
 - **THEN** the required documents section appears before the collection deadline, the WhatsApp channel and the per-request facts, and the per-request facts appear directly before the new client messages
 
+#### Scenario: The deadline is the last stable section
+- **WHEN** the planner runs for a client with a document list, a website download, a collection deadline, an unsent draft and an enabled WhatsApp channel
+- **THEN** the collection deadline appears directly after the website downloads section and before the unsent drafts, and the cache mark of the stable sections is at the end of the collection deadline
+
+#### Scenario: Client with no due date
+- **WHEN** the planner runs for a client with no due date
+- **THEN** the input has no collection deadline section, and the cache mark of the stable sections is at the end of the last stable section that is present
+
 #### Scenario: Only the clock moved
-- **WHEN** two runs for one client happen an hour apart, with no new message and no change in the client's record
+- **WHEN** two runs for one client happen an hour apart on the same UTC day, with no new message and no change in the client's record
 - **THEN** the input of the second run is identical to the first up to the end of the stable sections
+
+#### Scenario: The day changed
+- **WHEN** two runs for one client with a collection deadline happen on two different UTC days, with no new message and no change in the client's record
+- **THEN** the input of the second run is identical to the first up to the start of the collection deadline section, and the collection deadline shows the new number of days left
 
 ### Requirement: The old conversation is byte-identical between runs
 The text of the submitted questionnaire (when one is stored), followed by the text of the document type requirements, followed by the text of the old conversation in one planner run SHALL appear unchanged, byte for byte, as the beginning of the input of every later run for the same client, as long as no earlier message changed state, no file of an earlier message changed its lines, and the stored questionnaire was not replaced. A message in the old conversation SHALL show only: its number, its delivery time, its channel, its sender, its message id (inbound), its subject (email), its text (or the withheld / waiting-for-safety-check marker), the security note for instruction-like text, and the lines of the files that came with it (see "Files are listed under the message they came with"). It SHALL NOT show any fact that depends on the time of the run, and nothing that depends on the state of a document other than those file lines. The questionnaire section SHALL NOT show any fact that depends on the time of the run, on the state of a document, or on the messages of the thread.
@@ -314,8 +326,8 @@ Cutting the input into blocks SHALL NOT change its text: the blocks joined in or
 The cache marks SHALL stay at the same places in the text: the end of the last message of the old conversation, the end of the last stable section, and the end of the newest message of the request. A request SHALL carry no more cache marks than before this change.
 
 #### Scenario: Client with a full record
-- **WHEN** the planner runs on an Anthropic model for a client with a questionnaire, 10 old messages, the sections client identity, intake status, team questions, required documents and website downloads, the sections collection deadline, WhatsApp channel and run context, and one new message
-- **THEN** the request's input has 21 blocks: 2 for the questionnaire and the type requirements, 10 for the old messages, 5 for the stable sections, 3 for the volatile sections and 1 for the new messages
+- **WHEN** the planner runs on an Anthropic model for a client with a questionnaire, 10 old messages, the sections client identity, intake status, team questions, required documents, website downloads and collection deadline, the sections WhatsApp channel and run context, and one new message
+- **THEN** the request's input has 21 blocks: 2 for the questionnaire and the type requirements, 10 for the old messages, 6 for the stable sections, 2 for the volatile sections and 1 for the new messages
 
 #### Scenario: The text does not change
 - **WHEN** the planner builds its input for any client
@@ -330,5 +342,5 @@ The cache marks SHALL stay at the same places in the text: the end of the last m
 - **THEN** the input has no block for those sections, and the cache mark of the stable sections is on the block of the last stable section that is present
 
 #### Scenario: Two runs with the same record
-- **WHEN** two planner runs for one client happen four minutes apart on an Anthropic model, with no new message and no change in the client's record
+- **WHEN** two planner runs for one client happen four minutes apart on the same UTC day on an Anthropic model, with no new message and no change in the client's record
 - **THEN** the first turn of the second run records cached tokens that cover every block up to and including the last stable section, as before this change

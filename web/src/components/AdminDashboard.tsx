@@ -11,6 +11,7 @@ import { AdminOverview } from './admin/AdminOverview';
 import { AdminReview } from './admin/AdminReview';
 import { AdminSettings } from './admin/AdminSettings';
 import { AdminSiteAccess } from './admin/AdminSiteAccess';
+import { AdminTwilio } from './admin/AdminTwilio';
 import { AdminFetchEvidence } from './admin/AdminFetchEvidence';
 import { AdminUsage } from './admin/AdminUsage';
 import { AdminVersions } from './admin/AdminVersions';
@@ -85,6 +86,7 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
     route.screen === 'usage' ||
     route.screen === 'siteAccess' ||
     route.screen === 'fetchEvidence' ||
+    route.screen === 'twilio' ||
     route.screen === 'versions' ||
     route.screen === 'fallbacks' ||
     route.screen === 'audit' ||
@@ -157,6 +159,14 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
             onClick={() => navigate({ screen: 'siteAccess' })}
           >
             {t.adminSiteAccessTab}
+          </button>
+          <button
+            className={`client-tab ${activeTab === 'twilio' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'twilio'}
+            onClick={() => navigate({ screen: 'twilio' })}
+          >
+            {t.adminTwilioTab}
           </button>
           <button
             className={`client-tab ${activeTab === 'versions' ? 'active' : ''}`}
@@ -254,6 +264,9 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
         {route.screen === 'usage' && accountants && <AdminUsage accountants={accountants} />}
         {route.screen === 'siteAccess' && <AdminSiteAccess />}
         {route.screen === 'fetchEvidence' && <AdminFetchEvidence sessionId={route.sessionId} onBack={() => navigate({ screen: 'siteAccess' })} />}
+        {route.screen === 'twilio' && (
+          <AdminTwilio onOpenAgent={(email, agentType) => navigate({ screen: 'agent', email, agentType })} />
+        )}
         {route.screen === 'versions' && <AdminVersions />}
         {route.screen === 'fallbacks' && <AdminFallbacks />}
 

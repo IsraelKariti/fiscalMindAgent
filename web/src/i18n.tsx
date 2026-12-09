@@ -321,11 +321,24 @@ const he = {
   pictureUpload: 'העלאת תמונה',
   pictureReplace: 'החלפת תמונה',
   pictureRemove: 'הסרה',
-  adminOrphanNumbersTitle: 'מספרי WhatsApp לא משויכים',
-  adminOrphanNumbersDesc:
-    'מספרים שבבעלות חשבון ה-Twilio (ומחויבים חודשית) אך אינם משויכים לאף סוכן. אפשר לשייך מספר מחדש דרך כרטיס הסוכן, או לשחרר אותו כאן כדי להפסיק את החיוב.',
+  // Still read by the pool picker on the agent page.
   adminOrphanNumbersEmpty: 'כל המספרים בחשבון משויכים לסוכנים.',
   adminOrphanNumbersLoadFailed: 'טעינת המספרים הלא משויכים נכשלה.',
+  // Admin Twilio tab (#/twilio, openspec `admin-twilio-numbers`)
+  adminTwilioTab: 'Twilio',
+  adminTwilioIntro:
+    'כל מספרי הטלפון שבבעלות חשבון ה-Twilio (ומחויבים חודשית), ומי משתמש בכל אחד. מספר פנוי אפשר לשייך דרך עמוד הסוכן, או לשחרר כאן כדי להפסיק את החיוב.',
+  adminTwilioEmpty: 'אין מספרי טלפון בחשבון.',
+  adminTwilioLoadFailed: 'טעינת מספרי הטלפון נכשלה.',
+  adminTwilioStatus: {
+    in_use_here: 'בשימוש בסביבה הזאת',
+    available: 'לא בשימוש — פנוי',
+    other_environment: 'בשימוש בסביבה אחרת',
+  } as Record<string, string>,
+  adminTwilioAccountant: 'רואה חשבון',
+  adminTwilioAgent: 'סוכן',
+  adminTwilioBought: (date: string) => `נרכש ב-${date}`,
+  adminTwilioNotOnAccount: 'המספר אינו בחשבון ה-Twilio',
   adminAdminsTitle: 'מנהלי מערכת',
   adminAdminsDesc:
     'החשבונות עם גישת ניהול מלאה (פאנל הניהול, התחזות, מתג החירום). הוספה והסרה נרשמות ביומן הביקורת. אי אפשר להסיר את עצמכם או את המנהל האחרון.',

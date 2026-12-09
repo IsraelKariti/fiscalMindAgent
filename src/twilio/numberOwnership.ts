@@ -44,3 +44,25 @@ export function parseOwnerLabel(friendlyName: string | null | undefined): Number
   const agentType = rest[1 - idIndex] ?? '';
   return { instanceId, agentType };
 }
+
+/** How a number on the admin Twilio tab is used (openspec `admin-twilio-numbers`). */
+export type NumberUsage = 'in_use_here' | 'available' | 'other_environment';
+
+/**
+ * The usage state of one number, seen from this environment:
+ *   assigned to an agent instance here            → in use here
+ *   its name records an instance unknown here     → in use in another environment
+ *   pool label, stale local label, or no label    → available
+ */
+export function classifyOwnedNumber(input: {
+  /** A `wa_senders` row of this environment holds the number. */
+  assignedHere: boolean;
+  /** The owner its Twilio name records (parseOwnerLabel), or null. */
+  ownerLabel: NumberOwner | null;
+  /** Whether that recorded instance id exists in this environment's database. */
+  ownerExistsHere: boolean;
+}): NumberUsage {
+  if (input.assignedHere) return 'in_use_here';
+  if (input.ownerLabel && !input.ownerExistsHere) return 'other_environment';
+  return 'available';
+}

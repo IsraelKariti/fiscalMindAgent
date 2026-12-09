@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState } from 'react';
  *   #/llm-calls/:callId                  one call's drill-down (shareable)
  *   #/site-access                        external-site access monitor
  *   #/site-access/sessions/:id           one fetch session's step evidence
+ *   #/twilio                             Twilio phone numbers and who uses each
  *   #/settings                           platform settings
  */
 export type AdminRoute =
@@ -29,6 +30,7 @@ export type AdminRoute =
   | { screen: 'usage' }
   | { screen: 'siteAccess' }
   | { screen: 'fetchEvidence'; sessionId: string }
+  | { screen: 'twilio' }
   | { screen: 'versions' }
   | { screen: 'fallbacks' }
   | { screen: 'audit' }
@@ -55,6 +57,8 @@ export function routeHash(route: AdminRoute): string {
       return '#/site-access';
     case 'fetchEvidence':
       return `#/site-access/sessions/${encodeURIComponent(route.sessionId)}`;
+    case 'twilio':
+      return '#/twilio';
     case 'versions':
       return '#/versions';
     case 'fallbacks':
@@ -84,6 +88,7 @@ function parseHash(hash: string): AdminRoute {
     if (parts[1] === 'sessions' && parts[2]) return { screen: 'fetchEvidence', sessionId: parts[2] };
     return { screen: 'siteAccess' };
   }
+  if (parts[0] === 'twilio') return { screen: 'twilio' };
   if (parts[0] === 'versions') return { screen: 'versions' };
   if (parts[0] === 'fallbacks') return { screen: 'fallbacks' };
   if (parts[0] === 'audit') return { screen: 'audit' };

@@ -1232,6 +1232,19 @@ export interface OrphanedWaNumber {
   owner: { agentType: string; instanceId: string } | null;
 }
 
+/** One number on the admin Twilio tab (openspec `admin-twilio-numbers`). */
+export interface TwilioNumber {
+  phoneNumber: string;
+  friendlyName: string | null;
+  /** When the account bought it; null for a number the account does not own. */
+  dateCreated: string | null;
+  /** False for a number assigned here by hand that the Twilio account does not own. */
+  onTwilioAccount: boolean;
+  status: 'in_use_here' | 'available' | 'other_environment';
+  /** The agent that uses it here, with its accountant's shown name; null unless in use here. */
+  assignment: { agentInstanceId: string; agentType: string; accountantEmail: string; accountantName: string } | null;
+}
+
 /** An account with admin access (users.is_admin — DB-managed, not the env allowlist). */
 export interface AdminUser {
   id: string;
@@ -1806,6 +1819,7 @@ export const api = {
     request<{ ok: true }>(`/admin/wa-senders/${agentInstanceId}`, { method: 'DELETE' }),
   adminReleaseWaSender: (agentInstanceId: string) =>
     request<{ ok: true }>(`/admin/wa-senders/${agentInstanceId}/release`, { method: 'POST' }),
+  adminListWaNumbers: () => request<{ numbers: TwilioNumber[] }>('/admin/wa-numbers'),
   adminListOrphanedWaNumbers: () => request<{ numbers: OrphanedWaNumber[] }>('/admin/wa-numbers/orphaned'),
   // Sender pictures: the file goes up as the raw body with its own MIME type
   // (the server checks the bytes, not the header).

@@ -6155,6 +6155,79 @@ pre.doc-text {
   flex-shrink: 0;
 }
 
+/* ── Admin Twilio numbers (#/twilio, openspec `admin-twilio-numbers`) ── */
+.twilio-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.twilio-intro {
+  margin: 0;
+}
+
+/* One card per row at every width. */
+.twilio-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.twilio-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.twilio-card-other_environment {
+  opacity: 0.7;
+}
+
+.twilio-card-head,
+.twilio-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.twilio-card-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.twilio-card-owner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--speed) ease;
+}
+
+.twilio-card-owner:hover {
+  border-color: var(--border-strong);
+}
+
+.twilio-card-field {
+  display: flex;
+  gap: 8px;
+}
+
+.twilio-card-meta {
+  font-size: 13px;
+}
+
 /* ── Admin site access (#/site-access, openspec `admin-site-access`) ── */
 .site-access-page {
   display: flex;

@@ -29,6 +29,27 @@ export async function listAll(): Promise<WaSenderWithInstance[]> {
   return rows;
 }
 
+/** A sender row with its agent type and its accountant (admin Twilio tab). */
+export interface WaSenderWithAccountant extends WaSenderWithInstance {
+  accountant_email: string;
+  accountant_name: string | null;
+  accountant_hebrew_name: string | null;
+}
+
+/** Every assigned sender with the accountant that owns its agent instance. */
+export async function listAllWithAccountant(): Promise<WaSenderWithAccountant[]> {
+  const { rows } = await pool.query<WaSenderWithAccountant>(
+    `SELECT s.*, ai.user_id, ai.agent_type,
+            u.email AS accountant_email, u.name AS accountant_name, w.hebrew_name AS accountant_hebrew_name
+     FROM wa_senders s
+     JOIN agent_instances ai ON ai.id = s.agent_instance_id
+     JOIN users u ON u.id = ai.user_id
+     LEFT JOIN whitelisted_emails w ON w.email = lower(u.email)
+     ORDER BY s.created_at`,
+  );
+  return rows;
+}
+
 /** All sender numbers across one accountant's agent instances. */
 export async function listForUser(userId: string): Promise<WaSenderWithInstance[]> {
   const { rows } = await pool.query<WaSenderWithInstance>(

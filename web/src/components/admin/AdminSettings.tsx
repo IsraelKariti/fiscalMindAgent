@@ -12,13 +12,11 @@ import {
   type LlmBudgetState,
   type MessageTimingState,
   type LlmCallPurpose,
-  type OrphanedWaNumber,
 } from '../../api';
 import { formatTimestamp, humanizePurpose } from '../../format';
 import { useT } from '../../i18n';
 import { HeldProviderChip } from './OutageBar';
 import { ConfirmModal } from '../ConfirmModal';
-import { Spinner } from '../Spinner';
 import { MODEL_LABELS, providerOfModel } from './shared';
 import { PictureCard } from './PictureCard';
 import { TiedRowsRepairCard } from './TiedRowsRepairCard';
@@ -28,7 +26,7 @@ interface Props {
   userEmail: string | null;
 }
 
-/** Platform settings: admin access, the emergency kill switch, the global LLM model and the orphaned Twilio number pool. */
+/** Platform settings: admin access, the emergency kill switch, and the global LLM model. */
 export function AdminSettings({ userEmail }: Props) {
   const { t } = useT();
 
@@ -173,41 +171,6 @@ export function AdminSettings({ userEmail }: Props) {
       setBudgetNotice('save_failed');
     } finally {
       setBudgetSaving(false);
-    }
-  };
-
-  // Twilio-owned numbers not assigned to any agent (still billed monthly).
-  const [orphans, setOrphans] = useState<OrphanedWaNumber[] | null>(null);
-  const [orphansError, setOrphansError] = useState<string | null>(null);
-  const [orphanReleasing, setOrphanReleasing] = useState<string | null>(null);
-  const [orphanReleaseConfirm, setOrphanReleaseConfirm] = useState<string | null>(null);
-
-  const loadOrphans = useCallback(async () => {
-    setOrphans(null);
-    setOrphansError(null);
-    try {
-      setOrphans((await api.adminListOrphanedWaNumbers()).numbers);
-    } catch (err) {
-      setOrphans([]);
-      setOrphansError(err instanceof ApiError ? err.message : t.adminOrphanNumbersLoadFailed);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    void loadOrphans();
-  }, [loadOrphans]);
-
-  const releaseOrphan = async (phoneNumber: string) => {
-    setOrphanReleasing(phoneNumber);
-    setOrphansError(null);
-    try {
-      await api.adminReleaseOrphanedWaNumber(phoneNumber);
-      setOrphans((await api.adminListOrphanedWaNumbers()).numbers);
-    } catch (err) {
-      setOrphansError(err instanceof ApiError ? err.message : t.adminWaNumberReleaseFailed);
-    } finally {
-      setOrphanReleasing(null);
     }
   };
 
@@ -574,52 +537,6 @@ export function AdminSettings({ userEmail }: Props) {
       )}
       {!appLogo && appLogoNotice && <div className="error-banner">{appLogoNotice.text}</div>}
 
-      <div className="settings-section">
-        <h3>{t.adminOrphanNumbersTitle}</h3>
-        <p className="muted">{t.adminOrphanNumbersDesc}</p>
-        {orphansError && <div className="error-banner">{orphansError}</div>}
-        {orphans === null ? (
-          <p className="muted">{t.loading}</p>
-        ) : orphans.length === 0 ? (
-          !orphansError && <p className="muted">{t.adminOrphanNumbersEmpty}</p>
-        ) : (
-          <ul className="doc-list">
-            {orphans.map((n) => (
-              <li key={n.phoneNumber} className={n.claimedElsewhere ? 'doc-row doc-row-disabled' : 'doc-row'}>
-                <span className="doc-text">
-                  <span className="doc-name" dir="ltr">
-                    {n.phoneNumber}
-                  </span>
-                  <span className="doc-desc muted">
-                    {n.friendlyName && n.friendlyName !== n.phoneNumber ? `${n.friendlyName} · ` : ''}
-                    {formatTimestamp(n.dateCreated)}
-                  </span>
-                </span>
-                {n.claimedElsewhere ? (
-                  <span className="muted">{t.adminWaNumberClaimedElsewhere}</span>
-                ) : (
-                  <button
-                    className="btn btn-ghost btn-small"
-                    disabled={orphanReleasing !== null}
-                    title={t.adminWaNumberReleaseTitle}
-                    onClick={() => setOrphanReleaseConfirm(n.phoneNumber)}
-                  >
-                    {orphanReleasing === n.phoneNumber ? (
-                      <>
-                        <Spinner />
-                        {t.adminWaNumberReleasing}
-                      </>
-                    ) : (
-                      t.adminWaNumberRelease
-                    )}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
       {adminRemoveConfirm && (
         <ConfirmModal
           title={t.adminAdminsRemove}
@@ -639,17 +556,6 @@ export function AdminSettings({ userEmail }: Props) {
           danger
           onConfirm={() => changeKillSwitch(true)}
           onClose={() => setKillConfirmOpen(false)}
-        />
-      )}
-
-      {orphanReleaseConfirm && (
-        <ConfirmModal
-          title={t.adminWaNumberRelease}
-          note={t.adminWaNumberReleaseConfirm(orphanReleaseConfirm)}
-          confirmLabel={t.adminWaNumberRelease}
-          danger
-          onConfirm={() => releaseOrphan(orphanReleaseConfirm)}
-          onClose={() => setOrphanReleaseConfirm(null)}
         />
       )}
     </section>

@@ -18,7 +18,13 @@ import {
   releaseWhatsAppNumber,
 } from '../twilio/provision.js';
 import { isTwilioConfigured } from '../twilio/client.js';
-import { ownerLabel, parseOwnerLabel, type NumberOwner } from '../twilio/numberOwnership.js';
+import {
+  classifyOwnedNumber,
+  ownerLabel,
+  parseOwnerLabel,
+  type NumberOwner,
+  type NumberUsage,
+} from '../twilio/numberOwnership.js';
 import { defaultSenderDisplayName } from '../twilio/senderProfile.js';
 import { env } from '../config/env.js';
 import { senderPictureFor } from '../storage/agentPicture.js';
@@ -309,6 +315,87 @@ export const adminListOrphanedWaNumbers: RequestHandler = async (_req, res) => {
       }),
   );
   res.json({ numbers });
+};
+
+/** One card of the admin Twilio tab. */
+interface TwilioNumberCard {
+  phoneNumber: string;
+  friendlyName: string | null;
+  /** When the account bought it; null for a number the account does not own. */
+  dateCreated: string | null;
+  /** False for a number assigned here by hand that the Twilio account does not own. */
+  onTwilioAccount: boolean;
+  status: NumberUsage;
+  assignment: {
+    agentInstanceId: string;
+    agentType: string;
+    accountantEmail: string;
+    /** Hebrew name, else account name, else email. */
+    accountantName: string;
+  } | null;
+}
+
+const USAGE_ORDER: Record<NumberUsage, number> = { in_use_here: 0, available: 1, other_environment: 2 };
+
+/**
+ * GET /api/admin/wa-numbers — the admin Twilio tab (openspec
+ * `admin-twilio-numbers`): every number the Twilio account owns, plus every
+ * number assigned here that the account does not own, each with its usage
+ * state and, when an agent here uses it, that agent and its accountant.
+ */
+export const adminListWaNumbers: RequestHandler = async (_req, res) => {
+  if (!isTwilioConfigured()) {
+    res.status(503).json({ error: 'Twilio is not configured: set TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN.' });
+    return;
+  }
+  const [owned, senders] = await Promise.all([listOwnedNumbers(), waSenders.listAllWithAccountant()]);
+  const senderByNumber = new Map(senders.map((s) => [s.phone_number, s]));
+  const assignmentOf = (s: (typeof senders)[number]): TwilioNumberCard['assignment'] => ({
+    agentInstanceId: s.agent_instance_id,
+    agentType: s.agent_type,
+    accountantEmail: s.accountant_email,
+    accountantName: s.accountant_hebrew_name?.trim() || s.accountant_name?.trim() || s.accountant_email,
+  });
+
+  const ownedNumbers = new Set(owned.map((n) => n.phoneNumber));
+  const cards: TwilioNumberCard[] = await Promise.all(
+    owned.map(async (n) => {
+      const sender = senderByNumber.get(n.phoneNumber);
+      const label = parseOwnerLabel(n.friendlyName);
+      const status = classifyOwnedNumber({
+        assignedHere: sender !== undefined,
+        ownerLabel: label,
+        // Only an unassigned, labelled number needs the lookup.
+        ownerExistsHere: !sender && label ? await agentInstances.existsByIdPrefix(label.instanceId) : false,
+      });
+      return {
+        phoneNumber: n.phoneNumber,
+        friendlyName: n.friendlyName,
+        dateCreated: n.dateCreated,
+        onTwilioAccount: true,
+        status,
+        assignment: sender ? assignmentOf(sender) : null,
+      };
+    }),
+  );
+  for (const s of senders) {
+    if (ownedNumbers.has(s.phone_number)) continue;
+    cards.push({
+      phoneNumber: s.phone_number,
+      friendlyName: null,
+      dateCreated: null,
+      onTwilioAccount: false,
+      status: 'in_use_here',
+      assignment: assignmentOf(s),
+    });
+  }
+  cards.sort(
+    (a, b) =>
+      USAGE_ORDER[a.status] - USAGE_ORDER[b.status] ||
+      (a.dateCreated ?? '9999').localeCompare(b.dateCreated ?? '9999') ||
+      a.phoneNumber.localeCompare(b.phoneNumber),
+  );
+  res.json({ numbers: cards });
 };
 
 const OrphanedReleaseSchema = z.object({ phoneNumber: z.string().min(1) }).strict();

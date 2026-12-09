@@ -103,6 +103,7 @@ import {
   adminGetWaDisplayNameDefault,
   adminGetWaSenderStatus,
   adminListOrphanedWaNumbers,
+  adminListWaNumbers,
   adminListWaSenders,
   adminListWaTemplates,
   adminProvisionWaSender,
@@ -236,6 +237,7 @@ apiRouter.get('/admin/wa-senders/:agentInstanceId/status', wrap(requireAdmin), w
 apiRouter.get('/admin/wa-senders/:agentInstanceId/display-name-default', wrap(requireAdmin), wrap(adminGetWaDisplayNameDefault));
 apiRouter.delete('/admin/wa-senders/:agentInstanceId', wrap(requireAdmin), wrap(adminDeleteWaSender));
 apiRouter.post('/admin/wa-senders/:agentInstanceId/release', wrap(requireAdmin), wrap(adminReleaseWaSender));
+apiRouter.get('/admin/wa-numbers', wrap(requireAdmin), wrap(adminListWaNumbers));
 apiRouter.get('/admin/wa-numbers/orphaned', wrap(requireAdmin), wrap(adminListOrphanedWaNumbers));
 apiRouter.post('/admin/wa-numbers/release', wrap(requireAdmin), wrap(adminReleaseOrphanedWaNumber));
 apiRouter.get('/admin/wa-templates', wrap(requireAdmin), wrap(adminListWaTemplates));

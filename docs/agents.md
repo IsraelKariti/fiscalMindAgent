@@ -1013,14 +1013,17 @@ so `buildPrompt` orders the input by how often each part changes:
    same from call to call and all of it was written to the cache every time.
 2. The stable sections (openspec `planner-per-run-cache-mark`) — CLIENT
    IDENTITY, INTAKE STATUS, TEAM QUESTIONS, REQUIRED DOCUMENTS, WEBSITE
-   DOWNLOADS. They change only when the client's record changes, never with
-   the clock, so a run where the record did not change repeats them byte for
-   byte.
-3. The volatile sections — UNSENT DRAFTS, VERIFICATION RESULTS, COLLECTION
-   DEADLINE (days left), WHATSAPP CHANNEL (the time the 24h window closes),
-   RUN CONTEXT (clock). They change on most runs; RUN CONTEXT changes on every
-   run and is last. A new section goes in the stable list only if it shows no
-   fact that depends on the time of the run.
+   DOWNLOADS, COLLECTION DEADLINE. They change only when the client's record
+   changes, never with the clock, so a run where the record did not change
+   repeats them byte for byte. The one exception is COLLECTION DEADLINE
+   (openspec `move-deadline-to-stable-sections`): its days-left number
+   changes once per UTC day, so it is the last stable section and a new day
+   rewrites no other stable block.
+3. The volatile sections — UNSENT DRAFTS, VERIFICATION RESULTS, WHATSAPP
+   CHANNEL (the time the 24h window closes), RUN CONTEXT (clock). They change
+   on most runs; RUN CONTEXT changes on every run and is last. A new section
+   goes in the stable list only if it shows no fact that depends on the time
+   of the run; the deadline is the only exception.
 4. `MESSAGE THREAD - NEW MESSAGES` — what the client wrote after the agent's
    last message, then "Decide the next action now.". The model reads what it
    must answer last.

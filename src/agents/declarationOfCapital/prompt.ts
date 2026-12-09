@@ -1022,6 +1022,9 @@ export function buildPrompt(
   const { earlier, fresh } = splitThreadAtLastOutbound(history);
   // The stable sections: they change only when the client's record changes,
   // never with the clock (openspec `planner-per-run-cache-mark`). Least often changed first.
+  // The one exception is the collection deadline: its days-left number changes
+  // once per UTC day, so it is the last stable section and a new day rewrites
+  // no other stable block (openspec `move-deadline-to-stable-sections`).
   const stableSections = [
     buildClientIdentitySection(token, client, clientIdOnFile),
     buildIntakeSection(token, intake),
@@ -1029,13 +1032,13 @@ export function buildPrompt(
     buildDocumentsSection(token, documents, taxYear, companySites),
     buildIntakeQuestionsSection(token, collector.questions ?? []),
     buildDocumentFetchSection(token, documentFetch),
+    buildDeadlineSection(token, client, now),
   ].filter((s) => s !== '');
   // The volatile sections: they change on most runs (a turn's own drafts and
-  // results, the days left, the 24h window, the clock). The clock is last.
+  // results, the 24h window, the clock). The clock is last.
   const volatileSections = [
     buildUnsentDraftsSection(token, unsentDrafts),
     buildVerificationResultsSection(token, verificationResults, afterVerification),
-    buildDeadlineSection(token, client, now),
     buildWhatsAppSection(token, waState),
     buildRunContextSection(token, client, accountant, history, now),
   ].filter((s) => s !== '');

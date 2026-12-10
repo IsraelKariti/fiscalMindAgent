@@ -12,7 +12,6 @@ import * as whitelist from '../db/queries/whitelist.js';
 import { getAgentType, getAgentTypeIfKnown, listAgentTypes } from '../agents/registry.js';
 import { getKillSwitchState, setKillSwitch } from '../agents/killSwitch.js';
 import { describeAgentType } from '../agents/shared/agentTypeDescription.js';
-import { getAnthropicCacheTtl } from '../llm/modelSettings.js';
 import * as clients from '../db/queries/clients.js';
 import { getHoldsFresh } from '../llm/providerOutage.js';
 import * as accountantKeys from '../db/queries/accountantAnthropicKeys.js';

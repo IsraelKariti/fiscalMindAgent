@@ -53,6 +53,7 @@ import {
   adminSetAgentFirstMessageApproval,
   adminSetKillSwitch,
   adminSetLlmBudget,
+  adminGetAgentType,
   adminGetMessageTiming,
   adminSetMessageTiming,
   adminGetTiedRowsRepair,
@@ -230,6 +231,7 @@ apiRouter.get('/admin/llm-calls/:id/file', wrap(requireAdmin), wrap(adminGetCall
 apiRouter.get('/admin/llm-calls/:id/file/view', wrap(requireAdmin), wrap(adminServeCallFile('inline')));
 apiRouter.get('/admin/llm-calls/:id/file/download', wrap(requireAdmin), wrap(adminServeCallFile('attachment')));
 apiRouter.get('/admin/llm-stages', wrap(requireAdmin), wrap(adminListLlmStages));
+apiRouter.get('/admin/agent-types/:agentType', wrap(requireAdmin), wrap(adminGetAgentType));
 apiRouter.get('/admin/wa-senders', wrap(requireAdmin), wrap(adminListWaSenders));
 apiRouter.post('/admin/wa-senders', wrap(requireAdmin), wrap(adminUpsertWaSender));
 apiRouter.post('/admin/wa-senders/provision', wrap(requireAdmin), wrap(adminProvisionWaSender));

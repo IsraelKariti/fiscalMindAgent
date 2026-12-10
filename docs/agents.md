@@ -2424,6 +2424,18 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   synthetic PDFs (`evals/make-files.ts`), its own spend cap
   `EVALS_MAX_SPEND_USD`. Sends the app's exact requests via the builders
   with a per-call model override and the file log sink.
+- **Admin agent type screen** (openspec `admin-agent-type-page`): a row of
+  `#/agents` opens `#/agents/:agentType` (`AdminAgentType.tsx`,
+  `GET /api/admin/agent-types/:agentType`, `shared/agentTypeDescription.ts` ·
+  `describeAgentType`). Read-only: the planner's system instructions block
+  by block (`prompt.ts` · `systemPromptBlocks`), the input sections in order
+  (`prompt.ts` · `PLANNER_INPUT_LAYOUT`), the tools, the intake questions and
+  the document types of the type. `buildSystemPrompt` joins the same blocks
+  and `buildPrompt` orders its sections from the same layout, so the screen
+  cannot drift; `tests/plannerInputLayout.test.ts` pins the whole request of
+  both types. A new agent type with a collector profile gets the screen with
+  no extra code. To add or move an input section: build it in `buildPrompt`
+  and add or move its entry in `PLANNER_INPUT_LAYOUT`.
 - **Admin observability**: `#/llm-stages` (`GET /api/admin/llm-stages`,
   `llm/llmStages.ts` — every stage from the call sites' own constants, a
   unit test fails on an undocumented purpose) and the admin conversation

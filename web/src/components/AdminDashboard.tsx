@@ -4,6 +4,7 @@ import { useT } from '../i18n';
 import { AccountantPage } from './admin/AccountantPage';
 import { AccountantsTable } from './admin/AccountantsTable';
 import { AdminAgents } from './admin/AdminAgents';
+import { AdminAgentType } from './admin/AdminAgentType';
 import { AdminAudit } from './admin/AdminAudit';
 import { AdminLlmCalls } from './admin/AdminLlmCalls';
 import { AdminLlmStages } from './admin/AdminLlmStages';
@@ -94,10 +95,13 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
     route.screen === 'llmCalls' ||
     route.screen === 'llmStages' ||
     route.screen === 'overview' ||
-    route.screen === 'agents'
+    route.screen === 'agents' ||
+    route.screen === 'agentType'
       ? route.screen === 'fetchEvidence'
         ? 'siteAccess'
-        : route.screen
+        : route.screen === 'agentType'
+          ? 'agents'
+          : route.screen
       : 'accountants';
 
   return (
@@ -259,7 +263,10 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
           />
         )}
 
-        {route.screen === 'agents' && accountants && <AdminAgents accountants={accountants} />}
+        {route.screen === 'agents' && accountants && (
+          <AdminAgents accountants={accountants} onOpen={(agentType) => navigate({ screen: 'agentType', agentType })} />
+        )}
+        {route.screen === 'agentType' && <AdminAgentType agentType={route.agentType} onBack={() => navigate({ screen: 'agents' })} />}
 
         {route.screen === 'usage' && accountants && <AdminUsage accountants={accountants} />}
         {route.screen === 'siteAccess' && <AdminSiteAccess />}

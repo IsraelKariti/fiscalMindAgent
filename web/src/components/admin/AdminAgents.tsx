@@ -5,14 +5,17 @@ import { useT } from '../../i18n';
 
 interface Props {
   accountants: Accountant[];
+  /** Opens the screen of one agent type (openspec `admin-agent-type-page`). */
+  onOpen: (agentType: string) => void;
 }
 
 /**
  * The platform's agent catalog: one row per registered agent type — live or
  * coming soon — with adoption aggregates (active instances, clients) across
- * all accountants. Per-instance detail stays on the accountant pages.
+ * all accountants. Per-instance detail stays on the accountant pages; a row
+ * opens the screen of its agent type (prompt, input sections, tools).
  */
-export function AdminAgents({ accountants }: Props) {
+export function AdminAgents({ accountants, onOpen }: Props) {
   const { t } = useT();
   const types = getAllAgentUIs();
 
@@ -54,7 +57,15 @@ export function AdminAgents({ accountants }: Props) {
             {types.map((ui) => {
               const stats = adoption.get(ui.agentType);
               return (
-                <tr key={ui.agentType}>
+                <tr
+                  key={ui.agentType}
+                  className="admin-table-row"
+                  tabIndex={0}
+                  onClick={() => onOpen(ui.agentType)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') onOpen(ui.agentType);
+                  }}
+                >
                   <td className="admin-table-name">
                     <span className="admin-agent-cell">
                       <span className="admin-agent-cell-title">

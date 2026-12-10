@@ -9,7 +9,8 @@ import { useCallback, useEffect, useState } from 'react';
  *   #/accountants/:email/agents/:type    one agent of that accountant
  *   #/as/:email/...                      impersonation deep link (workspaceRoute.ts)
  *                                        → that accountant's page, hash untouched
- *   #/agents                             all agent instances across accountants
+ *   #/agents                             the agent types
+ *   #/agents/:agentType                  one agent type: its prompt, input sections and tools
  *   #/usage                              LLM spend analytics
  *   #/fallbacks                          share of LLM calls handed to the backup model
  *   #/audit                              audit trail + anomaly alerts
@@ -27,6 +28,7 @@ export type AdminRoute =
   | { screen: 'accountant'; email: string }
   | { screen: 'agent'; email: string; agentType: string }
   | { screen: 'agents' }
+  | { screen: 'agentType'; agentType: string }
   | { screen: 'usage' }
   | { screen: 'siteAccess' }
   | { screen: 'fetchEvidence'; sessionId: string }
@@ -51,6 +53,8 @@ export function routeHash(route: AdminRoute): string {
       return `#/accountants/${encodeURIComponent(route.email)}/agents/${encodeURIComponent(route.agentType)}`;
     case 'agents':
       return '#/agents';
+    case 'agentType':
+      return `#/agents/${encodeURIComponent(route.agentType)}`;
     case 'usage':
       return '#/usage';
     case 'siteAccess':
@@ -95,7 +99,7 @@ function parseHash(hash: string): AdminRoute {
   if (parts[0] === 'review') return { screen: 'review' };
   if (parts[0] === 'llm-calls') return parts[1] ? { screen: 'llmCalls', callId: parts[1] } : { screen: 'llmCalls' };
   if (parts[0] === 'llm-stages') return { screen: 'llmStages' };
-  if (parts[0] === 'agents') return { screen: 'agents' };
+  if (parts[0] === 'agents') return parts[1] ? { screen: 'agentType', agentType: parts[1] } : { screen: 'agents' };
   // A workspace deep link (#/as/:email/agents/:instanceId/clients/:clientId)
   // opened by an admin who isn't impersonating: show that accountant's page.
   // The hash is deliberately not rewritten — it survives the "view as" reload,

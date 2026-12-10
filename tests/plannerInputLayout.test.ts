@@ -1,0 +1,184 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// openspec `admin-agent-type-page`: the planner request is described to the
+// admin from the same lists the planner reads (systemPromptBlocks,
+// PLANNER_INPUT_LAYOUT). The pins hold the whole request of a client that
+// fills every section, for both agent types: reading the order from a list
+// may not move one byte, because the provider's prompt cache reads
+// tools → instructions → input.
+//
+// To accept a deliberate change of the planner request, run this file once
+// with UPDATE_PLANNER_INPUT_PINS=1 and commit the fixtures.
+
+for (const [key, value] of Object.entries({
+  DATABASE_URL: 'postgres://test',
+  REDIS_URL: 'redis://test',
+  GEMINI_API_KEY: 'test',
+  ANTHROPIC_API_KEY: 'test',
+  OPENAI_API_KEY: 'test',
+  SECRET_ENC_KEY: 'test-secret-enc-key-test-secret-enc-key-test-secret',
+  RESEND_API_KEY: 'test',
+})) {
+  process.env[key] ??= value;
+}
+process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
+
+const prompt = await import('../src/agents/declarationOfCapital/prompt.js');
+const { buildPrompt } = prompt;
+const { plannerFenceToken } = await import('../src/agents/shared/promptSafety.js');
+const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
+const { renderQuestions } = await import('../src/agents/annualReport/questions.js');
+type EmailRow = import('../src/db/types.js').EmailRow;
+type ClientRow = import('../src/db/types.js').ClientRow;
+type ClientDocumentRow = import('../src/db/types.js').ClientDocumentRow;
+type CollectorProfile = import('../src/agents/shared/collectorProfileTypes.js').CollectorProfile;
+
+const dir = fileURLToPath(new URL('./fixtures/plannerInput/', import.meta.url));
+const update = process.env.UPDATE_PLANNER_INPUT_PINS === '1';
+const NOW = new Date('2026-11-21T10:00:00.000Z');
+
+function pinned(name: string, actual: string): string {
+  const path = `${dir}${name}`;
+  if (update || !existsSync(path)) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path, actual, 'utf8');
+  }
+  return readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
+}
+
+let clock = Date.parse('2026-11-20T08:00:00.000Z');
+const message = (id: string, direction: 'inbound' | 'outbound', body: string, overrides: Partial<EmailRow> = {}): EmailRow =>
+  ({
+    id,
+    direction,
+    status: direction === 'inbound' ? 'received' : 'sent',
+    channel: 'whatsapp',
+    subject: '',
+    body,
+    blocked: null,
+    screen_pending: false,
+    sent_at: new Date((clock += 60_000)),
+    created_at: new Date(clock),
+    ...overrides,
+  }) as unknown as EmailRow;
+
+// A client whose every input is filled, so every section the agent type can send is present.
+const client = {
+  id: 'client-1',
+  name: 'דנה לוי',
+  email_address: '',
+  wa_phone: '+972500000000',
+  phone: null,
+  created_at: new Date('2026-11-01T00:00:00.000Z'),
+  agent_fields: { due_date: '2026-12-15', form_answers: [{ question: 'האם יש לך חשבון בנק?', answer: 'כן, בבנק לאומי' }] },
+} as unknown as ClientRow;
+const history = [message('m1', 'outbound', 'שלום, נא לשלוח אישור יתרה'), message('m2', 'inbound', 'בסדר'), message('m3', 'outbound', 'תודה'), message('m4', 'inbound', 'שלחתי')];
+const draft = message('d1', 'outbound', 'טיוטה שלא נשלחה', { status: 'draft' } as never);
+const question = { id: 'q1', question: 'האם יש שכר טרחה?', reason: '', to_name: 'דנה', to_match: 'staff', asked_at: new Date('2026-11-20T09:00:00.000Z'), closed_at: null } as never;
+const document = { id: 'doc-1', name: 'אישור יתרה', description: 'אישור יתרה ליום 31.12', status: 'pending', type_key: null, resolution_evidence: null } as unknown as ClientDocumentRow;
+const fetchProvider = {
+  provider: 'harel',
+  siteNameHe: 'הראל',
+  otpChannel: 'sms' as const,
+  state: 'none',
+  available: true,
+  allowedActions: ['client_agreed'],
+  documentTypes: [{ key: 'study_fund', descriptionHe: 'דוח שנתי קרן השתלמות', pending: true, collected: false }],
+  takesAllDocuments: false,
+};
+const verification = { documentId: 'doc-1', documentName: 'אישור יתרה', fileId: 'f1', fileName: 'f1.pdf', outcome: 'approved' as const, reasons: [] };
+
+function build(profile: CollectorProfile) {
+  const questions = renderQuestions(profile.questions, 2025).map((q) => ({ ...q, answer: null }));
+  return buildPrompt(
+    client,
+    null,
+    history,
+    [document],
+    [],
+    NOW,
+    undefined,
+    [fetchProvider],
+    2025,
+    { unresolvedCount: 1, allSettled: false },
+    [draft],
+    [verification],
+    false,
+    null,
+    new Map(),
+    new Map(),
+    [question],
+    new Map(),
+    { profile, questions },
+  );
+}
+
+const PROFILES = [
+  ['capital', profileFor('declaration_of_capital')!],
+  ['annualReport', profileFor('annual_report_assistant')!],
+] as const;
+
+describe('the planner request of a client that fills every section is unchanged', () => {
+  for (const [key, profile] of PROFILES) {
+    it(`${key}: the system instructions, the input and its block cuts`, () => {
+      const { systemInstruction, contents, inputBlocks } = build(profile);
+      assert.equal(systemInstruction, pinned(`${key}-system.txt`, systemInstruction));
+      assert.equal(contents, pinned(`${key}-input.txt`, contents));
+      const blocks = `${JSON.stringify(inputBlocks, null, 2)}\n`;
+      assert.equal(blocks, pinned(`${key}-blocks.json`, blocks));
+    });
+  }
+});
+
+const { PLANNER_INPUT_LAYOUT, plannerInputSectionsFor, systemPromptBlocks, buildSystemPrompt, SYSTEM_BLOCK_KEYS } = prompt;
+
+/** The section names of a built input, read from its opening fences, in order. */
+function sectionNamesOf(contents: string): string[] {
+  const token = plannerFenceToken(client.id, process.env.SECRET_ENC_KEY!);
+  const suffix = ` [${token}] ---`;
+  return contents
+    .split('\n')
+    .filter((line) => line.startsWith('--- ') && !line.startsWith('--- END ') && line.endsWith(suffix))
+    .map((line) => line.slice(4, -suffix.length));
+}
+
+describe('the layout list is the order of the planner input', () => {
+  for (const [key, profile] of PROFILES) {
+    it(`${key}: the sections of a full input are the layout entries of the agent type, in order`, () => {
+      assert.deepEqual(
+        sectionNamesOf(build(profile).contents),
+        plannerInputSectionsFor(profile).map((s) => s.name),
+      );
+    });
+  }
+
+  it('the groups follow fixed, earlier, stable, volatile, new; no name repeats; every entry has its notes', () => {
+    const rank = { fixed: 0, earlier: 1, stable: 2, volatile: 3, new: 4 } as const;
+    const ranks = PLANNER_INPUT_LAYOUT.map((s) => rank[s.group]);
+    assert.deepEqual([...ranks].sort((a, b) => a - b), ranks);
+    assert.equal(new Set(PLANNER_INPUT_LAYOUT.map((s) => s.name)).size, PLANNER_INPUT_LAYOUT.length);
+    for (const s of PLANNER_INPUT_LAYOUT) assert.ok(s.holds.length > 10 && s.presentWhen.length > 5, s.name);
+  });
+
+  it('the capital declaration has the questionnaire and no intake questions; the annual report the opposite', () => {
+    const names = (i: number) => plannerInputSectionsFor(PROFILES[i]![1]).map((s) => s.name);
+    assert.ok(names(0).includes('SUBMITTED QUESTIONNAIRE') && !names(0).includes('INTAKE QUESTIONS'));
+    assert.ok(names(1).includes('INTAKE QUESTIONS') && !names(1).includes('SUBMITTED QUESTIONNAIRE'));
+    // openspec `move-deadline-to-stable-sections`: the deadline is the last stable section.
+    assert.equal(PLANNER_INPUT_LAYOUT.filter((s) => s.group === 'stable').at(-1)!.name, 'COLLECTION DEADLINE');
+  });
+});
+
+describe('the system prompt is its blocks joined', () => {
+  for (const [key, profile] of PROFILES) {
+    it(`${key}: four blocks in order, and joined they are the system prompt`, () => {
+      const blocks = systemPromptBlocks(2025, NOW, profile);
+      assert.deepEqual(blocks.map((b) => b.key), [...SYSTEM_BLOCK_KEYS]);
+      assert.deepEqual([...SYSTEM_BLOCK_KEYS], ['template', 'scheduling_contract', 'input_safety', 'calendar']);
+      assert.equal(blocks.map((b) => b.text).join('\n\n'), buildSystemPrompt(2025, NOW, profile));
+    });
+  }
+});

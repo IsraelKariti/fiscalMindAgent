@@ -5,7 +5,7 @@ import { FORM_INTAKE_PROMPT } from '../agents/declarationOfCapital/formIntakeCal
 import { buildFormIntakeSchema } from '../agents/declarationOfCapital/formIntakeRules.js';
 import { CAPITAL_DOCUMENT_CATALOG } from '../agents/declarationOfCapital/catalog.js';
 import { DOCUMENT_TYPES, GENERIC_DOCUMENT_TYPE } from '../agents/declarationOfCapital/documentTypes/index.js';
-import { PLATFORM_SECTIONS, PROMPT_TEMPLATE, platformSectionNames } from '../agents/declarationOfCapital/prompt.js';
+import { PLANNER_INPUT_LAYOUT, PLATFORM_SECTIONS, PROMPT_TEMPLATE, platformSectionNames } from '../agents/declarationOfCapital/prompt.js';
 import { ANNUAL_REPORT_PROFILE } from '../agents/annualReport/profile.js';
 import { FILE_SCREEN_PROMPT, InjectionScreenSchema, SCREEN_PROMPT } from '../agents/shared/injectionScreen.js';
 import { ANALYSIS_PROMPT, YEAR_CONTEXT } from '../agents/declarationOfCapital/analyzeFile.js';
@@ -84,6 +84,14 @@ function placeholdersOf(texts: string[]): string[] {
   return [...found].filter(Boolean).sort();
 }
 
+/**
+ * The planner's input as the stages page shows it: every section of
+ * PLANNER_INPUT_LAYOUT in order, with what it holds and when it is present.
+ * Built from the list buildPrompt reads, so it cannot drift from the request
+ * (openspec `admin-agent-type-page`).
+ */
+const PLANNER_INPUT_BODY = `${PLANNER_INPUT_LAYOUT.map((s) => `--- ${s.name} [{{token}}] --- (${s.holds} ${s.presentWhen}) …`).join(' ')}\n\nDecide the next action now.`;
+
 type StageStatic = Omit<LlmStageDescription, 'model' | 'provider' | 'backupModel' | 'backupProvider' | 'temperature' | 'placeholders'>;
 
 const STAGES: StageStatic[] = [
@@ -145,7 +153,7 @@ const STAGES: StageStatic[] = [
         parts: [
           {
             kind: 'text',
-            body: '--- SUBMITTED QUESTIONNAIRE [{{token}}] --- (only when the client submitted one: fixed after kickoff, so it opens the input and the provider cache serves it) … --- DOCUMENT TYPE REQUIREMENTS [{{token}}] --- (the requirements paragraph of every document type of the catalog, once per type; it depends on the tax year only, so it is the same on every call and the provider cache serves it; a REQUIRED DOCUMENTS line points to the entry of its type) … --- MESSAGE THREAD - EARLIER MESSAGES [{{token}}] --- (every delivered message up to the last one of the agent, each with the files that came with it and their content analysis — at the start, so a later run of the same client repeats it byte for byte and the provider cache serves it; the token is fixed per client) … --- RUN CONTEXT [{{token}}] --- (accountant, client + WhatsApp number, engagement start, clock — in the input so the system prompt stays identical across the calls of one day and cacheable) … --- REQUIRED DOCUMENTS [{{token}}] --- … --- INTAKE STATUS [{{token}}] --- … --- UNSENT DRAFTS [{{token}}] --- (only when the agent has undelivered drafts) … --- VERIFICATION RESULTS [{{token}}] --- (only in the follow-up cycle after a verification batch: each file of this turn with APPROVED / REJECTED + reasons / HANDED TO THE OFFICE / NOT VERIFIED YET) … --- MESSAGE THREAD - NEW MESSAGES [{{token}}] --- (what the client wrote after the last message of the agent — last, so the model reads what it must answer at the end) …\n\nDecide the next action now.',
+            body: PLANNER_INPUT_BODY,
           },
         ],
       },

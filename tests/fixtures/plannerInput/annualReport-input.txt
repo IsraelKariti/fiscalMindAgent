@@ -1,0 +1,103 @@
+--- DOCUMENT TYPE REQUIREMENTS [50c65288] ---
+דרישות המשרד לכל סוג מסמך: צורות המסמך המתקבלות והפרטים הנדרשים. שורה ב-REQUIRED DOCUMENTS מפנה לכאן לפי מפתח הסוג שלה ("דרישות הסוג: ראו ..., סוג <מפתח>").
+
+[type: ar_form_106] טופס 106 (ריכוז שנתי של השכר והניכויים) לשנת המס 2025 — טופס נפרד מכל מעסיק שהלקוח עבד אצלו במהלך השנה, גם לתקופה קצרה. המעסיק מוסר את הטופס עד סוף מרץ של השנה שאחריה; אפשר גם להוריד אותו מהאזור האישי באתר רשות המסים.
+[type: ar_rental_contract] לכל נכס שהושכר במהלך שנת המס 2025 (למגורים או מסחרי) — חוזה השכירות שהיה בתוקף בשנה זו, שמופיעים בו דמי השכירות והתקופה.
+[type: ar_form_867] טופס 867 (אישור שנתי על ניכוי מס במקור מריבית, דיבידנד ורווחי הון) לשנת המס 2025 — מכל בנק או בית השקעות שבו מתנהל תיק ניירות ערך או פיקדון. מופק באזור האישי באתר הבנק, תחת "אישורים למס הכנסה".
+[type: ar_pension_provident] האישור השנתי למס הכנסה על ההפקדות לקרן פנסיה או לקופת גמל בשנת המס 2025 — לכל קופה בנפרד. מופק מהאזור האישי באתר החברה המנהלת, ולרוב מצורף לדוח השנתי של הקופה.
+[type: ar_study_fund] האישור השנתי למס הכנסה על ההפקדות לקרן השתלמות בשנת המס 2025 — לכל קרן בנפרד. מופק מהאזור האישי באתר החברה המנהלת, ולרוב מצורף לדוח השנתי של הקרן.
+[type: ar_donation_receipts] קבלות על תרומות שניתנו בשנת המס 2025 למוסדות המוכרים לפי סעיף 46 לפקודת מס הכנסה — בקבלה מופיעים שם המוסד, הסכום, התאריך ואישור סעיף 46.
+[type: ar_other] כל מסמך נוסף שנדרש לדוח השנתי לשנת 2025 ואינו מכוסה בסעיפים האחרים (למשל טופס 161 בעזיבת עבודה, אישורי ביטוח לאומי על תגמולים, אישור על סיום תואר, תעודת שחרור). הסעיף קיים כדי ששום מסמך לא יישאר מחוץ לרשימה.
+--- END DOCUMENT TYPE REQUIREMENTS [50c65288] ---
+
+--- MESSAGE THREAD - EARLIER MESSAGES (chronological) [50c65288] ---
+[#1] 2026-11-20T08:01:00.000Z | via: whatsapp | FROM: accountant (outbound)
+שלום, נא לשלוח אישור יתרה
+
+[#2] 2026-11-20T08:02:00.000Z | via: whatsapp | FROM: client (inbound) [message id: m2]
+בסדר
+
+[#3] 2026-11-20T08:03:00.000Z | via: whatsapp | FROM: accountant (outbound)
+תודה
+--- END MESSAGE THREAD - EARLIER MESSAGES (chronological) [50c65288] ---
+
+--- CLIENT IDENTITY [50c65288] ---
+Client: דנה לוי (national id on file: no)
+Marital status: unknown
+Spouse on file: none on file
+--- END CLIENT IDENTITY [50c65288] ---
+
+--- INTAKE STATUS [50c65288] ---
+שאלות בירור פתוחות (status: unresolved): 1
+מצב הרשימה: יש מסמכים שטרם הוסדרו — עדיין אין להשלים את היעד.
+--- END INTAKE STATUS [50c65288] ---
+
+--- TEAM QUESTIONS [50c65288] ---
+Questions you asked the office team about this client, newest first. An OPEN question is still waiting: do not ask it again and do not answer that topic yourself; everything else continues as usual.
+An ANSWERED question carries office knowledge: relay the answer to the client in plain, friendly words (the thread shows whether you already did).
+A HANDLED DIRECTLY question was settled by the team member with the client outside this chat: do not repeat it, just continue the collection.
+
+[question 1] asked 2026-11-20T09:00:00.000Z | to: דנה (team member) | OPEN — waiting for the team
+Q: האם יש שכר טרחה?
+--- END TEAM QUESTIONS [50c65288] ---
+
+--- REQUIRED DOCUMENTS [50c65288] ---
+[id: doc-1] אישור יתרה — אישור יתרה ליום 31.12 | status: pending
+--- END REQUIRED DOCUMENTS [50c65288] ---
+
+--- INTAKE QUESTIONS [50c65288] ---
+[key: employment] האם עבדת כשכיר/ה במהלך שנת 2025, ואצל אילו מעסיקים? | decides: ar_form_106 | NOT ANSWERED
+[key: self_employed] האם היו לך בשנת 2025 הכנסות מעסק או מעבודה כעצמאי/ת? | decides: none | NOT ANSWERED
+[key: rental_income] האם היו לך בשנת 2025 הכנסות משכר דירה (מגורים או מסחרי)? | decides: ar_rental_contract | NOT ANSWERED
+[key: securities] האם היה לך בשנת 2025 תיק ניירות ערך, או הכנסות מריבית או מדיבידנד? | decides: ar_form_867 | NOT ANSWERED
+[key: savings_deposits] האם הפקדת בשנת 2025 לקרן פנסיה, לקופת גמל או לקרן השתלמות, ובאילו חברות? | decides: ar_pension_provident, ar_study_fund | NOT ANSWERED
+[key: donations] האם תרמת בשנת 2025 למוסדות מוכרים (סעיף 46)? | decides: ar_donation_receipts | NOT ANSWERED
+[key: family_change] האם היה בשנת 2025 שינוי במצב המשפחתי (נישואין, גירושין, לידת ילד)? | decides: none | NOT ANSWERED
+--- END INTAKE QUESTIONS [50c65288] ---
+
+--- WEBSITE DOWNLOADS [50c65288] ---
+— מקור: הראל (document_fetch_provider: harel)
+מסמכים במקור זה:
+  • דוח שנתי קרן השתלמות [key: study_fund] — ממתין למשיכה
+ההזדהות היא בפרטי הלקוח עצמו בלבד: פריט של בן/בת הזוג אינו נמשך - מבקשים אותו מהלקוח כקובץ.
+status: none
+ערוץ הקוד: הראל שולח את הקוד ב-SMS לנייד של הלקוח.
+אין כרגע תהליך משיכה מהראל (יש לנו את פרטי ההזדהות של הלקוח עצמו בלבד). מותר לך להציע את המשיכה בגוף ההודעה — הצעה היא טקסט בלבד, בלי פעולה. קרא את השיחה: אם כבר הצעת והלקוח הסכים — בחר client_agreed; אם טרם הצעת או שהלקוח טרם השיב — אל תציף אותו בהצעות חוזרות.
+פעולות document_fetch (action) מותרות כעת עבור מקור זה: client_agreed.
+
+פעולת משיכה נמסרת בקריאה אחת לכלי document_fetch (action, provider, document_keys). בכל מצב אחר, או כשאין פעולה לבצע, אל תקרא ל-document_fetch כלל.
+--- END WEBSITE DOWNLOADS [50c65288] ---
+
+--- COLLECTION DEADLINE [50c65288] ---
+All documents should be collected by: 2026-12-15 (24 day(s) from now)
+--- END COLLECTION DEADLINE [50c65288] ---
+
+--- UNSENT DRAFTS (your own earlier replies — NEVER DELIVERED, the client has not read them) [50c65288] ---
+[draft 1] 2026-11-20T08:05:00.000Z | via: whatsapp | NOT DELIVERED (replaced by a newer plan)
+טיוטה שלא נשלחה
+--- END UNSENT DRAFTS (your own earlier replies — NEVER DELIVERED, the client has not read them) [50c65288] ---
+
+--- VERIFICATION RESULTS [50c65288] ---
+The automatic verification of the files the client sent in this turn has just finished. Report every line below in your message.
+[document id: doc-1] אישור יתרה | file just received: [file_id: f1] f1.pdf | result: APPROVED — the document is closed
+--- END VERIFICATION RESULTS [50c65288] ---
+
+--- WHATSAPP CHANNEL [50c65288] ---
+status: UNAVAILABLE (not configured) — no message can be sent
+--- END WHATSAPP CHANNEL [50c65288] ---
+
+--- RUN CONTEXT [50c65288] ---
+רואה החשבון: המטפל בתיק
+הלקוח: דנה לוי (WhatsApp: +972500000000)
+התהליך התחיל בתאריך: 2026-11-01
+תאריך ושעה נוכחיים (UTC): 2026-11-21T10:00:00.000Z
+תאריך ושעה מקומיים אצל רואה החשבון (Asia/Jerusalem): 2026-11-21 12:00 (Sat)
+זמן שעבר מההודעה האחרונה: 1 day
+--- END RUN CONTEXT [50c65288] ---
+
+--- MESSAGE THREAD - NEW MESSAGES (waiting for your answer) [50c65288] ---
+[#4] 2026-11-20T08:04:00.000Z | via: whatsapp | FROM: client (inbound) [message id: m4]
+שלחתי
+--- END MESSAGE THREAD - NEW MESSAGES (waiting for your answer) [50c65288] ---
+
+Decide the next action now.

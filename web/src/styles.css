@@ -6909,3 +6909,47 @@ div.llm-query-item > .llm-query-item-text {
 .cache-map-not_stored {
   --status-color: var(--text-muted);
 }
+
+/* Admin → one agent type (#/agents/:agentType): the planner's system blocks, input sections, tools. */
+.agent-type-block {
+  padding-block: 8px;
+  border-top: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+}
+.agent-type-block-head {
+  cursor: pointer;
+}
+.agent-type-block-key {
+  display: inline-block;
+  margin-inline-start: 8px;
+  font-weight: 400;
+  font-size: 0.85em;
+}
+.agent-type-block-note {
+  margin-block: 2px 0;
+  font-size: 0.9em;
+}
+.agent-type-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 8px;
+  border-top: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+}
+.agent-type-section {
+  text-align: left;
+}
+.agent-type-section-text {
+  margin-block-start: 2px;
+  padding-inline-start: 22px;
+  font-size: 0.9em;
+}
+.agent-type-question,
+.agent-type-doc {
+  padding-block: 6px;
+  border-top: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+}
+.agent-type-doc {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}

@@ -1162,6 +1162,28 @@ export interface LlmStageTool {
   parameters: Record<string, unknown>;
 }
 
+/** How often a section of the planner's input changes. */
+export type PlannerInputGroup = 'fixed' | 'earlier' | 'stable' | 'volatile' | 'new';
+
+/**
+ * One agent type as its planner sends it to the model (GET /admin/agent-types/:agentType,
+ * openspec `admin-agent-type-page`): the system instructions block by block,
+ * the input sections in order, the tools, the intake questions and the document types.
+ */
+export interface AgentTypeDetails {
+  agentType: string;
+  /** In order: template, scheduling_contract, input_safety, calendar. */
+  systemBlocks: { key: string; text: string }[];
+  systemBlockSeparator: string;
+  placeholders: string[];
+  inputSections: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string }[];
+  /** `terminal` = an accepted call of the tool ends the run. */
+  tools: (LlmStageTool & { terminal: boolean })[];
+  intake: 'form' | 'questions';
+  questions: { key: string; textHe: string; decides: string[] }[];
+  documentTypes: { key: string; name: string }[];
+}
+
 /** The LLM spend cap (GET/PUT /admin/llm-budget): daily USD ceilings (0 = unlimited) and today's priced spend. */
 export interface LlmBudgetState {
   platformDailyUsd: number;
@@ -1780,6 +1802,7 @@ export const api = {
     return request<{ calls: LlmCallSummary[]; nextBefore: string | null }>(`/admin/llm-calls${qs ? `?${qs}` : ''}`);
   },
   adminListLlmStages: () => request<{ stages: LlmStage[] }>('/admin/llm-stages'),
+  adminGetAgentType: (agentType: string) => request<AgentTypeDetails>(`/admin/agent-types/${encodeURIComponent(agentType)}`),
   adminGetLlmCall: (id: string) => request<{ call: LlmCallDetail }>(`/admin/llm-calls/${id}`),
   /** The raw request bodies of a planner call, loaded when the modal's raw-request section opens. */
   adminGetLlmCallPayload: (id: string) => request<LlmCallPayload>(`/admin/llm-calls/${id}/payload`),

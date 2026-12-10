@@ -98,7 +98,7 @@ function Pane({ children, tone, ltr }: { children: ReactNode; tone: string; ltr?
 }
 
 /** The response schema (or one tool's parameters) as a field table (or the raw JSON), with the label and the toggle. */
-function SchemaBlock({ schema, variant, label }: { schema: Record<string, unknown>; variant?: string; label?: string }) {
+export function SchemaBlock({ schema, variant, label }: { schema: Record<string, unknown>; variant?: string; label?: string }) {
   const { t } = useT();
   const [rawSchema, setRawSchema] = useState(false);
   const rows = useMemo(() => schemaRows(schema), [schema]);

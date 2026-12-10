@@ -1,0 +1,93 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+// openspec `admin-agent-type-page`: the admin's agent type screen is fed by
+// describeAgentType, which reads the lists the planner itself reads.
+
+for (const [key, value] of Object.entries({
+  DATABASE_URL: 'postgres://test',
+  REDIS_URL: 'redis://test',
+  GEMINI_API_KEY: 'test',
+  ANTHROPIC_API_KEY: 'test',
+  OPENAI_API_KEY: 'test',
+  SECRET_ENC_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+  RESEND_API_KEY: 'test',
+})) {
+  process.env[key] ??= value;
+}
+process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
+
+const { describeAgentType } = await import('../src/agents/shared/agentTypeDescription.js');
+const { buildSystemPrompt } = await import('../src/agents/declarationOfCapital/prompt.js');
+const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
+const { COLLECTOR_AGENT_TYPES } = await import('../src/agents/shared/collectorProfile.js');
+
+const NOW = new Date('2026-03-01T10:00:00Z');
+const capital = describeAgentType('declaration_of_capital', NOW)!;
+const annual = describeAgentType('annual_report_assistant', NOW)!;
+
+describe('describeAgentType', () => {
+  it('every collector agent type has a description; an unknown type has none', () => {
+    for (const id of COLLECTOR_AGENT_TYPES) assert.equal(describeAgentType(id, NOW)?.agentType, id);
+    assert.equal(describeAgentType('no_such_type', NOW), undefined);
+  });
+
+  it('four system blocks in order, each agent type with its own template', () => {
+    for (const d of [capital, annual]) {
+      assert.deepEqual(d.systemBlocks.map((b) => b.key), ['template', 'scheduling_contract', 'input_safety', 'calendar']);
+      for (const b of d.systemBlocks) assert.ok(b.text.length > 50, b.key);
+    }
+    assert.equal(capital.systemBlocks[0]!.text, profileFor('declaration_of_capital')!.promptTemplate);
+    assert.equal(annual.systemBlocks[0]!.text, profileFor('annual_report_assistant')!.promptTemplate);
+    assert.notEqual(capital.systemBlocks[0]!.text, annual.systemBlocks[0]!.text);
+  });
+
+  it('the placeholder stays visible, and with the year filled in the joined blocks are the planner system prompt', () => {
+    assert.deepEqual(capital.placeholders, ['tax_year']);
+    assert.ok(capital.systemBlocks[0]!.text.includes('{{tax_year}}'));
+    for (const d of [capital, annual]) {
+      const joined = d.systemBlocks.map((b) => b.text).join(d.systemBlockSeparator);
+      assert.equal(joined.replaceAll('{{tax_year}}', '2025'), buildSystemPrompt(2025, NOW, profileFor(d.agentType)!));
+    }
+  });
+
+  it('the input-safety block of the annual report names INTAKE QUESTIONS; the capital one does not', () => {
+    const safety = (d: typeof capital) => d.systemBlocks.find((b) => b.key === 'input_safety')!.text;
+    assert.ok(safety(annual).includes('INTAKE QUESTIONS'));
+    assert.ok(!safety(capital).includes('INTAKE QUESTIONS'));
+  });
+
+  it('the input sections follow the planner order and differ per agent type', () => {
+    const names = (d: typeof capital) => d.inputSections.map((s) => s.name);
+    assert.deepEqual(names(capital).slice(0, 2), ['SUBMITTED QUESTIONNAIRE', 'DOCUMENT TYPE REQUIREMENTS']);
+    assert.equal(names(capital).at(-2), 'RUN CONTEXT');
+    assert.ok(names(capital).at(-1)!.startsWith('MESSAGE THREAD - NEW MESSAGES'));
+    assert.equal(capital.inputSections.filter((s) => s.group === 'stable').at(-1)!.name, 'COLLECTION DEADLINE');
+    assert.ok(!names(capital).includes('INTAKE QUESTIONS'));
+    assert.ok(names(annual).includes('INTAKE QUESTIONS') && !names(annual).includes('SUBMITTED QUESTIONNAIRE'));
+    const drafts = capital.inputSections.find((s) => s.name.startsWith('UNSENT DRAFTS'))!;
+    assert.match(drafts.presentWhen, /not delivered/);
+  });
+
+  it('the tools differ per agent type, and the five ending tools are marked', () => {
+    const toolNames = (d: typeof capital) => d.tools.map((t) => t.name);
+    assert.ok(toolNames(annual).includes('record_answer'));
+    assert.ok(!toolNames(annual).includes('state_cost') && !toolNames(annual).includes('state_vehicle'));
+    assert.ok(toolNames(capital).includes('state_cost') && !toolNames(capital).includes('record_answer'));
+    for (const d of [capital, annual]) {
+      assert.deepEqual(
+        d.tools.filter((t) => t.terminal).map((t) => t.name).sort(),
+        ['client_declined', 'goal_complete', 'send_whatsapp_template', 'send_whatsapp_text', 'wait'],
+      );
+    }
+  });
+
+  it('the capital declaration settles its list from the questionnaire; the annual report asks questions', () => {
+    assert.equal(capital.intake, 'form');
+    assert.deepEqual(capital.questions, []);
+    assert.equal(annual.intake, 'questions');
+    assert.ok(annual.questions.length > 0 && annual.questions.every((q) => q.key && q.textHe));
+    assert.ok(capital.documentTypes.length > 0 && capital.documentTypes.every((t) => t.key && t.name));
+    assert.ok(annual.documentTypes.every((t) => t.key.startsWith('ar_')));
+  });
+});

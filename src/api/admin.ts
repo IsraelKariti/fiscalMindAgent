@@ -11,6 +11,7 @@ import * as waSenders from '../db/queries/waSenders.js';
 import * as whitelist from '../db/queries/whitelist.js';
 import { getAgentType, getAgentTypeIfKnown, listAgentTypes } from '../agents/registry.js';
 import { getKillSwitchState, setKillSwitch } from '../agents/killSwitch.js';
+import { describeAgentType } from '../agents/shared/agentTypeDescription.js';
 import * as clients from '../db/queries/clients.js';
 import { getHoldsFresh } from '../llm/providerOutage.js';
 import * as accountantKeys from '../db/queries/accountantAnthropicKeys.js';
@@ -336,6 +337,21 @@ function parseInstanceLocalPart(raw: string): { localPart: string } | { status: 
  * (deliberately chosen by the admin with the accountant — there is no
  * auto-derivation anywhere); a re-enable keeps the instance's existing address.
  */
+/**
+ * GET /api/admin/agent-types/:agentType — what the planner of one agent type
+ * sends to the model: the system instructions block by block, the input
+ * sections in order, the tools, the intake questions and the document types
+ * (openspec `admin-agent-type-page`). Read-only.
+ */
+export const adminGetAgentType: RequestHandler = async (req, res) => {
+  const description = describeAgentType(String(req.params.agentType), new Date());
+  if (!description) {
+    res.status(404).json({ error: 'Agent type not found.' });
+    return;
+  }
+  res.json(description);
+};
+
 export const adminEnableAgent: RequestHandler = async (req, res) => {
   const userId = z.string().uuid().safeParse(req.params.userId);
   const parsed = AgentEnableSchema.safeParse(req.body);

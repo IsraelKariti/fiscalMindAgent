@@ -57,6 +57,6 @@ test('the planner prompt carries the untrusted-data doctrine (token named by pos
   // openspec cache-submitted-questionnaire: the questionnaire (when submitted) opens the input, then the earlier conversation.
   const body = planner.query[0]!.parts[0]!.body;
   assert.ok(body.startsWith('--- SUBMITTED QUESTIONNAIRE [{{token}}] ---'));
-  assert.ok(body.indexOf('--- SUBMITTED QUESTIONNAIRE') < body.indexOf('--- MESSAGE THREAD - EARLIER MESSAGES [{{token}}] ---'));
+  assert.ok(body.indexOf('--- SUBMITTED QUESTIONNAIRE') < body.indexOf('--- MESSAGE THREAD - EARLIER MESSAGES (chronological) [{{token}}] ---'));
   assert.equal(body.split('--- SUBMITTED QUESTIONNAIRE').length, 2);
 });

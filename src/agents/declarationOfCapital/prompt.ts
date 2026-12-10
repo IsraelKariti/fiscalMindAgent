@@ -43,6 +43,13 @@ export const PLATFORM_SECTIONS = {
   teamQuestions: 'TEAM QUESTIONS',
 } as const;
 
+/** The client's document list. Not a platform section: its lines carry client-sourced names. */
+export const DOCUMENTS_SECTION = 'REQUIRED DOCUMENTS';
+/** The questionnaire the client filled before the conversation (a `form` type only). */
+export const QUESTIONNAIRE_SECTION = 'SUBMITTED QUESTIONNAIRE';
+/** The agent's own replies that never reached the client. */
+export const UNSENT_DRAFTS_SECTION = 'UNSENT DRAFTS (your own earlier replies — NEVER DELIVERED, the client has not read them)';
+
 /** Everything the prompt tells the LLM about the WhatsApp channel's current availability. */
 export interface WaChannelState {
   /** Client opted in + sender number assigned + something is actually sendable. */
@@ -160,11 +167,41 @@ export function buildSystemPrompt(
   /** The collector profile of the client's agent type; the declaration of capital's by default. */
   profile: CollectorProfile = CAPITAL_PROFILE,
 ): string {
+  return systemPromptBlocks(taxYear, now, profile)
+    .map((block) => block.text)
+    .join(SYSTEM_BLOCK_SEPARATOR);
+}
+
+/** The parts of the planner's system prompt, in the order the model receives them. */
+export const SYSTEM_BLOCK_KEYS = ['template', 'scheduling_contract', 'input_safety', 'calendar'] as const;
+export type SystemBlockKey = (typeof SYSTEM_BLOCK_KEYS)[number];
+
+export interface SystemPromptBlock {
+  key: SystemBlockKey;
+  text: string;
+}
+
+/** What stands between two blocks of the system prompt. */
+export const SYSTEM_BLOCK_SEPARATOR = '\n\n';
+
+/**
+ * The planner's system prompt as its named blocks, in order: the template of
+ * the agent type, the scheduling contract, the input-safety rule and the
+ * calendar. buildSystemPrompt joins them, and the admin's agent type screen
+ * shows them (openspec `admin-agent-type-page`), so both read one list.
+ * The contract and the rule come AFTER the template so no template edit can
+ * drop them; the calendar is last because it changes at local midnight.
+ */
+export function systemPromptBlocks(taxYear: number | undefined, now: Date, profile: CollectorProfile = CAPITAL_PROFILE): SystemPromptBlock[] {
   const rendered = renderPromptTemplate(profile.promptTemplate, {
     tax_year: String(taxYear ?? now.getFullYear() - 1),
   });
-  // The doctrine is appended AFTER the template so no template edit can drop it.
-  return `${rendered}\n\n${KEEPALIVE_CONTRACT}\n\n${buildUntrustedDataDoctrine(platformSectionNames(profile))}\n\n${buildUpcomingDatesBlock(now)}`;
+  return [
+    { key: 'template', text: rendered },
+    { key: 'scheduling_contract', text: KEEPALIVE_CONTRACT },
+    { key: 'input_safety', text: buildUntrustedDataDoctrine(platformSectionNames(profile)) },
+    { key: 'calendar', text: buildUpcomingDatesBlock(now) },
+  ];
 }
 
 /** The accountant's display name as the planner prompt shows it (same chain as closingMessage.ts). */
@@ -426,7 +463,7 @@ export function buildDocumentsSection(
   // are never re-requested nor presented as "doesn't have".
   const live = documents.filter((d) => d.status !== 'retired');
   if (live.length === 0) {
-    return `${fence(token, 'REQUIRED DOCUMENTS')}\n(none configured)\n${endFence(token, 'REQUIRED DOCUMENTS')}`;
+    return `${fence(token, DOCUMENTS_SECTION)}\n(none configured)\n${endFence(token, DOCUMENTS_SECTION)}`;
   }
   const lines = live.map((doc) => {
     // A document the client does not have (openspec `slim-not-required-rows`)
@@ -487,7 +524,7 @@ export function buildDocumentsSection(
     const extra = extras.length > 0 ? ` | ${extras.join(' | ')}` : '';
     return `[id: ${doc.id}] ${sanitizeInline(doc.name, 200)}${description} | status: ${doc.status}${extra}`;
   });
-  return `${fence(token, 'REQUIRED DOCUMENTS')}\n${lines.join('\n')}\n${endFence(token, 'REQUIRED DOCUMENTS')}`;
+  return `${fence(token, DOCUMENTS_SECTION)}\n${lines.join('\n')}\n${endFence(token, DOCUMENTS_SECTION)}`;
 }
 
 /**
@@ -518,7 +555,7 @@ export function buildFormAnswersSection(token: string, client: ClientRow): strin
     .filter((p) => p.question !== '' && p.answer.trim() !== '');
   if (pairs.length === 0) return '';
   const lines = pairs.map((p) => `שאלה: ${p.question}\nתשובה: ${p.answer}`).join('\n\n');
-  return `${fence(token, 'SUBMITTED QUESTIONNAIRE')}\n${lines}\n${endFence(token, 'SUBMITTED QUESTIONNAIRE')}`;
+  return `${fence(token, QUESTIONNAIRE_SECTION)}\n${lines}\n${endFence(token, QUESTIONNAIRE_SECTION)}`;
 }
 
 /**
@@ -746,7 +783,7 @@ const UNSENT_DRAFT_BODY_MAX = 1_500;
  */
 export function buildUnsentDraftsSection(token: string, drafts: EmailRow[]): string {
   if (drafts.length === 0) return '';
-  const name = 'UNSENT DRAFTS (your own earlier replies — NEVER DELIVERED, the client has not read them)';
+  const name = UNSENT_DRAFTS_SECTION;
   const lines = drafts.map((draft, i) => {
     const reason =
       draft.status === 'held' || draft.review_status === 'pending' ? 'held for review' : 'replaced by a newer plan';
@@ -949,6 +986,159 @@ export function filesByMessage(
   return byMessage;
 }
 
+/**
+ * How often a part of the planner's input changes (openspec
+ * `planner-prompt-caching`): `fixed` after kickoff, `earlier` only grows,
+ * `stable` changes when the client's record changes, `volatile` changes on
+ * most runs, `new` is what the client wrote since the agent's last message.
+ */
+export type PlannerInputGroup = 'fixed' | 'earlier' | 'stable' | 'volatile' | 'new';
+
+export interface PlannerInputSection {
+  /** The section name exactly as its fence writes it. */
+  name: string;
+  group: PlannerInputGroup;
+  /** Whether a client of this agent type can get the section at all. */
+  appliesTo(profile: CollectorProfile): boolean;
+  /** What the section holds. */
+  holds: string;
+  /** When the section is in the input. */
+  presentWhen: string;
+}
+
+const everyType = (): boolean => true;
+
+/**
+ * Every section of the planner's input, in the order the model receives it.
+ * buildPrompt takes the order of the sections from this list, and the admin's
+ * agent type screen and LLM stages page show it (openspec
+ * `admin-agent-type-page`): moving a section is moving one entry here.
+ * The groups stay in the order fixed → earlier → stable → volatile → new.
+ */
+export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
+  {
+    name: QUESTIONNAIRE_SECTION,
+    group: 'fixed',
+    appliesTo: (profile) => profile.intake === 'form',
+    holds: 'The questions and answers of the questionnaire the client filled before the conversation.',
+    presentWhen: 'Only when the client submitted a questionnaire. Fixed after kickoff, so it opens the input.',
+  },
+  {
+    name: TYPE_REQUIREMENTS_SECTION,
+    group: 'fixed',
+    appliesTo: everyType,
+    holds: 'The requirements paragraph of every document type of the catalog, once per type. A REQUIRED DOCUMENTS line points to the entry of its type.',
+    presentWhen: 'Always. It depends on the tax year only, so only a deploy changes it.',
+  },
+  {
+    name: THREAD_SECTIONS.earlier,
+    group: 'earlier',
+    appliesTo: everyType,
+    holds: 'Every delivered message up to the last one of the agent, each with the files that came with it and their content analysis.',
+    presentWhen: 'Always. It only grows at its end.',
+  },
+  {
+    name: PLATFORM_SECTIONS.identity,
+    group: 'stable',
+    appliesTo: everyType,
+    holds: 'The client name, whether a national id is on file, the marital status and the spouse on file.',
+    presentWhen: 'Always.',
+  },
+  {
+    name: PLATFORM_SECTIONS.intake,
+    group: 'stable',
+    appliesTo: everyType,
+    holds: 'Where the document list stands: open clarification questions, unanswered intake questions, and whether the goal can complete.',
+    presentWhen: 'Always.',
+  },
+  {
+    name: PLATFORM_SECTIONS.teamQuestions,
+    group: 'stable',
+    appliesTo: everyType,
+    holds: 'The questions the agent asked the office team about this client, newest first, each open, answered or handled directly.',
+    presentWhen: 'Only when the agent asked the team at least one question.',
+  },
+  {
+    name: DOCUMENTS_SECTION,
+    group: 'stable',
+    appliesTo: everyType,
+    holds: 'The document list of the client: one line per item with its id, status and notes.',
+    presentWhen: 'Always.',
+  },
+  {
+    name: INTAKE_QUESTIONS_SECTION,
+    group: 'stable',
+    appliesTo: (profile) => profile.questions.length > 0,
+    holds: 'The predefined intake questions of the agent type, the document types each answer decides, and the answer recorded so far.',
+    presentWhen: 'Always for an agent type that asks intake questions in the chat.',
+  },
+  {
+    name: PLATFORM_SECTIONS.documentFetch,
+    group: 'stable',
+    appliesTo: (profile) => profile.features.documentFetch,
+    holds: 'Each website a document can be downloaded from: its documents, the state of the download, and the actions allowed now.',
+    presentWhen: 'Only when a download site applies to this client.',
+  },
+  {
+    name: PLATFORM_SECTIONS.deadline,
+    group: 'stable',
+    appliesTo: everyType,
+    holds: 'The date all documents should be collected by, and the days left.',
+    presentWhen: 'Only when a deadline is set. The days-left number changes once a day, so it is the last stable section.',
+  },
+  {
+    name: UNSENT_DRAFTS_SECTION,
+    group: 'volatile',
+    appliesTo: everyType,
+    holds: 'The replies the agent wrote that never reached the client: replaced by a newer plan, or held for review.',
+    presentWhen: 'Only when the agent has drafts that were not delivered.',
+  },
+  {
+    name: PLATFORM_SECTIONS.verification,
+    group: 'volatile',
+    appliesTo: everyType,
+    holds: 'The result of the automatic check of each file of this turn: approved, rejected with reasons, handed to the office, or not verified yet.',
+    presentWhen: 'Only in the run that follows a verification of this turn.',
+  },
+  {
+    name: PLATFORM_SECTIONS.whatsapp,
+    group: 'volatile',
+    appliesTo: everyType,
+    holds: 'Whether the 24h window is open, until when, and the approved templates.',
+    presentWhen: 'Always.',
+  },
+  {
+    name: PLATFORM_SECTIONS.runContext,
+    group: 'volatile',
+    appliesTo: everyType,
+    holds: 'The accountant, the client and their WhatsApp number, the start date, the clock, and the time since the last message.',
+    presentWhen: 'Always. It changes on every run, so it is the last section before the new messages.',
+  },
+  {
+    name: THREAD_SECTIONS.fresh,
+    group: 'new',
+    appliesTo: everyType,
+    holds: 'What the client wrote after the last message of the agent, with the files of each message. The model reads it last.',
+    presentWhen: 'Always. It says so when the client wrote nothing new.',
+  },
+];
+
+/** The sections of the planner's input a client of this agent type can get, in order. */
+export function plannerInputSectionsFor(profile: CollectorProfile): PlannerInputSection[] {
+  return PLANNER_INPUT_LAYOUT.filter((section) => section.appliesTo(profile));
+}
+
+/** The built sections of one group in layout order, the absent (empty) ones dropped. Every section of the group must be built. */
+function sectionsInLayoutOrder(group: PlannerInputGroup, built: ReadonlyMap<string, string>): string[] {
+  return PLANNER_INPUT_LAYOUT.filter((section) => section.group === group)
+    .map((section) => {
+      const text = built.get(section.name);
+      if (text === undefined) throw new Error(`planner input: section "${section.name}" of the layout was not built`);
+      return text;
+    })
+    .filter((text) => text !== '');
+}
+
 export interface Prompt {
   systemInstruction: string;
   contents: string;
@@ -1025,23 +1215,28 @@ export function buildPrompt(
   // The one exception is the collection deadline: its days-left number changes
   // once per UTC day, so it is the last stable section and a new day rewrites
   // no other stable block (openspec `move-deadline-to-stable-sections`).
-  const stableSections = [
-    buildClientIdentitySection(token, client, clientIdOnFile),
-    buildIntakeSection(token, intake),
-    buildTeamQuestionsSection(token, teamQuestions),
-    buildDocumentsSection(token, documents, taxYear, companySites),
-    buildIntakeQuestionsSection(token, collector.questions ?? []),
-    buildDocumentFetchSection(token, documentFetch),
-    buildDeadlineSection(token, client, now),
-  ].filter((s) => s !== '');
+  // Each section is built by its own function; the ORDER inside a group comes
+  // from PLANNER_INPUT_LAYOUT (openspec `admin-agent-type-page`).
+  // A type whose intake is the chat questions has no submitted questionnaire.
+  const built = new Map<string, string>([
+    [QUESTIONNAIRE_SECTION, profile.intake === 'form' ? buildFormAnswersSection(token, client) : ''],
+    [TYPE_REQUIREMENTS_SECTION, buildTypeRequirementsSection(token, taxYear, profile.catalog)],
+    [PLATFORM_SECTIONS.identity, buildClientIdentitySection(token, client, clientIdOnFile)],
+    [PLATFORM_SECTIONS.intake, buildIntakeSection(token, intake)],
+    [PLATFORM_SECTIONS.teamQuestions, buildTeamQuestionsSection(token, teamQuestions)],
+    [DOCUMENTS_SECTION, buildDocumentsSection(token, documents, taxYear, companySites)],
+    [INTAKE_QUESTIONS_SECTION, buildIntakeQuestionsSection(token, collector.questions ?? [])],
+    [PLATFORM_SECTIONS.documentFetch, buildDocumentFetchSection(token, documentFetch)],
+    [PLATFORM_SECTIONS.deadline, buildDeadlineSection(token, client, now)],
+    [UNSENT_DRAFTS_SECTION, buildUnsentDraftsSection(token, unsentDrafts)],
+    [PLATFORM_SECTIONS.verification, buildVerificationResultsSection(token, verificationResults, afterVerification)],
+    [PLATFORM_SECTIONS.whatsapp, buildWhatsAppSection(token, waState)],
+    [PLATFORM_SECTIONS.runContext, buildRunContextSection(token, client, accountant, history, now)],
+  ]);
+  const stableSections = sectionsInLayoutOrder('stable', built);
   // The volatile sections: they change on most runs (a turn's own drafts and
   // results, the 24h window, the clock). The clock is last.
-  const volatileSections = [
-    buildUnsentDraftsSection(token, unsentDrafts),
-    buildVerificationResultsSection(token, verificationResults, afterVerification),
-    buildWhatsAppSection(token, waState),
-    buildRunContextSection(token, client, accountant, history, now),
-  ].filter((s) => s !== '');
+  const volatileSections = sectionsInLayoutOrder('volatile', built);
   // Ordered by how often each part changes (openspec `planner-prompt-caching`):
   // the submitted questionnaire (fixed after kickoff), the document type
   // requirements (the whole catalog: changed only by a deploy), the earlier
@@ -1049,10 +1244,7 @@ export function buildPrompt(
   // sections, then the client's new messages, which the model must read last. Each message carries its
   // files (openspec `planner-files-under-messages`).
   const attachments = filesByMessage(history, files, lostFiles, selfEvidentFiles);
-  // A type whose intake is the chat questions has no submitted questionnaire.
-  const formAnswers = profile.intake === 'form' ? buildFormAnswersSection(token, client) : '';
-  const typeRequirements = buildTypeRequirementsSection(token, taxYear, profile.catalog);
-  const fixedParts = [formAnswers, typeRequirements].filter((s) => s !== '').map((s) => `${s}\n\n`);
+  const fixedParts = sectionsInLayoutOrder('fixed', built).map((s) => `${s}\n\n`);
   const oldParts = buildOldConversationParts(token, earlier, attachments);
   // One block per section (openspec `cache-map-section-blocks`): a block ends
   // exactly where its section ends, and the separator opens the next block, so

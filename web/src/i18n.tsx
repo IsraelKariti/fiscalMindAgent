@@ -1057,10 +1057,9 @@ const he = {
   agentTypeBlockWhen: 'מתי נשלח',
   agentTypeBlockChanges: 'כמה הוא משתנה',
   agentTypeCacheMarks: {
-    stored: 'נקודת מטמון: כל מה שנשלח עד כאן נשמר במטמון של המודל, והריצה הבאה קוראת אותו משם. משך השמירה נקבע במסך ההגדרות.',
-    loop: 'נקודת מטמון ל-5 דקות: הסבב הבא של אותה ריצה קורא מהמטמון את כל מה שנשלח עד כאן.',
+    '5m': 'נשמר במטמון ל-5 דקות',
+    '1h': 'נשמר במטמון לשעה',
   } as Record<string, string>,
-  agentTypeCacheMarkStableNote: 'הנקודה יושבת אחרי הבלוק היציב האחרון שנשלח בפועל.',
   agentTypeQuestionsTitle: 'שאלות הפתיחה',
   agentTypeQuestionsDesc: 'השאלות הקבועות שהסוכן שואל את הלקוח בשיחה.',
   agentTypeQuestionDecides: 'קובעת את',

@@ -23,13 +23,13 @@ const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
 const { COLLECTOR_AGENT_TYPES } = await import('../src/agents/shared/collectorProfile.js');
 
 const NOW = new Date('2026-03-01T10:00:00Z');
-const capital = describeAgentType('declaration_of_capital', NOW)!;
-const annual = describeAgentType('annual_report_assistant', NOW)!;
+const capital = describeAgentType('declaration_of_capital', NOW, '1h')!;
+const annual = describeAgentType('annual_report_assistant', NOW, '1h')!;
 
 describe('describeAgentType', () => {
   it('every collector agent type has a description; an unknown type has none', () => {
-    for (const id of COLLECTOR_AGENT_TYPES) assert.equal(describeAgentType(id, NOW)?.agentType, id);
-    assert.equal(describeAgentType('no_such_type', NOW), undefined);
+    for (const id of COLLECTOR_AGENT_TYPES) assert.equal(describeAgentType(id, NOW, '5m')?.agentType, id);
+    assert.equal(describeAgentType('no_such_type', NOW, '5m'), undefined);
   });
 
   it('four system blocks in order, each agent type with its own template', () => {
@@ -72,15 +72,15 @@ describe('describeAgentType', () => {
     for (const b of [...capital.inputBlocks, ...annual.inputBlocks]) assert.match(b.holds + b.presentWhen, /[א-ת]/, b.name);
   });
 
-  it('the cache marks: the end of the instructions, the earlier messages, the last stable block, and the new messages (loop)', () => {
+  it('the cache marks: the end of the instructions, the earlier messages, the last stable block with the lifetime the admin set, and the new messages always for 5 minutes', () => {
     for (const d of [capital, annual]) {
-      assert.deepEqual(d.systemBlocks.filter((b) => b.cacheMark).map((b) => [b.key, b.cacheMark]), [['calendar', 'stored']]);
+      assert.deepEqual(d.systemBlocks.filter((b) => b.cacheMark).map((b) => [b.key, b.cacheMark]), [['calendar', '1h']]);
       assert.deepEqual(
         d.inputBlocks.filter((b) => b.cacheMark).map((b) => [b.name.split(' (')[0], b.cacheMark]),
         [
-          ['MESSAGE THREAD - EARLIER MESSAGES', 'stored'],
-          ['COLLECTION DEADLINE', 'stored'],
-          ['MESSAGE THREAD - NEW MESSAGES', 'loop'],
+          ['MESSAGE THREAD - EARLIER MESSAGES', '1h'],
+          ['COLLECTION DEADLINE', '1h'],
+          ['MESSAGE THREAD - NEW MESSAGES', '5m'],
         ],
       );
     }

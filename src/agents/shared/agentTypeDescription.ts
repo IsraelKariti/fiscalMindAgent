@@ -9,6 +9,8 @@ import {
   type SystemBlockKey,
 } from '../declarationOfCapital/prompt.js';
 import { profileFor } from './collectorProfile.js';
+import type { CacheTtl } from '../../llm/cost.js';
+import { LOOP_CACHE_TTL } from '../../llm/wireRequest.js';
 
 /**
  * One agent type as the admin's agent type screen shows it (openspec
@@ -35,12 +37,12 @@ export interface AgentTypeDescription {
 }
 
 /**
- * A cache mark an Anthropic request carries after a block (wireRequest.ts ·
- * cacheMarksOf): `stored` = the lifetime the admin set, on the instructions
- * and on the two reusable starts of the input; `loop` = 5 minutes, on the
- * newest message, read by the next turn of the same run.
+ * The lifetime of the cache mark an Anthropic request carries after a block
+ * (wireRequest.ts · cacheMarksOf): the lifetime the admin set on the
+ * instructions and on the two reusable starts of the input; always 5 minutes
+ * on the newest message, which the next turn of the same run reads.
  */
-export type CacheMarkKind = 'stored' | 'loop';
+export type CacheMarkKind = CacheTtl;
 
 function placeholdersOf(text: string): string[] {
   const found = new Set<string>();
@@ -52,8 +54,9 @@ function placeholdersOf(text: string): string[] {
  * Describes one agent type, or returns undefined for a type with no collector
  * profile. The template block is the unrendered template ({{tax_year}} stays
  * visible: it is filled per client); the calendar block is the one of `now`.
+ * `cacheTtl` is the lifetime the admin set (getAnthropicCacheTtl).
  */
-export function describeAgentType(agentType: string, now: Date): AgentTypeDescription | undefined {
+export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheTtl): AgentTypeDescription | undefined {
   const profile = profileFor(agentType);
   if (!profile) return undefined;
   const terminal = new Set<string>(TERMINAL_TOOL_NAMES);
@@ -62,12 +65,12 @@ export function describeAgentType(agentType: string, now: Date): AgentTypeDescri
   const systemBlocks = blocks.map((block, i) => ({
     key: block.key,
     text: block.key === 'template' ? profile.promptTemplate : block.text,
-    cacheMark: i === blocks.length - 1 ? ('stored' as const) : null,
+    cacheMark: i === blocks.length - 1 ? cacheTtl : null,
   }));
   const sections = plannerInputSectionsFor(profile);
   const lastOfGroup = (group: PlannerInputGroup): string | undefined => sections.filter((s) => s.group === group).at(-1)?.name;
   const storedAfter = new Set(PLANNER_CACHE_BOUNDARY_GROUPS.map(lastOfGroup));
-  const cacheMarkOf = (name: string): CacheMarkKind | null => (storedAfter.has(name) ? 'stored' : name === sections.at(-1)?.name ? 'loop' : null);
+  const cacheMarkOf = (name: string): CacheMarkKind | null => (storedAfter.has(name) ? cacheTtl : name === sections.at(-1)?.name ? LOOP_CACHE_TTL : null);
   const meanings: Record<string, string> = PROMPT_PLACEHOLDER_MEANINGS;
   return {
     agentType: profile.agentType,

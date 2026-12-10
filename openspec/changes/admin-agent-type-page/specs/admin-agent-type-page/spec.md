@@ -80,7 +80,11 @@ The tools SHALL be shown in the order the request carries them: each with its na
 - **THEN** the clipboard holds the text of that block only
 
 ### Requirement: The screen marks where the cache marks sit
-The screen SHALL show, with an icon and one line of text, each place where an Anthropic request carries a cache mark: after the last block of the system instructions, after the earlier messages, after the last stable input block, and after the new messages. The mark after the new messages SHALL say it lasts 5 minutes and serves the next turn of the same run. The other marks SHALL say the lifetime is set on the settings screen.
+The screen SHALL show, with an icon and one line of text, each place where an Anthropic request carries a cache mark: after the last block of the system instructions, after the earlier messages, after the last stable input block, and after the new messages. The text of a mark SHALL say only that the content is saved to the cache and for how long: 5 minutes or one hour. The mark after the new messages is always 5 minutes; the other marks show the lifetime currently set on the settings screen.
+
+#### Scenario: Lifetime of one hour
+- **WHEN** the cache lifetime on the settings screen is one hour
+- **THEN** the marks after the calendar, the earlier messages and COLLECTION DEADLINE say one hour, and the mark after the new messages says 5 minutes
 
 #### Scenario: Four marks
 - **WHEN** the screen of an agent type opens

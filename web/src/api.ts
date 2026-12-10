@@ -1162,8 +1162,8 @@ export interface LlmStageTool {
   parameters: Record<string, unknown>;
 }
 
-/** A cache mark after a block: `stored` = the lifetime the admin set, `loop` = 5 minutes for the next turn of the run. */
-export type CacheMarkKind = 'stored' | 'loop';
+/** The lifetime of the cache mark after a block. */
+export type CacheMarkKind = '5m' | '1h';
 
 /** How often a block of the planner's input changes. */
 export type PlannerInputGroup = 'fixed' | 'earlier' | 'stable' | 'volatile' | 'new';

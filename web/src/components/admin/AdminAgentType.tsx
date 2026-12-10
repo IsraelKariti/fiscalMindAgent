@@ -34,7 +34,7 @@ function BlockName({ name }: { name: string }) {
 }
 
 /** A cache mark between two blocks: everything sent up to here is stored by the provider. */
-function CacheMark({ kind, note }: { kind: CacheMarkKind; note?: string }) {
+function CacheMark({ kind }: { kind: CacheMarkKind }) {
   const { t } = useT();
   return (
     <div className="agent-type-cache-mark" data-cache-mark={kind}>
@@ -43,10 +43,7 @@ function CacheMark({ kind, note }: { kind: CacheMarkKind; note?: string }) {
         <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
         <path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
       </svg>
-      <span>
-        {t.agentTypeCacheMarks[kind] ?? kind}
-        {note && <span className="muted">{note}</span>}
-      </span>
+      <span>{t.agentTypeCacheMarks[kind] ?? kind}</span>
     </div>
   );
 }
@@ -239,7 +236,7 @@ export function AdminAgentType({ agentType, onBack }: Props) {
                     <dd>{t.agentTypeInputGroups[block.group] ?? block.group}</dd>
                   </dl>
                 </section>
-                {block.cacheMark && <CacheMark kind={block.cacheMark} note={block.group === 'stable' ? t.agentTypeCacheMarkStableNote : undefined} />}
+                {block.cacheMark && <CacheMark kind={block.cacheMark} />}
               </div>
             ))}
           </div>

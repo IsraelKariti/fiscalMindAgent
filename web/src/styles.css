@@ -7007,9 +7007,9 @@ div.llm-query-item > .llm-query-item-text {
 /* A cache mark between two blocks: everything above it is stored. */
 .agent-type-cache-mark {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 8px 14px;
   border: 1px dashed rgba(251, 191, 36, 0.45);
   border-radius: 10px;
   background: var(--pending-bg);
@@ -7018,10 +7018,6 @@ div.llm-query-item > .llm-query-item-text {
 }
 .agent-type-cache-mark svg {
   flex: none;
-  margin-block-start: 2px;
-}
-.agent-type-cache-mark .muted {
-  display: block;
 }
 .agent-type-row {
   padding-block: 10px;

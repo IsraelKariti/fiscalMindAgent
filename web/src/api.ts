@@ -1138,11 +1138,8 @@ export interface LlmStage {
   title: string;
   file: string;
   gate: string;
-  model: string;
-  provider: string;
-  /** The backup model on another provider (openspec `llm-model-settings`), or null when the stage has none. */
-  backupModel: string | null;
-  backupProvider: string | null;
+  /** The models of this stage, once per agent type that runs it (openspec `agent-type-model-settings`); a backup of null = none. */
+  models: { agentType: string; model: string; provider: string; backupModel: string | null; backupProvider: string | null }[];
   temperature: number;
   placeholders: string[];
   /** `schema` is set when the variant has an answer schema of its own (the extraction stage: one per document type). */
@@ -1238,12 +1235,18 @@ export interface GeminiModelState {
   /** True when set by an admin; false while running on the server's env default. */
   isCustom: boolean;
   updatedAt: string | null;
-  /** Per-call-site default; null = follows the global model. */
-  purposes: Record<LlmCallPurpose, string | null>;
-  /** Per-call-site backup model on another provider; null = none (openspec `llm-model-settings`). */
-  backups: Record<LlmCallPurpose, string | null>;
   options: string[];
-  /** The Anthropic prompt-cache lifetime, one platform-wide value. */
+}
+
+/** The models of one agent type (GET /admin/agent-types/:agentType/models, openspec `agent-type-model-settings`). */
+export interface AgentTypeModelsState {
+  agentType: string;
+  /** The platform-wide model: what a stage with no pick runs on. */
+  defaultModel: string;
+  /** The stages this agent type runs. model null = follows the platform-wide model; backup null = none. */
+  stages: { purpose: LlmCallPurpose; model: string | null; backup: string | null }[];
+  options: string[];
+  /** The Anthropic prompt-cache lifetime of this agent type. */
   cacheTtl: CacheTtl;
   /** Whether the deployment can call Anthropic; the lifetime picker shows only then. */
   anthropicAvailable: boolean;
@@ -1872,12 +1875,13 @@ export const api = {
   adminGetModel: () => request<GeminiModelState>('/admin/model'),
   adminSetModel: (model: string) =>
     request<GeminiModelState>('/admin/model', { method: 'PUT', body: JSON.stringify({ model }) }),
-  adminSetPurposeModel: (purpose: LlmCallPurpose, model: string | null) =>
-    request<GeminiModelState>('/admin/model/purpose', { method: 'PUT', body: JSON.stringify({ purpose, model }) }),
-  adminSetPurposeBackupModel: (purpose: LlmCallPurpose, model: string | null) =>
-    request<GeminiModelState>('/admin/model/purpose/backup', { method: 'PUT', body: JSON.stringify({ purpose, model }) }),
-  adminSetCacheTtl: (cacheTtl: CacheTtl) =>
-    request<GeminiModelState>('/admin/model/cache-ttl', { method: 'PUT', body: JSON.stringify({ cacheTtl }) }),
+  adminGetAgentTypeModels: (agentType: string) => request<AgentTypeModelsState>(`/admin/agent-types/${encodeURIComponent(agentType)}/models`),
+  adminSetAgentTypePurposeModel: (agentType: string, purpose: LlmCallPurpose, model: string | null) =>
+    request<AgentTypeModelsState>(`/admin/agent-types/${encodeURIComponent(agentType)}/models/purpose`, { method: 'PUT', body: JSON.stringify({ purpose, model }) }),
+  adminSetAgentTypePurposeBackupModel: (agentType: string, purpose: LlmCallPurpose, model: string | null) =>
+    request<AgentTypeModelsState>(`/admin/agent-types/${encodeURIComponent(agentType)}/models/purpose/backup`, { method: 'PUT', body: JSON.stringify({ purpose, model }) }),
+  adminSetAgentTypeCacheTtl: (agentType: string, cacheTtl: CacheTtl) =>
+    request<AgentTypeModelsState>(`/admin/agent-types/${encodeURIComponent(agentType)}/models/cache-ttl`, { method: 'PUT', body: JSON.stringify({ cacheTtl }) }),
   adminGetKillSwitch: () => request<KillSwitchState>('/admin/kill-switch'),
   adminGetLlmOutage: () => request<LlmOutageState>('/admin/llm-outage'),
   adminGetAnthropicKeys: (userId: string) => request<AnthropicKeysState>(`/admin/accountants/${encodeURIComponent(userId)}/anthropic-keys`),

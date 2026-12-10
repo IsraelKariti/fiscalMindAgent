@@ -9,7 +9,7 @@ import { checkAnthropicKey } from '../llm/anthropicKeyCheck.js';
 import { raiseAlert } from '../alerts/raiseAlert.js';
 import { recordAudit } from '../audit/audit.js';
 import { loadAgentContext } from '../agents/resolve.js';
-import { getGeminiModel, resolveBackupModel } from '../llm/modelSettings.js';
+import { agentTypeOfInstance, getGeminiModel, resolveBackupModel } from '../llm/modelSettings.js';
 import { providerForModel } from '../llm/modelCatalog.js';
 import { getHolds, getHoldsFresh, noteProbeFailure, releaseHold, reportRecovered } from '../llm/providerOutage.js';
 import {
@@ -113,16 +113,16 @@ export function plannerRouteHeld(
  */
 export async function plannerHeld(clientId?: string): Promise<boolean> {
   const holds = await getHolds();
-  const primary = await getGeminiModel('planner');
-  const backup = await resolveBackupModel('planner', primary);
+  // The planner models are those of the client's agent type (openspec `agent-type-model-settings`).
+  const client = clientId ? await clients.getById(clientId) : null;
+  const agentType = await agentTypeOfInstance(client?.agent_instance_id);
+  const primary = await getGeminiModel('planner', agentType);
+  const backup = await resolveBackupModel('planner', primary, agentType);
   const primaryProvider = providerForModel(primary);
   const backupProvider = backup ? providerForModel(backup) : null;
   const usesAnthropic = primaryProvider === 'anthropic' || backupProvider === 'anthropic';
   let keys: AccountantKeyState = { dedicated: false };
-  if (usesAnthropic && clientId) {
-    const client = await clients.getById(clientId);
-    if (client?.user_id) keys = await resolveAnthropicKeys(client.user_id);
-  }
+  if (usesAnthropic && client?.user_id) keys = await resolveAnthropicKeys(client.user_id);
   if (Object.keys(holds).length === 0 && !isKeyHeld(keys)) return false;
   return plannerRouteHeld(holds, keys, primaryProvider, backupProvider);
 }

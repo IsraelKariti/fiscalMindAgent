@@ -37,6 +37,20 @@ export interface LlmStageQueryPart {
   body: string;
 }
 
+export interface LlmStageModels {
+  agentType: string;
+  model: string;
+  provider: string;
+  backupModel: string | null;
+  backupProvider: string | null;
+}
+
+/** One agent type as the stages page needs it: its id and the stages it runs. */
+export interface StageAgentType {
+  id: string;
+  stages: readonly LlmCallPurpose[];
+}
+
 export interface LlmStageDescription {
   purpose: LlmCallPurpose;
   title: string;
@@ -44,12 +58,13 @@ export interface LlmStageDescription {
   file: string;
   /** The code gate that checks this stage's answer before anything uses it. */
   gate: string;
-  /** The model the admin setting currently resolves to, and its provider. */
-  model: string;
-  provider: string;
-  /** The backup model on another provider (openspec `llm-model-settings`), or null when the stage has none. */
-  backupModel: string | null;
-  backupProvider: string | null;
+  /**
+   * The models of this stage, once per agent type that runs it (openspec
+   * `agent-type-model-settings`): the model the admin setting currently
+   * resolves to and its provider, and the backup model on another provider
+   * (openspec `llm-model-settings`) or null when the stage has none.
+   */
+  models: LlmStageModels[];
   temperature: number;
   placeholders: string[];
   prompts: LlmStagePrompt[];
@@ -92,7 +107,7 @@ function placeholdersOf(texts: string[]): string[] {
  */
 const PLANNER_INPUT_BODY = `${PLANNER_INPUT_LAYOUT.map((s) => `--- ${s.name} [{{token}}] --- (${s.holds} ${s.presentWhen}) …`).join(' ')}\n\nDecide the next action now.`;
 
-type StageStatic = Omit<LlmStageDescription, 'model' | 'provider' | 'backupModel' | 'backupProvider' | 'temperature' | 'placeholders'>;
+type StageStatic = Omit<LlmStageDescription, 'models' | 'temperature' | 'placeholders'>;
 
 const STAGES: StageStatic[] = [
   {
@@ -199,7 +214,7 @@ export function undocumentedPurposes(): string[] {
 }
 
 /** Static description (no DB): everything but the currently resolved models. */
-export function describeLlmStagesStatic(): Omit<LlmStageDescription, 'model' | 'provider' | 'backupModel' | 'backupProvider'>[] {
+export function describeLlmStagesStatic(): Omit<LlmStageDescription, 'models'>[] {
   return STAGES.map((s) => ({
     ...s,
     temperature: TEMPERATURES[s.purpose],
@@ -207,19 +222,26 @@ export function describeLlmStagesStatic(): Omit<LlmStageDescription, 'model' | '
   }));
 }
 
-/** The full description including the model (and backup) each purpose currently resolves to (admin settings). */
-export async function describeLlmStages(): Promise<LlmStageDescription[]> {
+/** The full description including the model (and backup) each stage currently resolves to, per agent type that runs it. */
+export async function describeLlmStages(agentTypes: readonly StageAgentType[]): Promise<LlmStageDescription[]> {
   return Promise.all(
-    describeLlmStagesStatic().map(async (s) => {
-      const model = await getGeminiModel(s.purpose);
-      const backupModel = await resolveBackupModel(s.purpose, model);
-      return {
-        ...s,
-        model,
-        provider: providerForModel(model),
-        backupModel,
-        backupProvider: backupModel ? providerForModel(backupModel) : null,
-      };
-    }),
+    describeLlmStagesStatic().map(async (s) => ({
+      ...s,
+      models: await Promise.all(
+        agentTypes
+          .filter((t) => t.stages.includes(s.purpose))
+          .map(async (t) => {
+            const model = await getGeminiModel(s.purpose, t.id);
+            const backupModel = await resolveBackupModel(s.purpose, model, t.id);
+            return {
+              agentType: t.id,
+              model,
+              provider: providerForModel(model),
+              backupModel,
+              backupProvider: backupModel ? providerForModel(backupModel) : null,
+            };
+          }),
+      ),
+    })),
   );
 }

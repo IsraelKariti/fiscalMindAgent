@@ -5,9 +5,14 @@ import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
 import { SchemaBlock } from './AdminLlmStages';
+import { AgentTypeModels } from './AgentTypeModels';
+import type { AgentTypeTab } from './route';
 
 interface Props {
   agentType: string;
+  /** The open tab; it is part of the address (openspec `agent-type-model-settings`). */
+  tab: AgentTypeTab;
+  onTab: (tab: AgentTypeTab) => void;
   /** Back to the list of agent types. */
   onBack: () => void;
 }
@@ -97,7 +102,7 @@ function FoldCard({ head, note, defaultOpen, children }: { head: ReactNode; note
  * drift from the request. Read-only; Hebrew except for the block names and the
  * texts the model itself receives.
  */
-export function AdminAgentType({ agentType, onBack }: Props) {
+export function AdminAgentType({ agentType, tab, onTab, onBack }: Props) {
   const { t } = useT();
   const ui = getAgentUIIfKnown(agentType);
   const [details, setDetails] = useState<AgentTypeDetails | null>(null);
@@ -167,12 +172,30 @@ export function AdminAgentType({ agentType, onBack }: Props) {
           </span>
         </div>
         {ui && <p className="muted">{t[ui.descriptionKey]}</p>}
-        <p className="muted">{t.agentTypeIntro}</p>
       </section>
+
+      {/* The tabs (openspec `agent-type-model-settings`): the prompt as it is sent, and the models of this agent type. */}
+      <div className="client-tabs" role="tablist" aria-label={ui ? t[ui.nameKey] : agentType}>
+        {(['prompt', 'models'] as const).map((key) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} className={`client-tab ${tab === key ? 'active' : ''}`} onClick={() => onTab(key)}>
+            {key === 'prompt' ? t.agentTypeTabPrompt : t.agentTypeTabModels}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'models' && state === 'ready' && <AgentTypeModels agentType={agentType} />}
+
+      {tab === 'prompt' && (
+        <section className="card">
+          <p className="muted" style={{ margin: 0 }}>
+            {t.agentTypeIntro}
+          </p>
+        </section>
+      )}
 
       {state === 'loading' && <p className="muted">{t.loading}</p>}
 
-      {details && (
+      {tab === 'prompt' && details && (
         <>
           <section className="card" data-part="variables">
             <h3 style={{ margin: 0 }}>{t.agentTypeVariablesTitle}</h3>

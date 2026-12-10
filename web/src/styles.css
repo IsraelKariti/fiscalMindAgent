@@ -6924,6 +6924,25 @@ div.llm-query-item > .llm-query-item-text {
 .agent-type-page .card {
   margin: 0;
 }
+/* The models tab (openspec `agent-type-model-settings`): one card per stage, the model and its backup side by side. */
+.agent-type-model-pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+.agent-type-model-pickers label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.agent-type-model-note {
+  font-size: 0.85em;
+}
+.llm-stage-models {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .agent-type-group {
   display: flex;
   flex-direction: column;

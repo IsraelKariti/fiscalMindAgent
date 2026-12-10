@@ -1,0 +1,121 @@
+// The admin addresses, with no browser or React import, so a unit test can load them (tests/adminRoute.test.ts).
+/**
+ * Admin navigation state, encoded in the URL hash so refresh, back/forward
+ * and deep links all work without a router dependency:
+ *   #/                                   platform overview
+ *   #/accountants                        roster table
+ *   #/accountants/:email                 one accountant's page
+ *   #/accountants/:email/agents/:type    one agent of that accountant
+ *   #/as/:email/...                      impersonation deep link (workspaceRoute.ts)
+ *                                        → that accountant's page, hash untouched
+ *   #/agents                             the agent types
+ *   #/agents/:agentType                  one agent type, prompt tab: its prompt, input sections and tools
+ *   #/agents/:agentType/models           one agent type, models tab: the model of each stage
+ *   #/usage                              LLM spend analytics
+ *   #/fallbacks                          share of LLM calls handed to the backup model
+ *   #/audit                              audit trail + anomaly alerts
+ *   #/review                             pilot message review queue
+ *   #/llm-calls                          per-call LLM log browser
+ *   #/llm-calls/:callId                  one call's drill-down (shareable)
+ *   #/site-access                        external-site access monitor
+ *   #/site-access/sessions/:id           one fetch session's step evidence
+ *   #/twilio                             Twilio phone numbers and who uses each
+ *   #/settings                           platform settings
+ */
+export type AdminRoute =
+  | { screen: 'overview' }
+  | { screen: 'accountants' }
+  | { screen: 'accountant'; email: string }
+  | { screen: 'agent'; email: string; agentType: string }
+  | { screen: 'agents' }
+  | { screen: 'agentType'; agentType: string; tab?: AgentTypeTab }
+  | { screen: 'usage' }
+  | { screen: 'siteAccess' }
+  | { screen: 'fetchEvidence'; sessionId: string }
+  | { screen: 'twilio' }
+  | { screen: 'versions' }
+  | { screen: 'fallbacks' }
+  | { screen: 'audit' }
+  | { screen: 'review' }
+  | { screen: 'llmCalls'; callId?: string }
+  | { screen: 'llmStages' }
+  | { screen: 'settings' };
+
+/** The tabs of the agent type screen (openspec `agent-type-model-settings`); no tab in the address = the prompt tab. */
+export type AgentTypeTab = 'prompt' | 'models';
+
+export function routeHash(route: AdminRoute): string {
+  switch (route.screen) {
+    case 'overview':
+      return '#/';
+    case 'accountants':
+      return '#/accountants';
+    case 'accountant':
+      return `#/accountants/${encodeURIComponent(route.email)}`;
+    case 'agent':
+      return `#/accountants/${encodeURIComponent(route.email)}/agents/${encodeURIComponent(route.agentType)}`;
+    case 'agents':
+      return '#/agents';
+    case 'agentType':
+      return `#/agents/${encodeURIComponent(route.agentType)}${route.tab === 'models' ? '/models' : ''}`;
+    case 'usage':
+      return '#/usage';
+    case 'siteAccess':
+      return '#/site-access';
+    case 'fetchEvidence':
+      return `#/site-access/sessions/${encodeURIComponent(route.sessionId)}`;
+    case 'twilio':
+      return '#/twilio';
+    case 'versions':
+      return '#/versions';
+    case 'fallbacks':
+      return '#/fallbacks';
+    case 'audit':
+      return '#/audit';
+    case 'review':
+      return '#/review';
+    case 'llmCalls':
+      return route.callId ? `#/llm-calls/${encodeURIComponent(route.callId)}` : '#/llm-calls';
+    case 'llmStages':
+      return '#/llm-stages';
+    case 'settings':
+      return '#/settings';
+  }
+}
+
+export function parseHash(hash: string): AdminRoute {
+  const parts = hash
+    .replace(/^#\/?/, '')
+    .split('/')
+    .filter(Boolean)
+    .map(decodeURIComponent);
+  if (parts[0] === 'settings') return { screen: 'settings' };
+  if (parts[0] === 'usage') return { screen: 'usage' };
+  if (parts[0] === 'site-access') {
+    if (parts[1] === 'sessions' && parts[2]) return { screen: 'fetchEvidence', sessionId: parts[2] };
+    return { screen: 'siteAccess' };
+  }
+  if (parts[0] === 'twilio') return { screen: 'twilio' };
+  if (parts[0] === 'versions') return { screen: 'versions' };
+  if (parts[0] === 'fallbacks') return { screen: 'fallbacks' };
+  if (parts[0] === 'audit') return { screen: 'audit' };
+  if (parts[0] === 'review') return { screen: 'review' };
+  if (parts[0] === 'llm-calls') return parts[1] ? { screen: 'llmCalls', callId: parts[1] } : { screen: 'llmCalls' };
+  if (parts[0] === 'llm-stages') return { screen: 'llmStages' };
+  if (parts[0] === 'agents') {
+    if (!parts[1]) return { screen: 'agents' };
+    return parts[2] === 'models' ? { screen: 'agentType', agentType: parts[1], tab: 'models' } : { screen: 'agentType', agentType: parts[1] };
+  }
+  // A workspace deep link (#/as/:email/agents/:instanceId/clients/:clientId)
+  // opened by an admin who isn't impersonating: show that accountant's page.
+  // The hash is deliberately not rewritten — it survives the "view as" reload,
+  // and the workspace then continues straight to the linked agent + client.
+  if (parts[0] === 'as' && parts[1]) return { screen: 'accountant', email: parts[1] };
+  if (parts[0] === 'accountants') {
+    const email = parts[1];
+    if (!email) return { screen: 'accountants' };
+    if (parts[2] === 'agents' && parts[3]) return { screen: 'agent', email, agentType: parts[3] };
+    return { screen: 'accountant', email };
+  }
+  return { screen: 'overview' };
+}

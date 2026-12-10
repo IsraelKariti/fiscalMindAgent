@@ -267,7 +267,12 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
         {route.screen === 'agents' && accountants && (
           <AdminAgents accountants={accountants} onOpen={(agentType) => navigate({ screen: 'agentType', agentType })} />
         )}
-        {route.screen === 'agentType' && <AdminAgentType agentType={route.agentType} onBack={() => navigate({ screen: 'agents' })} />}
+        {route.screen === 'agentType' && <AdminAgentType
+            agentType={route.agentType}
+            tab={route.tab ?? 'prompt'}
+            onTab={(tab) => navigate(tab === 'models' ? { screen: 'agentType', agentType: route.agentType, tab } : { screen: 'agentType', agentType: route.agentType })}
+            onBack={() => navigate({ screen: 'agents' })}
+          />}
 
         {route.screen === 'usage' && accountants && <AdminUsage accountants={accountants} />}
         {route.screen === 'siteAccess' && <AdminSiteAccess />}

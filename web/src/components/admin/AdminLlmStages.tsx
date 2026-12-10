@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, type LlmOutageState, type LlmStage } from '../../api';
+import { getAgentUIIfKnown } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
@@ -228,16 +229,23 @@ function StageCard({ stage, onViewCalls, holds }: { stage: LlmStage; onViewCalls
           </div>
         </div>
         <div className="llm-stage-meta" dir="ltr">
-          <span className="badge badge-neutral">
-            {t.llmStageModel}: {MODEL_LABELS[stage.model] ?? stage.model} ({stage.provider})
-          </span>
-          {/* A held provider (openspec `llm-provider-outage`). */}
-          <HeldProviderChip provider={stage.provider} holds={holds} />
-          {/* The backup model on another provider (openspec `llm-model-settings`), or none. */}
-          <span className="badge badge-neutral">
-            {t.llmBackupLabel}:{' '}
-            {stage.backupModel ? `${MODEL_LABELS[stage.backupModel] ?? stage.backupModel} (${stage.backupProvider})` : t.llmBackupNone}
-          </span>
+          {/* One model line per agent type that runs the stage (openspec `agent-type-model-settings`). */}
+          {stage.models.map((m) => {
+            const ui = getAgentUIIfKnown(m.agentType);
+            return (
+              <span key={m.agentType} className="llm-stage-models" data-agent-type={m.agentType}>
+                <span className="badge badge-neutral">
+                  <span dir="rtl">{ui ? t[ui.nameKey] : m.agentType}</span> · {t.llmStageModel}: {MODEL_LABELS[m.model] ?? m.model} ({m.provider})
+                </span>
+                {/* A held provider (openspec `llm-provider-outage`). */}
+                <HeldProviderChip provider={m.provider} holds={holds} />
+                {/* The backup model on another provider (openspec `llm-model-settings`), or none. */}
+                <span className="badge badge-neutral">
+                  {t.llmBackupLabel}: {m.backupModel ? `${MODEL_LABELS[m.backupModel] ?? m.backupModel} (${m.backupProvider})` : t.llmBackupNone}
+                </span>
+              </span>
+            );
+          })}
           <span className="badge badge-neutral">
             {t.llmStageTemperature}: {stage.temperature}
           </span>

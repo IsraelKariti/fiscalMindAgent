@@ -59,9 +59,10 @@ import {
   adminGetTiedRowsRepair,
   adminStartTiedRowsRepair,
   adminSetModel,
-  adminSetPurposeBackupModel,
-  adminSetCacheTtl,
-  adminSetPurposeModel,
+  adminGetAgentTypeModels,
+  adminSetAgentTypePurposeBackupModel,
+  adminSetAgentTypeCacheTtl,
+  adminSetAgentTypePurposeModel,
   adminSetWhitelistHebrewName,
   requireAdmin,
   startImpersonation,
@@ -173,9 +174,6 @@ apiRouter.get('/admin/alerts', wrap(requireAdmin), wrap(adminListAlerts));
 apiRouter.post('/admin/alerts/:id/ack', wrap(requireAdmin), wrap(adminAckAlert));
 apiRouter.get('/admin/model', wrap(requireAdmin), wrap(adminGetModel));
 apiRouter.put('/admin/model', wrap(requireAdmin), wrap(adminSetModel));
-apiRouter.put('/admin/model/purpose', wrap(requireAdmin), wrap(adminSetPurposeModel));
-apiRouter.put('/admin/model/purpose/backup', wrap(requireAdmin), wrap(adminSetPurposeBackupModel));
-apiRouter.put('/admin/model/cache-ttl', wrap(requireAdmin), wrap(adminSetCacheTtl));
 apiRouter.get('/admin/llm-budget', wrap(requireAdmin), wrap(adminGetLlmBudget));
 apiRouter.put('/admin/llm-budget', wrap(requireAdmin), wrap(adminSetLlmBudget));
 apiRouter.get('/admin/message-timing', wrap(requireAdmin), wrap(adminGetMessageTiming));
@@ -232,6 +230,10 @@ apiRouter.get('/admin/llm-calls/:id/file/view', wrap(requireAdmin), wrap(adminSe
 apiRouter.get('/admin/llm-calls/:id/file/download', wrap(requireAdmin), wrap(adminServeCallFile('attachment')));
 apiRouter.get('/admin/llm-stages', wrap(requireAdmin), wrap(adminListLlmStages));
 apiRouter.get('/admin/agent-types/:agentType', wrap(requireAdmin), wrap(adminGetAgentType));
+apiRouter.get('/admin/agent-types/:agentType/models', wrap(requireAdmin), wrap(adminGetAgentTypeModels));
+apiRouter.put('/admin/agent-types/:agentType/models/purpose', wrap(requireAdmin), wrap(adminSetAgentTypePurposeModel));
+apiRouter.put('/admin/agent-types/:agentType/models/purpose/backup', wrap(requireAdmin), wrap(adminSetAgentTypePurposeBackupModel));
+apiRouter.put('/admin/agent-types/:agentType/models/cache-ttl', wrap(requireAdmin), wrap(adminSetAgentTypeCacheTtl));
 apiRouter.get('/admin/wa-senders', wrap(requireAdmin), wrap(adminListWaSenders));
 apiRouter.post('/admin/wa-senders', wrap(requireAdmin), wrap(adminUpsertWaSender));
 apiRouter.post('/admin/wa-senders/provision', wrap(requireAdmin), wrap(adminProvisionWaSender));

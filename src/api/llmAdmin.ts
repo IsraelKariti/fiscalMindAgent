@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { describeLlmStages } from '../llm/llmStages.js';
+import { listAgentTypes } from '../agents/registry.js';
+import { llmStagesOfAgentType } from '../agents/shared/collectorProfile.js';
 import { turnUsagesOf } from '../llm/turnUsage.js';
 import { cacheMapViewOfCallRow, type CacheMapView } from '../llm/cacheBlockMap.js';
 import { SENT_BODY_PURPOSES } from '../llm/requestLog.js';
@@ -372,7 +374,7 @@ export const adminListLlmCalls: RequestHandler = async (req, res) => {
 
 /** GET /api/admin/llm-stages — every LLM stage as the code defines it (prompt templates, query layout, schema, resolved model). */
 export const adminListLlmStages: RequestHandler = async (_req, res) => {
-  res.json({ stages: await describeLlmStages() });
+  res.json({ stages: await describeLlmStages(listAgentTypes().map((t) => ({ id: t.id, stages: llmStagesOfAgentType(t.id) }))) });
 };
 
 /**

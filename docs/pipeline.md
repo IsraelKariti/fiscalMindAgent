@@ -263,13 +263,15 @@ no sent copy.
 | Steps are recorded only for a DB-logged call of a client (never for the evals harness) | `llm/wireRequest.ts` · `traceStepsEnabled` |
 
 Each stage may have a **backup model** on another provider (openspec
-`llm-model-settings`, admin settings → "מודל השפה"). With one set, the
+`llm-model-settings`; set per agent type on the models tab of
+`#/agents/:agentType`, openspec `agent-type-model-settings`). With one set, the
 primary gets one attempt and one retry; when it still did not answer, the
 same request goes to the backup with the full retry loop.
 
 | Step | File · function |
 | --- | --- |
-| The code resolves the stage's backup (null when none, unavailable, or on the primary's provider) | `llm/modelSettings.ts` · `resolveBackupModel` (`llm/modelCatalog.ts` · `backupConflict`) |
+| The code finds the agent type of the call from its instance, then that type's model for the stage | `llm/modelSettings.ts` · `agentTypeOfInstance`, `getGeminiModel` |
+| The code resolves the stage's backup for that agent type (null when none, unavailable, or on the primary's provider) | `llm/modelSettings.ts` · `resolveBackupModel` (`llm/modelCatalog.ts` · `backupConflict`) |
 | Primary attempted with a cap of 2 attempts when a backup exists; a pinned model (evals harness) never falls back | `llm/llmCall.ts` · `runWithBackup` → `llm/generate.ts` · `generateWithRetryDetailed(request, log, maxAttempts)` |
 | Was it the provider that failed? (API error of any status, timeout, network — never the budget stop) | `llm/generate.ts` · `isProviderFailure`, `failureReasonOf` |
 | `fallback_model`: the trace step naming the primary, the backup, their providers and the failure reason (between the primary's error row and the backup's call row) | `llm/llmCall.ts` · `runWithBackup` → `llm/wireRequest.ts` · `fallbackStepOf` |

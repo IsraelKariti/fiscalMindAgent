@@ -1,4 +1,5 @@
 import * as appSettings from '../db/queries/appSettings.js';
+import { pool } from '../db/pool.js';
 import { env } from '../config/env.js';
 import {
   LLM_CALL_PURPOSES,
@@ -21,14 +22,17 @@ export type { LlmCallPurpose, LlmModelOption, LlmProvider } from './modelCatalog
 
 export const GEMINI_MODEL_SETTING_KEY = 'gemini_model';
 
-/** app_settings key of the per-call-site default (absent = the global model). */
-export function purposeModelSettingKey(purpose: LlmCallPurpose): string {
-  return `llm_model:${purpose}`;
+/**
+ * app_settings key of the model of one stage of one agent type (openspec
+ * `agent-type-model-settings`; absent = the platform-wide model).
+ */
+export function purposeModelSettingKey(agentType: string, purpose: LlmCallPurpose): string {
+  return `llm_model:${agentType}:${purpose}`;
 }
 
-/** app_settings key of the per-call-site backup model (absent = no backup). */
-export function purposeBackupSettingKey(purpose: LlmCallPurpose): string {
-  return `llm_backup_model:${purpose}`;
+/** app_settings key of the backup model of one stage of one agent type (absent = no backup). */
+export function purposeBackupSettingKey(agentType: string, purpose: LlmCallPurpose): string {
+  return `llm_backup_model:${agentType}:${purpose}`;
 }
 
 /**
@@ -63,67 +67,71 @@ function resolve(row: { value: string; updated_at: Date } | null): GeminiModelSt
 }
 
 /**
- * The model an LLM call runs on, for every accountant and client: the admin's
- * per-call-site default when `purpose` is given and one is set (and its
- * provider is still available), else the global admin-saved setting, else the
- * GEMINI_MODEL env default. Read from the DB per call so the web and worker
- * processes pick up a change without a restart.
+ * The model an LLM call runs on. Each agent type has its own model per stage
+ * (openspec `agent-type-model-settings`): the admin's pick for this agent
+ * type and stage when one is set (and its provider is still available), else
+ * the platform-wide admin-saved setting, else the GEMINI_MODEL env default. A
+ * call with no agent type (`agentType` null) runs on the platform-wide
+ * model. Read from the DB per call so the web and worker processes pick up a
+ * change without a restart.
  */
-export async function getGeminiModel(purpose?: LlmCallPurpose): Promise<string> {
-  if (purpose) {
-    const override = await getPurposeModel(purpose);
+export async function getGeminiModel(purpose?: LlmCallPurpose, agentType?: string | null): Promise<string> {
+  if (purpose && agentType) {
+    const override = await getPurposeModel(agentType, purpose);
     if (override) return override;
   }
   return (await getGeminiModelState()).model;
 }
 
-/** The admin's per-call-site default, or null when unset/unavailable (-> global model). */
-export async function getPurposeModel(purpose: LlmCallPurpose): Promise<string | null> {
-  const row = await appSettings.get(purposeModelSettingKey(purpose));
+/** The admin's model of one stage of one agent type, or null when unset/unavailable (-> platform-wide model). */
+export async function getPurposeModel(agentType: string, purpose: LlmCallPurpose): Promise<string | null> {
+  const row = await appSettings.get(purposeModelSettingKey(agentType, purpose));
   return row && (availableModelOptions() as readonly string[]).includes(row.value) ? row.value : null;
 }
 
-export async function getPurposeModels(): Promise<Record<LlmCallPurpose, string | null>> {
-  const entries = await Promise.all(LLM_CALL_PURPOSES.map(async (p) => [p, await getPurposeModel(p)] as const));
+export async function getPurposeModels(agentType: string): Promise<Record<LlmCallPurpose, string | null>> {
+  const entries = await Promise.all(LLM_CALL_PURPOSES.map(async (p) => [p, await getPurposeModel(agentType, p)] as const));
   return Object.fromEntries(entries) as Record<LlmCallPurpose, string | null>;
 }
 
-/** Pin (or with null, unpin) the default model of one call site. */
-export async function savePurposeModel(purpose: LlmCallPurpose, model: LlmModelOption | null): Promise<void> {
-  if (model === null) await appSettings.remove(purposeModelSettingKey(purpose));
-  else await appSettings.upsert(purposeModelSettingKey(purpose), model);
+/** Pin (or with null, unpin) the model of one stage of one agent type. */
+export async function savePurposeModel(agentType: string, purpose: LlmCallPurpose, model: LlmModelOption | null): Promise<void> {
+  if (model === null) await appSettings.remove(purposeModelSettingKey(agentType, purpose));
+  else await appSettings.upsert(purposeModelSettingKey(agentType, purpose), model);
 }
 
 /**
- * The admin's backup model of one call site, or null when unset or no longer
- * available (its provider's API key removed). Stored as saved: whether it
- * still sits on another provider than the primary is checked where it is
- * used (resolveBackupModel) and where it is saved (the admin routes).
+ * The admin's backup model of one stage of one agent type, or null when unset
+ * or no longer available (its provider's API key removed). Stored as saved:
+ * whether it still sits on another provider than the primary is checked where
+ * it is used (resolveBackupModel) and where it is saved (the admin routes).
  */
-export async function getPurposeBackupModel(purpose: LlmCallPurpose): Promise<string | null> {
-  const row = await appSettings.get(purposeBackupSettingKey(purpose));
+export async function getPurposeBackupModel(agentType: string, purpose: LlmCallPurpose): Promise<string | null> {
+  const row = await appSettings.get(purposeBackupSettingKey(agentType, purpose));
   return row && (availableModelOptions() as readonly string[]).includes(row.value) ? row.value : null;
 }
 
-export async function getPurposeBackupModels(): Promise<Record<LlmCallPurpose, string | null>> {
-  const entries = await Promise.all(LLM_CALL_PURPOSES.map(async (p) => [p, await getPurposeBackupModel(p)] as const));
+export async function getPurposeBackupModels(agentType: string): Promise<Record<LlmCallPurpose, string | null>> {
+  const entries = await Promise.all(LLM_CALL_PURPOSES.map(async (p) => [p, await getPurposeBackupModel(agentType, p)] as const));
   return Object.fromEntries(entries) as Record<LlmCallPurpose, string | null>;
 }
 
-/** Set (or with null, clear) the backup model of one call site. */
-export async function savePurposeBackupModel(purpose: LlmCallPurpose, model: LlmModelOption | null): Promise<void> {
-  if (model === null) await appSettings.remove(purposeBackupSettingKey(purpose));
-  else await appSettings.upsert(purposeBackupSettingKey(purpose), model);
+/** Set (or with null, clear) the backup model of one stage of one agent type. */
+export async function savePurposeBackupModel(agentType: string, purpose: LlmCallPurpose, model: LlmModelOption | null): Promise<void> {
+  if (model === null) await appSettings.remove(purposeBackupSettingKey(agentType, purpose));
+  else await appSettings.upsert(purposeBackupSettingKey(agentType, purpose), model);
 }
 
 /**
- * The model a call of this purpose falls back to when `primaryModel` does
- * not answer (openspec `llm-model-settings`), or null when the stage has no
- * usable backup: none set, its provider unavailable, or — defensively, the
- * admin routes refuse such a pair — the same provider as the primary.
+ * The model a call of this purpose and agent type falls back to when
+ * `primaryModel` does not answer (openspec `llm-model-settings`), or null
+ * when the stage has no usable backup: no agent type, none set, its provider
+ * unavailable, or — defensively, the admin routes refuse such a pair — the
+ * same provider as the primary.
  */
-export async function resolveBackupModel(purpose: LlmCallPurpose, primaryModel: string): Promise<string | null> {
-  const backup = await getPurposeBackupModel(purpose);
+export async function resolveBackupModel(purpose: LlmCallPurpose, primaryModel: string, agentType?: string | null): Promise<string | null> {
+  if (!agentType) return null;
+  const backup = await getPurposeBackupModel(agentType, purpose);
   return backup && !backupConflict(primaryModel, backup) ? backup : null;
 }
 
@@ -135,18 +143,46 @@ export async function saveGeminiModel(model: LlmModelOption): Promise<void> {
   await appSettings.upsert(GEMINI_MODEL_SETTING_KEY, model);
 }
 
-/** app_settings key of the Anthropic prompt-cache lifetime (absent = 5 minutes). */
-export const ANTHROPIC_CACHE_TTL_SETTING_KEY = 'anthropic_cache_ttl';
-
-/**
- * The lifetime every Anthropic request asks the prompt cache for (openspec
- * `llm-model-settings`): one platform-wide admin setting, read per call so a
- * change applies from the next call without a restart.
- */
-export async function getAnthropicCacheTtl(): Promise<CacheTtl> {
-  return cacheTtlOf((await appSettings.get(ANTHROPIC_CACHE_TTL_SETTING_KEY))?.value);
+/** app_settings key of the Anthropic prompt-cache lifetime of one agent type (absent = 5 minutes). */
+export function anthropicCacheTtlSettingKey(agentType: string): string {
+  return `anthropic_cache_ttl:${agentType}`;
 }
 
-export async function saveAnthropicCacheTtl(ttl: CacheTtl): Promise<void> {
-  await appSettings.upsert(ANTHROPIC_CACHE_TTL_SETTING_KEY, ttl);
+/**
+ * The lifetime the Anthropic requests of one agent type ask the prompt cache
+ * for (openspec `llm-model-settings`): one admin setting per agent type, read
+ * per call so a change applies from the next call without a restart. A call
+ * with no agent type takes the default.
+ */
+export async function getAnthropicCacheTtl(agentType?: string | null): Promise<CacheTtl> {
+  if (!agentType) return cacheTtlOf(undefined);
+  return cacheTtlOf((await appSettings.get(anthropicCacheTtlSettingKey(agentType)))?.value);
+}
+
+export async function saveAnthropicCacheTtl(agentType: string, ttl: CacheTtl): Promise<void> {
+  await appSettings.upsert(anthropicCacheTtlSettingKey(agentType), ttl);
+}
+
+/**
+ * The agent type of an agent instance (openspec `agent-type-model-settings`):
+ * how a call finds the models of its agent type. An instance never changes its
+ * type and is never deleted, so a found type is kept in the process.
+ */
+const agentTypeByInstance = new Map<string, string>();
+
+export async function agentTypeOfInstance(
+  agentInstanceId: string | null | undefined,
+  lookup: (id: string) => Promise<string | null> = lookupAgentType,
+): Promise<string | null> {
+  if (!agentInstanceId) return null;
+  const known = agentTypeByInstance.get(agentInstanceId);
+  if (known) return known;
+  const found = await lookup(agentInstanceId);
+  if (found) agentTypeByInstance.set(agentInstanceId, found);
+  return found;
+}
+
+async function lookupAgentType(id: string): Promise<string | null> {
+  const { rows } = await pool.query<{ agent_type: string }>('SELECT agent_type FROM agent_instances WHERE id = $1', [id]);
+  return rows[0]?.agent_type ?? null;
 }

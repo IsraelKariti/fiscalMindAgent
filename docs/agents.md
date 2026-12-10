@@ -2456,6 +2456,23 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   both types. A new agent type with a collector profile gets the screen with
   no extra code. To add or move an input section: build it in `buildPrompt`
   and add or move its entry in `PLANNER_INPUT_LAYOUT`.
+- **Models per agent type** (openspec `agent-type-model-settings`,
+  migration 097): each agent type has its own model and backup model per LLM
+  stage and its own Anthropic cache lifetime. The screen
+  `#/agents/:agentType` has two tabs: "prompt" (all of the above) and
+  "models" (`#/agents/:agentType/models`, `AgentTypeModels.tsx`,
+  `GET/PUT /api/admin/agent-types/:agentType/models…`). The settings screen
+  has no model section. Storage: `app_settings` keys
+  `llm_model:<agentType>:<stage>`, `llm_backup_model:<agentType>:<stage>`,
+  `anthropic_cache_ttl:<agentType>`. Lookup for one call
+  (`llm/llmCall.ts` · `runLlmCall`): the agent type comes from the call's
+  instance (`llm/modelSettings.ts` · `agentTypeOfInstance`), then the type's
+  model for the stage, else the platform-wide model (`gemini_model`), else
+  the server default. A call with no instance and no pinned model runs on the
+  platform default and logs a warning. The stages of a type:
+  `shared/collectorProfile.ts` · `llmStagesOfAgentType` (no questionnaire
+  mapping when the intake is questions). A new agent type starts with no saved
+  models: add it to a migration like 097 or pick its models on the tab.
 - **Admin observability**: `#/llm-stages` (`GET /api/admin/llm-stages`,
   `llm/llmStages.ts` — every stage from the call sites' own constants, a
   unit test fails on an undocumented purpose) and the admin conversation

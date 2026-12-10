@@ -2,22 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   api,
   ApiError,
-  LLM_CALL_PURPOSES,
   type AdminUser,
   type AppLogoState,
-  type CacheTtl,
-  type GeminiModelState,
   type KillSwitchState,
-  type LlmOutageState,
   type LlmBudgetState,
   type MessageTimingState,
-  type LlmCallPurpose,
 } from '../../api';
 import { formatTimestamp, humanizePurpose } from '../../format';
 import { useT } from '../../i18n';
-import { HeldProviderChip } from './OutageBar';
 import { ConfirmModal } from '../ConfirmModal';
-import { MODEL_LABELS, providerOfModel } from './shared';
 import { PictureCard } from './PictureCard';
 import { TiedRowsRepairCard } from './TiedRowsRepairCard';
 
@@ -26,7 +19,7 @@ interface Props {
   userEmail: string | null;
 }
 
-/** Platform settings: admin access, the emergency kill switch, and the global LLM model. */
+/** Platform settings: admin access, the emergency kill switch, the spend cap and the message timing. The models live on each agent type's screen. */
 export function AdminSettings({ userEmail }: Props) {
   const { t } = useT();
 
@@ -52,53 +45,6 @@ export function AdminSettings({ userEmail }: Props) {
       setKillSaving(false);
     }
   };
-
-  const [modelState, setModelState] = useState<GeminiModelState | null>(null);
-  // The open provider outage holds (openspec `llm-provider-outage`): a chip next to a held provider's models.
-  const [outage, setOutage] = useState<LlmOutageState | null>(null);
-  useEffect(() => {
-    api.adminGetLlmOutage().then(setOutage).catch(() => {});
-  }, []);
-  // A refused save keeps the server's message (e.g. "backup must be from a
-  // different provider"), so the admin reads why; the pickers stay on the
-  // saved state because the state is only replaced by a successful answer.
-  const [modelNotice, setModelNotice] = useState<'saved' | 'load_failed' | { error: string } | null>(null);
-  const [modelSaving, setModelSaving] = useState(false);
-  const modelNoticeTimer = useRef<ReturnType<typeof setTimeout>>();
-
-  useEffect(() => {
-    api.adminGetModel().then(setModelState).catch(() => setModelNotice('load_failed'));
-    return () => clearTimeout(modelNoticeTimer.current);
-  }, []);
-
-  const saveModelSetting = async (save: () => Promise<GeminiModelState>) => {
-    setModelSaving(true);
-    setModelNotice(null);
-    if (modelNoticeTimer.current) clearTimeout(modelNoticeTimer.current);
-    try {
-      setModelState(await save());
-      setModelNotice('saved');
-      modelNoticeTimer.current = setTimeout(() => setModelNotice(null), 3000);
-    } catch (err) {
-      const message = err instanceof ApiError && err.status === 400 ? err.message : t.llmModelSaveFailed;
-      setModelNotice({ error: message.includes('different provider') ? t.llmBackupSameProvider : message });
-    } finally {
-      setModelSaving(false);
-    }
-  };
-
-  const changePurposeModel = (purpose: LlmCallPurpose, model: string) =>
-    saveModelSetting(() => api.adminSetPurposeModel(purpose, model));
-
-  /** The backup model of one stage (openspec `llm-model-settings`); '' clears it. */
-  const changePurposeBackup = (purpose: LlmCallPurpose, model: string) =>
-    saveModelSetting(() => api.adminSetPurposeBackupModel(purpose, model === '' ? null : model));
-
-  /** The Anthropic prompt-cache lifetime, one value for every stage (openspec `llm-model-settings`). */
-  const changeCacheTtl = (cacheTtl: CacheTtl) => saveModelSetting(() => api.adminSetCacheTtl(cacheTtl));
-
-  /** The model a stage actually runs on: its own pick, else the global model. */
-  const effectiveModel = (state: GeminiModelState, purpose: LlmCallPurpose) => state.purposes[purpose] ?? state.model;
 
   // The LLM spend cap: daily USD ceilings, platform-wide and per agent instance.
   const [budget, setBudget] = useState<LlmBudgetState | null>(null);
@@ -332,96 +278,6 @@ export function AdminSettings({ userEmail }: Props) {
               {killSaving ? t.saving : killSwitch.on ? t.killSwitchTurnOff : t.killSwitchTurnOn}
             </button>
             {killNotice === 'save_failed' && <div className="error-banner">{t.killSwitchSaveFailed}</div>}
-          </>
-        )}
-      </div>
-
-      <div className="settings-section">
-        <h3>{t.llmModelTitle}</h3>
-        <p className="muted">{t.llmModelDesc}</p>
-        {!modelState ? (
-          modelNotice === 'load_failed' ? (
-            <div className="error-banner">{t.llmModelLoadFailed}</div>
-          ) : (
-            <p className="muted">{t.loading}</p>
-          )
-        ) : (
-          <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12 }}>
-              {LLM_CALL_PURPOSES.map((purpose) => {
-                const primary = effectiveModel(modelState, purpose);
-                const primaryProvider = providerOfModel(primary);
-                const backup = modelState.backups[purpose] ?? '';
-                const stageLabel = t.llmPurposeLabels[purpose] ?? humanizePurpose(purpose);
-                return (
-                  <div key={purpose} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <span>
-                        {stageLabel} <HeldProviderChip provider={primaryProvider} holds={outage?.holds ?? null} />
-                      </span>
-                      <div className="model-picker model-picker--fill" dir="ltr">
-                        <select
-                          value={primary}
-                          disabled={modelSaving}
-                          aria-label={stageLabel}
-                          onChange={(e) => changePurposeModel(purpose, e.target.value)}
-                        >
-                          {/* The env-default model may predate the options list; keep it selectable. */}
-                          {!modelState.options.includes(primary) && <option value={primary}>{primary}</option>}
-                          {modelState.options.map((m) => (
-                            <option key={m} value={m}>
-                              {MODEL_LABELS[m] ?? m}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </label>
-                    {/* The backup takes the call when the primary does not answer; only other providers are offered (openspec `llm-model-settings`). */}
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <span className="muted" style={{ fontSize: '0.85em' }}>{t.llmBackupLabel}</span>
-                      <div className="model-picker model-picker--fill" dir="ltr">
-                        <select
-                          value={backup}
-                          disabled={modelSaving}
-                          aria-label={`${stageLabel} — ${t.llmBackupLabel}`}
-                          onChange={(e) => changePurposeBackup(purpose, e.target.value)}
-                        >
-                          <option value="">{t.llmBackupNone}</option>
-                          {modelState.options
-                            .filter((m) => providerOfModel(m) !== primaryProvider)
-                            .map((m) => (
-                              <option key={m} value={m}>
-                                {MODEL_LABELS[m] ?? m}
-                              </option>
-                            ))}
-                        </select>
-                      </div>
-                    </label>
-                  </div>
-                );
-              })}
-            </div>
-            {/* How long Anthropic keeps the cached start of a prompt; shown only when Anthropic can be called. */}
-            {modelState.anthropicAvailable && (
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 12, maxWidth: 420 }}>
-                <span>{t.llmCacheTtlLabel}</span>
-                <div className="model-picker model-picker--fill">
-                  <select
-                    value={modelState.cacheTtl}
-                    disabled={modelSaving}
-                    aria-label={t.llmCacheTtlLabel}
-                    onChange={(e) => changeCacheTtl(e.target.value as CacheTtl)}
-                  >
-                    <option value="5m">{t.cacheTtl5m}</option>
-                    <option value="1h">{t.cacheTtl1h}</option>
-                  </select>
-                </div>
-                <span className="muted" style={{ fontSize: '0.85em' }}>{t.llmCacheTtlDesc}</span>
-              </label>
-            )}
-            {modelSaving && <span className="muted">{t.saving}</span>}
-            {modelNotice === 'saved' && <div className="ok-banner">{t.llmModelSaved}</div>}
-            {modelNotice !== null && typeof modelNotice === 'object' && <div className="error-banner">{modelNotice.error}</div>}
           </>
         )}
       </div>

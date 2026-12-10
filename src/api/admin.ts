@@ -12,6 +12,7 @@ import * as whitelist from '../db/queries/whitelist.js';
 import { getAgentType, getAgentTypeIfKnown, listAgentTypes } from '../agents/registry.js';
 import { getKillSwitchState, setKillSwitch } from '../agents/killSwitch.js';
 import { describeAgentType } from '../agents/shared/agentTypeDescription.js';
+import { llmStagesOfAgentType } from '../agents/shared/collectorProfile.js';
 import * as clients from '../db/queries/clients.js';
 import { getHoldsFresh } from '../llm/providerOutage.js';
 import * as accountantKeys from '../db/queries/accountantAnthropicKeys.js';
@@ -344,7 +345,7 @@ function parseInstanceLocalPart(raw: string): { localPart: string } | { status: 
  * (openspec `admin-agent-type-page`). Read-only.
  */
 export const adminGetAgentType: RequestHandler = async (req, res) => {
-  const description = describeAgentType(String(req.params.agentType), new Date(), await getAnthropicCacheTtl());
+  const description = describeAgentType(String(req.params.agentType), new Date(), await getAnthropicCacheTtl(String(req.params.agentType)));
   if (!description) {
     res.status(404).json({ error: 'Agent type not found.' });
     return;
@@ -674,52 +675,79 @@ export const adminSetKillSwitch: RequestHandler = async (req, res) => {
 };
 
 /**
- * GET /api/admin/model — the global model, the per-call-site defaults (null =
- * follows the global model), and the pickable options.
+ * GET /api/admin/model — the platform-wide model: the one a stage of an agent
+ * type runs on when the admin picked none for it (openspec
+ * `agent-type-model-settings`). The models per stage live under the agent type.
  */
 export const adminGetModel: RequestHandler = async (_req, res) => {
-  res.json(await modelStateResponse());
+  res.json({ ...(await getGeminiModelState()), options: availableModelOptions() });
 };
 
-async function modelStateResponse() {
+/** The stages and saved models of one agent type, as the models tab of its screen shows them. */
+async function agentTypeModelsResponse(agentType: string) {
   const [state, purposes, backups, cacheTtl] = await Promise.all([
     getGeminiModelState(),
-    getPurposeModels(),
-    getPurposeBackupModels(),
-    getAnthropicCacheTtl(),
+    getPurposeModels(agentType),
+    getPurposeBackupModels(agentType),
+    getAnthropicCacheTtl(agentType),
   ]);
+  const stages = llmStagesOfAgentType(agentType);
   // A backup that shares the primary's provider is unusable (resolveBackupModel ignores it) — shown as none.
   const effective = (p: LlmCallPurpose) => purposes[p] ?? state.model;
-  const shownBackups = Object.fromEntries(
-    LLM_CALL_PURPOSES.map((p) => [p, backups[p] && !backupConflict(effective(p), backups[p]!) ? backups[p] : null]),
-  ) as Record<LlmCallPurpose, string | null>;
   return {
-    ...state,
-    purposes,
-    backups: shownBackups,
+    agentType,
+    /** The platform-wide model: what a stage with no pick runs on. */
+    defaultModel: state.model,
+    stages: stages.map((p) => ({
+      purpose: p,
+      model: purposes[p],
+      backup: backups[p] && !backupConflict(effective(p), backups[p]!) ? backups[p] : null,
+    })),
     options: availableModelOptions(),
-    // The Anthropic prompt-cache lifetime (openspec `llm-model-settings`); the picker shows only when Anthropic can be called.
+    // The Anthropic prompt-cache lifetime of this agent type; the picker shows only when Anthropic can be called.
     cacheTtl,
     anthropicAvailable: Boolean(env.ANTHROPIC_API_KEY),
   };
 }
 
+/** The agent type a models route names, or null after answering 404 (an unknown type has no models). */
+function knownAgentTypeOr404(req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1]): string | null {
+  const agentType = String(req.params.agentType);
+  if (getAgentTypeIfKnown(agentType)) return agentType;
+  res.status(404).json({ error: 'Agent type not found.' });
+  return null;
+}
+
+/**
+ * GET /api/admin/agent-types/:agentType/models — the stages this agent type
+ * runs, each with its model (null = follows the platform-wide model) and its
+ * backup, the pickable options and the cache lifetime.
+ */
+export const adminGetAgentTypeModels: RequestHandler = async (req, res) => {
+  const agentType = knownAgentTypeOr404(req, res);
+  if (!agentType) return;
+  res.json(await agentTypeModelsResponse(agentType));
+};
+
 const CacheTtlSchema = z.object({ cacheTtl: z.enum(CACHE_TTL_OPTIONS) }).strict();
 
 /**
- * PUT /api/admin/model/cache-ttl: the lifetime every Anthropic request asks
- * the prompt cache for, '5m' or '1h'. One platform-wide value; applies from
- * the next Anthropic call, no restart. Any other value is refused.
+ * PUT /api/admin/agent-types/:agentType/models/cache-ttl: the lifetime the
+ * Anthropic requests of this agent type ask the prompt cache for, '5m' or
+ * '1h'. Applies from the next Anthropic call, no restart. Any other value is
+ * refused.
  */
-export const adminSetCacheTtl: RequestHandler = async (req, res) => {
+export const adminSetAgentTypeCacheTtl: RequestHandler = async (req, res) => {
+  const agentType = knownAgentTypeOr404(req, res);
+  if (!agentType) return;
   const parsed = CacheTtlSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'The cache lifetime must be 5m or 1h.' });
     return;
   }
-  await saveAnthropicCacheTtl(parsed.data.cacheTtl);
-  logger.info('anthropic cache lifetime changed', { adminUserId: req.realUserId, cacheTtl: parsed.data.cacheTtl });
-  res.json(await modelStateResponse());
+  await saveAnthropicCacheTtl(agentType, parsed.data.cacheTtl);
+  logger.info('anthropic cache lifetime changed', { adminUserId: req.realUserId, agentType, cacheTtl: parsed.data.cacheTtl });
+  res.json(await agentTypeModelsResponse(agentType));
 };
 
 /** The error the model routes answer when a primary and a backup would share a provider (openspec `llm-model-settings`). */
@@ -727,58 +755,71 @@ const sameProviderError = (purpose: LlmCallPurpose) =>
   `The backup of ${purpose} must be from a different provider than its model.`;
 
 /**
- * Among `purposes`, the first stage whose stored backup shares a provider
- * with `primary` — the model about to become that stage's primary. Null when
- * the change is free of conflicts.
+ * Among `purposes` of one agent type, the first stage whose stored backup
+ * shares a provider with `primary` — the model about to become that stage's
+ * primary. Null when the change is free of conflicts.
  */
-async function backupConflictingStage(primary: string, purposes: readonly LlmCallPurpose[]): Promise<LlmCallPurpose | null> {
-  const backups = await getPurposeBackupModels();
+async function backupConflictingStage(agentType: string, primary: string, purposes: readonly LlmCallPurpose[]): Promise<LlmCallPurpose | null> {
+  const backups = await getPurposeBackupModels(agentType);
   return purposes.find((p) => backups[p] !== null && backupConflict(primary, backups[p]!)) ?? null;
 }
 
+/** The body of a per-stage save, or null after answering 400: a known model and a stage this agent type runs. */
+function parsePurposeModel(agentType: string, req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1]) {
+  const parsed = PurposeModelSchema.safeParse(req.body);
+  const ok =
+    parsed.success &&
+    (parsed.data.model === null || availableModelOptions().includes(parsed.data.model)) &&
+    llmStagesOfAgentType(agentType).includes(parsed.data.purpose);
+  if (!ok) {
+    res.status(400).json({ error: 'Unknown model or call type.' });
+    return null;
+  }
+  return parsed.data;
+}
+
 /**
- * PUT /api/admin/model/purpose — pin one call site (conversation, form intake,
- * file classification, document extraction) to a model, or with model: null
- * let it follow the global model again. Applies to every accountant and
- * client. Refused when the new primary would share a provider with the
+ * PUT /api/admin/agent-types/:agentType/models/purpose — pin one stage of this
+ * agent type to a model, or with model: null let it follow the platform-wide
+ * model again. Applies to every accountant and client of this agent type and
+ * to no other. Refused when the new primary would share a provider with the
  * stage's backup (the admin changes or clears the backup first).
  */
-export const adminSetPurposeModel: RequestHandler = async (req, res) => {
-  const parsed = PurposeModelSchema.safeParse(req.body);
-  if (!parsed.success || (parsed.data.model !== null && !availableModelOptions().includes(parsed.data.model))) {
-    res.status(400).json({ error: 'Unknown model or call type.' });
+export const adminSetAgentTypePurposeModel: RequestHandler = async (req, res) => {
+  const agentType = knownAgentTypeOr404(req, res);
+  if (!agentType) return;
+  const data = parsePurposeModel(agentType, req, res);
+  if (!data) return;
+  // With model: null the stage follows the platform-wide model, so that is the primary to check.
+  const nextPrimary = data.model ?? (await getGeminiModelState()).model;
+  if (await backupConflictingStage(agentType, nextPrimary, [data.purpose])) {
+    res.status(400).json({ error: sameProviderError(data.purpose) });
     return;
   }
-  // With model: null the stage follows the global model, so that is the primary to check.
-  const nextPrimary = parsed.data.model ?? (await getGeminiModelState()).model;
-  if (await backupConflictingStage(nextPrimary, [parsed.data.purpose])) {
-    res.status(400).json({ error: sameProviderError(parsed.data.purpose) });
-    return;
-  }
-  await savePurposeModel(parsed.data.purpose, parsed.data.model);
-  logger.info('llm per-call model changed', { adminUserId: req.realUserId, ...parsed.data });
-  res.json(await modelStateResponse());
+  await savePurposeModel(agentType, data.purpose, data.model);
+  logger.info('llm per-call model changed', { adminUserId: req.realUserId, agentType, ...data });
+  res.json(await agentTypeModelsResponse(agentType));
 };
 
 /**
- * PUT /api/admin/model/purpose/backup — set one call site's backup model, the
- * one that takes the call when the primary does not answer, or with
- * model: null clear it. The backup must be from another provider than the
- * stage's effective primary (openspec `llm-model-settings`).
+ * PUT /api/admin/agent-types/:agentType/models/purpose/backup — set the backup
+ * model of one stage of this agent type, the one that takes the call when the
+ * primary does not answer, or with model: null clear it. The backup must be
+ * from another provider than the stage's effective primary (openspec
+ * `llm-model-settings`).
  */
-export const adminSetPurposeBackupModel: RequestHandler = async (req, res) => {
-  const parsed = PurposeModelSchema.safeParse(req.body);
-  if (!parsed.success || (parsed.data.model !== null && !availableModelOptions().includes(parsed.data.model))) {
-    res.status(400).json({ error: 'Unknown model or call type.' });
+export const adminSetAgentTypePurposeBackupModel: RequestHandler = async (req, res) => {
+  const agentType = knownAgentTypeOr404(req, res);
+  if (!agentType) return;
+  const data = parsePurposeModel(agentType, req, res);
+  if (!data) return;
+  if (data.model !== null && backupConflict(await getGeminiModel(data.purpose, agentType), data.model)) {
+    res.status(400).json({ error: sameProviderError(data.purpose) });
     return;
   }
-  if (parsed.data.model !== null && backupConflict(await getGeminiModel(parsed.data.purpose), parsed.data.model)) {
-    res.status(400).json({ error: sameProviderError(parsed.data.purpose) });
-    return;
-  }
-  await savePurposeBackupModel(parsed.data.purpose, parsed.data.model);
-  logger.info('llm per-call backup model changed', { adminUserId: req.realUserId, ...parsed.data });
-  res.json(await modelStateResponse());
+  await savePurposeBackupModel(agentType, data.purpose, data.model);
+  logger.info('llm per-call backup model changed', { adminUserId: req.realUserId, agentType, ...data });
+  res.json(await agentTypeModelsResponse(agentType));
 };
 
 const BudgetSchema = z
@@ -878,18 +919,20 @@ export const adminSetModel: RequestHandler = async (req, res) => {
     res.status(400).json({ error: 'Unknown model.' });
     return;
   }
-  // The global model is the primary of every stage without its own; none of
-  // their backups may share its provider.
-  const overrides = await getPurposeModels();
-  const following = LLM_CALL_PURPOSES.filter((p) => overrides[p] === null);
-  const conflicting = await backupConflictingStage(parsed.data.model, following);
-  if (conflicting) {
-    res.status(400).json({ error: sameProviderError(conflicting) });
-    return;
+  // The platform-wide model is the primary of every stage, of every agent type,
+  // without its own; none of their backups may share its provider.
+  for (const type of listAgentTypes()) {
+    const overrides = await getPurposeModels(type.id);
+    const following = llmStagesOfAgentType(type.id).filter((p) => overrides[p] === null);
+    const conflicting = await backupConflictingStage(type.id, parsed.data.model, following);
+    if (conflicting) {
+      res.status(400).json({ error: sameProviderError(conflicting) });
+      return;
+    }
   }
   await saveGeminiModel(parsed.data.model);
   logger.info('llm model changed', { adminUserId: req.realUserId, model: parsed.data.model });
-  res.json(await modelStateResponse());
+  res.json({ ...(await getGeminiModelState()), options: availableModelOptions() });
 };
 
 const AuditQuerySchema = z.object({

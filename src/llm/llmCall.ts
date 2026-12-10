@@ -1,6 +1,6 @@
 import type { GenerateContentResponse } from '@google/genai';
 import type { genaiClient } from './client.js';
-import { DEFAULT_CACHE_TTL, getAnthropicCacheTtl, getGeminiModel, resolveBackupModel } from './modelSettings.js';
+import { DEFAULT_CACHE_TTL, agentTypeOfInstance, getAnthropicCacheTtl, getGeminiModel, resolveBackupModel } from './modelSettings.js';
 import { providerForModel, type LlmCallPurpose } from './modelCatalog.js';
 import {
   failureReasonOf,
@@ -160,7 +160,11 @@ function turnAnswerOf(response: GenerateContentResponse & ProviderTurnFields): T
 export async function runLlmCall(spec: LlmCallSpec, opts: RunLlmCallOptions = {}): Promise<LlmCallResult> {
   if (spec.purpose === 'outage_probe' && !opts.model) throw new Error('outage_probe: the probe pins its model');
   const stage = spec.purpose as LlmCallPurpose;
-  const primary = opts.model ?? (await getGeminiModel(stage));
+  // The models of a call are those of its agent type (openspec `agent-type-model-settings`), found from its
+  // instance. A pinned model (the evals harness, the probe) reads no setting.
+  const agentType = opts.model ? null : await agentTypeOfInstance(opts.log?.agentInstanceId);
+  if (!opts.model && !agentType) logger.warn('llm call with no agent type: platform default model', { purpose: spec.purpose });
+  const primary = opts.model ?? (await getGeminiModel(stage, agentType));
   if (spec.execute && !spec.tools) throw new Error(`${spec.purpose}: execute needs tools`);
   const request: LlmRequest = {
     model: primary,
@@ -171,11 +175,11 @@ export async function runLlmCall(spec: LlmCallSpec, opts: RunLlmCallOptions = {}
     // The admin's cache lifetime (openspec `llm-model-settings`), read once
     // per call; a pinned model (the evals harness, the probe) runs without the
     // settings table and takes the default.
-    cacheTtl: opts.model ? DEFAULT_CACHE_TTL : await getAnthropicCacheTtl(),
+    cacheTtl: opts.model ? DEFAULT_CACHE_TTL : await getAnthropicCacheTtl(agentType),
   };
   let log: LlmCallLogContext | undefined = opts.log ? { ...opts.log, purpose: opts.log.purpose ?? spec.purpose } : undefined;
   // A pinned model (the evals harness, the probe) is the only one tried.
-  let backup = opts.model ? null : await resolveBackupModel(stage, primary);
+  let backup = opts.model ? null : await resolveBackupModel(stage, primary, agentType);
   // The hold check (openspec `llm-provider-outage`): a held provider gets no
   // request. Only the primary held and a backup on a free provider → the
   // backup takes the call straight away (a fallback step says why); nothing

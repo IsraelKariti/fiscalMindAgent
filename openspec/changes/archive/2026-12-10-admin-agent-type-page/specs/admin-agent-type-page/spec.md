@@ -1,0 +1,139 @@
+## Purpose
+
+Gives the admin one read-only screen per agent type that shows what the planner of that agent type sends to the model: the system instructions block by block, the input sections in order, the tools, the intake questions and the document types.
+
+## ADDED Requirements
+
+### Requirement: An agent type row opens the agent type screen
+On the admin agents tab, each agent type row SHALL be clickable. A click SHALL open the screen of that agent type. The screen SHALL have its own address, `#/agents/<agentType>`, so a refresh, the browser's back button and a pasted link all land on the same screen. The screen SHALL show a way back to the agents tab, and the agents tab SHALL stay highlighted while the screen is open.
+
+#### Scenario: Click on a row
+- **WHEN** the admin clicks the "declaration of capital" row on the agents tab
+- **THEN** the screen of the declaration of capital agent type opens and the address is `#/agents/declaration_of_capital`
+
+#### Scenario: Refresh on the screen
+- **WHEN** the admin refreshes the browser on `#/agents/annual_report_assistant`
+- **THEN** the screen of the annual report agent type opens again
+
+#### Scenario: Back to the list
+- **WHEN** the admin uses the back control of the screen
+- **THEN** the agents tab with the list of agent types is shown
+
+#### Scenario: Unknown agent type in the address
+- **WHEN** the admin opens `#/agents/no_such_type`
+- **THEN** the screen says the agent type does not exist and offers the way back to the agents tab
+
+### Requirement: The screen shows the header of the agent type
+The screen SHALL show the agent type's icon, name, description and its id as the code and the database write it (for example `declaration_of_capital`).
+
+#### Scenario: Header
+- **WHEN** the screen of the annual report agent type opens
+- **THEN** it shows the annual report icon, name and description, and the id `annual_report_assistant`
+
+### Requirement: The screen shows every block in the order it is sent
+The screen SHALL show the parts of the planner's request in the order the model receives them: the tools first, then the system instructions, then the input. Every block of the system instructions and every block of the input SHALL be its own card, visually separate from the next one. The blocks SHALL NOT be numbered.
+
+The system instructions SHALL be four blocks in this order: the prompt template of the agent type, the scheduling contract, the input-safety rule, the `send_at` calendar. Each SHALL have a title, a note saying what it is for and when its text changes, its full text, and a copy control that copies its text only. A card that hides its text SHALL open and close on a click anywhere on its top (title and note); it SHALL NOT have a separate button for this, and a click inside the open text SHALL NOT close it. Joined in order, the block texts SHALL equal the system instructions the planner sends for this agent type, except that a value filled per client is shown as its variable. The template block SHALL be open when the screen loads. The calendar block SHALL show the calendar of the current day. The input-safety block SHALL name the platform blocks of this agent type.
+
+Each input block SHALL show its name exactly as the request writes it (for example `REQUIRED DOCUMENTS`), what it holds, when it is sent, and how often it changes. A block this agent type never sends SHALL NOT be shown. The list SHALL follow the planner: when the planner's order changes, the screen SHALL show the new order with no separate edit of the screen.
+
+The tools SHALL be shown in the order the request carries them: each with its name, its description as the model receives it, its parameters, and a mark on the tools that end a run.
+
+#### Scenario: Order of the parts
+- **WHEN** the screen of an agent type opens
+- **THEN** the tools come before the system instructions, and the system instructions come before the input
+
+#### Scenario: System blocks are separate cards
+- **WHEN** the screen of the declaration of capital agent type opens
+- **THEN** the template, the scheduling contract, the input-safety rule and the calendar are four separate cards in this order, with no numbers, and the template card shows its full text
+
+#### Scenario: Open a block
+- **WHEN** the admin clicks the title or the note of the calendar card
+- **THEN** the card shows its full text, and no show/hide button exists on the card
+
+#### Scenario: Annual report has its own template
+- **WHEN** the screen of the annual report agent type opens
+- **THEN** the template block shows the annual report template, and the input-safety block names INTAKE QUESTIONS
+
+#### Scenario: Input order
+- **WHEN** the screen of the declaration of capital agent type opens
+- **THEN** the input starts with SUBMITTED QUESTIONNAIRE and DOCUMENT TYPE REQUIREMENTS, ends with RUN CONTEXT and then MESSAGE THREAD - NEW MESSAGES, and INTAKE QUESTIONS is not shown
+
+#### Scenario: Annual report input blocks
+- **WHEN** the screen of the annual report agent type opens
+- **THEN** INTAKE QUESTIONS is shown and SUBMITTED QUESTIONNAIRE is not
+
+#### Scenario: Block that is not always sent
+- **WHEN** the admin reads the UNSENT DRAFTS block
+- **THEN** it says the block is sent only when the agent has drafts that were not delivered
+
+#### Scenario: Tools differ per agent type
+- **WHEN** the screen of the annual report agent type opens
+- **THEN** the tool list holds `record_answer` and does not hold `state_cost` or `state_vehicle`
+
+#### Scenario: Ending tools
+- **WHEN** the admin reads the tool list
+- **THEN** `send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined` and `wait` are marked as tools that end a run
+
+#### Scenario: Copy a block
+- **WHEN** the admin uses the copy control of the scheduling contract block
+- **THEN** the clipboard holds the text of that block only
+
+### Requirement: The screen marks where the cache marks sit
+The screen SHALL show, with an icon and one line of text, each place where an Anthropic request carries a cache mark: after the last block of the system instructions, after the earlier messages, after the last stable input block, and after the new messages. The text of a mark SHALL say only that the content is saved to the cache and for how long: 5 minutes or one hour. The mark after the new messages is always 5 minutes; the other marks show the lifetime currently set on the settings screen. Each mark SHALL show its number among the marks of the request, counted in the order the request is sent, starting at 1.
+
+#### Scenario: Lifetime of one hour
+- **WHEN** the cache lifetime on the settings screen is one hour
+- **THEN** the marks after the calendar, the earlier messages and COLLECTION DEADLINE say one hour, and the mark after the new messages says 5 minutes
+
+#### Scenario: Four marks
+- **WHEN** the screen of an agent type opens
+- **THEN** a cache mark is shown after the calendar, after MESSAGE THREAD - EARLIER MESSAGES, after COLLECTION DEADLINE and after MESSAGE THREAD - NEW MESSAGES, and after no other block
+
+#### Scenario: Numbered marks
+- **WHEN** the screen of an agent type opens
+- **THEN** the mark after the calendar shows 1, the mark after MESSAGE THREAD - EARLIER MESSAGES shows 2, the mark after COLLECTION DEADLINE shows 3 and the mark after MESSAGE THREAD - NEW MESSAGES shows 4
+
+### Requirement: The screen has a variables area
+The screen SHALL have an area named "משתנים" that lists every value the instructions keep as a variable, filled per client at call time, each with its meaning. The variables SHALL be highlighted where they appear in a block's text.
+
+#### Scenario: Tax year
+- **WHEN** the screen of the declaration of capital agent type opens
+- **THEN** the variables area lists `{{tax_year}}` with its meaning, and the template text shows `{{tax_year}}` highlighted and no year in its place
+
+### Requirement: The screen shows the intake questions and the document types
+The screen SHALL show the intake questions of the agent type with the text of each question and the document types its answer decides. For an agent type with no intake questions the screen SHALL NOT show an intake questions area at all. The screen SHALL show the document types of the agent type's catalog with the key and name of each.
+
+#### Scenario: Agent type with no intake questions
+- **WHEN** the screen of the declaration of capital agent type opens
+- **THEN** no intake questions area is shown
+
+#### Scenario: Agent type with intake questions
+- **WHEN** the screen of the annual report agent type opens
+- **THEN** its seven intake questions are listed
+
+### Requirement: The screen is in Hebrew, right to left, and uses the screen width
+Every text of the screen SHALL be in Hebrew and read right to left, except the block names, tool names and keys, and the texts the model itself receives (a tool description is shown as written). The screen SHALL call the parts "blocks", not "sections". On a laptop screen the content SHALL use the whole width with slim side margins; on a large monitor the content SHALL stop at a maximum width and keep side margins.
+
+#### Scenario: Laptop
+- **WHEN** the screen is opened in a window 1440 pixels wide
+- **THEN** the side margins are 24 pixels
+
+#### Scenario: Large monitor
+- **WHEN** the screen is opened in a window 1920 pixels wide
+- **THEN** the content is 1600 pixels wide and centered
+
+#### Scenario: Notes in Hebrew
+- **WHEN** the admin reads what an input block holds and when it is sent
+- **THEN** both texts are in Hebrew
+
+### Requirement: The screen is read-only and admin-only
+The screen SHALL NOT offer any control that changes the agent type, its prompt or its settings. The data of the screen SHALL be served to admins only. A request for an agent type the platform does not know SHALL be answered as not found.
+
+#### Scenario: Not an admin
+- **WHEN** a signed-in accountant who is not an admin requests the data of an agent type
+- **THEN** the request is refused
+
+#### Scenario: Unknown agent type
+- **WHEN** an admin requests the data of the agent type `no_such_type`
+- **THEN** the answer is "not found"

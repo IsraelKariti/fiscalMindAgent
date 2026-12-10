@@ -1,8 +1,10 @@
+# admin-agent-type-page Specification
+
 ## Purpose
 
 Gives the admin one read-only screen per agent type that shows what the planner of that agent type sends to the model: the system instructions block by block, the input sections in order, the tools, the intake questions and the document types.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: An agent type row opens the agent type screen
 On the admin agents tab, each agent type row SHALL be clickable. A click SHALL open the screen of that agent type. The screen SHALL have its own address, `#/agents/<agentType>`, so a refresh, the browser's back button and a pasted link all land on the same screen. The screen SHALL show a way back to the agents tab, and the agents tab SHALL stay highlighted while the screen is open.
@@ -80,7 +82,7 @@ The tools SHALL be shown in the order the request carries them: each with its na
 - **THEN** the clipboard holds the text of that block only
 
 ### Requirement: The screen marks where the cache marks sit
-The screen SHALL show, with an icon and one line of text, each place where an Anthropic request carries a cache mark: after the last block of the system instructions, after the earlier messages, after the last stable input block, and after the new messages. The text of a mark SHALL say only that the content is saved to the cache and for how long: 5 minutes or one hour. The mark after the new messages is always 5 minutes; the other marks show the lifetime currently set on the settings screen.
+The screen SHALL show, with an icon and one line of text, each place where an Anthropic request carries a cache mark: after the last block of the system instructions, after the earlier messages, after the last stable input block, and after the new messages. The text of a mark SHALL say only that the content is saved to the cache and for how long: 5 minutes or one hour. The mark after the new messages is always 5 minutes; the other marks show the lifetime currently set on the settings screen. Each mark SHALL show its number among the marks of the request, counted in the order the request is sent, starting at 1.
 
 #### Scenario: Lifetime of one hour
 - **WHEN** the cache lifetime on the settings screen is one hour
@@ -89,6 +91,10 @@ The screen SHALL show, with an icon and one line of text, each place where an An
 #### Scenario: Four marks
 - **WHEN** the screen of an agent type opens
 - **THEN** a cache mark is shown after the calendar, after MESSAGE THREAD - EARLIER MESSAGES, after COLLECTION DEADLINE and after MESSAGE THREAD - NEW MESSAGES, and after no other block
+
+#### Scenario: Numbered marks
+- **WHEN** the screen of an agent type opens
+- **THEN** the mark after the calendar shows 1, the mark after MESSAGE THREAD - EARLIER MESSAGES shows 2, the mark after COLLECTION DEADLINE shows 3 and the mark after MESSAGE THREAD - NEW MESSAGES shows 4
 
 ### Requirement: The screen has a variables area
 The screen SHALL have an area named "משתנים" that lists every value the instructions keep as a variable, filled per client at call time, each with its meaning. The variables SHALL be highlighted where they appear in a block's text.

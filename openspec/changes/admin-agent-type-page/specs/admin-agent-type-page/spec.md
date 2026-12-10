@@ -33,7 +33,7 @@ The screen SHALL show the agent type's icon, name, description and its id as the
 ### Requirement: The screen shows every block in the order it is sent
 The screen SHALL show the parts of the planner's request in the order the model receives them: the tools first, then the system instructions, then the input. Every block of the system instructions and every block of the input SHALL be its own card, visually separate from the next one. The blocks SHALL NOT be numbered.
 
-The system instructions SHALL be four blocks in this order: the prompt template of the agent type, the scheduling contract, the input-safety rule, the `send_at` calendar. Each SHALL have a title, a note saying what it is for and when its text changes, its full text behind a show/hide control, and a copy control that copies its text only. Joined in order, the block texts SHALL equal the system instructions the planner sends for this agent type, except that a value filled per client is shown as its variable. The template block SHALL be open when the screen loads. The calendar block SHALL show the calendar of the current day. The input-safety block SHALL name the platform blocks of this agent type.
+The system instructions SHALL be four blocks in this order: the prompt template of the agent type, the scheduling contract, the input-safety rule, the `send_at` calendar. Each SHALL have a title, a note saying what it is for and when its text changes, its full text, and a copy control that copies its text only. A card that hides its text SHALL open and close on a click anywhere on its top (title and note); it SHALL NOT have a separate button for this, and a click inside the open text SHALL NOT close it. Joined in order, the block texts SHALL equal the system instructions the planner sends for this agent type, except that a value filled per client is shown as its variable. The template block SHALL be open when the screen loads. The calendar block SHALL show the calendar of the current day. The input-safety block SHALL name the platform blocks of this agent type.
 
 Each input block SHALL show its name exactly as the request writes it (for example `REQUIRED DOCUMENTS`), what it holds, when it is sent, and how often it changes. A block this agent type never sends SHALL NOT be shown. The list SHALL follow the planner: when the planner's order changes, the screen SHALL show the new order with no separate edit of the screen.
 
@@ -46,6 +46,10 @@ The tools SHALL be shown in the order the request carries them: each with its na
 #### Scenario: System blocks are separate cards
 - **WHEN** the screen of the declaration of capital agent type opens
 - **THEN** the template, the scheduling contract, the input-safety rule and the calendar are four separate cards in this order, with no numbers, and the template card shows its full text
+
+#### Scenario: Open a block
+- **WHEN** the admin clicks the title or the note of the calendar card
+- **THEN** the card shows its full text, and no show/hide button exists on the card
 
 #### Scenario: Annual report has its own template
 - **WHEN** the screen of the annual report agent type opens

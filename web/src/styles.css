@@ -6950,8 +6950,37 @@ div.llm-query-item > .llm-query-item-text {
   margin: 0;
   font-size: 1.05rem;
 }
-.agent-type-block-toggle {
+/* A card that opens on a click on its top: the whole top is the control. */
+.agent-type-fold {
+  padding: 0;
+}
+.agent-type-fold-top {
+  padding: 20px;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.agent-type-fold-top:focus-visible {
+  outline: 2px solid var(--border-strong);
+  outline-offset: -2px;
+}
+.agent-type-fold.open > :not(.agent-type-fold-top) {
+  margin-inline: 20px;
+}
+.agent-type-fold.open > :last-child {
+  margin-block-end: 20px;
+}
+.agent-type-fold.open > .llm-pane-wrap {
+  margin-block-start: 0;
+}
+.agent-type-fold-arrow {
   margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: 1.3rem;
+  line-height: 1;
+  transition: transform var(--speed) ease;
+}
+.agent-type-fold.open .agent-type-fold-arrow {
+  transform: rotate(-90deg);
 }
 .agent-type-facts {
   display: grid;

@@ -1056,8 +1056,6 @@ const he = {
   agentTypeBlockHolds: 'מה יש בו',
   agentTypeBlockWhen: 'מתי נשלח',
   agentTypeBlockChanges: 'כמה הוא משתנה',
-  agentTypeShowText: 'הצגת הטקסט',
-  agentTypeHideText: 'הסתרת הטקסט',
   agentTypeCacheMarks: {
     stored: 'נקודת מטמון: כל מה שנשלח עד כאן נשמר במטמון של המודל, והריצה הבאה קוראת אותו משם. משך השמירה נקבע במסך ההגדרות.',
     loop: 'נקודת מטמון ל-5 דקות: הסבב הבא של אותה ריצה קורא מהמטמון את כל מה שנשלח עד כאן.',

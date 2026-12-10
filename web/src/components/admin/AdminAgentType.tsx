@@ -51,19 +51,37 @@ function CacheMark({ kind, note }: { kind: CacheMarkKind; note?: string }) {
   );
 }
 
-/** A card with a button that shows and hides its body. */
+/**
+ * A card that opens and closes on a click on its top (title and note): no
+ * separate button. A click inside the open body does not close it, so the
+ * text can be selected.
+ */
 function FoldCard({ head, note, defaultOpen, children }: { head: ReactNode; note?: string; defaultOpen?: boolean; children: ReactNode }) {
-  const { t } = useT();
   const [open, setOpen] = useState(Boolean(defaultOpen));
+  const toggle = () => setOpen((o) => !o);
   return (
-    <section className="card">
-      <div className="agent-type-block-head">
-        {head}
-        <button type="button" className="btn btn-ghost btn-small agent-type-block-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {open ? t.agentTypeHideText : t.agentTypeShowText}
-        </button>
+    <section className={`card agent-type-fold ${open ? 'open' : ''}`}>
+      <div
+        className="agent-type-fold-top"
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggle();
+          }
+        }}
+      >
+        <div className="agent-type-block-head">
+          {head}
+          <span className="agent-type-fold-arrow" aria-hidden="true">
+            ‹
+          </span>
+        </div>
+        {note && <p className="muted agent-type-note">{note}</p>}
       </div>
-      {note && <p className="muted agent-type-note">{note}</p>}
       {open && children}
     </section>
   );

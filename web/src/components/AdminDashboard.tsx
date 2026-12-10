@@ -120,7 +120,8 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
         </div>
       </header>
 
-      <main className="admin-main">
+      {/* The agent type screen holds long prompt text: it uses the whole width (openspec `admin-agent-type-page`). */}
+      <main className={`admin-main ${route.screen === 'agentType' ? 'admin-main-wide' : ''}`}>
         {/* A held model provider (openspec `llm-provider-outage`): red bar on every admin page, hidden otherwise. */}
         <OutageBar />
         <nav className="client-tabs" role="tablist">

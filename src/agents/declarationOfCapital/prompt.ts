@@ -107,6 +107,11 @@ export const PROMPT_PLACEHOLDERS = ['tax_year'] as const;
 
 export type PromptPlaceholder = (typeof PROMPT_PLACEHOLDERS)[number];
 
+/** What each placeholder stands for, in Hebrew: the admin's agent type screen lists it (openspec `admin-agent-type-page`). */
+export const PROMPT_PLACEHOLDER_MEANINGS: Record<PromptPlaceholder, string> = {
+  tax_year: 'שנת המס של העבודה: השנה שהצהרת ההון או הדוח השנתי מתייחסים אליה. מתמלא לכל לקוח בזמן הקריאה, לפי השנה שהוגדרה לסוכן של רואה החשבון.',
+};
+
 /**
  * The agent's system-prompt template — the text lives in prompt.md next to
  * this file ({{tax_year}} is the year of the declaration's 31.12 valuation
@@ -1000,9 +1005,9 @@ export interface PlannerInputSection {
   group: PlannerInputGroup;
   /** Whether a client of this agent type can get the section at all. */
   appliesTo(profile: CollectorProfile): boolean;
-  /** What the section holds. */
+  /** What the section holds, in Hebrew: the admin screens show it. */
   holds: string;
-  /** When the section is in the input. */
+  /** When the section is in the input, in Hebrew. */
   presentWhen: string;
 }
 
@@ -1020,108 +1025,116 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     name: QUESTIONNAIRE_SECTION,
     group: 'fixed',
     appliesTo: (profile) => profile.intake === 'form',
-    holds: 'The questions and answers of the questionnaire the client filled before the conversation.',
-    presentWhen: 'Only when the client submitted a questionnaire. Fixed after kickoff, so it opens the input.',
+    holds: 'השאלות והתשובות של השאלון שהלקוח מילא לפני השיחה.',
+    presentWhen: 'רק כשהלקוח מילא שאלון. לא משתנה אחרי הפתיחה, ולכן הוא ראשון בקלט.',
   },
   {
     name: TYPE_REQUIREMENTS_SECTION,
     group: 'fixed',
     appliesTo: everyType,
-    holds: 'The requirements paragraph of every document type of the catalog, once per type. A REQUIRED DOCUMENTS line points to the entry of its type.',
-    presentWhen: 'Always. It depends on the tax year only, so only a deploy changes it.',
+    holds: 'פסקת הדרישות של כל סוג מסמך בקטלוג, פעם אחת לכל סוג. שורה ב-REQUIRED DOCUMENTS מפנה לפסקה של הסוג שלה.',
+    presentWhen: 'תמיד. תלוי רק בשנת המס, ולכן משתנה רק בגרסה חדשה של המערכת.',
   },
   {
     name: THREAD_SECTIONS.earlier,
     group: 'earlier',
     appliesTo: everyType,
-    holds: 'Every delivered message up to the last one of the agent, each with the files that came with it and their content analysis.',
-    presentWhen: 'Always. It only grows at its end.',
+    holds: 'כל ההודעות שנמסרו עד ההודעה האחרונה של הסוכן. כל הודעה מופיעה עם הקבצים שהגיעו איתה ועם ניתוח התוכן שלהם.',
+    presentWhen: 'תמיד. רק גדל בסופו.',
   },
   {
     name: PLATFORM_SECTIONS.identity,
     group: 'stable',
     appliesTo: everyType,
-    holds: 'The client name, whether a national id is on file, the marital status and the spouse on file.',
-    presentWhen: 'Always.',
+    holds: 'שם הלקוח, האם יש מספר זהות בתיק, המצב המשפחתי ובן או בת הזוג שבתיק.',
+    presentWhen: 'תמיד.',
   },
   {
     name: PLATFORM_SECTIONS.intake,
     group: 'stable',
     appliesTo: everyType,
-    holds: 'Where the document list stands: open clarification questions, unanswered intake questions, and whether the goal can complete.',
-    presentWhen: 'Always.',
+    holds: 'מצב רשימת המסמכים: שאלות בירור פתוחות, שאלות פתיחה שטרם נענו, והאם אפשר להשלים את היעד.',
+    presentWhen: 'תמיד.',
   },
   {
     name: PLATFORM_SECTIONS.teamQuestions,
     group: 'stable',
     appliesTo: everyType,
-    holds: 'The questions the agent asked the office team about this client, newest first, each open, answered or handled directly.',
-    presentWhen: 'Only when the agent asked the team at least one question.',
+    holds: 'השאלות שהסוכן שאל את צוות המשרד על הלקוח, מהחדשה לישנה. כל שאלה פתוחה, נענתה או טופלה ישירות.',
+    presentWhen: 'רק כשהסוכן שאל את הצוות לפחות שאלה אחת.',
   },
   {
     name: DOCUMENTS_SECTION,
     group: 'stable',
     appliesTo: everyType,
-    holds: 'The document list of the client: one line per item with its id, status and notes.',
-    presentWhen: 'Always.',
+    holds: 'רשימת המסמכים של הלקוח: שורה לכל פריט עם המזהה, הסטטוס וההערות שלו.',
+    presentWhen: 'תמיד.',
   },
   {
     name: INTAKE_QUESTIONS_SECTION,
     group: 'stable',
     appliesTo: (profile) => profile.questions.length > 0,
-    holds: 'The predefined intake questions of the agent type, the document types each answer decides, and the answer recorded so far.',
-    presentWhen: 'Always for an agent type that asks intake questions in the chat.',
+    holds: 'שאלות הפתיחה הקבועות של סוג הסוכן, סוגי המסמכים שכל תשובה קובעת, והתשובה שנרשמה עד עכשיו.',
+    presentWhen: 'תמיד, בסוכן ששואל שאלות פתיחה בשיחה.',
   },
   {
     name: PLATFORM_SECTIONS.documentFetch,
     group: 'stable',
     appliesTo: (profile) => profile.features.documentFetch,
-    holds: 'Each website a document can be downloaded from: its documents, the state of the download, and the actions allowed now.',
-    presentWhen: 'Only when a download site applies to this client.',
+    holds: 'כל אתר שאפשר להוריד ממנו מסמך: המסמכים שלו, מצב ההורדה, והפעולות שמותרות עכשיו.',
+    presentWhen: 'רק כשיש אתר הורדה שמתאים ללקוח.',
   },
   {
     name: PLATFORM_SECTIONS.deadline,
     group: 'stable',
     appliesTo: everyType,
-    holds: 'The date all documents should be collected by, and the days left.',
-    presentWhen: 'Only when a deadline is set. The days-left number changes once a day, so it is the last stable section.',
+    holds: 'התאריך שעד אליו צריך לאסוף את כל המסמכים, ומספר הימים שנותרו.',
+    presentWhen: 'רק כשנקבע תאריך יעד. מספר הימים משתנה פעם ביום, ולכן זה הבלוק היציב האחרון.',
   },
   {
     name: UNSENT_DRAFTS_SECTION,
     group: 'volatile',
     appliesTo: everyType,
-    holds: 'The replies the agent wrote that never reached the client: replaced by a newer plan, or held for review.',
-    presentWhen: 'Only when the agent has drafts that were not delivered.',
+    holds: 'התשובות שהסוכן כתב ולא הגיעו ללקוח: הוחלפו בתכנון חדש יותר, או ממתינות לאישור.',
+    presentWhen: 'רק כשיש לסוכן טיוטות שלא נמסרו.',
   },
   {
     name: PLATFORM_SECTIONS.verification,
     group: 'volatile',
     appliesTo: everyType,
-    holds: 'The result of the automatic check of each file of this turn: approved, rejected with reasons, handed to the office, or not verified yet.',
-    presentWhen: 'Only in the run that follows a verification of this turn.',
+    holds: 'תוצאת הבדיקה האוטומטית של כל קובץ מהתור הזה: אושר, נדחה עם הסיבות, הועבר למשרד, או טרם נבדק.',
+    presentWhen: 'רק בריצה שבאה אחרי בדיקת קבצים של התור הזה.',
   },
   {
     name: PLATFORM_SECTIONS.whatsapp,
     group: 'volatile',
     appliesTo: everyType,
-    holds: 'Whether the 24h window is open, until when, and the approved templates.',
-    presentWhen: 'Always.',
+    holds: 'האם חלון 24 השעות פתוח, עד מתי, והתבניות המאושרות.',
+    presentWhen: 'תמיד.',
   },
   {
     name: PLATFORM_SECTIONS.runContext,
     group: 'volatile',
     appliesTo: everyType,
-    holds: 'The accountant, the client and their WhatsApp number, the start date, the clock, and the time since the last message.',
-    presentWhen: 'Always. It changes on every run, so it is the last section before the new messages.',
+    holds: 'רואה החשבון, הלקוח ומספר ה-WhatsApp שלו, תאריך ההתחלה, השעון, והזמן שעבר מההודעה האחרונה.',
+    presentWhen: 'תמיד. משתנה בכל ריצה, ולכן הוא הבלוק האחרון לפני ההודעות החדשות.',
   },
   {
     name: THREAD_SECTIONS.fresh,
     group: 'new',
     appliesTo: everyType,
-    holds: 'What the client wrote after the last message of the agent, with the files of each message. The model reads it last.',
-    presentWhen: 'Always. It says so when the client wrote nothing new.',
+    holds: 'מה שהלקוח כתב אחרי ההודעה האחרונה של הסוכן, עם הקבצים של כל הודעה. המודל קורא אותו אחרון.',
+    presentWhen: 'תמיד. כשהלקוח לא כתב דבר חדש, הבלוק אומר זאת.',
   },
 ];
+
+/**
+ * The groups whose last sent section carries a cache mark on an Anthropic
+ * request: buildPrompt declares the last earlier message and the last stable
+ * section as `cacheBoundaries` (openspec `planner-prompt-caching`). The
+ * admin's agent type screen shows the marks from this list.
+ */
+export const PLANNER_CACHE_BOUNDARY_GROUPS: readonly PlannerInputGroup[] = ['earlier', 'stable'];
 
 /** The sections of the planner's input a client of this agent type can get, in order. */
 export function plannerInputSectionsFor(profile: CollectorProfile): PlannerInputSection[] {

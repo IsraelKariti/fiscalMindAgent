@@ -6910,46 +6910,105 @@ div.llm-query-item > .llm-query-item-text {
   --status-color: var(--text-muted);
 }
 
-/* Admin → one agent type (#/agents/:agentType): the planner's system blocks, input sections, tools. */
-.agent-type-block {
-  padding-block: 8px;
-  border-top: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+/* Admin → one agent type (#/agents/:agentType): every block the planner sends, in send order. */
+/* Wide screen: slim side margins up to a 1600px content width, so a 13-inch
+   laptop uses the whole screen and a large monitor keeps side margins. */
+.admin-main.admin-main-wide {
+  padding-inline: max(24px, calc((100% - 1600px) / 2));
 }
-.agent-type-block-head {
-  cursor: pointer;
+.agent-type-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
-.agent-type-block-key {
-  display: inline-block;
-  margin-inline-start: 8px;
-  font-weight: 400;
-  font-size: 0.85em;
-}
-.agent-type-block-note {
-  margin-block: 2px 0;
-  font-size: 0.9em;
+.agent-type-page .card {
+  margin: 0;
 }
 .agent-type-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-block: 8px;
-  border-top: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+  gap: 14px;
 }
-.agent-type-section {
-  text-align: left;
+.agent-type-group-head {
+  margin-block-start: 12px;
+  padding-inline: 4px;
 }
-.agent-type-section-text {
-  margin-block-start: 2px;
-  padding-inline-start: 22px;
+.agent-type-group-head h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.agent-type-group-head p {
+  margin: 4px 0 0;
+}
+.agent-type-block-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.agent-type-block-head h4 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.agent-type-block-toggle {
+  margin-inline-start: auto;
+}
+.agent-type-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 12px 0 0;
+}
+.agent-type-facts dt {
+  color: var(--text-muted);
   font-size: 0.9em;
 }
-.agent-type-question,
-.agent-type-doc {
-  padding-block: 6px;
+.agent-type-facts dd {
+  margin: 0;
+}
+.agent-type-note {
+  margin: 8px 0 0;
+}
+.agent-type-page .llm-pane-wrap {
+  margin: 14px 0 0;
+}
+.agent-type-page .llm-pane {
+  max-height: 70vh;
+}
+/* A cache mark between two blocks: everything above it is stored. */
+.agent-type-cache-mark {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px dashed rgba(251, 191, 36, 0.45);
+  border-radius: 10px;
+  background: var(--pending-bg);
+  color: var(--pending);
+  font-size: 0.92em;
+}
+.agent-type-cache-mark svg {
+  flex: none;
+  margin-block-start: 2px;
+}
+.agent-type-cache-mark .muted {
+  display: block;
+}
+.agent-type-row {
+  padding-block: 10px;
   border-top: 1px solid var(--border, rgba(0, 0, 0, 0.08));
 }
-.agent-type-doc {
+.agent-type-row:first-child {
+  border-top: none;
+}
+.agent-type-row-split {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 12px;
+}
+.agent-type-tool-desc {
+  margin: 8px 0;
+  unicode-bidi: plaintext;
+  text-align: start;
 }

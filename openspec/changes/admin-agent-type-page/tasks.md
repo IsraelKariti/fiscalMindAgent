@@ -24,3 +24,9 @@
 
 - [x] 4.1 Update `docs/agents.md` (the admin screens list, the new endpoint) and `docs/pipeline.md` (`systemPromptBlocks`, the layout) so each names the new functions.
 - [x] 4.2 Run `npm run typecheck` and the test suite, then commit and push per the repo Git workflow.
+
+## 5. Layout changes after the first review
+
+- [x] 5.1 Server: Hebrew notes in `PLANNER_INPUT_LAYOUT`, `PROMPT_PLACEHOLDER_MEANINGS`, `PLANNER_CACHE_BOUNDARY_GROUPS`; `describeAgentType` returns `variables`, `inputBlocks` and a `cacheMark` per block. Verify `tests/agentTypeDescription.test.ts` passes.
+- [x] 5.2 Web: the screen shows the parts in send order (tools, system instructions, input), one card per block with no numbers, the cache marks with an icon, the "משתנים" area, no intake questions area for a type without questions, Hebrew and RTL texts, "blocks" wording. Verify in the browser for both agent types.
+- [x] 5.3 Web: the screen uses the whole width up to 1600px (`.admin-main-wide`). Verify 24px side margins at 1440px and 160px at 1920px.

@@ -43,7 +43,8 @@ describe('describeAgentType', () => {
   });
 
   it('the placeholder stays visible, and with the year filled in the joined blocks are the planner system prompt', () => {
-    assert.deepEqual(capital.placeholders, ['tax_year']);
+    assert.deepEqual(capital.variables.map((v) => v.name), ['tax_year']);
+    assert.ok(capital.variables[0]!.meaning.length > 10);
     assert.ok(capital.systemBlocks[0]!.text.includes('{{tax_year}}'));
     for (const d of [capital, annual]) {
       const joined = d.systemBlocks.map((b) => b.text).join(d.systemBlockSeparator);
@@ -58,15 +59,31 @@ describe('describeAgentType', () => {
   });
 
   it('the input sections follow the planner order and differ per agent type', () => {
-    const names = (d: typeof capital) => d.inputSections.map((s) => s.name);
+    const names = (d: typeof capital) => d.inputBlocks.map((s) => s.name);
     assert.deepEqual(names(capital).slice(0, 2), ['SUBMITTED QUESTIONNAIRE', 'DOCUMENT TYPE REQUIREMENTS']);
     assert.equal(names(capital).at(-2), 'RUN CONTEXT');
     assert.ok(names(capital).at(-1)!.startsWith('MESSAGE THREAD - NEW MESSAGES'));
-    assert.equal(capital.inputSections.filter((s) => s.group === 'stable').at(-1)!.name, 'COLLECTION DEADLINE');
+    assert.equal(capital.inputBlocks.filter((s) => s.group === 'stable').at(-1)!.name, 'COLLECTION DEADLINE');
     assert.ok(!names(capital).includes('INTAKE QUESTIONS'));
     assert.ok(names(annual).includes('INTAKE QUESTIONS') && !names(annual).includes('SUBMITTED QUESTIONNAIRE'));
-    const drafts = capital.inputSections.find((s) => s.name.startsWith('UNSENT DRAFTS'))!;
-    assert.match(drafts.presentWhen, /not delivered/);
+    const drafts = capital.inputBlocks.find((s) => s.name.startsWith('UNSENT DRAFTS'))!;
+    assert.match(drafts.presentWhen, /טיוטות שלא נמסרו/);
+    // Hebrew only: the admin screen shows these texts as they are.
+    for (const b of [...capital.inputBlocks, ...annual.inputBlocks]) assert.match(b.holds + b.presentWhen, /[א-ת]/, b.name);
+  });
+
+  it('the cache marks: the end of the instructions, the earlier messages, the last stable block, and the new messages (loop)', () => {
+    for (const d of [capital, annual]) {
+      assert.deepEqual(d.systemBlocks.filter((b) => b.cacheMark).map((b) => [b.key, b.cacheMark]), [['calendar', 'stored']]);
+      assert.deepEqual(
+        d.inputBlocks.filter((b) => b.cacheMark).map((b) => [b.name.split(' (')[0], b.cacheMark]),
+        [
+          ['MESSAGE THREAD - EARLIER MESSAGES', 'stored'],
+          ['COLLECTION DEADLINE', 'stored'],
+          ['MESSAGE THREAD - NEW MESSAGES', 'loop'],
+        ],
+      );
+    }
   });
 
   it('the tools differ per agent type, and the five ending tools are marked', () => {

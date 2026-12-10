@@ -1162,7 +1162,10 @@ export interface LlmStageTool {
   parameters: Record<string, unknown>;
 }
 
-/** How often a section of the planner's input changes. */
+/** A cache mark after a block: `stored` = the lifetime the admin set, `loop` = 5 minutes for the next turn of the run. */
+export type CacheMarkKind = 'stored' | 'loop';
+
+/** How often a block of the planner's input changes. */
 export type PlannerInputGroup = 'fixed' | 'earlier' | 'stable' | 'volatile' | 'new';
 
 /**
@@ -1173,10 +1176,12 @@ export type PlannerInputGroup = 'fixed' | 'earlier' | 'stable' | 'volatile' | 'n
 export interface AgentTypeDetails {
   agentType: string;
   /** In order: template, scheduling_contract, input_safety, calendar. */
-  systemBlocks: { key: string; text: string }[];
+  systemBlocks: { key: string; text: string; cacheMark: CacheMarkKind | null }[];
   systemBlockSeparator: string;
-  placeholders: string[];
-  inputSections: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string }[];
+  /** The values filled per client at call time, each with its meaning (Hebrew). */
+  variables: { name: string; meaning: string }[];
+  /** The blocks of the input in order; `holds` and `presentWhen` are Hebrew. */
+  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null }[];
   /** `terminal` = an accepted call of the tool ends the run. */
   tools: (LlmStageTool & { terminal: boolean })[];
   intake: 'form' | 'questions';

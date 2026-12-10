@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, ApiError, type AgentTypeDetails, type PlannerInputGroup } from '../../api';
+import { api, ApiError, type AgentTypeDetails, type CacheMarkKind } from '../../api';
 import { getAgentUIIfKnown } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
@@ -12,59 +12,71 @@ interface Props {
   onBack: () => void;
 }
 
-const GROUP_ORDER: PlannerInputGroup[] = ['fixed', 'earlier', 'stable', 'volatile', 'new'];
-
-/** A card that opens and closes on its header. */
-function FoldCard({ title, count, desc, defaultOpen, children }: { title: string; count?: number; desc?: string; defaultOpen?: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(Boolean(defaultOpen));
+/** The title and the one-line note that open a part of the request (tools, system instructions, input). */
+function GroupHead({ title, desc, count }: { title: string; desc: string; count: number }) {
   return (
-    <section className="card llm-stage-card">
-      <header className="llm-stage-head" onClick={() => setOpen((o) => !o)} role="button" tabIndex={0} aria-expanded={open} onKeyDown={(e) => e.key === 'Enter' && setOpen((o) => !o)}>
-        <div>
-          <h3 style={{ margin: 0 }}>
-            <span className="mono">{open ? '▾' : '▸'} </span>
-            {title}
-            {count !== undefined && <span className="muted"> · {count}</span>}
-          </h3>
-          {desc && <div className="muted">{desc}</div>}
-        </div>
-      </header>
-      {open && <div className="llm-stage-body">{children}</div>}
-    </section>
+    <div className="agent-type-group-head">
+      <h3>
+        {title} <span className="muted">· {count}</span>
+      </h3>
+      <p className="muted">{desc}</p>
+    </div>
   );
 }
 
-/** One block of the system instructions: title, note, and the full text when open. */
-function SystemBlock({ index, block, defaultOpen }: { index: number; block: AgentTypeDetails['systemBlocks'][number]; defaultOpen: boolean }) {
-  const { t } = useT();
-  const [open, setOpen] = useState(defaultOpen);
+/** The name of a block exactly as the request writes it: the one English text of the screen. */
+function BlockName({ name }: { name: string }) {
   return (
-    <div className="agent-type-block">
-      <div className="llm-stage-label agent-type-block-head" onClick={() => setOpen((o) => !o)} role="button" tabIndex={0} aria-expanded={open} onKeyDown={(e) => e.key === 'Enter' && setOpen((o) => !o)}>
-        <span className="mono">{open ? '▾' : '▸'} </span>
-        {index}. {t.agentTypeBlockTitles[block.key] ?? block.key}
-        <span className="muted mono agent-type-block-key" dir="ltr">
-          {block.key}
-        </span>
-      </div>
-      <p className="muted agent-type-block-note">{t.agentTypeBlockNotes[block.key] ?? ''}</p>
-      {open && (
-        <div className="llm-pane-wrap llm-pane-copy-left">
-          <CopyButton text={block.text} title={t.agentTypeCopyBlock} />
-          {/* Prompt text is markdown; the per-client {{placeholders}} stay visible and highlighted. */}
-          <MarkdownPane tone="system" text={block.text} highlightPlaceholders />
-        </div>
-      )}
+    <span className="badge badge-neutral mono" dir="ltr">
+      {name}
+    </span>
+  );
+}
+
+/** A cache mark between two blocks: everything sent up to here is stored by the provider. */
+function CacheMark({ kind, note }: { kind: CacheMarkKind; note?: string }) {
+  const { t } = useT();
+  return (
+    <div className="agent-type-cache-mark" data-cache-mark={kind}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <ellipse cx="12" cy="5" rx="8" ry="3" />
+        <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
+        <path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+      </svg>
+      <span>
+        {t.agentTypeCacheMarks[kind] ?? kind}
+        {note && <span className="muted">{note}</span>}
+      </span>
     </div>
+  );
+}
+
+/** A card with a button that shows and hides its body. */
+function FoldCard({ head, note, defaultOpen, children }: { head: ReactNode; note?: string; defaultOpen?: boolean; children: ReactNode }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(Boolean(defaultOpen));
+  return (
+    <section className="card">
+      <div className="agent-type-block-head">
+        {head}
+        <button type="button" className="btn btn-ghost btn-small agent-type-block-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? t.agentTypeHideText : t.agentTypeShowText}
+        </button>
+      </div>
+      {note && <p className="muted agent-type-note">{note}</p>}
+      {open && children}
+    </section>
   );
 }
 
 /**
  * One agent type as its planner sends it to the model (openspec
- * `admin-agent-type-page`): the system instructions block by block, the input
- * sections in order, the tools, the intake questions and the document types.
- * Served from the lists the planner itself reads, so it cannot drift from the
- * request. Read-only.
+ * `admin-agent-type-page`): every block in the order of the request — the
+ * tools, the system instructions, the input — each in its own card, with the
+ * cache marks between them; then the variables, the intake questions and the
+ * document types. Served from the lists the planner itself reads, so it cannot
+ * drift from the request. Read-only; Hebrew except for the block names and the
+ * texts the model itself receives.
  */
 export function AdminAgentType({ agentType, onBack }: Props) {
   const { t } = useT();
@@ -115,17 +127,19 @@ export function AdminAgentType({ agentType, onBack }: Props) {
     );
   }
 
-  let sectionNumber = 0;
   return (
-    <div className="admin-page">
+    <div className="agent-type-page" dir="rtl">
       {breadcrumbs}
       <section className="card">
         <div className="card-title-row">
           <h2>
             {ui && <span className="admin-agent-cell-icon">{ui.icon}</span>} {ui ? t[ui.nameKey] : agentType}
           </h2>
-          <span className="badge badge-neutral mono" dir="ltr">
-            {t.agentTypeIdLabel}: {agentType}
+          <span className="badge badge-neutral">
+            {t.agentTypeIdLabel}:{' '}
+            <span className="mono" dir="ltr">
+              {agentType}
+            </span>
           </span>
         </div>
         {ui && <p className="muted">{t[ui.descriptionKey]}</p>}
@@ -136,76 +150,92 @@ export function AdminAgentType({ agentType, onBack }: Props) {
 
       {details && (
         <>
-          <FoldCard title={t.agentTypeSystemTitle} count={details.systemBlocks.length} desc={t.agentTypeSystemDesc} defaultOpen>
-            {details.placeholders.length > 0 && (
-              <p className="muted">
-                {t.agentTypePlaceholdersNote}{' '}
-                {details.placeholders.map((p) => (
-                  <mark key={p} className="llm-placeholder" dir="ltr" style={{ marginInlineEnd: 6 }}>
-                    {`{{${p}}}`}
-                  </mark>
-                ))}
-              </p>
-            )}
-            {details.systemBlocks.map((block, i) => (
-              <SystemBlock key={block.key} index={i + 1} block={block} defaultOpen={block.key === 'template'} />
-            ))}
-          </FoldCard>
-
-          <FoldCard title={t.agentTypeInputTitle} count={details.inputSections.length} desc={t.agentTypeInputDesc}>
-            {GROUP_ORDER.map((group) => {
-              const sections = details.inputSections.filter((s) => s.group === group);
-              if (sections.length === 0) return null;
-              return (
-                <div key={group} className="agent-type-group">
-                  <div className="llm-stage-label">{t.agentTypeInputGroups[group] ?? group}</div>
-                  {sections.map((section) => {
-                    sectionNumber += 1;
-                    return (
-                      <div key={section.name} className="agent-type-section" dir="ltr">
-                        <div>
-                          <span className="muted mono">{sectionNumber}. </span>
-                          <span className="badge badge-neutral mono">{section.name}</span>
-                        </div>
-                        <div className="agent-type-section-text">{section.holds}</div>
-                        <div className="agent-type-section-text muted">{section.presentWhen}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </FoldCard>
-
-          <FoldCard title={t.agentTypeToolsTitle} count={details.tools.length} desc={t.agentTypeToolsDesc}>
-            {details.tools.map((tool) => (
-              <div key={tool.name} className="llm-stage-tool">
-                <div dir="ltr" style={{ textAlign: 'left' }}>
-                  <span className="badge badge-neutral mono">{tool.name}</span>
-                  {tool.terminal && (
-                    <span className="badge badge-pending" style={{ marginInlineStart: 6 }}>
-                      {t.agentTypeToolTerminal}
-                    </span>
-                  )}
-                  <span className="muted" style={{ marginInlineStart: 8 }}>
-                    {tool.description}
-                  </span>
-                </div>
-                <SchemaBlock schema={tool.parameters} label={t.llmStageToolParams} />
+          <section className="card" data-part="variables">
+            <h3 style={{ margin: 0 }}>{t.agentTypeVariablesTitle}</h3>
+            <p className="muted agent-type-note">{details.variables.length > 0 ? t.agentTypeVariablesDesc : t.agentTypeVariablesNone}</p>
+            {details.variables.map((variable) => (
+              <div key={variable.name} className="agent-type-row">
+                <mark className="llm-placeholder" dir="ltr">{`{{${variable.name}}}`}</mark>
+                <p className="agent-type-note">{variable.meaning}</p>
               </div>
             ))}
-          </FoldCard>
+          </section>
 
-          <FoldCard title={t.agentTypeQuestionsTitle} count={details.questions.length}>
-            {details.questions.length === 0 ? (
-              <p className="muted">{t.agentTypeQuestionsForm}</p>
-            ) : (
-              details.questions.map((q, i) => (
-                <div key={q.key} className="agent-type-question">
-                  <div>
-                    <span className="muted mono">{i + 1}. </span>
-                    <bdi>{q.textHe}</bdi>
+          {/* The request in send order: tools, then the system instructions, then the input. */}
+          <div className="agent-type-group" data-part="tools">
+            <GroupHead title={t.agentTypeToolsGroup} desc={t.agentTypeToolsGroupDesc} count={details.tools.length} />
+            <FoldCard head={<h4>{t.agentTypeToolsTitle}</h4>}>
+              {details.tools.map((tool) => (
+                <div key={tool.name} className="agent-type-row">
+                  <div className="agent-type-block-head">
+                    <BlockName name={tool.name} />
+                    {tool.terminal && <span className="badge badge-pending">{t.agentTypeToolTerminal}</span>}
                   </div>
+                  {/* The description is the text the model receives, so it is shown as written. */}
+                  <p className="muted agent-type-tool-desc">{tool.description}</p>
+                  <SchemaBlock schema={tool.parameters} label={t.llmStageToolParams} />
+                </div>
+              ))}
+            </FoldCard>
+          </div>
+
+          <div className="agent-type-group" data-part="system">
+            <GroupHead title={t.agentTypeSystemGroup} desc={t.agentTypeSystemGroupDesc} count={details.systemBlocks.length} />
+            {details.systemBlocks.map((block) => (
+              <div key={block.key} className="agent-type-group">
+                <FoldCard
+                  head={
+                    <>
+                      <h4>{t.agentTypeBlockTitles[block.key] ?? block.key}</h4>
+                      <BlockName name={block.key} />
+                    </>
+                  }
+                  note={t.agentTypeBlockNotes[block.key]}
+                  defaultOpen={block.key === 'template'}
+                >
+                  <div className="llm-pane-wrap llm-pane-copy-left">
+                    <CopyButton text={block.text} title={t.agentTypeCopyBlock} />
+                    {/* Prompt text is markdown; the per-client {{variables}} stay visible and highlighted. */}
+                    <MarkdownPane tone="system" text={block.text} highlightPlaceholders />
+                  </div>
+                </FoldCard>
+                {block.cacheMark && <CacheMark kind={block.cacheMark} />}
+              </div>
+            ))}
+          </div>
+
+          <div className="agent-type-group" data-part="input">
+            <GroupHead title={t.agentTypeInputGroup} desc={t.agentTypeInputGroupDesc} count={details.inputBlocks.length} />
+            {details.inputBlocks.map((block) => (
+              <div key={block.name} className="agent-type-group">
+                <section className="card" data-input-block={block.name}>
+                  <div className="agent-type-block-head">
+                    <BlockName name={block.name} />
+                  </div>
+                  <dl className="agent-type-facts">
+                    <dt>{t.agentTypeBlockHolds}</dt>
+                    <dd>{block.holds}</dd>
+                    <dt>{t.agentTypeBlockWhen}</dt>
+                    <dd>{block.presentWhen}</dd>
+                    <dt>{t.agentTypeBlockChanges}</dt>
+                    <dd>{t.agentTypeInputGroups[block.group] ?? block.group}</dd>
+                  </dl>
+                </section>
+                {block.cacheMark && <CacheMark kind={block.cacheMark} note={block.group === 'stable' ? t.agentTypeCacheMarkStableNote : undefined} />}
+              </div>
+            ))}
+          </div>
+
+          {/* Shown only for an agent type that asks intake questions in the chat. */}
+          {details.questions.length > 0 && (
+            <section className="card" data-part="questions">
+              <h3 style={{ margin: 0 }}>
+                {t.agentTypeQuestionsTitle} <span className="muted">· {details.questions.length}</span>
+              </h3>
+              <p className="muted agent-type-note">{t.agentTypeQuestionsDesc}</p>
+              {details.questions.map((q) => (
+                <div key={q.key} className="agent-type-row">
+                  <div>{q.textHe}</div>
                   <div className="muted">
                     <span className="mono" dir="ltr">
                       {q.key}
@@ -223,20 +253,24 @@ export function AdminAgentType({ agentType, onBack }: Props) {
                     )}
                   </div>
                 </div>
-              ))
-            )}
-          </FoldCard>
+              ))}
+            </section>
+          )}
 
-          <FoldCard title={t.agentTypeDocsTitle} count={details.documentTypes.length}>
+          <section className="card" data-part="documents">
+            <h3 style={{ margin: 0 }}>
+              {t.agentTypeDocsTitle} <span className="muted">· {details.documentTypes.length}</span>
+            </h3>
+            <p className="muted agent-type-note">{t.agentTypeDocsDesc}</p>
             {details.documentTypes.map((type) => (
-              <div key={type.key} className="agent-type-doc">
-                <bdi>{type.name}</bdi>
+              <div key={type.key} className="agent-type-row agent-type-row-split">
+                <span>{type.name}</span>
                 <span className="muted mono" dir="ltr">
                   {type.key}
                 </span>
               </div>
             ))}
-          </FoldCard>
+          </section>
         </>
       )}
     </div>

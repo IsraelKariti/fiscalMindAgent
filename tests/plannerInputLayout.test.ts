@@ -160,7 +160,7 @@ describe('the layout list is the order of the planner input', () => {
     const ranks = PLANNER_INPUT_LAYOUT.map((s) => rank[s.group]);
     assert.deepEqual([...ranks].sort((a, b) => a - b), ranks);
     assert.equal(new Set(PLANNER_INPUT_LAYOUT.map((s) => s.name)).size, PLANNER_INPUT_LAYOUT.length);
-    for (const s of PLANNER_INPUT_LAYOUT) assert.ok(s.holds.length > 10 && s.presentWhen.length > 5, s.name);
+    for (const s of PLANNER_INPUT_LAYOUT) assert.ok(s.holds.length > 10 && s.presentWhen.length >= 4, s.name);
   });
 
   it('the capital declaration has the questionnaire and no intake questions; the annual report the opposite', () => {

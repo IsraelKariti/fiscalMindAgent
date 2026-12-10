@@ -1,5 +1,7 @@
 import { TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson } from '../declarationOfCapital/decisionTools.js';
 import {
+  PLANNER_CACHE_BOUNDARY_GROUPS,
+  PROMPT_PLACEHOLDER_MEANINGS,
   SYSTEM_BLOCK_SEPARATOR,
   plannerInputSectionsFor,
   systemPromptBlocks,
@@ -18,12 +20,12 @@ import { profileFor } from './collectorProfile.js';
 export interface AgentTypeDescription {
   agentType: string;
   /** The system instructions block by block, in order. Joined with `systemBlockSeparator` they are the planner's system prompt. */
-  systemBlocks: { key: SystemBlockKey; text: string }[];
+  systemBlocks: { key: SystemBlockKey; text: string; cacheMark: CacheMarkKind | null }[];
   systemBlockSeparator: string;
-  /** The placeholders the template keeps, filled per client at call time. */
-  placeholders: string[];
-  /** The sections of the planner's input this agent type can send, in order. */
-  inputSections: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string }[];
+  /** The placeholders the template keeps, filled per client at call time, each with its meaning (Hebrew). */
+  variables: { name: string; meaning: string }[];
+  /** The blocks of the planner's input this agent type can send, in order; `holds` and `presentWhen` are Hebrew. */
+  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null }[];
   /** The planner's tools in the order every request carries them; `terminal` = an accepted call ends the run. */
   tools: (DecisionToolJson & { terminal: boolean })[];
   /** How the document list is first settled: a questionnaire, or questions asked in the chat. */
@@ -31,6 +33,14 @@ export interface AgentTypeDescription {
   questions: { key: string; textHe: string; decides: string[] }[];
   documentTypes: { key: string; name: string }[];
 }
+
+/**
+ * A cache mark an Anthropic request carries after a block (wireRequest.ts ·
+ * cacheMarksOf): `stored` = the lifetime the admin set, on the instructions
+ * and on the two reusable starts of the input; `loop` = 5 minutes, on the
+ * newest message, read by the next turn of the same run.
+ */
+export type CacheMarkKind = 'stored' | 'loop';
 
 function placeholdersOf(text: string): string[] {
   const found = new Set<string>();
@@ -47,15 +57,24 @@ export function describeAgentType(agentType: string, now: Date): AgentTypeDescri
   const profile = profileFor(agentType);
   if (!profile) return undefined;
   const terminal = new Set<string>(TERMINAL_TOOL_NAMES);
-  const systemBlocks = systemPromptBlocks(undefined, now, profile).map((block) =>
-    block.key === 'template' ? { key: block.key, text: profile.promptTemplate } : block,
-  );
+  const blocks = systemPromptBlocks(undefined, now, profile);
+  // The instructions carry one mark, at their end.
+  const systemBlocks = blocks.map((block, i) => ({
+    key: block.key,
+    text: block.key === 'template' ? profile.promptTemplate : block.text,
+    cacheMark: i === blocks.length - 1 ? ('stored' as const) : null,
+  }));
+  const sections = plannerInputSectionsFor(profile);
+  const lastOfGroup = (group: PlannerInputGroup): string | undefined => sections.filter((s) => s.group === group).at(-1)?.name;
+  const storedAfter = new Set(PLANNER_CACHE_BOUNDARY_GROUPS.map(lastOfGroup));
+  const cacheMarkOf = (name: string): CacheMarkKind | null => (storedAfter.has(name) ? 'stored' : name === sections.at(-1)?.name ? 'loop' : null);
+  const meanings: Record<string, string> = PROMPT_PLACEHOLDER_MEANINGS;
   return {
     agentType: profile.agentType,
     systemBlocks,
     systemBlockSeparator: SYSTEM_BLOCK_SEPARATOR,
-    placeholders: placeholdersOf(profile.promptTemplate),
-    inputSections: plannerInputSectionsFor(profile).map(({ name, group, holds, presentWhen }) => ({ name, group, holds, presentWhen })),
+    variables: placeholdersOf(profile.promptTemplate).map((name) => ({ name, meaning: meanings[name] ?? '' })),
+    inputBlocks: sections.map(({ name, group, holds, presentWhen }) => ({ name, group, holds, presentWhen, cacheMark: cacheMarkOf(name) })),
     tools: toolJsonSchemas(profile.tools).map((tool) => ({ ...tool, terminal: terminal.has(tool.name) })),
     intake: profile.intake,
     questions: profile.questions.map((q) => ({ key: q.key, textHe: q.textHe, decides: [...q.decides] })),

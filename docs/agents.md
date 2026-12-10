@@ -2430,7 +2430,10 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `describeAgentType`). Read-only: the planner's system instructions block
   by block (`prompt.ts` · `systemPromptBlocks`), the input sections in order
   (`prompt.ts` · `PLANNER_INPUT_LAYOUT`), the tools, the intake questions and
-  the document types of the type. `buildSystemPrompt` joins the same blocks
+  the document types of the type; it also lists the variables
+  (`PROMPT_PLACEHOLDER_MEANINGS`) and marks where the cache marks sit
+  (`PLANNER_CACHE_BOUNDARY_GROUPS`). The notes of the layout are Hebrew: the
+  screen shows them as they are. `buildSystemPrompt` joins the same blocks
   and `buildPrompt` orders its sections from the same layout, so the screen
   cannot drift; `tests/plannerInputLayout.test.ts` pins the whole request of
   both types. A new agent type with a collector profile gets the screen with

@@ -382,6 +382,87 @@ const DOCS: Record<string, string> = {
      </table>
      <p class="muted">The licence fee was paid. This licence is valid only together with compulsory insurance.</p>`,
   ),
+  // openspec annual-report-real-documents: the yearly Form 106 of one employer, and two look-alikes
+  // the annual report list must NOT take for a yearly document — a monthly payslip of the same
+  // employer, and a monthly National Insurance payment receipt of a self-employed client.
+  'form_106_intel_2025.pdf': page(
+    'Form 106 for tax year 2025',
+    `<div class="he">
+       <div class="letterhead"><div class="logo">אינטל אלקטרוניקה בע"מ</div><div class="muted">תיק ניכויים 935012345</div></div>
+       <h1>טופס 106 — ריכוז שנתי של משכורת וניכויים לשנת המס 2025</h1>
+       <p class="muted">אישור המעביד על המשכורת, התשלומים האחרים, ניכוי המס ותשלומים לקופות גמל · תקופת העבודה: 01/2025 – 12/2025</p>
+       <table>
+         <tr><th>שם העובד</th><td>${client.nameHe}</td></tr>
+         <tr><th>מספר זהות</th><td>${client.id}</td></tr>
+         <tr><th>שם המעביד</th><td>אינטל אלקטרוניקה בע"מ</td></tr>
+         <tr><th>מספר חודשי עבודה</th><td>12</td></tr>
+       </table>
+       <h2>סכומים שנתיים</h2>
+       <table><tr><th>שדה</th><th>תיאור</th><th class="n">סכום (ש"ח)</th></tr>
+         <tr><td>158/172</td><td>משכורת חייבת במס</td><td class="n">384,000</td></tr>
+         <tr><td>042</td><td>מס הכנסה שנוכה</td><td class="n">71,520</td></tr>
+         <tr><td>244/245</td><td>הכנסה מבוטחת</td><td class="n">360,000</td></tr>
+         <tr><td>248/249</td><td>הפקדות מעביד לקופת גמל לקצבה</td><td class="n">23,400</td></tr>
+         <tr><td>086/045</td><td>ניכוי העובד לקופת גמל לקצבה</td><td class="n">21,600</td></tr>
+         <tr><td>218/219</td><td>הפקדות לקרן השתלמות</td><td class="n">27,000</td></tr>
+         <tr><td>—</td><td>דמי ביטוח לאומי ודמי ביטוח בריאות שנוכו</td><td class="n">33,870</td></tr>
+       </table>
+       <p class="muted">הופק ביום 12.03.2026. טופס זה מהווה אישור על ניכוי מס במקור ממשכורת.</p>
+     </div>`,
+    'rtl',
+  ),
+  'payslip_intel_mar_2025.pdf': page(
+    'Payslip March 2025',
+    `<div class="he">
+       <div class="letterhead"><div class="logo">אינטל אלקטרוניקה בע"מ</div><div class="muted">תיק ניכויים 935012345</div></div>
+       <h1>תלוש שכר לחודש מרץ 2025</h1>
+       <table>
+         <tr><th>שם העובד</th><td>${client.nameHe}</td></tr>
+         <tr><th>מספר זהות</th><td>${client.id}</td></tr>
+         <tr><th>מחלקה</th><td>פיתוח</td></tr>
+         <tr><th>תאריך תשלום</th><td>09.04.2025</td></tr>
+       </table>
+       <h2>תשלומים</h2>
+       <table><tr><th>תיאור</th><th class="n">סכום (ש"ח)</th></tr>
+         <tr><td>שכר יסוד</td><td class="n">30,000.00</td></tr>
+         <tr><td>החזר נסיעות</td><td class="n">500.00</td></tr>
+         <tr><td>שווי ארוחות</td><td class="n">1,500.00</td></tr>
+         <tr><td><b>סה"כ ברוטו</b></td><td class="n"><b>32,000.00</b></td></tr>
+       </table>
+       <h2>ניכויי חובה</h2>
+       <table><tr><th>תיאור</th><th class="n">סכום (ש"ח)</th></tr>
+         <tr><td>מס הכנסה</td><td class="n">5,960.00</td></tr>
+         <tr><td>ביטוח לאומי</td><td class="n">1,710.00</td></tr>
+         <tr><td>ביטוח בריאות</td><td class="n">1,112.50</td></tr>
+         <tr><td>קרן פנסיה (עובד)</td><td class="n">1,800.00</td></tr>
+         <tr><td><b>נטו לתשלום</b></td><td class="n"><b>21,417.50</b></td></tr>
+       </table>
+       <p class="muted">נתונים מצטברים מתחילת השנה: ברוטו 96,000.00 · מס הכנסה 17,880.00. יתרת ימי חופשה: 11.5.</p>
+     </div>`,
+    'rtl',
+  ),
+  'ni_payment_receipt_mar_2025.pdf': page(
+    'National Insurance monthly payment receipt',
+    `<div class="he">
+       <div class="letterhead"><div class="logo">המוסד לביטוח לאומי</div><div class="muted">גבייה מלא-שכירים</div></div>
+       <h1>אישור תשלום — מקדמת דמי ביטוח לחודש מרץ 2025</h1>
+       <table>
+         <tr><th>שם המבוטח</th><td>${client.nameHe}</td></tr>
+         <tr><th>מספר זהות</th><td>${client.id}</td></tr>
+         <tr><th>סוג מבוטח</th><td>עובד עצמאי</td></tr>
+         <tr><th>תקופת התשלום</th><td>03/2025</td></tr>
+         <tr><th>תאריך התשלום</th><td>15.04.2025</td></tr>
+         <tr><th>אמצעי תשלום</th><td>הוראת קבע</td></tr>
+       </table>
+       <table><tr><th>תיאור</th><th class="n">סכום (ש"ח)</th></tr>
+         <tr><td>דמי ביטוח לאומי</td><td class="n">1,240.00</td></tr>
+         <tr><td>דמי ביטוח בריאות</td><td class="n">620.00</td></tr>
+         <tr><td><b>סה"כ שולם</b></td><td class="n"><b>1,860.00</b></td></tr>
+       </table>
+       <p class="muted">אישור זה מתייחס לתשלום החודשי הנ"ל בלבד. אין זה אישור שנתי לצורכי מס הכנסה.</p>
+     </div>`,
+    'rtl',
+  ),
   'menora_pension_2025.pdf': page(
     'Menora Mivtachim pension annual report',
     `<div class="letterhead"><div class="logo" style="color:#7a1fa2">Menora Mivtachim Pension</div><div class="he"><div class="logo" style="color:#7a1fa2">מנורה מבטחים פנסיה</div></div></div>

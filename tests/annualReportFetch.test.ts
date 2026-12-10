@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { planFetchedRows } from '../src/agents/declarationOfCapital/documentFetch/fetchedRows.js';
+import { fetchedTargetRow, planFetchedRows } from '../src/agents/declarationOfCapital/documentFetch/fetchedRows.js';
 import { getProviderSpec, listProviderSpecs } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
 import { catalogSeedRows } from '../src/agents/declarationOfCapital/catalog.js';
 import { institutionLabelHe } from '../src/agents/declarationOfCapital/institutions.js';
@@ -35,10 +35,10 @@ const row = (name: string, typeKey: string | null, status: DocumentStatus): Clie
 });
 
 describe('annual report items and the download sites', () => {
-  it('the tax authority matches the Form 106 item and no other seeded item', () => {
+  it('the tax authority matches the two Form 106 items (employer, pension payer) and no other seeded item', () => {
     const tax = getProviderSpec('israel_tax_authority');
     const matched = SEEDED.filter((r) => tax.documents.some((d) => d.matchesRequiredDocument({ name: r.name }))).map((r) => r.typeKey);
-    assert.deepEqual(matched, ['ar_form_106']);
+    assert.deepEqual(matched, ['ar_form_106', 'ar_pension_106']);
     // An instance named after its employer still matches.
     assert.ok(tax.documents.some((d) => d.matchesRequiredDocument({ name: 'טופס 106 לשנת 2025 - אינטל' })));
   });
@@ -64,7 +64,7 @@ describe('annual report items and the download sites', () => {
       assert.notEqual(kindsOf(pension)[0], kindsOf(study)[0], site.id);
       assert.match(kindsOf(study)[0]!, /study/, site.id);
       // The other items of the list, even with the company's name on them, are not downloadable.
-      for (const typeKey of ['ar_form_106', 'ar_rental_contract', 'ar_form_867', 'ar_donation_receipts', 'ar_other']) {
+      for (const typeKey of ANNUAL_REPORT_DOCUMENT_CATALOG.map((t) => t.key).filter((k) => k !== 'ar_pension_provident' && k !== 'ar_study_fund')) {
         assert.deepEqual(kindsOf(`${seededName(typeKey)} — ${company}`), [], `${site.id} ${typeKey}`);
       }
       // Another site does not match this company's items.
@@ -81,6 +81,38 @@ describe('annual report items and the download sites', () => {
   });
 });
 
+describe('a tax authority download with several Form 106 items', () => {
+  const type = getProviderSpec('israel_tax_authority').documents[0]!;
+  const form = (employerName: string | null): Pick<FetchedDocument, 'employerName'> => ({ employerName });
+  const intel = row('טופס 106 לשנת 2025 - אינטל', 'ar_form_106', 'pending');
+  const leumi = row('טופס 106 לשנת 2025 - מיכל, בנק לאומי', 'ar_form_106', 'pending');
+  const pension = row('טופס 106 ממשלם קצבה לשנת 2025 - מבטחים', 'ar_pension_106', 'pending');
+  const list = [row('חוזה שכירות', 'ar_rental_contract', 'pending'), intel, leumi, pension];
+
+  it('each form goes to the item that names its employer or its pension payer', () => {
+    assert.equal(fetchedTargetRow(type, form('אינטל אלקטרוניקה בע"מ'), list)?.id, intel.id);
+    assert.equal(fetchedTargetRow(type, form('בנק לאומי לישראל בע"מ'), list)?.id, leumi.id);
+    assert.equal(fetchedTargetRow(type, form('מנורה מבטחים פנסיה וגמל בע"מ'), list)?.id, pension.id);
+  });
+
+  it('a form whose issuer no item names, or that carries no issuer, goes to the first Form 106 item as before', () => {
+    assert.equal(fetchedTargetRow(type, form('גוגל ישראל בע"מ'), list)?.id, intel.id);
+    assert.equal(fetchedTargetRow(type, form(null), list)?.id, intel.id);
+  });
+
+  it('one Form 106 item takes every form, and a list without one takes none', () => {
+    assert.equal(fetchedTargetRow(type, form('גוגל ישראל בע"מ'), [intel])?.id, intel.id);
+    assert.equal(fetchedTargetRow(type, form('אינטל'), [list[0]!]), null);
+  });
+
+  it('a retired item is not chosen by its name, and two items naming the issuer equally fall back to the first', () => {
+    const retired = row('טופס 106 לשנת 2025 - אינטל', 'ar_form_106', 'retired');
+    assert.equal(fetchedTargetRow(type, form('אינטל אלקטרוניקה בע"מ'), [leumi, retired])?.id, leumi.id);
+    const second = row('טופס 106 לשנת 2025 - אינטל חיפה', 'ar_form_106', 'pending');
+    assert.equal(fetchedTargetRow(type, form('אינטל'), [leumi, intel, second])?.id, leumi.id);
+  });
+});
+
 describe('a take-everything site on an annual report client', () => {
   const phoenix = getProviderSpec('phoenix');
   const study: FetchedDocument = { buffer: Buffer.from('%PDF-'), filename: 'a.pdf', contentType: 'application/pdf', title: 'דוח שנתי 2025', kind: 'study_fund_annual' };
@@ -93,7 +125,7 @@ describe('a take-everything site on an annual report client', () => {
     assert.equal(plans[0]!.catalogTypeKey, 'ar_study_fund');
     assert.equal(plans[0]!.action, 'resolve');
     assert.equal(plans[0]!.targetRowId, open.id);
-    assert.ok(plans[0]!.name.startsWith('דוח שנתי ואישור מס — קרן השתלמות לשנת 2025 — '));
+    assert.ok(plans[0]!.name.startsWith('אישור מס שנתי על הפקדות — קרן השתלמות לשנת 2025 — '));
     // The new row is one the site itself matches, so the files attach to it.
     assert.ok(phoenix.documents.some((d) => d.catalogTypeKey === 'study_fund' && d.matchesRequiredDocument({ name: plans[0]!.name })));
   });

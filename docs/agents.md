@@ -937,11 +937,11 @@ type ids alone live in the leaf `src/agents/collectorTypes.ts`
 
 | Field | Capital declaration (`declarationOfCapital/profile.ts`) | Annual report (`annualReport/profile.ts`) |
 | --- | --- | --- |
-| `catalog` | `CAPITAL_DOCUMENT_CATALOG` (17 types) | `ANNUAL_REPORT_DOCUMENT_CATALOG` (7 placeholder types, keys prefixed `ar_`) |
-| `promptTemplate` | `declarationOfCapital/prompt.md` | `annualReport/prompt.md` (placeholder) |
+| `catalog` | `CAPITAL_DOCUMENT_CATALOG` (17 types) | `ANNUAL_REPORT_DOCUMENT_CATALOG` (26 types, keys prefixed `ar_`; the source documents of Form 1301, from `docs/annual-report-documents.html`) |
+| `promptTemplate` | `declarationOfCapital/prompt.md` | `annualReport/prompt.md` |
 | `tools` | `DECISION_TOOLS` | `ANNUAL_REPORT_TOOLS`: no `state_cost` / `state_vehicle`, plus `record_answer` |
-| `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — seven predefined questions asked in the chat |
-| `questions` | none | `annualReport/questions.ts` (placeholder list; keys are stored, never rename one) |
+| `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — seventeen predefined questions asked in the chat |
+| `questions` | none | `annualReport/questions.ts` (17 questions in the order of Form 1301; keys are stored, never rename one) |
 | `forWorkHe`, `yearContextHe`, `dateRuleHe` | the 31.12 valuation date wording | the tax-year wording; no date rule |
 | `features` | downloads, company clarification, chat-stated facts | downloads, company clarification |
 | `fetchTypeKey` | identity | the fund sites' `pension_provident` / `study_fund` map to `ar_pension_provident` / `ar_study_fund` |
@@ -962,6 +962,23 @@ Rules that keep the two types apart:
 - Website downloads work for both types: a provider finds a list item by its
   name, so the annual report item names carry the words the providers look for
   ("106", "פנסיה", "גמל", "השתלמות").
+
+**The annual report's lists** (openspec `annual-report-real-documents`,
+2026-12-10): every document type except the catch-all `ar_other` is decided
+by exactly one question (`decides`; pinned by `tests/collectorProfile.test.ts`),
+so a "no" settles all the types of a question at once. The catalog holds only
+source documents the client has; forms the office fills are never an item. A
+fund certificate is asked only for deposits the client made privately (not
+through an employer). A fact with no paper (assets abroad, who keeps the
+books, the rent received) stays in the answer text. Rare cases (kibbutz,
+trust, solar roof…) go to the tax advisor with `ask_team` and come back as an
+`ar_other` item. No question and no prompt line holds a money threshold.
+Item names: "106" only on `ar_form_106` / `ar_pension_106` (the tax authority
+download), "פנסיה" / "גמל" / "השתלמות" only on the two fund types (the fund
+sites) — `tests/annualReportFetch.test.ts`. A tax authority download with
+several Form 106 items ties each form to the item that names its employer or
+pension payer (`documentFetch/fetchedRows.ts` · `fetchedTargetRow`), else to
+the first matching item as before.
 
 **Intake questions** (`intake: 'questions'`): the answers live in
 `client_answers` (migration 093: one row per client and question — answer,

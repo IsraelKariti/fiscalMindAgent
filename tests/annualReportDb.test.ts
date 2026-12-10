@@ -67,13 +67,13 @@ describe('annual report agent (DB)', { skip: enabled ? false : 'run with `npm ru
     assert.equal(rows.length, 1);
   });
 
-  test('a new client is seeded with the seven annual report types, all unresolved', async () => {
+  test('a new client is seeded with the annual report types, all unresolved', async () => {
     const profile = profiles.profileFor('annual_report_assistant')!;
     for (const doc of catalog.catalogSeedRows(2025, profile.catalog)) {
       await clientDocuments.insert({ clientId, name: doc.name, description: doc.description, typeKey: doc.typeKey, status: 'unresolved' });
     }
     const docs = await clientDocuments.listForClient(clientId);
-    assert.equal(docs.length, 7);
+    assert.equal(docs.length, profile.catalog.length);
     assert.ok(docs.every((d) => d.status === 'unresolved' && d.type_key?.startsWith('ar_')));
     const stored = await clients.getById(clientId);
     assert.equal(stored?.agent_fields['form_answers'], undefined);

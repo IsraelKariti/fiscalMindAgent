@@ -13,7 +13,7 @@ const FETCH_TYPE_KEYS: Record<string, string> = {
 
 /**
  * The collector profile of the annual report agent (openspec
- * `annual-report-agent`): its own catalog, placeholder prompt, tool list and
+ * `annual-report-agent`): its own catalog, prompt, tool list and
  * intake questions; website downloads and company clarification on, the
  * chat-stated facts (cost, vehicle) off.
  */

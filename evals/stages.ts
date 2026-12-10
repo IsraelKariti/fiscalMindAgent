@@ -23,7 +23,7 @@ import { approvedPropertyFilesOf, provenFactsLine, provenFactsOf } from '../src/
 import { selfEvidentFilesOf } from '../src/agents/declarationOfCapital/selfEvidentFiles.js';
 import { readSpouse } from '../src/agents/declarationOfCapital/spouseIdentity.js';
 import { buildAnalysisCall } from '../src/agents/declarationOfCapital/analyzeFile.js';
-import { CapitalFileAnalysisSchema, validateClassification, type FileAnalysis } from '../src/agents/declarationOfCapital/analyzeFileRules.js';
+import { CapitalFileAnalysisSchema, fileAnalysisSchemaFor, validateClassification, type FileAnalysis } from '../src/agents/declarationOfCapital/analyzeFileRules.js';
 import { identifyInstitution } from '../src/agents/declarationOfCapital/institutions.js';
 import { cleanEmployer } from '../src/agents/declarationOfCapital/splitChildNames.js';
 import { buildFileSplitCall } from '../src/agents/declarationOfCapital/splitFile.js';
@@ -373,6 +373,13 @@ const splitFileStage: StageAdapter<SplitFileCase, Record<string, never>> = {
 
 interface AnalyzeFileCase {
   id: string;
+  /**
+   * The agent type the file is read for (openspec `annual-report-agent`); default the capital declaration. It picks
+   * the document types and the year rule of the request. A case of another agent type brings its own `checklist`.
+   */
+  agent_type?: 'declaration_of_capital' | 'annual_report_assistant';
+  /** The list items of this case, instead of the file's shared checklist. */
+  checklist?: ChecklistRow[];
   file: string;
   contentType: string;
   filename: string;
@@ -422,14 +429,16 @@ const analyzeFile: StageAdapter<AnalyzeFileCase, AnalyzeFileCtx> = {
       bytes: modelFileOf(c.file).bytes,
       contentType: modelFileOf(c.file).contentType,
       filename: c.filename,
-      requiredDocuments: ctx.checklist,
+      requiredDocuments: c.checklist ?? ctx.checklist,
       taxYear: ctx.taxYear,
+      ...(c.agent_type ? { profile: profileOrCapital(c.agent_type) } : {}),
     });
-    return { spec, parse: (res) => CapitalFileAnalysisSchema.parse(JSON.parse(res.text)) };
+    const schema = c.agent_type ? fileAnalysisSchemaFor(profileOrCapital(c.agent_type).catalog) : CapitalFileAnalysisSchema;
+    return { spec, parse: (res) => schema.parse(JSON.parse(res.text)) };
   },
   judge(c, output, ctx) {
     const raw = output as FileAnalysis;
-    const gate = validateClassification(raw, ctx.checklist);
+    const gate = validateClassification(raw, c.checklist ?? ctx.checklist);
     const a = gate.analysis;
     const checks: Check[] = [];
     const e = c.expected;

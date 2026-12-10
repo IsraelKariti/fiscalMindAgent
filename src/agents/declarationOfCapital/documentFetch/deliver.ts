@@ -22,7 +22,7 @@ import { logger } from '../../../util/logger.js';
 import type { AgentInstanceRow, ClientRow, DocumentFileRow } from '../../../db/types.js';
 import { verifyBatchAndReplan } from '../../declarationOfCapital/verifyDocument.js';
 import type { VerificationTarget } from '../../declarationOfCapital/verifyBatchRules.js';
-import { planFetchedRows } from './fetchedRows.js';
+import { fetchedTargetRow, planFetchedRows } from './fetchedRows.js';
 import { getProviderSpec, typeOwnsFetched } from './providers.js';
 import { sanitizeFilename, type FetchedDocument } from './types.js';
 import type { DocumentFetchSessionRow } from '../../../db/queries/documentFetchSessions.js';
@@ -93,7 +93,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   const activeKeys = session.document_keys ?? spec.documents.map((t) => t.key);
   const targetDocIdFor = (doc: FetchedDocument): string | null => {
     const type = spec.documents.find((t) => activeKeys.includes(t.key) && typeOwnsFetched(t, doc));
-    const match = type ? clientDocs.find((d) => type.matchesRequiredDocument(d)) : null;
+    const match = type ? fetchedTargetRow(type, doc, clientDocs) : null;
     return match?.id ?? session.client_document_id;
   };
   const collectedDocIds = new Set<string>();

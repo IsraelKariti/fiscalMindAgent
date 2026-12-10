@@ -4,6 +4,7 @@ import { institutionLabelHe } from '../institutions.js';
 import type { FetchDocumentType, FetchProviderSpec } from './providers.js';
 import { typeOwnsFetched } from './providers.js';
 import type { FetchedDocument } from './types.js';
+import { cleanEmployer, employerKey } from '../splitChildNames.js';
 
 /**
  * One checklist row to create at delivery for a fetched kind the list lacked
@@ -90,6 +91,46 @@ export function planFetchedRows(
     });
   }
   return plans;
+}
+
+/** Words of an employer / payer name that tell nothing apart: legal suffixes and connectors. */
+const EMPLOYER_NOISE: ReadonlySet<string> = new Set(['בע"מ', 'בעמ', 'בע״מ', 'ltd', 'ltd.', 'inc', 'inc.', 'חברה', 'ישראל', 'israel', 'של', 'the']);
+
+/** The words of an employer name that can identify it inside an item name. */
+function employerWords(employer: string): string[] {
+  return employerKey(employer)
+    .split(/[\s,()\-–—/.]+/)
+    .filter((w) => w.length >= 2 && !EMPLOYER_NOISE.has(w));
+}
+
+/**
+ * The list item a fetched file is tied to (openspec `annual-report-agent`,
+ * "A Form 106 download also fills pension payer items"). One download of the
+ * tax authority brings a Form 106 per employer and per pension payer, and the
+ * list holds one item per employer / payer, each naming it: the file goes to
+ * the live item whose name shares the most words with the issuer the site
+ * printed for the file (`employerName`), when exactly one item is the best.
+ * Otherwise — one matching item, no issuer on the file, no item naming it, or
+ * a tie — the first matching item, as before. Null when no item matches the type.
+ */
+export function fetchedTargetRow<Row extends Pick<ClientDocumentRow, 'name' | 'status'>>(
+  type: Pick<FetchDocumentType, 'matchesRequiredDocument'>,
+  doc: Pick<FetchedDocument, 'employerName'>,
+  clientDocs: readonly Row[],
+): Row | null {
+  const matching = clientDocs.filter((row) => type.matchesRequiredDocument(row));
+  if (matching.length === 0) return null;
+  const employer = cleanEmployer(doc.employerName);
+  const words = employer ? employerWords(employer) : [];
+  if (matching.length > 1 && words.length > 0) {
+    const scored = matching
+      .filter((row) => !DEAD.has(row.status))
+      .map((row) => ({ row, score: words.filter((w) => employerKey(row.name).includes(w)).length }))
+      .filter((s) => s.score > 0)
+      .sort((a, b) => b.score - a.score);
+    if (scored.length > 0 && (scored.length === 1 || scored[0]!.score > scored[1]!.score)) return scored[0]!.row;
+  }
+  return matching[0]!;
 }
 
 /**

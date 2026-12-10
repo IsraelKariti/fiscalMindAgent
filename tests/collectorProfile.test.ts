@@ -74,13 +74,18 @@ describe('collector profiles', () => {
     assert.equal(isInstitutionBound('ar_form_106'), false);
   });
 
-  it('a new annual report client is seeded with the seven placeholder types, the year rendered', () => {
+  it('a new annual report client is seeded with the twenty-six types in catalog order, the year rendered', () => {
     const rows = catalogSeedRows(2025, ANNUAL.catalog);
     assert.deepEqual(
       rows.map((r) => r.typeKey),
-      ['ar_form_106', 'ar_rental_contract', 'ar_form_867', 'ar_pension_provident', 'ar_study_fund', 'ar_donation_receipts', 'ar_other'],
+      [
+        'ar_family_status', 'ar_form_106', 'ar_equity_compensation', 'ar_form_161', 'ar_fund_withdrawal', 'ar_pension_106', 'ar_ni_benefits',
+        'ar_business_books', 'ar_withholding_857', 'ar_ni_payments', 'ar_rental_contract', 'ar_form_867', 'ar_foreign_broker_report',
+        'ar_betterment_tax', 'ar_asset_sale', 'ar_crypto_report', 'ar_foreign_income', 'ar_pension_provident', 'ar_study_fund',
+        'ar_life_insurance', 'ar_donation_receipts', 'ar_credit_points', 'ar_disability_care', 'ar_company_owner', 'ar_bank_account', 'ar_other',
+      ],
     );
-    assert.equal(rows[0]!.name, 'טופס 106 לשנת 2025');
+    assert.equal(rows[1]!.name, 'טופס 106 לשנת 2025');
     assert.ok(rows.every((r) => !r.name.includes('{{')));
     assert.equal(catalogSeedRows(2025).length, CAPITAL.catalog.length);
   });
@@ -161,28 +166,51 @@ describe('the annual report prompt', () => {
 describe('intake questions', () => {
   const questions = renderQuestions(ANNUAL.questions, 2025);
 
-  it('are seven, in the fixed order, with the year rendered', () => {
+  it('are seventeen, in the fixed order, with the year rendered and no money amount', () => {
     assert.deepEqual(
       questions.map((q) => q.key),
-      ['employment', 'self_employed', 'rental_income', 'securities', 'savings_deposits', 'donations', 'family_change'],
+      [
+        'family_change', 'employment', 'retirement', 'pension_income', 'national_insurance', 'self_employed', 'rental_income', 'securities', 'asset_sales',
+        'abroad', 'savings_deposits', 'insurance_premiums', 'donations', 'credit_points', 'disability_care', 'company_owner', 'bank_account',
+      ],
     );
     assert.ok(questions.every((q) => q.text.includes('2025') && !q.text.includes('{{')));
-    assert.deepEqual(questions[0]!.decides, ['ar_form_106']);
-    assert.deepEqual(questions[4]!.decides, ['ar_pension_provident', 'ar_study_fund']);
+    assert.deepEqual(questions[1]!.decides, ['ar_form_106', 'ar_equity_compensation']);
+    assert.deepEqual(questions[10]!.decides, ['ar_pension_provident', 'ar_study_fund']);
+    // The keys stored before the real list (client_answers.question_key) are all still there.
+    for (const key of ['employment', 'self_employed', 'rental_income', 'securities', 'savings_deposits', 'donations', 'family_change']) assert.ok(questions.some((q) => q.key === key), key);
+    // No money threshold in a question: the only digits are the tax year and the form numbers.
+    for (const q of questions) assert.equal(/\d/.test(q.text.replaceAll('2025', '').replace(/טופס 106|סעיף 46/g, '')), false, q.key);
+    // The savings question is about private deposits only.
+    assert.match(questions[10]!.text, /לא דרך המעסיק/);
     // Every decided type is a type of the catalog.
     for (const q of questions) for (const key of q.decides) assert.ok(ANNUAL.catalog.some((t) => t.key === key), key);
+  });
+
+  it('every document type except the catch-all is decided by exactly one question', () => {
+    const deciders = new Map<string, string[]>();
+    for (const q of questions) for (const key of q.decides) deciders.set(key, [...(deciders.get(key) ?? []), q.key]);
+    for (const type of ANNUAL.catalog) {
+      const by = deciders.get(type.key) ?? [];
+      assert.equal(by.length, type.key === 'ar_other' ? 0 : 1, `${type.key}: ${by.join(', ') || 'no question'}`);
+    }
+    assert.ok(questions.every((q) => q.decides.length > 0 && new Set(q.decides).size === q.decides.length));
+    assert.equal(ANNUAL.catalog.length, 26);
+    assert.equal(ANNUAL.catalog.at(-1)!.key, 'ar_other');
+    assert.equal(new Set(questions.map((q) => q.key)).size, 17);
   });
 
   it('the section shows each question with its key, what it decides and its answer state', () => {
     const answered = new Map([['employment', 'שכיר באינטל'], ['donations', 'לא תרם'], ['family_change', 'אין שינוי']]);
     const section = buildIntakeQuestionsSection('tok', questions.map((q) => ({ ...q, answer: answered.get(q.key) ?? null })));
     const lines = section.split('\n').filter((l) => l.startsWith('[key: '));
-    assert.equal(lines.length, 7);
+    assert.equal(lines.length, 17);
     assert.equal(lines.filter((l) => l.includes('| ANSWERED: ')).length, 3);
-    assert.equal(lines.filter((l) => l.endsWith('| NOT ANSWERED')).length, 4);
-    assert.ok(lines[0]!.startsWith('[key: employment] '));
-    assert.ok(lines[0]!.includes('| decides: ar_form_106 | ANSWERED: שכיר באינטל'));
-    assert.ok(lines[1]!.includes('| decides: none | NOT ANSWERED'));
+    assert.equal(lines.filter((l) => l.endsWith('| NOT ANSWERED')).length, 14);
+    assert.ok(lines[0]!.startsWith('[key: family_change] '));
+    assert.ok(lines[0]!.includes('| decides: ar_family_status | ANSWERED: אין שינוי'));
+    assert.ok(lines[1]!.includes('| ANSWERED: שכיר באינטל'));
+    assert.ok(lines[2]!.endsWith('| NOT ANSWERED'));
     assert.equal(buildIntakeQuestionsSection('tok', []), '');
   });
 
@@ -226,7 +254,7 @@ describe('intake questions', () => {
 
   it('judgeRecordAnswer refuses an unknown key and lists the keys', () => {
     const judged = judgeRecordAnswer(call('salary', 'שכיר', 'עבדתי השנה באינטל'), ctx(), freshRunState());
-    assert.match((judged as { refusal: string }).refusal, /"salary" is not a question key — the keys are: employment, self_employed, /);
+    assert.match((judged as { refusal: string }).refusal, /"salary" is not a question key — the keys are: family_change, employment, /);
   });
 
   it('judgeRecordAnswer refuses a quote that is only in a withheld message', () => {

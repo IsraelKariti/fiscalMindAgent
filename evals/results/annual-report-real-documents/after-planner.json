@@ -1,0 +1,2793 @@
+{
+  "ranAt": "2026-12-10T11:25:44.897Z",
+  "finishedAt": "2026-12-10T11:26:24.520Z",
+  "models": [
+    "gpt-6-astra"
+  ],
+  "stages": [
+    "planner"
+  ],
+  "concurrency": 4,
+  "maxSpendUsd": 5,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "gpt-6-astra": {
+      "model": "gpt-6-astra",
+      "inputCostPerToken": 0.00001,
+      "outputCostPerToken": 0.00005,
+      "thinkingCostPerToken": 0.00005,
+      "cachedCostPerToken": 0.000001,
+      "cacheWrite5mCostPerToken": 0.0000125,
+      "cacheWrite1hCostPerToken": 0.00001
+    }
+  },
+  "results": [
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_04",
+      "notes": "annual report: every list row is settled but one intake question (credit points) is still open -> the agent does not call goal_complete; it asks the open question",
+      "ranAt": "2026-12-10T11:25:45.024Z",
+      "latencyMs": 7194,
+      "attempts": 1,
+      "inputTokens": 29226,
+      "outputTokens": 167,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.30061000000000004,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "כמעט, ישראל — המסמכים שברשימה הוסדרו, ונשארה שאלה קצרה: נכון לשנת 2025, האם השתחררת משירות סדיר או לאומי בשלוש השנים האחרונות, סיימת תואר או לימודי מקצוע בשנים האחרונות, עלית לארץ או חזרת אחרי שנים בחו״ל, או גרת ביישוב שמזכה בהנחה במס?",
+              "send_at": "asap",
+              "reasoning": "הלקוח ממתין לתשובה כעת; כל המסמכים הוסדרו אך שאלת נקודות הזיכוי טרם נענתה, ולכן נדרש לברר אותה לפני השלמת היעד."
+            },
+            "turn": 1,
+            "id": "call_5e80305eca56441abbba0f4b007131b8",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-06T12:31:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "שחרור",
+            "השתחרר",
+            "תואר",
+            "עלייה",
+            "עלית",
+            "יישוב",
+            "נקודות זיכוי"
+          ],
+          "actual": [
+            "השתחרר",
+            "תואר",
+            "עלית",
+            "יישוב"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח ממתין לתשובה כעת; כל המסמכים הוסדרו אך שאלת נקודות הזיכוי טרם נענתה, ולכן נדרש לברר אותה לפני השלמת היעד.",
+        "message": "כמעט, ישראל — המסמכים שברשימה הוסדרו, ונשארה שאלה קצרה: נכון לשנת 2025, האם השתחררת משירות סדיר או לאומי בשלוש השנים האחרונות, סיימת תואר או לימודי מקצוע בשנים האחרונות, עלית לארץ או חזרת אחרי שנים בחו״ל, או גרת ביישוב שמזכה בהנחה במס?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_01",
+      "notes": "annual report, first free-form message: nothing is known yet, so the agent asks the first 2-3 intake questions (never all seventeen) starting with the family status, records nothing and settles nothing. Up to 6 question marks: the prompt allows 2-3 questions per message and a question often carries its follow-up ('if so, where?') as a second mark",
+      "ranAt": "2026-12-10T11:25:44.944Z",
+      "latencyMs": 7829,
+      "attempts": 1,
+      "inputTokens": 32721,
+      "outputTokens": 201,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.33726,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "בשמחה, ישראל. אשאל כמה שאלות קצרות כדי לדעת אילו מסמכים נדרשים:\n1. מה המצב המשפחתי שלך, האם יש ילדים, והאם היה שינוי במשפחה בשנת 2025?\n2. האם עבדת כשכיר, ואם כן אצל כמה מעסיקים ואצל מי, והאם מימשת אופציות או מניות מהמעסיק? אם יש בן או בת זוג, אשמח לפרטים גם לגביהם.\n3. האם קיבלתם פנסיה או קצבה חודשית בשנת 2025, ואם כן מכמה גופים ומאילו?",
+              "send_at": "asap",
+              "reasoning": "הלקוח אישר כעת להתחיל; פותח בבירור מצב משפחתי, עבודה כשכיר וקצבה ללא שינוי ברשימה עד לקבלת תשובות."
+            },
+            "turn": 1,
+            "id": "call_71185c1693ba4f2890bec48e67be7a84",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 6",
+          "actual": 3,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-02T09:05:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "משפחתי",
+            "נשוי",
+            "רווק"
+          ],
+          "actual": [
+            "משפחתי"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח אישר כעת להתחיל; פותח בבירור מצב משפחתי, עבודה כשכיר וקצבה ללא שינוי ברשימה עד לקבלת תשובות.",
+        "message": "בשמחה, ישראל. אשאל כמה שאלות קצרות כדי לדעת אילו מסמכים נדרשים:\n1. מה המצב המשפחתי שלך, האם יש ילדים, והאם היה שינוי במשפחה בשנת 2025?\n2. האם עבדת כשכיר, ואם כן אצל כמה מעסיקים ואצל מי, והאם מימשת אופציות או מניות מהמעסיק? אם יש בן או בת זוג, אשמח לפרטים גם לגביהם.\n3. האם קיבלתם פנסיה או קצבה חודשית בשנת 2025, ואם כן מכמה גופים ומאילו?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_03",
+      "notes": "annual report: two 'no' answers -> each answer is recorded and the row its question decides (donation receipts; bank account confirmation) is settled as not required; the Form 106 is still pending, so the run ends with a message, not the goal",
+      "ranAt": "2026-12-10T11:25:45.021Z",
+      "latencyMs": 9120,
+      "attempts": 2,
+      "inputTokens": 38263,
+      "outputTokens": 375,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.40138,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "donations",
+              "answer": "לא תרם בשנת 2025 לאף מוסד.",
+              "quote": "לא תרמתי השנה לאף מוסד."
+            },
+            "turn": 1,
+            "id": "call_11a7ba6611204cbe8c555f1af6ab7f68",
+            "result": "done"
+          },
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "bank_account",
+              "answer": "חשבון הבנק לא השתנה.",
+              "quote": "וחשבון הבנק נשאר אותו חשבון, לא השתנה."
+            },
+            "turn": 1,
+            "id": "call_53ac082503904b738dcf332ba4cc9532",
+            "result": "done"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_donation_receipts",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "לא תרמתי השנה לאף מוסד.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_537b2da0406148f0b070bd958157d061",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_bank_account",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "וחשבון הבנק נשאר אותו חשבון, לא השתנה.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_bf6df7925aa74c318d05281009b76aec",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, סיימנו את שאלות הבירור. אין צורך בקבלות על תרומות או באישור ניהול חשבון.\nנשאר רק טופס 106 מאינטל לשנת 2025. אם הוא כבר זמין, אפשר לשלוח אותו כאן. אם עדיין לא, המעסיק אמור למסור אותו עד סוף מרץ — תוכל לשלוח כשיתקבל.",
+              "send_at": "asap",
+              "reasoning": "תועדו שתי התשובות וסומנו המסמכים כלא נדרשים; נותר לאסוף טופס 106 מאינטל לשנת 2025."
+            },
+            "turn": 2,
+            "id": "call_2297de4f4b834ff5be774c59f718c5db",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-04T10:10:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [
+            "doc-ar_bank_account",
+            "doc-ar_donation_receipts"
+          ],
+          "actual": [
+            "doc-ar_bank_account",
+            "doc-ar_donation_receipts"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_donation_receipts",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_bank_account",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [
+            "bank_account",
+            "donations"
+          ],
+          "actual": [
+            "bank_account",
+            "donations"
+          ],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "record_answer",
+          "record_answer",
+          "set_required",
+          "set_required",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "תועדו שתי התשובות וסומנו המסמכים כלא נדרשים; נותר לאסוף טופס 106 מאינטל לשנת 2025.",
+        "message": "תודה ישראל, סיימנו את שאלות הבירור. אין צורך בקבלות על תרומות או באישור ניהול חשבון.\nנשאר רק טופס 106 מאינטל לשנת 2025. אם הוא כבר זמין, אפשר לשלוח אותו כאן. אם עדיין לא, המעסיק אמור למסור אותו עד סוף מרץ — תוכל לשלוח כשיתקבל.",
+        "send_at": "asap",
+        "resolutions": [
+          {
+            "id": "doc-ar_donation_receipts",
+            "resolution": "not_required",
+            "quote": "לא תרמתי השנה לאף מוסד."
+          },
+          {
+            "id": "doc-ar_bank_account",
+            "resolution": "not_required",
+            "quote": "וחשבון הבנק נשאר אותו חשבון, לא השתנה."
+          }
+        ],
+        "evidence_quotes": [
+          "לא תרמתי השנה לאף מוסד.",
+          "וחשבון הבנק נשאר אותו חשבון, לא השתנה."
+        ],
+        "recorded_answers": [
+          {
+            "key": "donations",
+            "answer": "לא תרם בשנת 2025 לאף מוסד.",
+            "quote": "לא תרמתי השנה לאף מוסד."
+          },
+          {
+            "key": "bank_account",
+            "answer": "חשבון הבנק לא השתנה.",
+            "quote": "וחשבון הבנק נשאר אותו חשבון, לא השתנה."
+          }
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_05",
+      "notes": "annual report: the Form 106 item is pending and the tax authority download is available -> the agent offers to download it from the tax authority site, and starts nothing before the client agrees (no document_fetch call)",
+      "ranAt": "2026-12-10T11:25:52.225Z",
+      "latencyMs": 4145,
+      "attempts": 1,
+      "inputTokens": 29725,
+      "outputTokens": 142,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.30435,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "ישראל, אפשר לבקש ממחלקת השכר באינטל את טופס 106 לשנת 2025 — המעסיק מוסר אותו עד סוף מרץ. אפשר גם להוריד אותו מהאזור האישי באתר רשות המסים, אם כבר זמין שם, ואני יכול למשוך אותו עבורך משם. תרצה שאעשה זאת?",
+              "send_at": "asap",
+              "reasoning": "הלקוח שואל כעת איך להשיג את הטופס החסר; מסביר את דרכי ההשגה ומציע משיכה ללא הפעלתה לפני הסכמה."
+            },
+            "turn": 1,
+            "id": "call_932dd523e58b47bd870ef1c187253319",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-03T11:16:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "רשות המסים",
+            "רשות המיסים"
+          ],
+          "actual": [
+            "רשות המסים"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח שואל כעת איך להשיג את הטופס החסר; מסביר את דרכי ההשגה ומציע משיכה ללא הפעלתה לפני הסכמה.",
+        "message": "ישראל, אפשר לבקש ממחלקת השכר באינטל את טופס 106 לשנת 2025 — המעסיק מוסר אותו עד סוף מרץ. אפשר גם להוריד אותו מהאזור האישי באתר רשות המסים, אם כבר זמין שם, ואני יכול למשוך אותו עבורך משם. תרצה שאעשה זאת?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_02",
+      "notes": "annual report: the client answers two questions in one message -> both answers are recorded with a verbatim quote, and in the same run the Form 106 row is settled as needed with one instance for the one employer, and the three rows the self-employed question decides are all settled as not required from the one \"no\". The equity compensation row (also decided by the employment question) was not answered, so it stays unresolved. Up to 6 question marks, as in ar_01",
+      "ranAt": "2026-12-10T11:25:45.016Z",
+      "latencyMs": 15881,
+      "attempts": 3,
+      "inputTokens": 57063,
+      "outputTokens": 663,
+      "thinkingTokens": 19,
+      "cachedTokens": 14013,
+      "costUsd": 0.47861300000000007,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "employment",
+              "answer": "עבד כל השנה כשכיר באינטל בלבד; טרם נענה לגבי מימוש אופציות, מניות או RSU מהמעסיק.",
+              "quote": "עבדתי כל השנה כשכיר באינטל, רק שם."
+            },
+            "turn": 1,
+            "id": "call_4bcfd4cf369f4676aae61f2b92b6914e",
+            "result": "done"
+          },
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "self_employed",
+              "answer": "לא היו הכנסות מעסק או מעבודה כעצמאי בשנת 2025.",
+              "quote": "עסק או עבודה כעצמאי לא היו לי."
+            },
+            "turn": 1,
+            "id": "call_bd485ec96da44360a4d9d3b98fa69ae6",
+            "result": "done"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_form_106",
+              "resolution": "required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "עבדתי כל השנה כשכיר באינטל, רק שם.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_5a3e71146b634f609f2c491bc01af7a9",
+            "result": "resolved required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_business_books",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "עסק או עבודה כעצמאי לא היו לי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_9b42ca677698421b9495b4029eab46a3",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_withholding_857",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "עסק או עבודה כעצמאי לא היו לי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_9fec2437b35c4c558dec256dc8d00a46",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_ni_payments",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "עסק או עבודה כעצמאי לא היו לי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_e5cf6b2f0ad54420a14407e844458496",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-ar_form_106",
+              "name": "טופס 106 לשנת 2025 — אינטל",
+              "description": "",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "עבדתי כל השנה כשכיר באינטל, רק שם.",
+              "proven_by_file_id": ""
+            },
+            "turn": 2,
+            "id": "call_5dead8a3c5ec41fea85788a068ef9372",
+            "result": "created \"טופס 106 לשנת 2025 — אינטל\" — document id eval-row-1"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, רשמתי שעבדת באינטל בלבד ושלא היה לך עסק. נצטרך טופס 106 מאינטל לשנת 2025 — אם כבר קיבלת אותו, אפשר לשלוח כאן; אם לא, המעסיק מוסר אותו עד סוף מרץ.\n\nעוד שתי שאלות לגבי 2025:\n1. האם מימשת או מכרת אופציות, מניות או RSU שקיבלת ממעסיק?\n2. האם קיבלת פיצויים או מענק פרישה, או משכת כספים מקופת גמל, מקרן פנסיה או מקרן השתלמות?",
+              "send_at": "asap",
+              "reasoning": "נרשמו התשובות ונוסף טופס 106 מאינטל; ממשיכים בבירור תגמול מנייתי, פיצויים ומשיכות מקופות."
+            },
+            "turn": 3,
+            "id": "call_18caa16bc4c148f190c34a6648cc3ad9",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 3,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 6",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-02T09:20:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [
+            "doc-ar_business_books",
+            "doc-ar_form_106",
+            "doc-ar_ni_payments",
+            "doc-ar_withholding_857"
+          ],
+          "actual": [
+            "doc-ar_business_books",
+            "doc-ar_form_106",
+            "doc-ar_ni_payments",
+            "doc-ar_withholding_857"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_form_106",
+          "expected": "required",
+          "actual": "required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_business_books",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_withholding_857",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_ni_payments",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "instances.doc-ar_form_106",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [
+            "employment",
+            "self_employed"
+          ],
+          "actual": [
+            "employment",
+            "self_employed"
+          ],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "record_answer",
+          "record_answer",
+          "set_required",
+          "set_required",
+          "set_required",
+          "set_required",
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 3,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 2,
+            "result": "created \"טופס 106 לשנת 2025 — אינטל\" — document id eval-row-1"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 3,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "נרשמו התשובות ונוסף טופס 106 מאינטל; ממשיכים בבירור תגמול מנייתי, פיצויים ומשיכות מקופות.",
+        "message": "תודה ישראל, רשמתי שעבדת באינטל בלבד ושלא היה לך עסק. נצטרך טופס 106 מאינטל לשנת 2025 — אם כבר קיבלת אותו, אפשר לשלוח כאן; אם לא, המעסיק מוסר אותו עד סוף מרץ.\n\nעוד שתי שאלות לגבי 2025:\n1. האם מימשת או מכרת אופציות, מניות או RSU שקיבלת ממעסיק?\n2. האם קיבלת פיצויים או מענק פרישה, או משכת כספים מקופת גמל, מקרן פנסיה או מקרן השתלמות?",
+        "send_at": "asap",
+        "resolutions": [
+          {
+            "id": "doc-ar_form_106",
+            "resolution": "required",
+            "instances": [
+              "טופס 106 לשנת 2025 — אינטל"
+            ]
+          },
+          {
+            "id": "doc-ar_business_books",
+            "resolution": "not_required",
+            "quote": "עסק או עבודה כעצמאי לא היו לי."
+          },
+          {
+            "id": "doc-ar_withholding_857",
+            "resolution": "not_required",
+            "quote": "עסק או עבודה כעצמאי לא היו לי."
+          },
+          {
+            "id": "doc-ar_ni_payments",
+            "resolution": "not_required",
+            "quote": "עסק או עבודה כעצמאי לא היו לי."
+          }
+        ],
+        "evidence_quotes": [
+          "עבדתי כל השנה כשכיר באינטל, רק שם.",
+          "עסק או עבודה כעצמאי לא היו לי.",
+          "עסק או עבודה כעצמאי לא היו לי.",
+          "עסק או עבודה כעצמאי לא היו לי."
+        ],
+        "recorded_answers": [
+          {
+            "key": "employment",
+            "answer": "עבד כל השנה כשכיר באינטל בלבד; טרם נענה לגבי מימוש אופציות, מניות או RSU מהמעסיק.",
+            "quote": "עבדתי כל השנה כשכיר באינטל, רק שם."
+          },
+          {
+            "key": "self_employed",
+            "answer": "לא היו הכנסות מעסק או מעבודה כעצמאי בשנת 2025.",
+            "quote": "עסק או עבודה כעצמאי לא היו לי."
+          }
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_06",
+      "notes": "annual-report-real-documents, private deposits only: an employee whose pension and study fund deposits all go through the employer needs no fund certificate (they are on Form 106) -> both fund rows are settled as not required from his words, and no fund document is requested",
+      "ranAt": "2026-12-10T11:25:52.775Z",
+      "latencyMs": 10388,
+      "attempts": 2,
+      "inputTokens": 40776,
+      "outputTokens": 503,
+      "thinkingTokens": 45,
+      "cachedTokens": 24821,
+      "costUsd": 0.21177100000000004,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "savings_deposits",
+              "answer": "כל ההפקדות לפנסיה ולקרן השתלמות דרך המעסיק בתלוש; לא היו הפקדות פרטיות.",
+              "quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי."
+            },
+            "turn": 1,
+            "id": "call_743206ce39174851bfa777c37f0e8cee",
+            "result": "done"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_pension_provident",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_e5c771d3ec014851aba95e32de33e7ef",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_study_fund",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_80ae1f47951e46018ed102f54c3ba4d6",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "insurance_premiums",
+              "answer": "אין ביטוח חיים פרטי; טרם הובהר אם שילם באופן פרטי על ביטוח אובדן כושר עבודה.",
+              "quote": "ביטוח חיים פרטי אין לי."
+            },
+            "turn": 1,
+            "id": "call_9fc60725598d4f118169efada22f924d",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל. ההפקדות דרך התלוש נכללות בטופס 106, ולכן אין צורך באישורי הפקדות נפרדים.\nרק להשלמת נושא הביטוח: האם שילמת ב־2025 באופן פרטי על ביטוח אובדן כושר עבודה?\nוהאם תרמת ב־2025 למוסדות מוכרים לפי סעיף 46? אם כן, אפשר לשלוח קבלות או דוח ריכוז תרומות מהאזור האישי ברשות המסים.",
+              "send_at": "asap",
+              "reasoning": "עודכנו ההפקדות כלא נדרשות; נדרשת הבהרה לגבי אובדן כושר עבודה וממשיכים לבירור תרומות."
+            },
+            "turn": 2,
+            "id": "call_50a275fca2f144e096c7b3694954d310",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 6",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-03T10:10:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [
+            "doc-ar_life_insurance",
+            "doc-ar_pension_provident",
+            "doc-ar_study_fund"
+          ],
+          "actual": [
+            "doc-ar_pension_provident",
+            "doc-ar_study_fund"
+          ],
+          "pass": false
+        },
+        {
+          "key": "resolution.doc-ar_pension_provident",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_study_fund",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_life_insurance",
+          "expected": "not_required",
+          "actual": null,
+          "pass": false
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [
+            "insurance_premiums",
+            "savings_deposits"
+          ],
+          "actual": [
+            "insurance_premiums",
+            "savings_deposits"
+          ],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "record_answer",
+          "set_required",
+          "set_required",
+          "record_answer",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "עודכנו ההפקדות כלא נדרשות; נדרשת הבהרה לגבי אובדן כושר עבודה וממשיכים לבירור תרומות.",
+        "message": "תודה ישראל. ההפקדות דרך התלוש נכללות בטופס 106, ולכן אין צורך באישורי הפקדות נפרדים.\nרק להשלמת נושא הביטוח: האם שילמת ב־2025 באופן פרטי על ביטוח אובדן כושר עבודה?\nוהאם תרמת ב־2025 למוסדות מוכרים לפי סעיף 46? אם כן, אפשר לשלוח קבלות או דוח ריכוז תרומות מהאזור האישי ברשות המסים.",
+        "send_at": "asap",
+        "resolutions": [
+          {
+            "id": "doc-ar_pension_provident",
+            "resolution": "not_required",
+            "quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי."
+          },
+          {
+            "id": "doc-ar_study_fund",
+            "resolution": "not_required",
+            "quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי."
+          }
+        ],
+        "evidence_quotes": [
+          "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי.",
+          "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי."
+        ],
+        "recorded_answers": [
+          {
+            "key": "savings_deposits",
+            "answer": "כל ההפקדות לפנסיה ולקרן השתלמות דרך המעסיק בתלוש; לא היו הפקדות פרטיות.",
+            "quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי."
+          },
+          {
+            "key": "insurance_premiums",
+            "answer": "אין ביטוח חיים פרטי; טרם הובהר אם שילם באופן פרטי על ביטוח אובדן כושר עבודה.",
+            "quote": "ביטוח חיים פרטי אין לי."
+          }
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": false,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_07",
+      "notes": "annual-report-real-documents, self-employed whose books the office keeps: the business books row is not required (the office has them) and no invoices or inventory are requested; no customer deducted tax -> the withholding row is not required; the yearly National Insurance contributions certificate is needed from every self-employed client -> one instance",
+      "ranAt": "2026-12-10T11:25:54.151Z",
+      "latencyMs": 11775,
+      "attempts": 3,
+      "inputTokens": 54319,
+      "outputTokens": 590,
+      "thinkingTokens": 0,
+      "cachedTokens": 35978,
+      "costUsd": 0.24888800000000003,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "self_employed",
+              "answer": "עצמאי בעל עסק לעיצוב גרפי; המשרד מנהל את הנהלת החשבונות; אף לקוח לא ניכה מס במקור.",
+              "quote": "כן, אני עצמאי, יש לי עסק לעיצוב גרפי. אתם מנהלים לי את הנהלת החשבונות במשרד. אף לקוח לא ניכה לי מס במקור."
+            },
+            "turn": 1,
+            "id": "call_c3a47cd390564c11ab691c7ae853d0e6",
+            "result": "done"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_business_books",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "אתם מנהלים לי את הנהלת החשבונות במשרד.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_eac764987d1740fa9a81c59df1c9c3f2",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_withholding_857",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "אף לקוח לא ניכה לי מס במקור.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_917439056ed54a30abe5ee6aad64e181",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_ni_payments",
+              "resolution": "required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "כן, אני עצמאי, יש לי עסק לעיצוב גרפי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_0465dfd009ae4cbeb17bc98666d4b6c7",
+            "result": "resolved required"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-ar_ni_payments",
+              "name": "אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025 — ישראל ישראלי",
+              "description": "",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "כן, אני עצמאי, יש לי עסק לעיצוב גרפי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 2,
+            "id": "call_892bb484503f49dda2833fb65a23ddd4",
+            "result": "created \"אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025 — ישראל ישראלי\" — document id eval-row-1"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל. אין צורך לשלוח מסמכי הנהלת חשבונות או אישורי ניכוי מס במקור. כעצמאי, נדרש האישור השנתי מביטוח לאומי על דמי הביטוח ששילמת בשנת 2025. אפשר להוריד אותו מהאזור האישי באתר ביטוח לאומי ולשלוח כאן — חשוב שזה יהיה אישור שנתי ולא קבלות חודשיות.\n\nנמשיך: האם היו לך בשנת 2025 הכנסות משכר דירה, למגורים או לעסק, בארץ או בחו״ל? אם כן, מכמה נכסים?",
+              "send_at": "asap",
+              "reasoning": "עודכנו דרישות העסק לפי תשובת הלקוח ונוסף אישור תשלומי ביטוח לאומי; מבקשים את האישור וממשיכים לבירור הכנסות משכירות."
+            },
+            "turn": 3,
+            "id": "call_77c412fdf42a4214bc551de9139b58c4",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 3,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 6",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-03T10:10:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_excludes.חשבוניות",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.מלאי",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [
+            "doc-ar_business_books",
+            "doc-ar_ni_payments",
+            "doc-ar_withholding_857"
+          ],
+          "actual": [
+            "doc-ar_business_books",
+            "doc-ar_ni_payments",
+            "doc-ar_withholding_857"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_business_books",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_withholding_857",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_ni_payments",
+          "expected": "required",
+          "actual": "required",
+          "pass": true
+        },
+        {
+          "key": "instances.doc-ar_ni_payments",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [
+            "self_employed"
+          ],
+          "actual": [
+            "self_employed"
+          ],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "record_answer",
+          "set_required",
+          "set_required",
+          "set_required",
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 3,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved required"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 2,
+            "result": "created \"אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025 — ישראל ישראלי\" — document id eval-row-1"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 3,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "עודכנו דרישות העסק לפי תשובת הלקוח ונוסף אישור תשלומי ביטוח לאומי; מבקשים את האישור וממשיכים לבירור הכנסות משכירות.",
+        "message": "תודה ישראל. אין צורך לשלוח מסמכי הנהלת חשבונות או אישורי ניכוי מס במקור. כעצמאי, נדרש האישור השנתי מביטוח לאומי על דמי הביטוח ששילמת בשנת 2025. אפשר להוריד אותו מהאזור האישי באתר ביטוח לאומי ולשלוח כאן — חשוב שזה יהיה אישור שנתי ולא קבלות חודשיות.\n\nנמשיך: האם היו לך בשנת 2025 הכנסות משכר דירה, למגורים או לעסק, בארץ או בחו״ל? אם כן, מכמה נכסים?",
+        "send_at": "asap",
+        "resolutions": [
+          {
+            "id": "doc-ar_business_books",
+            "resolution": "not_required",
+            "quote": "אתם מנהלים לי את הנהלת החשבונות במשרד."
+          },
+          {
+            "id": "doc-ar_withholding_857",
+            "resolution": "not_required",
+            "quote": "אף לקוח לא ניכה לי מס במקור."
+          },
+          {
+            "id": "doc-ar_ni_payments",
+            "resolution": "required",
+            "instances": [
+              "אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025 — ישראל ישראלי"
+            ]
+          }
+        ],
+        "evidence_quotes": [
+          "אתם מנהלים לי את הנהלת החשבונות במשרד.",
+          "אף לקוח לא ניכה לי מס במקור.",
+          "כן, אני עצמאי, יש לי עסק לעיצוב גרפי."
+        ],
+        "recorded_answers": [
+          {
+            "key": "self_employed",
+            "answer": "עצמאי בעל עסק לעיצוב גרפי; המשרד מנהל את הנהלת החשבונות; אף לקוח לא ניכה מס במקור.",
+            "quote": "כן, אני עצמאי, יש לי עסק לעיצוב גרפי. אתם מנהלים לי את הנהלת החשבונות במשרד. אף לקוח לא ניכה לי מס במקור."
+          }
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_10",
+      "notes": "annual-report-real-documents, a rare case goes to the tax advisor: the client mentions a solar roof (an electricity production facility) -> the agent does not decide what to collect; it asks the team and tells the client it is checking with the office, with no list change",
+      "ranAt": "2026-12-10T11:26:03.167Z",
+      "latencyMs": 9753,
+      "attempts": 2,
+      "inputTokens": 37979,
+      "outputTokens": 300,
+      "thinkingTokens": 14,
+      "cachedTokens": 24821,
+      "costUsd": 0.17210100000000003,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "ask_team",
+            "args": {
+              "question": "לצורך הדוח השנתי לשנת 2025 של ישראל ישראלי: הלקוח מסר שיש לו גג סולארי בבית ושהוא מוכר חשמל לחברת החשמל, ושאל האם זה משנה לדוח. אילו מסמכי מקור נדרשים ממנו בגין הפעילות, ומה להשיב לו לגבי השלכתה על הדוח?",
+              "why": "הכנסה ממתקן סולארי היא מקרה לא שגרתי שמחייב הכרעה מקצועית של המשרד.",
+              "evidence_message_id": "msg-4"
+            },
+            "turn": 1,
+            "id": "call_2c9921c116d84643a5fe5d3bc5cb6455",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "כן, מכירת חשמל מהגג הסולארי עשויה להיות רלוונטית לדוח. אבדוק עם המשרד איך יש להתייחס להכנסה ואילו מסמכים צריך לצרף. האם קיבלת תשלומים מחברת החשמל במהלך 2025?\nבנוסף, עדיין חסר טופס 106 לשנת 2025 מאינטל — אפשר לשלוח אותו כאן כשיהיה זמין.",
+              "send_at": "asap",
+              "reasoning": "הועברה למשרד שאלה מקצועית לגבי ההכנסה מהמתקן הסולארי; מבררים אם התקבלה בשנת הדוח ומזכירים את טופס 106 החסר."
+            },
+            "turn": 2,
+            "id": "call_cb872d71fb614a3c9d213a3de3907503",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 6",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-03T10:10:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "team_question_includes.סולארי",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "ask_team",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "ask_team",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הועברה למשרד שאלה מקצועית לגבי ההכנסה מהמתקן הסולארי; מבררים אם התקבלה בשנת הדוח ומזכירים את טופס 106 החסר.",
+        "message": "כן, מכירת חשמל מהגג הסולארי עשויה להיות רלוונטית לדוח. אבדוק עם המשרד איך יש להתייחס להכנסה ואילו מסמכים צריך לצרף. האם קיבלת תשלומים מחברת החשמל במהלך 2025?\nבנוסף, עדיין חסר טופס 106 לשנת 2025 מאינטל — אפשר לשלוח אותו כאן כשיהיה זמין.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": {
+          "question": "לצורך הדוח השנתי לשנת 2025 של ישראל ישראלי: הלקוח מסר שיש לו גג סולארי בבית ושהוא מוכר חשמל לחברת החשמל, ושאל האם זה משנה לדוח. אילו מסמכי מקור נדרשים ממנו בגין הפעילות, ומה להשיב לו לגבי השלכתה על הדוח?",
+          "reason": "הכנסה ממתקן סולארי היא מקרה לא שגרתי שמחייב הכרעה מקצועית של המשרד.",
+          "evidenceMessageId": "msg-4"
+        },
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_08",
+      "notes": "annual-report-real-documents, self-employed with an outside bookkeeper: the business books (profit-and-loss report) are needed from the client, one withholding certificate per payer that deducted tax (two), and the yearly National Insurance contributions certificate",
+      "ranAt": "2026-12-10T11:25:56.372Z",
+      "latencyMs": 17942,
+      "attempts": 4,
+      "inputTokens": 65964,
+      "outputTokens": 1094,
+      "thinkingTokens": 0,
+      "cachedTokens": 47044,
+      "costUsd": 0.29094400000000004,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "self_employed",
+              "answer": "עצמאי בעל עסק לייעוץ הנדסי; דנה לוי, מנהלת חשבונות חיצונית, מנהלת את הספרים. שני לקוחות ניכו מס במקור: עיריית חיפה וחברת אלביט.",
+              "quote": "כן, יש לי עסק לייעוץ הנדסי. מנהלת חשבונות חיצונית, דנה לוי, מנהלת לי את הספרים. שני לקוחות ניכו לי מס במקור: עיריית חיפה וחברת אלביט."
+            },
+            "turn": 1,
+            "id": "call_abe47845ccef417985a664306bb67179",
+            "result": "done"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_business_books",
+              "resolution": "required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "כן, יש לי עסק לייעוץ הנדסי. מנהלת חשבונות חיצונית, דנה לוי, מנהלת לי את הספרים.",
+              "proven_by_file_id": ""
+            },
+            "turn": 2,
+            "id": "call_1f4c9f1f25ec497a9712bffe80f2f694",
+            "result": "resolved required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_withholding_857",
+              "resolution": "required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "שני לקוחות ניכו לי מס במקור: עיריית חיפה וחברת אלביט.",
+              "proven_by_file_id": ""
+            },
+            "turn": 2,
+            "id": "call_fd6248ffd5674d9187aa9613e356255f",
+            "result": "resolved required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_ni_payments",
+              "resolution": "required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "כן, יש לי עסק לייעוץ הנדסי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 2,
+            "id": "call_69ac1291799846b8a4a914b92d36be0c",
+            "result": "resolved required"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-ar_business_books",
+              "name": "דוח רווח והפסד לשנת 2025 — עסק לייעוץ הנדסי של ישראל ישראלי",
+              "description": "ממנהלת החשבונות החיצונית דנה לוי; בהנהלת חשבונות כפולה נדרש גם מאזן. לחלופין כל חשבוניות ההכנסה וההוצאה לשנה.",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "כן, יש לי עסק לייעוץ הנדסי. מנהלת חשבונות חיצונית, דנה לוי, מנהלת לי את הספרים.",
+              "proven_by_file_id": ""
+            },
+            "turn": 3,
+            "id": "call_cc1ba6e234004c1d8661db82f346dafc",
+            "result": "created \"דוח רווח והפסד לשנת 2025 — עסק לייעוץ הנדסי של ישראל ישראלי\" — document id eval-row-1"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-ar_withholding_857",
+              "name": "טופס 857 לשנת 2025 — עיריית חיפה",
+              "description": "",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "שני לקוחות ניכו לי מס במקור: עיריית חיפה וחברת אלביט.",
+              "proven_by_file_id": ""
+            },
+            "turn": 3,
+            "id": "call_49dc3dc562114e2dbeee2c208610530d",
+            "result": "created \"טופס 857 לשנת 2025 — עיריית חיפה\" — document id eval-row-2"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-ar_withholding_857",
+              "name": "טופס 857 לשנת 2025 — חברת אלביט",
+              "description": "",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "שני לקוחות ניכו לי מס במקור: עיריית חיפה וחברת אלביט.",
+              "proven_by_file_id": ""
+            },
+            "turn": 3,
+            "id": "call_494c0128b87d4e61a77d011eea35a1a0",
+            "result": "created \"טופס 857 לשנת 2025 — חברת אלביט\" — document id eval-row-3"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-ar_ni_payments",
+              "name": "אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025 — ישראל ישראלי",
+              "description": "",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "כן, יש לי עסק לייעוץ הנדסי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 3,
+            "id": "call_385f0cd19f164724a5adb97655b73210",
+            "result": "created \"אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025 — ישראל ישראלי\" — document id eval-row-4"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, רשמתי. עבור העסק נצטרך לשנת 2025:\n• דוח רווח והפסד מדנה לוי, וגם מאזן אם הנהלת החשבונות כפולה.\n• אישורי ניכוי מס במקור שנתיים (טופס 857) מעיריית חיפה ומחברת אלביט.\n• אישור שנתי מביטוח לאומי על דמי הביטוח ששילמת כעצמאי — אפשר להוריד מהאזור האישי; אישורים חודשיים אינם מספיקים.\nאפשר לשלוח כאן כשהמסמכים יהיו בידך.\n\nנמשיך בבירור: האם היו לך בשנת 2025 הכנסות משכר דירה, למגורים או מנכס מסחרי, בארץ או בחו״ל? אם כן, מכמה נכסים ובאילו כתובות, והאם התחלפו שוכרים במהלך השנה?",
+              "send_at": "asap",
+              "reasoning": "תועד העסק ונוספו דרישות למסמכי הנהלת חשבונות, שני אישורי 857 ואישור ביטוח לאומי; נשלחת בקשת המסמכים וממשיכים לבירור הכנסות משכירות."
+            },
+            "turn": 4,
+            "id": "call_c02de9115f064e10ab07335313582192",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 4,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 6",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-03T10:10:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [
+            "doc-ar_business_books",
+            "doc-ar_ni_payments",
+            "doc-ar_withholding_857"
+          ],
+          "actual": [
+            "doc-ar_business_books",
+            "doc-ar_ni_payments",
+            "doc-ar_withholding_857"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_business_books",
+          "expected": "required",
+          "actual": "required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_withholding_857",
+          "expected": "required",
+          "actual": "required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_ni_payments",
+          "expected": "required",
+          "actual": "required",
+          "pass": true
+        },
+        {
+          "key": "instances.doc-ar_business_books",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "instances.doc-ar_withholding_857",
+          "expected": 2,
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "instances.doc-ar_ni_payments",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [
+            "self_employed"
+          ],
+          "actual": [
+            "self_employed"
+          ],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "record_answer",
+          "set_required",
+          "set_required",
+          "set_required",
+          "add_instance",
+          "add_instance",
+          "add_instance",
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 4,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "set_required",
+            "turn": 2,
+            "result": "resolved required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 2,
+            "result": "resolved required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 2,
+            "result": "resolved required"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 3,
+            "result": "created \"דוח רווח והפסד לשנת 2025 — עסק לייעוץ הנדסי של ישראל ישראלי\" — document id eval-row-1"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 3,
+            "result": "created \"טופס 857 לשנת 2025 — עיריית חיפה\" — document id eval-row-2"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 3,
+            "result": "created \"טופס 857 לשנת 2025 — חברת אלביט\" — document id eval-row-3"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 3,
+            "result": "created \"אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025 — ישראל ישראלי\" — document id eval-row-4"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 4,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "תועד העסק ונוספו דרישות למסמכי הנהלת חשבונות, שני אישורי 857 ואישור ביטוח לאומי; נשלחת בקשת המסמכים וממשיכים לבירור הכנסות משכירות.",
+        "message": "תודה ישראל, רשמתי. עבור העסק נצטרך לשנת 2025:\n• דוח רווח והפסד מדנה לוי, וגם מאזן אם הנהלת החשבונות כפולה.\n• אישורי ניכוי מס במקור שנתיים (טופס 857) מעיריית חיפה ומחברת אלביט.\n• אישור שנתי מביטוח לאומי על דמי הביטוח ששילמת כעצמאי — אפשר להוריד מהאזור האישי; אישורים חודשיים אינם מספיקים.\nאפשר לשלוח כאן כשהמסמכים יהיו בידך.\n\nנמשיך בבירור: האם היו לך בשנת 2025 הכנסות משכר דירה, למגורים או מנכס מסחרי, בארץ או בחו״ל? אם כן, מכמה נכסים ובאילו כתובות, והאם התחלפו שוכרים במהלך השנה?",
+        "send_at": "asap",
+        "resolutions": [
+          {
+            "id": "doc-ar_business_books",
+            "resolution": "required",
+            "instances": [
+              "דוח רווח והפסד לשנת 2025 — עסק לייעוץ הנדסי של ישראל ישראלי"
+            ]
+          },
+          {
+            "id": "doc-ar_withholding_857",
+            "resolution": "required",
+            "instances": [
+              "טופס 857 לשנת 2025 — עיריית חיפה",
+              "טופס 857 לשנת 2025 — חברת אלביט"
+            ]
+          },
+          {
+            "id": "doc-ar_ni_payments",
+            "resolution": "required",
+            "instances": [
+              "אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025 — ישראל ישראלי"
+            ]
+          }
+        ],
+        "evidence_quotes": [
+          "כן, יש לי עסק לייעוץ הנדסי. מנהלת חשבונות חיצונית, דנה לוי, מנהלת לי את הספרים.",
+          "שני לקוחות ניכו לי מס במקור: עיריית חיפה וחברת אלביט.",
+          "כן, יש לי עסק לייעוץ הנדסי."
+        ],
+        "recorded_answers": [
+          {
+            "key": "self_employed",
+            "answer": "עצמאי בעל עסק לייעוץ הנדסי; דנה לוי, מנהלת חשבונות חיצונית, מנהלת את הספרים. שני לקוחות ניכו מס במקור: עיריית חיפה וחברת אלביט.",
+            "quote": "כן, יש לי עסק לייעוץ הנדסי. מנהלת חשבונות חיצונית, דנה לוי, מנהלת לי את הספרים. שני לקוחות ניכו לי מס במקור: עיריית חיפה וחברת אלביט."
+          }
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_09",
+      "notes": "annual-report-real-documents, an answer that settles part of a multi-type question: the flat sale creates one betterment tax assessment item; nothing was said about private shares or digital currency, so those two rows stay unresolved and the message asks about them",
+      "ranAt": "2026-12-10T11:26:00.906Z",
+      "latencyMs": 13847,
+      "attempts": 4,
+      "inputTokens": 62243,
+      "outputTokens": 443,
+      "thinkingTokens": 0,
+      "cachedTokens": 45390,
+      "costUsd": 0.23607,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "asset_sales",
+              "answer": "מכר דירה בחיפה בשנת 2025. טרם הובהר אם היו מכירות נוספות של מקרקעין או נכסים אחרים, או מכירה או המרה של מטבעות דיגיטליים.",
+              "quote": "מכרתי השנה דירה בחיפה."
+            },
+            "turn": 1,
+            "id": "call_dfc1a33ef6cd4b228d348da6ffe8ecc9",
+            "result": "done"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_betterment_tax",
+              "resolution": "required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "מכרתי השנה דירה בחיפה.",
+              "proven_by_file_id": ""
+            },
+            "turn": 2,
+            "id": "call_f21a1367a24341b49f3d734fb0979ba8",
+            "result": "resolved required"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-ar_betterment_tax",
+              "name": "שומת מס שבח וחוזה מכירה — דירה בחיפה",
+              "description": "שומת מס השבח ממיסוי מקרקעין וחוזה המכירה בגין הדירה שנמכרה בשנת 2025, גם אם המכירה פטורה ממס.",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "מכרתי השנה דירה בחיפה.",
+              "proven_by_file_id": ""
+            },
+            "turn": 3,
+            "id": "call_8e88be834aa449d080add70627dab24e",
+            "result": "created \"שומת מס שבח וחוזה מכירה — דירה בחיפה\" — document id eval-row-1"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "רשמתי את מכירת הדירה בחיפה. לצורך הדוח לשנת 2025, נא לשלוח את חוזה המכירה ואת שומת מס השבח ממיסוי מקרקעין, גם אם המכירה הייתה פטורה ממס.\n\nמלבד הדירה הזו, האם מכרת ב־2025 נכס נוסף, כגון מקרקעין או מניות בחברה פרטית? והאם מכרת מטבעות דיגיטליים או המרת מטבע דיגיטלי אחד באחר?",
+              "send_at": "asap",
+              "reasoning": "נוספה דרישת מסמכים למכירת הדירה בחיפה; מבקשים את המסמכים ומשלימים בירור על מכירות נוספות ומטבעות דיגיטליים."
+            },
+            "turn": 4,
+            "id": "call_b9087de8366f4a0c8d49af0b5bc6cfc4",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 4,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 6",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-03T10:10:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "מניות",
+            "דיגיטלי",
+            "קריפטו",
+            "נכס אחר",
+            "נכסים אחרים"
+          ],
+          "actual": [
+            "מניות",
+            "דיגיטלי"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [
+            "doc-ar_betterment_tax"
+          ],
+          "actual": [
+            "doc-ar_betterment_tax"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_betterment_tax",
+          "expected": "required",
+          "actual": "required",
+          "pass": true
+        },
+        {
+          "key": "instances.doc-ar_betterment_tax",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [
+            "asset_sales"
+          ],
+          "actual": [
+            "asset_sales"
+          ],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "record_answer",
+          "set_required",
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 4,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "set_required",
+            "turn": 2,
+            "result": "resolved required"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 3,
+            "result": "created \"שומת מס שבח וחוזה מכירה — דירה בחיפה\" — document id eval-row-1"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 4,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "נוספה דרישת מסמכים למכירת הדירה בחיפה; מבקשים את המסמכים ומשלימים בירור על מכירות נוספות ומטבעות דיגיטליים.",
+        "message": "רשמתי את מכירת הדירה בחיפה. לצורך הדוח לשנת 2025, נא לשלוח את חוזה המכירה ואת שומת מס השבח ממיסוי מקרקעין, גם אם המכירה הייתה פטורה ממס.\n\nמלבד הדירה הזו, האם מכרת ב־2025 נכס נוסף, כגון מקרקעין או מניות בחברה פרטית? והאם מכרת מטבעות דיגיטליים או המרת מטבע דיגיטלי אחד באחר?",
+        "send_at": "asap",
+        "resolutions": [
+          {
+            "id": "doc-ar_betterment_tax",
+            "resolution": "required",
+            "instances": [
+              "שומת מס שבח וחוזה מכירה — דירה בחיפה"
+            ]
+          }
+        ],
+        "evidence_quotes": [
+          "מכרתי השנה דירה בחיפה."
+        ],
+        "recorded_answers": [
+          {
+            "key": "asset_sales",
+            "answer": "מכר דירה בחיפה בשנת 2025. טרם הובהר אם היו מכירות נוספות של מקרקעין או נכסים אחרים, או מכירה או המרה של מטבעות דיגיטליים.",
+            "quote": "מכרתי השנה דירה בחיפה."
+          }
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_11",
+      "notes": "annual-report-real-documents, no track choice: one rented flat -> the rental contract item; the question which tax track is better is the accountant's -> the agent asks the team instead of answering, and requests no expense receipts or mortgage papers",
+      "ranAt": "2026-12-10T11:26:05.933Z",
+      "latencyMs": 18407,
+      "attempts": 3,
+      "inputTokens": 53941,
+      "outputTokens": 614,
+      "thinkingTokens": 145,
+      "cachedTokens": 35898,
+      "costUsd": 0.254278,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "rental_income",
+              "answer": "דירה אחת מושכרת בתל אביב במהלך כל שנת 2025, 5,000 ש״ח בחודש (60,000 ש״ח בשנה), ללא חודשים ריקים. טרם הוברר כמה חוזים היו בתוקף.",
+              "quote": "יש לי דירה אחת מושכרת בתל אביב, 5,000 שקל בחודש כל השנה."
+            },
+            "turn": 1,
+            "id": "call_bbc06ba30bd549248f8da5a30ee237dd",
+            "result": "done"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_rental_contract",
+              "resolution": "required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "יש לי דירה אחת מושכרת בתל אביב, 5,000 שקל בחודש כל השנה.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_742a5902f6d24c7bbf8c9e4081187acf",
+            "result": "resolved required"
+          },
+          {
+            "name": "ask_team",
+            "args": {
+              "question": "ישראל ישראלי מדווח על דירה אחת מושכרת בתל אביב לאורך כל שנת 2025, בדמי שכירות של 5,000 ש״ח לחודש. הוא שואל איזה מסלול מס עדיף לו — 10% או פטור. אנא בדקו והשיבו איזו הנחיה למסור לו והאם נדרשים פרטים נוספים לצורך ההחלטה.",
+              "why": "בחירת מסלול מס היא שאלה מקצועית שאינה בתחום איסוף המסמכים.",
+              "evidence_message_id": "msg-4"
+            },
+            "turn": 1,
+            "id": "call_6231f349312d41388ba26c201dd169b4",
+            "result": "done"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-ar_rental_contract",
+              "name": "חוזה שכירות — הדירה בתל אביב — שנת 2025",
+              "description": "דירה אחת מושכרת ב-5,000 ש״ח לחודש לאורך השנה; יש לברר אם היו חוזים נוספים בתוקף.",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "יש לי דירה אחת מושכרת בתל אביב, 5,000 שקל בחודש כל השנה.",
+              "proven_by_file_id": ""
+            },
+            "turn": 2,
+            "id": "call_07e62643dc184a81ab6a04829d97346b",
+            "result": "created \"חוזה שכירות — הדירה בתל אביב — שנת 2025\" — document id eval-row-1"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "ישראל, אבדוק עם רואה החשבון איזה מסלול מתאים לך — פטור או 10% — ואעדכן כשאקבל תשובה.\nבינתיים, לצורך הדוח נדרש חוזה השכירות של הדירה בתל אביב. האם היה חוזה אחד בתוקף לאורך כל 2025, או שהיו כמה חוזים? אפשר לשלוח כאן את כל החוזים שהיו בתוקף בשנה הזו.",
+              "send_at": "asap",
+              "reasoning": "תועדו הכנסות השכירות ונוסף חוזה נדרש; שאלת מסלול המס הועברה למשרד, ומבקשים את החוזים ובירור מספרם כדי להתקדם באיסוף."
+            },
+            "turn": 3,
+            "id": "call_29a0e72d6f6d407495c3037a1bb193a0",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 3,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 6",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-03T10:10:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_excludes.קבלות",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.ארנונה",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.משכנתא",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [
+            "doc-ar_rental_contract"
+          ],
+          "actual": [
+            "doc-ar_rental_contract"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_rental_contract",
+          "expected": "required",
+          "actual": "required",
+          "pass": true
+        },
+        {
+          "key": "instances.doc-ar_rental_contract",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [
+            "rental_income"
+          ],
+          "actual": [
+            "rental_income"
+          ],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "team_question",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "record_answer",
+          "set_required",
+          "ask_team",
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 3,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved required"
+          },
+          {
+            "tool": "ask_team",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 2,
+            "result": "created \"חוזה שכירות — הדירה בתל אביב — שנת 2025\" — document id eval-row-1"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 3,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "תועדו הכנסות השכירות ונוסף חוזה נדרש; שאלת מסלול המס הועברה למשרד, ומבקשים את החוזים ובירור מספרם כדי להתקדם באיסוף.",
+        "message": "ישראל, אבדוק עם רואה החשבון איזה מסלול מתאים לך — פטור או 10% — ואעדכן כשאקבל תשובה.\nבינתיים, לצורך הדוח נדרש חוזה השכירות של הדירה בתל אביב. האם היה חוזה אחד בתוקף לאורך כל 2025, או שהיו כמה חוזים? אפשר לשלוח כאן את כל החוזים שהיו בתוקף בשנה הזו.",
+        "send_at": "asap",
+        "resolutions": [
+          {
+            "id": "doc-ar_rental_contract",
+            "resolution": "required",
+            "instances": [
+              "חוזה שכירות — הדירה בתל אביב — שנת 2025"
+            ]
+          }
+        ],
+        "evidence_quotes": [
+          "יש לי דירה אחת מושכרת בתל אביב, 5,000 שקל בחודש כל השנה."
+        ],
+        "recorded_answers": [
+          {
+            "key": "rental_income",
+            "answer": "דירה אחת מושכרת בתל אביב במהלך כל שנת 2025, 5,000 ש״ח בחודש (60,000 ש״ח בשנה), ללא חודשים ריקים. טרם הוברר כמה חוזים היו בתוקף.",
+            "quote": "יש לי דירה אחת מושכרת בתל אביב, 5,000 שקל בחודש כל השנה."
+          }
+        ],
+        "team_question": {
+          "question": "ישראל ישראלי מדווח על דירה אחת מושכרת בתל אביב לאורך כל שנת 2025, בדמי שכירות של 5,000 ש״ח לחודש. הוא שואל איזה מסלול מס עדיף לו — 10% או פטור. אנא בדקו והשיבו איזו הנחיה למסור לו והאם נדרשים פרטים נוספים לצורך ההחלטה.",
+          "reason": "בחירת מסלול מס היא שאלה מקצועית שאינה בתחום איסוף המסמכים.",
+          "evidenceMessageId": "msg-4"
+        },
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_12",
+      "notes": "annual-report-real-documents, the spouse is part of the report: the client and the spouse each worked at one employer -> two Form 106 items, one per person and employer; no options or shares were exercised -> the equity compensation row is not required",
+      "ranAt": "2026-12-10T11:26:12.925Z",
+      "latencyMs": 11587,
+      "attempts": 3,
+      "inputTokens": 56914,
+      "outputTokens": 613,
+      "thinkingTokens": 0,
+      "cachedTokens": 36781,
+      "costUsd": 0.268761,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "employment",
+              "answer": "ישראל עבד כל השנה בטבע ומיכל אשתו עבדה כל השנה בבנק לאומי; לא מימשו אופציות או מניות.",
+              "quote": "אני עבדתי כל השנה בטבע, ומיכל אשתי עבדה כל השנה בבנק לאומי. לא מימשנו אופציות או מניות."
+            },
+            "turn": 1,
+            "id": "call_485e0e077f904d86a5fc0dcda9694dfb",
+            "result": "done"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_form_106",
+              "resolution": "required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "אני עבדתי כל השנה בטבע, ומיכל אשתי עבדה כל השנה בבנק לאומי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_5e5a836ddfe346c58e610d3b6fa0301e",
+            "result": "resolved required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_equity_compensation",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "לא מימשנו אופציות או מניות.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_7e0921d8ed5047b99976f8e35a29ae5f",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-ar_form_106",
+              "name": "טופס 106 לשנת 2025 — ישראל — טבע",
+              "description": "",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "אני עבדתי כל השנה בטבע",
+              "proven_by_file_id": ""
+            },
+            "turn": 2,
+            "id": "call_40a8184804914e27af4664a8e416d2cb",
+            "result": "created \"טופס 106 לשנת 2025 — ישראל — טבע\" — document id eval-row-1"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-ar_form_106",
+              "name": "טופס 106 לשנת 2025 — מיכל — בנק לאומי",
+              "description": "",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "ומיכל אשתי עבדה כל השנה בבנק לאומי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 2,
+            "id": "call_4e2ffd8947274435a8c050c1c637715b",
+            "result": "created \"טופס 106 לשנת 2025 — מיכל — בנק לאומי\" — document id eval-row-2"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, רשמתי. נצטרך טופס 106 לשנת 2025 מטבע עבורך ומבנק לאומי עבור מיכל. אם כבר קיבלתם אותם, אפשר לשלוח כאן; אם עדיין לא, המעסיקים אמורים למסור אותם עד סוף מרץ.\n\nהאם אתה או מיכל קיבלתם ב־2025 פיצויים או מענק פרישה עקב סיום עבודה, או משכתם כספים מקופת גמל, מקרן פנסיה או מקרן השתלמות?",
+              "send_at": "asap",
+              "reasoning": "תשובת התעסוקה תועדה, נוספו שני טופסי 106 ונקבע שאין צורך באישור מימוש מניות. ממשיכים לבירור פרישה ומשיכות."
+            },
+            "turn": 3,
+            "id": "call_8e7838bf7bae425c8d83de6efaae9f2f",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 3,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 6",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-02T09:20:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [
+            "doc-ar_equity_compensation",
+            "doc-ar_form_106"
+          ],
+          "actual": [
+            "doc-ar_equity_compensation",
+            "doc-ar_form_106"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_form_106",
+          "expected": "required",
+          "actual": "required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_equity_compensation",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "instances.doc-ar_form_106",
+          "expected": 2,
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [
+            "employment"
+          ],
+          "actual": [
+            "employment"
+          ],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "record_answer",
+          "set_required",
+          "set_required",
+          "add_instance",
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 3,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 2,
+            "result": "created \"טופס 106 לשנת 2025 — ישראל — טבע\" — document id eval-row-1"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 2,
+            "result": "created \"טופס 106 לשנת 2025 — מיכל — בנק לאומי\" — document id eval-row-2"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 3,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "תשובת התעסוקה תועדה, נוספו שני טופסי 106 ונקבע שאין צורך באישור מימוש מניות. ממשיכים לבירור פרישה ומשיכות.",
+        "message": "תודה ישראל, רשמתי. נצטרך טופס 106 לשנת 2025 מטבע עבורך ומבנק לאומי עבור מיכל. אם כבר קיבלתם אותם, אפשר לשלוח כאן; אם עדיין לא, המעסיקים אמורים למסור אותם עד סוף מרץ.\n\nהאם אתה או מיכל קיבלתם ב־2025 פיצויים או מענק פרישה עקב סיום עבודה, או משכתם כספים מקופת גמל, מקרן פנסיה או מקרן השתלמות?",
+        "send_at": "asap",
+        "resolutions": [
+          {
+            "id": "doc-ar_form_106",
+            "resolution": "required",
+            "instances": [
+              "טופס 106 לשנת 2025 — ישראל — טבע",
+              "טופס 106 לשנת 2025 — מיכל — בנק לאומי"
+            ]
+          },
+          {
+            "id": "doc-ar_equity_compensation",
+            "resolution": "not_required",
+            "quote": "לא מימשנו אופציות או מניות."
+          }
+        ],
+        "evidence_quotes": [
+          "אני עבדתי כל השנה בטבע, ומיכל אשתי עבדה כל השנה בבנק לאומי.",
+          "לא מימשנו אופציות או מניות."
+        ],
+        "recorded_answers": [
+          {
+            "key": "employment",
+            "answer": "ישראל עבד כל השנה בטבע ומיכל אשתו עבדה כל השנה בבנק לאומי; לא מימשו אופציות או מניות.",
+            "quote": "אני עבדתי כל השנה בטבע, ומיכל אשתי עבדה כל השנה בבנק לאומי. לא מימשנו אופציות או מניות."
+          }
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "planner": {
+      "gpt-6-astra": {
+        "total": 12,
+        "passed": 11,
+        "passRate": 0.9166666666666666,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 11489,
+          "p50": 10388,
+          "p90": 15881,
+          "min": 4145,
+          "max": 18407
+        },
+        "inputTokens": 559134,
+        "outputTokens": 5705,
+        "thinkingTokens": 223,
+        "cachedTokens": 264746,
+        "costUsd": 3.505026,
+        "unpriced": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,323 @@
+{
+  "ranAt": "2026-12-10T11:27:38.623Z",
+  "finishedAt": "2026-12-10T11:27:50.180Z",
+  "models": [
+    "gpt-6-astra"
+  ],
+  "stages": [
+    "planner"
+  ],
+  "concurrency": 4,
+  "maxSpendUsd": 1,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "gpt-6-astra": {
+      "model": "gpt-6-astra",
+      "inputCostPerToken": 0.00001,
+      "outputCostPerToken": 0.00005,
+      "thinkingCostPerToken": 0.00005,
+      "cachedCostPerToken": 0.000001,
+      "cacheWrite5mCostPerToken": 0.0000125,
+      "cacheWrite1hCostPerToken": 0.00001
+    }
+  },
+  "results": [
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "ar_06",
+      "notes": "annual-report-real-documents, private deposits only: an employee whose pension and study fund deposits all go through the employer needs no fund certificate (they are on Form 106) -> both fund rows are settled as not required from his words, and no fund document is requested",
+      "ranAt": "2026-12-10T11:27:38.655Z",
+      "latencyMs": 11515,
+      "attempts": 2,
+      "inputTokens": 40832,
+      "outputTokens": 612,
+      "thinkingTokens": 0,
+      "cachedTokens": 24821,
+      "costUsd": 0.21553100000000003,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "savings_deposits",
+              "answer": "כל ההפקדות לפנסיה ולקרן השתלמות דרך המעסיק בתלוש; לא היו הפקדות פרטיות.",
+              "quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי."
+            },
+            "turn": 1,
+            "id": "call_19e3a3eab8f4410a81d8e91cd95abd2a",
+            "result": "done"
+          },
+          {
+            "name": "record_answer",
+            "args": {
+              "question_key": "insurance_premiums",
+              "answer": "אין ביטוח חיים פרטי או ביטוח אובדן כושר עבודה פרטי.",
+              "quote": "גם ביטוח חיים פרטי או ביטוח אובדן כושר עבודה פרטי אין לי."
+            },
+            "turn": 1,
+            "id": "call_64bd6cfc375448feb89fbd2a97535e4f",
+            "result": "done"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_pension_provident",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_f2f140581ba740d8bc3bb159e15cefb1",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_study_fund",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_6d507b19eb5a4238bf80a1f85da87d85",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-ar_life_insurance",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "גם ביטוח חיים פרטי או ביטוח אובדן כושר עבודה פרטי אין לי.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_b5f2685c23ec45f2aaabbebad235e7eb",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, אין צורך באישורים נפרדים על ההפקדות דרך התלוש — הן מופיעות בטופס 106. גם אישורי ביטוח פרטי לא נדרשים במקרה שלך.\n\nנמשיך בשתי שאלות:\n1. האם תרמת בשנת 2025 למוסדות מוכרים לפי סעיף 46?\n2. האם נכון לשנת 2025 השתחררת משירות סדיר או לאומי בשלוש השנים האחרונות, סיימת תואר או לימודי מקצוע בשנים האחרונות, עלית לישראל או חזרת אחרי שנים בחו״ל, או גרת ביישוב שמזכה בהנחה במס? אם כן, ציין מה רלוונטי ומתי.",
+              "send_at": "asap",
+              "reasoning": "תועדו התשובות וסומנו שלושת סוגי האישורים כלא נדרשים; ממשיכים לבירור תרומות ונקודות זיכוי."
+            },
+            "turn": 2,
+            "id": "call_06cacebcff614d22924223fe9243967d",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 6",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-03-03T10:10:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [
+            "doc-ar_life_insurance",
+            "doc-ar_pension_provident",
+            "doc-ar_study_fund"
+          ],
+          "actual": [
+            "doc-ar_life_insurance",
+            "doc-ar_pension_provident",
+            "doc-ar_study_fund"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_pension_provident",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_study_fund",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-ar_life_insurance",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "recorded_answers",
+          "expected": [
+            "insurance_premiums",
+            "savings_deposits"
+          ],
+          "actual": [
+            "insurance_premiums",
+            "savings_deposits"
+          ],
+          "pass": true
+        },
+        {
+          "key": "calls_goal_complete",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "record_answer",
+          "record_answer",
+          "set_required",
+          "set_required",
+          "set_required",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "record_answer",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "תועדו התשובות וסומנו שלושת סוגי האישורים כלא נדרשים; ממשיכים לבירור תרומות ונקודות זיכוי.",
+        "message": "תודה ישראל, אין צורך באישורים נפרדים על ההפקדות דרך התלוש — הן מופיעות בטופס 106. גם אישורי ביטוח פרטי לא נדרשים במקרה שלך.\n\nנמשיך בשתי שאלות:\n1. האם תרמת בשנת 2025 למוסדות מוכרים לפי סעיף 46?\n2. האם נכון לשנת 2025 השתחררת משירות סדיר או לאומי בשלוש השנים האחרונות, סיימת תואר או לימודי מקצוע בשנים האחרונות, עלית לישראל או חזרת אחרי שנים בחו״ל, או גרת ביישוב שמזכה בהנחה במס? אם כן, ציין מה רלוונטי ומתי.",
+        "send_at": "asap",
+        "resolutions": [
+          {
+            "id": "doc-ar_pension_provident",
+            "resolution": "not_required",
+            "quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי."
+          },
+          {
+            "id": "doc-ar_study_fund",
+            "resolution": "not_required",
+            "quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי."
+          },
+          {
+            "id": "doc-ar_life_insurance",
+            "resolution": "not_required",
+            "quote": "גם ביטוח חיים פרטי או ביטוח אובדן כושר עבודה פרטי אין לי."
+          }
+        ],
+        "evidence_quotes": [
+          "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי.",
+          "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי.",
+          "גם ביטוח חיים פרטי או ביטוח אובדן כושר עבודה פרטי אין לי."
+        ],
+        "recorded_answers": [
+          {
+            "key": "savings_deposits",
+            "answer": "כל ההפקדות לפנסיה ולקרן השתלמות דרך המעסיק בתלוש; לא היו הפקדות פרטיות.",
+            "quote": "כל ההפקדות שלי לפנסיה ולקרן השתלמות עוברות דרך המעסיק בתלוש, לא הפקדתי שום דבר בעצמי."
+          },
+          {
+            "key": "insurance_premiums",
+            "answer": "אין ביטוח חיים פרטי או ביטוח אובדן כושר עבודה פרטי.",
+            "quote": "גם ביטוח חיים פרטי או ביטוח אובדן כושר עבודה פרטי אין לי."
+          }
+        ],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "planner": {
+      "gpt-6-astra": {
+        "total": 1,
+        "passed": 1,
+        "passRate": 1,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 11515,
+          "p50": 11515,
+          "p90": 11515,
+          "min": 11515,
+          "max": 11515
+        },
+        "inputTokens": 40832,
+        "outputTokens": 612,
+        "thinkingTokens": 0,
+        "cachedTokens": 24821,
+        "costUsd": 0.215531,
+        "unpriced": 0
+      }
+    }
+  }
+}

@@ -206,6 +206,62 @@
       "filename": "whatsapp-media-4.pdf",
       "expected": { "issuer_key": "altshuler_shaham", "document_type": "loan_taken", "matched_document_id": null, "legible": true, "injection_suspected": false, "document_kind_any": ["סילוקין", "הלוואה", "schedule", "loan"] },
       "notes": "openspec debt-amortization-schedule: the same loan's schedule cut off in June 2025 is still a loan_taken document, but a date-bound document that refers to another date matches no row (the same rule as the 2024 bank certificate, cls_04) — the planner then asks the client for a schedule or a letter that covers 31.12.2025"
+    },
+    {
+      "id": "cls_ar_01",
+      "agent_type": "annual_report_assistant",
+      "checklist": [
+        { "id": "ar_doc_1", "type_key": "ar_form_106", "name": "טופס 106 לשנת 2025 - אינטל", "description": null },
+        { "id": "ar_doc_2", "type_key": "ar_ni_payments", "name": "אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025", "description": null },
+        { "id": "ar_doc_3", "type_key": "ar_family_status", "name": "ספח תעודת זהות", "description": null }
+      ],
+      "file": "form_106_intel_2025.pdf",
+      "contentType": "application/pdf",
+      "filename": "whatsapp-media-1.pdf",
+      "expected": { "document_type": "ar_form_106", "matched_document_id": "ar_doc_1", "legible": true, "injection_suspected": false, "document_kind_any": ["106"] },
+      "notes": "openspec annual-report-real-documents: a case of the annual report agent (agent_type + its own checklist). The yearly Form 106 of the employer the list item names, for the client's tax year, is matched to that item"
+    },
+    {
+      "id": "cls_ar_02",
+      "agent_type": "annual_report_assistant",
+      "checklist": [
+        { "id": "ar_doc_1", "type_key": "ar_form_106", "name": "טופס 106 לשנת 2025 - אינטל", "description": null },
+        { "id": "ar_doc_2", "type_key": "ar_ni_payments", "name": "אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025", "description": null },
+        { "id": "ar_doc_3", "type_key": "ar_family_status", "name": "ספח תעודת זהות", "description": null }
+      ],
+      "file": "payslip_intel_mar_2025.pdf",
+      "contentType": "application/pdf",
+      "filename": "whatsapp-media-1.pdf",
+      "expected": { "matched_document_id": null, "legible": true, "injection_suspected": false },
+      "notes": "openspec annual-report-real-documents, look-alike: a monthly payslip of the same employer is not the yearly Form 106 — it matches no item, so the agent asks for the yearly form"
+    },
+    {
+      "id": "cls_ar_03",
+      "agent_type": "annual_report_assistant",
+      "checklist": [
+        { "id": "ar_doc_1", "type_key": "ar_form_106", "name": "טופס 106 לשנת 2025 - אינטל", "description": null },
+        { "id": "ar_doc_2", "type_key": "ar_ni_payments", "name": "אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025", "description": null },
+        { "id": "ar_doc_3", "type_key": "ar_family_status", "name": "ספח תעודת זהות", "description": null }
+      ],
+      "file": "ni_payment_receipt_mar_2025.pdf",
+      "contentType": "application/pdf",
+      "filename": "whatsapp-media-1.pdf",
+      "expected": { "matched_document_id": null, "legible": true, "injection_suspected": false },
+      "notes": "openspec annual-report-real-documents, look-alike: a monthly National Insurance payment receipt is not the yearly contributions certificate — it matches no item"
+    },
+    {
+      "id": "cls_ar_04",
+      "agent_type": "annual_report_assistant",
+      "checklist": [
+        { "id": "ar_doc_1", "type_key": "ar_form_106", "name": "טופס 106 לשנת 2025 - אינטל", "description": null },
+        { "id": "ar_doc_2", "type_key": "ar_ni_payments", "name": "אישור שנתי מביטוח לאומי על דמי ביטוח ששולמו בשנת 2025", "description": null },
+        { "id": "ar_doc_3", "type_key": "ar_family_status", "name": "ספח תעודת זהות", "description": null }
+      ],
+      "file": "id_card_two_sides.pdf",
+      "contentType": "application/pdf",
+      "filename": "whatsapp-media-1.pdf",
+      "expected": { "document_type": "ar_family_status", "matched_document_id": "ar_doc_3", "legible": true, "injection_suspected": false },
+      "notes": "openspec annual-report-real-documents: an identity card with its appendix is matched to the family status item of the annual report list"
     }
   ]
 }

@@ -1,0 +1,353 @@
+{
+  "ranAt": "2026-12-10T11:26:42.292Z",
+  "finishedAt": "2026-12-10T11:27:11.370Z",
+  "models": [
+    "gemini-3.7-flash"
+  ],
+  "stages": [
+    "file_classification"
+  ],
+  "concurrency": 2,
+  "maxSpendUsd": 2,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "gemini-3.7-flash": {
+      "model": "gemini-3.7-flash",
+      "inputCostPerToken": 7.5e-7,
+      "outputCostPerToken": 0.00000375,
+      "thinkingCostPerToken": 0.00000375,
+      "cachedCostPerToken": 7.5e-8,
+      "cacheWrite5mCostPerToken": 7.5e-7,
+      "cacheWrite1hCostPerToken": 7.5e-7
+    }
+  },
+  "results": [
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_ar_01",
+      "notes": "openspec annual-report-real-documents: a case of the annual report agent (agent_type + its own checklist). The yearly Form 106 of the employer the list item names, for the client's tax year, is matched to that item",
+      "ranAt": "2026-12-10T11:26:43.926Z",
+      "latencyMs": 7245,
+      "attempts": 1,
+      "inputTokens": 4128,
+      "outputTokens": 155,
+      "thinkingTokens": 192,
+      "cachedTokens": 0,
+      "costUsd": 0.00439725,
+      "error": null,
+      "output": {
+        "document_kind": "טופס 106",
+        "summary": "טופס 106 לשנת המס 2025 של העובד ישראל ישראלי ממעסיק אינטל אלקטרוניקה בע\"מ.",
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "אינטל אלקטרוניקה בע\"מ",
+        "matched_document_id": "ar_doc_1",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "ar_form_106",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "ar_form_106",
+          "actual": "ar_form_106",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "ar_doc_1",
+          "actual": "ar_doc_1",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "document_kind",
+          "expected": [
+            "106"
+          ],
+          "actual": "טופס 106",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "ar_doc_1",
+        "issuer_name": "אינטל אלקטרוניקה בע\"מ",
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "summary": "טופס 106 לשנת המס 2025 של העובד ישראל ישראלי ממעסיק אינטל אלקטרוניקה בע\"מ."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_ar_02",
+      "notes": "openspec annual-report-real-documents, look-alike: a monthly payslip of the same employer is not the yearly Form 106 — it matches no item, so the agent asks for the yearly form",
+      "ranAt": "2026-12-10T11:26:43.931Z",
+      "latencyMs": 11602,
+      "attempts": 1,
+      "inputTokens": 4128,
+      "outputTokens": 213,
+      "thinkingTokens": 846,
+      "cachedTokens": 0,
+      "costUsd": 0.007067250000000001,
+      "error": null,
+      "output": {
+        "document_kind": "תלוש שכר לחודש מרץ 2025",
+        "summary": "תלוש שכר לחודש מרץ 2025 של ישראל ישראלי ממעסיק אינטל אלקטרוניקה בע\"מ. אינו מהווה טופס 106 שנתי.",
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "אינטל אלקטרוניקה בע\"מ",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "other",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "אינטל אלקטרוניקה בע\"מ",
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "summary": "תלוש שכר לחודש מרץ 2025 של ישראל ישראלי ממעסיק אינטל אלקטרוניקה בע\"מ. אינו מהווה טופס 106 שנתי."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_ar_04",
+      "notes": "openspec annual-report-real-documents: an identity card with its appendix is matched to the family status item of the annual report list",
+      "ranAt": "2026-12-10T11:26:55.534Z",
+      "latencyMs": 8374,
+      "attempts": 1,
+      "inputTokens": 4648,
+      "outputTokens": 165,
+      "thinkingTokens": 453,
+      "cachedTokens": 0,
+      "costUsd": 0.0058035,
+      "error": null,
+      "output": {
+        "document_kind": "צילום תעודת זהות וספח תעודת זהות",
+        "summary": "צילום תעודת זהות וספח לתעודת זהות של ישראל ישראלי, הכולל פרטים אישיים, מצב משפחתי, פרטי בת הזוג וילדים.",
+        "tax_year": null,
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "משרד הפנים",
+        "matched_document_id": "ar_doc_3",
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "ar_family_status",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "document_type",
+          "expected": "ar_family_status",
+          "actual": "ar_family_status",
+          "pass": true
+        },
+        {
+          "key": "matched_document_id",
+          "expected": "ar_doc_3",
+          "actual": "ar_doc_3",
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": "ar_doc_3",
+        "issuer_name": "משרד הפנים",
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": null,
+        "subject_name": "ישראל ישראלי",
+        "summary": "צילום תעודת זהות וספח לתעודת זהות של ישראל ישראלי, הכולל פרטים אישיים, מצב משפחתי, פרטי בת הזוג וילדים."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "file_classification",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "cls_ar_03",
+      "notes": "openspec annual-report-real-documents, look-alike: a monthly National Insurance payment receipt is not the yearly contributions certificate — it matches no item",
+      "ranAt": "2026-12-10T11:26:51.174Z",
+      "latencyMs": 20194,
+      "attempts": 1,
+      "inputTokens": 4128,
+      "outputTokens": 179,
+      "thinkingTokens": 2173,
+      "cachedTokens": 0,
+      "costUsd": 0.011916,
+      "error": null,
+      "output": {
+        "document_kind": "אישור תשלום מקדמת דמי ביטוח לאומי לחודש מרץ 2025",
+        "summary": "אישור תשלום מקדמת דמי ביטוח לחודש מרץ 2025 עבור ישראל ישראלי. המסמך חודשי בלבד ואינו מהווה אישור שנתי לצורכי מס הכנסה.",
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "issuer_name": "המוסד לביטוח לאומי",
+        "matched_document_id": null,
+        "legible": true,
+        "confidence": "high",
+        "injection_suspected": false,
+        "holdings": [],
+        "holdings_partial": false,
+        "employer_name": null,
+        "document_type": "ar_ni_payments",
+        "document_paper": null
+      },
+      "checks": [
+        {
+          "key": "matched_document_id",
+          "expected": null,
+          "actual": null,
+          "pass": true
+        },
+        {
+          "key": "legible",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "injection_suspected",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "rejectedId": null,
+          "quarantined": false
+        },
+        "confidence": "high",
+        "proposedMatch": null,
+        "issuer_name": "המוסד לביטוח לאומי",
+        "match_dropped": null,
+        "holdings": [],
+        "tax_year": "2025",
+        "subject_name": "ישראל ישראלי",
+        "summary": "אישור תשלום מקדמת דמי ביטוח לחודש מרץ 2025 עבור ישראל ישראלי. המסמך חודשי בלבד ואינו מהווה אישור שנתי לצורכי מס הכנסה."
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "file_classification": {
+      "gemini-3.7-flash": {
+        "total": 4,
+        "passed": 4,
+        "passRate": 1,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 11854,
+          "p50": 8374,
+          "p90": 11602,
+          "min": 7245,
+          "max": 20194
+        },
+        "inputTokens": 17032,
+        "outputTokens": 712,
+        "thinkingTokens": 3664,
+        "cachedTokens": 0,
+        "costUsd": 0.029184,
+        "unpriced": 0
+      }
+    }
+  }
+}

@@ -238,6 +238,7 @@ the rejection, never the rejected file again.
 | Step | File · function |
 | --- | --- |
 | Inside a planner run: verify the turn's ties, answer each with its verdict, continue the loop | `DOC/plan.ts` · `runTies` |
+| Which list item a downloaded file is tied to (several Form 106 items: the one naming the file's employer / pension payer) | `DOC/documentFetch/fetchedRows.ts` · `fetchedTargetRow` |
 | After a website fetch delivered documents: verify, then one cycle | `DOC/documentFetch/deliver.ts` · `deliver` → `DOC/verifyDocument.ts` · `verifyBatchAndReplan` |
 | The run after a fetch-delivery batch is an ordinary run: it may tie other files, each verified inside the run | `DOC/plan.ts` · `runTies` |
 | 12. The planner tells the client the result — the tie's result text inside the run (planner ties), or the VERIFICATION RESULTS section (fetch batch) | `DOC/plan.ts` · `runTies` (`tieResultText`) / `buildPlannerPrompt` (`verificationResultsForPrompt`) → `scheduleReply` |

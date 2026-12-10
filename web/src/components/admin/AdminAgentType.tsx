@@ -33,11 +33,15 @@ function BlockName({ name }: { name: string }) {
   );
 }
 
-/** A cache mark between two blocks: everything sent up to here is stored by the provider. */
-function CacheMark({ kind }: { kind: CacheMarkKind }) {
+/**
+ * A cache mark between two blocks: everything sent up to here is stored by the
+ * provider. `num` is its place among the marks of the request, in send order.
+ */
+function CacheMark({ kind, num }: { kind: CacheMarkKind; num: number }) {
   const { t } = useT();
   return (
-    <div className="agent-type-cache-mark" data-cache-mark={kind}>
+    <div className="agent-type-cache-mark" data-cache-mark={kind} data-cache-mark-num={num}>
+      <span className="agent-type-cache-num">{num}</span>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <ellipse cx="12" cy="5" rx="8" ry="3" />
         <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
@@ -117,6 +121,11 @@ export function AdminAgentType({ agentType, onBack }: Props) {
       cancelled = true;
     };
   }, [agentType]);
+
+  // The place of each cache mark among the marks of the request, in send order: system blocks, then input blocks.
+  const markNums = new Map<string, number>();
+  for (const block of details?.systemBlocks ?? []) if (block.cacheMark) markNums.set(`system:${block.key}`, markNums.size + 1);
+  for (const block of details?.inputBlocks ?? []) if (block.cacheMark) markNums.set(`input:${block.name}`, markNums.size + 1);
 
   const breadcrumbs = (
     <nav className="breadcrumbs" aria-label={t.adminAgentsTitle}>
@@ -214,7 +223,7 @@ export function AdminAgentType({ agentType, onBack }: Props) {
                     <MarkdownPane tone="system" text={block.text} highlightPlaceholders />
                   </div>
                 </FoldCard>
-                {block.cacheMark && <CacheMark kind={block.cacheMark} />}
+                {block.cacheMark && <CacheMark kind={block.cacheMark} num={markNums.get(`system:${block.key}`) ?? 0} />}
               </div>
             ))}
           </div>
@@ -236,7 +245,7 @@ export function AdminAgentType({ agentType, onBack }: Props) {
                     <dd>{t.agentTypeInputGroups[block.group] ?? block.group}</dd>
                   </dl>
                 </section>
-                {block.cacheMark && <CacheMark kind={block.cacheMark} />}
+                {block.cacheMark && <CacheMark kind={block.cacheMark} num={markNums.get(`input:${block.name}`) ?? 0} />}
               </div>
             ))}
           </div>

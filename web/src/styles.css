@@ -7016,6 +7016,19 @@ div.llm-query-item > .llm-query-item-text {
   color: var(--pending);
   font-size: 0.92em;
 }
+.agent-type-cache-num {
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  padding-inline: 6px;
+  border-radius: 11px;
+  background: var(--pending);
+  color: #1a1404;
+  font-weight: 700;
+  font-size: 0.9em;
+  line-height: 22px;
+  text-align: center;
+}
 .agent-type-cache-mark svg {
   flex: none;
 }

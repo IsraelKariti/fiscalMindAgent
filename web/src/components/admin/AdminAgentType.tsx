@@ -42,11 +42,12 @@ const chevron = (
 /**
  * One part of the request (the tools, the system instructions, the input): its
  * title bar and its blocks. A click anywhere on the title bar closes and opens
- * the part; a closed part shows its title bar only. Open when the screen loads,
- * and opened when the address names a section inside it.
+ * the part; a closed part shows its title bar only. Closed when the screen
+ * loads, so the three parts are seen together; opened when the address names a
+ * section inside it.
  */
 function PartGroup({ part, title, desc, count, openNow, children }: { part: string; title: string; desc: string; count: number; openNow?: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(Boolean(openNow));
   const toggle = () => setOpen((o) => !o);
   useEffect(() => {
     if (openNow) setOpen(true);

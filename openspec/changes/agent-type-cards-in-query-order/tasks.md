@@ -28,7 +28,7 @@
 
 ## 6. Parts close and open
 
-- [x] 6.1 In `AdminAgentType.tsx` add a part component whose title bar closes and opens its blocks (open at first, opened by an address inside it) and use it for the tools, the system instructions and the input; verify in a headless browser that a click hides the blocks of that part only and a second click shows them
+- [x] 6.1 In `AdminAgentType.tsx` add a part component whose title bar closes and opens its blocks (closed at first, opened by an address inside it) and use it for the tools, the system instructions and the input; verify in a headless browser that a click hides the blocks of that part only and a second click shows them
 
 ## 7. Earlier messages: one block per message
 

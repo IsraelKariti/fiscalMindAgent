@@ -5,11 +5,11 @@ The screen SHALL show the parts of the planner's request in the order the model 
 
 Every block card, in all three parts, SHALL have the same build: a top that shows the name of the block and a one-line note, and a body that is hidden until the card is opened. A card SHALL open and close on a click anywhere on its top; it SHALL NOT have a separate button for this, and a click inside the open body SHALL NOT close it.
 
-The system instructions SHALL be four blocks in this order: the prompt template of the agent type, the scheduling contract, the input-safety rule, the `send_at` calendar. Each SHALL have a title, a note saying what it is for and when its text changes, its full text, and a copy control that copies its text only. The template block SHALL show its full text as parts that open and close (see "The template block is shown as parts"); the other three blocks SHALL show their text as one text. Joined in order, the block texts SHALL equal the system instructions the planner sends for this agent type, except that a value filled per client is shown as its variable. The template block SHALL be open when the screen loads. The calendar block SHALL show the calendar of the current day. The input-safety block SHALL name the platform blocks of this agent type.
+The system instructions SHALL be four blocks in this order: the prompt template of the agent type, the scheduling contract, the input-safety rule, the `send_at` calendar. Each SHALL have a title, a note saying what it is for and when its text changes, its full text, and a copy control that copies its text only. The template block SHALL show its full text as parts that open and close (see "The template block is shown as parts"); the other three blocks SHALL show their text as one text. Joined in order, the block texts SHALL equal the system instructions the planner sends for this agent type, except that a value filled per client is shown as its variable. The template block SHALL be open when its part is opened. The calendar block SHALL show the calendar of the current day. The input-safety block SHALL name the platform blocks of this agent type.
 
-Each input block SHALL show on its top its name exactly as the request writes it (for example `REQUIRED DOCUMENTS`) and, as its note, what it holds. Its open body SHALL show when it is sent and how often it changes. Every input block SHALL be closed when the screen loads, except a block the address names. A block this agent type never sends SHALL NOT be shown. The list SHALL follow the planner: when the planner's order changes, the screen SHALL show the new order with no separate edit of the screen.
+Each input block SHALL show on its top its name exactly as the request writes it (for example `REQUIRED DOCUMENTS`) and, as its note, what it holds. Its open body SHALL show when it is sent and how often it changes. Every input block SHALL be closed when its part is opened, except a block the address names. A block this agent type never sends SHALL NOT be shown. The list SHALL follow the planner: when the planner's order changes, the screen SHALL show the new order with no separate edit of the screen.
 
-The tools SHALL be shown in the order the request carries them, one card per tool. The top of a tool card SHALL show its name and a mark on a tool that ends a run. Its open body SHALL show its description as the model receives it and its parameters. Every tool card SHALL be closed when the screen loads.
+The tools SHALL be shown in the order the request carries them, one card per tool. The top of a tool card SHALL show its name and a mark on a tool that ends a run. Its open body SHALL show its description as the model receives it and its parameters. Every tool card SHALL be closed when its part is opened.
 
 #### Scenario: Order of the parts
 - **WHEN** the screen of an agent type opens
@@ -106,7 +106,7 @@ The prompt tab SHALL show three levels, and each level SHALL look different from
 
 A part of the request (the tools, the system instructions, the input) SHALL open with a header that shows its title, the number of its blocks and a note. Each of the three parts SHALL have its own color, different from the other two. The header of a part and the side line that runs beside its blocks SHALL carry that color.
 
-A click anywhere on the header of a part SHALL close the part: its blocks and its cache marks are hidden and only the header stays. A second click SHALL open it again. The header SHALL show a sign that tells whether the part is open or closed. All three parts SHALL be open when the screen loads. A closed part SHALL open when the address names a section or a block inside it.
+A click anywhere on the header of a part SHALL close the part: its blocks and its cache marks are hidden and only the header stays. A second click SHALL open it again. The header SHALL show a sign that tells whether the part is open or closed. All three parts SHALL be closed when the screen loads, so the admin sees the three headers together; the one exception is a part that holds the section or the block the address names, which SHALL be open. A closed part SHALL open when the address names a section or a block inside it.
 
 A block SHALL be a card of the one build that "The screen shows every block in the order it is sent" sets, the same in all three parts. Block cards SHALL be indented under the header of their part.
 
@@ -124,16 +124,20 @@ A section inside a block SHALL be a row inside the block's card: the parts of th
 - **WHEN** the admin opens the template block and the DOCUMENT TYPE REQUIREMENTS block
 - **THEN** a part of the template and a row of the document types list have the same frame and indent, and both are visibly smaller and lighter than a block card
 
-#### Scenario: Close a part
-- **WHEN** the admin clicks the header of the tools part
-- **THEN** the tool cards are hidden, the header of the tools part stays, and the system instructions and the input stay as they were
+#### Scenario: Parts are closed at first
+- **WHEN** the screen of an agent type opens at `#/agents/<agentType>`
+- **THEN** the three headers are shown one under the other and no block card is shown
 
-#### Scenario: Open a part again
-- **WHEN** the admin clicks the header of a closed part
-- **THEN** its blocks are shown again
+#### Scenario: Open a part
+- **WHEN** the admin clicks the header of the tools part
+- **THEN** the tool cards are shown, and the system instructions and the input stay closed
+
+#### Scenario: Close a part again
+- **WHEN** the admin clicks the header of an open part
+- **THEN** its blocks are hidden and its header stays
 
 #### Scenario: Address inside a closed part
-- **WHEN** the admin closes the input part and then opens `#/agents/annual_report_assistant/prompt/run_context`
+- **WHEN** the input part is closed and the admin opens `#/agents/annual_report_assistant/prompt/run_context`
 - **THEN** the input part opens and the RUN CONTEXT block is open and scrolled into view
 
 ### Requirement: The earlier messages are shown as one block per message

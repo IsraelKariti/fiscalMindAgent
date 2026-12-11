@@ -1179,15 +1179,31 @@ export interface AgentTypeSection {
   text: string;
 }
 
+/**
+ * One `{{name}}` variable as the variables tab shows it. `meaning` and `changes` (when its value
+ * changes) are Hebrew. `places` are the ids where the texts hold it: section ids of the system
+ * instructions for `system`, the id of the RUN CONTEXT block for `run_context`.
+ */
+export interface AgentTypeVariable {
+  name: string;
+  meaning: string;
+  changes: string;
+  group: 'system' | 'run_context';
+  places: string[];
+}
+
 export interface AgentTypeDetails {
   agentType: string;
   /** In order: template, scheduling_contract, input_safety, calendar. */
   systemBlocks: { key: string; text: string; cacheMark: CacheMarkKind | null; sections: AgentTypeSection[] }[];
   systemBlockSeparator: string;
-  /** The values filled per client at call time, each with its meaning (Hebrew). */
-  variables: { name: string; meaning: string }[];
-  /** The blocks of the input in order; `holds` and `presentWhen` are Hebrew. */
-  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null }[];
+  /** The `{{name}}` variables of the fixed texts, filled at call time: those of the system instructions first, then those of RUN CONTEXT. */
+  variables: AgentTypeVariable[];
+  /**
+   * The blocks of the input in order; `holds` and `presentWhen` are Hebrew. A block whose wording is a
+   * text file (RUN CONTEXT) also carries that text, unfilled, and the `id` of its address.
+   */
+  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null; id?: string; text?: string }[];
   /** `terminal` = an accepted call of the tool ends the run. */
   tools: (LlmStageTool & { terminal: boolean })[];
   intake: 'form' | 'questions';

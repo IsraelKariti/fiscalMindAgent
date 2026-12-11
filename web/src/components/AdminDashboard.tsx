@@ -271,7 +271,7 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
             agentType={route.agentType}
             tab={route.tab ?? 'prompt'}
             section={route.section}
-            onTab={(tab) => navigate(tab === 'models' ? { screen: 'agentType', agentType: route.agentType, tab } : { screen: 'agentType', agentType: route.agentType })}
+            onTab={(tab) => navigate(tab === 'prompt' ? { screen: 'agentType', agentType: route.agentType } : { screen: 'agentType', agentType: route.agentType, tab })}
             onBack={() => navigate({ screen: 'agents' })}
           />}
 

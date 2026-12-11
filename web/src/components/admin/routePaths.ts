@@ -10,8 +10,10 @@
  *                                        → that accountant's page, hash untouched
  *   #/agents                             the agent types
  *   #/agents/:agentType                  one agent type, prompt tab: its prompt, input sections and tools
+ *   #/agents/:agentType/variables        one agent type, variables tab: the {{name}} variables of its prompt
  *   #/agents/:agentType/models           one agent type, models tab: the model of each stage
  *   #/agents/:agentType/prompt/:section  one agent type, prompt tab, opened on one section of the system instructions
+ *                                        (or on the RUN CONTEXT block of the input: section `run_context`)
  *   #/usage                              LLM spend analytics
  *   #/fallbacks                          share of LLM calls handed to the backup model
  *   #/audit                              audit trail + anomaly alerts
@@ -42,8 +44,9 @@ export type AdminRoute =
   | { screen: 'llmStages' }
   | { screen: 'settings' };
 
-/** The tabs of the agent type screen (openspec `agent-type-model-settings`); no tab in the address = the prompt tab. */
-export type AgentTypeTab = 'prompt' | 'models';
+/** The tabs of the agent type screen, in the order the screen shows them (openspec `admin-agent-type-page`, "The screen has tabs"); no tab in the address = the prompt tab. */
+export const AGENT_TYPE_TABS = ['prompt', 'variables', 'models'] as const;
+export type AgentTypeTab = (typeof AGENT_TYPE_TABS)[number];
 
 /**
  * The address of one section of an agent type's system instructions (openspec
@@ -68,8 +71,9 @@ export function routeHash(route: AdminRoute): string {
     case 'agents':
       return '#/agents';
     case 'agentType':
-      if (route.section && route.tab !== 'models') return sectionHash(route.agentType, route.section);
-      return `#/agents/${encodeURIComponent(route.agentType)}${route.tab === 'models' ? '/models' : ''}`;
+      // A section belongs to the prompt tab: another tab drops it.
+      if (route.section && (route.tab ?? 'prompt') === 'prompt') return sectionHash(route.agentType, route.section);
+      return `#/agents/${encodeURIComponent(route.agentType)}${route.tab && route.tab !== 'prompt' ? `/${route.tab}` : ''}`;
     case 'usage':
       return '#/usage';
     case 'siteAccess':
@@ -116,7 +120,7 @@ export function parseHash(hash: string): AdminRoute {
   if (parts[0] === 'llm-stages') return { screen: 'llmStages' };
   if (parts[0] === 'agents') {
     if (!parts[1]) return { screen: 'agents' };
-    if (parts[2] === 'models') return { screen: 'agentType', agentType: parts[1], tab: 'models' };
+    if (parts[2] === 'models' || parts[2] === 'variables') return { screen: 'agentType', agentType: parts[1], tab: parts[2] };
     if (parts[2] === 'prompt' && parts[3]) return { screen: 'agentType', agentType: parts[1], section: parts[3] };
     return { screen: 'agentType', agentType: parts[1] };
   }

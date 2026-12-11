@@ -43,12 +43,61 @@ describe('describeAgentType', () => {
   });
 
   it('the placeholder stays visible, and with the year filled in the joined blocks are the planner system prompt', () => {
-    assert.deepEqual(capital.variables.map((v) => v.name), ['tax_year']);
+    assert.deepEqual(capital.variables.filter((v) => v.group === 'system').map((v) => v.name), ['tax_year']);
     assert.ok(capital.variables[0]!.meaning.length > 10);
     assert.ok(capital.systemBlocks[0]!.text.includes('{{tax_year}}'));
     for (const d of [capital, annual]) {
       const joined = d.systemBlocks.map((b) => b.text).join(d.systemBlockSeparator);
       assert.equal(joined.replaceAll('{{tax_year}}', '2025'), buildSystemPrompt(2025, NOW, profileFor(d.agentType)!));
+    }
+  });
+
+  // openspec `admin-agent-type-page`, "The screen has a variables tab".
+  it('tax_year lists exactly the sections whose file holds it, in template order', () => {
+    for (const d of [capital, annual]) {
+      const taxYear = d.variables.find((v) => v.name === 'tax_year')!;
+      assert.equal(taxYear.group, 'system');
+      assert.match(taxYear.changes, /[א-ת]/);
+      const sections = d.systemBlocks.flatMap((b) => b.sections);
+      assert.deepEqual(taxYear.places, sections.filter((s) => s.text.includes('{{tax_year}}')).map((s) => s.id));
+      assert.ok(taxYear.places.length > 0);
+    }
+    assert.ok(capital.variables.find((v) => v.name === 'tax_year')!.places.includes('goal'));
+    assert.equal(annual.variables.find((v) => v.name === 'tax_year')!.places[0], 'opening');
+  });
+
+  it('the RUN CONTEXT group holds the eight variables of the text, each with a meaning, a "changes" text and the block as its place', () => {
+    for (const d of [capital, annual]) {
+      const group = d.variables.filter((v) => v.group === 'run_context');
+      assert.deepEqual(group.map((v) => v.name), [
+        'accountant_name',
+        'client_name',
+        'client_whatsapp',
+        'start_date',
+        'now_utc',
+        'accountant_timezone',
+        'now_local',
+        'time_since_last_message',
+      ]);
+      for (const v of group) {
+        assert.match(v.meaning, /[א-ת]/, v.name);
+        assert.match(v.changes, /[א-ת]/, v.name);
+        assert.deepEqual(v.places, ['run_context']);
+      }
+      // The system group comes first.
+      assert.deepEqual(d.variables.map((v) => v.group), [...d.variables.filter((v) => v.group === 'system').map(() => 'system'), ...group.map(() => 'run_context')]);
+    }
+  });
+
+  it('only the RUN CONTEXT input block carries a text: the file text with the variables unfilled', () => {
+    for (const d of [capital, annual]) {
+      const withText = d.inputBlocks.filter((b) => b.text !== undefined || b.id !== undefined);
+      assert.deepEqual(withText.map((b) => [b.name, b.id]), [['RUN CONTEXT', 'run_context']]);
+      const text = withText[0]!.text!;
+      assert.ok(text.includes('הלקוח: {{client_name}} (WhatsApp: {{client_whatsapp}})'));
+      assert.equal(text.split('\n').length, 6);
+      // The address of the block cannot be taken for a section of the instructions.
+      assert.ok(!d.systemBlocks.some((b) => b.sections.some((s) => s.id === 'run_context')));
     }
   });
 

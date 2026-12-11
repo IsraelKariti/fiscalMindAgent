@@ -25,7 +25,7 @@ process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
 const { buildSystemPrompt, SYSTEM_BLOCK_KEYS } = await import('../src/agents/declarationOfCapital/prompt.js');
 const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
 const { joinPromptSections, loadPromptSections, promptSectionTitle } = await import('../src/agents/shared/promptFile.js');
-const { SHARED_PROMPT_SECTION_IDS } = await import('../src/agents/shared/prompt/index.js');
+const { RUN_CONTEXT_TEXT_ID, SHARED_PROMPT_SECTION_IDS } = await import('../src/agents/shared/prompt/index.js');
 const { buildUntrustedDataDoctrine } = await import('../src/agents/shared/promptSafety.js');
 
 const NOW = new Date('2026-03-01T10:00:00Z');
@@ -85,9 +85,17 @@ test('a section with the same role has the same id in both agent types, each wit
   assert.ok(annual.some((s) => s.id === 'intake_questions') && !capital.some((s) => s.id === 'intake_questions'));
 });
 
-test('the shared folder holds exactly the three blocks of one section, named by their block key', () => {
-  assert.deepEqual(mdFilesOf('src/agents/shared/prompt'), [...SHARED_PROMPT_SECTION_IDS].sort());
+test('the shared folder holds exactly the three blocks of one section, named by their block key, and the RUN CONTEXT text', () => {
+  assert.deepEqual(mdFilesOf('src/agents/shared/prompt'), [...SHARED_PROMPT_SECTION_IDS, RUN_CONTEXT_TEXT_ID].sort());
   assert.deepEqual([...SHARED_PROMPT_SECTION_IDS], SYSTEM_BLOCK_KEYS.filter((key) => key !== 'template'));
+});
+
+// The RUN CONTEXT block of the input shares the address space of the sections
+// (`#/agents/<agentType>/prompt/run_context`), so no section may take its id.
+test('no section of the system instructions has the id of the RUN CONTEXT text', () => {
+  assert.equal(RUN_CONTEXT_TEXT_ID, 'run_context');
+  assert.ok(!(SYSTEM_BLOCK_KEYS as readonly string[]).includes(RUN_CONTEXT_TEXT_ID));
+  for (const { agentType } of TYPES) assert.ok(!profileFor(agentType)!.promptSections.some((s) => s.id === RUN_CONTEXT_TEXT_ID), agentType);
 });
 
 test('the input-safety rule names the platform sections, and drops that sentence when there are none', () => {

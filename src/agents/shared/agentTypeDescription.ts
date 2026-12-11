@@ -1,7 +1,10 @@
 import { TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson } from '../declarationOfCapital/decisionTools.js';
 import {
   PLANNER_CACHE_BOUNDARY_GROUPS,
+  PLATFORM_SECTIONS,
+  PROMPT_PLACEHOLDER_CHANGES,
   PROMPT_PLACEHOLDER_MEANINGS,
+  RUN_CONTEXT_VARIABLE_INFO,
   SYSTEM_BLOCK_SEPARATOR,
   plannerInputSectionsFor,
   systemPromptBlocks,
@@ -10,6 +13,7 @@ import {
 } from '../declarationOfCapital/prompt.js';
 import { profileFor } from './collectorProfile.js';
 import { promptSectionTitle } from './promptFile.js';
+import { RUN_CONTEXT_TEXT, RUN_CONTEXT_TEXT_ID } from './prompt/index.js';
 import type { CacheTtl } from '../../llm/cost.js';
 import { LOOP_CACHE_TTL } from '../../llm/wireRequest.js';
 
@@ -29,10 +33,13 @@ export interface AgentTypeDescription {
    */
   systemBlocks: { key: SystemBlockKey; text: string; cacheMark: CacheMarkKind | null; sections: SystemBlockSection[] }[];
   systemBlockSeparator: string;
-  /** The placeholders the template keeps, filled per client at call time, each with its meaning (Hebrew). */
-  variables: { name: string; meaning: string }[];
-  /** The blocks of the planner's input this agent type can send, in order; `holds` and `presentWhen` are Hebrew. */
-  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null }[];
+  /** The `{{name}}` variables of the fixed texts, filled at call time: those of the system instructions first, then those of RUN CONTEXT. */
+  variables: AgentTypeVariable[];
+  /**
+   * The blocks of the planner's input this agent type can send, in order; `holds` and `presentWhen` are Hebrew.
+   * A block whose wording is a text file (RUN CONTEXT) also carries that text, unfilled, and the `id` of its address.
+   */
+  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null; id?: string; text?: string }[];
   /** The planner's tools in the order every request carries them; `terminal` = an accepted call ends the run. */
   tools: (DecisionToolJson & { terminal: boolean })[];
   /** How the document list is first settled: a questionnaire, or questions asked in the chat. */
@@ -52,6 +59,21 @@ export interface SystemBlockSection {
 }
 
 /**
+ * One `{{name}}` variable as the variables tab of the screen shows it (openspec `admin-agent-type-page`,
+ * "The screen has a variables tab"). `meaning` and `changes` (when its value changes) are Hebrew.
+ * `places` are the ids where the texts hold it, in send order: section ids of the system
+ * instructions for `system`, the id of the RUN CONTEXT block for `run_context`. Each id is an
+ * address on the screen (`#/agents/<agentType>/prompt/<id>`).
+ */
+export interface AgentTypeVariable {
+  name: string;
+  meaning: string;
+  changes: string;
+  group: 'system' | 'run_context';
+  places: string[];
+}
+
+/**
  * The lifetime of the cache mark an Anthropic request carries after a block
  * (wireRequest.ts · cacheMarksOf): the lifetime the admin set on the
  * instructions and on the two reusable starts of the input; always 5 minutes
@@ -59,10 +81,34 @@ export interface SystemBlockSection {
  */
 export type CacheMarkKind = CacheTtl;
 
+/** The names of the `{{name}}` variables a text holds, in the order they first appear. */
 function placeholdersOf(text: string): string[] {
   const found = new Set<string>();
   for (const m of text.matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)) found.add(m[1] ?? '');
-  return [...found].filter(Boolean).sort();
+  return [...found].filter(Boolean);
+}
+
+/** The variables of the system instructions: every name a section holds, sorted, with the sections that hold it in order. */
+function systemVariables(sections: SystemBlockSection[]): AgentTypeVariable[] {
+  const places = new Map<string, string[]>();
+  for (const section of sections) {
+    for (const name of placeholdersOf(section.text)) places.set(name, [...(places.get(name) ?? []), section.id]);
+  }
+  const meanings: Record<string, string> = PROMPT_PLACEHOLDER_MEANINGS;
+  const changes: Record<string, string> = PROMPT_PLACEHOLDER_CHANGES;
+  return [...places.keys()].sort().map((name) => ({ name, meaning: meanings[name] ?? '', changes: changes[name] ?? '', group: 'system', places: places.get(name)! }));
+}
+
+/** The variables of the RUN CONTEXT text, in the order the text writes them. */
+function runContextVariables(): AgentTypeVariable[] {
+  const info: Record<string, { meaning: string; changes: string }> = RUN_CONTEXT_VARIABLE_INFO;
+  return placeholdersOf(RUN_CONTEXT_TEXT).map((name) => ({
+    name,
+    meaning: info[name]?.meaning ?? '',
+    changes: info[name]?.changes ?? '',
+    group: 'run_context',
+    places: [RUN_CONTEXT_TEXT_ID],
+  }));
 }
 
 /**
@@ -90,13 +136,14 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
   const lastOfGroup = (group: PlannerInputGroup): string | undefined => sections.filter((s) => s.group === group).at(-1)?.name;
   const storedAfter = new Set(PLANNER_CACHE_BOUNDARY_GROUPS.map(lastOfGroup));
   const cacheMarkOf = (name: string): CacheMarkKind | null => (storedAfter.has(name) ? cacheTtl : name === sections.at(-1)?.name ? LOOP_CACHE_TTL : null);
-  const meanings: Record<string, string> = PROMPT_PLACEHOLDER_MEANINGS;
+  // The one input block whose wording is a text file: shown with its text and reachable by its own address.
+  const textOf = (name: string): { id?: string; text?: string } => (name === PLATFORM_SECTIONS.runContext ? { id: RUN_CONTEXT_TEXT_ID, text: RUN_CONTEXT_TEXT } : {});
   return {
     agentType: profile.agentType,
     systemBlocks,
     systemBlockSeparator: SYSTEM_BLOCK_SEPARATOR,
-    variables: placeholdersOf(profile.promptTemplate).map((name) => ({ name, meaning: meanings[name] ?? '' })),
-    inputBlocks: sections.map(({ name, group, holds, presentWhen }) => ({ name, group, holds, presentWhen, cacheMark: cacheMarkOf(name) })),
+    variables: [...systemVariables(systemBlocks.flatMap((block) => block.sections)), ...runContextVariables()],
+    inputBlocks: sections.map(({ name, group, holds, presentWhen }) => ({ name, group, holds, presentWhen, cacheMark: cacheMarkOf(name), ...textOf(name) })),
     tools: toolJsonSchemas(profile.tools).map((tool) => ({ ...tool, terminal: terminal.has(tool.name) })),
     intake: profile.intake,
     questions: profile.questions.map((q) => ({ key: q.key, textHe: q.textHe, decides: [...q.decides] })),

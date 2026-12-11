@@ -7198,6 +7198,51 @@ div.llm-query-item > .llm-query-item-text {
 .agent-type-note {
   margin: 6px 0 0;
 }
+/* The text of an input block whose wording is a text file (RUN CONTEXT), under its facts. */
+.agent-type-block-text {
+  margin-block-start: 14px;
+  padding-block-start: 8px;
+  border-top: 1px solid var(--at-line-soft);
+}
+/* The variables tab: one card per variable — its name, its meaning, when it changes and where it is used. */
+.agent-type-variable-name {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.15rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.agent-type-variable-meaning {
+  margin: 10px 0 0;
+}
+.agent-type-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.agent-type-place {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border: 1px solid var(--at-line);
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: inherit;
+  font-size: 0.92em;
+  text-decoration: none;
+  transition:
+    background var(--speed) ease,
+    border-color var(--speed) ease;
+}
+.agent-type-place:hover {
+  background: var(--surface-raised);
+  border-color: var(--accent);
+}
+.agent-type-place .agent-type-part-title {
+  flex: none;
+  font-weight: 500;
+}
 .agent-type-page .llm-pane-wrap {
   margin: 14px 0 0;
 }

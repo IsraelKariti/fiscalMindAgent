@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDocumentFetchSection, buildPrompt, buildRunContextSection, buildSystemPrompt, PLATFORM_SECTIONS, PROMPT_PLACEHOLDERS, THREAD_SECTIONS, TYPE_REQUIREMENTS_SECTION, UPCOMING_DATES_RULE } from '../src/agents/declarationOfCapital/prompt.js';
+import { buildDocumentFetchSection, buildPrompt, buildRunContextSection, buildSystemPrompt, PLATFORM_SECTIONS, PROMPT_PLACEHOLDERS, RUN_CONTEXT_VARIABLES, THREAD_SECTIONS, TYPE_REQUIREMENTS_SECTION, UPCOMING_DATES_RULE } from '../src/agents/declarationOfCapital/prompt.js';
+import { RUN_CONTEXT_TEXT } from '../src/agents/shared/prompt/index.js';
 import type { DocumentFetchPromptInput } from '../src/agents/declarationOfCapital/prompt.js';
 import type { ClientRow, EmailRow, UserRow } from '../src/db/types.js';
 import { documentTypeState } from '../src/agents/declarationOfCapital/documentFetch/typeState.js';
@@ -53,6 +54,29 @@ describe('RUN CONTEXT prompt section (buildRunContextSection)', () => {
     const section = buildRunContextSection(TOKEN, client('ניב', '+972501234567'), null, [], new Date('2026-11-11T00:28:00Z'));
     assert.match(section, /זמן שעבר מההודעה האחרונה: N\/A \(no messages sent yet\)/);
     assert.match(section, /רואה החשבון: המטפל בתיק/);
+  });
+
+  // openspec `admin-agent-type-page`, "The RUN CONTEXT block is a fixed text with variables".
+  it('is the text file with every variable filled, character for character', () => {
+    const now = new Date('2026-11-11T00:28:00Z');
+    const section = buildRunContextSection(TOKEN, client('ניב תמיר', '+972501234567'), accountant('פלתיאל אפרתי'), [sentMessage('2026-11-10T23:28:00Z')], now);
+    const lines = section.split('\n');
+    assert.equal(lines.length, 8);
+    assert.equal(lines[1], 'רואה החשבון: פלתיאל אפרתי');
+    assert.equal(lines[2], 'הלקוח: ניב תמיר (WhatsApp: +972501234567)');
+    assert.equal(lines[3], 'התהליך התחיל בתאריך: 2026-11-05');
+    assert.equal(lines[4], 'תאריך ושעה נוכחיים (UTC): 2026-11-11T00:28:00.000Z');
+    assert.match(lines[5]!, /^תאריך ושעה מקומיים אצל רואה החשבון \([A-Za-z_/]+\): 2026-11-11 \d\d:\d\d \(Wed\)$/);
+    assert.match(lines[6]!, /^זמן שעבר מההודעה האחרונה: \S/);
+    assert.doesNotMatch(section, /\{\{/);
+    // The file names exactly the variables the code fills.
+    const inFile = [...RUN_CONTEXT_TEXT.matchAll(/\{\{([a-z_]+)\}\}/g)].map((m) => m[1]).sort();
+    assert.deepEqual(inFile, [...RUN_CONTEXT_VARIABLES].sort());
+  });
+
+  it('writes a value as plain text: a variable typed inside a client name is not filled', () => {
+    const section = buildRunContextSection(TOKEN, client('דנה {{now_utc}}', '+972501234567'), null, [], new Date('2026-11-11T00:28:00Z'));
+    assert.match(section, /^הלקוח: דנה \{\{now_utc\}\} \(WhatsApp: \+972501234567\)$/m);
   });
 });
 

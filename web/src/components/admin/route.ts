@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { parseHash, routeHash, type AdminRoute } from './routePaths';
 
-export { parseHash, routeHash, sectionHash } from './routePaths';
+export { AGENT_TYPE_TABS, parseHash, routeHash, sectionHash } from './routePaths';
 export type { AdminRoute, AgentTypeTab } from './routePaths';
 
 export function useAdminRoute(): [AdminRoute, (route: AdminRoute) => void] {

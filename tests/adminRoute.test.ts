@@ -31,3 +31,19 @@ test('an address with no section id, and the models tab, are read as before', ()
   assert.deepEqual(parseHash('#/agents/x/models'), { screen: 'agentType', agentType: 'x', tab: 'models' });
   assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'models', section: 'goal' }), '#/agents/x/models');
 });
+
+// openspec `admin-agent-type-page`, "The screen has tabs".
+test('the variables tab has its own address, and a refresh lands on it', () => {
+  const hash = routeHash({ screen: 'agentType', agentType: 'declaration_of_capital', tab: 'variables' });
+  assert.equal(hash, '#/agents/declaration_of_capital/variables');
+  assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'declaration_of_capital', tab: 'variables' });
+  // A section belongs to the prompt tab only.
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'variables', section: 'goal' }), '#/agents/x/variables');
+});
+
+// "The RUN CONTEXT block is a fixed text with variables": the block shares the section address.
+test('the RUN CONTEXT block has an address on the prompt tab', () => {
+  const hash = sectionHash('annual_report_assistant', 'run_context');
+  assert.equal(hash, '#/agents/annual_report_assistant/prompt/run_context');
+  assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'annual_report_assistant', section: 'run_context' });
+});

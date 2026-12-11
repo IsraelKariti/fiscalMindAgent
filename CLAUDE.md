@@ -75,9 +75,11 @@ When the user pastes a section link
 an agent type's system instructions, and the section is one file. Read that
 file directly; never fetch the link over HTTP (the site needs a login):
 
-- `<sectionId>` is `scheduling_contract`, `input_safety` or `calendar` →
-  `src/agents/shared/prompt/<sectionId>.md` (the same file for every agent
-  type).
+- `<sectionId>` is `scheduling_contract`, `input_safety`, `calendar` or
+  `run_context` → `src/agents/shared/prompt/<sectionId>.md` (the same file
+  for every agent type). `run_context` is not a section of the system
+  instructions: it is the text of the RUN CONTEXT block of the input, with
+  one `{{variable}}` per value the code fills in at call time.
 - any other `<sectionId>` → `src/agents/<folder>/prompt/<sectionId>.md`, where
   `<folder>` is `declarationOfCapital` for `declaration_of_capital` and
   `annualReport` for `annual_report_assistant`.

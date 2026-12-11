@@ -1021,8 +1021,11 @@ const he = {
   agentTypeLoadFailed: 'טעינת פרטי הסוכן נכשלה.',
   agentTypeBack: 'חזרה לרשימת הסוכנים',
   agentTypeIdLabel: 'מזהה',
-  agentTypeTabPrompt: 'פרומפט',
-  agentTypeTabModels: 'מודלים',
+  agentTypeTabs: {
+    prompt: 'פרומפט',
+    variables: 'משתנים',
+    models: 'מודלים',
+  } as Record<string, string>,
   agentTypeModelsTitle: 'מודלי השפה של הסוכן',
   agentTypeModelsDesc:
     'המודל של כל שלב בעבודה של הסוכן הזה בלבד. לסוכן אחר יש מודלים משלו. שינוי נשמר מייד ונכנס לתוקף מהקריאה הבאה. לכל שלב אפשר לבחור גם מודל גיבוי מספק אחר: אם המודל הראשי לא עונה, אותה קריאה נשלחת למודל הגיבוי.',
@@ -1031,9 +1034,21 @@ const he = {
   agentTypeModelDefault: 'לא נבחר מודל לשלב הזה. הוא רץ על מודל ברירת המחדל של המערכת.',
   agentTypeIntro:
     'כל מה שהסוכן הזה שולח למודל בכל ריצה, בלוק אחרי בלוק, לפי סדר השליחה: קודם הכלים, אחריהם הנחיות המערכת, ובסוף הקלט. לקריאה בלבד.',
-  agentTypeVariablesTitle: 'משתנים',
-  agentTypeVariablesDesc: 'ערכים שמתמלאים לכל לקוח בזמן הקריאה. בטקסט הם מסומנים בצהוב.',
+  // The variables tab (openspec `admin-agent-type-page`, "The screen has a variables tab").
+  agentTypeVariablesIntro:
+    'המשתנים של הפרומפט: כל מקום שבו הטקסט הקבוע כותב {{שם}}, והקוד ממלא בו ערך בזמן הקריאה. הרשימה הזו לא נשלחת למודל. בלוקים שהקוד בונה בלי טקסט קבוע, כמו רשימת המסמכים וההודעות, מתוארים בלשונית הפרומפט. לקריאה בלבד.',
+  agentTypeVariableGroups: {
+    system: 'משתנים בהנחיות המערכת',
+    run_context: 'משתנים בבלוק RUN CONTEXT',
+  } as Record<string, string>,
+  agentTypeVariableGroupDescs: {
+    system: 'ערכים שמתמלאים בתוך ההנחיות של הסוכן.',
+    run_context: 'ערכים שמתמלאים בבלוק RUN CONTEXT של הקלט, בכל ריצה.',
+  } as Record<string, string>,
   agentTypeVariablesNone: 'בהנחיות של הסוכן הזה אין משתנים.',
+  agentTypeVariableChanges: 'מתי משתנה',
+  agentTypeVariablePlaces: 'מופיע ב',
+  agentTypeBlockTextNote: 'הטקסט של הבלוק. המשתנים המסומנים בצהוב מתמלאים בכל ריצה.',
   agentTypeToolsGroup: 'כלים',
   agentTypeToolsGroupDesc: 'נשלחים ראשונים. הרשימה והסדר זהים בכל בקשה של הסוכן.',
   agentTypeToolsTitle: 'רשימת הכלים',

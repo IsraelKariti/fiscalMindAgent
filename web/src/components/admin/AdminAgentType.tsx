@@ -1,19 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, ApiError, type AgentTypeDetails, type AgentTypeSection, type CacheMarkKind } from '../../api';
+import { api, ApiError, type AgentTypeDetails, type AgentTypeSection, type AgentTypeVariable, type CacheMarkKind } from '../../api';
 import { getAgentUIIfKnown } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
 import { SchemaBlock } from './AdminLlmStages';
 import { AgentTypeModels } from './AgentTypeModels';
-import { sectionHash, type AgentTypeTab } from './route';
+import { AGENT_TYPE_TABS, sectionHash, type AgentTypeTab } from './route';
 
 interface Props {
   agentType: string;
-  /** The open tab; it is part of the address (openspec `agent-type-model-settings`). */
+  /** The open tab; it is part of the address (openspec `admin-agent-type-page`, "The screen has tabs"). */
   tab: AgentTypeTab;
   onTab: (tab: AgentTypeTab) => void;
-  /** The section the address names (`#/agents/<agentType>/prompt/<section>`): opened, scrolled into view and marked. */
+  /** The section the address names (`#/agents/<agentType>/prompt/<section>`), or the input block with that id: opened, scrolled into view and marked. */
   section?: string;
   /** Back to the list of agent types. */
   onBack: () => void;
@@ -236,13 +236,65 @@ function TemplateParts({ agentType, text, parts, linkedId }: { agentType: string
 }
 
 /**
+ * The variables tab (openspec `admin-agent-type-page`, "The screen has a
+ * variables tab"): the `{{name}}` variables of the fixed texts, one card each,
+ * in two groups — those of the system instructions, then those of RUN CONTEXT.
+ * A card shows the variable, its meaning, when its value changes, and the
+ * places that hold it; each place is a link that opens it on the prompt tab.
+ * The list is not sent to the model. Read-only.
+ */
+function VariablesTab({ agentType, details }: { agentType: string; details: AgentTypeDetails }) {
+  const { t } = useT();
+  const sections = details.systemBlocks.flatMap((block) => block.sections.map((section) => ({ ...section, blockKey: block.key })));
+  /** A place as the prompt tab names it: a part title, a block title, or the name of the input block. */
+  const placeLabel = (id: string): ReactNode => {
+    const section = sections.find((s) => s.id === id);
+    if (section) return section.blockKey === 'template' ? <PartTitle title={section.title || t.agentTypePartOpening} /> : (t.agentTypeBlockTitles[section.blockKey] ?? id);
+    const inputBlock = details.inputBlocks.find((block) => block.id === id);
+    return <span dir="ltr">{inputBlock?.name ?? id}</span>;
+  };
+  const card = (variable: AgentTypeVariable) => (
+    <section key={variable.name} className="card agent-type-variable" data-variable={variable.name}>
+      <mark className="llm-placeholder agent-type-variable-name" dir="ltr">{`{{${variable.name}}}`}</mark>
+      <p className="agent-type-variable-meaning">{variable.meaning}</p>
+      <dl className="agent-type-facts">
+        <dt>{t.agentTypeVariableChanges}</dt>
+        <dd>{variable.changes}</dd>
+        <dt>{t.agentTypeVariablePlaces}</dt>
+        <dd className="agent-type-places">
+          {variable.places.map((id) => (
+            <a key={id} className="agent-type-place" href={sectionHash(agentType, id)} data-variable-place={id}>
+              {placeLabel(id)}
+            </a>
+          ))}
+        </dd>
+      </dl>
+    </section>
+  );
+  return (
+    <>
+      {(['system', 'run_context'] as const).map((group) => {
+        const list = details.variables.filter((variable) => variable.group === group);
+        return (
+          <section key={group} className="agent-type-group" data-part={`variables-${group}`}>
+            <GroupHead title={t.agentTypeVariableGroups[group] ?? group} desc={list.length > 0 ? (t.agentTypeVariableGroupDescs[group] ?? '') : t.agentTypeVariablesNone} count={list.length} />
+            {list.length > 0 && <div className="agent-type-group-body">{list.map(card)}</div>}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+/**
  * One agent type as its planner sends it to the model (openspec
- * `admin-agent-type-page`): every block in the order of the request — the
- * tools, the system instructions, the input — each in its own card, with the
- * cache marks between them; then the variables, the intake questions and the
- * document types. Served from the lists the planner itself reads, so it cannot
- * drift from the request. Read-only; Hebrew except for the block names and the
- * texts the model itself receives.
+ * `admin-agent-type-page`): on the prompt tab every block in the order of the
+ * request — the tools, the system instructions, the input — each in its own
+ * card, with the cache marks between them; then the intake questions and the
+ * document types. The variables and the models have their own tabs. Served
+ * from the lists the planner itself reads, so it cannot drift from the
+ * request. Read-only; Hebrew except for the block names and the texts the
+ * model itself receives.
  */
 export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props) {
   const { t } = useT();
@@ -270,7 +322,10 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
   }, [agentType]);
 
   // The section the address names: known once the details are loaded.
-  const sectionKnown = Boolean(section && details?.systemBlocks.some((block) => block.sections.some((s) => s.id === section)));
+  // An input block whose wording is a text file (RUN CONTEXT) shares the address space of the sections.
+  const sectionKnown = Boolean(
+    section && (details?.systemBlocks.some((block) => block.sections.some((s) => s.id === section)) || details?.inputBlocks.some((block) => block.id === section)),
+  );
   const linkedId = sectionKnown ? section : undefined;
   // Scroll to it after the cards have opened it (their own effects run first: children before parents).
   useEffect(() => {
@@ -328,11 +383,11 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
         {ui && <p className="muted">{t[ui.descriptionKey]}</p>}
       </section>
 
-      {/* The tabs (openspec `agent-type-model-settings`): the prompt as it is sent, and the models of this agent type. */}
+      {/* The tabs: the prompt as it is sent, the variables of its fixed texts, and the models of this agent type. */}
       <div className="client-tabs" role="tablist" aria-label={ui ? t[ui.nameKey] : agentType}>
-        {(['prompt', 'models'] as const).map((key) => (
+        {AGENT_TYPE_TABS.map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={`client-tab ${tab === key ? 'active' : ''}`} onClick={() => onTab(key)}>
-            {key === 'prompt' ? t.agentTypeTabPrompt : t.agentTypeTabModels}
+            {t.agentTypeTabs[key]}
           </button>
         ))}
       </div>
@@ -340,6 +395,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
       {tab === 'models' && state === 'ready' && <AgentTypeModels agentType={agentType} />}
 
       {tab === 'prompt' && <p className="muted agent-type-intro">{t.agentTypeIntro}</p>}
+      {tab === 'variables' && <p className="muted agent-type-intro">{t.agentTypeVariablesIntro}</p>}
 
       {state === 'loading' && <p className="muted">{t.loading}</p>}
 
@@ -352,24 +408,10 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
         </div>
       )}
 
+      {tab === 'variables' && details && <VariablesTab agentType={agentType} details={details} />}
+
       {tab === 'prompt' && details && (
         <>
-          <section className="agent-type-group" data-part="variables">
-            <GroupHead title={t.agentTypeVariablesTitle} desc={details.variables.length > 0 ? t.agentTypeVariablesDesc : t.agentTypeVariablesNone} count={details.variables.length} />
-            {details.variables.length > 0 && (
-              <div className="agent-type-group-body">
-                <div className="card agent-type-list">
-                  {details.variables.map((variable) => (
-                    <div key={variable.name} className="agent-type-row">
-                      <mark className="llm-placeholder" dir="ltr">{`{{${variable.name}}}`}</mark>
-                      <p className="agent-type-note">{variable.meaning}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </section>
-
           {/* The request in send order: tools, then the system instructions, then the input. */}
           <section className="agent-type-group" data-part="tools">
             <GroupHead title={t.agentTypeToolsGroup} desc={t.agentTypeToolsGroupDesc} count={details.tools.length} />
@@ -431,9 +473,10 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
             <div className="agent-type-group-body">
               {details.inputBlocks.map((block) => (
                 <div key={block.name} className="agent-type-block-wrap">
-                  <section className="card" data-input-block={block.name}>
+                  <section className={`card ${block.id && block.id === linkedId ? 'agent-type-linked' : ''}`} data-input-block={block.name} data-section-id={block.id}>
                     <div className="agent-type-block-head">
                       <BlockName name={block.name} />
+                      {block.id && <SectionLink agentType={agentType} sectionId={block.id} />}
                     </div>
                     <dl className="agent-type-facts">
                       <dt>{t.agentTypeBlockHolds}</dt>
@@ -443,6 +486,16 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
                       <dt>{t.agentTypeBlockChanges}</dt>
                       <dd>{t.agentTypeInputGroups[block.group] ?? block.group}</dd>
                     </dl>
+                    {/* A block whose wording is a text file (RUN CONTEXT): the text as the file writes it, the {{variables}} unfilled and highlighted. */}
+                    {block.text !== undefined && (
+                      <div className="agent-type-block-text" data-input-block-text>
+                        <p className="muted agent-type-note">{t.agentTypeBlockTextNote}</p>
+                        <div className="llm-pane-wrap llm-pane-copy-left">
+                          <CopyButton text={block.text} title={t.agentTypeCopyBlock} />
+                          <MarkdownPane tone="system" text={block.text} highlightPlaceholders />
+                        </div>
+                      </div>
+                    )}
                   </section>
                   {block.cacheMark && <CacheMark kind={block.cacheMark} num={markNums.get(`input:${block.name}`) ?? 0} />}
                 </div>

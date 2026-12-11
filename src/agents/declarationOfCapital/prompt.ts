@@ -12,7 +12,7 @@ import {
   sanitizeUntrusted,
 } from '../shared/promptSafety.js';
 import { renderTemplate } from '../shared/promptFile.js';
-import { SHARED_PROMPT_TEXT } from '../shared/prompt/index.js';
+import { RUN_CONTEXT_TEXT, SHARED_PROMPT_TEXT } from '../shared/prompt/index.js';
 import type { HiddenTemplate } from './templatePurpose.js';
 import { formatUpcomingDates } from '../shared/upcomingDates.js';
 import { CAPITAL_DOCUMENT_CATALOG, getCatalogPaper, getCatalogType, isEmployerBound, isInstitutionBound } from './catalog.js';
@@ -111,6 +111,65 @@ export type PromptPlaceholder = (typeof PROMPT_PLACEHOLDERS)[number];
 /** What each placeholder stands for, in Hebrew: the admin's agent type screen lists it (openspec `admin-agent-type-page`). */
 export const PROMPT_PLACEHOLDER_MEANINGS: Record<PromptPlaceholder, string> = {
   tax_year: 'שנת המס של העבודה: השנה שהצהרת ההון או הדוח השנתי מתייחסים אליה. מתמלא לכל לקוח בזמן הקריאה, לפי השנה שהוגדרה לסוכן של רואה החשבון.',
+};
+
+/** When the value of each placeholder changes, in Hebrew: shown on the variables tab of the agent type screen. */
+export const PROMPT_PLACEHOLDER_CHANGES: Record<PromptPlaceholder, string> = {
+  tax_year: 'נקבע לכל סוכן של רואה חשבון. זהה לכל הלקוחות של אותו סוכן.',
+};
+
+/**
+ * The variables of the RUN CONTEXT text (src/agents/shared/prompt/run_context.md),
+ * one per value buildRunContextSection fills in (openspec `admin-agent-type-page`,
+ * "The RUN CONTEXT block is a fixed text with variables").
+ */
+export const RUN_CONTEXT_VARIABLES = [
+  'accountant_name',
+  'client_name',
+  'client_whatsapp',
+  'start_date',
+  'now_utc',
+  'accountant_timezone',
+  'now_local',
+  'time_since_last_message',
+] as const;
+
+export type RunContextVariable = (typeof RUN_CONTEXT_VARIABLES)[number];
+
+/** What each RUN CONTEXT variable stands for and when its value changes, in Hebrew: the variables tab of the agent type screen lists them. */
+export const RUN_CONTEXT_VARIABLE_INFO: Record<RunContextVariable, { meaning: string; changes: string }> = {
+  accountant_name: {
+    meaning: 'השם של רואה החשבון שהסוכן פועל בשמו: השם בעברית, ואם אין - השם או כתובת המייל שלו.',
+    changes: 'שונה מרואה חשבון לרואה חשבון.',
+  },
+  client_name: {
+    meaning: 'השם של הלקוח, כפי שהוא רשום במערכת.',
+    changes: 'שונה מלקוח ללקוח.',
+  },
+  client_whatsapp: {
+    meaning: 'מספר ה-WhatsApp של הלקוח. אם אין מספר WhatsApp - מספר הטלפון שלו.',
+    changes: 'שונה מלקוח ללקוח.',
+  },
+  start_date: {
+    meaning: 'התאריך שבו התהליך עם הלקוח התחיל: היום שבו הלקוח נוסף למערכת.',
+    changes: 'שונה מלקוח ללקוח. לא משתנה אחרי שנקבע.',
+  },
+  now_utc: {
+    meaning: 'התאריך והשעה של הריצה, בשעון UTC.',
+    changes: 'משתנה בכל ריצה.',
+  },
+  accountant_timezone: {
+    meaning: 'אזור הזמן של רואה החשבון. לפיו נכתבת השעה המקומית.',
+    changes: 'קבוע במערכת. זהה בכל הריצות.',
+  },
+  now_local: {
+    meaning: 'התאריך, השעה והיום בשבוע של הריצה, בשעון המקומי של רואה החשבון.',
+    changes: 'משתנה בכל ריצה.',
+  },
+  time_since_last_message: {
+    meaning: 'כמה זמן עבר מההודעה האחרונה בשיחה. כשעוד לא נשלחה אף הודעה, נכתב כאן שאין הודעות.',
+    changes: 'משתנה בכל ריצה.',
+  },
 };
 
 /**
@@ -221,6 +280,8 @@ function accountantDisplayName(accountant: UserRow | null): string {
  * Always the LAST platform section, directly before the new messages: the
  * clock differs on every run, so nothing a later run could reuse comes after
  * it (openspec `planner-per-run-cache-mark`).
+ * The wording is the RUN CONTEXT text file (shared/prompt/run_context.md);
+ * this function computes the values and fills its variables.
  */
 export function buildRunContextSection(token: string, client: ClientRow, accountant: UserRow | null, history: EmailRow[], now: Date): string {
   const name = PLATFORM_SECTIONS.runContext;
@@ -228,15 +289,19 @@ export function buildRunContextSection(token: string, client: ClientRow, account
   const sinceLast = last
     ? humanizeDuration(now.getTime() - (last.sent_at ?? last.created_at).getTime())
     : 'N/A (no messages sent yet)';
-  const lines = [
-    `רואה החשבון: ${accountantDisplayName(accountant)}`,
-    `הלקוח: ${sanitizeInline(client.name, 200)} (WhatsApp: ${sanitizeInline(client.wa_phone ?? client.phone ?? '', 50)})`,
-    `התהליך התחיל בתאריך: ${formatDate(client.created_at)}`,
-    `תאריך ושעה נוכחיים (UTC): ${now.toISOString()}`,
-    `תאריך ושעה מקומיים אצל רואה החשבון (${env.ACCOUNTANT_TIMEZONE}): ${formatLocalDateTime(now, env.ACCOUNTANT_TIMEZONE)}`,
-    `זמן שעבר מההודעה האחרונה: ${sinceLast}`,
-  ];
-  return `${fence(token, name)}\n${lines.join('\n')}\n${endFence(token, name)}`;
+  // One value per variable of the RUN CONTEXT text. renderTemplate fills the marks of
+  // the text only, in one pass: a `{{name}}` inside a value reaches the model as typed.
+  const values: Record<RunContextVariable, string> = {
+    accountant_name: accountantDisplayName(accountant),
+    client_name: sanitizeInline(client.name, 200),
+    client_whatsapp: sanitizeInline(client.wa_phone ?? client.phone ?? '', 50),
+    start_date: formatDate(client.created_at),
+    now_utc: now.toISOString(),
+    accountant_timezone: env.ACCOUNTANT_TIMEZONE,
+    now_local: formatLocalDateTime(now, env.ACCOUNTANT_TIMEZONE),
+    time_since_last_message: sinceLast,
+  };
+  return `${fence(token, name)}\n${renderTemplate(RUN_CONTEXT_TEXT, values)}\n${endFence(token, name)}`;
 }
 
 /** Lives in `contents` (like the documents section) so the system prompt stays static and cacheable. */

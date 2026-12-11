@@ -7129,43 +7129,11 @@ div.llm-query-item > .llm-query-item-text {
 .agent-type-fold-body {
   padding: 16px 20px 20px;
 }
-/* A card that stands for several blocks of the request, one per message: a pile of cards, so it does not read as one block. */
-.agent-type-page .agent-type-stacked {
-  margin-block-end: 12px;
-  box-shadow:
-    0 6px 0 -1px var(--surface-solid),
-    0 6px 0 0 var(--at-line-strong),
-    0 12px 0 -1px var(--surface-solid),
-    0 12px 0 0 var(--at-line);
-}
+/* The label of a card that stands for several blocks of the request, one per message. */
 .agent-type-page .agent-type-split-badge {
   background: color-mix(in srgb, var(--part-color) 16%, transparent);
   border-color: color-mix(in srgb, var(--part-color) 50%, transparent);
   color: color-mix(in srgb, var(--part-color) 40%, var(--text));
-}
-/* The blocks the card stands for: each one drawn with the frame of a block card. */
-.agent-type-split {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-block-start: 16px;
-}
-.agent-type-split-block {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  padding: 10px 16px;
-  border: 1px solid var(--at-line-strong);
-  border-radius: var(--radius);
-  background: var(--surface-raised);
-  font-weight: 600;
-}
-.agent-type-split-more {
-  color: var(--text-muted);
-  font-size: 1.3rem;
-  line-height: 1;
-  text-align: center;
 }
 /* The template block shown as parts: one row per part, the whole row top is the control. */
 .agent-type-parts-bar {

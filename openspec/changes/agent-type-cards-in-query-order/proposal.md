@@ -20,7 +20,7 @@ Hierarchy, three levels that look different from each other:
   - Input block: the top shows the block name and what it holds. The open card shows when it is sent, how often it changes, and its text (RUN CONTEXT) or its list. **Changed**: "when it is sent" and "how often it changes" are no longer visible on a closed card.
   - Tools: each tool becomes its own block card (name, mark on a tool that ends a run). The open card shows its description and parameters. **Changed**: today all tools sit in one card.
   - System block: as today.
-  - `MESSAGE THREAD - EARLIER MESSAGES` is sent as one block per message. Its card says so with a label and looks like a pile of cards; the open card explains it and shows example blocks.
+  - `MESSAGE THREAD - EARLIER MESSAGES` is sent as one block per message. Its card says so with a label on its top, and the open card explains it in one line.
 - **Section inside a block**: one smaller, indented row style, clearly one level below a block. The template parts, the questions list and the document types list all use it.
 
 ## Capabilities

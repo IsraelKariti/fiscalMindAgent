@@ -33,4 +33,4 @@
 ## 7. Earlier messages: one block per message
 
 - [x] 7.1 Declare in `PLANNER_INPUT_LAYOUT` that the earlier messages are sent as one block per message, serve it on the input block (`oneBlockPer`), and assert in `tests/agentTypeDescription.test.ts` that only that block carries it; verify the test passes
-- [x] 7.2 On the screen show the label and the pile look on the closed card and the explanation with example blocks in the open card; verify in a headless browser on both agent types
+- [x] 7.2 On the screen show the label on the card top and the explanation line in the open card, with no cards drawn inside it; verify in a headless browser on both agent types

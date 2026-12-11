@@ -137,16 +137,16 @@ A section inside a block SHALL be a row inside the block's card: the parts of th
 - **THEN** the input part opens and the RUN CONTEXT block is open and scrolled into view
 
 ### Requirement: The earlier messages are shown as one block per message
-The request sends the earlier messages as several blocks, one block per message. The card of `MESSAGE THREAD - EARLIER MESSAGES` SHALL show this while it is closed: a label on its top that says each message is its own block, and a look of several cards one behind the other, which no other block card has. The open card SHALL say in Hebrew that each message is sent as its own block, in the order of the messages, and that a longer conversation sends the same blocks again and adds new blocks at the end. The open card SHALL show an example of these blocks (the first message, the second message, the last message), each drawn with the frame of a block and not with the frame of a section. The screen SHALL take this from the planner: a block that the planner sends as one block SHALL NOT show the label, the look or the example.
+The request sends the earlier messages as several blocks, one block per message. The card of `MESSAGE THREAD - EARLIER MESSAGES` SHALL show a label on its top that says each message is its own block; the label SHALL be visible while the card is closed. The open card SHALL say in Hebrew that each message is sent as its own block, in the order of the messages, and that a longer conversation sends the same blocks again and adds new blocks at the end. The card SHALL NOT draw the messages as cards inside it: a card inside a block is a section. The screen SHALL take this from the planner: a block that the planner sends as one block SHALL NOT show the label.
 
 #### Scenario: Closed card
 - **WHEN** the screen of an agent type opens
-- **THEN** the MESSAGE THREAD - EARLIER MESSAGES card shows the label that each message is its own block and looks like several cards one behind the other
+- **THEN** the MESSAGE THREAD - EARLIER MESSAGES card shows the label that each message is its own block
 
 #### Scenario: Open card
 - **WHEN** the admin opens the MESSAGE THREAD - EARLIER MESSAGES card
-- **THEN** it says each message is sent as its own block and shows example blocks for the first, the second and the last message
+- **THEN** it says each message is sent as its own block, and no card is drawn inside it
 
 #### Scenario: Other blocks
 - **WHEN** the admin looks at the MESSAGE THREAD - NEW MESSAGES card
-- **THEN** it has no such label and looks like one card
+- **THEN** it has no such label

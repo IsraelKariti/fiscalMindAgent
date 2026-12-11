@@ -121,7 +121,9 @@ const ITEM_RULES: readonly (readonly [string, ItemRule])[] = [
   ['FILES', { itemStart: /^Message #\d+/, afterBlankOnly: true, inner: { itemStart: /^ {2}- /, itemEnd: 'unindented' } }],
   // buildDocumentFetchSection: a block per site, then a blank line and one closing sentence.
   ['WEBSITE DOWNLOADS', { itemStart: /^— מקור: /, itemEnd: 'blank' }],
-  // buildWhatsAppSection: status lines, then one line per template; the hidden templates follow their own heading.
+  // buildWhatsAppTemplatesSection: a heading, then one line per template; the hidden templates follow their own heading.
+  ['WHATSAPP TEMPLATES', { itemStart: /^\[(?:template_id: |hidden\] )/, itemEnd: /^not usable for this client/ }],
+  // Calls recorded before openspec `whatsapp-templates-own-block`: the templates were listed under the status lines of WHATSAPP CHANNEL.
   ['WHATSAPP CHANNEL', { itemStart: /^\[(?:template_id: |hidden\] )/, itemEnd: /^not usable for this client/ }],
   // buildUnsentDraftsSection: "[draft N] …" then the draft text, drafts joined by a blank line.
   ['UNSENT DRAFTS', { itemStart: /^\[draft \d+\] /, afterBlankOnly: true }],

@@ -34,7 +34,7 @@
       "properties": {
         "template_id": {
           "type": "string",
-          "description": "The template id from the WHATSAPP CHANNEL section."
+          "description": "The template id from the WHATSAPP TEMPLATES section."
         },
         "variables": {
           "type": "array",

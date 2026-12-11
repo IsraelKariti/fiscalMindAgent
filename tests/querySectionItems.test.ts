@@ -16,6 +16,7 @@ import {
   buildUnsentDraftsSection,
   buildVerificationResultsSection,
   buildWhatsAppSection,
+  buildWhatsAppTemplatesSection,
   filesByMessage,
   THREAD_SECTIONS,
   type DocumentFetchPromptInput,
@@ -346,7 +347,7 @@ describe('sectionPartsOf: the items of a query section', () => {
     assertWhole(text);
   });
 
-  it('WHATSAPP CHANNEL: status lines, then an item per template', () => {
+  it('WHATSAPP TEMPLATES: a heading, then an item per template; WHATSAPP CHANNEL is one text', () => {
     const template = { content_sid: 'HX123', name: 'capital_intro', purpose: 'intro', body: 'שלום {{1}}', variable_count: 1 };
     const state = {
       allowed: true,
@@ -355,7 +356,8 @@ describe('sectionPartsOf: the items of a query section', () => {
       templates: [template, { ...template, content_sid: 'HX456', name: 'capital_update', purpose: 'reopen' }],
       hiddenTemplates: [{ template: { ...template, name: 'capital_old' }, reason: 'the conversation already started' }],
     } as unknown as WaChannelState;
-    const text = buildWhatsAppSection(TOKEN, state);
+    assert.deepEqual(kinds(partsOf(buildWhatsAppSection(TOKEN, state))), ['text']);
+    const text = buildWhatsAppTemplatesSection(TOKEN, state);
     const parts = partsOf(text);
     assert.deepEqual(kinds(parts), ['text', 'item', 'item', 'text', 'item']);
     assert.ok(parts[0]!.text.endsWith('approved templates:'));

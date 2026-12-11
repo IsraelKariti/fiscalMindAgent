@@ -7,7 +7,7 @@ import {
 } from '../src/agents/declarationOfCapital/decisionSchema.js';
 import type { WaTemplateRow } from '../src/db/types.js';
 import { hiddenTemplateReason, splitTemplatesByPurpose } from '../src/agents/declarationOfCapital/templatePurpose.js';
-import { buildWhatsAppSection } from '../src/agents/declarationOfCapital/prompt.js';
+import { buildWhatsAppSection, buildWhatsAppTemplatesSection } from '../src/agents/declarationOfCapital/prompt.js';
 
 const template: WaTemplateRow = {
   id: 't1',
@@ -135,14 +135,34 @@ describe('templates usable for the client (splitTemplatesByPurpose)', () => {
   });
 
   it('prints hidden templates in the prompt section with their reason', () => {
-    const section = buildWhatsAppSection('tok', {
+    const state = {
       allowed: true,
       unavailableReason: null,
       windowOpen: false,
       windowClosesAt: null,
       templates: [reopen],
       hiddenTemplates: [{ template, reason: hiddenTemplateReason(template) }],
-    });
+    };
+    // openspec `whatsapp-templates-own-block`: the templates are a section of their own; the channel section names it.
+    const channel = buildWhatsAppSection('tok', state);
+    assert.equal(
+      channel,
+      [
+        '--- WHATSAPP CHANNEL [tok] ---',
+        'status: ENABLED — the client agreed to receive WhatsApp messages',
+        '24h window: CLOSED — the client has not written on WhatsApp in the last 24h; only the approved templates of the WHATSAPP TEMPLATES section may be sent (send_whatsapp_template).',
+        '--- END WHATSAPP CHANNEL [tok] ---',
+      ].join('\n'),
+    );
+    const section = buildWhatsAppTemplatesSection('tok', state);
+    assert.deepEqual(section.split('\n').slice(0, 2), ['--- WHATSAPP TEMPLATES [tok] ---', 'approved templates:']);
+    assert.equal(section.split('\n').at(-1), '--- END WHATSAPP TEMPLATES [tok] ---');
+    // The window does not touch the templates section: open or closed, the text is the same.
+    const open = { ...state, windowOpen: true, windowClosesAt: new Date('2026-11-21T10:00:00.000Z') };
+    assert.equal(buildWhatsAppTemplatesSection('tok', open), section);
+    assert.doesNotMatch(section, /24h window/);
+    assert.doesNotMatch(buildWhatsAppSection('tok', open), /template_id|approved templates/);
+    assert.equal(buildWhatsAppTemplatesSection('tok', { allowed: false, unavailableReason: 'x', windowOpen: false, windowClosesAt: null, templates: [], hiddenTemplates: [] }), '');
     assert.match(section, /\[template_id: HX456\] capital_update \(reopen\)/);
     assert.match(section, /not usable for this client \(do not send\):\n\[hidden\] capital_intro \(intro\) — intro template, already delivered/);
     assert.doesNotMatch(section, /\[template_id: HX123\]/);

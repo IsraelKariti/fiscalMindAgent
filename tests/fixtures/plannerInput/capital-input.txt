@@ -40,6 +40,13 @@ All documents should be collected by: 2026-12-15 (24 day(s) from now)
 תודה
 --- END MESSAGE THREAD - EARLIER MESSAGES (chronological) [50c65288] ---
 
+--- WHATSAPP TEMPLATES [50c65288] ---
+approved templates:
+[template_id: HX456] capital_update (reopen) — "שלום {{1}}, נמשיך?" (1 variables)
+not usable for this client (do not send):
+[hidden] capital_intro (intro) — intro template, already delivered
+--- END WHATSAPP TEMPLATES [50c65288] ---
+
 --- CLIENT IDENTITY [50c65288] ---
 Client: דנה לוי (national id on file: no)
 Marital status: unknown
@@ -88,7 +95,8 @@ The automatic verification of the files the client sent in this turn has just fi
 --- END VERIFICATION RESULTS [50c65288] ---
 
 --- WHATSAPP CHANNEL [50c65288] ---
-status: UNAVAILABLE (not configured) — no message can be sent
+status: ENABLED — the client agreed to receive WhatsApp messages
+24h window: CLOSED — the client has not written on WhatsApp in the last 24h; only the approved templates of the WHATSAPP TEMPLATES section may be sent (send_whatsapp_template).
 --- END WHATSAPP CHANNEL [50c65288] ---
 
 --- RUN CONTEXT [50c65288] ---

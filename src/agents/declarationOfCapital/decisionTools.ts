@@ -67,7 +67,7 @@ const TERMINAL_TOOLS: DecisionTool[] = [
     description: 'Schedule the one approved WhatsApp template message of this run (the only option outside the 24h window) and END the run.',
     params: z
       .object({
-        template_id: z.string().describe('The template id from the WHATSAPP CHANNEL section.'),
+        template_id: z.string().describe('The template id from the WHATSAPP TEMPLATES section.'),
         variables: z.array(z.string()).describe('The {{n}} variable values, exactly as many as the template needs.'),
         send_at: z.string().describe('"YYYY-MM-DD HH:MM" in the accountant\'s timezone, or "asap".'),
         ...REASONING_PARAM,

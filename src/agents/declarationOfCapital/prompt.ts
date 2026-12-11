@@ -36,6 +36,8 @@ export const PLATFORM_SECTIONS = {
   runContext: 'RUN CONTEXT',
   identity: 'CLIENT IDENTITY',
   whatsapp: 'WHATSAPP CHANNEL',
+  /** The approved templates the agent may send (openspec `whatsapp-templates-own-block`): apart from WHATSAPP CHANNEL because they almost never change. */
+  whatsappTemplates: 'WHATSAPP TEMPLATES',
   documentFetch: 'WEBSITE DOWNLOADS',
   deadline: 'COLLECTION DEADLINE',
   intake: 'INTAKE STATUS',
@@ -400,7 +402,19 @@ export function buildWhatsAppSection(token: string, wa: WaChannelState): string 
     ? `24h window: OPEN — free-form messages (send_whatsapp_text) allowed until ${
         wa.windowClosesAt ? formatLocalDateTime(wa.windowClosesAt, env.ACCOUNTANT_TIMEZONE) : 'unknown'
       } local time; an explicit send_at must be before that (send_at "asap" always is).`
-    : `24h window: CLOSED — the client has not written on WhatsApp in the last 24h; only the approved templates below may be sent (send_whatsapp_template).`;
+    : `24h window: CLOSED — the client has not written on WhatsApp in the last 24h; only the approved templates of the ${PLATFORM_SECTIONS.whatsappTemplates} section may be sent (send_whatsapp_template).`;
+  return `${fence(token, PLATFORM_SECTIONS.whatsapp)}\nstatus: ENABLED — the client agreed to receive WhatsApp messages\n${windowLine}\n${endFence(token, PLATFORM_SECTIONS.whatsapp)}`;
+}
+
+/**
+ * The approved templates the agent may send to this client, and the ones it may not (openspec
+ * `whatsapp-templates-own-block`). A section of its own, among the stable ones: the list is the same
+ * for every client of the agent type and changes for a client only once, after the first contact, so
+ * the 24h window of WHATSAPP CHANNEL (which changes on most runs) no longer rewrites it in the cache.
+ * Empty when no message can be sent at all.
+ */
+export function buildWhatsAppTemplatesSection(token: string, wa: WaChannelState): string {
+  if (!wa.allowed) return '';
   const templates =
     wa.templates.length === 0
       ? '(no approved templates)'
@@ -409,7 +423,7 @@ export function buildWhatsAppSection(token: string, wa: WaChannelState): string 
           .join('\n');
   const hidden = wa.hiddenTemplates.map((h) => `[hidden] ${h.template.name} (${h.template.purpose}) — ${h.reason}`).join('\n');
   const hiddenBlock = hidden ? `\nnot usable for this client (do not send):\n${hidden}` : '';
-  return `${fence(token, PLATFORM_SECTIONS.whatsapp)}\nstatus: ENABLED — the client agreed to receive WhatsApp messages\n${windowLine}\napproved templates:\n${templates}${hiddenBlock}\n${endFence(token, PLATFORM_SECTIONS.whatsapp)}`;
+  return `${fence(token, PLATFORM_SECTIONS.whatsappTemplates)}\napproved templates:\n${templates}${hiddenBlock}\n${endFence(token, PLATFORM_SECTIONS.whatsappTemplates)}`;
 }
 
 /**
@@ -1216,6 +1230,13 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     oneBlockPer: 'message',
   },
   {
+    name: PLATFORM_SECTIONS.whatsappTemplates,
+    group: 'stable',
+    appliesTo: everyType,
+    holds: 'תבניות ה-WhatsApp המאושרות שמותר לשלוח ללקוח הזה, ואלה שאסור לשלוח לו.',
+    presentWhen: 'תמיד. הרשימה זהה לכל הלקוחות של סוג הסוכן ומשתנה ללקוח פעם אחת, אחרי הפנייה הראשונה. לכן זה הבלוק היציב הראשון.',
+  },
+  {
     name: PLATFORM_SECTIONS.identity,
     group: 'stable',
     appliesTo: everyType,
@@ -1277,7 +1298,7 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     name: PLATFORM_SECTIONS.whatsapp,
     group: 'volatile',
     appliesTo: everyType,
-    holds: 'האם חלון 24 השעות פתוח, עד מתי, והתבניות המאושרות.',
+    holds: 'האם ערוץ ה-WhatsApp פעיל, האם חלון 24 השעות פתוח, ועד מתי.',
     presentWhen: 'תמיד.',
   },
   {
@@ -1403,6 +1424,7 @@ export function buildPrompt(
   const built = new Map<string, string>([
     [QUESTIONNAIRE_SECTION, profile.intake === 'form' ? buildFormAnswersSection(token, client) : ''],
     [TYPE_REQUIREMENTS_SECTION, buildTypeRequirementsSection(token, taxYear, profile.catalog)],
+    [PLATFORM_SECTIONS.whatsappTemplates, buildWhatsAppTemplatesSection(token, waState)],
     [PLATFORM_SECTIONS.identity, buildClientIdentitySection(token, client, clientIdOnFile)],
     [PLATFORM_SECTIONS.intake, buildIntakeSection(token, intake)],
     [PLATFORM_SECTIONS.teamQuestions, buildTeamQuestionsSection(token, teamQuestions)],

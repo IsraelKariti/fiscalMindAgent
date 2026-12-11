@@ -1051,11 +1051,15 @@ so `buildPrompt` orders the input by how often each part changes:
    the current lines, and the cache is written again from that message on,
    once. There is no FILES section; on production 91% of its text was the
    same from call to call and all of it was written to the cache every time.
-2. The stable sections (openspec `planner-per-run-cache-mark`) — CLIENT
-   IDENTITY, INTAKE STATUS, TEAM QUESTIONS, REQUIRED DOCUMENTS, WEBSITE
-   DOWNLOADS. They change only when the client's record changes, never with
-   the clock, so a run where the record did not change repeats them byte for
-   byte. COLLECTION DEADLINE is not one of them (openspec
+2. The stable sections (openspec `planner-per-run-cache-mark`) — WHATSAPP
+   TEMPLATES, CLIENT IDENTITY, INTAKE STATUS, TEAM QUESTIONS, REQUIRED
+   DOCUMENTS, WEBSITE DOWNLOADS. They change only when the client's record
+   changes, never with the clock, so a run where the record did not change
+   repeats them byte for byte. WHATSAPP TEMPLATES (openspec
+   `whatsapp-templates-own-block`) is the list of approved templates, apart
+   from WHATSAPP CHANNEL: it is the same for every client of the agent type
+   and changes for a client once, after the first contact, so it is the first
+   stable section. COLLECTION DEADLINE is not one of them (openspec
    `deadline-before-earlier-messages`): its days-left number changes once per
    UTC day, at night, so it is sent before the earlier messages, directly
    after DOCUMENT TYPE REQUIREMENTS (group `daily` in `PLANNER_INPUT_LAYOUT`).

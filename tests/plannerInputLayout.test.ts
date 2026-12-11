@@ -100,7 +100,15 @@ function build(profile: CollectorProfile) {
     [document],
     [],
     NOW,
-    undefined,
+    // An enabled channel with a closed window, so both WhatsApp sections are in the input.
+    {
+      allowed: true,
+      unavailableReason: null,
+      windowOpen: false,
+      windowClosesAt: null,
+      templates: [{ content_sid: 'HX456', name: 'capital_update', purpose: 'reopen', body: 'שלום {{1}}, נמשיך?', variable_count: 1 }],
+      hiddenTemplates: [{ template: { content_sid: 'HX123', name: 'capital_intro', purpose: 'intro', body: 'שלום {{1}}', variable_count: 1 }, reason: 'intro template, already delivered' }],
+    } as unknown as Parameters<typeof buildPrompt>[6],
     [fetchProvider],
     2025,
     { unresolvedCount: 1, allSettled: false },

@@ -29,3 +29,8 @@
 ## 6. Parts close and open
 
 - [x] 6.1 In `AdminAgentType.tsx` add a part component whose title bar closes and opens its blocks (open at first, opened by an address inside it) and use it for the tools, the system instructions and the input; verify in a headless browser that a click hides the blocks of that part only and a second click shows them
+
+## 7. Earlier messages: one block per message
+
+- [x] 7.1 Declare in `PLANNER_INPUT_LAYOUT` that the earlier messages are sent as one block per message, serve it on the input block (`oneBlockPer`), and assert in `tests/agentTypeDescription.test.ts` that only that block carries it; verify the test passes
+- [x] 7.2 On the screen show the label and the pile look on the closed card and the explanation with example blocks in the open card; verify in a headless browser on both agent types

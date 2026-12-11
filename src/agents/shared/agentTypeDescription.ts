@@ -41,8 +41,9 @@ export interface AgentTypeDescription {
    * The blocks of the planner's input this agent type can send, in order; `holds` and `presentWhen` are Hebrew.
    * A block whose wording is a text file (RUN CONTEXT) also carries that text, unfilled, and the `id` of its address.
    * `list` names the list of this description the block carries (`questions` or `documentTypes`): the screen shows it inside the block.
+   * `oneBlockPer` is set on a section the request sends as several blocks, one per message (the earlier messages).
    */
-  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null; id?: string; text?: string; list?: InputBlockList }[];
+  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null; id?: string; text?: string; list?: InputBlockList; oneBlockPer?: 'message' }[];
   /** The planner's tools in the order every request carries them; `terminal` = an accepted call ends the run. */
   tools: (DecisionToolJson & { terminal: boolean })[];
   /** How the document list is first settled: a questionnaire, or questions asked in the chat. */
@@ -152,7 +153,16 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
     systemBlocks,
     systemBlockSeparator: SYSTEM_BLOCK_SEPARATOR,
     variables: [...systemVariables(systemBlocks.flatMap((block) => block.sections)), ...runContextVariables()],
-    inputBlocks: sections.map(({ name, group, holds, presentWhen }) => ({ name, group, holds, presentWhen, cacheMark: cacheMarkOf(name), ...textOf(name), ...listOf(name) })),
+    inputBlocks: sections.map(({ name, group, holds, presentWhen, oneBlockPer }) => ({
+      name,
+      group,
+      holds,
+      presentWhen,
+      cacheMark: cacheMarkOf(name),
+      ...textOf(name),
+      ...listOf(name),
+      ...(oneBlockPer ? { oneBlockPer } : {}),
+    })),
     tools: toolJsonSchemas(profile.tools).map((tool) => ({ ...tool, terminal: terminal.has(tool.name) })),
     intake: profile.intake,
     questions: profile.questions.map((q) => ({ key: q.key, textHe: q.textHe, decides: [...q.decides] })),

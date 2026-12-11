@@ -1076,6 +1076,14 @@ const he = {
     new: 'חדש בכל ריצה',
   } as Record<string, string>,
   agentTypeBlockWhen: 'מתי נשלח',
+  // A section the request sends as several blocks, one per message (the earlier messages).
+  agentTypeBlockPerMessage: 'בלוק נפרד לכל הודעה',
+  agentTypeBlockSplit: 'איך הוא נשלח',
+  agentTypeBlockSplitMessage: 'לא כבלוק אחד: כל הודעה היא בלוק משלה, לפי סדר ההודעות. שיחה ארוכה יותר שולחת שוב את אותם בלוקים ומוסיפה בלוקים חדשים בסוף.',
+  agentTypeBlockSplitFirst: 'הודעה 1',
+  agentTypeBlockSplitSecond: 'הודעה 2',
+  agentTypeBlockSplitLast: 'ההודעה האחרונה',
+  agentTypeBlockSplitUnit: 'בלוק',
   agentTypeBlockChanges: 'כמה הוא משתנה',
   agentTypeCacheMarks: {
     '5m': 'נשמר במטמון ל-5 דקות',

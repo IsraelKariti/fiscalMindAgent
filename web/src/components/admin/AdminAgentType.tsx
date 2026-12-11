@@ -120,6 +120,7 @@ function FoldCard({
   defaultOpen,
   sectionId,
   inputBlock,
+  stacked,
   linked,
   openNow,
   children,
@@ -131,6 +132,8 @@ function FoldCard({
   sectionId?: string;
   /** The name of the input block this card is, as the request writes it. */
   inputBlock?: string;
+  /** The card stands for several blocks of the request (one per message): drawn as a pile of cards. */
+  stacked?: boolean;
   /** The address names this card's section: it is marked. */
   linked?: boolean;
   /** The address names this card's section, or a part inside it: the card opens. */
@@ -143,7 +146,7 @@ function FoldCard({
     if (openNow) setOpen(true);
   }, [openNow]);
   return (
-    <section className={`card agent-type-fold ${open ? 'open' : ''} ${linked ? 'agent-type-linked' : ''}`} data-section-id={sectionId} data-input-block={inputBlock}>
+    <section className={`card agent-type-fold ${open ? 'open' : ''} ${stacked ? 'agent-type-stacked' : ''} ${linked ? 'agent-type-linked' : ''}`} data-section-id={sectionId} data-input-block={inputBlock}>
       <div
         className="agent-type-fold-top"
         role="button"
@@ -532,9 +535,15 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
                     head={
                       <>
                         <BlockName name={block.name} />
+                        {block.oneBlockPer === 'message' && (
+                          <span className="badge agent-type-split-badge" data-block-split="message">
+                            {t.agentTypeBlockPerMessage}
+                          </span>
+                        )}
                         {block.id && <SectionLink agentType={agentType} sectionId={block.id} />}
                       </>
                     }
+                    stacked={block.oneBlockPer === 'message'}
                     note={block.holds}
                     sectionId={block.id}
                     inputBlock={block.name}
@@ -544,9 +553,32 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
                     <dl className="agent-type-facts">
                       <dt>{t.agentTypeBlockWhen}</dt>
                       <dd>{block.presentWhen}</dd>
+                      {block.oneBlockPer === 'message' && (
+                        <>
+                          <dt>{t.agentTypeBlockSplit}</dt>
+                          <dd>{t.agentTypeBlockSplitMessage}</dd>
+                        </>
+                      )}
                       <dt>{t.agentTypeBlockChanges}</dt>
                       <dd>{t.agentTypeInputGroups[block.group] ?? block.group}</dd>
                     </dl>
+                    {/* The earlier messages are sent as one block per message: drawn as blocks, not as rows of one block. */}
+                    {block.oneBlockPer === 'message' && (
+                      <div className="agent-type-split" data-block-split-blocks aria-hidden="true">
+                        {[t.agentTypeBlockSplitFirst, t.agentTypeBlockSplitSecond, null, t.agentTypeBlockSplitLast].map((label, i) =>
+                          label === null ? (
+                            <div key={i} className="agent-type-split-more">
+                              ⋮
+                            </div>
+                          ) : (
+                            <div key={i} className="agent-type-split-block">
+                              <span>{label}</span>
+                              <span className="muted">{t.agentTypeBlockSplitUnit}</span>
+                            </div>
+                          ),
+                        )}
+                      </div>
+                    )}
                     {/* A block whose wording is a text file (RUN CONTEXT): the text as the file writes it, the {{variables}} unfilled and highlighted. */}
                     {block.text !== undefined && (
                       <div className="agent-type-block-text" data-input-block-text>

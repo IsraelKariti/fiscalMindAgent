@@ -176,6 +176,12 @@ describe('describeAgentType', () => {
     assert.ok(annual.documentTypes.every((t) => t.key.startsWith('ar_')));
   });
 
+  it('only the earlier messages are sent as one block per message', () => {
+    for (const d of [capital, annual]) {
+      assert.deepEqual(d.inputBlocks.filter((b) => b.oneBlockPer).map((b) => [b.name.split(' (')[0], b.oneBlockPer]), [['MESSAGE THREAD - EARLIER MESSAGES', 'message']]);
+    }
+  });
+
   it('each list sits in the input block that carries it, before the new messages', () => {
     const blocksWith = (d: typeof capital, list: string) => d.inputBlocks.filter((b) => b.list === list).map((b) => b.name);
     for (const d of [capital, annual]) assert.deepEqual(blocksWith(d, 'documentTypes'), ['DOCUMENT TYPE REQUIREMENTS']);

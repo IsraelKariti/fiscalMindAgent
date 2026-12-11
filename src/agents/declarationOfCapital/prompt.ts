@@ -1073,6 +1073,8 @@ export interface PlannerInputSection {
   holds: string;
   /** When the section is in the input, in Hebrew. */
   presentWhen: string;
+  /** The section is sent as several blocks, one per message (buildOldConversationParts); unset = one block. */
+  oneBlockPer?: 'message';
 }
 
 const everyType = (): boolean => true;
@@ -1105,6 +1107,7 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     appliesTo: everyType,
     holds: 'כל ההודעות שנמסרו עד ההודעה האחרונה של הסוכן. כל הודעה מופיעה עם הקבצים שהגיעו איתה ועם ניתוח התוכן שלהם.',
     presentWhen: 'תמיד. רק גדל בסופו.',
+    oneBlockPer: 'message',
   },
   {
     name: PLATFORM_SECTIONS.identity,

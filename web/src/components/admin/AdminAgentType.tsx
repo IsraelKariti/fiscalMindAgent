@@ -1,19 +1,20 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, ApiError, type AgentTypeDetails, type CacheMarkKind } from '../../api';
+import { useEffect, useState, type ReactNode } from 'react';
+import { api, ApiError, type AgentTypeDetails, type AgentTypeSection, type CacheMarkKind } from '../../api';
 import { getAgentUIIfKnown } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
 import { SchemaBlock } from './AdminLlmStages';
 import { AgentTypeModels } from './AgentTypeModels';
-import { splitTemplateParts } from './templateParts';
-import type { AgentTypeTab } from './route';
+import { sectionHash, type AgentTypeTab } from './route';
 
 interface Props {
   agentType: string;
   /** The open tab; it is part of the address (openspec `agent-type-model-settings`). */
   tab: AgentTypeTab;
   onTab: (tab: AgentTypeTab) => void;
+  /** The section the address names (`#/agents/<agentType>/prompt/<section>`): opened, scrolled into view and marked. */
+  section?: string;
   /** Back to the list of agent types. */
   onBack: () => void;
 }
@@ -63,11 +64,33 @@ function CacheMark({ kind, num }: { kind: CacheMarkKind; num: number }) {
  * separate button. A click inside the open body does not close it, so the
  * text can be selected.
  */
-function FoldCard({ head, note, defaultOpen, children }: { head: ReactNode; note?: string; defaultOpen?: boolean; children: ReactNode }) {
+function FoldCard({
+  head,
+  note,
+  defaultOpen,
+  sectionId,
+  linked,
+  openNow,
+  children,
+}: {
+  head: ReactNode;
+  note?: string;
+  defaultOpen?: boolean;
+  /** The id of the one section this card is; a link to it lands here. */
+  sectionId?: string;
+  /** The address names this card's section: it is marked. */
+  linked?: boolean;
+  /** The address names this card's section, or a part inside it: the card opens. */
+  openNow?: boolean;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(Boolean(defaultOpen));
   const toggle = () => setOpen((o) => !o);
+  useEffect(() => {
+    if (openNow) setOpen(true);
+  }, [openNow]);
   return (
-    <section className={`card agent-type-fold ${open ? 'open' : ''}`}>
+    <section className={`card agent-type-fold ${open ? 'open' : ''} ${linked ? 'agent-type-linked' : ''}`} data-section-id={sectionId}>
       <div
         className="agent-type-fold-top"
         role="button"
@@ -94,6 +117,29 @@ function FoldCard({ head, note, defaultOpen, children }: { head: ReactNode; note
   );
 }
 
+const linkIcon = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5" />
+    <path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5" />
+  </svg>
+);
+
+/**
+ * The copy-link control of one section (openspec `admin-agent-type-page`,
+ * "Every section has its own address"): copies the full address of the section.
+ * It sits on the top of a row that opens on a click, so its own clicks and keys
+ * stop here: the row does not open or close.
+ */
+function SectionLink({ agentType, sectionId }: { agentType: string; sectionId: string }) {
+  const { t } = useT();
+  const address = `${window.location.origin}${window.location.pathname}${window.location.search}${sectionHash(agentType, sectionId)}`;
+  return (
+    <span className="agent-type-section-link" data-section-link={sectionId} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <CopyButton text={address} title={t.agentTypeCopyLink} icon={linkIcon} />
+    </span>
+  );
+}
+
 /** A part title as the template writes it: a name in backticks (a tool, a field) is shown as code, left to right. */
 function PartTitle({ title }: { title: string }) {
   return (
@@ -114,47 +160,51 @@ function PartTitle({ title }: { title: string }) {
 /**
  * The prompt template shown as its parts (openspec `admin-agent-type-page`,
  * "The template block is shown as parts"): one row per part, closed until
- * clicked, with one control that opens or closes them all. A way to show the
- * text only: the planner still sends the template as one text.
+ * clicked, with one control that opens or closes them all. A part is one
+ * backend file (`prompt/<id>.md` of the agent type); the planner still sends
+ * the template as one text. The part the address names is opened and marked.
  */
-function TemplateParts({ text }: { text: string }) {
+function TemplateParts({ agentType, text, parts, linkedId }: { agentType: string; text: string; parts: AgentTypeSection[]; linkedId?: string }) {
   const { t } = useT();
-  const parts = useMemo(() => splitTemplateParts(text), [text]);
-  // A template with no titles is one part: it is shown open, as the whole text was before.
-  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set(parts.length === 1 ? [0] : []));
+  // A template of one part is shown open, as the whole text was before.
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(parts.length === 1 ? parts.map((p) => p.id) : []));
   const allOpen = parts.length > 0 && open.size === parts.length;
-  const toggle = (index: number) =>
+  const toggle = (id: string) =>
     setOpen((current) => {
       const next = new Set(current);
-      if (!next.delete(index)) next.add(index);
+      if (!next.delete(id)) next.add(id);
       return next;
     });
+  useEffect(() => {
+    if (linkedId && parts.some((p) => p.id === linkedId)) setOpen((current) => new Set(current).add(linkedId));
+  }, [linkedId, parts]);
   return (
     <div className="agent-type-parts" data-template-parts={parts.length}>
       <div className="agent-type-parts-bar">
-        <button type="button" className="btn btn-ghost" data-parts-toggle-all onClick={() => setOpen(new Set(allOpen ? [] : parts.map((_, i) => i)))}>
+        <button type="button" className="btn btn-ghost" data-parts-toggle-all onClick={() => setOpen(new Set(allOpen ? [] : parts.map((p) => p.id)))}>
           {allOpen ? t.agentTypePartsCloseAll : t.agentTypePartsOpenAll}
         </button>
         <CopyButton text={text} label={t.agentTypeCopyBlock} />
       </div>
-      {parts.map((part, index) => {
-        const isOpen = open.has(index);
+      {parts.map((part) => {
+        const isOpen = open.has(part.id);
         return (
-          <div key={index} className={`agent-type-part ${isOpen ? 'open' : ''}`} data-template-part={index}>
+          <div key={part.id} className={`agent-type-part ${isOpen ? 'open' : ''} ${part.id === linkedId ? 'agent-type-linked' : ''}`} data-template-part={part.id} data-section-id={part.id}>
             <div
               className="agent-type-part-top"
               role="button"
               tabIndex={0}
               aria-expanded={isOpen}
-              onClick={() => toggle(index)}
+              onClick={() => toggle(part.id)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  toggle(index);
+                  toggle(part.id);
                 }
               }}
             >
               <PartTitle title={part.title || t.agentTypePartOpening} />
+              <SectionLink agentType={agentType} sectionId={part.id} />
               <span className="agent-type-part-arrow" aria-hidden="true">
                 ‹
               </span>
@@ -162,7 +212,7 @@ function TemplateParts({ text }: { text: string }) {
             {isOpen && (
               <div className="llm-pane-wrap llm-pane-copy-left">
                 <CopyButton text={part.text} title={t.agentTypeCopyPart} />
-                {/* The part text as the template writes it; the per-client {{variables}} stay visible and highlighted. */}
+                {/* The part text as its file writes it; the per-client {{variables}} stay visible and highlighted. */}
                 <MarkdownPane tone="system" text={part.text} highlightPlaceholders />
               </div>
             )}
@@ -182,7 +232,7 @@ function TemplateParts({ text }: { text: string }) {
  * drift from the request. Read-only; Hebrew except for the block names and the
  * texts the model itself receives.
  */
-export function AdminAgentType({ agentType, tab, onTab, onBack }: Props) {
+export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props) {
   const { t } = useT();
   const ui = getAgentUIIfKnown(agentType);
   const [details, setDetails] = useState<AgentTypeDetails | null>(null);
@@ -206,6 +256,18 @@ export function AdminAgentType({ agentType, tab, onTab, onBack }: Props) {
       cancelled = true;
     };
   }, [agentType]);
+
+  // The section the address names: known once the details are loaded.
+  const sectionKnown = Boolean(section && details?.systemBlocks.some((block) => block.sections.some((s) => s.id === section)));
+  const linkedId = sectionKnown ? section : undefined;
+  // Scroll to it after the cards have opened it (their own effects run first: children before parents).
+  useEffect(() => {
+    if (!linkedId || tab !== 'prompt') return;
+    const frame = requestAnimationFrame(() => {
+      document.querySelector(`[data-section-id="${CSS.escape(linkedId)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [linkedId, tab, details]);
 
   // The place of each cache mark among the marks of the request, in send order: system blocks, then input blocks.
   const markNums = new Map<string, number>();
@@ -275,6 +337,15 @@ export function AdminAgentType({ agentType, tab, onTab, onBack }: Props) {
 
       {state === 'loading' && <p className="muted">{t.loading}</p>}
 
+      {tab === 'prompt' && details && section && !sectionKnown && (
+        <div className="error-banner" data-section-not-found>
+          {t.agentTypeSectionNotFound}{' '}
+          <span className="mono" dir="ltr">
+            {section}
+          </span>
+        </div>
+      )}
+
       {tab === 'prompt' && details && (
         <>
           <section className="card" data-part="variables">
@@ -315,13 +386,18 @@ export function AdminAgentType({ agentType, tab, onTab, onBack }: Props) {
                     <>
                       <h4>{t.agentTypeBlockTitles[block.key] ?? block.key}</h4>
                       <BlockName name={block.key} />
+                      {/* A block of one section is linked as a whole; the template's parts carry their own links. */}
+                      {block.key !== 'template' && block.sections[0] && <SectionLink agentType={agentType} sectionId={block.sections[0].id} />}
                     </>
                   }
                   note={t.agentTypeBlockNotes[block.key]}
                   defaultOpen={block.key === 'template'}
+                  sectionId={block.key === 'template' ? undefined : block.sections[0]?.id}
+                  linked={block.key !== 'template' && block.sections[0]?.id === linkedId}
+                  openNow={Boolean(linkedId) && block.sections.some((s) => s.id === linkedId)}
                 >
                   {block.key === 'template' ? (
-                    <TemplateParts text={block.text} />
+                    <TemplateParts agentType={agentType} text={block.text} parts={block.sections} linkedId={linkedId} />
                   ) : (
                     <div className="llm-pane-wrap llm-pane-copy-left">
                       <CopyButton text={block.text} title={t.agentTypeCopyBlock} />

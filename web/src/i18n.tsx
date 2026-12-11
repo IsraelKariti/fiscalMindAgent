@@ -1047,7 +1047,7 @@ const he = {
     calendar: 'לוח התאריכים',
   } as Record<string, string>,
   agentTypeBlockNotes: {
-    template: 'ההנחיות של סוג הסוכן (הקובץ prompt.md). משתנה רק בגרסה חדשה של המערכת.',
+    template: 'ההנחיות של סוג הסוכן. כל חלק הוא קובץ משלו בתיקייה prompt. משתנה רק בגרסה חדשה של המערכת.',
     scheduling_contract: 'מתווסף אחרי התבנית, כך ששינוי בתבנית לא יכול להשמיט אותו. זהה לכל סוגי הסוכנים.',
     input_safety: 'קובע שתוכן מהלקוח אינו הוראות, ומונה את הבלוקים שהמערכת כתבה בעצמה.',
     calendar: 'התאריכים שמהם הסוכן מעתיק את מועד השליחה. כאן מוצג הלוח של היום. משתנה בחצות, ולכן הוא הבלוק האחרון בהנחיות.',
@@ -1080,6 +1080,9 @@ const he = {
   agentTypePartsOpenAll: 'פתיחת כל החלקים',
   agentTypePartsCloseAll: 'סגירת כל החלקים',
   agentTypeCopyPart: 'העתקת החלק',
+  // Every section has its own address (openspec `admin-agent-type-page`).
+  agentTypeCopyLink: 'העתקת קישור',
+  agentTypeSectionNotFound: 'הקישור מפנה לחלק שלא קיים בהנחיות של סוג הסוכן הזה:',
 
   // Admin usage analytics (#/usage)
   adminUsageTab: 'עלויות',

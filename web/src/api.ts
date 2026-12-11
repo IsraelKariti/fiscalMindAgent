@@ -1170,10 +1170,19 @@ export type PlannerInputGroup = 'fixed' | 'earlier' | 'stable' | 'volatile' | 'n
  * openspec `admin-agent-type-page`): the system instructions block by block,
  * the input sections in order, the tools, the intake questions and the document types.
  */
+/** One section of the system instructions: one backend file, with its own address (`#/agents/<agentType>/prompt/<id>`). */
+export interface AgentTypeSection {
+  /** The file name without `.md`; stable, the address uses it. */
+  id: string;
+  /** The bold title that opens the section; empty for the opening of a template and for a block of one section. */
+  title: string;
+  text: string;
+}
+
 export interface AgentTypeDetails {
   agentType: string;
   /** In order: template, scheduling_contract, input_safety, calendar. */
-  systemBlocks: { key: string; text: string; cacheMark: CacheMarkKind | null }[];
+  systemBlocks: { key: string; text: string; cacheMark: CacheMarkKind | null; sections: AgentTypeSection[] }[];
   systemBlockSeparator: string;
   /** The values filled per client at call time, each with its meaning (Hebrew). */
   variables: { name: string; meaning: string }[];

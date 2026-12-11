@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useT } from '../i18n';
 
 const copyIcon = (
@@ -17,9 +17,10 @@ const checkIcon = (
 /**
  * Copy-to-clipboard button that flashes a checkmark after copying. Icon-only
  * by default; with `label` it renders as a ghost button with the text beside
- * the icon (the label is then its accessible name).
+ * the icon (the label is then its accessible name). `icon` replaces the copy
+ * icon of the icon-only button (a link icon for a button that copies an address).
  */
-export function CopyButton({ text, title, label }: { text: string; title?: string; label?: string }) {
+export function CopyButton({ text, title, label, icon }: { text: string; title?: string; label?: string; icon?: ReactNode }) {
   const { t } = useT();
   const [copied, setCopied] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -45,8 +46,9 @@ export function CopyButton({ text, title, label }: { text: string; title?: strin
       className={`icon-btn ${copied ? 'icon-btn-success' : ''}`}
       onClick={copy}
       title={copied ? t.copied : (title ?? t.copyAddress)}
+      aria-label={title ?? t.copyAddress}
     >
-      {copied ? checkIcon : copyIcon}
+      {copied ? checkIcon : (icon ?? copyIcon)}
     </button>
   );
 }

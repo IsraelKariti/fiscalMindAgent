@@ -52,6 +52,25 @@ describe('describeAgentType', () => {
     }
   });
 
+  it('every block lists its sections: the template one per file, each other block itself', () => {
+    for (const d of [capital, annual]) {
+      const [template, ...others] = d.systemBlocks;
+      assert.equal(template!.sections.map((s) => s.text).join('\n\n'), template!.text);
+      assert.deepEqual(template!.sections.map((s) => s.id), profileFor(d.agentType)!.promptSections.map((s) => s.id));
+      assert.equal(template!.sections[0]!.id, 'opening');
+      assert.equal(template!.sections[0]!.title, '');
+      assert.equal(template!.sections.find((s) => s.id === 'goal')!.title, 'מטרה');
+      assert.equal(template!.sections.find((s) => s.id === 'send_at')!.title, 'קביעת `send_at`');
+      for (const b of others) assert.deepEqual(b.sections, [{ id: b.key, title: '', text: b.text }]);
+      const ids = d.systemBlocks.flatMap((b) => b.sections.map((s) => s.id));
+      assert.equal(new Set(ids).size, ids.length);
+    }
+    assert.equal(capital.systemBlocks[0]!.sections.length, 20);
+    assert.equal(annual.systemBlocks[0]!.sections.length, 19);
+    assert.equal(capital.systemBlocks[0]!.sections.find((s) => s.id === 'action_1_clarify')!.title, 'פעולה 1: בירור (הכלי `set_required`)');
+    assert.equal(annual.systemBlocks[0]!.sections.find((s) => s.id === 'intake_questions')!.title, 'שאלות הבירור הקבועות (מקטע INTAKE QUESTIONS, הכלי `record_answer`)');
+  });
+
   it('the input-safety block of the annual report names INTAKE QUESTIONS; the capital one does not', () => {
     const safety = (d: typeof capital) => d.systemBlocks.find((b) => b.key === 'input_safety')!.text;
     assert.ok(safety(annual).includes('INTAKE QUESTIONS'));

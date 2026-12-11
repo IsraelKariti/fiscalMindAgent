@@ -1,5 +1,6 @@
 import type { CatalogDocumentType } from '../declarationOfCapital/catalog.js';
 import type { DecisionTool } from '../declarationOfCapital/decisionTools.js';
+import type { PromptSection } from './promptFile.js';
 
 /**
  * One predefined intake question of an agent type (openspec `intake-questions`):
@@ -29,7 +30,9 @@ export interface CollectorProfile {
   agentType: string;
   /** The document types every new client is seeded with. */
   catalog: readonly CatalogDocumentType[];
-  /** The planner's system-prompt template (prompt.md of the type). */
+  /** The sections of the planner's system-prompt template, in order: one .md file each in the type's prompt/ folder. */
+  promptSections: readonly PromptSection[];
+  /** The planner's system-prompt template: `promptSections` joined with one blank line. */
   promptTemplate: string;
   /** The planner's tools: the same list in the same order on every request of this type. */
   tools: readonly DecisionTool[];

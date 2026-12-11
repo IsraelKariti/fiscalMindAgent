@@ -9,6 +9,7 @@ import {
   type SystemBlockKey,
 } from '../declarationOfCapital/prompt.js';
 import { profileFor } from './collectorProfile.js';
+import { promptSectionTitle } from './promptFile.js';
 import type { CacheTtl } from '../../llm/cost.js';
 import { LOOP_CACHE_TTL } from '../../llm/wireRequest.js';
 
@@ -21,8 +22,12 @@ import { LOOP_CACHE_TTL } from '../../llm/wireRequest.js';
  */
 export interface AgentTypeDescription {
   agentType: string;
-  /** The system instructions block by block, in order. Joined with `systemBlockSeparator` they are the planner's system prompt. */
-  systemBlocks: { key: SystemBlockKey; text: string; cacheMark: CacheMarkKind | null }[];
+  /**
+   * The system instructions block by block, in order. Joined with `systemBlockSeparator` they are the planner's system prompt.
+   * `sections` are the block's sections, one per file: the parts of the template (joined with one blank line they are the
+   * block's text), or the one section of another block, whose id is the block key.
+   */
+  systemBlocks: { key: SystemBlockKey; text: string; cacheMark: CacheMarkKind | null; sections: SystemBlockSection[] }[];
   systemBlockSeparator: string;
   /** The placeholders the template keeps, filled per client at call time, each with its meaning (Hebrew). */
   variables: { name: string; meaning: string }[];
@@ -34,6 +39,16 @@ export interface AgentTypeDescription {
   intake: 'form' | 'questions';
   questions: { key: string; textHe: string; decides: string[] }[];
   documentTypes: { key: string; name: string }[];
+}
+
+/**
+ * One section of the system instructions as the screen shows and links it (`#/agents/<agentType>/prompt/<id>`):
+ * `id` is the name of its file, `title` the bold title that opens it (empty for the opening of a template).
+ */
+export interface SystemBlockSection {
+  id: string;
+  title: string;
+  text: string;
 }
 
 /**
@@ -66,6 +81,10 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
     key: block.key,
     text: block.key === 'template' ? profile.promptTemplate : block.text,
     cacheMark: i === blocks.length - 1 ? cacheTtl : null,
+    sections:
+      block.key === 'template'
+        ? profile.promptSections.map((section) => ({ id: section.id, title: promptSectionTitle(section.text), text: section.text }))
+        : [{ id: block.key, title: '', text: block.text }],
   }));
   const sections = plannerInputSectionsFor(profile);
   const lastOfGroup = (group: PlannerInputGroup): string | undefined => sections.filter((s) => s.group === group).at(-1)?.name;

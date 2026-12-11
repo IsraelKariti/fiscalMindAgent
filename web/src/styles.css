@@ -7044,6 +7044,27 @@ div.llm-query-item > .llm-query-item-text {
   line-height: 1;
   transition: transform var(--speed) ease;
 }
+/* The copy-link control of a section: beside the title, and a click on it does not open or close the section. */
+.agent-type-section-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+/* The section a link opened: marked for a short time, so the admin sees which one the link meant. */
+.agent-type-linked {
+  animation: agent-type-linked 2.4s ease-out;
+  /* Below the sticky top bar of the admin screens. */
+  scroll-margin-top: 84px;
+}
+@keyframes agent-type-linked {
+  0%,
+  60% {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
 .agent-type-part.open > .agent-type-part-top > .agent-type-part-arrow {
   transform: rotate(-90deg);
 }

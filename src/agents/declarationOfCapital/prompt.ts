@@ -12,6 +12,7 @@ import {
   sanitizeUntrusted,
 } from '../shared/promptSafety.js';
 import { renderTemplate } from '../shared/promptFile.js';
+import { SHARED_PROMPT_TEXT } from '../shared/prompt/index.js';
 import type { HiddenTemplate } from './templatePurpose.js';
 import { formatUpcomingDates } from '../shared/upcomingDates.js';
 import { CAPITAL_DOCUMENT_CATALOG, getCatalogPaper, getCatalogType, isEmployerBound, isInstitutionBound } from './catalog.js';
@@ -113,8 +114,8 @@ export const PROMPT_PLACEHOLDER_MEANINGS: Record<PromptPlaceholder, string> = {
 };
 
 /**
- * The agent's system-prompt template — the text lives in prompt.md next to
- * this file ({{tax_year}} is the year of the declaration's 31.12 valuation
+ * The agent's system-prompt template — the text lives in the prompt/ folder next to
+ * this file, one file per section ({{tax_year}} is the year of the declaration's 31.12 valuation
  * date). Not accountant-editable.
  */
 export const PROMPT_TEMPLATE = CAPITAL_PROFILE.promptTemplate;
@@ -132,18 +133,16 @@ export function platformSectionNames(profile: CollectorProfile = CAPITAL_PROFILE
  * The scheduling contract, appended after the template so no template edit
  * can drop it. The run's ending rule (plan.ts) enforces the same invariant
  * mechanically; this block keeps the model aligned with it. The full rationale lives in
- * prompt.md's keepalive section.
+ * prompt/scheduled_message.md; the text itself is shared/prompt/scheduling_contract.md.
  */
-const KEEPALIVE_CONTRACT =
-  'חוזה תזמון (תקף תמיד, גם אם ההנחיות למעלה נוסחו אחרת): כל ריצה שאינה מסתיימת ב-goal_complete, ב-client_declined או ב-wait חייבת להסתיים בדיוק בקריאה אחת לכלי הודעה (send_whatsapp_text או send_whatsapp_template) עם ההודעה המלאה וגם send_at - מועד עתידי, או "asap" לתשובה ללקוח שפעיל עכשיו וממתין לה. טקסט חופשי בתשובה אינו נשלח לאף אחד; ריצה בלי כלי סיום נכשלת; "אין צורך בהודעה" קיים רק כקריאה ל-wait עם סיבה, כשהודעה עכשיו לא תחדש ללקוח דבר ולא תקדם את האיסוף. ההודעה המתוזמנת נשלחת רק אם הלקוח שותק עד send_at - כל הודעה נכנסת ממנו מבטלת אותה ומפעילה תכנון מחדש - ולכן כל עוד יש הודעה שיכולה לקדם את האיסוף מתזמנים אותה: היא המנגנון שמבטיח שהשיחה לא תמות אם הלקוח שכח או פספס.';
+const KEEPALIVE_CONTRACT = SHARED_PROMPT_TEXT.scheduling_contract;
 
 export function renderPromptTemplate(template: string, vars: Record<PromptPlaceholder, string>): string {
   return renderTemplate(template, vars);
 }
 
 /** The sentence that opens the calendar block — the rule that `send_at` dates are copied, never computed. */
-export const UPCOMING_DATES_RULE =
-  'לוח התאריכים לשבועות הקרובים - את התאריך של `send_at` קבע אך ורק על ידי העתקת שורה מהלוח הזה. לעולם אל תחשב תאריך בעצמך (למשל "עוד יומיים" או "יום ראשון הקרוב") - אתר את היום המבוקש בלוח והעתק את התאריך שלו:';
+export const UPCOMING_DATES_RULE = SHARED_PROMPT_TEXT.calendar;
 
 /**
  * The calendar `send_at` dates are copied from: the rule sentence, then one
@@ -265,7 +264,7 @@ export function buildWhatsAppSection(token: string, wa: WaChannelState): string 
 /**
  * The reminder next to the two states in which only the login is left (openspec
  * `document-fetch`): the code still offers `start_login` when the waiting item is
- * the spouse's, so the rule of prompt.md is repeated where the decision is made.
+ * the spouse's, so the rule of prompt/website_downloads.md is repeated where the decision is made.
  */
 const SPOUSE_ITEM_AFTER_CONSENT =
   ' אם הפריט הממתין (שורת "הפריט ברשימה") שייך לבן/בת הזוג - אל תתחיל הזדהות: בחר cancel בלבד, כתוב ללקוח שהמשיכה אפשרית רק מהחשבונות שלו עצמו, ובקש שישלח את המסמך כקובץ. אין משיכה מחשבון של בן/בת הזוג - גם לא בהסכמתם ולא בקוד שיישלח אליהם - ולכן אל תשאל עליהם.';
@@ -300,7 +299,7 @@ export function fetchItemLine(doc: { id: string; name: string; description: stri
 
 /**
  * The per-client state of the document fetch. The fixed rules (what each action
- * means, the code-step channel) live in prompt.md so the prompt cache covers them
+ * means, the code-step channel) live in prompt/website_downloads.md so the prompt cache covers them
  * (openspec `planner-prompt-caching`). One block per available
  * provider; empty string when no provider applies — zero noise for the many
  * clients this never applies to. `state` and `allowedActions` are derived by the
@@ -321,7 +320,7 @@ export function buildDocumentFetchSection(token: string, providers: DocumentFetc
       const line = `  • ${d.descriptionHe} [key: ${d.key}] — ${status}`;
       // The list items a waiting line stands for (openspec `document-fetch`), in the
       // words of REQUIRED DOCUMENTS: whose item it is shows in its title or description,
-      // and the download reaches the client's own accounts only (prompt.md).
+      // and the download reaches the client's own accounts only (prompt/website_downloads.md).
       const items = d.pending ? (d.pendingDocuments ?? []).map((doc) => `      ${fetchItemLine(doc)}`) : [];
       return [line, ...items];
     });

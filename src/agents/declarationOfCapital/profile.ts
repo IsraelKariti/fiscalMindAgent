@@ -1,8 +1,9 @@
 import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
-import { loadPrompt } from '../shared/promptFile.js';
+import { joinPromptSections } from '../shared/promptFile.js';
 import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { CAPITAL_DOCUMENT_CATALOG } from './catalog.js';
 import { DECISION_TOOLS } from './decisionTools.js';
+import { CAPITAL_PROMPT_SECTIONS } from './prompt/index.js';
 import { CAPITAL_DATE_RULE, YEAR_CONTEXT } from './yearContext.js';
 
 /**
@@ -13,7 +14,8 @@ import { CAPITAL_DATE_RULE, YEAR_CONTEXT } from './yearContext.js';
 export const CAPITAL_PROFILE: CollectorProfile = {
   agentType: DECLARATION_OF_CAPITAL,
   catalog: CAPITAL_DOCUMENT_CATALOG,
-  promptTemplate: loadPrompt(new URL('./prompt.md', import.meta.url)),
+  promptSections: CAPITAL_PROMPT_SECTIONS,
+  promptTemplate: joinPromptSections(CAPITAL_PROMPT_SECTIONS),
   tools: DECISION_TOOLS,
   intake: 'form',
   questions: [],

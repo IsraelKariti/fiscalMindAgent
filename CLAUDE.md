@@ -68,6 +68,25 @@ LLM call links (`<site>/#/llm-calls/<id>`) work the same way: read a local
 one with `npm run call -- "<link>"` (prints the call: prompt, response,
 model, file).
 
+## Section links
+
+When the user pastes a section link
+(`<site>/#/agents/<agentType>/prompt/<sectionId>`), it names one section of
+an agent type's system instructions, and the section is one file. Read that
+file directly; never fetch the link over HTTP (the site needs a login):
+
+- `<sectionId>` is `scheduling_contract`, `input_safety` or `calendar` →
+  `src/agents/shared/prompt/<sectionId>.md` (the same file for every agent
+  type).
+- any other `<sectionId>` → `src/agents/<folder>/prompt/<sectionId>.md`, where
+  `<folder>` is `declarationOfCapital` for `declaration_of_capital` and
+  `annualReport` for `annual_report_assistant`.
+
+The same id (for example `goal`) exists in both agent types with different
+text, so always take the folder from the link. The order of the sections is
+the list in `src/agents/<folder>/prompt/index.ts`. Section ids are stable:
+do not rename a section file unless the user asks.
+
 ## Production problems
 
 Production data IS readable from this machine. Never say "I cannot read

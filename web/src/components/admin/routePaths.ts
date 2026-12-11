@@ -11,6 +11,7 @@
  *   #/agents                             the agent types
  *   #/agents/:agentType                  one agent type, prompt tab: its prompt, input sections and tools
  *   #/agents/:agentType/models           one agent type, models tab: the model of each stage
+ *   #/agents/:agentType/prompt/:section  one agent type, prompt tab, opened on one section of the system instructions
  *   #/usage                              LLM spend analytics
  *   #/fallbacks                          share of LLM calls handed to the backup model
  *   #/audit                              audit trail + anomaly alerts
@@ -28,7 +29,7 @@ export type AdminRoute =
   | { screen: 'accountant'; email: string }
   | { screen: 'agent'; email: string; agentType: string }
   | { screen: 'agents' }
-  | { screen: 'agentType'; agentType: string; tab?: AgentTypeTab }
+  | { screen: 'agentType'; agentType: string; tab?: AgentTypeTab; section?: string }
   | { screen: 'usage' }
   | { screen: 'siteAccess' }
   | { screen: 'fetchEvidence'; sessionId: string }
@@ -44,6 +45,16 @@ export type AdminRoute =
 /** The tabs of the agent type screen (openspec `agent-type-model-settings`); no tab in the address = the prompt tab. */
 export type AgentTypeTab = 'prompt' | 'models';
 
+/**
+ * The address of one section of an agent type's system instructions (openspec
+ * `admin-agent-type-page`, "Every section has its own address"). The section id
+ * is the name of the section's backend file, so the link also names the file
+ * (CLAUDE.md, "Section links").
+ */
+export function sectionHash(agentType: string, sectionId: string): string {
+  return `#/agents/${encodeURIComponent(agentType)}/prompt/${encodeURIComponent(sectionId)}`;
+}
+
 export function routeHash(route: AdminRoute): string {
   switch (route.screen) {
     case 'overview':
@@ -57,6 +68,7 @@ export function routeHash(route: AdminRoute): string {
     case 'agents':
       return '#/agents';
     case 'agentType':
+      if (route.section && route.tab !== 'models') return sectionHash(route.agentType, route.section);
       return `#/agents/${encodeURIComponent(route.agentType)}${route.tab === 'models' ? '/models' : ''}`;
     case 'usage':
       return '#/usage';
@@ -104,7 +116,9 @@ export function parseHash(hash: string): AdminRoute {
   if (parts[0] === 'llm-stages') return { screen: 'llmStages' };
   if (parts[0] === 'agents') {
     if (!parts[1]) return { screen: 'agents' };
-    return parts[2] === 'models' ? { screen: 'agentType', agentType: parts[1], tab: 'models' } : { screen: 'agentType', agentType: parts[1] };
+    if (parts[2] === 'models') return { screen: 'agentType', agentType: parts[1], tab: 'models' };
+    if (parts[2] === 'prompt' && parts[3]) return { screen: 'agentType', agentType: parts[1], section: parts[3] };
+    return { screen: 'agentType', agentType: parts[1] };
   }
   // A workspace deep link (#/as/:email/agents/:instanceId/clients/:clientId)
   // opened by an admin who isn't impersonating: show that accountant's page.

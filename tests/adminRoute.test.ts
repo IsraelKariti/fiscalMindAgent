@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { parseHash, routeHash } from '../web/src/components/admin/routePaths.js';
+import { parseHash, routeHash, sectionHash } from '../web/src/components/admin/routePaths.js';
 
 // openspec `agent-type-model-settings`: the open tab of the agent type screen is part of the address.
 
@@ -14,4 +14,20 @@ test('the models tab has its own address, and a refresh lands on it', () => {
   const hash = routeHash({ screen: 'agentType', agentType: 'annual_report_assistant', tab: 'models' });
   assert.equal(hash, '#/agents/annual_report_assistant/models');
   assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'annual_report_assistant', tab: 'models' });
+});
+
+// openspec `admin-agent-type-page`, "Every section has its own address".
+
+test('a section of the system instructions has its own address on the prompt tab', () => {
+  const hash = sectionHash('declaration_of_capital', 'goal');
+  assert.equal(hash, '#/agents/declaration_of_capital/prompt/goal');
+  assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'declaration_of_capital', section: 'goal' });
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'declaration_of_capital', section: 'goal' }), hash);
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'annual_report_assistant', tab: 'prompt', section: 'scheduling_contract' }), '#/agents/annual_report_assistant/prompt/scheduling_contract');
+});
+
+test('an address with no section id, and the models tab, are read as before', () => {
+  assert.deepEqual(parseHash('#/agents/declaration_of_capital/prompt'), { screen: 'agentType', agentType: 'declaration_of_capital' });
+  assert.deepEqual(parseHash('#/agents/x/models'), { screen: 'agentType', agentType: 'x', tab: 'models' });
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'models', section: 'goal' }), '#/agents/x/models');
 });

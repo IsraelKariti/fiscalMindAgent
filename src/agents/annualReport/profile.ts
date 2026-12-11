@@ -1,8 +1,9 @@
 import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
-import { loadPrompt } from '../shared/promptFile.js';
+import { joinPromptSections } from '../shared/promptFile.js';
 import { ANNUAL_REPORT_TOOLS } from '../declarationOfCapital/decisionTools.js';
 import { ANNUAL_REPORT } from './agentType.js';
 import { ANNUAL_REPORT_DOCUMENT_CATALOG } from './catalog.js';
+import { ANNUAL_REPORT_PROMPT_SECTIONS } from './prompt/index.js';
 import { ANNUAL_REPORT_QUESTIONS } from './questions.js';
 
 /** The annual report type a downloaded document belongs to, by the capital-declaration type a fetch provider names. */
@@ -20,7 +21,8 @@ const FETCH_TYPE_KEYS: Record<string, string> = {
 export const ANNUAL_REPORT_PROFILE: CollectorProfile = {
   agentType: ANNUAL_REPORT,
   catalog: ANNUAL_REPORT_DOCUMENT_CATALOG,
-  promptTemplate: loadPrompt(new URL('./prompt.md', import.meta.url)),
+  promptSections: ANNUAL_REPORT_PROMPT_SECTIONS,
+  promptTemplate: joinPromptSections(ANNUAL_REPORT_PROMPT_SECTIONS),
   tools: ANNUAL_REPORT_TOOLS,
   intake: 'questions',
   questions: ANNUAL_REPORT_QUESTIONS,

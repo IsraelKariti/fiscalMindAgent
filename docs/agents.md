@@ -275,7 +275,7 @@ monday WorkForm is the only source of which documents a declaration needs):
   mandatory fields; contractor payments-status report; probate order + Tabu
   for inheritance; current Tabu only for gifts; office-held prior-declaration
   properties as `already_provided`) lives in the catalog's `real_estate`
-  description + `prompt.md`'s special-case block.
+  description + the prompt template (`prompt/`)'s special-case block.
 - **Vehicle spec** (2026-08-31, the office's vehicle matrix; goal-first since
   2026-10-18, openspec `vehicle-license-optional`): the goal per vehicle is the
   facts the declaration lists — make, model, production year, plate and
@@ -288,7 +288,7 @@ monday WorkForm is the only source of which documents a declaration needs):
   in the catalog's `vehicle` entry (description, `analysisHintHe` — document
   anatomy + lookalike traps for the file-reading models only, e.g. the
   licence's "valid until" header field, the bottom renewal/payment slip of the
-  page not being the licence), `prompt.md`'s special-case block (two instances
+  page not being the licence), the prompt template (`prompt/`)'s special-case block (two instances
   per vehicle, licence + receipt; the missing-paper → declaration swap reuses
   the ladder actions) and form intake's special keys.
 - **Spouse identity** (2026-09-23; openspec `spouse-identity`): a client
@@ -338,7 +338,7 @@ monday WorkForm is the only source of which documents a declaration needs):
   the `verify_extraction` detail. The planner gets a fenced `CLIENT IDENTITY`
   block (`buildClientIdentitySection`: name, id on file yes/no, marital
   status, spouse name + whether an id is known and from where — never the
-  digits) and `prompt.md`'s household rules (spouse assets belong to the
+  digits) and the prompt template (`prompt/`)'s household rules (spouse assets belong to the
   declaration, spouse-owned instances carry the spouse's name, tie by the
   printed holder, never ask for an id number). The capital documents card
   shows one household line (masked id). Evals: `client.spouse` /
@@ -426,7 +426,7 @@ monday WorkForm is the only source of which documents a declaration needs):
   deposits, so never an instance, and mentioning one alone doesn't make a row
   required). Encoded in the three savings catalog entries
   (`life_insurance_savings` moved off the old surrender-value ask),
-  `prompt.md`'s special-case block and form intake. `analysisHintHe` on
+  the prompt template (`prompt/`)'s special-case block and form intake. `analysisHintHe` on
   `pension_provident`/`study_fund` is seeded from three real fund samples:
   the dedicated certificate ("אישור מס להצהרת הון") certifies *cumulative
   deposits since first deposit* — legitimately 0 for an emptied account —
@@ -447,7 +447,7 @@ monday WorkForm is the only source of which documents a declaration needs):
   carries the note for the null case). An annual report with the certificate
   inside still passes; a balance-only report is still classified as the
   type, then rejected. The three types share `FUND_TAX_CERTIFICATE_HINT_HE`
-  in the catalog (the old two-forms hint is gone), and `prompt.md`'s savings
+  in the catalog (the old two-forms hint is gone), and the prompt template (`prompt/`)'s savings
   block tells the planner to ask for the certificate and never to offer the
   report as a replacement. Documents approved before the change are not
   re-judged.
@@ -938,7 +938,7 @@ type ids alone live in the leaf `src/agents/collectorTypes.ts`
 | Field | Capital declaration (`declarationOfCapital/profile.ts`) | Annual report (`annualReport/profile.ts`) |
 | --- | --- | --- |
 | `catalog` | `CAPITAL_DOCUMENT_CATALOG` (17 types) | `ANNUAL_REPORT_DOCUMENT_CATALOG` (26 types, keys prefixed `ar_`; the source documents of Form 1301, from `docs/annual-report-documents.html`) |
-| `promptTemplate` | `declarationOfCapital/prompt.md` | `annualReport/prompt.md` |
+| `promptTemplate` | the files of `declarationOfCapital/prompt/` | the files of `annualReport/prompt/` |
 | `tools` | `DECISION_TOOLS` | `ANNUAL_REPORT_TOOLS`: no `state_cost` / `state_vehicle`, plus `record_answer` |
 | `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — seventeen predefined questions asked in the chat |
 | `questions` | none | `annualReport/questions.ts` (17 questions in the order of Form 1301; keys are stored, never rename one) |
@@ -990,13 +990,31 @@ question in order with its answer (`annualReport/answersView.ts`); it answers
 (`components/AnswersCard.tsx`), which replaces the admin-only questionnaire
 tab for this type.
 
-**Agent prompts are plain Markdown files**, not inline strings: each agent's
-system-prompt template lives in `src/agents/<type>/prompt.md` next to its
-`prompt.ts`. They use `{{placeholder}}` substitution and are loaded
-at module init by `src/agents/shared/promptFile.ts` (`loadPrompt` /
-`renderTemplate`). tsc does not copy them — `npm run build` runs
-`scripts/copyPromptAssets.mjs` to place them in `dist/src`; keep new prompt
-text in .md files, never in template literals.
+**Agent prompts are plain Markdown files**, not inline strings, and **every
+section of the system instructions is its own file** (openspec
+`admin-agent-type-page`). The template of an agent type is the folder
+`src/agents/<type>/prompt/`: one `<sectionId>.md` per section, in the order of
+the list in `prompt/index.ts`; the planner sends them joined with one blank
+line (`joinPromptSections`). The three blocks that are one section each and
+the same for every type are `src/agents/shared/prompt/scheduling_contract.md`,
+`input_safety.md` and `calendar.md`; the code only fills in what changes (the
+platform section names, the dates of the calendar). Files use
+`{{placeholder}}` substitution and are loaded at module init by
+`src/agents/shared/promptFile.ts` (`loadPromptSections` / `renderTemplate`),
+so a missing file stops the boot. tsc does not copy them — `npm run build`
+runs `scripts/copyPromptAssets.mjs` to place them in `dist/src`; keep new
+prompt text in .md files, never in template literals.
+
+**Section ids are stable.** The id of a section is its file name without
+`.md`, and the admin's section links use it:
+`#/agents/<agentType>/prompt/<sectionId>` opens the agent type screen on that
+section, and the same link pasted into a Claude session names the file
+(CLAUDE.md, "Section links"). Do not rename a section file without intent —
+old links stop working. To add a section: add the `.md` file and its id to
+the list in `prompt/index.ts` (`tests/promptSections.test.ts` fails on a file
+the list does not name, and on a section after the opening that does not
+open with a `**bold title**`). A section with the same role keeps the same id
+in every agent type.
 
 **Blocked-day send guard**: the prompts tell the scheduling agents not to send
 proactive messages on the Israeli weekend or on chag/erev chag, but that is
@@ -1331,7 +1349,7 @@ three after `requireMondayUser`:
    code). Enable it per accountant from the admin panel.
 6. A new **collector** type (documents chased over WhatsApp) is a profile, not
    a new engine: add `src/agents/<type>/profile.ts` (catalog with its own key
-   prefix, `prompt.md`, tool list, questions), list it in
+   prefix, `prompt/` folder of section files, tool list, questions), list it in
    `shared/collectorProfile.ts` and `collectorTypes.ts`, and export
    `collectorAgentDefinition(profile)` (`declarationOfCapital/collectorAgent.ts`)
    as its definition. Seed its own WhatsApp templates (`wa_templates.agent_type`),
@@ -1463,7 +1481,7 @@ capability** — there is no accountant button.
   `documentFetch/flow.ts` loads state + acts.
 - **Prompt layout**: the fixed fetch rules (what `client_agreed` / `start_login`
   / `cancel` mean, the several-documents rule, the code-step channel rule) are
-  in the system prompt (`prompt.md`, the "WEBSITE DOWNLOADS" block), so the prompt
+  in the system prompt (`prompt/website_downloads.md`), so the prompt
   cache covers them; they say they apply only when a WEBSITE DOWNLOADS section is
   in the input. `buildDocumentFetchSection` writes only the per-client state
   into the input: one block per site (documents, status, code channel, state
@@ -1475,7 +1493,7 @@ capability** — there is no accountant button.
   section lists the pending list items the line stands for
   (`documentFetch/typeState.ts` · `documentTypeState`, printed by
   `fetchItemLine`: id, title, description), then one line that says the login
-  is with the client's own details only. The rule itself is in `prompt.md`: an
+  is with the client's own details only. The rule itself is in `prompt/website_downloads.md`: an
   item of the spouse is never offered or downloaded, the agent asks for the
   file, and with a recorded agreement it sends `cancel`. The `agreed` and
   `wa_intro_sent` state notes repeat that rule next to the allowed actions.
@@ -2420,7 +2438,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   batch the block instead says that no file of this turn was verified and
   that the answer may not collect. Without it the model only saw
   the row note "קובץ קודם נפסל באימות" and described just-rejected files as
-  "received, being checked" (live test 2026-09-19). `prompt.md` keys its
+  "received, being checked" (live test 2026-09-19). the prompt template (`prompt/`) keys its
   report-the-verdict rule on this block, not on "the last message is yours".
 - **Spend cap** (`llm/budget.ts`, admin Settings → "תקרת הוצאה למודלים",
   `GET/PUT /api/admin/llm-budget`): two daily USD ceilings in `app_settings`

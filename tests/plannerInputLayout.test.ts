@@ -165,8 +165,8 @@ describe('the layout list is the order of the planner input', () => {
 
   it('the capital declaration has the questionnaire and no intake questions; the annual report the opposite', () => {
     const names = (i: number) => plannerInputSectionsFor(PROFILES[i]![1]).map((s) => s.name);
-    assert.ok(names(0).includes('SUBMITTED QUESTIONNAIRE') && !names(0).includes('INTAKE QUESTIONS'));
-    assert.ok(names(1).includes('INTAKE QUESTIONS') && !names(1).includes('SUBMITTED QUESTIONNAIRE'));
+    assert.ok(names(0).includes('SUBMITTED QUESTIONNAIRE') && !names(0).includes('INTAKE QUESTIONS AND ANSWERS'));
+    assert.ok(names(1).includes('INTAKE QUESTIONS AND ANSWERS') && !names(1).includes('SUBMITTED QUESTIONNAIRE'));
     // openspec `deadline-before-earlier-messages`: the deadline is the one daily section, directly
     // after the document type requirements and directly before the earlier messages.
     const at = PLANNER_INPUT_LAYOUT.findIndex((s) => s.name === 'COLLECTION DEADLINE');

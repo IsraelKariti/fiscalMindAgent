@@ -87,7 +87,7 @@ describe('INTAKE STATUS: the exact text', () => {
   it('fixed questions still unanswered', () => {
     assert.equal(
       buildIntakeSection(TOKEN, { unresolvedCount: 3, allSettled: false, unansweredQuestions: 2 }),
-      intake(['שאלות בירור פתוחות (status: unresolved): 3', 'שאלות קבועות שטרם נענו (מקטע INTAKE QUESTIONS): 2 — עדיין אין להשלים את היעד.']),
+      intake(['שאלות בירור פתוחות (status: unresolved): 3', 'שאלות קבועות שטרם נענו (מקטע INTAKE QUESTIONS AND ANSWERS): 2 — עדיין אין להשלים את היעד.']),
     );
   });
 

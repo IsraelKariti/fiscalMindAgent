@@ -68,7 +68,7 @@ Q: האם יש שכר טרחה?
 [id: doc-1] אישור יתרה — אישור יתרה ליום 31.12 | status: pending
 --- END REQUIRED DOCUMENTS [50c65288] ---
 
---- INTAKE QUESTIONS [50c65288] ---
+--- INTAKE QUESTIONS AND ANSWERS [50c65288] ---
 [key: family_change] מה המצב המשפחתי שלך (רווק/ה, נשוי/אה, גרוש/ה, אלמן/ה), האם יש ילדים, והאם היה בשנת 2025 שינוי במצב המשפחתי (נישואין, גירושין, פרידה, לידת ילד)? | decides: ar_family_status | NOT ANSWERED
 [key: employment] האם את/ה או בן/בת הזוג עבדתם כשכירים במהלך שנת 2025, ואצל אילו מעסיקים (גם לתקופה קצרה)? והאם מימשתם בשנה זו אופציות, מניות או RSU שקיבלתם ממעסיק? | decides: ar_form_106, ar_equity_compensation | NOT ANSWERED
 [key: retirement] האם את/ה או בן/בת הזוג סיימתם עבודה בשנת 2025 וקיבלתם פיצויים או מענק פרישה, או משכתם בשנה זו כספים מקופת גמל, מקרן פנסיה או מקרן השתלמות? | decides: ar_form_161, ar_fund_withdrawal | NOT ANSWERED
@@ -86,7 +86,7 @@ Q: האם יש שכר טרחה?
 [key: disability_care] האם לך או לבן/בת הזוג יש נכות מוכרת, האם יש לכם ילד עם מוגבלות או עם לקות למידה חמורה, או האם שילמתם בשנת 2025 על החזקת קרוב משפחה (הורה, בן/בת זוג, ילד) במוסד? | decides: ar_disability_care | NOT ANSWERED
 [key: company_owner] האם את/ה או בן/בת הזוג בעלי מניות בחברה פרטית? אם כן - האם קיבלתם ממנה בשנת 2025 דיבידנד, או משכתם ממנה כספים שאינם משכורת? | decides: ar_company_owner | NOT ANSWERED
 [key: bank_account] האם חשבון הבנק שלך השתנה בשנת 2025 או אחריה (החשבון שאליו רשות המסים מעבירה החזרי מס)? | decides: ar_bank_account | NOT ANSWERED
---- END INTAKE QUESTIONS [50c65288] ---
+--- END INTAKE QUESTIONS AND ANSWERS [50c65288] ---
 
 --- WEBSITE DOWNLOADS [50c65288] ---
 — מקור: הראל (document_fetch_provider: harel)

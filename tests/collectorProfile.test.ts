@@ -215,9 +215,9 @@ describe('intake questions', () => {
   });
 
   it('the intake status says how many questions are open, only for a type with questions', () => {
-    assert.match(buildIntakeSection('tok', { unresolvedCount: 0, allSettled: true, unansweredQuestions: 2 }), /INTAKE QUESTIONS\): 2/);
+    assert.match(buildIntakeSection('tok', { unresolvedCount: 0, allSettled: true, unansweredQuestions: 2 }), /INTAKE QUESTIONS AND ANSWERS\): 2/);
     const capital = buildIntakeSection('tok', { unresolvedCount: 0, allSettled: true });
-    assert.equal(capital.includes('INTAKE QUESTIONS'), false);
+    assert.equal(capital.includes('INTAKE QUESTIONS AND ANSWERS'), false);
     assert.equal(buildIntakeSection('tok', { unresolvedCount: 0, allSettled: true, unansweredQuestions: 0 }), capital);
   });
 

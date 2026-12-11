@@ -983,7 +983,7 @@ the first matching item as before.
 **Intake questions** (`intake: 'questions'`): the answers live in
 `client_answers` (migration 093: one row per client and question — answer,
 the client's quote, the message it came from). The planner sees them in the
-INTAKE QUESTIONS section and stores one with `record_answer`; `goal_complete`
+INTAKE QUESTIONS AND ANSWERS section and stores one with `record_answer`; `goal_complete`
 is refused while a question is open. `GET /clients/:id/answers` serves every
 question in order with its answer (`annualReport/answersView.ts`); it answers
 404 for a type without questions. The web shows it as the "answers" tab

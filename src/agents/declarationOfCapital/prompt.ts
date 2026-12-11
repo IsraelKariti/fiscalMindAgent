@@ -137,7 +137,7 @@ export const RUN_CONTEXT_VARIABLES = [
 export type RunContextVariable = (typeof RUN_CONTEXT_VARIABLES)[number];
 
 /** The section of the intake questions and their recorded answers (openspec `intake-questions`): only in the input of a type that has questions. */
-export const INTAKE_QUESTIONS_SECTION = 'INTAKE QUESTIONS';
+export const INTAKE_QUESTIONS_SECTION = 'INTAKE QUESTIONS AND ANSWERS';
 
 /** The variables of the CLIENT IDENTITY text (shared/prompt/client_identity.md), one per value buildClientIdentitySection fills in. */
 export const CLIENT_IDENTITY_VARIABLES = ['client_name', 'client_id_on_file', 'marital_status', 'spouse_on_file'] as const;

@@ -239,10 +239,10 @@ const DOCUMENT_FETCH_TOOL: DecisionTool = {
 const RECORD_ANSWER_TOOL: DecisionTool = {
   name: 'record_answer',
   description:
-    "Record the client's answer to one intake question of the INTAKE QUESTIONS section, on the client's own words. One call per question; a later call for the same question replaces the stored answer (a correction). In the same turn, settle the document types the question decides (set_required, add_instance).",
+    "Record the client's answer to one intake question of the INTAKE QUESTIONS AND ANSWERS section, on the client's own words. One call per question; a later call for the same question replaces the stored answer (a correction). In the same turn, settle the document types the question decides (set_required, add_instance).",
   params: z
     .object({
-      question_key: z.string().describe('The key of the question, from the INTAKE QUESTIONS section.'),
+      question_key: z.string().describe('The key of the question, from the INTAKE QUESTIONS AND ANSWERS section.'),
       answer: z.string().describe("A short summary of the client's answer, in Hebrew."),
       quote: z.string().describe("Verbatim quote of the client's words, from one of the client's messages."),
     })

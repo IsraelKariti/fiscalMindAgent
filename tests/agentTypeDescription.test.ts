@@ -108,7 +108,7 @@ describe('describeAgentType', () => {
     assert.deepEqual(values('marital_status'), ['married (questionnaire)', 'not married (questionnaire)', 'unknown']);
     assert.deepEqual(values('due_distance'), ['<N> day(s) from now', 'TODAY', '<N> day(s) OVERDUE']);
     assert.equal(values('list_state')!.length, 3);
-    assert.equal(values('list_state')![0], 'שאלות קבועות שטרם נענו (מקטע INTAKE QUESTIONS): <N> — עדיין אין להשלים את היעד.');
+    assert.equal(values('list_state')![0], 'שאלות קבועות שטרם נענו (מקטע INTAKE QUESTIONS AND ANSWERS): <N> — עדיין אין להשלים את היעד.');
     assert.equal(values('spouse_on_file')![0], 'none on file');
     for (const name of ['client_name', 'unresolved_count', 'due_date', 'now_utc']) assert.equal(values(name), undefined, name);
   });
@@ -149,13 +149,13 @@ describe('describeAgentType', () => {
     assert.equal(capital.systemBlocks[0]!.sections.length, 20);
     assert.equal(annual.systemBlocks[0]!.sections.length, 19);
     assert.equal(capital.systemBlocks[0]!.sections.find((s) => s.id === 'action_1_clarify')!.title, 'פעולה 1: בירור (הכלי `set_required`)');
-    assert.equal(annual.systemBlocks[0]!.sections.find((s) => s.id === 'intake_questions')!.title, 'שאלות הבירור הקבועות (מקטע INTAKE QUESTIONS, הכלי `record_answer`)');
+    assert.equal(annual.systemBlocks[0]!.sections.find((s) => s.id === 'intake_questions')!.title, 'שאלות הבירור הקבועות (מקטע INTAKE QUESTIONS AND ANSWERS, הכלי `record_answer`)');
   });
 
-  it('the input-safety block of the annual report names INTAKE QUESTIONS; the capital one does not', () => {
+  it('the input-safety block of the annual report names INTAKE QUESTIONS AND ANSWERS; the capital one does not', () => {
     const safety = (d: typeof capital) => d.systemBlocks.find((b) => b.key === 'input_safety')!.text;
-    assert.ok(safety(annual).includes('INTAKE QUESTIONS'));
-    assert.ok(!safety(capital).includes('INTAKE QUESTIONS'));
+    assert.ok(safety(annual).includes('INTAKE QUESTIONS AND ANSWERS'));
+    assert.ok(!safety(capital).includes('INTAKE QUESTIONS AND ANSWERS'));
   });
 
   it('the input sections follow the planner order and differ per agent type', () => {
@@ -168,8 +168,8 @@ describe('describeAgentType', () => {
     assert.deepEqual(names(annual).slice(0, 3).map((n) => n.split(' (')[0]), ['DOCUMENT TYPE REQUIREMENTS', 'COLLECTION DEADLINE', 'MESSAGE THREAD - EARLIER MESSAGES']);
     assert.equal(capital.inputBlocks.find((s) => s.name === 'COLLECTION DEADLINE')!.group, 'daily');
     assert.equal(capital.inputBlocks.filter((s) => s.group === 'stable').at(-1)!.name, 'WEBSITE DOWNLOADS');
-    assert.ok(!names(capital).includes('INTAKE QUESTIONS'));
-    assert.ok(names(annual).includes('INTAKE QUESTIONS') && !names(annual).includes('SUBMITTED QUESTIONNAIRE'));
+    assert.ok(!names(capital).includes('INTAKE QUESTIONS AND ANSWERS'));
+    assert.ok(names(annual).includes('INTAKE QUESTIONS AND ANSWERS') && !names(annual).includes('SUBMITTED QUESTIONNAIRE'));
     const drafts = capital.inputBlocks.find((s) => s.name.startsWith('UNSENT DRAFTS'))!;
     assert.match(drafts.presentWhen, /טיוטות שלא נמסרו/);
     // Hebrew only: the admin screen shows these texts as they are.
@@ -221,7 +221,7 @@ describe('describeAgentType', () => {
   it('each list sits in the input block that carries it, before the new messages', () => {
     const blocksWith = (d: typeof capital, list: string) => d.inputBlocks.filter((b) => b.list === list).map((b) => b.name);
     for (const d of [capital, annual]) assert.deepEqual(blocksWith(d, 'documentTypes'), ['DOCUMENT TYPE REQUIREMENTS']);
-    assert.deepEqual(blocksWith(annual, 'questions'), ['INTAKE QUESTIONS']);
+    assert.deepEqual(blocksWith(annual, 'questions'), ['INTAKE QUESTIONS AND ANSWERS']);
     assert.deepEqual(blocksWith(capital, 'questions'), []);
     for (const d of [capital, annual]) {
       const last = d.inputBlocks.length - 1;

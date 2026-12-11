@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiError, type AgentTypeDetails, type CacheMarkKind } from '../../api';
 import { getAgentUIIfKnown } from '../../agents/registry';
 import { useT } from '../../i18n';
@@ -6,6 +6,7 @@ import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
 import { SchemaBlock } from './AdminLlmStages';
 import { AgentTypeModels } from './AgentTypeModels';
+import { splitTemplateParts } from './templateParts';
 import type { AgentTypeTab } from './route';
 
 interface Props {
@@ -90,6 +91,85 @@ function FoldCard({ head, note, defaultOpen, children }: { head: ReactNode; note
       </div>
       {open && children}
     </section>
+  );
+}
+
+/** A part title as the template writes it: a name in backticks (a tool, a field) is shown as code, left to right. */
+function PartTitle({ title }: { title: string }) {
+  return (
+    <span className="agent-type-part-title">
+      {title.split('`').map((piece, i) =>
+        i % 2 === 1 ? (
+          <code key={i} dir="ltr">
+            {piece}
+          </code>
+        ) : (
+          piece
+        ),
+      )}
+    </span>
+  );
+}
+
+/**
+ * The prompt template shown as its parts (openspec `admin-agent-type-page`,
+ * "The template block is shown as parts"): one row per part, closed until
+ * clicked, with one control that opens or closes them all. A way to show the
+ * text only: the planner still sends the template as one text.
+ */
+function TemplateParts({ text }: { text: string }) {
+  const { t } = useT();
+  const parts = useMemo(() => splitTemplateParts(text), [text]);
+  // A template with no titles is one part: it is shown open, as the whole text was before.
+  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set(parts.length === 1 ? [0] : []));
+  const allOpen = parts.length > 0 && open.size === parts.length;
+  const toggle = (index: number) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(index)) next.add(index);
+      return next;
+    });
+  return (
+    <div className="agent-type-parts" data-template-parts={parts.length}>
+      <div className="agent-type-parts-bar">
+        <button type="button" className="btn btn-ghost" data-parts-toggle-all onClick={() => setOpen(new Set(allOpen ? [] : parts.map((_, i) => i)))}>
+          {allOpen ? t.agentTypePartsCloseAll : t.agentTypePartsOpenAll}
+        </button>
+        <CopyButton text={text} label={t.agentTypeCopyBlock} />
+      </div>
+      {parts.map((part, index) => {
+        const isOpen = open.has(index);
+        return (
+          <div key={index} className={`agent-type-part ${isOpen ? 'open' : ''}`} data-template-part={index}>
+            <div
+              className="agent-type-part-top"
+              role="button"
+              tabIndex={0}
+              aria-expanded={isOpen}
+              onClick={() => toggle(index)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  toggle(index);
+                }
+              }}
+            >
+              <PartTitle title={part.title || t.agentTypePartOpening} />
+              <span className="agent-type-part-arrow" aria-hidden="true">
+                ‹
+              </span>
+            </div>
+            {isOpen && (
+              <div className="llm-pane-wrap llm-pane-copy-left">
+                <CopyButton text={part.text} title={t.agentTypeCopyPart} />
+                {/* The part text as the template writes it; the per-client {{variables}} stay visible and highlighted. */}
+                <MarkdownPane tone="system" text={part.text} highlightPlaceholders />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -240,11 +320,15 @@ export function AdminAgentType({ agentType, tab, onTab, onBack }: Props) {
                   note={t.agentTypeBlockNotes[block.key]}
                   defaultOpen={block.key === 'template'}
                 >
-                  <div className="llm-pane-wrap llm-pane-copy-left">
-                    <CopyButton text={block.text} title={t.agentTypeCopyBlock} />
-                    {/* Prompt text is markdown; the per-client {{variables}} stay visible and highlighted. */}
-                    <MarkdownPane tone="system" text={block.text} highlightPlaceholders />
-                  </div>
+                  {block.key === 'template' ? (
+                    <TemplateParts text={block.text} />
+                  ) : (
+                    <div className="llm-pane-wrap llm-pane-copy-left">
+                      <CopyButton text={block.text} title={t.agentTypeCopyBlock} />
+                      {/* Prompt text is markdown; the per-client {{variables}} stay visible and highlighted. */}
+                      <MarkdownPane tone="system" text={block.text} highlightPlaceholders />
+                    </div>
+                  )}
                 </FoldCard>
                 {block.cacheMark && <CacheMark kind={block.cacheMark} num={markNums.get(`system:${block.key}`) ?? 0} />}
               </div>

@@ -1075,6 +1075,11 @@ const he = {
   agentTypeDocsTitle: 'סוגי המסמכים',
   agentTypeDocsDesc: 'סוגי המסמכים שהסוכן אוסף.',
   agentTypeCopyBlock: 'העתקת הבלוק',
+  // The template block shown as parts (openspec `admin-agent-type-page`).
+  agentTypePartOpening: 'פתיחה',
+  agentTypePartsOpenAll: 'פתיחת כל החלקים',
+  agentTypePartsCloseAll: 'סגירת כל החלקים',
+  agentTypeCopyPart: 'העתקת החלק',
 
   // Admin usage analytics (#/usage)
   adminUsageTab: 'עלויות',

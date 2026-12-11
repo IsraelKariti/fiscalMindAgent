@@ -29,3 +29,25 @@ export const RUN_CONTEXT_TEXT_ID = 'run_context';
  * {{variable}} per value. buildRunContextSection fills it at call time.
  */
 export const RUN_CONTEXT_TEXT = loadPrompt(new URL(`./${RUN_CONTEXT_TEXT_ID}.md`, import.meta.url));
+
+/**
+ * The ids of the input blocks whose wording is a text file with variables
+ * (openspec `admin-agent-type-page`, "Input blocks with a static format are
+ * fixed texts with variables"): the name of each file, and the address of its
+ * block on the admin's agent type screen (`#/agents/<agentType>/prompt/<id>`).
+ * None is a section of the system instructions.
+ */
+export const INPUT_BLOCK_TEXT_IDS = [RUN_CONTEXT_TEXT_ID, 'client_identity', 'intake_status', 'collection_deadline'] as const;
+export type InputBlockTextId = (typeof INPUT_BLOCK_TEXT_IDS)[number];
+
+/**
+ * The wording of each of those blocks: the lines between the block's opening
+ * and closing lines, one {{variable}} per value. The section builders of the
+ * planner fill them at call time. Read at module load, so a missing file stops the boot.
+ */
+export const INPUT_BLOCK_TEXTS: Record<InputBlockTextId, string> = {
+  run_context: RUN_CONTEXT_TEXT,
+  client_identity: loadPrompt(new URL('./client_identity.md', import.meta.url)),
+  intake_status: loadPrompt(new URL('./intake_status.md', import.meta.url)),
+  collection_deadline: loadPrompt(new URL('./collection_deadline.md', import.meta.url)),
+};

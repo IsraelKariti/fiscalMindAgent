@@ -66,12 +66,19 @@ describe('describeAgentType', () => {
     assert.equal(annual.variables.find((v) => v.name === 'tax_year')!.places[0], 'opening');
   });
 
-  it('the RUN CONTEXT group holds the eight variables of the text, each with a meaning, a "changes" text and the block as its place', () => {
+  it('the input group holds the variables of the four block texts, in request order, each with a meaning, a "changes" text and its blocks', () => {
     for (const d of [capital, annual]) {
-      const group = d.variables.filter((v) => v.group === 'run_context');
+      const group = d.variables.filter((v) => v.group === 'input');
       assert.deepEqual(group.map((v) => v.name), [
-        'accountant_name',
         'client_name',
+        'client_id_on_file',
+        'marital_status',
+        'spouse_on_file',
+        'unresolved_count',
+        'list_state',
+        'due_date',
+        'due_distance',
+        'accountant_name',
         'client_whatsapp',
         'start_date',
         'now_utc',
@@ -82,22 +89,47 @@ describe('describeAgentType', () => {
       for (const v of group) {
         assert.match(v.meaning, /[א-ת]/, v.name);
         assert.match(v.changes, /[א-ת]/, v.name);
-        assert.deepEqual(v.places, ['run_context']);
       }
+      const places = Object.fromEntries(group.map((v) => [v.name, v.places]));
+      // A name two texts hold is one variable with both blocks, in request order.
+      assert.deepEqual(places.client_name, ['client_identity', 'run_context']);
+      assert.deepEqual(places.spouse_on_file, ['client_identity']);
+      assert.deepEqual(places.list_state, ['intake_status']);
+      assert.deepEqual(places.due_distance, ['collection_deadline']);
+      assert.deepEqual(places.now_utc, ['run_context']);
       // The system group comes first.
-      assert.deepEqual(d.variables.map((v) => v.group), [...d.variables.filter((v) => v.group === 'system').map(() => 'system'), ...group.map(() => 'run_context')]);
+      assert.deepEqual(d.variables.map((v) => v.group), [...d.variables.filter((v) => v.group === 'system').map(() => 'system'), ...group.map(() => 'input')]);
     }
   });
 
-  it('only the RUN CONTEXT input block carries a text: the file text with the variables unfilled', () => {
+  it('a variable with a closed set of texts carries them as the model receives them', () => {
+    const values = (name: string) => capital.variables.find((v) => v.name === name)!.values;
+    assert.deepEqual(values('client_id_on_file'), ['yes', 'no']);
+    assert.deepEqual(values('marital_status'), ['married (questionnaire)', 'not married (questionnaire)', 'unknown']);
+    assert.deepEqual(values('due_distance'), ['<N> day(s) from now', 'TODAY', '<N> day(s) OVERDUE']);
+    assert.equal(values('list_state')!.length, 3);
+    assert.equal(values('list_state')![0], 'שאלות קבועות שטרם נענו (מקטע INTAKE QUESTIONS): <N> — עדיין אין להשלים את היעד.');
+    assert.equal(values('spouse_on_file')![0], 'none on file');
+    for (const name of ['client_name', 'unresolved_count', 'due_date', 'now_utc']) assert.equal(values(name), undefined, name);
+  });
+
+  it('the four input blocks with a static format carry a text: the file text with the variables unfilled', () => {
     for (const d of [capital, annual]) {
       const withText = d.inputBlocks.filter((b) => b.text !== undefined || b.id !== undefined);
-      assert.deepEqual(withText.map((b) => [b.name, b.id]), [['RUN CONTEXT', 'run_context']]);
-      const text = withText[0]!.text!;
-      assert.ok(text.includes('הלקוח: {{client_name}} (WhatsApp: {{client_whatsapp}})'));
-      assert.equal(text.split('\n').length, 6);
-      // The address of the block cannot be taken for a section of the instructions.
-      assert.ok(!d.systemBlocks.some((b) => b.sections.some((s) => s.id === 'run_context')));
+      assert.deepEqual(withText.map((b) => [b.name, b.id]), [
+        ['CLIENT IDENTITY', 'client_identity'],
+        ['INTAKE STATUS', 'intake_status'],
+        ['COLLECTION DEADLINE', 'collection_deadline'],
+        ['RUN CONTEXT', 'run_context'],
+      ]);
+      const text = (id: string) => withText.find((b) => b.id === id)!.text!;
+      assert.equal(text('client_identity'), 'Client: {{client_name}} (national id on file: {{client_id_on_file}})\nMarital status: {{marital_status}}\nSpouse on file: {{spouse_on_file}}');
+      assert.equal(text('intake_status'), 'שאלות בירור פתוחות (status: unresolved): {{unresolved_count}}\n{{list_state}}');
+      assert.equal(text('collection_deadline'), 'All documents should be collected by: {{due_date}} ({{due_distance}})');
+      assert.ok(text('run_context').includes('הלקוח: {{client_name}} (WhatsApp: {{client_whatsapp}})'));
+      assert.equal(text('run_context').split('\n').length, 6);
+      // The address of a block cannot be taken for a section of the instructions.
+      for (const b of withText) assert.ok(!d.systemBlocks.some((block) => block.sections.some((s) => s.id === b.id)), b.id);
     }
   });
 

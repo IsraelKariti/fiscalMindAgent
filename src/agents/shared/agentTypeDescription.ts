@@ -2,20 +2,20 @@ import { TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson } from '../
 import {
   INTAKE_QUESTIONS_SECTION,
   PLANNER_CACHE_BOUNDARY_GROUPS,
-  PLATFORM_SECTIONS,
   PROMPT_PLACEHOLDER_CHANGES,
   PROMPT_PLACEHOLDER_MEANINGS,
-  RUN_CONTEXT_VARIABLE_INFO,
+  INPUT_TEXT_VARIABLE_INFO,
   SYSTEM_BLOCK_SEPARATOR,
   plannerInputSectionsFor,
   systemPromptBlocks,
   TYPE_REQUIREMENTS_SECTION,
   type PlannerInputGroup,
+  type PlannerInputSection,
   type SystemBlockKey,
 } from '../declarationOfCapital/prompt.js';
 import { profileFor } from './collectorProfile.js';
 import { promptSectionTitle } from './promptFile.js';
-import { RUN_CONTEXT_TEXT, RUN_CONTEXT_TEXT_ID } from './prompt/index.js';
+import { INPUT_BLOCK_TEXTS } from './prompt/index.js';
 import type { CacheTtl } from '../../llm/cost.js';
 import { LOOP_CACHE_TTL } from '../../llm/wireRequest.js';
 
@@ -35,11 +35,11 @@ export interface AgentTypeDescription {
    */
   systemBlocks: { key: SystemBlockKey; text: string; cacheMark: CacheMarkKind | null; sections: SystemBlockSection[] }[];
   systemBlockSeparator: string;
-  /** The `{{name}}` variables of the fixed texts, filled at call time: those of the system instructions first, then those of RUN CONTEXT. */
+  /** The `{{name}}` variables of the fixed texts, filled at call time: those of the system instructions first, then those of the input blocks. */
   variables: AgentTypeVariable[];
   /**
    * The blocks of the planner's input this agent type can send, in order; `holds` and `presentWhen` are Hebrew.
-   * A block whose wording is a text file (RUN CONTEXT) also carries that text, unfilled, and the `id` of its address.
+   * A block whose wording is a text file (RUN CONTEXT, CLIENT IDENTITY, INTAKE STATUS, COLLECTION DEADLINE) also carries that text, unfilled, and the `id` of its address.
    * `list` names the list of this description the block carries (`questions` or `documentTypes`): the screen shows it inside the block.
    * `oneBlockPer` is set on a section the request sends as several blocks, one per message (the earlier messages).
    */
@@ -69,15 +69,17 @@ export interface SystemBlockSection {
  * One `{{name}}` variable as the variables tab of the screen shows it (openspec `admin-agent-type-page`,
  * "The screen has a variables tab"). `meaning` and `changes` (when its value changes) are Hebrew.
  * `places` are the ids where the texts hold it, in send order: section ids of the system
- * instructions for `system`, the id of the RUN CONTEXT block for `run_context`. Each id is an
- * address on the screen (`#/agents/<agentType>/prompt/<id>`).
+ * instructions for `system`, the ids of the input blocks that hold it for `input`. Each id is an
+ * address on the screen (`#/agents/<agentType>/prompt/<id>`). `values` are the fixed texts
+ * the value can be, as the model receives them; set only for a value with a closed set of texts.
  */
 export interface AgentTypeVariable {
   name: string;
   meaning: string;
   changes: string;
-  group: 'system' | 'run_context';
+  group: 'system' | 'input';
   places: string[];
+  values?: string[];
 }
 
 /**
@@ -106,16 +108,25 @@ function systemVariables(sections: SystemBlockSection[]): AgentTypeVariable[] {
   return [...places.keys()].sort().map((name) => ({ name, meaning: meanings[name] ?? '', changes: changes[name] ?? '', group: 'system', places: places.get(name)! }));
 }
 
-/** The variables of the RUN CONTEXT text, in the order the text writes them. */
-function runContextVariables(): AgentTypeVariable[] {
-  const info: Record<string, { meaning: string; changes: string }> = RUN_CONTEXT_VARIABLE_INFO;
-  return placeholdersOf(RUN_CONTEXT_TEXT).map((name) => ({
-    name,
-    meaning: info[name]?.meaning ?? '',
-    changes: info[name]?.changes ?? '',
-    group: 'run_context',
-    places: [RUN_CONTEXT_TEXT_ID],
-  }));
+/**
+ * The variables of the input blocks whose wording is a text file: in the order of the blocks in the
+ * request and, inside a block, in the order its text writes them. A name two texts hold is one variable.
+ */
+function inputVariables(sections: readonly PlannerInputSection[]): AgentTypeVariable[] {
+  const info: Record<string, { meaning: string; changes: string; values?: readonly string[] }> = INPUT_TEXT_VARIABLE_INFO;
+  const byName = new Map<string, AgentTypeVariable>();
+  for (const { textId } of sections) {
+    if (!textId) continue;
+    for (const name of placeholdersOf(INPUT_BLOCK_TEXTS[textId])) {
+      const known = byName.get(name);
+      if (known) known.places.push(textId);
+      else {
+        const values = info[name]?.values;
+        byName.set(name, { name, meaning: info[name]?.meaning ?? '', changes: info[name]?.changes ?? '', group: 'input', places: [textId], ...(values ? { values: [...values] } : {}) });
+      }
+    }
+  }
+  return [...byName.values()];
 }
 
 /**
@@ -143,8 +154,6 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
   const lastOfGroup = (group: PlannerInputGroup): string | undefined => sections.filter((s) => s.group === group).at(-1)?.name;
   const storedAfter = new Set(PLANNER_CACHE_BOUNDARY_GROUPS.map(lastOfGroup));
   const cacheMarkOf = (name: string): CacheMarkKind | null => (storedAfter.has(name) ? cacheTtl : name === sections.at(-1)?.name ? LOOP_CACHE_TTL : null);
-  // The one input block whose wording is a text file: shown with its text and reachable by its own address.
-  const textOf = (name: string): { id?: string; text?: string } => (name === PLATFORM_SECTIONS.runContext ? { id: RUN_CONTEXT_TEXT_ID, text: RUN_CONTEXT_TEXT } : {});
   // The input blocks that carry a list of this description: the catalog, and the fixed intake questions.
   const listOf = (name: string): { list?: InputBlockList } =>
     name === TYPE_REQUIREMENTS_SECTION ? { list: 'documentTypes' } : name === INTAKE_QUESTIONS_SECTION ? { list: 'questions' } : {};
@@ -152,14 +161,15 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
     agentType: profile.agentType,
     systemBlocks,
     systemBlockSeparator: SYSTEM_BLOCK_SEPARATOR,
-    variables: [...systemVariables(systemBlocks.flatMap((block) => block.sections)), ...runContextVariables()],
-    inputBlocks: sections.map(({ name, group, holds, presentWhen, oneBlockPer }) => ({
+    variables: [...systemVariables(systemBlocks.flatMap((block) => block.sections)), ...inputVariables(sections)],
+    inputBlocks: sections.map(({ name, group, holds, presentWhen, oneBlockPer, textId }) => ({
       name,
       group,
       holds,
       presentWhen,
       cacheMark: cacheMarkOf(name),
-      ...textOf(name),
+      // A block whose wording is a text file: shown with its text and reachable by its own address.
+      ...(textId ? { id: textId, text: INPUT_BLOCK_TEXTS[textId] } : {}),
       ...listOf(name),
       ...(oneBlockPer ? { oneBlockPer } : {}),
     })),

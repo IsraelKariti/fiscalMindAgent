@@ -284,7 +284,7 @@ function TemplateParts({ agentType, text, parts, linkedId }: { agentType: string
 /**
  * The variables tab (openspec `admin-agent-type-page`, "The screen has a
  * variables tab"): the `{{name}}` variables of the fixed texts, one card each,
- * in two groups — those of the system instructions, then those of RUN CONTEXT.
+ * in two groups — those of the system instructions, then those of the input blocks.
  * A card shows the variable, its meaning, when its value changes, and the
  * places that hold it; each place is a link that opens it on the prompt tab.
  * The list is not sent to the model. Read-only.
@@ -314,12 +314,25 @@ function VariablesTab({ agentType, details }: { agentType: string; details: Agen
             </a>
           ))}
         </dd>
+        {variable.values && (
+          <>
+            <dt>{t.agentTypeVariableValues}</dt>
+            {/* The texts are what the model receives, so each is shown as written, in its own direction. */}
+            <dd className="agent-type-values" data-variable-values={variable.values.length}>
+              {variable.values.map((value) => (
+                <div key={value} className="agent-type-value" dir="auto">
+                  {value}
+                </div>
+              ))}
+            </dd>
+          </>
+        )}
       </dl>
     </section>
   );
   return (
     <>
-      {(['system', 'run_context'] as const).map((group) => {
+      {(['system', 'input'] as const).map((group) => {
         const list = details.variables.filter((variable) => variable.group === group);
         return (
           <section key={group} className="agent-type-group" data-part={`variables-${group}`}>

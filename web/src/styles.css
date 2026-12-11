@@ -7296,6 +7296,22 @@ div.llm-query-item > .llm-query-item-text {
     background var(--speed) ease,
     border-color var(--speed) ease;
 }
+/* The fixed texts a variable can be: one box per text, as the model receives it. */
+.agent-type-values {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.agent-type-value {
+  padding: 6px 12px;
+  border: 1px solid var(--at-line-soft);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  font-size: 0.95rem;
+  unicode-bidi: plaintext;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
 .agent-type-place:hover {
   background: var(--surface-raised);
   border-color: var(--accent);

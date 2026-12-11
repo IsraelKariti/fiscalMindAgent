@@ -22,10 +22,10 @@ for (const [key, value] of Object.entries({
 }
 process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
 
-const { buildSystemPrompt, SYSTEM_BLOCK_KEYS } = await import('../src/agents/declarationOfCapital/prompt.js');
+const { buildSystemPrompt, SYSTEM_BLOCK_KEYS, INPUT_TEXT_VARIABLE_INFO } = await import('../src/agents/declarationOfCapital/prompt.js');
 const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
 const { joinPromptSections, loadPromptSections, promptSectionTitle } = await import('../src/agents/shared/promptFile.js');
-const { RUN_CONTEXT_TEXT_ID, SHARED_PROMPT_SECTION_IDS } = await import('../src/agents/shared/prompt/index.js');
+const { INPUT_BLOCK_TEXT_IDS, INPUT_BLOCK_TEXTS, RUN_CONTEXT_TEXT_ID, SHARED_PROMPT_SECTION_IDS } = await import('../src/agents/shared/prompt/index.js');
 const { buildUntrustedDataDoctrine } = await import('../src/agents/shared/promptSafety.js');
 
 const NOW = new Date('2026-03-01T10:00:00Z');
@@ -85,17 +85,34 @@ test('a section with the same role has the same id in both agent types, each wit
   assert.ok(annual.some((s) => s.id === 'intake_questions') && !capital.some((s) => s.id === 'intake_questions'));
 });
 
-test('the shared folder holds exactly the three blocks of one section, named by their block key, and the RUN CONTEXT text', () => {
-  assert.deepEqual(mdFilesOf('src/agents/shared/prompt'), [...SHARED_PROMPT_SECTION_IDS, RUN_CONTEXT_TEXT_ID].sort());
+test('the shared folder holds exactly the three blocks of one section, named by their block key, and the texts of the input blocks', () => {
+  assert.deepEqual(mdFilesOf('src/agents/shared/prompt'), [...SHARED_PROMPT_SECTION_IDS, ...INPUT_BLOCK_TEXT_IDS].sort());
+  assert.deepEqual([...INPUT_BLOCK_TEXT_IDS], ['run_context', 'client_identity', 'intake_status', 'collection_deadline']);
+  for (const id of INPUT_BLOCK_TEXT_IDS) assert.equal(INPUT_BLOCK_TEXTS[id], readFileSync(`src/agents/shared/prompt/${id}.md`, 'utf8').replace(/\r\n/g, '\n').trimEnd(), id);
   assert.deepEqual([...SHARED_PROMPT_SECTION_IDS], SYSTEM_BLOCK_KEYS.filter((key) => key !== 'template'));
 });
 
-// The RUN CONTEXT block of the input shares the address space of the sections
-// (`#/agents/<agentType>/prompt/run_context`), so no section may take its id.
-test('no section of the system instructions has the id of the RUN CONTEXT text', () => {
+// The input blocks with a text share the address space of the sections
+// (`#/agents/<agentType>/prompt/<id>`), so no section may take one of their ids.
+test('no section of the system instructions has the id of an input block text', () => {
   assert.equal(RUN_CONTEXT_TEXT_ID, 'run_context');
-  assert.ok(!(SYSTEM_BLOCK_KEYS as readonly string[]).includes(RUN_CONTEXT_TEXT_ID));
-  for (const { agentType } of TYPES) assert.ok(!profileFor(agentType)!.promptSections.some((s) => s.id === RUN_CONTEXT_TEXT_ID), agentType);
+  for (const id of INPUT_BLOCK_TEXT_IDS) {
+    assert.ok(!(SYSTEM_BLOCK_KEYS as readonly string[]).includes(id), id);
+    for (const { agentType } of TYPES) assert.ok(!profileFor(agentType)!.promptSections.some((s) => s.id === id), `${agentType} ${id}`);
+  }
+});
+
+test('every variable of the input block texts is described, and every described variable is in a text', () => {
+  const inFiles = new Set(INPUT_BLOCK_TEXT_IDS.flatMap((id) => [...INPUT_BLOCK_TEXTS[id].matchAll(/\{\{([a-z_]+)\}\}/g)].map((m) => m[1]!)));
+  assert.deepEqual([...inFiles].sort(), Object.keys(INPUT_TEXT_VARIABLE_INFO).sort());
+  for (const [name, info] of Object.entries(INPUT_TEXT_VARIABLE_INFO)) {
+    assert.match(info.meaning, /[א-ת]/, name);
+    assert.match(info.changes, /[א-ת]/, name);
+  }
+});
+
+test('a missing input block text stops the load', () => {
+  assert.throws(() => loadPromptSections(pathToFileURL(join(process.cwd(), 'src/agents/shared/prompt/')), ['no_such_block_text']));
 });
 
 test('the input-safety rule names the platform sections, and drops that sentence when there are none', () => {

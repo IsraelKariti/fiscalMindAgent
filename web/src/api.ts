@@ -1188,7 +1188,9 @@ export interface AgentTypeVariable {
   name: string;
   meaning: string;
   changes: string;
-  group: 'system' | 'run_context';
+  group: 'system' | 'input';
+  /** The fixed texts the value can be, as the model receives them; set only for a value with a closed set of texts. */
+  values?: string[];
   places: string[];
 }
 

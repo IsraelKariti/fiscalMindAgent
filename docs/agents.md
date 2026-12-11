@@ -998,7 +998,12 @@ the list in `prompt/index.ts`; the planner sends them joined with one blank
 line (`joinPromptSections`). The three blocks that are one section each and
 the same for every type are `src/agents/shared/prompt/scheduling_contract.md`,
 `input_safety.md` and `calendar.md`; the code only fills in what changes (the
-platform section names, the dates of the calendar). Files use
+platform section names, the dates of the calendar). Four blocks of the
+planner's input have a static format, so their wording is a file there too:
+`run_context.md`, `client_identity.md`, `intake_status.md` and
+`collection_deadline.md` (`INPUT_BLOCK_TEXTS`; the section builders in
+`prompt.ts` only compute the values, and `INPUT_TEXT_VARIABLE_INFO` describes
+each variable for the admin's variables tab). Files use
 `{{placeholder}}` substitution and are loaded at module init by
 `src/agents/shared/promptFile.ts` (`loadPromptSections` / `renderTemplate`),
 so a missing file stops the boot. tsc does not copy them — `npm run build`

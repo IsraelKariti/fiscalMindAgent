@@ -1039,15 +1039,16 @@ const he = {
     'המשתנים של הפרומפט: כל מקום שבו הטקסט הקבוע כותב {{שם}}, והקוד ממלא בו ערך בזמן הקריאה. הרשימה הזו לא נשלחת למודל. בלוקים שהקוד בונה בלי טקסט קבוע, כמו רשימת המסמכים וההודעות, מתוארים בלשונית הפרומפט. לקריאה בלבד.',
   agentTypeVariableGroups: {
     system: 'משתנים בהנחיות המערכת',
-    run_context: 'משתנים בבלוק RUN CONTEXT',
+    input: 'משתנים בבלוקים של הקלט',
   } as Record<string, string>,
   agentTypeVariableGroupDescs: {
     system: 'ערכים שמתמלאים בתוך ההנחיות של הסוכן.',
-    run_context: 'ערכים שמתמלאים בבלוק RUN CONTEXT של הקלט, בכל ריצה.',
+    input: 'ערכים שמתמלאים בבלוקים של הקלט שיש להם טקסט קבוע, בכל ריצה.',
   } as Record<string, string>,
   agentTypeVariablesNone: 'בהנחיות של הסוכן הזה אין משתנים.',
   agentTypeVariableChanges: 'מתי משתנה',
   agentTypeVariablePlaces: 'מופיע ב',
+  agentTypeVariableValues: 'הטקסטים האפשריים',
   agentTypeBlockTextNote: 'הטקסט של הבלוק. המשתנים המסומנים בצהוב מתמלאים בכל ריצה.',
   agentTypeToolsGroup: 'כלים',
   agentTypeToolsGroupDesc: 'נשלחים ראשונים. הרשימה והסדר זהים בכל בקשה של הסוכן.',

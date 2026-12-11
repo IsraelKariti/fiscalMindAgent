@@ -12,7 +12,7 @@ import {
   sanitizeUntrusted,
 } from '../shared/promptSafety.js';
 import { renderTemplate } from '../shared/promptFile.js';
-import { RUN_CONTEXT_TEXT, SHARED_PROMPT_TEXT } from '../shared/prompt/index.js';
+import { INPUT_BLOCK_TEXTS, RUN_CONTEXT_TEXT, SHARED_PROMPT_TEXT, type InputBlockTextId } from '../shared/prompt/index.js';
 import type { HiddenTemplate } from './templatePurpose.js';
 import { formatUpcomingDates } from '../shared/upcomingDates.js';
 import { CAPITAL_DOCUMENT_CATALOG, getCatalogPaper, getCatalogType, isEmployerBound, isInstitutionBound } from './catalog.js';
@@ -136,8 +136,96 @@ export const RUN_CONTEXT_VARIABLES = [
 
 export type RunContextVariable = (typeof RUN_CONTEXT_VARIABLES)[number];
 
-/** What each RUN CONTEXT variable stands for and when its value changes, in Hebrew: the variables tab of the agent type screen lists them. */
-export const RUN_CONTEXT_VARIABLE_INFO: Record<RunContextVariable, { meaning: string; changes: string }> = {
+/** The section of the intake questions and their recorded answers (openspec `intake-questions`): only in the input of a type that has questions. */
+export const INTAKE_QUESTIONS_SECTION = 'INTAKE QUESTIONS';
+
+/** The variables of the CLIENT IDENTITY text (shared/prompt/client_identity.md), one per value buildClientIdentitySection fills in. */
+export const CLIENT_IDENTITY_VARIABLES = ['client_name', 'client_id_on_file', 'marital_status', 'spouse_on_file'] as const;
+export type ClientIdentityVariable = (typeof CLIENT_IDENTITY_VARIABLES)[number];
+
+/** The variables of the INTAKE STATUS text (shared/prompt/intake_status.md), one per value buildIntakeSection fills in. */
+export const INTAKE_STATUS_VARIABLES = ['unresolved_count', 'list_state'] as const;
+export type IntakeStatusVariable = (typeof INTAKE_STATUS_VARIABLES)[number];
+
+/** The variables of the COLLECTION DEADLINE text (shared/prompt/collection_deadline.md), one per value buildDeadlineSection fills in. */
+export const COLLECTION_DEADLINE_VARIABLES = ['due_date', 'due_distance'] as const;
+export type CollectionDeadlineVariable = (typeof COLLECTION_DEADLINE_VARIABLES)[number];
+
+/** Every variable of the input blocks whose wording is a text file. A name two texts hold (client_name) is one variable. */
+export type InputTextVariable = RunContextVariable | ClientIdentityVariable | IntakeStatusVariable | CollectionDeadlineVariable;
+
+/** The mark that stands for a changing piece inside one of the fixed texts a variable can be (a number, a name). */
+const N = '<N>';
+
+/** The texts the id-on-file value can be. */
+const ID_ON_FILE_TEXT = { yes: 'yes', no: 'no' } as const;
+
+/** The texts the marital status value can be. */
+const MARITAL_STATUS_TEXT = { married: 'married (questionnaire)', not_married: 'not married (questionnaire)', unknown: 'unknown' } as const;
+
+/** The spouse value when no spouse is on file. */
+const NO_SPOUSE_TEXT = 'none on file';
+
+/** The state of the list as INTAKE STATUS says it: one of three sentences. */
+const LIST_STATE_TEXT = {
+  questionsOpen: (count: string | number): string => `שאלות קבועות שטרם נענו (מקטע ${INTAKE_QUESTIONS_SECTION}): ${count} — עדיין אין להשלים את היעד.`,
+  settled:
+    'מצב הרשימה: כל המסמכים הוסדרו — סיים את הריצה בקריאה ל-goal_complete. אין לשלוח הודעת סיכום ואין לבקש מהלקוח אישור. חריג יחיד: קובץ שהתקבל, אינו תואם לאף פריט ברשימה ועדיין לא בורר עם הלקוח - שאל עליו קודם, בהודעה רגילה.',
+  open: 'מצב הרשימה: יש מסמכים שטרם הוסדרו — עדיין אין להשלים את היעד.',
+} as const;
+
+/** The distance to the deadline as COLLECTION DEADLINE says it. */
+const DUE_DISTANCE_TEXT = {
+  future: (days: string | number): string => `${days} day(s) from now`,
+  today: 'TODAY',
+  overdue: (days: string | number): string => `${days} day(s) OVERDUE`,
+} as const;
+
+/**
+ * What each variable of the input-block texts stands for and when its value
+ * changes, in Hebrew: the variables tab of the agent type screen lists them.
+ * `values` are the fixed texts a value can be, as the model receives them
+ * (`<N>` stands for a number); set only for a value with a closed set of texts.
+ */
+export const INPUT_TEXT_VARIABLE_INFO: Record<InputTextVariable, { meaning: string; changes: string; values?: readonly string[] }> = {
+  client_id_on_file: {
+    meaning: 'האם מספר הזהות של הלקוח נמצא בתיק. הספרות עצמן לא נשלחות למודל.',
+    changes: 'שונה מלקוח ללקוח. משתנה כשמספר הזהות נוסף לתיק.',
+    values: [ID_ON_FILE_TEXT.yes, ID_ON_FILE_TEXT.no],
+  },
+  marital_status: {
+    meaning: 'המצב המשפחתי של הלקוח, כפי שנקבע מהשאלון.',
+    changes: 'שונה מלקוח ללקוח. משתנה כשהמצב המשפחתי מתעדכן בתיק.',
+    values: [MARITAL_STATUS_TEXT.married, MARITAL_STATUS_TEXT.not_married, MARITAL_STATUS_TEXT.unknown],
+  },
+  spouse_on_file: {
+    meaning: 'בן או בת הזוג שבתיק: השם ומאיפה הוא נלקח (שאלון, כרטיס CRM או מסמך שהלקוח שלח), והאם מספר הזהות ידוע. הספרות עצמן לא נשלחות למודל.',
+    changes: 'שונה מלקוח ללקוח. משתנה כשפרטי בן או בת הזוג מתעדכנים בתיק.',
+    values: [
+      NO_SPOUSE_TEXT,
+      '<name> (name from <source>); national id: known (from <source>)',
+      '<name> (name from <source>); national id: not known',
+      'name unknown; national id: known (from <source>)',
+    ],
+  },
+  unresolved_count: {
+    meaning: 'מספר השורות ברשימת המסמכים שעוד מחכות לבירור עם הלקוח (status: unresolved).',
+    changes: 'שונה מלקוח ללקוח. משתנה כששורה מתבררת.',
+  },
+  list_state: {
+    meaning: 'מצב רשימת המסמכים, במשפט אחד: האם אפשר להשלים את היעד. אחד משלושה משפטים קבועים.',
+    changes: 'שונה מלקוח ללקוח. משתנה כשהרשימה מתקדמת.',
+    values: [LIST_STATE_TEXT.questionsOpen(N), LIST_STATE_TEXT.settled, LIST_STATE_TEXT.open],
+  },
+  due_date: {
+    meaning: 'התאריך שעד אליו צריך לאסוף את כל המסמכים, בכתיב YYYY-MM-DD.',
+    changes: 'שונה מלקוח ללקוח. משתנה רק כשתאריך היעד מתעדכן.',
+  },
+  due_distance: {
+    meaning: 'כמה ימים נשארו עד תאריך היעד, או כמה ימים עברו ממנו.',
+    changes: 'משתנה פעם ביום.',
+    values: [DUE_DISTANCE_TEXT.future(N), DUE_DISTANCE_TEXT.today, DUE_DISTANCE_TEXT.overdue(N)],
+  },
   accountant_name: {
     meaning: 'השם של רואה החשבון שהסוכן פועל בשמו: השם בעברית, ואם אין - השם או כתובת המייל שלו.',
     changes: 'שונה מרואה חשבון לרואה חשבון.',
@@ -179,8 +267,6 @@ export const RUN_CONTEXT_VARIABLE_INFO: Record<RunContextVariable, { meaning: st
  */
 export const PROMPT_TEMPLATE = CAPITAL_PROFILE.promptTemplate;
 
-/** The section of the intake questions and their recorded answers (openspec `intake-questions`): only in the input of a type that has questions. */
-export const INTAKE_QUESTIONS_SECTION = 'INTAKE QUESTIONS';
 
 /** The platform sections the untrusted-data doctrine of a type names: the shared ones, and the questions section for a type that has questions. */
 export function platformSectionNames(profile: CollectorProfile = CAPITAL_PROFILE): string[] {
@@ -424,13 +510,18 @@ export function clientDueDate(client: ClientRow): string | null {
  * Lives in `contents` (like the documents section) so custom system prompts
  * still see the deadline. Empty string when no due date is set — the template's
  * deadline guidance tells the LLM to ignore the factor in that case.
+ * The wording is the COLLECTION DEADLINE text file (shared/prompt/collection_deadline.md);
+ * this function computes the values and fills its variables.
  */
 export function buildDeadlineSection(token: string, client: ClientRow, now: Date): string {
   const dueDate = clientDueDate(client);
   if (!dueDate) return '';
   const daysLeft = Math.ceil((Date.parse(dueDate) - now.getTime()) / 86_400_000);
-  const distance = daysLeft > 0 ? `${daysLeft} day(s) from now` : daysLeft === 0 ? 'TODAY' : `${-daysLeft} day(s) OVERDUE`;
-  return `${fence(token, PLATFORM_SECTIONS.deadline)}\nAll documents should be collected by: ${dueDate} (${distance})\n${endFence(token, PLATFORM_SECTIONS.deadline)}`;
+  const values: Record<CollectionDeadlineVariable, string> = {
+    due_date: dueDate,
+    due_distance: daysLeft > 0 ? DUE_DISTANCE_TEXT.future(daysLeft) : daysLeft === 0 ? DUE_DISTANCE_TEXT.today : DUE_DISTANCE_TEXT.overdue(-daysLeft),
+  };
+  return `${fence(token, PLATFORM_SECTIONS.deadline)}\n${renderTemplate(INPUT_BLOCK_TEXTS.collection_deadline, values)}\n${endFence(token, PLATFORM_SECTIONS.deadline)}`;
 }
 
 /** The "הוצהר בצ'אט" line of a row the client's statement closed (openspec `chat-stated-cost`); null for every other row. */
@@ -633,6 +724,8 @@ export function buildFormAnswersSection(token: string, client: ClientRow): strin
  * and the one spouse on file. System-known facts, fenced apart from the
  * client-typed questionnaire. The id digits never reach the model — only
  * whether an id is known and where it came from.
+ * The wording is the CLIENT IDENTITY text file (shared/prompt/client_identity.md);
+ * this function computes the values and fills its variables.
  */
 export function buildClientIdentitySection(token: string, client: ClientRow, clientIdOnFile: boolean | null): string {
   const name = PLATFORM_SECTIONS.identity;
@@ -640,14 +733,18 @@ export function buildClientIdentitySection(token: string, client: ClientRow, cli
   const marital = readMaritalStatus(client.agent_fields);
   const idOnFile = clientIdOnFile ?? (typeof client.agent_fields?.['id_number'] === 'string' && client.agent_fields['id_number'] !== '');
   const source = (s: SpouseSource | null): string => (s === 'questionnaire' ? 'questionnaire' : s === 'crm' ? 'CRM card' : s === 'document' ? 'a document the client sent' : 'unknown');
-  const lines = [
-    `Client: ${sanitizeInline(client.name, 120)} (national id on file: ${idOnFile ? 'yes' : 'no'})`,
-    `Marital status: ${marital === 'married' ? 'married (questionnaire)' : marital === 'not_married' ? 'not married (questionnaire)' : 'unknown'}`,
-    spouse.name || spouse.idNumber
-      ? `Spouse on file: ${spouse.name ? sanitizeInline(spouse.name, 120) : 'name unknown'}${spouse.name ? ` (name from ${source(spouse.nameSource)})` : ''}; national id: ${spouse.idNumber ? `known (from ${source(spouse.idSource)})` : 'not known'}`
-      : 'Spouse on file: none on file',
-  ];
-  return `${fence(token, name)}\n${lines.join('\n')}\n${endFence(token, name)}`;
+  // One value per variable of the CLIENT IDENTITY text. renderTemplate fills the marks of
+  // the text only, in one pass: a `{{name}}` inside a value reaches the model as typed.
+  const values: Record<ClientIdentityVariable, string> = {
+    client_name: sanitizeInline(client.name, 120),
+    client_id_on_file: idOnFile ? ID_ON_FILE_TEXT.yes : ID_ON_FILE_TEXT.no,
+    marital_status: marital === 'married' ? MARITAL_STATUS_TEXT.married : marital === 'not_married' ? MARITAL_STATUS_TEXT.not_married : MARITAL_STATUS_TEXT.unknown,
+    spouse_on_file:
+      spouse.name || spouse.idNumber
+        ? `${spouse.name ? sanitizeInline(spouse.name, 120) : 'name unknown'}${spouse.name ? ` (name from ${source(spouse.nameSource)})` : ''}; national id: ${spouse.idNumber ? `known (from ${source(spouse.idSource)})` : 'not known'}`
+        : NO_SPOUSE_TEXT,
+  };
+  return `${fence(token, name)}\n${renderTemplate(INPUT_BLOCK_TEXTS.client_identity, values)}\n${endFence(token, name)}`;
 }
 
 /** Where the capital-declaration list stands, for the template's completion rule (openspec `declaration-completion`). */
@@ -684,21 +781,18 @@ export function buildIntakeQuestionsSection(token: string, questions: readonly I
   return [fence(token, INTAKE_QUESTIONS_SECTION), ...lines, endFence(token, INTAKE_QUESTIONS_SECTION)].join('\n');
 }
 
-/** Lives in `contents` (declaration of capital only): where the intake stands right now. */
+/**
+ * Lives in `contents`: where the intake stands right now. The wording is the INTAKE STATUS
+ * text file (shared/prompt/intake_status.md); this function computes the values and fills its variables.
+ */
 export function buildIntakeSection(token: string, intake?: IntakePromptInput): string {
   if (!intake) return '';
   const questionsOpen = (intake.unansweredQuestions ?? 0) > 0;
-  const listLine = questionsOpen
-    ? `שאלות קבועות שטרם נענו (מקטע ${INTAKE_QUESTIONS_SECTION}): ${intake.unansweredQuestions} — עדיין אין להשלים את היעד.`
-    : intake.allSettled
-    ? 'מצב הרשימה: כל המסמכים הוסדרו — סיים את הריצה בקריאה ל-goal_complete. אין לשלוח הודעת סיכום ואין לבקש מהלקוח אישור. חריג יחיד: קובץ שהתקבל, אינו תואם לאף פריט ברשימה ועדיין לא בורר עם הלקוח - שאל עליו קודם, בהודעה רגילה.'
-    : 'מצב הרשימה: יש מסמכים שטרם הוסדרו — עדיין אין להשלים את היעד.';
-  return [
-    fence(token, PLATFORM_SECTIONS.intake),
-    `שאלות בירור פתוחות (status: unresolved): ${intake.unresolvedCount}`,
-    listLine,
-    endFence(token, PLATFORM_SECTIONS.intake),
-  ].join('\n');
+  const values: Record<IntakeStatusVariable, string> = {
+    unresolved_count: String(intake.unresolvedCount),
+    list_state: questionsOpen ? LIST_STATE_TEXT.questionsOpen(intake.unansweredQuestions ?? 0) : intake.allSettled ? LIST_STATE_TEXT.settled : LIST_STATE_TEXT.open,
+  };
+  return [fence(token, PLATFORM_SECTIONS.intake), renderTemplate(INPUT_BLOCK_TEXTS.intake_status, values), endFence(token, PLATFORM_SECTIONS.intake)].join('\n');
 }
 
 /**
@@ -1073,6 +1167,8 @@ export interface PlannerInputSection {
   holds: string;
   /** When the section is in the input, in Hebrew. */
   presentWhen: string;
+  /** The text file that holds the wording of the section (INPUT_BLOCK_TEXTS); unset = the code builds the text. */
+  textId?: InputBlockTextId;
   /** The section is sent as several blocks, one per message (buildOldConversationParts); unset = one block. */
   oneBlockPer?: 'message';
 }
@@ -1115,6 +1211,7 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     appliesTo: everyType,
     holds: 'שם הלקוח, האם יש מספר זהות בתיק, המצב המשפחתי ובן או בת הזוג שבתיק.',
     presentWhen: 'תמיד.',
+    textId: 'client_identity',
   },
   {
     name: PLATFORM_SECTIONS.intake,
@@ -1122,6 +1219,7 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     appliesTo: everyType,
     holds: 'מצב רשימת המסמכים: שאלות בירור פתוחות, שאלות פתיחה שטרם נענו, והאם אפשר להשלים את היעד.',
     presentWhen: 'תמיד.',
+    textId: 'intake_status',
   },
   {
     name: PLATFORM_SECTIONS.teamQuestions,
@@ -1157,6 +1255,7 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     appliesTo: everyType,
     holds: 'התאריך שעד אליו צריך לאסוף את כל המסמכים, ומספר הימים שנותרו.',
     presentWhen: 'רק כשנקבע תאריך יעד. מספר הימים משתנה פעם ביום, ולכן זה הבלוק היציב האחרון.',
+    textId: 'collection_deadline',
   },
   {
     name: UNSENT_DRAFTS_SECTION,
@@ -1185,6 +1284,7 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     appliesTo: everyType,
     holds: 'רואה החשבון, הלקוח ומספר ה-WhatsApp שלו, תאריך ההתחלה, השעון, והזמן שעבר מההודעה האחרונה.',
     presentWhen: 'תמיד. משתנה בכל ריצה, ולכן הוא הבלוק האחרון לפני ההודעות החדשות.',
+    textId: 'run_context',
   },
   {
     name: THREAD_SECTIONS.fresh,

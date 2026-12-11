@@ -155,8 +155,8 @@ describe('the layout list is the order of the planner input', () => {
     });
   }
 
-  it('the groups follow fixed, earlier, stable, volatile, new; no name repeats; every entry has its notes', () => {
-    const rank = { fixed: 0, earlier: 1, stable: 2, volatile: 3, new: 4 } as const;
+  it('the groups follow fixed, daily, earlier, stable, volatile, new; no name repeats; every entry has its notes', () => {
+    const rank = { fixed: 0, daily: 1, earlier: 2, stable: 3, volatile: 4, new: 5 } as const;
     const ranks = PLANNER_INPUT_LAYOUT.map((s) => rank[s.group]);
     assert.deepEqual([...ranks].sort((a, b) => a - b), ranks);
     assert.equal(new Set(PLANNER_INPUT_LAYOUT.map((s) => s.name)).size, PLANNER_INPUT_LAYOUT.length);
@@ -167,8 +167,13 @@ describe('the layout list is the order of the planner input', () => {
     const names = (i: number) => plannerInputSectionsFor(PROFILES[i]![1]).map((s) => s.name);
     assert.ok(names(0).includes('SUBMITTED QUESTIONNAIRE') && !names(0).includes('INTAKE QUESTIONS'));
     assert.ok(names(1).includes('INTAKE QUESTIONS') && !names(1).includes('SUBMITTED QUESTIONNAIRE'));
-    // openspec `move-deadline-to-stable-sections`: the deadline is the last stable section.
-    assert.equal(PLANNER_INPUT_LAYOUT.filter((s) => s.group === 'stable').at(-1)!.name, 'COLLECTION DEADLINE');
+    // openspec `deadline-before-earlier-messages`: the deadline is the one daily section, directly
+    // after the document type requirements and directly before the earlier messages.
+    const at = PLANNER_INPUT_LAYOUT.findIndex((s) => s.name === 'COLLECTION DEADLINE');
+    assert.deepEqual(PLANNER_INPUT_LAYOUT.filter((s) => s.group === 'daily').map((s) => s.name), ['COLLECTION DEADLINE']);
+    assert.equal(PLANNER_INPUT_LAYOUT[at - 1]!.name, 'DOCUMENT TYPE REQUIREMENTS');
+    assert.equal(PLANNER_INPUT_LAYOUT[at + 1]!.group, 'earlier');
+    assert.equal(PLANNER_INPUT_LAYOUT.filter((s) => s.group === 'stable').at(-1)!.name, 'WEBSITE DOWNLOADS');
   });
 });
 

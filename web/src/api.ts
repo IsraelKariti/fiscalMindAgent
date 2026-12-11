@@ -1163,7 +1163,7 @@ export interface LlmStageTool {
 export type CacheMarkKind = '5m' | '1h';
 
 /** How often a block of the planner's input changes. */
-export type PlannerInputGroup = 'fixed' | 'earlier' | 'stable' | 'volatile' | 'new';
+export type PlannerInputGroup = 'fixed' | 'daily' | 'earlier' | 'stable' | 'volatile' | 'new';
 
 /**
  * One agent type as its planner sends it to the model (GET /admin/agent-types/:agentType,

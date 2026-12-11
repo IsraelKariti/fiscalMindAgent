@@ -378,21 +378,26 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.notEqual(a[14], b[14], 'the clock is in the RUN CONTEXT block');
   });
 
-  // openspec `move-deadline-to-stable-sections`: the collection deadline is the last stable section.
+  // openspec `deadline-before-earlier-messages`: the collection deadline stands after the document
+  // type requirements and before the earlier messages.
   const dueClient = { ...client, agent_fields: { due_date: '2026-12-20' } } as unknown as ClientRow;
   const buildDue = (now: Date) => buildPrompt(dueClient, null, eight, [], [], now, undefined, [], 2025, undefined, [draft], [], false, null, new Map(), new Map(), [question]);
   const deadlineOpen = `\n\n--- ${PLATFORM_SECTIONS.deadline} [${token}] ---`;
   const deadlineClose = `--- END ${PLATFORM_SECTIONS.deadline} [${token}] ---`;
 
-  it('the collection deadline is the last stable section and carries the cache boundary', () => {
+  it('the collection deadline is the block after the type requirements; the stable cache boundary is the last stable section', () => {
     const prompt = buildDue(new Date('2026-11-21T10:00:00.000Z'));
     const blocks = splitInputBlocks(prompt.contents, prompt.inputBlocks);
-    // type requirements, 8 messages, 4 stable sections, 3 volatile sections, the new messages.
+    // type requirements, the deadline, 8 messages, 3 stable sections, 3 volatile sections, the new messages.
     assert.equal(blocks.length, 17);
-    assert.deepEqual(prompt.inputBlocks.cacheBoundaries, [8, 12]);
-    assert.ok(blocks[11]!.startsWith(`\n\n--- REQUIRED DOCUMENTS [${token}] ---`));
-    assert.ok(blocks[12]!.startsWith(deadlineOpen) && blocks[12]!.endsWith(deadlineClose));
-    assert.match(blocks[12]!, /2026-12-20 \(29 day\(s\) from now\)/);
+    assert.deepEqual(prompt.inputBlocks.cacheBoundaries, [9, 12]);
+    assert.ok(blocks[0]!.startsWith('--- DOCUMENT TYPE REQUIREMENTS'));
+    // Like the type requirements before it, the block ends with the empty line that follows its section.
+    assert.ok(blocks[1]!.startsWith(deadlineOpen.trimStart()) && blocks[1]!.endsWith(`${deadlineClose}\n\n`));
+    assert.match(blocks[1]!, /2026-12-20 \(29 day\(s\) from now\)/);
+    assert.ok(blocks[2]!.startsWith('--- MESSAGE THREAD - EARLIER MESSAGES'));
+    assert.ok(blocks[12]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`));
+    assert.equal(prompt.contents.split(deadlineClose).length, 2, 'the deadline appears once');
     assert.ok(blocks[13]!.startsWith('\n\n--- UNSENT DRAFTS'));
     assert.ok(blocks[14]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.whatsapp} [${token}] ---`));
     assert.ok(blocks[15]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`));
@@ -406,14 +411,15 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.deepEqual(b.slice(0, 13), a.slice(0, 13));
   });
 
-  it('the day changed: only the collection deadline differs among the stable blocks', () => {
+  it('the day changed: only the collection deadline differs before the volatile blocks', () => {
     const first = buildDue(new Date('2026-11-21T23:30:00.000Z'));
     const later = buildDue(new Date('2026-11-22T00:30:00.000Z'));
     const a = splitInputBlocks(first.contents, first.inputBlocks);
     const b = splitInputBlocks(later.contents, later.inputBlocks);
-    assert.deepEqual(b.slice(0, 12), a.slice(0, 12));
-    assert.match(a[12]!, /\(29 day\(s\) from now\)/);
-    assert.match(b[12]!, /\(28 day\(s\) from now\)/);
+    assert.equal(b[0], a[0]);
+    assert.deepEqual(b.slice(2, 13), a.slice(2, 13));
+    assert.match(a[1]!, /\(29 day\(s\) from now\)/);
+    assert.match(b[1]!, /\(28 day\(s\) from now\)/);
   });
 
   it('a client with no due date: no collection deadline, the boundary is the last stable section present', () => {

@@ -1053,12 +1053,14 @@ so `buildPrompt` orders the input by how often each part changes:
    same from call to call and all of it was written to the cache every time.
 2. The stable sections (openspec `planner-per-run-cache-mark`) — CLIENT
    IDENTITY, INTAKE STATUS, TEAM QUESTIONS, REQUIRED DOCUMENTS, WEBSITE
-   DOWNLOADS, COLLECTION DEADLINE. They change only when the client's record
-   changes, never with the clock, so a run where the record did not change
-   repeats them byte for byte. The one exception is COLLECTION DEADLINE
-   (openspec `move-deadline-to-stable-sections`): its days-left number
-   changes once per UTC day, so it is the last stable section and a new day
-   rewrites no other stable block.
+   DOWNLOADS. They change only when the client's record changes, never with
+   the clock, so a run where the record did not change repeats them byte for
+   byte. COLLECTION DEADLINE is not one of them (openspec
+   `deadline-before-earlier-messages`): its days-left number changes once per
+   UTC day, at night, so it is sent before the earlier messages, directly
+   after DOCUMENT TYPE REQUIREMENTS (group `daily` in `PLANNER_INPUT_LAYOUT`).
+   A new day rewrites the cache from that block on, once, at a time when the
+   calendar of the instructions ends the cached request anyway.
 3. The volatile sections — UNSENT DRAFTS, VERIFICATION RESULTS, WHATSAPP
    CHANNEL (the time the 24h window closes), RUN CONTEXT (clock). They change
    on most runs; RUN CONTEXT changes on every run and is last. A new section

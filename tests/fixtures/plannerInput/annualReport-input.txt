@@ -29,6 +29,10 @@
 [type: ar_other] כל מסמך נוסף שנדרש לדוח השנתי לשנת 2025 ואינו מכוסה בסעיפים האחרים - מסמך שהלקוח הזכיר ואינו שייך לאף סוג אחר, או מסמך שהמשרד ביקש בעקבות מקרה לא שגרתי (למשל אישור שנתי על מענק מקרן הסיוע למשרתי מילואים, אישור מחברת החשמל על הכנסה ממתקן סולארי). הסעיף קיים כדי ששום מסמך לא יישאר מחוץ לרשימה.
 --- END DOCUMENT TYPE REQUIREMENTS [50c65288] ---
 
+--- COLLECTION DEADLINE [50c65288] ---
+All documents should be collected by: 2026-12-15 (24 day(s) from now)
+--- END COLLECTION DEADLINE [50c65288] ---
+
 --- MESSAGE THREAD - EARLIER MESSAGES (chronological) [50c65288] ---
 [#1] 2026-11-20T08:01:00.000Z | via: whatsapp | FROM: accountant (outbound)
 שלום, נא לשלוח אישור יתרה
@@ -96,10 +100,6 @@ status: none
 
 פעולת משיכה נמסרת בקריאה אחת לכלי document_fetch (action, provider, document_keys). בכל מצב אחר, או כשאין פעולה לבצע, אל תקרא ל-document_fetch כלל.
 --- END WEBSITE DOWNLOADS [50c65288] ---
-
---- COLLECTION DEADLINE [50c65288] ---
-All documents should be collected by: 2026-12-15 (24 day(s) from now)
---- END COLLECTION DEADLINE [50c65288] ---
 
 --- UNSENT DRAFTS (your own earlier replies — NEVER DELIVERED, the client has not read them) [50c65288] ---
 [draft 1] 2026-11-20T08:05:00.000Z | via: whatsapp | NOT DELIVERED (replaced by a newer plan)

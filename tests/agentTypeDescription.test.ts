@@ -70,14 +70,14 @@ describe('describeAgentType', () => {
     for (const d of [capital, annual]) {
       const group = d.variables.filter((v) => v.group === 'input');
       assert.deepEqual(group.map((v) => v.name), [
+        'due_date',
+        'due_distance',
         'client_name',
         'client_id_on_file',
         'marital_status',
         'spouse_on_file',
         'unresolved_count',
         'list_state',
-        'due_date',
-        'due_distance',
         'accountant_name',
         'client_whatsapp',
         'start_date',
@@ -117,9 +117,9 @@ describe('describeAgentType', () => {
     for (const d of [capital, annual]) {
       const withText = d.inputBlocks.filter((b) => b.text !== undefined || b.id !== undefined);
       assert.deepEqual(withText.map((b) => [b.name, b.id]), [
+        ['COLLECTION DEADLINE', 'collection_deadline'],
         ['CLIENT IDENTITY', 'client_identity'],
         ['INTAKE STATUS', 'intake_status'],
-        ['COLLECTION DEADLINE', 'collection_deadline'],
         ['RUN CONTEXT', 'run_context'],
       ]);
       const text = (id: string) => withText.find((b) => b.id === id)!.text!;
@@ -163,7 +163,11 @@ describe('describeAgentType', () => {
     assert.deepEqual(names(capital).slice(0, 2), ['SUBMITTED QUESTIONNAIRE', 'DOCUMENT TYPE REQUIREMENTS']);
     assert.equal(names(capital).at(-2), 'RUN CONTEXT');
     assert.ok(names(capital).at(-1)!.startsWith('MESSAGE THREAD - NEW MESSAGES'));
-    assert.equal(capital.inputBlocks.filter((s) => s.group === 'stable').at(-1)!.name, 'COLLECTION DEADLINE');
+    // openspec `deadline-before-earlier-messages`: the deadline stands between the type requirements and the earlier messages.
+    assert.deepEqual(names(capital).slice(2, 4).map((n) => n.split(' (')[0]), ['COLLECTION DEADLINE', 'MESSAGE THREAD - EARLIER MESSAGES']);
+    assert.deepEqual(names(annual).slice(0, 3).map((n) => n.split(' (')[0]), ['DOCUMENT TYPE REQUIREMENTS', 'COLLECTION DEADLINE', 'MESSAGE THREAD - EARLIER MESSAGES']);
+    assert.equal(capital.inputBlocks.find((s) => s.name === 'COLLECTION DEADLINE')!.group, 'daily');
+    assert.equal(capital.inputBlocks.filter((s) => s.group === 'stable').at(-1)!.name, 'WEBSITE DOWNLOADS');
     assert.ok(!names(capital).includes('INTAKE QUESTIONS'));
     assert.ok(names(annual).includes('INTAKE QUESTIONS') && !names(annual).includes('SUBMITTED QUESTIONNAIRE'));
     const drafts = capital.inputBlocks.find((s) => s.name.startsWith('UNSENT DRAFTS'))!;
@@ -179,7 +183,7 @@ describe('describeAgentType', () => {
         d.inputBlocks.filter((b) => b.cacheMark).map((b) => [b.name.split(' (')[0], b.cacheMark]),
         [
           ['MESSAGE THREAD - EARLIER MESSAGES', '1h'],
-          ['COLLECTION DEADLINE', '1h'],
+          ['WEBSITE DOWNLOADS', '1h'],
           ['MESSAGE THREAD - NEW MESSAGES', '5m'],
         ],
       );

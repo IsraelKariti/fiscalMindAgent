@@ -1151,11 +1151,13 @@ export function filesByMessage(
 
 /**
  * How often a part of the planner's input changes (openspec
- * `planner-prompt-caching`): `fixed` after kickoff, `earlier` only grows,
+ * `planner-prompt-caching`): `fixed` after kickoff, `daily` changes once a
+ * day (at night, when the calendar of the instructions changes too),
+ * `earlier` only grows,
  * `stable` changes when the client's record changes, `volatile` changes on
  * most runs, `new` is what the client wrote since the agent's last message.
  */
-export type PlannerInputGroup = 'fixed' | 'earlier' | 'stable' | 'volatile' | 'new';
+export type PlannerInputGroup = 'fixed' | 'daily' | 'earlier' | 'stable' | 'volatile' | 'new';
 
 export interface PlannerInputSection {
   /** The section name exactly as its fence writes it. */
@@ -1180,7 +1182,7 @@ const everyType = (): boolean => true;
  * buildPrompt takes the order of the sections from this list, and the admin's
  * agent type screen and LLM stages page show it (openspec
  * `admin-agent-type-page`): moving a section is moving one entry here.
- * The groups stay in the order fixed → earlier → stable → volatile → new.
+ * The groups stay in the order fixed → daily → earlier → stable → volatile → new.
  */
 export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
   {
@@ -1196,6 +1198,14 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     appliesTo: everyType,
     holds: 'פסקת הדרישות של כל סוג מסמך בקטלוג, פעם אחת לכל סוג. שורה ב-REQUIRED DOCUMENTS מפנה לפסקה של הסוג שלה.',
     presentWhen: 'תמיד. תלוי רק בשנת המס, ולכן משתנה רק בגרסה חדשה של המערכת.',
+  },
+  {
+    name: PLATFORM_SECTIONS.deadline,
+    group: 'daily',
+    appliesTo: everyType,
+    holds: 'התאריך שעד אליו צריך לאסוף את כל המסמכים, ומספר הימים שנותרו.',
+    presentWhen: 'רק כשנקבע תאריך יעד. מספר הימים משתנה פעם ביום, בלילה, כשלוח התאריכים של ההנחיות מתחלף גם הוא. לכן הוא יושב לפני ההודעות.',
+    textId: 'collection_deadline',
   },
   {
     name: THREAD_SECTIONS.earlier,
@@ -1248,14 +1258,6 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     appliesTo: (profile) => profile.features.documentFetch,
     holds: 'כל אתר שאפשר להוריד ממנו מסמך: המסמכים שלו, מצב ההורדה, והפעולות שמותרות עכשיו.',
     presentWhen: 'רק כשיש אתר הורדה שמתאים ללקוח.',
-  },
-  {
-    name: PLATFORM_SECTIONS.deadline,
-    group: 'stable',
-    appliesTo: everyType,
-    holds: 'התאריך שעד אליו צריך לאסוף את כל המסמכים, ומספר הימים שנותרו.',
-    presentWhen: 'רק כשנקבע תאריך יעד. מספר הימים משתנה פעם ביום, ולכן זה הבלוק היציב האחרון.',
-    textId: 'collection_deadline',
   },
   {
     name: UNSENT_DRAFTS_SECTION,
@@ -1419,12 +1421,15 @@ export function buildPrompt(
   const volatileSections = sectionsInLayoutOrder('volatile', built);
   // Ordered by how often each part changes (openspec `planner-prompt-caching`):
   // the submitted questionnaire (fixed after kickoff), the document type
-  // requirements (the whole catalog: changed only by a deploy), the earlier
-  // conversation (only grows), then the stable sections, then the volatile
+  // requirements (the whole catalog: changed only by a deploy), the collection
+  // deadline (changes once a day, at night), the earlier conversation (only grows), then the stable sections, then the volatile
   // sections, then the client's new messages, which the model must read last. Each message carries its
   // files (openspec `planner-files-under-messages`).
   const attachments = filesByMessage(history, files, lostFiles, selfEvidentFiles);
-  const fixedParts = sectionsInLayoutOrder('fixed', built).map((s) => `${s}\n\n`);
+  // The collection deadline comes right after them (openspec `deadline-before-earlier-messages`): it
+  // changes once per UTC day, at night, and the calendar of the instructions already ends every cached
+  // start of the input once a night, so the earlier messages lose nothing more by standing after it.
+  const fixedParts = [...sectionsInLayoutOrder('fixed', built), ...sectionsInLayoutOrder('daily', built)].map((s) => `${s}\n\n`);
   const oldParts = buildOldConversationParts(token, earlier, attachments);
   // One block per section (openspec `cache-map-section-blocks`): a block ends
   // exactly where its section ends, and the separator opens the next block, so

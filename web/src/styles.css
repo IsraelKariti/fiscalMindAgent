@@ -6998,6 +6998,28 @@ div.llm-query-item > .llm-query-item-text {
     0 -7px 0 0 var(--bg),
     0 10px 18px -10px rgba(0, 0, 0, 0.75);
 }
+/* The title bar of a part of the request: the whole bar closes and opens the part. */
+.agent-type-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: background var(--speed) ease;
+}
+.agent-type-group-toggle:hover {
+  background: color-mix(in srgb, var(--part-color) 10%, var(--surface-raised));
+}
+.agent-type-group-toggle:focus-visible {
+  outline: 2px solid var(--primary-2);
+  outline-offset: -2px;
+}
+.agent-type-group-text {
+  flex: 1;
+  min-width: 0;
+}
+.agent-type-group.open > .agent-type-group-toggle > .agent-type-chevron {
+  transform: rotate(-90deg);
+}
 .agent-type-group-head h3 {
   margin: 0;
   color: color-mix(in srgb, var(--part-color) 45%, var(--text));

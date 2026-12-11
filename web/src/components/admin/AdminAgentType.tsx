@@ -39,6 +39,47 @@ const chevron = (
   </svg>
 );
 
+/**
+ * One part of the request (the tools, the system instructions, the input): its
+ * title bar and its blocks. A click anywhere on the title bar closes and opens
+ * the part; a closed part shows its title bar only. Open when the screen loads,
+ * and opened when the address names a section inside it.
+ */
+function PartGroup({ part, title, desc, count, openNow, children }: { part: string; title: string; desc: string; count: number; openNow?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  const toggle = () => setOpen((o) => !o);
+  useEffect(() => {
+    if (openNow) setOpen(true);
+  }, [openNow]);
+  return (
+    <section className={`agent-type-group ${open ? 'open' : ''}`} data-part={part}>
+      <div
+        className="agent-type-group-head agent-type-group-toggle"
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggle();
+          }
+        }}
+      >
+        {chevron}
+        <div className="agent-type-group-text">
+          <h3>
+            {title}
+            {count > 0 && <span className="agent-type-count">{count}</span>}
+          </h3>
+          <p className="muted">{desc}</p>
+        </div>
+      </div>
+      {open && <div className="agent-type-group-body">{children}</div>}
+    </section>
+  );
+}
+
 /** The name of a block exactly as the request writes it: the one English text of the screen. */
 function BlockName({ name }: { name: string }) {
   return (
@@ -420,9 +461,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
       {tab === 'prompt' && details && (
         <>
           {/* The request in send order: tools, then the system instructions, then the input. */}
-          <section className="agent-type-group" data-part="tools">
-            <GroupHead title={t.agentTypeToolsGroup} desc={t.agentTypeToolsGroupDesc} count={details.tools.length} />
-            <div className="agent-type-group-body">
+          <PartGroup part="tools" title={t.agentTypeToolsGroup} desc={t.agentTypeToolsGroupDesc} count={details.tools.length}>
               {details.tools.map((tool) => (
                 <div key={tool.name} className="agent-type-block-wrap" data-tool={tool.name}>
                   <FoldCard
@@ -439,12 +478,15 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
                   </FoldCard>
                 </div>
               ))}
-            </div>
-          </section>
+          </PartGroup>
 
-          <section className="agent-type-group" data-part="system">
-            <GroupHead title={t.agentTypeSystemGroup} desc={t.agentTypeSystemGroupDesc} count={details.systemBlocks.length} />
-            <div className="agent-type-group-body">
+          <PartGroup
+            part="system"
+            title={t.agentTypeSystemGroup}
+            desc={t.agentTypeSystemGroupDesc}
+            count={details.systemBlocks.length}
+            openNow={Boolean(linkedId) && details.systemBlocks.some((block) => block.sections.some((sec) => sec.id === linkedId))}
+          >
               {details.systemBlocks.map((block) => (
                 <div key={block.key} className="agent-type-block-wrap">
                   <FoldCard
@@ -475,12 +517,15 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
                   {block.cacheMark && <CacheMark kind={block.cacheMark} num={markNums.get(`system:${block.key}`) ?? 0} />}
                 </div>
               ))}
-            </div>
-          </section>
+          </PartGroup>
 
-          <section className="agent-type-group" data-part="input">
-            <GroupHead title={t.agentTypeInputGroup} desc={t.agentTypeInputGroupDesc} count={details.inputBlocks.length} />
-            <div className="agent-type-group-body">
+          <PartGroup
+            part="input"
+            title={t.agentTypeInputGroup}
+            desc={t.agentTypeInputGroupDesc}
+            count={details.inputBlocks.length}
+            openNow={Boolean(linkedId) && details.inputBlocks.some((block) => block.id === linkedId)}
+          >
               {details.inputBlocks.map((block) => (
                 <div key={block.name} className="agent-type-block-wrap">
                   <FoldCard
@@ -570,8 +615,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
                   {block.cacheMark && <CacheMark kind={block.cacheMark} num={markNums.get(`input:${block.name}`) ?? 0} />}
                 </div>
               ))}
-            </div>
-          </section>
+          </PartGroup>
         </>
       )}
     </div>

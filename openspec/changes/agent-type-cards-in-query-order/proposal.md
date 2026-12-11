@@ -15,7 +15,7 @@ Order:
 - The content of each list does not change.
 
 Hierarchy, three levels that look different from each other:
-- **Part of the request** (tools, system instructions, input): each has its header band and its own color. The side line of its blocks carries the same color.
+- **Part of the request** (tools, system instructions, input): each has its header band and its own color. The side line of its blocks carries the same color. A click on the header closes and opens the whole part.
 - **Block**: one card style in all three parts. The top of the card shows an arrow, the name of the block and a one-line note. A click on the top opens and closes the card.
   - Input block: the top shows the block name and what it holds. The open card shows when it is sent, how often it changes, and its text (RUN CONTEXT) or its list. **Changed**: "when it is sent" and "how often it changes" are no longer visible on a closed card.
   - Tools: each tool becomes its own block card (name, mark on a tool that ends a run). The open card shows its description and parameters. **Changed**: today all tools sit in one card.

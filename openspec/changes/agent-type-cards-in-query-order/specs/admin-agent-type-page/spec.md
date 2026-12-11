@@ -106,6 +106,8 @@ The prompt tab SHALL show three levels, and each level SHALL look different from
 
 A part of the request (the tools, the system instructions, the input) SHALL open with a header that shows its title, the number of its blocks and a note. Each of the three parts SHALL have its own color, different from the other two. The header of a part and the side line that runs beside its blocks SHALL carry that color.
 
+A click anywhere on the header of a part SHALL close the part: its blocks and its cache marks are hidden and only the header stays. A second click SHALL open it again. The header SHALL show a sign that tells whether the part is open or closed. All three parts SHALL be open when the screen loads. A closed part SHALL open when the address names a section or a block inside it.
+
 A block SHALL be a card of the one build that "The screen shows every block in the order it is sent" sets, the same in all three parts. Block cards SHALL be indented under the header of their part.
 
 A section inside a block SHALL be a row inside the block's card: the parts of the template, the rows of the intake questions list and the rows of the document types list. A section row SHALL be indented inside its card, SHALL have a lighter frame than a block card and a smaller title than a block. All section rows on the tab SHALL use the same style.
@@ -121,3 +123,15 @@ A section inside a block SHALL be a row inside the block's card: the parts of th
 #### Scenario: Sections look the same in every block
 - **WHEN** the admin opens the template block and the DOCUMENT TYPE REQUIREMENTS block
 - **THEN** a part of the template and a row of the document types list have the same frame and indent, and both are visibly smaller and lighter than a block card
+
+#### Scenario: Close a part
+- **WHEN** the admin clicks the header of the tools part
+- **THEN** the tool cards are hidden, the header of the tools part stays, and the system instructions and the input stay as they were
+
+#### Scenario: Open a part again
+- **WHEN** the admin clicks the header of a closed part
+- **THEN** its blocks are shown again
+
+#### Scenario: Address inside a closed part
+- **WHEN** the admin closes the input part and then opens `#/agents/annual_report_assistant/prompt/run_context`
+- **THEN** the input part opens and the RUN CONTEXT block is open and scrolled into view

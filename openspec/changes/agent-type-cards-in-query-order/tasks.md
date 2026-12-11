@@ -25,3 +25,7 @@
 - [x] 5.1 Open `#/agents/annual_report_assistant` in a headless browser with a minted admin cookie and take screenshots: three part colors; a closed tool, system block and input block have the same frame and head layout; INTAKE QUESTIONS opens to a list titled 17 and DOCUMENT TYPE REQUIREMENTS to a list titled 26; the last card is MESSAGE THREAD - NEW MESSAGES with its cache mark
 - [x] 5.2 Open `#/agents/declaration_of_capital`: no questions list anywhere, the document types list sits inside DOCUMENT TYPE REQUIREMENTS, the four cache marks keep their numbers, nothing follows the last input block
 - [x] 5.3 Run `npm run typecheck` and the test suite; both pass
+
+## 6. Parts close and open
+
+- [x] 6.1 In `AdminAgentType.tsx` add a part component whose title bar closes and opens its blocks (open at first, opened by an address inside it) and use it for the tools, the system instructions and the input; verify in a headless browser that a click hides the blocks of that part only and a second click shows them

@@ -175,4 +175,17 @@ describe('describeAgentType', () => {
     assert.ok(capital.documentTypes.length > 0 && capital.documentTypes.every((t) => t.key && t.name));
     assert.ok(annual.documentTypes.every((t) => t.key.startsWith('ar_')));
   });
+
+  it('each list sits in the input block that carries it, before the new messages', () => {
+    const blocksWith = (d: typeof capital, list: string) => d.inputBlocks.filter((b) => b.list === list).map((b) => b.name);
+    for (const d of [capital, annual]) assert.deepEqual(blocksWith(d, 'documentTypes'), ['DOCUMENT TYPE REQUIREMENTS']);
+    assert.deepEqual(blocksWith(annual, 'questions'), ['INTAKE QUESTIONS']);
+    assert.deepEqual(blocksWith(capital, 'questions'), []);
+    for (const d of [capital, annual]) {
+      const last = d.inputBlocks.length - 1;
+      assert.ok(d.inputBlocks[last]!.name.startsWith('MESSAGE THREAD - NEW MESSAGES'));
+      assert.equal(d.inputBlocks[last]!.list, undefined);
+      assert.ok(d.inputBlocks.every((b, i) => !b.list || i < last));
+    }
+  });
 });

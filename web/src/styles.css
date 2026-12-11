@@ -6943,12 +6943,15 @@ div.llm-query-item > .llm-query-item-text {
   gap: 6px;
   flex-wrap: wrap;
 }
-/* The prompt tab is a list of groups (variables, tools, system instructions,
-   input, questions, document types). Each group has a title bar that stays in
-   view while its cards scroll, and its cards sit on a side line that runs
-   from the title bar to the end of the group, so the start and the end of
-   each group are visible. Three depths, each with its own background:
-   title bar (lightest), card, row inside a card (darkest). */
+/* The prompt tab shows three levels, each with its own look:
+   1. a part of the request (tools, system instructions, input): a title bar
+      that stays in view while its cards scroll, in the color of the part; its
+      cards sit on a side line of the same color that runs to the end of the part;
+   2. a block: one card (.agent-type-fold), the same in every part;
+   3. a section inside a block (.agent-type-part): a smaller row on its own
+      thin side line inside the card — a part of the template, an intake
+      question, a document type.
+   The cache mark keeps its yellow and the linked mark its pink: no part uses them. */
 .agent-type-page {
   --at-line: rgba(148, 163, 216, 0.3);
   --at-line-soft: rgba(148, 163, 216, 0.2);
@@ -6971,6 +6974,14 @@ div.llm-query-item > .llm-query-item-text {
   gap: 12px;
   /* Twice the space between two groups than between two cards of one group. */
   margin-block-start: 20px;
+  /* The color of the part: the system instructions, and the groups of the variables tab. */
+  --part-color: var(--primary);
+}
+.agent-type-group[data-part='tools'] {
+  --part-color: var(--info);
+}
+.agent-type-group[data-part='input'] {
+  --part-color: var(--success);
 }
 .agent-type-group-head {
   position: sticky;
@@ -6980,7 +6991,7 @@ div.llm-query-item > .llm-query-item-text {
   padding: 12px 18px;
   background: var(--surface-raised);
   border: 1px solid var(--at-line-strong);
-  border-inline-start: 4px solid var(--primary);
+  border-inline-start: 6px solid var(--part-color);
   border-radius: 12px;
   /* Hides the cards that scroll in the 6px above the bar, and lifts the bar off the cards under it. */
   box-shadow:
@@ -6989,6 +7000,7 @@ div.llm-query-item > .llm-query-item-text {
 }
 .agent-type-group-head h3 {
   margin: 0;
+  color: color-mix(in srgb, var(--part-color) 45%, var(--text));
   font-size: 1.35rem;
   line-height: 1.3;
 }
@@ -7001,9 +7013,9 @@ div.llm-query-item > .llm-query-item-text {
   margin-inline-start: 10px;
   padding: 1px 9px;
   border-radius: 999px;
-  background: var(--primary-soft);
-  border: 1px solid rgba(139, 92, 246, 0.45);
-  color: #d6c8ff;
+  background: color-mix(in srgb, var(--part-color) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--part-color) 45%, transparent);
+  color: color-mix(in srgb, var(--part-color) 35%, var(--text));
   font-size: 0.85rem;
   font-weight: 700;
   line-height: 1.5;
@@ -7016,7 +7028,7 @@ div.llm-query-item > .llm-query-item-text {
   gap: 12px;
   margin-inline-start: 14px;
   padding-inline-start: 16px;
-  border-inline-start: 2px solid var(--at-line);
+  border-inline-start: 3px solid color-mix(in srgb, var(--part-color) 55%, transparent);
 }
 /* One block and the cache mark after it. */
 .agent-type-block-wrap {
@@ -7108,30 +7120,45 @@ div.llm-query-item > .llm-query-item-text {
   font-weight: 700;
   font-size: 1rem;
 }
+/* The sections of one block: on their own thin side line, one step in from the card. */
 .agent-type-parts-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  margin-inline-start: 8px;
+  padding-inline-start: 14px;
+  border-inline-start: 2px solid var(--at-line-soft);
 }
-.agent-type-part,
-.agent-type-item {
-  border: 1px solid var(--at-line);
-  border-radius: 10px;
+/* One section inside a block: a lighter frame and smaller text than a block card. */
+.agent-type-part {
+  border: 1px solid var(--at-line-soft);
+  border-radius: 8px;
   background: var(--bg-soft);
+  font-size: 0.95rem;
 }
-.agent-type-item {
-  padding: 14px 16px;
+/* A section with no text to open (an intake question, a document type). */
+.agent-type-part-plain {
+  padding: 9px 14px;
 }
-.agent-type-item + .agent-type-item {
-  margin-block-start: 10px;
+.agent-type-part-split {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+/* The list an input block carries, under its facts. */
+.agent-type-block-list {
+  margin-block-start: 16px;
+  padding-block-start: 14px;
+  border-top: 1px solid var(--at-line-soft);
 }
 .agent-type-part-top {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 9px 14px;
   cursor: pointer;
-  border-radius: 9px;
+  border-radius: 7px;
   transition: background var(--speed) ease;
 }
 .agent-type-part-top:hover {
@@ -7187,6 +7214,12 @@ div.llm-query-item > .llm-query-item-text {
   margin: 14px 0 0;
   padding-block-start: 14px;
   border-top: 1px solid var(--at-line-soft);
+}
+/* The facts of an input block open its body: no line above them. */
+.agent-type-fold-body > .agent-type-facts:first-child {
+  margin: 0;
+  padding-block-start: 0;
+  border-top: none;
 }
 .agent-type-facts dt {
   color: var(--text-muted);
@@ -7285,25 +7318,8 @@ div.llm-query-item > .llm-query-item-text {
 .agent-type-cache-mark svg {
   flex: none;
 }
-/* A plain list inside one card (variables, questions, document types): one row per item, a line between rows. */
-.agent-type-page .agent-type-list {
-  padding-block: 6px;
-}
-.agent-type-row {
-  padding-block: 12px;
-  border-top: 1px solid var(--at-line-soft);
-}
-.agent-type-row:first-child {
-  border-top: none;
-}
-.agent-type-row-split {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
 .agent-type-tool-desc {
-  margin: 8px 0;
+  margin: 0 0 10px;
   unicode-bidi: plaintext;
   text-align: start;
 }

@@ -1051,7 +1051,6 @@ const he = {
   agentTypeBlockTextNote: 'הטקסט של הבלוק. המשתנים המסומנים בצהוב מתמלאים בכל ריצה.',
   agentTypeToolsGroup: 'כלים',
   agentTypeToolsGroupDesc: 'נשלחים ראשונים. הרשימה והסדר זהים בכל בקשה של הסוכן.',
-  agentTypeToolsTitle: 'רשימת הכלים',
   agentTypeToolTerminal: 'מסיים ריצה',
   agentTypeSystemGroup: 'הנחיות המערכת',
   agentTypeSystemGroupDesc: 'נשלחות אחרי הכלים. ארבעה בלוקים, שמחוברים יחד להנחיות המלאות.',
@@ -1076,7 +1075,6 @@ const he = {
     volatile: 'משתנה ברוב הריצות',
     new: 'חדש בכל ריצה',
   } as Record<string, string>,
-  agentTypeBlockHolds: 'מה יש בו',
   agentTypeBlockWhen: 'מתי נשלח',
   agentTypeBlockChanges: 'כמה הוא משתנה',
   agentTypeCacheMarks: {
@@ -1084,11 +1082,9 @@ const he = {
     '1h': 'נשמר במטמון לשעה',
   } as Record<string, string>,
   agentTypeQuestionsTitle: 'שאלות הפתיחה',
-  agentTypeQuestionsDesc: 'השאלות הקבועות שהסוכן שואל את הלקוח בשיחה.',
   agentTypeQuestionDecides: 'קובעת את',
   agentTypeQuestionDecidesNone: 'לא קובעת סוג מסמך',
   agentTypeDocsTitle: 'סוגי המסמכים',
-  agentTypeDocsDesc: 'סוגי המסמכים שהסוכן אוסף.',
   agentTypeCopyBlock: 'העתקת הבלוק',
   // The template block shown as parts (openspec `admin-agent-type-page`).
   agentTypePartOpening: 'פתיחה',

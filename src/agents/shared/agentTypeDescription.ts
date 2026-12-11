@@ -1,5 +1,6 @@
 import { TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson } from '../declarationOfCapital/decisionTools.js';
 import {
+  INTAKE_QUESTIONS_SECTION,
   PLANNER_CACHE_BOUNDARY_GROUPS,
   PLATFORM_SECTIONS,
   PROMPT_PLACEHOLDER_CHANGES,
@@ -8,6 +9,7 @@ import {
   SYSTEM_BLOCK_SEPARATOR,
   plannerInputSectionsFor,
   systemPromptBlocks,
+  TYPE_REQUIREMENTS_SECTION,
   type PlannerInputGroup,
   type SystemBlockKey,
 } from '../declarationOfCapital/prompt.js';
@@ -38,8 +40,9 @@ export interface AgentTypeDescription {
   /**
    * The blocks of the planner's input this agent type can send, in order; `holds` and `presentWhen` are Hebrew.
    * A block whose wording is a text file (RUN CONTEXT) also carries that text, unfilled, and the `id` of its address.
+   * `list` names the list of this description the block carries (`questions` or `documentTypes`): the screen shows it inside the block.
    */
-  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null; id?: string; text?: string }[];
+  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null; id?: string; text?: string; list?: InputBlockList }[];
   /** The planner's tools in the order every request carries them; `terminal` = an accepted call ends the run. */
   tools: (DecisionToolJson & { terminal: boolean })[];
   /** How the document list is first settled: a questionnaire, or questions asked in the chat. */
@@ -47,6 +50,9 @@ export interface AgentTypeDescription {
   questions: { key: string; textHe: string; decides: string[] }[];
   documentTypes: { key: string; name: string }[];
 }
+
+/** A list of the description that one input block carries in the request. */
+export type InputBlockList = 'questions' | 'documentTypes';
 
 /**
  * One section of the system instructions as the screen shows and links it (`#/agents/<agentType>/prompt/<id>`):
@@ -138,12 +144,15 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
   const cacheMarkOf = (name: string): CacheMarkKind | null => (storedAfter.has(name) ? cacheTtl : name === sections.at(-1)?.name ? LOOP_CACHE_TTL : null);
   // The one input block whose wording is a text file: shown with its text and reachable by its own address.
   const textOf = (name: string): { id?: string; text?: string } => (name === PLATFORM_SECTIONS.runContext ? { id: RUN_CONTEXT_TEXT_ID, text: RUN_CONTEXT_TEXT } : {});
+  // The input blocks that carry a list of this description: the catalog, and the fixed intake questions.
+  const listOf = (name: string): { list?: InputBlockList } =>
+    name === TYPE_REQUIREMENTS_SECTION ? { list: 'documentTypes' } : name === INTAKE_QUESTIONS_SECTION ? { list: 'questions' } : {};
   return {
     agentType: profile.agentType,
     systemBlocks,
     systemBlockSeparator: SYSTEM_BLOCK_SEPARATOR,
     variables: [...systemVariables(systemBlocks.flatMap((block) => block.sections)), ...runContextVariables()],
-    inputBlocks: sections.map(({ name, group, holds, presentWhen }) => ({ name, group, holds, presentWhen, cacheMark: cacheMarkOf(name), ...textOf(name) })),
+    inputBlocks: sections.map(({ name, group, holds, presentWhen }) => ({ name, group, holds, presentWhen, cacheMark: cacheMarkOf(name), ...textOf(name), ...listOf(name) })),
     tools: toolJsonSchemas(profile.tools).map((tool) => ({ ...tool, terminal: terminal.has(tool.name) })),
     intake: profile.intake,
     questions: profile.questions.map((q) => ({ key: q.key, textHe: q.textHe, decides: [...q.decides] })),

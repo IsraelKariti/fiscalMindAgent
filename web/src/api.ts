@@ -1203,7 +1203,7 @@ export interface AgentTypeDetails {
    * The blocks of the input in order; `holds` and `presentWhen` are Hebrew. A block whose wording is a
    * text file (RUN CONTEXT) also carries that text, unfilled, and the `id` of its address.
    */
-  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null; id?: string; text?: string }[];
+  inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null; id?: string; text?: string; list?: 'questions' | 'documentTypes' }[];
   /** `terminal` = an accepted call of the tool ends the run. */
   tools: (LlmStageTool & { terminal: boolean })[];
   intake: 'form' | 'questions';

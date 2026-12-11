@@ -68,15 +68,17 @@ function CacheMark({ kind, num }: { kind: CacheMarkKind; num: number }) {
 }
 
 /**
- * A card that opens and closes on a click on its top (title and note): no
- * separate button. A click inside the open body does not close it, so the
- * text can be selected.
+ * The one card of a block, in all three parts of the request (a tool, a block
+ * of the system instructions, a block of the input): it opens and closes on a
+ * click on its top (name and note), with no separate button. A click inside
+ * the open body does not close it, so the text can be selected.
  */
 function FoldCard({
   head,
   note,
   defaultOpen,
   sectionId,
+  inputBlock,
   linked,
   openNow,
   children,
@@ -86,6 +88,8 @@ function FoldCard({
   defaultOpen?: boolean;
   /** The id of the one section this card is; a link to it lands here. */
   sectionId?: string;
+  /** The name of the input block this card is, as the request writes it. */
+  inputBlock?: string;
   /** The address names this card's section: it is marked. */
   linked?: boolean;
   /** The address names this card's section, or a part inside it: the card opens. */
@@ -98,7 +102,7 @@ function FoldCard({
     if (openNow) setOpen(true);
   }, [openNow]);
   return (
-    <section className={`card agent-type-fold ${open ? 'open' : ''} ${linked ? 'agent-type-linked' : ''}`} data-section-id={sectionId}>
+    <section className={`card agent-type-fold ${open ? 'open' : ''} ${linked ? 'agent-type-linked' : ''}`} data-section-id={sectionId} data-input-block={inputBlock}>
       <div
         className="agent-type-fold-top"
         role="button"
@@ -290,8 +294,11 @@ function VariablesTab({ agentType, details }: { agentType: string; details: Agen
  * One agent type as its planner sends it to the model (openspec
  * `admin-agent-type-page`): on the prompt tab every block in the order of the
  * request — the tools, the system instructions, the input — each in its own
- * card, with the cache marks between them; then the intake questions and the
- * document types. The variables and the models have their own tabs. Served
+ * card, with the cache marks between them. Three levels that look different:
+ * a part of the request (a title bar and a color), a block (one card, the same
+ * in every part), a section inside a block (a row). The intake questions and
+ * the document types are rows inside the input block that carries them, so
+ * nothing follows the last block of the input. The variables and the models have their own tabs. Served
  * from the lists the planner itself reads, so it cannot drift from the
  * request. Read-only; Hebrew except for the block names and the texts the
  * model itself receives.
@@ -416,19 +423,22 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
           <section className="agent-type-group" data-part="tools">
             <GroupHead title={t.agentTypeToolsGroup} desc={t.agentTypeToolsGroupDesc} count={details.tools.length} />
             <div className="agent-type-group-body">
-              <FoldCard head={<h4>{t.agentTypeToolsTitle}</h4>}>
-                {details.tools.map((tool) => (
-                  <div key={tool.name} className="agent-type-item">
-                    <div className="agent-type-block-head">
-                      <BlockName name={tool.name} />
-                      {tool.terminal && <span className="badge badge-pending">{t.agentTypeToolTerminal}</span>}
-                    </div>
+              {details.tools.map((tool) => (
+                <div key={tool.name} className="agent-type-block-wrap" data-tool={tool.name}>
+                  <FoldCard
+                    head={
+                      <>
+                        <BlockName name={tool.name} />
+                        {tool.terminal && <span className="badge badge-pending">{t.agentTypeToolTerminal}</span>}
+                      </>
+                    }
+                  >
                     {/* The description is the text the model receives, so it is shown as written. */}
                     <p className="muted agent-type-tool-desc">{tool.description}</p>
                     <SchemaBlock schema={tool.parameters} label={t.llmStageToolParams} />
-                  </div>
-                ))}
-              </FoldCard>
+                  </FoldCard>
+                </div>
+              ))}
             </div>
           </section>
 
@@ -473,14 +483,20 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
             <div className="agent-type-group-body">
               {details.inputBlocks.map((block) => (
                 <div key={block.name} className="agent-type-block-wrap">
-                  <section className={`card ${block.id && block.id === linkedId ? 'agent-type-linked' : ''}`} data-input-block={block.name} data-section-id={block.id}>
-                    <div className="agent-type-block-head">
-                      <BlockName name={block.name} />
-                      {block.id && <SectionLink agentType={agentType} sectionId={block.id} />}
-                    </div>
+                  <FoldCard
+                    head={
+                      <>
+                        <BlockName name={block.name} />
+                        {block.id && <SectionLink agentType={agentType} sectionId={block.id} />}
+                      </>
+                    }
+                    note={block.holds}
+                    sectionId={block.id}
+                    inputBlock={block.name}
+                    linked={Boolean(block.id) && block.id === linkedId}
+                    openNow={Boolean(block.id) && block.id === linkedId}
+                  >
                     <dl className="agent-type-facts">
-                      <dt>{t.agentTypeBlockHolds}</dt>
-                      <dd>{block.holds}</dd>
                       <dt>{t.agentTypeBlockWhen}</dt>
                       <dd>{block.presentWhen}</dd>
                       <dt>{t.agentTypeBlockChanges}</dt>
@@ -496,58 +512,64 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
                         </div>
                       </div>
                     )}
-                  </section>
+                    {/* The list this block carries in the request: one row per item, the same row as a part of the template. */}
+                    {block.list === 'questions' && details.questions.length > 0 && (
+                      <div className="agent-type-parts agent-type-block-list" data-block-list="questions">
+                        <div className="agent-type-parts-bar">
+                          <span className="agent-type-parts-title">
+                            {t.agentTypeQuestionsTitle}
+                            <span className="agent-type-count">{details.questions.length}</span>
+                          </span>
+                        </div>
+                        <div className="agent-type-parts-list">
+                          {details.questions.map((q) => (
+                            <div key={q.key} className="agent-type-part agent-type-part-plain" data-question={q.key}>
+                              <div>{q.textHe}</div>
+                              <div className="muted">
+                                <span className="mono" dir="ltr">
+                                  {q.key}
+                                </span>
+                                {' · '}
+                                {q.decides.length > 0 ? (
+                                  <>
+                                    {t.agentTypeQuestionDecides}{' '}
+                                    <span className="mono" dir="ltr">
+                                      {q.decides.join(', ')}
+                                    </span>
+                                  </>
+                                ) : (
+                                  t.agentTypeQuestionDecidesNone
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {block.list === 'documentTypes' && (
+                      <div className="agent-type-parts agent-type-block-list" data-block-list="documentTypes">
+                        <div className="agent-type-parts-bar">
+                          <span className="agent-type-parts-title">
+                            {t.agentTypeDocsTitle}
+                            <span className="agent-type-count">{details.documentTypes.length}</span>
+                          </span>
+                        </div>
+                        <div className="agent-type-parts-list">
+                          {details.documentTypes.map((type) => (
+                            <div key={type.key} className="agent-type-part agent-type-part-plain agent-type-part-split" data-document-type={type.key}>
+                              <span>{type.name}</span>
+                              <span className="muted mono" dir="ltr">
+                                {type.key}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </FoldCard>
                   {block.cacheMark && <CacheMark kind={block.cacheMark} num={markNums.get(`input:${block.name}`) ?? 0} />}
                 </div>
               ))}
-            </div>
-          </section>
-
-          {/* Shown only for an agent type that asks intake questions in the chat. */}
-          {details.questions.length > 0 && (
-            <section className="agent-type-group" data-part="questions">
-              <GroupHead title={t.agentTypeQuestionsTitle} desc={t.agentTypeQuestionsDesc} count={details.questions.length} />
-              <div className="agent-type-group-body">
-                <div className="card agent-type-list">
-                  {details.questions.map((q) => (
-                    <div key={q.key} className="agent-type-row">
-                      <div>{q.textHe}</div>
-                      <div className="muted">
-                        <span className="mono" dir="ltr">
-                          {q.key}
-                        </span>
-                        {' · '}
-                        {q.decides.length > 0 ? (
-                          <>
-                            {t.agentTypeQuestionDecides}{' '}
-                            <span className="mono" dir="ltr">
-                              {q.decides.join(', ')}
-                            </span>
-                          </>
-                        ) : (
-                          t.agentTypeQuestionDecidesNone
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
-
-          <section className="agent-type-group" data-part="documents">
-            <GroupHead title={t.agentTypeDocsTitle} desc={t.agentTypeDocsDesc} count={details.documentTypes.length} />
-            <div className="agent-type-group-body">
-              <div className="card agent-type-list">
-                {details.documentTypes.map((type) => (
-                  <div key={type.key} className="agent-type-row agent-type-row-split">
-                    <span>{type.name}</span>
-                    <span className="muted mono" dir="ltr">
-                      {type.key}
-                    </span>
-                  </div>
-                ))}
-              </div>
             </div>
           </section>
         </>

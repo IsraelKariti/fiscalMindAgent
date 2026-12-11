@@ -57,15 +57,15 @@ The tools SHALL be shown in the order the request carries them, one card per too
 
 #### Scenario: Annual report has its own template
 - **WHEN** the screen of the annual report agent type opens
-- **THEN** the template block shows the annual report template, and the input-safety block names INTAKE QUESTIONS
+- **THEN** the template block shows the annual report template, and the input-safety block names INTAKE QUESTIONS AND ANSWERS
 
 #### Scenario: Input order
 - **WHEN** the screen of the declaration of capital agent type opens
-- **THEN** the input starts with SUBMITTED QUESTIONNAIRE and DOCUMENT TYPE REQUIREMENTS, ends with RUN CONTEXT and then MESSAGE THREAD - NEW MESSAGES, and INTAKE QUESTIONS is not shown
+- **THEN** the input starts with SUBMITTED QUESTIONNAIRE and DOCUMENT TYPE REQUIREMENTS, ends with RUN CONTEXT and then MESSAGE THREAD - NEW MESSAGES, and INTAKE QUESTIONS AND ANSWERS is not shown
 
 #### Scenario: Annual report input blocks
 - **WHEN** the screen of the annual report agent type opens
-- **THEN** INTAKE QUESTIONS is shown and SUBMITTED QUESTIONNAIRE is not
+- **THEN** INTAKE QUESTIONS AND ANSWERS is shown and SUBMITTED QUESTIONNAIRE is not
 
 #### Scenario: Closed input block
 - **WHEN** the screen of an agent type opens
@@ -142,7 +142,7 @@ The planner SHALL still send the template as one text inside the system instruct
 
 #### Scenario: Other agent type
 - **WHEN** the prompt tab of the annual report agent type opens
-- **THEN** the template card shows the parts of the annual report template, including "שאלות הבירור הקבועות (מקטע INTAKE QUESTIONS, הכלי `record_answer`)"
+- **THEN** the template card shows the parts of the annual report template, including "שאלות הבירור הקבועות (מקטע INTAKE QUESTIONS AND ANSWERS, הכלי `record_answer`)"
 
 #### Scenario: The request does not change
 - **WHEN** the planner builds a request after this change
@@ -227,12 +227,12 @@ The screen SHALL show, with an icon and one line of text, each place where an An
 
 #### Scenario: The deadline block is before the earlier messages
 - **WHEN** the prompt tab of an agent type opens
-- **THEN** the COLLECTION DEADLINE block is shown directly after DOCUMENT TYPE REQUIREMENTS and directly before MESSAGE THREAD - EARLIER MESSAGES, its "how often it changes" line says that it changes once a day, and no cache mark follows it
+- **THEN** the WHATSAPP TEMPLATES block is shown directly after DOCUMENT TYPE REQUIREMENTS, the COLLECTION DEADLINE block is shown directly after it and directly before MESSAGE THREAD - EARLIER MESSAGES, its "how often it changes" line says that it changes once a day, and no cache mark follows it
 
 ### Requirement: The screen shows the intake questions and the document types
 The screen SHALL show the intake questions of the agent type with the text of each question, its key and the document types its answer decides. The screen SHALL show the document types of the agent type's catalog with the key and name of each.
 
-Each list SHALL be shown inside the card of the input block that carries it in the request: the intake questions inside the `INTAKE QUESTIONS` block, the document types inside the `DOCUMENT TYPE REQUIREMENTS` block. The screen SHALL NOT show either list anywhere else on the prompt tab. When the planner moves one of these blocks, its list SHALL move with it, with no separate edit of the screen.
+Each list SHALL be shown inside the card of the input block that carries it in the request: the intake questions inside the `INTAKE QUESTIONS AND ANSWERS` block, the document types inside the `DOCUMENT TYPE REQUIREMENTS` block. The screen SHALL NOT show either list anywhere else on the prompt tab. When the planner moves one of these blocks, its list SHALL move with it, with no separate edit of the screen.
 
 Each list SHALL be shown in the open body of its block, under a title that shows the number of its rows.
 
@@ -243,7 +243,7 @@ For an agent type with no intake questions the screen SHALL NOT show an intake q
 - **THEN** no intake questions list is shown anywhere on the prompt tab
 
 #### Scenario: Agent type with intake questions
-- **WHEN** the admin opens the INTAKE QUESTIONS block on the screen of the annual report agent type
+- **WHEN** the admin opens the INTAKE QUESTIONS AND ANSWERS block on the screen of the annual report agent type
 - **THEN** its seventeen intake questions are listed under a title with the count 17, each with its text, its key and the document types it decides
 
 #### Scenario: Document types sit in their block
@@ -252,7 +252,7 @@ For an agent type with no intake questions the screen SHALL NOT show an intake q
 
 #### Scenario: Lists come before the new messages
 - **WHEN** the screen of the annual report agent type opens
-- **THEN** the DOCUMENT TYPE REQUIREMENTS block and the INTAKE QUESTIONS block, which hold the two lists, are both above the MESSAGE THREAD - NEW MESSAGES block
+- **THEN** the DOCUMENT TYPE REQUIREMENTS block and the INTAKE QUESTIONS AND ANSWERS block, which hold the two lists, are both above the MESSAGE THREAD - NEW MESSAGES block
 
 ### Requirement: The screen is in Hebrew, right to left, and uses the screen width
 Every text of the screen SHALL be in Hebrew and read right to left, except the block names, tool names and keys, and the texts the model itself receives (a tool description is shown as written). The screen SHALL call the parts "blocks", not "sections". On a laptop screen the content SHALL use the whole width with slim side margins; on a large monitor the content SHALL stop at a maximum width and keep side margins.

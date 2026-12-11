@@ -927,7 +927,8 @@ An item starts at a line with the item start of its section:
 - `REQUIRED DOCUMENTS`: a line that starts with `[id: ...]`. One card per document row.
 - `FILES`: a card inside a card. An outer card starts at a `Message #number` line, at the start of the section or after a blank line, and holds the heading lines of that message and all its files. Inside it, each file is an inner card that starts at a file line (an indented line that starts with `- `) and holds the file line and its content analysis line. The heading lines of the message are plain text inside the outer card. An inner card SHALL be told apart from its outer card by its own border and a background shade that is not the dark background of the outer card. Two neighbor inner cards of one outer card SHALL have different background shades; plain text between two inner cards SHALL NOT break the pattern, and the pattern SHALL start again in each outer card.
 - `WEBSITE DOWNLOADS`: a line that starts with `— מקור: `. One card per site; the card ends at the next blank line.
-- `WHATSAPP CHANNEL`: a line that starts with `[template_id: ` or `[hidden] `. One card per template.
+- `WHATSAPP TEMPLATES`: a line that starts with `[template_id: ` or `[hidden] `. One card per template.
+- `WHATSAPP CHANNEL`, in a call recorded while it still listed the templates: a line that starts with `[template_id: ` or `[hidden] `. One card per template.
 - `UNSENT DRAFTS`: a line that starts with `[draft number]`, at the start of the section or after a blank line. One card per draft.
 - `TEAM QUESTIONS`: a line that starts with `[question number]`, after a blank line. One card per question.
 - `VERIFICATION RESULTS`: a line that starts with `[document id: `. One card per checked file.

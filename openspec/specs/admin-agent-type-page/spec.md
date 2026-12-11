@@ -33,13 +33,15 @@ The screen SHALL show the agent type's icon, name, description and its id as the
 - **THEN** it shows the annual report icon, name and description, and the id `annual_report_assistant`
 
 ### Requirement: The screen shows every block in the order it is sent
-The screen SHALL show the parts of the planner's request in the order the model receives them: the tools first, then the system instructions, then the input. Every block of the system instructions and every block of the input SHALL be its own card, visually separate from the next one. The blocks SHALL NOT be numbered.
+The screen SHALL show the parts of the planner's request in the order the model receives them: the tools first, then the system instructions, then the input. Every tool, every block of the system instructions and every block of the input SHALL be its own card, visually separate from the next one. The blocks SHALL NOT be numbered.
 
-The system instructions SHALL be four blocks in this order: the prompt template of the agent type, the scheduling contract, the input-safety rule, the `send_at` calendar. Each SHALL have a title, a note saying what it is for and when its text changes, its full text, and a copy control that copies its text only. The template block SHALL show its full text as parts that open and close (see "The template block is shown as parts"); the other three blocks SHALL show their text as one text. A card that hides its text SHALL open and close on a click anywhere on its top (title and note); it SHALL NOT have a separate button for this, and a click inside the open text SHALL NOT close it. Joined in order, the block texts SHALL equal the system instructions the planner sends for this agent type, except that a value filled per client is shown as its variable. The template block SHALL be open when the screen loads. The calendar block SHALL show the calendar of the current day. The input-safety block SHALL name the platform blocks of this agent type.
+Every block card, in all three parts, SHALL have the same build: a top that shows the name of the block and a one-line note, and a body that is hidden until the card is opened. A card SHALL open and close on a click anywhere on its top; it SHALL NOT have a separate button for this, and a click inside the open body SHALL NOT close it.
 
-Each input block SHALL show its name exactly as the request writes it (for example `REQUIRED DOCUMENTS`), what it holds, when it is sent, and how often it changes. A block this agent type never sends SHALL NOT be shown. The list SHALL follow the planner: when the planner's order changes, the screen SHALL show the new order with no separate edit of the screen.
+The system instructions SHALL be four blocks in this order: the prompt template of the agent type, the scheduling contract, the input-safety rule, the `send_at` calendar. Each SHALL have a title, a note saying what it is for and when its text changes, its full text, and a copy control that copies its text only. The template block SHALL show its full text as parts that open and close (see "The template block is shown as parts"); the other three blocks SHALL show their text as one text. Joined in order, the block texts SHALL equal the system instructions the planner sends for this agent type, except that a value filled per client is shown as its variable. The template block SHALL be open when its part is opened. The calendar block SHALL show the calendar of the current day. The input-safety block SHALL name the platform blocks of this agent type.
 
-The tools SHALL be shown in the order the request carries them: each with its name, its description as the model receives it, its parameters, and a mark on the tools that end a run.
+Each input block SHALL show on its top its name exactly as the request writes it (for example `REQUIRED DOCUMENTS`) and, as its note, what it holds. Its open body SHALL show when it is sent and how often it changes. Every input block SHALL be closed when its part is opened, except a block the address names. A block this agent type never sends SHALL NOT be shown. The list SHALL follow the planner: when the planner's order changes, the screen SHALL show the new order with no separate edit of the screen.
+
+The tools SHALL be shown in the order the request carries them, one card per tool. The top of a tool card SHALL show its name and a mark on a tool that ends a run. Its open body SHALL show its description as the model receives it and its parameters. Every tool card SHALL be closed when its part is opened.
 
 #### Scenario: Order of the parts
 - **WHEN** the screen of an agent type opens
@@ -65,16 +67,28 @@ The tools SHALL be shown in the order the request carries them: each with its na
 - **WHEN** the screen of the annual report agent type opens
 - **THEN** INTAKE QUESTIONS is shown and SUBMITTED QUESTIONNAIRE is not
 
+#### Scenario: Closed input block
+- **WHEN** the screen of an agent type opens
+- **THEN** the REQUIRED DOCUMENTS card is closed and shows its name and what it holds
+
+#### Scenario: Open input block
+- **WHEN** the admin clicks the top of the REQUIRED DOCUMENTS card
+- **THEN** the card also shows when the block is sent and how often it changes
+
 #### Scenario: Block that is not always sent
-- **WHEN** the admin reads the UNSENT DRAFTS block
+- **WHEN** the admin opens the UNSENT DRAFTS block
 - **THEN** it says the block is sent only when the agent has drafts that were not delivered
 
 #### Scenario: Tools differ per agent type
 - **WHEN** the screen of the annual report agent type opens
 - **THEN** the tool list holds `record_answer` and does not hold `state_cost` or `state_vehicle`
 
+#### Scenario: One card per tool
+- **WHEN** the admin clicks the top of the `set_required` card
+- **THEN** that card shows the description and the parameters of `set_required`, and the other tool cards stay closed
+
 #### Scenario: Ending tools
-- **WHEN** the admin reads the tool list
+- **WHEN** the admin reads the tool cards without opening them
 - **THEN** `send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined` and `wait` are marked as tools that end a run
 
 #### Scenario: Copy a block
@@ -197,7 +211,7 @@ The screen SHALL show, with an icon and one line of text, each place where an An
 
 #### Scenario: Lifetime of one hour
 - **WHEN** the cache lifetime of this agent type is one hour
-- **THEN** the marks after the calendar, the earlier messages and COLLECTION DEADLINE say one hour, and the mark after the new messages says 5 minutes
+- **THEN** the marks after the calendar, the earlier messages and WEBSITE DOWNLOADS say one hour, and the mark after the new messages says 5 minutes
 
 #### Scenario: Lifetime differs per agent type
 - **WHEN** the cache lifetime is one hour for the capital declaration agent and 5 minutes for the annual report agent
@@ -205,22 +219,40 @@ The screen SHALL show, with an icon and one line of text, each place where an An
 
 #### Scenario: Four marks
 - **WHEN** the prompt tab of an agent type opens
-- **THEN** a cache mark is shown after the calendar, after MESSAGE THREAD - EARLIER MESSAGES, after COLLECTION DEADLINE and after MESSAGE THREAD - NEW MESSAGES, and after no other block
+- **THEN** a cache mark is shown after the calendar, after MESSAGE THREAD - EARLIER MESSAGES, after WEBSITE DOWNLOADS and after MESSAGE THREAD - NEW MESSAGES, and after no other block
 
 #### Scenario: Numbered marks
 - **WHEN** the prompt tab of an agent type opens
-- **THEN** the mark after the calendar shows 1, the mark after MESSAGE THREAD - EARLIER MESSAGES shows 2, the mark after COLLECTION DEADLINE shows 3 and the mark after MESSAGE THREAD - NEW MESSAGES shows 4
+- **THEN** the mark after the calendar shows 1, the mark after MESSAGE THREAD - EARLIER MESSAGES shows 2, the mark after WEBSITE DOWNLOADS shows 3 and the mark after MESSAGE THREAD - NEW MESSAGES shows 4
+
+#### Scenario: The deadline block is before the earlier messages
+- **WHEN** the prompt tab of an agent type opens
+- **THEN** the COLLECTION DEADLINE block is shown directly after DOCUMENT TYPE REQUIREMENTS and directly before MESSAGE THREAD - EARLIER MESSAGES, its "how often it changes" line says that it changes once a day, and no cache mark follows it
 
 ### Requirement: The screen shows the intake questions and the document types
-The screen SHALL show the intake questions of the agent type with the text of each question and the document types its answer decides. For an agent type with no intake questions the screen SHALL NOT show an intake questions area at all. The screen SHALL show the document types of the agent type's catalog with the key and name of each.
+The screen SHALL show the intake questions of the agent type with the text of each question, its key and the document types its answer decides. The screen SHALL show the document types of the agent type's catalog with the key and name of each.
+
+Each list SHALL be shown inside the card of the input block that carries it in the request: the intake questions inside the `INTAKE QUESTIONS` block, the document types inside the `DOCUMENT TYPE REQUIREMENTS` block. The screen SHALL NOT show either list anywhere else on the prompt tab. When the planner moves one of these blocks, its list SHALL move with it, with no separate edit of the screen.
+
+Each list SHALL be shown in the open body of its block, under a title that shows the number of its rows.
+
+For an agent type with no intake questions the screen SHALL NOT show an intake questions list at all.
 
 #### Scenario: Agent type with no intake questions
 - **WHEN** the screen of the declaration of capital agent type opens
-- **THEN** no intake questions area is shown
+- **THEN** no intake questions list is shown anywhere on the prompt tab
 
 #### Scenario: Agent type with intake questions
+- **WHEN** the admin opens the INTAKE QUESTIONS block on the screen of the annual report agent type
+- **THEN** its seventeen intake questions are listed under a title with the count 17, each with its text, its key and the document types it decides
+
+#### Scenario: Document types sit in their block
+- **WHEN** the admin opens the DOCUMENT TYPE REQUIREMENTS block on the screen of the annual report agent type
+- **THEN** its twenty-six document types are listed under a title with the count 26, each with its name and its key
+
+#### Scenario: Lists come before the new messages
 - **WHEN** the screen of the annual report agent type opens
-- **THEN** its seven intake questions are listed
+- **THEN** the DOCUMENT TYPE REQUIREMENTS block and the INTAKE QUESTIONS block, which hold the two lists, are both above the MESSAGE THREAD - NEW MESSAGES block
 
 ### Requirement: The screen is in Hebrew, right to left, and uses the screen width
 Every text of the screen SHALL be in Hebrew and read right to left, except the block names, tool names and keys, and the texts the model itself receives (a tool description is shown as written). The screen SHALL call the parts "blocks", not "sections". On a laptop screen the content SHALL use the whole width with slim side margins; on a large monitor the content SHALL stop at a maximum width and keep side margins.
@@ -288,15 +320,18 @@ Under the header of the agent type, the screen SHALL show three tabs in this ord
 - **THEN** the header of the agent type (name, id, description) stays in place
 
 ### Requirement: The screen has a variables tab
-The screen SHALL have a tab named "משתנים" that gives a high-level view of the variables of the agent type's prompt: every value a fixed text writes as `{{name}}` and the code fills in at call time. The tab SHALL show the variables in two groups, in this order: the variables of the system instructions, then the variables of the RUN CONTEXT block. Each group SHALL have a title and one card per variable. The cards SHALL NOT be numbered.
+The screen SHALL have a tab named "משתנים" that gives a high-level view of the variables of the agent type's prompt: every value a fixed text writes as `{{name}}` and the code fills in at call time. The tab SHALL show the variables in two groups, in this order: the variables of the system instructions, then the variables of the input blocks. Each group SHALL have a title and one card per variable. The cards SHALL NOT be numbered.
+
+The group of the input blocks SHALL hold the variables of every input block of this agent type whose wording is a text file (RUN CONTEXT, CLIENT IDENTITY, INTAKE STATUS, COLLECTION DEADLINE), in the order of the blocks in the request and, inside a block, in the order its text writes them. A variable that two blocks hold SHALL have one card. A block this agent type never sends SHALL add no variable.
 
 Each card SHALL show:
 - the variable as the text writes it (for example `{{tax_year}}`), highlighted the same way as in the text on the prompt tab;
 - its meaning in Hebrew;
 - when its value changes, in Hebrew (for example per accountant's agent, per client, or on every run);
-- where it is used.
+- where it is used;
+- when the value is always one of a few fixed texts, those texts as the model receives them.
 
-For a variable of the system instructions, "where it is used" SHALL be the list of the sections of the system instructions that hold it, in the order of the instructions, each shown with its title as the prompt tab shows it ("פתיחה" for the opening of the template). For a variable of RUN CONTEXT it SHALL be the RUN CONTEXT block. Each place SHALL be a link. A click on it SHALL open the address of that place (`#/agents/<agentType>/prompt/<id>`), so the prompt tab opens with that place open and in view.
+For a variable of the system instructions, "where it is used" SHALL be the list of the sections of the system instructions that hold it, in the order of the instructions, each shown with its title as the prompt tab shows it ("פתיחה" for the opening of the template). For a variable of the input blocks it SHALL be the list of the input blocks that hold it, each shown with its name as the request writes it. Each place SHALL be a link. A click on it SHALL open the address of that place (`#/agents/<agentType>/prompt/<id>`), so the prompt tab opens with that place open and in view.
 
 The tab SHALL list only `{{name}}` variables. It SHALL NOT list the content of the input blocks that the code builds without a fixed text (for example the document list and the messages) and SHALL NOT list the calendar block: the prompt tab describes those blocks. When a group holds no variable, the group SHALL say so and show no card.
 
@@ -304,7 +339,7 @@ The tab SHALL be read-only: it SHALL NOT offer any control that changes a variab
 
 #### Scenario: Two groups
 - **WHEN** the admin opens the variables tab of the declaration of capital agent type
-- **THEN** the tab shows the group of the system instructions first and the group of RUN CONTEXT second
+- **THEN** the tab shows the group of the system instructions first and the group of the input blocks second
 
 #### Scenario: Tax year card
 - **WHEN** the admin reads the group of the system instructions of the declaration of capital agent type
@@ -319,12 +354,20 @@ The tab SHALL be read-only: it SHALL NOT offer any control that changes a variab
 - **THEN** the `{{tax_year}}` card lists the parts of the annual report template that hold `{{tax_year}}`, including "פתיחה"
 
 #### Scenario: Client name card
-- **WHEN** the admin reads the group of RUN CONTEXT
-- **THEN** one card shows `{{client_name}}` with its meaning in Hebrew, a note that the value differs per client, and a link to the RUN CONTEXT block
+- **WHEN** the admin reads the group of the input blocks
+- **THEN** one card shows `{{client_name}}` with its meaning in Hebrew, a note that the value differs per client, and links to the CLIENT IDENTITY block and the RUN CONTEXT block
 
 #### Scenario: All values of RUN CONTEXT
-- **WHEN** the admin reads the group of RUN CONTEXT
+- **WHEN** the admin reads the group of the input blocks
 - **THEN** it holds one card for each of: the accountant name, the client name, the client's WhatsApp number, the start date, the current time in UTC, the accountant's timezone, the local time, and the time since the last message
+
+#### Scenario: Values of the other blocks
+- **WHEN** the admin reads the group of the input blocks of the declaration of capital agent type
+- **THEN** it also holds a card for each of: whether the client's id is on file, the marital status, the spouse on file, the number of open clarification questions, the state of the list, the deadline date and the distance to the deadline
+
+#### Scenario: Variable with fixed texts
+- **WHEN** the admin reads the card of the state of the list
+- **THEN** the card shows the sentences the value can be, as the model receives them
 
 #### Scenario: Link to a section
 - **WHEN** the admin clicks "מטרה" on the `{{tax_year}}` card of the declaration of capital agent type
@@ -351,7 +394,7 @@ A value SHALL be written into the text as plain text. A `{{name}}` that appears 
 
 On the prompt tab, the RUN CONTEXT block SHALL show, in addition to what every input block shows, its text as the file writes it, with the variables highlighted and no value in their place, and a copy control that copies that text only. The block SHALL have its own address, `#/agents/<agentType>/prompt/run_context`: opening it SHALL show the prompt tab with the RUN CONTEXT block open, scrolled into view and marked for a short time, the same way as for a section of the system instructions. The block SHALL show a copy-link control that copies this address.
 
-The other input blocks SHALL stay as they are: the code builds them, and the screen shows what each holds and when it is sent.
+The input blocks that have no text file SHALL stay as they are: the code builds them, and the screen shows what each holds and when it is sent (see "Input blocks with a static format are fixed texts with variables" for the blocks that have one).
 
 #### Scenario: The request does not change
 - **WHEN** the planner builds a request after this change for the same client, accountant, messages and clock as before it
@@ -384,3 +427,115 @@ The other input blocks SHALL stay as they are: the code builds them, and the scr
 #### Scenario: Other input blocks
 - **WHEN** the admin reads the REQUIRED DOCUMENTS block on the prompt tab
 - **THEN** it shows what the block holds and when it is sent, as before this change, and no text with variables
+
+### Requirement: Nothing follows the last input block
+On the prompt tab the last block of the input and its cache mark SHALL be the last things shown. No card, list or area SHALL follow them.
+
+#### Scenario: End of the prompt tab
+- **WHEN** the admin scrolls to the bottom of the prompt tab of any agent type
+- **THEN** the last card is MESSAGE THREAD - NEW MESSAGES, followed only by its cache mark
+
+### Requirement: The three levels of the request look different
+The prompt tab SHALL show three levels, and each level SHALL look different from the other two.
+
+A part of the request (the tools, the system instructions, the input) SHALL open with a header that shows its title, the number of its blocks and a note. Each of the three parts SHALL have its own color, different from the other two. The header of a part and the side line that runs beside its blocks SHALL carry that color.
+
+A click anywhere on the header of a part SHALL close the part: its blocks and its cache marks are hidden and only the header stays. A second click SHALL open it again. The header SHALL show a sign that tells whether the part is open or closed. All three parts SHALL be closed when the screen loads, so the admin sees the three headers together; the one exception is a part that holds the section or the block the address names, which SHALL be open. A closed part SHALL open when the address names a section or a block inside it.
+
+A block SHALL be a card of the one build that "The screen shows every block in the order it is sent" sets, the same in all three parts. Block cards SHALL be indented under the header of their part.
+
+A section inside a block SHALL be a row inside the block's card: the parts of the template, the rows of the intake questions list and the rows of the document types list. A section row SHALL be indented inside its card, SHALL have a lighter frame than a block card and a smaller title than a block. All section rows on the tab SHALL use the same style.
+
+#### Scenario: Parts have different colors
+- **WHEN** the admin looks at the headers of the tools, the system instructions and the input
+- **THEN** the three headers have three different colors, and the side line beside the blocks of each part has the color of its header
+
+#### Scenario: Blocks look the same in every part
+- **WHEN** the admin compares a closed tool card, a closed system block card and a closed input block card
+- **THEN** the three have the same frame, the same arrow, and the name and the note in the same places
+
+#### Scenario: Sections look the same in every block
+- **WHEN** the admin opens the template block and the DOCUMENT TYPE REQUIREMENTS block
+- **THEN** a part of the template and a row of the document types list have the same frame and indent, and both are visibly smaller and lighter than a block card
+
+#### Scenario: Parts are closed at first
+- **WHEN** the screen of an agent type opens at `#/agents/<agentType>`
+- **THEN** the three headers are shown one under the other and no block card is shown
+
+#### Scenario: Open a part
+- **WHEN** the admin clicks the header of the tools part
+- **THEN** the tool cards are shown, and the system instructions and the input stay closed
+
+#### Scenario: Close a part again
+- **WHEN** the admin clicks the header of an open part
+- **THEN** its blocks are hidden and its header stays
+
+#### Scenario: Address inside a closed part
+- **WHEN** the input part is closed and the admin opens `#/agents/annual_report_assistant/prompt/run_context`
+- **THEN** the input part opens and the RUN CONTEXT block is open and scrolled into view
+
+### Requirement: The earlier messages are shown as one block per message
+The request sends the earlier messages as several blocks, one block per message. The card of `MESSAGE THREAD - EARLIER MESSAGES` SHALL show a label on its top that says each message is its own block; the label SHALL be visible while the card is closed. The open card SHALL say in Hebrew that each message is sent as its own block, in the order of the messages, and that a longer conversation sends the same blocks again and adds new blocks at the end. The card SHALL NOT draw the messages as cards inside it: a card inside a block is a section. The screen SHALL take this from the planner: a block that the planner sends as one block SHALL NOT show the label.
+
+#### Scenario: Closed card
+- **WHEN** the screen of an agent type opens
+- **THEN** the MESSAGE THREAD - EARLIER MESSAGES card shows the label that each message is its own block
+
+#### Scenario: Open card
+- **WHEN** the admin opens the MESSAGE THREAD - EARLIER MESSAGES card
+- **THEN** it says each message is sent as its own block, and no card is drawn inside it
+
+#### Scenario: Other blocks
+- **WHEN** the admin looks at the MESSAGE THREAD - NEW MESSAGES card
+- **THEN** it has no such label
+
+### Requirement: Input blocks with a static format are fixed texts with variables
+The wording of the `CLIENT IDENTITY`, `INTAKE STATUS` and `COLLECTION DEADLINE` blocks SHALL each live in one file in the backend, with the ids `client_identity`, `intake_status` and `collection_deadline`, the same files for every agent type. Each file SHALL hold the lines of its block with one `{{name}}` variable for every value that changes. The code SHALL fill the variables at call time and SHALL NOT write the fixed wording of these blocks itself. The service SHALL refuse to start when one of the files is missing. An id SHALL NOT be the id of a section of the system instructions of any agent type.
+
+The block the planner sends SHALL be the same as before this change, character for character, for the same client and clock: the same opening and closing lines of the block, the same lines between them, and the same values, cleaned the same way. A block that was not sent before (no deadline set; an agent type with no intake status) SHALL still not be sent. Each block SHALL stay in the same place of the input, and the cache marks SHALL stay where they are.
+
+A value SHALL be written into the text as plain text. A `{{name}}` that appears inside a value (for example inside a client name) SHALL reach the model as written and SHALL NOT be filled.
+
+On the prompt tab, each of these blocks SHALL show, in addition to what every input block shows, its text as the file writes it, with the variables highlighted and no value in their place, and a copy control that copies that text only. Each block SHALL have its own address, `#/agents/<agentType>/prompt/<id>`: opening it SHALL show the prompt tab with the block open, scrolled into view and marked for a short time. Each block SHALL show a copy-link control that copies this address.
+
+The input blocks whose text is a list with a changing number of rows SHALL stay as they are: the code builds them, and the screen shows what each holds and when it is sent.
+
+#### Scenario: CLIENT IDENTITY does not change
+- **WHEN** the planner builds a request for a married client with a spouse on file, before and after this change
+- **THEN** the CLIENT IDENTITY block is the same character for character
+
+#### Scenario: No spouse on file
+- **WHEN** the planner builds the block for a client with no spouse on file
+- **THEN** the spouse line says `Spouse on file: none on file`, as before this change
+
+#### Scenario: INTAKE STATUS does not change
+- **WHEN** the planner builds a request for a client whose list is all settled, before and after this change
+- **THEN** the INTAKE STATUS block is the same character for character
+
+#### Scenario: Deadline not set
+- **WHEN** the planner builds a request for a client with no deadline
+- **THEN** no COLLECTION DEADLINE block is sent, as before this change
+
+#### Scenario: Deadline passed
+- **WHEN** the planner builds the block for a client whose deadline was three days ago
+- **THEN** the line ends with `(3 day(s) OVERDUE)`, as before this change
+
+#### Scenario: Variable text inside a client name
+- **WHEN** the name of a client is `דנה {{marital_status}}`
+- **THEN** the CLIENT IDENTITY block the model receives shows the name as `דנה {{marital_status}}`, and no marital status is written in its place
+
+#### Scenario: Missing file
+- **WHEN** the file of the INTAKE STATUS block does not exist
+- **THEN** the service does not start
+
+#### Scenario: Text on the prompt tab
+- **WHEN** the admin opens the CLIENT IDENTITY block on the prompt tab
+- **THEN** it shows the three lines of the block with `{{client_name}}` and the other variables highlighted, and no client name in their place
+
+#### Scenario: Address of a block
+- **WHEN** the admin opens `#/agents/declaration_of_capital/prompt/collection_deadline`
+- **THEN** the prompt tab opens with the input part open and the COLLECTION DEADLINE block open and scrolled into view
+
+#### Scenario: List blocks
+- **WHEN** the admin opens the REQUIRED DOCUMENTS block
+- **THEN** it shows what the block holds and when it is sent, and no text with variables

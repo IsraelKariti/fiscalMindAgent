@@ -6943,21 +6943,86 @@ div.llm-query-item > .llm-query-item-text {
   gap: 6px;
   flex-wrap: wrap;
 }
+/* The prompt tab is a list of groups (variables, tools, system instructions,
+   input, questions, document types). Each group has a title bar that stays in
+   view while its cards scroll, and its cards sit on a side line that runs
+   from the title bar to the end of the group, so the start and the end of
+   each group are visible. Three depths, each with its own background:
+   title bar (lightest), card, row inside a card (darkest). */
+.agent-type-page {
+  --at-line: rgba(148, 163, 216, 0.3);
+  --at-line-soft: rgba(148, 163, 216, 0.2);
+  --at-line-strong: rgba(148, 163, 216, 0.5);
+}
+.agent-type-page .card {
+  background: var(--surface-solid);
+  border-color: var(--at-line);
+  backdrop-filter: none;
+}
+.agent-type-intro {
+  margin: 0;
+  padding-inline: 4px;
+  max-width: 110ch;
+  line-height: 1.6;
+}
 .agent-type-group {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+  /* Twice the space between two groups than between two cards of one group. */
+  margin-block-start: 20px;
 }
 .agent-type-group-head {
-  margin-block-start: 12px;
-  padding-inline: 4px;
+  position: sticky;
+  /* The scroll area has 20px of padding at its top: the bar stops 6px under the top bar of the site. */
+  top: -14px;
+  z-index: 5;
+  padding: 12px 18px;
+  background: var(--surface-raised);
+  border: 1px solid var(--at-line-strong);
+  border-inline-start: 4px solid var(--primary);
+  border-radius: 12px;
+  /* Hides the cards that scroll in the 6px above the bar, and lifts the bar off the cards under it. */
+  box-shadow:
+    0 -7px 0 0 var(--bg),
+    0 10px 18px -10px rgba(0, 0, 0, 0.75);
 }
 .agent-type-group-head h3 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.35rem;
+  line-height: 1.3;
 }
 .agent-type-group-head p {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
+}
+.agent-type-count {
+  display: inline-block;
+  min-width: 26px;
+  margin-inline-start: 10px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  border: 1px solid rgba(139, 92, 246, 0.45);
+  color: #d6c8ff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  vertical-align: middle;
+}
+.agent-type-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-inline-start: 14px;
+  padding-inline-start: 16px;
+  border-inline-start: 2px solid var(--at-line);
+}
+/* One block and the cache mark after it. */
+.agent-type-block-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .agent-type-block-head {
   display: flex;
@@ -6967,39 +7032,68 @@ div.llm-query-item > .llm-query-item-text {
 }
 .agent-type-block-head h4 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.1rem;
+}
+/* The name of a block as the request writes it: readable, not greyed out. */
+.agent-type-page .agent-type-block-head .badge.mono {
+  background: rgba(148, 163, 216, 0.16);
+  border-color: var(--at-line);
+  color: var(--text);
+}
+.agent-type-block-head > .agent-type-section-link {
+  margin-inline-start: auto;
+}
+/* The open/closed sign: points to the side when closed, down when open. */
+.agent-type-chevron {
+  flex: none;
+  box-sizing: content-box;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(148, 163, 216, 0.14);
+  color: var(--text);
+  transition: transform var(--speed) ease;
+}
+.agent-type-fold.open > .agent-type-fold-top > .agent-type-chevron,
+.agent-type-part.open > .agent-type-part-top > .agent-type-chevron {
+  transform: rotate(-90deg);
 }
 /* A card that opens on a click on its top: the whole top is the control. */
-.agent-type-fold {
+.agent-type-page .agent-type-fold {
   padding: 0;
 }
 .agent-type-fold-top {
-  padding: 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px;
   cursor: pointer;
-  border-radius: var(--radius);
+  border-radius: calc(var(--radius) - 1px);
+  transition: background var(--speed) ease;
 }
-.agent-type-fold-top:focus-visible {
-  outline: 2px solid var(--border-strong);
+.agent-type-fold-top:hover {
+  background: rgba(148, 163, 216, 0.08);
+}
+.agent-type-fold-top:focus-visible,
+.agent-type-part-top:focus-visible {
+  outline: 2px solid var(--primary-2);
   outline-offset: -2px;
 }
-.agent-type-fold.open > :not(.agent-type-fold-top) {
-  margin-inline: 20px;
+.agent-type-fold-text {
+  flex: 1;
+  min-width: 0;
 }
-.agent-type-fold.open > :last-child {
-  margin-block-end: 20px;
+/* An open card: its top becomes a header band, with a line between it and the content. */
+.agent-type-page .agent-type-fold.open {
+  border-color: var(--at-line-strong);
 }
-.agent-type-fold.open > .llm-pane-wrap {
-  margin-block-start: 0;
+.agent-type-fold.open > .agent-type-fold-top {
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--at-line);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
-.agent-type-fold-arrow {
-  margin-inline-start: auto;
-  color: var(--text-muted);
-  font-size: 1.3rem;
-  line-height: 1;
-  transition: transform var(--speed) ease;
-}
-.agent-type-fold.open .agent-type-fold-arrow {
-  transform: rotate(-90deg);
+.agent-type-fold-body {
+  padding: 16px 20px 20px;
 }
 /* The template block shown as parts: one row per part, the whole row top is the control. */
 .agent-type-parts-bar {
@@ -7007,25 +7101,50 @@ div.llm-query-item > .llm-query-item-text {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  padding-block-end: 10px;
+  margin-block-end: 12px;
 }
-.agent-type-part {
-  border-top: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+.agent-type-parts-title {
+  margin-inline-end: auto;
+  font-weight: 700;
+  font-size: 1rem;
+}
+.agent-type-parts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.agent-type-part,
+.agent-type-item {
+  border: 1px solid var(--at-line);
+  border-radius: 10px;
+  background: var(--bg-soft);
+}
+.agent-type-item {
+  padding: 14px 16px;
+}
+.agent-type-item + .agent-type-item {
+  margin-block-start: 10px;
 }
 .agent-type-part-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  padding: 12px 4px;
+  padding: 10px 14px;
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: 9px;
+  transition: background var(--speed) ease;
 }
 .agent-type-part-top:hover {
   background: var(--surface-raised);
 }
-.agent-type-part-top:focus-visible {
-  outline: 2px solid var(--border-strong);
-  outline-offset: -2px;
+.agent-type-part.open {
+  border-color: rgba(139, 92, 246, 0.6);
+}
+.agent-type-part.open > .agent-type-part-top {
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--at-line);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 .agent-type-part-title {
   flex: 1;
@@ -7037,14 +7156,10 @@ div.llm-query-item > .llm-query-item-text {
   unicode-bidi: isolate;
   font-size: 0.92em;
 }
-.agent-type-part-arrow {
-  flex: none;
-  color: var(--text-muted);
-  font-size: 1.3rem;
-  line-height: 1;
-  transition: transform var(--speed) ease;
+.agent-type-part-body {
+  padding: 12px 14px 14px;
 }
-/* The copy-link control of a section: beside the title, and a click on it does not open or close the section. */
+/* The copy-link control of a section: at the end of the title row, and a click on it does not open or close the section. */
 .agent-type-section-link {
   flex: none;
   display: inline-flex;
@@ -7053,8 +7168,8 @@ div.llm-query-item > .llm-query-item-text {
 /* The section a link opened: marked for a short time, so the admin sees which one the link meant. */
 .agent-type-linked {
   animation: agent-type-linked 2.4s ease-out;
-  /* Below the sticky top bar of the admin screens. */
-  scroll-margin-top: 84px;
+  /* Below the title bar of its group, which stays at the top of the screen. */
+  scroll-margin-top: 120px;
 }
 @keyframes agent-type-linked {
   0%,
@@ -7065,17 +7180,13 @@ div.llm-query-item > .llm-query-item-text {
     box-shadow: 0 0 0 2px transparent;
   }
 }
-.agent-type-part.open > .agent-type-part-top > .agent-type-part-arrow {
-  transform: rotate(-90deg);
-}
-.agent-type-page .agent-type-part > .llm-pane-wrap {
-  margin: 0 0 14px;
-}
 .agent-type-facts {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 6px 14px;
-  margin: 12px 0 0;
+  gap: 8px 16px;
+  margin: 14px 0 0;
+  padding-block-start: 14px;
+  border-top: 1px solid var(--at-line-soft);
 }
 .agent-type-facts dt {
   color: var(--text-muted);
@@ -7085,13 +7196,21 @@ div.llm-query-item > .llm-query-item-text {
   margin: 0;
 }
 .agent-type-note {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
 }
 .agent-type-page .llm-pane-wrap {
   margin: 14px 0 0;
 }
+.agent-type-page .agent-type-fold-body > .llm-pane-wrap,
+.agent-type-page .agent-type-part-body > .llm-pane-wrap {
+  margin: 0;
+}
 .agent-type-page .llm-pane {
   max-height: 70vh;
+}
+/* Room for the copy button, so it does not cover the end of the first line. */
+.agent-type-page .llm-pane-copy-left > .llm-pane {
+  padding-left: 48px;
 }
 /* A cache mark between two blocks: everything above it is stored. */
 .agent-type-cache-mark {
@@ -7121,9 +7240,13 @@ div.llm-query-item > .llm-query-item-text {
 .agent-type-cache-mark svg {
   flex: none;
 }
+/* A plain list inside one card (variables, questions, document types): one row per item, a line between rows. */
+.agent-type-page .agent-type-list {
+  padding-block: 6px;
+}
 .agent-type-row {
-  padding-block: 10px;
-  border-top: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+  padding-block: 12px;
+  border-top: 1px solid var(--at-line-soft);
 }
 .agent-type-row:first-child {
   border-top: none;

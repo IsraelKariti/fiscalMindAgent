@@ -1077,6 +1077,7 @@ const he = {
   agentTypeCopyBlock: 'העתקת הבלוק',
   // The template block shown as parts (openspec `admin-agent-type-page`).
   agentTypePartOpening: 'פתיחה',
+  agentTypePartsTitle: 'חלקים',
   agentTypePartsOpenAll: 'פתיחת כל החלקים',
   agentTypePartsCloseAll: 'סגירת כל החלקים',
   agentTypeCopyPart: 'העתקת החלק',

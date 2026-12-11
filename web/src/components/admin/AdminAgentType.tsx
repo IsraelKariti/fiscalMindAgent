@@ -20,16 +20,24 @@ interface Props {
 }
 
 /** The title and the one-line note that open a part of the request (tools, system instructions, input). */
-function GroupHead({ title, desc, count }: { title: string; desc: string; count: number }) {
+function GroupHead({ title, desc, count }: { title: string; desc: string; count?: number }) {
   return (
     <div className="agent-type-group-head">
       <h3>
-        {title} <span className="muted">· {count}</span>
+        {title}
+        {count !== undefined && count > 0 && <span className="agent-type-count">{count}</span>}
       </h3>
       <p className="muted">{desc}</p>
     </div>
   );
 }
+
+/** The open/closed sign of a card or a row: points to the side when closed, down when open. */
+const chevron = (
+  <svg className="agent-type-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M15 6l-6 6 6 6" />
+  </svg>
+);
 
 /** The name of a block exactly as the request writes it: the one English text of the screen. */
 function BlockName({ name }: { name: string }) {
@@ -104,15 +112,13 @@ function FoldCard({
           }
         }}
       >
-        <div className="agent-type-block-head">
-          {head}
-          <span className="agent-type-fold-arrow" aria-hidden="true">
-            ‹
-          </span>
+        {chevron}
+        <div className="agent-type-fold-text">
+          <div className="agent-type-block-head">{head}</div>
+          {note && <p className="muted agent-type-note">{note}</p>}
         </div>
-        {note && <p className="muted agent-type-note">{note}</p>}
       </div>
-      {open && children}
+      {open && <div className="agent-type-fold-body">{children}</div>}
     </section>
   );
 }
@@ -181,44 +187,50 @@ function TemplateParts({ agentType, text, parts, linkedId }: { agentType: string
   return (
     <div className="agent-type-parts" data-template-parts={parts.length}>
       <div className="agent-type-parts-bar">
+        <span className="agent-type-parts-title">
+          {t.agentTypePartsTitle}
+          <span className="agent-type-count">{parts.length}</span>
+        </span>
         <button type="button" className="btn btn-ghost" data-parts-toggle-all onClick={() => setOpen(new Set(allOpen ? [] : parts.map((p) => p.id)))}>
           {allOpen ? t.agentTypePartsCloseAll : t.agentTypePartsOpenAll}
         </button>
         <CopyButton text={text} label={t.agentTypeCopyBlock} />
       </div>
-      {parts.map((part) => {
-        const isOpen = open.has(part.id);
-        return (
-          <div key={part.id} className={`agent-type-part ${isOpen ? 'open' : ''} ${part.id === linkedId ? 'agent-type-linked' : ''}`} data-template-part={part.id} data-section-id={part.id}>
-            <div
-              className="agent-type-part-top"
-              role="button"
-              tabIndex={0}
-              aria-expanded={isOpen}
-              onClick={() => toggle(part.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  toggle(part.id);
-                }
-              }}
-            >
-              <PartTitle title={part.title || t.agentTypePartOpening} />
-              <SectionLink agentType={agentType} sectionId={part.id} />
-              <span className="agent-type-part-arrow" aria-hidden="true">
-                ‹
-              </span>
-            </div>
-            {isOpen && (
-              <div className="llm-pane-wrap llm-pane-copy-left">
-                <CopyButton text={part.text} title={t.agentTypeCopyPart} />
-                {/* The part text as its file writes it; the per-client {{variables}} stay visible and highlighted. */}
-                <MarkdownPane tone="system" text={part.text} highlightPlaceholders />
+      <div className="agent-type-parts-list">
+        {parts.map((part) => {
+          const isOpen = open.has(part.id);
+          return (
+            <div key={part.id} className={`agent-type-part ${isOpen ? 'open' : ''} ${part.id === linkedId ? 'agent-type-linked' : ''}`} data-template-part={part.id} data-section-id={part.id}>
+              <div
+                className="agent-type-part-top"
+                role="button"
+                tabIndex={0}
+                aria-expanded={isOpen}
+                onClick={() => toggle(part.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggle(part.id);
+                  }
+                }}
+              >
+                {chevron}
+                <PartTitle title={part.title || t.agentTypePartOpening} />
+                <SectionLink agentType={agentType} sectionId={part.id} />
               </div>
-            )}
-          </div>
-        );
-      })}
+              {isOpen && (
+                <div className="agent-type-part-body">
+                  <div className="llm-pane-wrap llm-pane-copy-left">
+                    <CopyButton text={part.text} title={t.agentTypeCopyPart} />
+                    {/* The part text as its file writes it; the per-client {{variables}} stay visible and highlighted. */}
+                    <MarkdownPane tone="system" text={part.text} highlightPlaceholders />
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -327,13 +339,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
 
       {tab === 'models' && state === 'ready' && <AgentTypeModels agentType={agentType} />}
 
-      {tab === 'prompt' && (
-        <section className="card">
-          <p className="muted" style={{ margin: 0 }}>
-            {t.agentTypeIntro}
-          </p>
-        </section>
-      )}
+      {tab === 'prompt' && <p className="muted agent-type-intro">{t.agentTypeIntro}</p>}
 
       {state === 'loading' && <p className="muted">{t.loading}</p>}
 
@@ -348,135 +354,148 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
 
       {tab === 'prompt' && details && (
         <>
-          <section className="card" data-part="variables">
-            <h3 style={{ margin: 0 }}>{t.agentTypeVariablesTitle}</h3>
-            <p className="muted agent-type-note">{details.variables.length > 0 ? t.agentTypeVariablesDesc : t.agentTypeVariablesNone}</p>
-            {details.variables.map((variable) => (
-              <div key={variable.name} className="agent-type-row">
-                <mark className="llm-placeholder" dir="ltr">{`{{${variable.name}}}`}</mark>
-                <p className="agent-type-note">{variable.meaning}</p>
+          <section className="agent-type-group" data-part="variables">
+            <GroupHead title={t.agentTypeVariablesTitle} desc={details.variables.length > 0 ? t.agentTypeVariablesDesc : t.agentTypeVariablesNone} count={details.variables.length} />
+            {details.variables.length > 0 && (
+              <div className="agent-type-group-body">
+                <div className="card agent-type-list">
+                  {details.variables.map((variable) => (
+                    <div key={variable.name} className="agent-type-row">
+                      <mark className="llm-placeholder" dir="ltr">{`{{${variable.name}}}`}</mark>
+                      <p className="agent-type-note">{variable.meaning}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
+            )}
           </section>
 
           {/* The request in send order: tools, then the system instructions, then the input. */}
-          <div className="agent-type-group" data-part="tools">
+          <section className="agent-type-group" data-part="tools">
             <GroupHead title={t.agentTypeToolsGroup} desc={t.agentTypeToolsGroupDesc} count={details.tools.length} />
-            <FoldCard head={<h4>{t.agentTypeToolsTitle}</h4>}>
-              {details.tools.map((tool) => (
-                <div key={tool.name} className="agent-type-row">
-                  <div className="agent-type-block-head">
-                    <BlockName name={tool.name} />
-                    {tool.terminal && <span className="badge badge-pending">{t.agentTypeToolTerminal}</span>}
+            <div className="agent-type-group-body">
+              <FoldCard head={<h4>{t.agentTypeToolsTitle}</h4>}>
+                {details.tools.map((tool) => (
+                  <div key={tool.name} className="agent-type-item">
+                    <div className="agent-type-block-head">
+                      <BlockName name={tool.name} />
+                      {tool.terminal && <span className="badge badge-pending">{t.agentTypeToolTerminal}</span>}
+                    </div>
+                    {/* The description is the text the model receives, so it is shown as written. */}
+                    <p className="muted agent-type-tool-desc">{tool.description}</p>
+                    <SchemaBlock schema={tool.parameters} label={t.llmStageToolParams} />
                   </div>
-                  {/* The description is the text the model receives, so it is shown as written. */}
-                  <p className="muted agent-type-tool-desc">{tool.description}</p>
-                  <SchemaBlock schema={tool.parameters} label={t.llmStageToolParams} />
+                ))}
+              </FoldCard>
+            </div>
+          </section>
+
+          <section className="agent-type-group" data-part="system">
+            <GroupHead title={t.agentTypeSystemGroup} desc={t.agentTypeSystemGroupDesc} count={details.systemBlocks.length} />
+            <div className="agent-type-group-body">
+              {details.systemBlocks.map((block) => (
+                <div key={block.key} className="agent-type-block-wrap">
+                  <FoldCard
+                    head={
+                      <>
+                        <h4>{t.agentTypeBlockTitles[block.key] ?? block.key}</h4>
+                        <BlockName name={block.key} />
+                        {/* A block of one section is linked as a whole; the template's parts carry their own links. */}
+                        {block.key !== 'template' && block.sections[0] && <SectionLink agentType={agentType} sectionId={block.sections[0].id} />}
+                      </>
+                    }
+                    note={t.agentTypeBlockNotes[block.key]}
+                    defaultOpen={block.key === 'template'}
+                    sectionId={block.key === 'template' ? undefined : block.sections[0]?.id}
+                    linked={block.key !== 'template' && block.sections[0]?.id === linkedId}
+                    openNow={Boolean(linkedId) && block.sections.some((s) => s.id === linkedId)}
+                  >
+                    {block.key === 'template' ? (
+                      <TemplateParts agentType={agentType} text={block.text} parts={block.sections} linkedId={linkedId} />
+                    ) : (
+                      <div className="llm-pane-wrap llm-pane-copy-left">
+                        <CopyButton text={block.text} title={t.agentTypeCopyBlock} />
+                        {/* Prompt text is markdown; the per-client {{variables}} stay visible and highlighted. */}
+                        <MarkdownPane tone="system" text={block.text} highlightPlaceholders />
+                      </div>
+                    )}
+                  </FoldCard>
+                  {block.cacheMark && <CacheMark kind={block.cacheMark} num={markNums.get(`system:${block.key}`) ?? 0} />}
                 </div>
               ))}
-            </FoldCard>
-          </div>
+            </div>
+          </section>
 
-          <div className="agent-type-group" data-part="system">
-            <GroupHead title={t.agentTypeSystemGroup} desc={t.agentTypeSystemGroupDesc} count={details.systemBlocks.length} />
-            {details.systemBlocks.map((block) => (
-              <div key={block.key} className="agent-type-group">
-                <FoldCard
-                  head={
-                    <>
-                      <h4>{t.agentTypeBlockTitles[block.key] ?? block.key}</h4>
-                      <BlockName name={block.key} />
-                      {/* A block of one section is linked as a whole; the template's parts carry their own links. */}
-                      {block.key !== 'template' && block.sections[0] && <SectionLink agentType={agentType} sectionId={block.sections[0].id} />}
-                    </>
-                  }
-                  note={t.agentTypeBlockNotes[block.key]}
-                  defaultOpen={block.key === 'template'}
-                  sectionId={block.key === 'template' ? undefined : block.sections[0]?.id}
-                  linked={block.key !== 'template' && block.sections[0]?.id === linkedId}
-                  openNow={Boolean(linkedId) && block.sections.some((s) => s.id === linkedId)}
-                >
-                  {block.key === 'template' ? (
-                    <TemplateParts agentType={agentType} text={block.text} parts={block.sections} linkedId={linkedId} />
-                  ) : (
-                    <div className="llm-pane-wrap llm-pane-copy-left">
-                      <CopyButton text={block.text} title={t.agentTypeCopyBlock} />
-                      {/* Prompt text is markdown; the per-client {{variables}} stay visible and highlighted. */}
-                      <MarkdownPane tone="system" text={block.text} highlightPlaceholders />
-                    </div>
-                  )}
-                </FoldCard>
-                {block.cacheMark && <CacheMark kind={block.cacheMark} num={markNums.get(`system:${block.key}`) ?? 0} />}
-              </div>
-            ))}
-          </div>
-
-          <div className="agent-type-group" data-part="input">
+          <section className="agent-type-group" data-part="input">
             <GroupHead title={t.agentTypeInputGroup} desc={t.agentTypeInputGroupDesc} count={details.inputBlocks.length} />
-            {details.inputBlocks.map((block) => (
-              <div key={block.name} className="agent-type-group">
-                <section className="card" data-input-block={block.name}>
-                  <div className="agent-type-block-head">
-                    <BlockName name={block.name} />
-                  </div>
-                  <dl className="agent-type-facts">
-                    <dt>{t.agentTypeBlockHolds}</dt>
-                    <dd>{block.holds}</dd>
-                    <dt>{t.agentTypeBlockWhen}</dt>
-                    <dd>{block.presentWhen}</dd>
-                    <dt>{t.agentTypeBlockChanges}</dt>
-                    <dd>{t.agentTypeInputGroups[block.group] ?? block.group}</dd>
-                  </dl>
-                </section>
-                {block.cacheMark && <CacheMark kind={block.cacheMark} num={markNums.get(`input:${block.name}`) ?? 0} />}
-              </div>
-            ))}
-          </div>
+            <div className="agent-type-group-body">
+              {details.inputBlocks.map((block) => (
+                <div key={block.name} className="agent-type-block-wrap">
+                  <section className="card" data-input-block={block.name}>
+                    <div className="agent-type-block-head">
+                      <BlockName name={block.name} />
+                    </div>
+                    <dl className="agent-type-facts">
+                      <dt>{t.agentTypeBlockHolds}</dt>
+                      <dd>{block.holds}</dd>
+                      <dt>{t.agentTypeBlockWhen}</dt>
+                      <dd>{block.presentWhen}</dd>
+                      <dt>{t.agentTypeBlockChanges}</dt>
+                      <dd>{t.agentTypeInputGroups[block.group] ?? block.group}</dd>
+                    </dl>
+                  </section>
+                  {block.cacheMark && <CacheMark kind={block.cacheMark} num={markNums.get(`input:${block.name}`) ?? 0} />}
+                </div>
+              ))}
+            </div>
+          </section>
 
           {/* Shown only for an agent type that asks intake questions in the chat. */}
           {details.questions.length > 0 && (
-            <section className="card" data-part="questions">
-              <h3 style={{ margin: 0 }}>
-                {t.agentTypeQuestionsTitle} <span className="muted">· {details.questions.length}</span>
-              </h3>
-              <p className="muted agent-type-note">{t.agentTypeQuestionsDesc}</p>
-              {details.questions.map((q) => (
-                <div key={q.key} className="agent-type-row">
-                  <div>{q.textHe}</div>
-                  <div className="muted">
-                    <span className="mono" dir="ltr">
-                      {q.key}
-                    </span>
-                    {' · '}
-                    {q.decides.length > 0 ? (
-                      <>
-                        {t.agentTypeQuestionDecides}{' '}
+            <section className="agent-type-group" data-part="questions">
+              <GroupHead title={t.agentTypeQuestionsTitle} desc={t.agentTypeQuestionsDesc} count={details.questions.length} />
+              <div className="agent-type-group-body">
+                <div className="card agent-type-list">
+                  {details.questions.map((q) => (
+                    <div key={q.key} className="agent-type-row">
+                      <div>{q.textHe}</div>
+                      <div className="muted">
                         <span className="mono" dir="ltr">
-                          {q.decides.join(', ')}
+                          {q.key}
                         </span>
-                      </>
-                    ) : (
-                      t.agentTypeQuestionDecidesNone
-                    )}
-                  </div>
+                        {' · '}
+                        {q.decides.length > 0 ? (
+                          <>
+                            {t.agentTypeQuestionDecides}{' '}
+                            <span className="mono" dir="ltr">
+                              {q.decides.join(', ')}
+                            </span>
+                          </>
+                        ) : (
+                          t.agentTypeQuestionDecidesNone
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
             </section>
           )}
 
-          <section className="card" data-part="documents">
-            <h3 style={{ margin: 0 }}>
-              {t.agentTypeDocsTitle} <span className="muted">· {details.documentTypes.length}</span>
-            </h3>
-            <p className="muted agent-type-note">{t.agentTypeDocsDesc}</p>
-            {details.documentTypes.map((type) => (
-              <div key={type.key} className="agent-type-row agent-type-row-split">
-                <span>{type.name}</span>
-                <span className="muted mono" dir="ltr">
-                  {type.key}
-                </span>
+          <section className="agent-type-group" data-part="documents">
+            <GroupHead title={t.agentTypeDocsTitle} desc={t.agentTypeDocsDesc} count={details.documentTypes.length} />
+            <div className="agent-type-group-body">
+              <div className="card agent-type-list">
+                {details.documentTypes.map((type) => (
+                  <div key={type.key} className="agent-type-row agent-type-row-split">
+                    <span>{type.name}</span>
+                    <span className="muted mono" dir="ltr">
+                      {type.key}
+                    </span>
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
           </section>
         </>
       )}

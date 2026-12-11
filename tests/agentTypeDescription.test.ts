@@ -164,8 +164,8 @@ describe('describeAgentType', () => {
     assert.equal(names(capital).at(-2), 'RUN CONTEXT');
     assert.ok(names(capital).at(-1)!.startsWith('MESSAGE THREAD - NEW MESSAGES'));
     // openspec `deadline-before-earlier-messages`: the deadline stands between the type requirements and the earlier messages.
-    assert.deepEqual(names(capital).slice(2, 4).map((n) => n.split(' (')[0]), ['COLLECTION DEADLINE', 'MESSAGE THREAD - EARLIER MESSAGES']);
-    assert.deepEqual(names(annual).slice(0, 3).map((n) => n.split(' (')[0]), ['DOCUMENT TYPE REQUIREMENTS', 'COLLECTION DEADLINE', 'MESSAGE THREAD - EARLIER MESSAGES']);
+    assert.deepEqual(names(capital).slice(2, 5).map((n) => n.split(' (')[0]), ['WHATSAPP TEMPLATES', 'COLLECTION DEADLINE', 'MESSAGE THREAD - EARLIER MESSAGES']);
+    assert.deepEqual(names(annual).slice(0, 4).map((n) => n.split(' (')[0]), ['DOCUMENT TYPE REQUIREMENTS', 'WHATSAPP TEMPLATES', 'COLLECTION DEADLINE', 'MESSAGE THREAD - EARLIER MESSAGES']);
     assert.equal(capital.inputBlocks.find((s) => s.name === 'COLLECTION DEADLINE')!.group, 'daily');
     assert.equal(capital.inputBlocks.filter((s) => s.group === 'stable').at(-1)!.name, 'WEBSITE DOWNLOADS');
     assert.ok(!names(capital).includes('INTAKE QUESTIONS AND ANSWERS'));

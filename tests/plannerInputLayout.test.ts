@@ -175,11 +175,14 @@ describe('the layout list is the order of the planner input', () => {
     const names = (i: number) => plannerInputSectionsFor(PROFILES[i]![1]).map((s) => s.name);
     assert.ok(names(0).includes('SUBMITTED QUESTIONNAIRE') && !names(0).includes('INTAKE QUESTIONS AND ANSWERS'));
     assert.ok(names(1).includes('INTAKE QUESTIONS AND ANSWERS') && !names(1).includes('SUBMITTED QUESTIONNAIRE'));
-    // openspec `deadline-before-earlier-messages`: the deadline is the one daily section, directly
-    // after the document type requirements and directly before the earlier messages.
+    // openspec `deadline-before-earlier-messages`, `whatsapp-templates-own-block`: after the document type
+    // requirements come the WhatsApp templates, then the deadline (the one daily section), then the earlier messages.
     const at = PLANNER_INPUT_LAYOUT.findIndex((s) => s.name === 'COLLECTION DEADLINE');
     assert.deepEqual(PLANNER_INPUT_LAYOUT.filter((s) => s.group === 'daily').map((s) => s.name), ['COLLECTION DEADLINE']);
-    assert.equal(PLANNER_INPUT_LAYOUT[at - 1]!.name, 'DOCUMENT TYPE REQUIREMENTS');
+    assert.deepEqual(PLANNER_INPUT_LAYOUT.slice(at - 2, at).map((s) => [s.name, s.group]), [
+      ['DOCUMENT TYPE REQUIREMENTS', 'fixed'],
+      ['WHATSAPP TEMPLATES', 'fixed'],
+    ]);
     assert.equal(PLANNER_INPUT_LAYOUT[at + 1]!.group, 'earlier');
     assert.equal(PLANNER_INPUT_LAYOUT.filter((s) => s.group === 'stable').at(-1)!.name, 'WEBSITE DOWNLOADS');
   });

@@ -408,9 +408,10 @@ export function buildWhatsAppSection(token: string, wa: WaChannelState): string 
 
 /**
  * The approved templates the agent may send to this client, and the ones it may not (openspec
- * `whatsapp-templates-own-block`). A section of its own, among the stable ones: the list is the same
- * for every client of the agent type and changes for a client only once, after the first contact, so
- * the 24h window of WHATSAPP CHANNEL (which changes on most runs) no longer rewrites it in the cache.
+ * `whatsapp-templates-own-block`). A section of its own, directly after the document type requirements:
+ * the list is the same for every client of the agent type and changes for a client only once, after the
+ * first contact. So neither the 24h window of WHATSAPP CHANNEL (which changes on most runs) nor a change
+ * in the client's record rewrites it in the cache.
  * Empty when no message can be sent at all.
  */
 export function buildWhatsAppTemplatesSection(token: string, wa: WaChannelState): string {
@@ -1214,6 +1215,13 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     presentWhen: 'תמיד. תלוי רק בשנת המס, ולכן משתנה רק בגרסה חדשה של המערכת.',
   },
   {
+    name: PLATFORM_SECTIONS.whatsappTemplates,
+    group: 'fixed',
+    appliesTo: everyType,
+    holds: 'תבניות ה-WhatsApp המאושרות שמותר לשלוח ללקוח הזה, ואלה שאסור לשלוח לו.',
+    presentWhen: 'תמיד. הרשימה זהה לכל הלקוחות של סוג הסוכן ומשתנה ללקוח פעם אחת, אחרי הפנייה הראשונה. לכן היא יושבת לפני ההודעות.',
+  },
+  {
     name: PLATFORM_SECTIONS.deadline,
     group: 'daily',
     appliesTo: everyType,
@@ -1228,13 +1236,6 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     holds: 'כל ההודעות שנמסרו עד ההודעה האחרונה של הסוכן. כל הודעה מופיעה עם הקבצים שהגיעו איתה ועם ניתוח התוכן שלהם.',
     presentWhen: 'תמיד. רק גדל בסופו.',
     oneBlockPer: 'message',
-  },
-  {
-    name: PLATFORM_SECTIONS.whatsappTemplates,
-    group: 'stable',
-    appliesTo: everyType,
-    holds: 'תבניות ה-WhatsApp המאושרות שמותר לשלוח ללקוח הזה, ואלה שאסור לשלוח לו.',
-    presentWhen: 'תמיד. הרשימה זהה לכל הלקוחות של סוג הסוכן ומשתנה ללקוח פעם אחת, אחרי הפנייה הראשונה. לכן זה הבלוק היציב הראשון.',
   },
   {
     name: PLATFORM_SECTIONS.identity,
@@ -1443,7 +1444,8 @@ export function buildPrompt(
   const volatileSections = sectionsInLayoutOrder('volatile', built);
   // Ordered by how often each part changes (openspec `planner-prompt-caching`):
   // the submitted questionnaire (fixed after kickoff), the document type
-  // requirements (the whole catalog: changed only by a deploy), the collection
+  // requirements (the whole catalog: changed only by a deploy), the WhatsApp
+  // templates (the same for every client of the agent type), the collection
   // deadline (changes once a day, at night), the earlier conversation (only grows), then the stable sections, then the volatile
   // sections, then the client's new messages, which the model must read last. Each message carries its
   // files (openspec `planner-files-under-messages`).

@@ -29,6 +29,13 @@
 [type: ar_other] כל מסמך נוסף שנדרש לדוח השנתי לשנת 2025 ואינו מכוסה בסעיפים האחרים - מסמך שהלקוח הזכיר ואינו שייך לאף סוג אחר, או מסמך שהמשרד ביקש בעקבות מקרה לא שגרתי (למשל אישור שנתי על מענק מקרן הסיוע למשרתי מילואים, אישור מחברת החשמל על הכנסה ממתקן סולארי). הסעיף קיים כדי ששום מסמך לא יישאר מחוץ לרשימה.
 --- END DOCUMENT TYPE REQUIREMENTS [50c65288] ---
 
+--- WHATSAPP TEMPLATES [50c65288] ---
+approved templates:
+[template_id: HX456] capital_update (reopen) — "שלום {{1}}, נמשיך?" (1 variables)
+not usable for this client (do not send):
+[hidden] capital_intro (intro) — intro template, already delivered
+--- END WHATSAPP TEMPLATES [50c65288] ---
+
 --- COLLECTION DEADLINE [50c65288] ---
 All documents should be collected by: 2026-12-15 (24 day(s) from now)
 --- END COLLECTION DEADLINE [50c65288] ---
@@ -43,13 +50,6 @@ All documents should be collected by: 2026-12-15 (24 day(s) from now)
 [#3] 2026-11-20T08:03:00.000Z | via: whatsapp | FROM: accountant (outbound)
 תודה
 --- END MESSAGE THREAD - EARLIER MESSAGES (chronological) [50c65288] ---
-
---- WHATSAPP TEMPLATES [50c65288] ---
-approved templates:
-[template_id: HX456] capital_update (reopen) — "שלום {{1}}, נמשיך?" (1 variables)
-not usable for this client (do not send):
-[hidden] capital_intro (intro) — intro template, already delivered
---- END WHATSAPP TEMPLATES [50c65288] ---
 
 --- CLIENT IDENTITY [50c65288] ---
 Client: דנה לוי (national id on file: no)

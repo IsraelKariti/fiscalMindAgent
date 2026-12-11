@@ -5,7 +5,7 @@ The `WHATSAPP CHANNEL` block of the planner's input holds two things that change
 ## What Changes
 
 - The template list moves to a block of its own, `WHATSAPP TEMPLATES`: the usable templates, and the templates not usable for this client with the reason. Its lines are the same as today.
-- `WHATSAPP TEMPLATES` is the first stable block: directly after the earlier messages and before `CLIENT IDENTITY`, so it is before the cache mark of the stable blocks.
+- `WHATSAPP TEMPLATES` is sent directly after `DOCUMENT TYPE REQUIREMENTS`, before `COLLECTION DEADLINE` and the earlier messages. There it is inside the part of the request that the cache mark of the earlier messages covers, so a change in the client's record does not write it to the cache again. (As a stable block after the earlier messages it would be written again each time any stable block changes.)
 - `WHATSAPP CHANNEL` keeps only the status line and the 24-hour window line, and stays a volatile block. **Changed**: when the window is closed, its sentence now says "only the approved templates of the WHATSAPP TEMPLATES section may be sent" instead of "the approved templates below".
 - The texts that tell the agent where the template id is now name `WHATSAPP TEMPLATES`: the "end the run" section of both agent types' instructions and the description of the `send_whatsapp_template` tool. The input-safety block names the new block among the platform's own blocks.
 - The trace and the agent type screen show the new block; a stored call of before this change still shows its templates as cards.
@@ -19,7 +19,8 @@ None.
 ### Modified Capabilities
 
 - `whatsapp-templates`: new requirement — the planner reads the templates in a section of their own; the channel section lists no template.
-- `planner-prompt-caching`: "The planner's input is ordered by how often each part changes" — the WhatsApp templates are the first stable section.
+- `planner-prompt-caching`: "The planner's input is ordered by how often each part changes" — the WhatsApp templates are a part of their own after the document type requirements; "The old conversation is byte-identical between runs" and "Each section of the planner's input is its own block" — the templates are part of the start of the input, and a block of their own.
+- `admin-agent-type-page`: "The screen marks where the cache marks sit" — the place of the block on the screen.
 - `conversation-trace`: "An open query section shows its items as cards" — the template cards are in `WHATSAPP TEMPLATES`.
 
 ## Impact

@@ -237,6 +237,14 @@ The text inside a diagram must be easy to read without zooming.
   name goes in the chip under the chart (rule below).
 - **No other internal names in the chart**: no slot names, no field names,
   no "user turn" / "system prompt". Put them in the list under the chart.
+- **A tool call that starts other steps shows it.** When the code of a
+  tool that an LLM call uses runs more steps (another LLM call, a code
+  check), the chart has one code box "The code runs the tool `<tool>`",
+  and a dashed frame around every step that runs inside that call. The
+  frame carries one label: "Inside the planner's `<tool>` call", and that
+  the caller waits for the answer. The question before it names the tool:
+  "Planner calls the tool `tie_file`?". Here the tool name is allowed in
+  the chart. The legend has one entry for the dashed frame.
 - **The chart ends in outcomes**: what happens to the document, the client
   or the accountant, in plain words ("The document is approved", "The
   accountant takes over").

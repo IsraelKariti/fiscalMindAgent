@@ -184,6 +184,17 @@ describe('the layout list is the order of the planner input', () => {
     assert.equal(PLANNER_INPUT_LAYOUT[at + 1]!.group, 'earlier');
     assert.equal(PLANNER_INPUT_LAYOUT.filter((s) => s.group === 'stable').at(-1)!.name, 'WEBSITE DOWNLOADS');
   });
+
+  // openspec `intake-questions-before-status`: the answers stop changing once every question is
+  // answered, so the questions stand before the status that counts them and before the document list.
+  it('the stable sections: the annual report has the intake questions right after the client identity; the capital declaration is unchanged', () => {
+    const stable = (i: number) =>
+      plannerInputSectionsFor(PROFILES[i]![1])
+        .filter((s) => s.group === 'stable')
+        .map((s) => s.name);
+    assert.deepEqual(stable(1), ['CLIENT IDENTITY', 'INTAKE QUESTIONS AND ANSWERS', 'INTAKE STATUS', 'TEAM QUESTIONS', 'REQUIRED DOCUMENTS', 'WEBSITE DOWNLOADS']);
+    assert.deepEqual(stable(0), ['CLIENT IDENTITY', 'INTAKE STATUS', 'TEAM QUESTIONS', 'REQUIRED DOCUMENTS', 'WEBSITE DOWNLOADS']);
+  });
 });
 
 describe('the system prompt is its blocks joined', () => {

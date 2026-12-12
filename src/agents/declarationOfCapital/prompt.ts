@@ -1227,6 +1227,13 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     textId: 'client_identity',
   },
   {
+    name: INTAKE_QUESTIONS_SECTION,
+    group: 'stable',
+    appliesTo: (profile) => profile.questions.length > 0,
+    holds: 'שאלות הפתיחה הקבועות של סוג הסוכן, סוגי המסמכים שכל תשובה קובעת, והתשובה שנרשמה עד עכשיו.',
+    presentWhen: 'תמיד, בסוכן ששואל שאלות פתיחה בשיחה. התשובות מפסיקות להשתנות אחרי שכל השאלות נענו, ולכן הבלוק יושב לפני מצב הרשימה ולפני רשימת המסמכים.',
+  },
+  {
     name: PLATFORM_SECTIONS.intake,
     group: 'stable',
     appliesTo: everyType,
@@ -1247,13 +1254,6 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     appliesTo: everyType,
     holds: 'רשימת המסמכים של הלקוח: שורה לכל פריט עם המזהה, הסטטוס וההערות שלו.',
     presentWhen: 'תמיד.',
-  },
-  {
-    name: INTAKE_QUESTIONS_SECTION,
-    group: 'stable',
-    appliesTo: (profile) => profile.questions.length > 0,
-    holds: 'שאלות הפתיחה הקבועות של סוג הסוכן, סוגי המסמכים שכל תשובה קובעת, והתשובה שנרשמה עד עכשיו.',
-    presentWhen: 'תמיד, בסוכן ששואל שאלות פתיחה בשיחה.',
   },
   {
     name: PLATFORM_SECTIONS.documentFetch,

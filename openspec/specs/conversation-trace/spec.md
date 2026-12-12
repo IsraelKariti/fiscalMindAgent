@@ -931,7 +931,8 @@ An item starts at a line with the item start of its section:
 - `WHATSAPP CHANNEL`, in a call recorded while it still listed the templates: a line that starts with `[template_id: ` or `[hidden] `. One card per template.
 - `UNSENT DRAFTS`: a line that starts with `[draft number]`, at the start of the section or after a blank line. One card per draft.
 - `TEAM QUESTIONS`: a line that starts with `[question number]`, after a blank line. One card per question.
-- `VERIFICATION RESULTS`: a line that starts with `[document id: `. One card per checked file.
+- `FILE CONTENT VERIFICATION RESULTS`: a line that starts with `[document id: `. One card per checked file.
+- `VERIFICATION RESULTS`, in a call recorded while the block still had that name: a line that starts with `[document id: `. One card per checked file.
 
 Every other section (among them `RUN CONTEXT`, `CLIENT IDENTITY`, `INTAKE STATUS`, `COLLECTION DEADLINE` and the sections of other stages) SHALL be shown in one text box, as before this change. A section of the list above in which no item start is found SHALL also be shown in one text box.
 
@@ -996,6 +997,11 @@ The copy button of a section and the copy button of the whole query SHALL copy t
 
 - **WHEN** the admin clicks the copy button of the `REQUIRED DOCUMENTS` section that is shown as cards
 - **THEN** the clipboard holds the section from its opening border line to its closing border line, as the model received it
+
+#### Scenario: A call recorded before the block was renamed
+
+- **WHEN** the admin opens the `VERIFICATION RESULTS` section of a planner call that was recorded before the block was renamed, and the section lists two checked files
+- **THEN** the instruction line shows as plain text and the two files show as two cards, the same as in a `FILE CONTENT VERIFICATION RESULTS` section
 
 ### Requirement: The query text is laid out line by line
 

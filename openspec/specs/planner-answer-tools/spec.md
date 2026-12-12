@@ -94,7 +94,7 @@ A call to a tool that does not apply to the client at that moment SHALL fail the
 
 #### Scenario: Run after a fetch delivery
 - **WHEN** the planner runs after a website fetch delivered and verified documents
-- **THEN** the request carries `tie_file` and `mark_collected` like any other run, and the VERIFICATION RESULTS section of the prompt lists the fetched documents' verdicts
+- **THEN** the request carries `tie_file` and `mark_collected` like any other run, and the FILE CONTENT VERIFICATION RESULTS section of the prompt lists the fetched documents' verdicts
 
 #### Scenario: Capital declaration without a fetch offer
 - **WHEN** the planner runs for a capital-declaration client to whom no website download is offered

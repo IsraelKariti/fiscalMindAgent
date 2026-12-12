@@ -6,42 +6,24 @@ Defines what the planner LLM is told about the agent's own messages when it deci
 
 ## Requirements
 
-### Requirement: Planner sees its own unsent drafts in a separate block
-When the planner prompt is built, the system SHALL include a block listing the agent's unsent outbound drafts for that client — drafts that were replaced by a newer plan before sending, and drafts held for admin review. Each entry SHALL show the draft's creation time, its channel, and its body. The block SHALL be separate from the message thread, and the message thread SHALL keep containing only delivered messages (sent outbound and received inbound). The message thread is shown as two sections — the old conversation and the new client messages (see `planner-prompt-caching`) — and neither SHALL contain an unsent draft. The block SHALL sit in the per-run part of the input, between those two sections.
-
-#### Scenario: Burst of client messages
-- **WHEN** a client sends three messages in a row, and each of the first two replaced the agent's scheduled reply before it was sent
-- **THEN** the prompt for the third message lists the two replaced drafts in the unsent-drafts block, in chronological order, and the new-messages section shows the three client messages with no agent reply between them
-
-#### Scenario: Draft held for review
-- **WHEN** the agent's latest draft is held awaiting admin review and a new client message triggers a plan
-- **THEN** the held draft appears in the unsent-drafts block
-
-#### Scenario: No unsent drafts
-- **WHEN** the client has no unsent outbound drafts in scope
-- **THEN** the prompt contains no unsent-drafts block at all
-
-### Requirement: Unsent drafts are labelled as never delivered
-The unsent-drafts block SHALL state that its entries were never delivered and that the client has not read them. The planner's instructions SHALL tell the model to use the block only to know what it already drafted, and never to treat a draft as something the client saw, agreed to, or answered.
-
-#### Scenario: Draft contained an offer the client never saw
-- **WHEN** an unsent draft offered to fetch a document and the client's next message says nothing about it
-- **THEN** the prompt presents that offer as undelivered, and the delivered thread contains no such offer
-
-### Requirement: The unsent-drafts block is bounded
-The block SHALL include only drafts created after the most recent delivered outbound message (all unsent drafts when no outbound message was ever delivered), SHALL include at most the 5 most recent of those, and SHALL cap the length of each draft body, marking a cut body as truncated.
-
-#### Scenario: Old drafts before the last delivered reply
-- **WHEN** the client has unsent drafts from before the agent's last delivered message and one unsent draft after it
-- **THEN** only the later draft appears in the block
-
-#### Scenario: More than five unsent drafts
-- **WHEN** eight unsent drafts were created after the last delivered outbound message
-- **THEN** the block lists the five most recent, in chronological order
-
 ### Requirement: Unsent drafts are never treated as delivered in code rules
 Code rules that depend on what was delivered — evidence quotes from client messages, the WhatsApp 24h window, and document-fetch readiness — SHALL ignore unsent drafts.
 
 #### Scenario: Window with an unsent draft
 - **WHEN** the client's last message is older than 24 hours and a free-form reply written one hour ago is still an unsent draft
 - **THEN** the WhatsApp window is treated as closed and only a template may be sent
+
+### Requirement: The message thread holds only delivered messages
+The message thread of the planner's input SHALL contain only delivered messages: outbound messages that were sent and inbound messages that were received. It is shown as two sections — the old conversation and the new client messages (see `planner-prompt-caching`) — and neither SHALL contain a reply of the agent that was not delivered. No other section of the input SHALL show the text of such a reply. The planner's instructions SHALL say that the thread shows delivered messages only, that several client messages in a row with no reply between them are normal, and that every new fact of the client's last message must be handled in the current run.
+
+#### Scenario: Burst of client messages
+- **WHEN** a client sends three messages in a row, and each of the first two replaced the agent's scheduled reply before it was sent
+- **THEN** the input for the third message shows the three client messages with no agent reply between them, and no section shows the two replaced replies
+
+#### Scenario: Reply held for review
+- **WHEN** the agent's latest reply is held for the admin's review and a new client message starts a planner run
+- **THEN** the input of that run does not show the held reply
+
+#### Scenario: The trace still shows a replaced reply
+- **WHEN** an admin opens the conversation trace of a client whose reply was replaced before it was sent
+- **THEN** the replaced reply is shown on the trace as discarded, as before this change

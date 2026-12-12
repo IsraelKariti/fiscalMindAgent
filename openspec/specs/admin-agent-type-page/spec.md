@@ -76,8 +76,8 @@ The tools SHALL be shown in the order the request carries them, one card per too
 - **THEN** the card also shows when the block is sent and how often it changes
 
 #### Scenario: Block that is not always sent
-- **WHEN** the admin opens the UNSENT DRAFTS block
-- **THEN** it says the block is sent only when the agent has drafts that were not delivered
+- **WHEN** the admin opens the FILE CONTENT VERIFICATION RESULTS block
+- **THEN** it says the block is sent only when a file was checked after the agent's last delivered message, and the screen lists no UNSENT DRAFTS block
 
 #### Scenario: Tools differ per agent type
 - **WHEN** the screen of the annual report agent type opens

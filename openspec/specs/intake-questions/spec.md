@@ -80,11 +80,19 @@ The platform SHALL store at most one answer per client and question, holding the
 - **THEN** the trace of that run shows two answer-recording steps, each with its question and answer
 
 ### Requirement: The planner sees every question and its state
-The planner input of a type with intake questions SHALL hold a section that lists every question in order with its key, its text, the document types it decides and its state: unanswered, or answered with the stored answer. The section SHALL sit among the stable sections of the input, after the document list.
+The planner input of a type with intake questions SHALL hold a section that lists every question in order with its key, its text, the document types it decides and its state: unanswered, or answered with the stored answer. The section SHALL sit among the stable sections of the input, directly after the client identity section and directly before the intake status section, so it stands before the team questions and before the document list.
 
 #### Scenario: Partly answered
 - **WHEN** a client answered three of seven questions
 - **THEN** the section lists seven questions, three with their stored answers and four marked unanswered
+
+#### Scenario: The questions stand before the status and the document list
+- **WHEN** the planner input of an annual report client that has every stable section is built
+- **THEN** the stable sections are, in order: CLIENT IDENTITY, INTAKE QUESTIONS AND ANSWERS, INTAKE STATUS, TEAM QUESTIONS, REQUIRED DOCUMENTS, WEBSITE DOWNLOADS
+
+#### Scenario: A type without questions is unchanged
+- **WHEN** the planner input of a declaration of capital client is built
+- **THEN** the input holds no intake questions section, and its stable sections are in the same order as before this change
 
 ### Requirement: Documents are decided from the answers
 The agent SHALL settle the document types a question decides once that question is answered, using the existing evidence-checked list tools: a type the client does not have becomes not required, a type the client has becomes one pending item per concrete document. The instructions SHALL tell the agent to record the answer and settle the decided types in the same run. When a question decides several types and the answer settles only some of them, the agent SHALL settle those and ask a follow-up question for the rest; a negative answer to the whole question SHALL settle every type it decides as not required. A fact inside an answer that needs no document (the value of assets abroad, a transfer of money abroad, a shared household of a single parent) SHALL only be recorded in the answer.

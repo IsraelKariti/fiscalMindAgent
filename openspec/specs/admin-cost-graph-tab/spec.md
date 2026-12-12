@@ -41,7 +41,7 @@ The tab SHALL show, above the chart, these controls in this order:
 A control whose list has a single entry (one call type, one model) SHALL still be shown, with that entry and the "all" entry.
 
 #### Scenario: Type list follows the client's calls
-- **WHEN** a client's calls are of types planner (0.03 USD total) and extract_document (0.01 USD total)
+- **WHEN** a client's calls are of types planner (0.03 USD total) and file_content_extraction (0.01 USD total)
 - **THEN** the call type select offers "all types", "Planner", "Extract Document" in that order
 
 #### Scenario: Preset fills the dates

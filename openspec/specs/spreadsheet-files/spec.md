@@ -70,5 +70,5 @@ The evals harness SHALL give the model the same text rendering for a spreadsheet
 - **THEN** the expected answer is document type `loan_taken`, issuer Altshuler Shaham, matched to that item
 
 #### Scenario: Extraction case
-- **WHEN** the extract_document stage runs on the synthetic workbook for a `loan_taken` item
+- **WHEN** the file_content_extraction stage runs on the synthetic workbook for a `loan_taken` item
 - **THEN** the expected answer reads the remaining balance and the as-of date 2025-12-31 from the sheet

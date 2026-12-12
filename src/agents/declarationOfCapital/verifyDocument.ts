@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
-import * as documentFiles from '../../db/queries/documentFiles.js';
+import * as clientFiles from '../../db/queries/clientFiles.js';
 import * as llmUsage from '../../db/queries/llmUsage.js';
 import { downloadBlob } from '../../storage/blob.js';
 import { runLlmCall } from '../../llm/llmCall.js';
@@ -158,8 +158,8 @@ interface VerificationRun {
   base: { attempts: number; file_id: string; verified_at: string };
 }
 
-/** The stored file row the check reads (documentFiles.getForClient). */
-type StoredFile = NonNullable<Awaited<ReturnType<typeof documentFiles.getForClient>>>;
+/** The stored file row the check reads (clientFiles.getForClient). */
+type StoredFile = NonNullable<Awaited<ReturnType<typeof clientFiles.getForClient>>>;
 
 
 /**
@@ -267,7 +267,7 @@ function documentTypeRules(doc: ClientDocumentRow): DocumentTypeSpec {
  */
 async function loadCheckableFile(run: VerificationRun): Promise<StoredFile | null> {
   const { client, doc, fileId, base } = run;
-  const file = await documentFiles.getForClient(fileId, client.id);
+  const file = await clientFiles.getForClient(fileId, client.id);
   if (!file) {
     await stall(client, doc, { ...base, passed: false, unavailable: true, reasons: ['הקובץ המקושר לא נמצא במערכת'] });
     return null;
@@ -323,7 +323,7 @@ async function extractDocumentData(run: VerificationRun, file: StoredFile, rules
   try {
     const { text, usage, model } = await runLlmCall(
       buildExtractionCall({ doc, bytes: modelFile.bytes, contentType: modelFile.contentType, filename: file.filename, taxYear: run.taxYear }),
-      { log: { userId: client.user_id, agentInstanceId: client.agent_instance_id, clientId: client.id, documentFileId: file.id } },
+      { log: { userId: client.user_id, agentInstanceId: client.agent_instance_id, clientId: client.id, clientFileId: file.id } },
     );
     if (client.user_id) {
       await llmUsage.add(client.user_id, client.agent_instance_id, model, usage);

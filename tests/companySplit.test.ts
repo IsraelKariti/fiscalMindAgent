@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { employerBaseName, planCompanySplit } from '../src/agents/declarationOfCapital/companySplit.js';
 import { companySuffixedName } from '../src/agents/declarationOfCapital/splitChildNames.js';
 import type { Institution } from '../src/agents/declarationOfCapital/institutions.js';
-import type { DocumentFileRow, FileAnalysis } from '../src/db/types.js';
+import type { ClientFileRow, FileAnalysis } from '../src/db/types.js';
 
 const TABLE: Institution[] = [
   { key: 'harel', name: 'Harel', nameHe: 'הראל', aliases: ['הראל', 'Harel'] },
@@ -13,7 +13,7 @@ const TABLE: Institution[] = [
   { key: 'mor', name: 'More', nameHe: 'מור', aliases: ['מור', 'More'] },
 ];
 
-function file(id: string, issuer: string | null, analysis: Partial<FileAnalysis> = {}): DocumentFileRow {
+function file(id: string, issuer: string | null, analysis: Partial<FileAnalysis> = {}): ClientFileRow {
   return {
     id,
     client_id: 'c1',
@@ -33,7 +33,7 @@ function file(id: string, issuer: string | null, analysis: Partial<FileAnalysis>
       document_type: 'life_insurance_savings',
       ...analysis,
     },
-  } as DocumentFileRow;
+  } as ClientFileRow;
 }
 
 const insurance = { id: 'd-ins', name: 'ביטוח מנהלים ניב', type_key: 'life_insurance_savings' };
@@ -44,7 +44,7 @@ const meitavNamed = { id: 'd-meitav-named', name: 'אישור יתרת קרן ה
 const meitavEmployer = { id: 'd-meitav-e1', name: 'קרן השתלמות ניב — מיטב — פרייסמנס בע"מ', type_key: 'study_fund' };
 const DOCS = [insurance, studyFund, meitavFund, vehicle, meitavNamed, meitavEmployer];
 
-const files = new Map<string, DocumentFileRow>(
+const files = new Map<string, ClientFileRow>(
   [
     file('f-harel', 'הראל חברה לביטוח'),
     file('f-clal', 'כלל חברה לביטוח בע"מ'),
@@ -148,7 +148,7 @@ describe('planCompanySplit — a name that names two companies (openspec change 
   // the First International Bank, so the item's name names Harel and that bank.
   const BEZEQ_NAME = 'אישור יתרת קופת גמל הראל (חשבון …4747) ליום 31.12.2025 — בזק בינלאומי בע"מ';
   const bezeq = { id: 'd-bezeq', name: BEZEQ_NAME, type_key: 'pension_provident' };
-  const fundFiles = new Map<string, DocumentFileRow>(
+  const fundFiles = new Map<string, ClientFileRow>(
     [
       file('f-harel-bezeq', 'הראל קופת גמל', { document_type: 'pension_provident', employer_name: 'בזק בינלאומי בע"מ' }),
       file('f-harel-plain', 'הראל פנסיה וגמל', { document_type: 'pension_provident' }),

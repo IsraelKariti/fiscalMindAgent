@@ -2,7 +2,7 @@ import { profileOrCapital } from '../shared/collectorProfile.js';
 import { createHash } from 'node:crypto';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as clients from '../../db/queries/clients.js';
-import * as documentFiles from '../../db/queries/documentFiles.js';
+import * as clientFiles from '../../db/queries/clientFiles.js';
 import * as llmUsage from '../../db/queries/llmUsage.js';
 import { analyzeFile, isAnalyzable } from './analyzeFile.js';
 import { classifierCandidates } from './analyzeFileRules.js';
@@ -19,7 +19,7 @@ import { sanitizeInline, sanitizeUntrusted } from '../shared/promptSafety.js';
 import { deleteBlob, downloadBlob, uploadBlob } from '../../storage/blob.js';
 import { logger } from '../../util/logger.js';
 import type { AgentContext } from '../types.js';
-import type { ClientDocumentRow, DocumentFileRow, InjectionBlock } from '../../db/types.js';
+import type { ClientDocumentRow, ClientFileRow, InjectionBlock } from '../../db/types.js';
 import type { Readable } from 'node:stream';
 
 const PDF_CONTENT_TYPE = 'application/pdf';
@@ -55,7 +55,7 @@ function isPdf(contentType: string): boolean {
  * file that holds several documents is cut into one child file per document
  * and every child is classified on its own (openspec `file-splitting`).
  */
-export async function analyzeInboundFile(ctx: AgentContext, file: DocumentFileRow, body: Buffer): Promise<void> {
+export async function analyzeInboundFile(ctx: AgentContext, file: ClientFileRow, body: Buffer): Promise<void> {
   if (await skipUnsupportedFile(ctx, file, body)) return;
   const model = await renderForModel(ctx, file, body);
   if (model === null) return;
@@ -75,7 +75,7 @@ export async function analyzeInboundFile(ctx: AgentContext, file: DocumentFileRo
     await quarantineFile(ctx, file, block);
     return;
   }
-  let children: DocumentFileRow[] | null;
+  let children: ClientFileRow[] | null;
   try {
     children = await splitOrKeepWhole(ctx, file, body);
   } catch (err) {
@@ -102,8 +102,8 @@ export async function analyzeInboundFile(ctx: AgentContext, file: DocumentFileRo
  * is marked held so the turn waits for the recovery, which re-runs the
  * analysis from the stored bytes.
  */
-async function holdFile(ctx: AgentContext, file: DocumentFileRow, err: ProviderHeldError): Promise<void> {
-  await documentFiles.markOutageHeld(file.id);
+async function holdFile(ctx: AgentContext, file: ClientFileRow, err: ProviderHeldError): Promise<void> {
+  await clientFiles.markOutageHeld(file.id);
   await holdClientForOutage(ctx.client, err, { what: 'file', targetType: 'document_file', targetId: file.id });
 }
 
@@ -113,11 +113,11 @@ async function holdFile(ctx: AgentContext, file: DocumentFileRow, err: ProviderH
  * spreadsheet code cannot open is marked 'failed' (the planner sees "analysis
  * failed") and gets no model call. Returns null when the analysis stops here.
  */
-async function renderForModel(ctx: AgentContext, file: DocumentFileRow, body: Buffer): Promise<ModelFile | null> {
+async function renderForModel(ctx: AgentContext, file: ClientFileRow, body: Buffer): Promise<ModelFile | null> {
   try {
     return await toModelFile({ bytes: body, contentType: file.content_type });
   } catch (err) {
-    await documentFiles.setAnalysis(file.id, 'failed', null);
+    await clientFiles.setAnalysis(file.id, 'failed', null);
     logger.warn('attachment could not be rendered for the model, marked failed', {
       clientId: ctx.client.id,
       fileId: file.id,
@@ -129,9 +129,9 @@ async function renderForModel(ctx: AgentContext, file: DocumentFileRow, body: Bu
 }
 
 /** A file of an unsupported type or size is marked 'unsupported' and never read. Returns true when the analysis stops here. */
-async function skipUnsupportedFile(ctx: AgentContext, file: DocumentFileRow, body: Buffer): Promise<boolean> {
+async function skipUnsupportedFile(ctx: AgentContext, file: ClientFileRow, body: Buffer): Promise<boolean> {
   if (isAnalyzable(file.content_type, body.length)) return false;
-  await documentFiles.setAnalysis(file.id, 'unsupported', null);
+  await clientFiles.setAnalysis(file.id, 'unsupported', null);
   logger.info('attachment not analyzable, skipping content analysis', {
     clientId: ctx.client.id,
     fileId: file.id,
@@ -146,7 +146,7 @@ async function skipUnsupportedFile(ctx: AgentContext, file: DocumentFileRow, bod
  * its own; the parent is then never classified. Any trouble in the split
  * step means "no split": the whole file is classified exactly as before.
  */
-async function splitOrKeepWhole(ctx: AgentContext, file: DocumentFileRow, body: Buffer): Promise<DocumentFileRow[] | null> {
+async function splitOrKeepWhole(ctx: AgentContext, file: ClientFileRow, body: Buffer): Promise<ClientFileRow[] | null> {
   try {
     await keepProcessing(ctx);
     return await splitIntoChildren(ctx, file, body);
@@ -164,7 +164,7 @@ async function splitOrKeepWhole(ctx: AgentContext, file: DocumentFileRow, body: 
  * suspected/illegible flags still apply. A child that cannot be read is
  * marked 'failed' and the others still run.
  */
-async function classifyChildren(ctx: AgentContext, parent: DocumentFileRow, children: readonly DocumentFileRow[]): Promise<void> {
+async function classifyChildren(ctx: AgentContext, parent: ClientFileRow, children: readonly ClientFileRow[]): Promise<void> {
   for (const child of children) {
     if (child.analysis_status !== 'pending') continue; // a re-run: already classified
     try {
@@ -176,7 +176,7 @@ async function classifyChildren(ctx: AgentContext, parent: DocumentFileRow, chil
         await holdFile(ctx, parent, err);
         return;
       }
-      await documentFiles.setAnalysis(child.id, 'failed', null).catch(() => {});
+      await clientFiles.setAnalysis(child.id, 'failed', null).catch(() => {});
       logger.error('split child could not be read for content analysis', err, { clientId: ctx.client.id, fileId: child.id, parentFileId: parent.id });
     }
   }
@@ -189,7 +189,7 @@ async function classifyChildren(ctx: AgentContext, parent: DocumentFileRow, chil
  * code check of its proof (runInjectionScreen). Fails closed: a screen
  * failure blocks like a hit.
  */
-async function screenFileForAttackText(ctx: AgentContext, file: DocumentFileRow, model: ModelFile): Promise<InjectionBlock | null> {
+async function screenFileForAttackText(ctx: AgentContext, file: ClientFileRow, model: ModelFile): Promise<InjectionBlock | null> {
   const textLayer = sanitizeUntrusted(model.text, 20_000);
   return runInjectionScreen(
     { file: { bytes: model.bytes, contentType: model.contentType, filename: file.filename, text: textLayer } },
@@ -203,8 +203,8 @@ async function screenFileForAttackText(ctx: AgentContext, file: DocumentFileRow,
  * sibling agent's name for it) says every state change of this cycle is
  * suppressed. Targets the file so the trail links it to the quarantined row.
  */
-async function quarantineFile(ctx: AgentContext, file: DocumentFileRow, block: InjectionBlock): Promise<void> {
-  await documentFiles.setBlocked(file.id, block);
+async function quarantineFile(ctx: AgentContext, file: ClientFileRow, block: InjectionBlock): Promise<void> {
+  await clientFiles.setBlocked(file.id, block);
   recordAudit({
     actorType: 'agent',
     action: 'injection.cycle_suppressed',
@@ -240,14 +240,14 @@ async function readBlob(blobKey: string): Promise<Buffer> {
  * a PDF the library cannot open, a rejected answer, or a single document.
  * Throws on a model/storage error — the caller falls back to the whole file.
  */
-async function splitIntoChildren(ctx: AgentContext, file: DocumentFileRow, body: Buffer): Promise<DocumentFileRow[] | null> {
+async function splitIntoChildren(ctx: AgentContext, file: ClientFileRow, body: Buffer): Promise<ClientFileRow[] | null> {
   const clientId = ctx.client.id;
   if (!isPdf(file.content_type)) return null;
   // A child is never split again.
   if (file.parent_file_id !== null) return null;
   // Already cut on an earlier run: reuse those children instead of asking the
   // model again (a second answer could propose other ranges).
-  if (file.analysis_status === 'split') return documentFiles.listChildren(file.id);
+  if (file.analysis_status === 'split') return clientFiles.listChildren(file.id);
   let pageCount: number;
   try {
     pageCount = await readPdfPageCount(body);
@@ -262,7 +262,7 @@ async function splitIntoChildren(ctx: AgentContext, file: DocumentFileRow, body:
       userId: ctx.client.user_id,
       agentInstanceId: ctx.client.agent_instance_id,
       clientId,
-      documentFileId: file.id,
+      clientFileId: file.id,
       purpose: 'file_splitting',
     },
   });
@@ -281,7 +281,7 @@ async function splitIntoChildren(ctx: AgentContext, file: DocumentFileRow, body:
  */
 function recordFileSplitGate(
   ctx: AgentContext,
-  file: DocumentFileRow,
+  file: ClientFileRow,
   raw: Awaited<ReturnType<typeof splitFile>>['raw'],
   gate: Awaited<ReturnType<typeof splitFile>>['gate'],
   pageCount: number,
@@ -316,7 +316,7 @@ function recordFileSplitGate(
  * children next to a parent that is about to be classified whole: on any
  * failure the children are removed and the error rethrown.
  */
-async function cutIntoChildren(ctx: AgentContext, file: DocumentFileRow, body: Buffer, ranges: PageRange[], pageCount: number): Promise<DocumentFileRow[]> {
+async function cutIntoChildren(ctx: AgentContext, file: ClientFileRow, body: Buffer, ranges: PageRange[], pageCount: number): Promise<ClientFileRow[]> {
   const clientId = ctx.client.id;
   const parts = await cutPdf(body, ranges);
   try {
@@ -324,14 +324,14 @@ async function cutIntoChildren(ctx: AgentContext, file: DocumentFileRow, body: B
       await storeChild(file, range, parts[index]!);
     }
   } catch (err) {
-    const removed = await documentFiles.deleteChildren(file.id).catch(() => []);
+    const removed = await clientFiles.deleteChildren(file.id).catch(() => []);
     for (const blobKey of removed) {
       deleteBlob(blobKey).catch((e) => logger.error('split cleanup: blob delete failed', e, { clientId, blobKey }));
     }
     throw err;
   }
-  await documentFiles.setSplit(file.id);
-  const children = await documentFiles.listChildren(file.id);
+  await clientFiles.setSplit(file.id);
+  const children = await clientFiles.listChildren(file.id);
   logger.info('multi-document pdf split into child files', {
     clientId,
     fileId: file.id,
@@ -342,13 +342,13 @@ async function cutIntoChildren(ctx: AgentContext, file: DocumentFileRow, body: B
 }
 
 /** Stores one cut-out document as an ordinary file row of the same client and message. Idempotent on the derived attachment id. */
-async function storeChild(parent: DocumentFileRow, range: PageRange, bytes: Buffer): Promise<void> {
+async function storeChild(parent: ClientFileRow, range: PageRange, bytes: Buffer): Promise<void> {
   const pages = `p${range.from}-${range.to}`;
   const baseName = parent.filename.replace(/\.pdf$/i, '');
   const filename = `${baseName}-${pages}.pdf`;
   const blobKey = `clients/${parent.client_id}/${parent.provider_attachment_id}/split/${pages}.pdf`;
   await uploadBlob(blobKey, bytes, PDF_CONTENT_TYPE);
-  await documentFiles.insertIfNew({
+  await clientFiles.insertIfNew({
     clientId: parent.client_id,
     messageId: parent.message_id,
     providerAttachmentId: `${parent.provider_attachment_id}#${pages}`,
@@ -364,7 +364,7 @@ async function storeChild(parent: DocumentFileRow, range: PageRange, bytes: Buff
 }
 
 /** Stage file_classification + validate_classification for one file: one file, one verdict, stored on its row. */
-async function classifyAndStore(ctx: AgentContext, file: DocumentFileRow, model: ModelFile): Promise<void> {
+async function classifyAndStore(ctx: AgentContext, file: ClientFileRow, model: ModelFile): Promise<void> {
   const clientId = ctx.client.id;
   try {
     // Only items already agreed with the client are match candidates (openspec
@@ -379,12 +379,12 @@ async function classifyAndStore(ctx: AgentContext, file: DocumentFileRow, model:
         userId: ctx.client.user_id,
         agentInstanceId: ctx.client.agent_instance_id,
         clientId,
-        documentFileId: file.id,
+        clientFileId: file.id,
         purpose: 'file_classification',
       },
     });
     recordClassificationGate(ctx, file, analysis, gate, requiredDocuments);
-    await documentFiles.setAnalysis(file.id, 'done', analysis);
+    await clientFiles.setAnalysis(file.id, 'done', analysis);
     if (file.parent_file_id !== null) await labelChild(file, analysis, gate, requiredDocuments);
     if (ctx.client.user_id) {
       await llmUsage.add(ctx.client.user_id, ctx.client.agent_instance_id, servedModel, usage);
@@ -399,8 +399,8 @@ async function classifyAndStore(ctx: AgentContext, file: DocumentFileRow, model:
   } catch (err) {
     // A held provider: the file is not failed, it waits (the caller holds it).
     if (isProviderHeld(err)) throw err;
-    await documentFiles.setAnalysis(file.id, 'failed', null).catch(() => {});
-    if (file.parent_file_id !== null) await documentFiles.setLabel(file.id, null).catch(() => {});
+    await clientFiles.setAnalysis(file.id, 'failed', null).catch(() => {});
+    if (file.parent_file_id !== null) await clientFiles.setLabel(file.id, null).catch(() => {});
     logger.error('attachment content analysis failed', err, { clientId, fileId: file.id });
   }
 }
@@ -415,7 +415,7 @@ type ClassificationResult = Awaited<ReturnType<typeof analyzeFile>>;
  */
 function recordClassificationGate(
   ctx: AgentContext,
-  file: DocumentFileRow,
+  file: ClientFileRow,
   analysis: ClassificationResult['analysis'],
   gate: ClassificationResult['gate'],
   requiredDocuments: readonly ClientDocumentRow[],
@@ -455,13 +455,13 @@ function recordClassificationGate(
  * words either way. A quarantined child keeps its page-range name.
  */
 async function labelChild(
-  file: DocumentFileRow,
+  file: ClientFileRow,
   analysis: ClassificationResult['analysis'],
   gate: ClassificationResult['gate'],
   requiredDocuments: readonly ClientDocumentRow[],
 ): Promise<void> {
   const matched = requiredDocuments.find((d) => d.id === analysis.matched_document_id);
-  await documentFiles.setLabel(
+  await clientFiles.setLabel(
     file.id,
     childLabel({
       matchedDocumentName: matched?.name,

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ApiError, type ClientDocument, type DocumentFile, type DocumentStatus } from '../api';
+import { ApiError, type ClientDocument, type ClientFile, type DocumentStatus } from '../api';
 import { useWorkspaceApi } from '../agents/ApiContext';
 import type { MessageStringKey } from '../agents/types';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
@@ -11,7 +11,7 @@ interface Props {
   clientId: string;
   documents: ClientDocument[];
   /** Received files — a row whose checklist item has a linked file gets view/download buttons. */
-  files: DocumentFile[];
+  files: ClientFile[];
   onChanged: () => Promise<void>;
   /** Panel title override — agents where the list isn't accountant-defined rename it. */
   titleKey?: MessageStringKey;
@@ -43,7 +43,7 @@ function vehicleFactsText(
 }
 
 /** The view/download icon pair for one received file. */
-function FileActions({ clientId, file, onView }: { clientId: string; file: DocumentFile; onView: (file: DocumentFile) => void }) {
+function FileActions({ clientId, file, onView }: { clientId: string; file: ClientFile; onView: (file: ClientFile) => void }) {
   const { t } = useT();
   const api = useWorkspaceApi();
   return (
@@ -71,7 +71,7 @@ function FileActions({ clientId, file, onView }: { clientId: string; file: Docum
 }
 
 /** The content-analysis verdict line under a file, or a status badge when there is none. */
-function AnalysisLine({ file, childCount }: { file: DocumentFile; childCount: number }) {
+function AnalysisLine({ file, childCount }: { file: ClientFile; childCount: number }) {
   const { t } = useT();
   // The original of a multi-document PDF: its documents are listed as their own files.
   if (file.analysis_status === 'split') {
@@ -134,12 +134,12 @@ function FileItem({
   onView,
 }: {
   clientId: string;
-  file: DocumentFile;
+  file: ClientFile;
   /** Every file of the client — a split parent counts its children, a child names its parent. */
-  files: DocumentFile[];
+  files: ClientFile[];
   /** Name of the list document the file sits under; a label equal to it is not repeated. */
   documentName?: string;
-  onView: (file: DocumentFile) => void;
+  onView: (file: ClientFile) => void;
 }) {
   const { t } = useT();
   const parent = file.parent_file_id ? files.find((f) => f.id === file.parent_file_id) : undefined;
@@ -201,14 +201,14 @@ export function DocumentsCard({ clientId, documents, files, onChanged, titleKey,
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<DocumentFile | null>(null);
+  const [viewing, setViewing] = useState<ClientFile | null>(null);
   // Capital flow: the status tab in view; falls back to the first non-empty tab.
   const [tab, setTab] = useState<string | null>(null);
 
   // All files linked to a checklist item, oldest first (the list arrives
   // created_at ascending). A document-fetched multi-employer year links several
   // 106s to the one item — every one of them must stay visible.
-  const filesFor = (docId: string): DocumentFile[] => files.filter((f) => f.client_document_id === docId);
+  const filesFor = (docId: string): ClientFile[] => files.filter((f) => f.client_document_id === docId);
   // Files whose analysis matched no checklist item — the accountant must see these.
   const unmatched = files.filter((f) => f.client_document_id === null);
 

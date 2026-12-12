@@ -1,5 +1,5 @@
-import * as documentFiles from '../db/queries/documentFiles.js';
-import type { DocumentFileRow } from '../db/types.js';
+import * as clientFiles from '../db/queries/clientFiles.js';
+import type { ClientFileRow } from '../db/types.js';
 import { uploadBlob } from '../storage/blob.js';
 import { recordAudit } from '../audit/audit.js';
 import { analyzeStoredFile } from './analyzeStoredFile.js';
@@ -15,13 +15,13 @@ export type { InboundFileContext, InboundFileItem } from './ingestInboundFileCor
 
 const deps: InboundFileDeps = {
   uploadBlob,
-  insertIfNew: documentFiles.insertIfNew,
+  insertIfNew: clientFiles.insertIfNew,
   analyze: analyzeStoredFile,
   recordAudit,
   retry: INGEST_ATTEMPTS,
 };
 
 /** The production wiring of `ingestInboundFileWith` (see ingestInboundFileCore.ts). */
-export function ingestInboundFile(ctx: InboundFileContext, item: InboundFileItem): Promise<DocumentFileRow | null> {
+export function ingestInboundFile(ctx: InboundFileContext, item: InboundFileItem): Promise<ClientFileRow | null> {
   return ingestInboundFileWith(ctx, item, deps);
 }

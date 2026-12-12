@@ -26,7 +26,7 @@ type RepairState = import('../src/agents/declarationOfCapital/tiedRowsRepairRule
 type VerificationOutcome = import('../src/agents/declarationOfCapital/verifyBatchRules.js').VerificationOutcome;
 type ClientRow = import('../src/db/types.js').ClientRow;
 type ClientDocumentRow = import('../src/db/types.js').ClientDocumentRow;
-type DocumentFileRow = import('../src/db/types.js').DocumentFileRow;
+type ClientFileRow = import('../src/db/types.js').ClientFileRow;
 
 class HeldError extends Error {}
 
@@ -38,7 +38,7 @@ type CheckPlan = VerificationOutcome | 'throw' | 'held';
 interface World {
   clients: ClientRow[];
   documents: ClientDocumentRow[];
-  files: DocumentFileRow[];
+  files: ClientFileRow[];
   checks: Record<string, CheckPlan>;
   killSwitch: boolean;
   stored: RepairState | null;
@@ -53,7 +53,7 @@ function doc(id: string, clientId: string, overrides: Partial<ClientDocumentRow>
   return { id, client_id: clientId, name: id, status: 'pending', verification: null, type_key: 'bank_balance', ...overrides } as ClientDocumentRow;
 }
 
-function file(id: string, clientId: string, documentId: string, createdAt = '2026-12-01T10:00:00Z'): DocumentFileRow {
+function file(id: string, clientId: string, documentId: string, createdAt = '2026-12-01T10:00:00Z'): ClientFileRow {
   return {
     id,
     client_id: clientId,
@@ -64,7 +64,7 @@ function file(id: string, clientId: string, documentId: string, createdAt = '202
     analysis: { document_kind: 'k', summary: 's', tax_year: '2025', subject_name: null, matched_document_id: null, legible: true, confidence: 'high' },
     parent_file_id: null,
     created_at: new Date(createdAt),
-  } as DocumentFileRow;
+  } as ClientFileRow;
 }
 
 function stub(world: World) {

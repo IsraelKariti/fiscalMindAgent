@@ -303,7 +303,7 @@ export interface FileAnalysis {
 }
 
 /** A file received from the client; bytes live in Azure Blob Storage under blob_key. */
-export interface DocumentFileRow {
+export interface ClientFileRow {
   id: string;
   client_id: string;
   message_id: string | null;

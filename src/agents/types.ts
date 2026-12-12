@@ -1,5 +1,5 @@
 import type { Router } from 'express';
-import type { AgentInstanceRow, ClientRow, DocumentFileRow, MessageChannel, PlanTrigger, UserRow, MessageRow } from '../db/types.js';
+import type { AgentInstanceRow, ClientRow, ClientFileRow, MessageChannel, PlanTrigger, UserRow, MessageRow } from '../db/types.js';
 
 /**
  * How an agent type converses with clients:
@@ -135,7 +135,7 @@ export interface AgentTypeDefinition {
    * Content analysis for a stored inbound file (owns setAnalysis + billing).
    * Undefined = the agent doesn't analyze files; rows are marked unsupported.
    */
-  analyzeInboundFile?(ctx: AgentContext, file: DocumentFileRow, body: Buffer): Promise<void>;
+  analyzeInboundFile?(ctx: AgentContext, file: ClientFileRow, body: Buffer): Promise<void>;
   /**
    * Recovery after a provider outage hold (openspec `llm-provider-outage`):
    * the safety check of a message that waited for it. Undefined = the agent

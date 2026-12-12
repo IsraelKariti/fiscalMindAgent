@@ -10,7 +10,7 @@ export interface TurnState {
   inflight: number;
   /** When the client's most recent inbound webhook arrived; null when unknown (keys expired or lost). */
   lastInboundAt: Date | null;
-  /** Recent document_files rows of the client still waiting for an analysis result. */
+  /** Recent client_files rows of the client still waiting for an analysis result. */
   pendingFiles: number;
   /**
    * A provider outage hold stands in the way (openspec `llm-provider-outage`):

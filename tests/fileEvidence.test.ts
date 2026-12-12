@@ -7,9 +7,9 @@ import {
   isSplitParent,
   isVerifiedLegibleFile,
 } from '../src/agents/shared/fileEvidence.js';
-import type { DocumentFileRow, FileAnalysis } from '../src/db/types.js';
+import type { ClientFileRow, FileAnalysis } from '../src/db/types.js';
 
-function fileWith(analysis: Partial<FileAnalysis> | null, status: DocumentFileRow['analysis_status'] = 'done'): DocumentFileRow {
+function fileWith(analysis: Partial<FileAnalysis> | null, status: ClientFileRow['analysis_status'] = 'done'): ClientFileRow {
   return {
     id: 'file-1',
     client_id: 'client-1',

@@ -77,7 +77,7 @@ export async function listForInstance(agentInstanceId: string, clientKind: Clien
               COUNT(*) FILTER (WHERE l.status = 'error')::float8 AS failed,
               COALESCE(SUM(l.cost), 0)::float8 AS cost,
               COUNT(*) FILTER (WHERE l.cost IS NULL)::float8 AS unpriced,
-              COALESCE(SUM(l.cost) FILTER (WHERE l.document_file_id IS NOT NULL), 0)::float8 AS file_cost
+              COALESCE(SUM(l.cost) FILTER (WHERE l.client_file_id IS NOT NULL), 0)::float8 AS file_cost
        FROM llm_calls l WHERE l.client_id = c.id
      ) lc ON true
      LEFT JOIN LATERAL (

@@ -14,7 +14,7 @@ export interface LlmCallRow {
   agent_instance_id: string | null;
   client_id: string | null;
   /** The received file the call read (splitting, classification, extraction); NULL otherwise and on rows older than migration 059. */
-  document_file_id: string | null;
+  client_file_id: string | null;
   /** The planning cycle the call belongs to (076); NULL outside the planner and on rows older than 076. */
   plan_run_id: string | null;
   /** The short git commit of the build that made the call (078); NULL on rows older than 078. */
@@ -27,7 +27,7 @@ export interface LlmCallRow {
   /** The last 4 characters of the accountant's dedicated Anthropic key the call was sent on (089); NULL for the generic key, another provider and older rows. */
   dedicated_key_hint: string | null;
   /** The file's stored name, joined at read time; NULL when the call read no file or the file is gone. */
-  document_filename: string | null;
+  client_filename: string | null;
   purpose: string;
   provider: string;
   model: string;
@@ -70,7 +70,7 @@ export interface InsertLlmCall {
   agentInstanceId: string | null;
   clientId: string | null;
   /** The received file the call read, when it read exactly one. */
-  documentFileId: string | null;
+  clientFileId: string | null;
   /** The planning cycle the call belongs to (076); null outside the planner. */
   planRunId: string | null;
   /** The short git commit of this process's build (078). */
@@ -137,7 +137,7 @@ export async function costByClient(clientIds: string[]): Promise<Map<string, num
 export async function insert(call: InsertLlmCall): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO llm_calls (
-       user_id, agent_instance_id, client_id, document_file_id, plan_run_id, purpose, provider, model,
+       user_id, agent_instance_id, client_id, client_file_id, plan_run_id, purpose, provider, model,
        status, error, attempts, duration_ms,
        input_tokens, output_tokens, thinking_tokens, cached_tokens,
        input_price_per_token, output_price_per_token, thinking_price_per_token, cached_price_per_token,
@@ -152,7 +152,7 @@ export async function insert(call: InsertLlmCall): Promise<string> {
       call.userId,
       call.agentInstanceId,
       call.clientId,
-      call.documentFileId,
+      call.clientFileId,
       call.planRunId,
       call.purpose,
       call.provider,
@@ -218,7 +218,7 @@ export async function list(filters: LlmCallFilters): Promise<LlmCallListRow[]> {
   const limit = filters.limit === undefined ? '' : `LIMIT $${params.push(filters.limit)}`;
   const { rows } = await pool.query<LlmCallListRow>(
     `SELECT lc.id, lc.created_at, lc.user_id, lc.agent_instance_id, lc.client_id,
-            lc.document_file_id, df.filename AS document_filename,
+            lc.client_file_id, df.filename AS client_filename,
             lc.purpose, lc.provider, lc.model, lc.status, lc.error, lc.attempts, lc.duration_ms,
             lc.input_tokens::float8 AS input_tokens,
             lc.output_tokens::float8 AS output_tokens,
@@ -234,7 +234,7 @@ export async function list(filters: LlmCallFilters): Promise<LlmCallListRow[]> {
             c.name AS client_name
      FROM llm_calls lc
      LEFT JOIN clients c ON c.id = lc.client_id
-     LEFT JOIN document_files df ON df.id = lc.document_file_id
+     LEFT JOIN client_files df ON df.id = lc.client_file_id
      ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
      ORDER BY lc.created_at DESC
      ${limit}`,
@@ -244,8 +244,8 @@ export async function list(filters: LlmCallFilters): Promise<LlmCallListRow[]> {
 }
 
 /** Only the file a call read — for serving that document by call id without loading the payloads. */
-export async function getFileRef(id: string): Promise<{ document_file_id: string | null } | null> {
-  const { rows } = await pool.query<{ document_file_id: string | null }>('SELECT document_file_id FROM llm_calls WHERE id = $1', [id]);
+export async function getFileRef(id: string): Promise<{ client_file_id: string | null } | null> {
+  const { rows } = await pool.query<{ client_file_id: string | null }>('SELECT client_file_id FROM llm_calls WHERE id = $1', [id]);
   return rows[0] ?? null;
 }
 
@@ -267,7 +267,7 @@ export async function getSentBodies(id: string): Promise<{ purpose: string; prov
 export async function getById(id: string): Promise<LlmCallRow | null> {
   const { rows } = await pool.query<LlmCallRow>(
     `SELECT lc.id, lc.created_at, lc.user_id, lc.agent_instance_id, lc.client_id,
-            lc.document_file_id, df.filename AS document_filename,
+            lc.client_file_id, df.filename AS client_filename,
             lc.purpose, lc.provider, lc.model, lc.status, lc.error, lc.attempts, lc.duration_ms,
             lc.input_tokens::float8 AS input_tokens,
             lc.output_tokens::float8 AS output_tokens,
@@ -282,7 +282,7 @@ export async function getById(id: string): Promise<LlmCallRow | null> {
             lc.cache_write_5m_price_per_token, lc.cache_write_1h_price_per_token,
             lc.request, lc.response
      FROM llm_calls lc
-     LEFT JOIN document_files df ON df.id = lc.document_file_id
+     LEFT JOIN client_files df ON df.id = lc.client_file_id
      WHERE lc.id = $1`,
     [id],
   );

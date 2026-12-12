@@ -3,7 +3,7 @@ import {
   ImpersonationEndedError,
   type Client,
   type ClientDocument,
-  type DocumentFile,
+  type ClientFile,
   type Message,
   type NextScheduled,
   type RequestOpts,
@@ -54,7 +54,7 @@ export function ClientView({
   const [planWaitUntil, setPlanWaitUntil] = useState<string | null>(null);
   const [documents, setDocuments] = useState<ClientDocument[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [files, setFiles] = useState<DocumentFile[]>([]);
+  const [files, setFiles] = useState<ClientFile[]>([]);
   const [teamQuestions, setTeamQuestions] = useState<TeamQuestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const showAdminTabs = admin && !viewer;

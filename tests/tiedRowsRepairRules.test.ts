@@ -12,7 +12,7 @@ import {
   repairTargets,
   type RepairState,
 } from '../src/agents/declarationOfCapital/tiedRowsRepairRules.js';
-import type { ClientDocumentRow, DocumentFileRow, DocumentStatus, FileAnalysis } from '../src/db/types.js';
+import type { ClientDocumentRow, ClientFileRow, DocumentStatus, FileAnalysis } from '../src/db/types.js';
 
 // openspec `tied-rows-repair`: which rows the admin's repair takes, and how
 // its stored state is read. Pure rules — no database, no model.
@@ -21,7 +21,7 @@ function doc(id: string, status: DocumentStatus = 'pending', verification: Recor
   return { id, client_id: 'client-1', name: id, description: null, status, type_key: 'bank_balance', paper_key: null, verification } as ClientDocumentRow;
 }
 
-function file(id: string, documentId: string | null, overrides: Partial<DocumentFileRow> = {}, analysis: Partial<FileAnalysis> = {}): DocumentFileRow {
+function file(id: string, documentId: string | null, overrides: Partial<ClientFileRow> = {}, analysis: Partial<FileAnalysis> = {}): ClientFileRow {
   return {
     id,
     client_id: 'client-1',
@@ -33,7 +33,7 @@ function file(id: string, documentId: string | null, overrides: Partial<Document
     parent_file_id: null,
     created_at: new Date('2026-12-01T10:00:00Z'),
     ...overrides,
-  } as DocumentFileRow;
+  } as ClientFileRow;
 }
 
 const readable = () => true;

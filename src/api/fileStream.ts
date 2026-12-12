@@ -1,6 +1,6 @@
 import type { Response } from 'express';
-import * as documentFiles from '../db/queries/documentFiles.js';
-import type { DocumentFileRow } from '../db/types.js';
+import * as clientFiles from '../db/queries/clientFiles.js';
+import type { ClientFileRow } from '../db/types.js';
 import { downloadBlob } from '../storage/blob.js';
 import { downloadNameOf } from './downloadName.js';
 import { fileDisposition } from './fileDisposition.js';
@@ -11,7 +11,7 @@ import { isSpreadsheetType, renderSpreadsheetText } from '../agents/shared/sprea
  * private and access rides the dashboard session (no SAS URLs to leak). The
  * caller has already decided the requester may see `file`.
  */
-export async function streamFile(res: Response, file: DocumentFileRow, asked: 'attachment' | 'inline'): Promise<void> {
+export async function streamFile(res: Response, file: ClientFileRow, asked: 'attachment' | 'inline'): Promise<void> {
   if (asked === 'inline' && isSpreadsheetType(file.content_type)) {
     await sendSpreadsheetText(res, file);
     return;
@@ -23,7 +23,7 @@ export async function streamFile(res: Response, file: DocumentFileRow, asked: 'a
   if (blob.contentLength) res.setHeader('Content-Length', blob.contentLength);
   // A named child of a split PDF saves under its list document's name plus its source.
   // The name rule lives in downloadName.ts, shared with the all-files zip.
-  const parent = file.parent_file_id ? await documentFiles.getForClient(file.parent_file_id, file.client_id) : null;
+  const parent = file.parent_file_id ? await clientFiles.getForClient(file.parent_file_id, file.client_id) : null;
   const downloadName = downloadNameOf(file, parent?.filename ?? '');
   // RFC 5987 encoding: filenames are sanitized ASCII at ingest, but stay defensive.
   res.setHeader('Content-Disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(downloadName)}`);
@@ -36,7 +36,7 @@ export async function streamFile(res: Response, file: DocumentFileRow, asked: 'a
  * cannot execute on the API origin, and it is what the admin wants to see.
  * The download of the same file still returns the original.
  */
-async function sendSpreadsheetText(res: Response, file: DocumentFileRow): Promise<void> {
+async function sendSpreadsheetText(res: Response, file: ClientFileRow): Promise<void> {
   const blob = await downloadBlob(file.blob_key);
   const chunks: Buffer[] = [];
   for await (const chunk of blob.stream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));

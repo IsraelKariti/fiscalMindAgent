@@ -15,7 +15,7 @@ import { filesByMessage } from '../src/agents/declarationOfCapital/prompt.js';
 const buildFilesSection = (_token: string, ...args: Parameters<typeof filesByMessage>): string => [...filesByMessage(...args).values()].join('\n\n');
 
 import type { Institution } from '../src/agents/declarationOfCapital/institutions.js';
-import type { DocumentFileRow, MessageRow, FileAnalysis } from '../src/db/types.js';
+import type { ClientFileRow, MessageRow, FileAnalysis } from '../src/db/types.js';
 
 const TABLE: Institution[] = [
   { key: 'phoenix', name: 'The Phoenix', nameHe: 'הפניקס', aliases: ['הפניקס', 'Phoenix'] },
@@ -26,7 +26,7 @@ const TABLE: Institution[] = [
 const CLIENT: PeopleOnFile = { clientName: 'שי מלמוד', spouse: EMPTY_SPOUSE };
 const MARRIED: PeopleOnFile = { clientName: 'תמיר ניב', spouse: { ...EMPTY_SPOUSE, name: 'מיכל ניב', nameSource: 'questionnaire' } };
 
-function file(id: string, over: Partial<DocumentFileRow> = {}, analysis: Partial<FileAnalysis> = {}): DocumentFileRow {
+function file(id: string, over: Partial<ClientFileRow> = {}, analysis: Partial<FileAnalysis> = {}): ClientFileRow {
   return {
     id,
     client_id: 'c1',
@@ -50,7 +50,7 @@ function file(id: string, over: Partial<DocumentFileRow> = {}, analysis: Partial
       ...analysis,
     },
     ...over,
-  } as DocumentFileRow;
+  } as ClientFileRow;
 }
 
 describe('selfEvidentFileOf (openspec unlisted-files, self-evident-file-adds-item)', () => {
@@ -160,7 +160,7 @@ describe('the item a self-evident file creates', () => {
       sent_at: null,
       created_at: new Date('2026-10-19T13:17:00.000Z'),
     } as unknown as MessageRow;
-    const rows = [file('f1', { message_id: 'msg-1', filename: 'a.pdf', content_type: 'application/pdf', size_bytes: '1' } as Partial<DocumentFileRow>), file('f2', { message_id: 'msg-1', filename: 'b.pdf', content_type: 'application/pdf', size_bytes: '1' } as Partial<DocumentFileRow>)];
+    const rows = [file('f1', { message_id: 'msg-1', filename: 'a.pdf', content_type: 'application/pdf', size_bytes: '1' } as Partial<ClientFileRow>), file('f2', { message_id: 'msg-1', filename: 'b.pdf', content_type: 'application/pdf', size_bytes: '1' } as Partial<ClientFileRow>)];
     const pool = selfEvidentFilesOf([rows[0]!], CLIENT, TABLE);
     const text = buildFilesSection('tok', [inbound], rows, new Map(), pool);
     const lines = text.split('\n').filter((l) => l.includes('content analysis'));

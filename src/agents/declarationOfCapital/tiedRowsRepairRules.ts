@@ -1,6 +1,6 @@
 import { isSplitParent, isVerifiedLegibleFile } from '../shared/fileEvidence.js';
 import type { VerificationOutcome } from './verifyBatchRules.js';
-import type { ClientDocumentRow, DocumentFileRow } from '../../db/types.js';
+import type { ClientDocumentRow, ClientFileRow } from '../../db/types.js';
 
 /**
  * The pure rules of the admin's repair of rows that have a file attached and
@@ -62,7 +62,7 @@ export function repairBaseline(doc: Pick<ClientDocumentRow, 'verification'>): st
  */
 export function repairTargets(
   documents: readonly ClientDocumentRow[],
-  files: readonly DocumentFileRow[],
+  files: readonly ClientFileRow[],
   isAnalyzable: IsAnalyzable,
 ): RepairTarget[] {
   const targets: RepairTarget[] = [];

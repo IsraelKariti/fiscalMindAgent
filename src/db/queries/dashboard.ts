@@ -116,7 +116,7 @@ export async function listMessageActivity(userId: string, days: number): Promise
 export async function countFilesForUser(userId: string): Promise<number> {
   const { rows } = await pool.query<{ count: number }>(
     `SELECT count(*)::int AS count
-     FROM document_files f
+     FROM client_files f
      JOIN clients c ON c.id = f.client_id
      WHERE c.user_id = $1 AND c.deleted_at IS NULL`,
     [userId],
@@ -140,7 +140,7 @@ export async function listMessageActivityForInstance(agentInstanceId: string, da
 export async function countFilesForInstance(agentInstanceId: string): Promise<number> {
   const { rows } = await pool.query<{ count: number }>(
     `SELECT count(*)::int AS count
-     FROM document_files f
+     FROM client_files f
      JOIN clients c ON c.id = f.client_id
      WHERE c.agent_instance_id = $1 AND c.deleted_at IS NULL AND c.is_test = false`,
     [agentInstanceId],

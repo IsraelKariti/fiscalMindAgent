@@ -48,7 +48,7 @@ const { generateContentAnthropic } = await import('../src/llm/anthropic.js');
 const { generateContentOpenAI } = await import('../src/llm/openai.js');
 type MessageRow = import('../src/db/types.js').MessageRow;
 type ClientRow = import('../src/db/types.js').ClientRow;
-type DocumentFileRow = import('../src/db/types.js').DocumentFileRow;
+type ClientFileRow = import('../src/db/types.js').ClientFileRow;
 type DecisionContext = import('../src/agents/declarationOfCapital/decisionSchema.js').DecisionContext;
 type TranscriptItem = import('../src/llm/toolLoop.js').TranscriptItem;
 
@@ -156,7 +156,7 @@ const message = (id: string, direction: 'inbound' | 'outbound', body: string, ov
     ...overrides,
   }) as unknown as MessageRow;
 
-const file = (id: string, messageId: string, overrides: Record<string, unknown> = {}): DocumentFileRow =>
+const file = (id: string, messageId: string, overrides: Record<string, unknown> = {}): ClientFileRow =>
   ({
     id,
     client_id: 'client-1',
@@ -175,7 +175,7 @@ const file = (id: string, messageId: string, overrides: Record<string, unknown> 
     page_from: null,
     page_to: null,
     ...overrides,
-  }) as unknown as DocumentFileRow;
+  }) as unknown as ClientFileRow;
 
 const analysed = {
   analysis_status: 'done',
@@ -270,7 +270,7 @@ describe('the input of the planner (buildPrompt)', () => {
   const eight = [1, 2, 3, 4].flatMap((n) => [message(`in${n}`, 'inbound', `הודעת לקוח ${n}`), message(`out${n}`, 'outbound', `תשובה ${n}`)]);
   const draft = message('d1', 'outbound', 'טיוטה שלא נשלחה', { status: 'draft' } as never);
   const question = { id: 'q1', question: 'האם יש שכר טרחה?', reason: '', to_name: 'דנה', to_match: 'staff', asked_at: new Date('2026-11-20T09:00:00.000Z'), closed_at: null } as never;
-  const build = (history: MessageRow[], files: DocumentFileRow[], now: Date) =>
+  const build = (history: MessageRow[], files: ClientFileRow[], now: Date) =>
     buildPrompt(client, null, history, [], files, now, undefined, [], 2025, undefined, [draft], [], false, null, new Map(), new Map(), [question]);
 
   it('orders the sections: earlier conversation, stable sections, volatile sections (RUN CONTEXT last), new messages last', () => {
@@ -474,7 +474,7 @@ describe('the input of the planner (buildPrompt)', () => {
   // openspec `cache-submitted-questionnaire`: the questionnaire is fixed after kickoff, so it opens the input.
   describe('a client with a submitted questionnaire', () => {
     const answered = { ...client, agent_fields: { form_answers: [{ question: 'האם יש לך רכב?', answer: 'כן, סובארו ירוקה משנת 2011' }] } } as unknown as ClientRow;
-    const buildAnswered = (history: MessageRow[], files: DocumentFileRow[], now: Date) =>
+    const buildAnswered = (history: MessageRow[], files: ClientFileRow[], now: Date) =>
       buildPrompt(answered, null, history, [], files, now, undefined, [], 2025, undefined, [draft], [], false, null, new Map(), new Map(), [question]);
     const open = `--- SUBMITTED QUESTIONNAIRE [${token}] ---`;
 

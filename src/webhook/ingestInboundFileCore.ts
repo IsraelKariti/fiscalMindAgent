@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { DocumentFileRow } from '../db/types.js';
+import type { ClientFileRow } from '../db/types.js';
 import type { AuditEvent } from '../audit/audit.js';
 import { AttemptsExhaustedError, errorSummary, withAttempts, type AttemptsOptions } from './ingestRetry.js';
 import { logger } from '../util/logger.js';
@@ -38,8 +38,8 @@ export interface InboundFileItem {
 
 export interface InboundFileDeps {
   uploadBlob: (key: string, body: Buffer, contentType: string) => Promise<void>;
-  insertIfNew: typeof import('../db/queries/documentFiles.js').insertIfNew;
-  analyze: (clientId: string, file: DocumentFileRow, body: Buffer) => Promise<void>;
+  insertIfNew: typeof import('../db/queries/clientFiles.js').insertIfNew;
+  analyze: (clientId: string, file: ClientFileRow, body: Buffer) => Promise<void>;
   recordAudit: (e: AuditEvent) => void;
   retry: AttemptsOptions;
 }
@@ -47,7 +47,7 @@ export interface InboundFileDeps {
 /**
  * Fetches one file the client sent and persists it: bytes to Blob Storage
  * (deterministic key, so a re-run overwrites in place), metadata to
- * document_files (unique on the provider attachment id, so provider retries
+ * client_files (unique on the provider attachment id, so provider retries
  * insert nothing), then content analysis. Fetch + upload + insert are retried
  * as one unit; a file that fails every attempt is logged AND recorded as a
  * `file.ingest_failed` step on the client's trail, so the trace and the
@@ -61,9 +61,9 @@ export async function ingestInboundFileWith(
   ctx: InboundFileContext,
   item: InboundFileItem,
   deps: InboundFileDeps,
-): Promise<DocumentFileRow | null> {
+): Promise<ClientFileRow | null> {
   const blobKey = `clients/${ctx.clientId}/${item.providerAttachmentId}/${item.filename}`;
-  let stored: { inserted: DocumentFileRow | null; body: Buffer };
+  let stored: { inserted: ClientFileRow | null; body: Buffer };
   try {
     const result = await withAttempts(async () => {
       const body = await item.download();

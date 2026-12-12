@@ -1,4 +1,4 @@
-import type { DocumentFileRow } from '../../db/types.js';
+import type { ClientFileRow } from '../../db/types.js';
 
 /**
  * Evidence rules for LLM-driven state transitions that hang off received files.
@@ -14,7 +14,7 @@ import type { DocumentFileRow } from '../../db/types.js';
  * or it couldn't read the file.
  * Quarantined files never count as evidence and are surfaced as suspicious.
  */
-export function isQuarantined(file: DocumentFileRow): boolean {
+export function isQuarantined(file: ClientFileRow): boolean {
   // The injection screen blocked it before classification (054).
   if (file.analysis_status === 'blocked') return true;
   // 'not_needed' (platform-fetched, 057) and 'split' (the parent of a cut
@@ -29,7 +29,7 @@ export function isQuarantined(file: DocumentFileRow): boolean {
  * (058). It is kept only as the original the client sent: never evidence and
  * never filed under a document — its children are, each on its own.
  */
-export function isSplitParent(file: DocumentFileRow): boolean {
+export function isSplitParent(file: ClientFileRow): boolean {
   return file.analysis_status === 'split';
 }
 
@@ -40,7 +40,7 @@ export function isSplitParent(file: DocumentFileRow): boolean {
  */
 export function applicableFilePairs<T extends { file_id: string; document_id: string }>(
   pairs: readonly T[],
-  fileById: ReadonlyMap<string, DocumentFileRow>,
+  fileById: ReadonlyMap<string, ClientFileRow>,
   documentIds: ReadonlySet<string>,
 ): T[] {
   return pairs.filter((m) => {
@@ -58,7 +58,7 @@ export function applicableFilePairs<T extends { file_id: string; document_id: st
  * split then filed under the Clal item (openspec `unlisted-files`) no longer
  * backs the renamed Harel item its stored analysis still names.
  */
-export function fileMatchesDocument(file: DocumentFileRow, documentId: string): boolean {
+export function fileMatchesDocument(file: ClientFileRow, documentId: string): boolean {
   return (
     file.analysis_status === 'done' &&
     file.analysis !== null &&
@@ -74,6 +74,6 @@ export function fileMatchesDocument(file: DocumentFileRow, documentId: string): 
  * match — e.g. a document row created after the file arrived. Enough to
  * auto-collect when the planner explicitly paired file and document.
  */
-export function isVerifiedLegibleFile(file: DocumentFileRow): boolean {
+export function isVerifiedLegibleFile(file: ClientFileRow): boolean {
   return file.analysis_status === 'done' && file.analysis !== null && !isQuarantined(file);
 }

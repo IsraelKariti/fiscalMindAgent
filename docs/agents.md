@@ -728,7 +728,7 @@ Industry pattern followed: one app with an agent registry
   `GET /api/admin/agents/:agentInstanceId/document-cost?clients=live|test|all&completed=0|1`
   (`requireAdmin`; `src/api/documentCostAdmin.ts` →
   `db/queries/documentCost.ts`, one query with three LATERAL sums per client
-  — llm_calls cost / unpriced / file-tied cost (`document_file_id IS NOT
+  — llm_calls cost / unpriced / file-tied cost (`client_file_id IS NOT
   NULL`), client_documents by group (approved = document with a file;
   not_required by its `resolution_evidence`: source form/form_empty = closed
   from the questionnaire, any other evidence (+ stated + claimed) = closed in
@@ -764,7 +764,7 @@ Industry pattern followed: one app with an agent registry
   newest first by first call, with calls, failed, total cost (`+` when any
   call is unpriced), cost per planning cycle (planner cost ÷ distinct
   `plan_run_id`), cost per document (`file_content_extraction` cost ÷ distinct
-  `document_file_id`), average planner input tokens, each with its change
+  `client_file_id`), average planner input tokens, each with its change
   against the next older version (decrease = green ▼, increase = red ▲, none
   on the oldest), a "few calls" badge under 10 calls, a last "before
   versions" card for NULL rows that compares with nothing, and an expandable
@@ -1145,7 +1145,7 @@ inbound reactions must call `requestReplan`, never `setFutureMessage` directly.
 (2026-09-24, openspec `inbound-files`): both channels go through
 `src/webhook/ingestInboundFile.ts` (production wiring of the pure
 `ingestInboundFileCore.ts`). Fetch from the provider + blob upload +
-`document_files` insert are retried as one unit (`ingestRetry.ts`:
+`client_files` insert are retried as one unit (`ingestRetry.ts`:
 `INGEST_ATTEMPTS` = 3 attempts, pauses 2 s / 8 s, every error retried — both
 steps are idempotent: deterministic blob key, insert unique on the provider
 attachment id). Analysis runs once, outside the retry. A file that fails every
@@ -1155,7 +1155,7 @@ actor system, target the inbound message row; detail: `channel`,
 caption / email attachment name —, `attempts`, `error`), so it shows in the
 admin trace like any code step. The planner is told too: `plan.ts` loads the
 client's `file.ingest_failed` rows, drops those whose attachment id is now in
-`document_files` (a Twilio redelivery or a manual re-ingest stored it), and
+`client_files` (a Twilio redelivery or a manual re-ingest stored it), and
 `filesByMessage` prints under that message, in the message thread
 of the input, "Attachments the client sent … the platform could NOT store …
 ask the client to send them again" (`lostFiles.ts`). Before this, a lost download was one `logger.error` line
@@ -1469,7 +1469,7 @@ capability** — there is no accountant button.
   when the site offers one (`kind: 'salary_summary'` — an employer link sits
   alone in its own `div.row`, the summary link's nearest row is the container
   holding the whole employer table), and stores each as its own
-  `document_files` row, labeled `טופס 106 — <employer>` /
+  `client_files` row, labeled `טופס 106 — <employer>` /
   `ריכוז נתוני שכר מכלל המעסיקים <year>` (`label` column, migration 035), all linked to the one
   matching `client_documents` row, which is marked collected. The workspace
   documents card lists every labeled file under the checklist item with its own
@@ -1854,7 +1854,7 @@ Tests for the pure helpers live in `tests/` (`npm test`, node:test via tsx).
   number is dedicated to one instance, so the `To` number picks the agent.
   Also deferred: BullMQ repeatable-job queue for `'none'`-model periodic
   agents; a retention / purge rule for deleted clients' personal data and
-  blobs (soft delete keeps `document_files` rows, so a purge job has the
+  blobs (soft delete keeps `client_files` rows, so a purge job has the
   keys); undelete.
 - Per-agent LLM cost attribution shipped with migration 023: `llmUsage.add`
   writes both the lifetime `llm_model_usage` counters and a daily
@@ -2055,7 +2055,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   transcript shows `[message withheld …]`, the client gets a fixed WhatsApp
   reply with no model consulted (`BLOCKED_REPLY_HE`), and the re-plan still
   runs so the follow-up chain survives. A hit on a file sets
-  `document_files.analysis_status = 'blocked'` + `blocked`: quarantined before
+  `client_files.analysis_status = 'blocked'` + `blocked`: quarantined before
   classification (`isQuarantined`), never evidence, never linked. Both audit
   one `injection.cycle_suppressed` row (the sibling's name; targets the email
   / document_file, `detail.source` = `inbound_message_screen` /
@@ -2077,7 +2077,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   range inside the file, ascending with no shared page, every page in exactly
   one range; audited on the parent file) → when 2+ documents are accepted,
   `cutPdf` makes one child PDF per range, each stored as an ordinary
-  `document_files` row (`parent_file_id`, `page_from`, `page_to`, the parent's
+  `client_files` row (`parent_file_id`, `page_from`, `page_to`, the parent's
   `message_id`, attachment id `<parent>#p<from>-<to>` so a re-run inserts
   nothing) → the parent gets `analysis_status = 'split'` → **each child goes
   through the unchanged classifier** (one file, one verdict) and then links and
@@ -2109,7 +2109,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `file-splitting`, no migration). When the classifier matches a child and
   `validate_classification` keeps the match (and the child is not
   quarantined), `classifyAndStore` writes the matched row's name to
-  `document_files.label` (`splitChildNames.ts` `childDisplayName`; our own
+  `client_files.label` (`splitChildNames.ts` `childDisplayName`; our own
   list text only, never the model's `kind` or the file's text). Quarantine or
   a failed analysis → `label = NULL` and the page-range name stays. The label
   follows a planner link to another row (`plan.ts`, after `linkToDocument`).
@@ -2380,7 +2380,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `formatHoldings` (`prompt.ts`) prints it on the file's analysis line with our
   own count, sanitized texts, "hidden in the file" for a null holder and only
   the last 4 characters of the number (the full number stays in
-  `document_files.analysis`). The prompt rule ("קובץ שאינו שייך לרשימה"):
+  `client_files.analysis`). The prompt rule ("קובץ שאינו שייך לרשימה"):
   state company / kind / count / holders and ask to confirm; an open question
   only for a fact the line does not show, saying that it is missing (a hidden
   holder must be said and asked); many files of one turn = one grouped

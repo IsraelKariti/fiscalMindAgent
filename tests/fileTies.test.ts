@@ -2,14 +2,14 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { assignFilesToNewRows, companyRefusal, decideCollectOrClaim, filterPairsByCompany, paperRefusal } from '../src/agents/declarationOfCapital/fileTies.js';
 import type { Institution } from '../src/agents/declarationOfCapital/institutions.js';
-import type { DocumentFileRow, FileAnalysis } from '../src/db/types.js';
+import type { ClientFileRow, FileAnalysis } from '../src/db/types.js';
 
 const TABLE: Institution[] = [
   { key: 'altshuler_shaham', name: 'Altshuler Shaham', aliases: ['אלטשולר שחם', 'Altshuler Shaham'] },
   { key: 'harel', name: 'Harel', aliases: ['הראל', 'Harel'] },
 ];
 
-function file(id: string, over: Partial<DocumentFileRow> = {}, analysis: Partial<FileAnalysis> = {}): DocumentFileRow {
+function file(id: string, over: Partial<ClientFileRow> = {}, analysis: Partial<FileAnalysis> = {}): ClientFileRow {
   return {
     id,
     client_id: 'c1',
@@ -30,7 +30,7 @@ function file(id: string, over: Partial<DocumentFileRow> = {}, analysis: Partial
       ...analysis,
     },
     ...over,
-  } as DocumentFileRow;
+  } as ClientFileRow;
 }
 
 const altshuler = { id: 'd-alt', name: 'אישור להצהרת הון — קרן השתלמות באלטשולר שחם', type_key: 'study_fund' };
@@ -120,7 +120,7 @@ describe('assignFilesToNewRows', () => {
   });
 
   it('refuses each unfit file with its reason, and the row is then simply created as waiting', () => {
-    const files = new Map<string, DocumentFileRow>([
+    const files = new Map<string, ClientFileRow>([
       ['split', file('split', { analysis_status: 'split', analysis: null })],
       ['blurry', file('blurry', {}, { legible: false })],
       ['injected', file('injected', {}, { injection_suspected: true })],
@@ -200,7 +200,7 @@ describe('paperRefusal (openspec document-papers)', () => {
 describe('decideCollectOrClaim', () => {
   const pendingIds = new Set(['d-bank']);
   const none = new Map<string, string>();
-  const decide = (over: Partial<Parameters<typeof decideCollectOrClaim>[0]>, files: DocumentFileRow[]) =>
+  const decide = (over: Partial<Parameters<typeof decideCollectOrClaim>[0]>, files: ClientFileRow[]) =>
     decideCollectOrClaim({
       markedIds: [],
       pendingIds,

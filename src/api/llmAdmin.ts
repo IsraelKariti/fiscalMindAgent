@@ -10,7 +10,7 @@ import * as agentInstances from '../db/queries/agentInstances.js';
 import * as auditEvents from '../db/queries/auditEvents.js';
 import * as clientDocuments from '../db/queries/clientDocuments.js';
 import * as clients from '../db/queries/clients.js';
-import * as documentFiles from '../db/queries/documentFiles.js';
+import * as clientFiles from '../db/queries/clientFiles.js';
 import * as messages from '../db/queries/messages.js';
 import * as llmCalls from '../db/queries/llmCalls.js';
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
@@ -243,13 +243,13 @@ export const adminGetStepEmailStatus: RequestHandler = async (req, res) => {
 
 /** The received file a step is about (its audit row targets a document_file), or null. */
 const stepFileOf = (stepId: string | undefined) =>
-  resolveStepFile(stepId, { getStep: auditEvents.getById, getFile: documentFiles.getById });
+  resolveStepFile(stepId, { getStep: auditEvents.getById, getFile: clientFiles.getById });
 
-/** The received file an LLM call read (llm_calls.document_file_id), or null. */
+/** The received file an LLM call read (llm_calls.client_file_id), or null. */
 const callFileOf = (callId: string | undefined) =>
-  resolveCallFile(callId, { getCall: llmCalls.getFileRef, getFile: documentFiles.getById });
+  resolveCallFile(callId, { getCall: llmCalls.getFileRef, getFile: clientFiles.getById });
 
-type FileOf = (id: string | undefined) => Promise<Awaited<ReturnType<typeof documentFiles.getById>>>;
+type FileOf = (id: string | undefined) => Promise<Awaited<ReturnType<typeof clientFiles.getById>>>;
 
 /** Name and type of the file a row is about, for a detail modal's document pane; 404 when there is none. */
 function fileMetaHandler(fileOf: FileOf): RequestHandler {
@@ -320,8 +320,8 @@ function toAdminCall(r: Omit<llmCalls.LlmCallRow, 'request' | 'response' | 'raw_
     agentInstanceId: r.agent_instance_id,
     clientId: r.client_id,
     clientName: 'client_name' in r ? (r.client_name ?? null) : null,
-    documentFileId: r.document_file_id,
-    documentFileName: r.document_filename,
+    clientFileId: r.client_file_id,
+    clientFileName: r.client_filename,
     purpose: r.purpose,
     provider: r.provider,
     model: r.model,
@@ -437,7 +437,7 @@ export const adminGetLlmCall: RequestHandler = async (req, res) => {
  */
 async function callNames(clientId: string | null): Promise<{ documents: Record<string, string>; files: Record<string, string> }> {
   if (!clientId) return { documents: {}, files: {} };
-  const [documents, files] = await Promise.all([clientDocuments.listForClient(clientId), documentFiles.listForClient(clientId)]);
+  const [documents, files] = await Promise.all([clientDocuments.listForClient(clientId), clientFiles.listForClient(clientId)]);
   return {
     documents: Object.fromEntries(documents.map((d) => [d.id, d.name])),
     files: Object.fromEntries(files.map((f) => [f.id, f.label ?? f.filename])),

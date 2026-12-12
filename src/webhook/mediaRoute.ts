@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import * as documentFiles from '../db/queries/documentFiles.js';
+import * as clientFiles from '../db/queries/clientFiles.js';
 import { downloadBlob } from '../storage/blob.js';
 import { verifyMediaToken } from '../storage/mediaUrl.js';
 import { logger } from '../util/logger.js';
@@ -17,7 +17,7 @@ mediaRoute.get('/media/:token', async (req, res) => {
   if (!fileId) return res.status(404).send('not found');
 
   try {
-    const file = await documentFiles.getById(fileId);
+    const file = await clientFiles.getById(fileId);
     if (!file) return res.status(404).send('not found');
 
     const blob = await downloadBlob(file.blob_key);

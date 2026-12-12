@@ -18,7 +18,7 @@ import {
 } from '../src/agents/declarationOfCapital/toolStepDetails.js';
 import { DECISION_TOOL_NAMES, type ParsedToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
 import type { AuditAction } from '../src/audit/audit.js';
-import type { DocumentFileRow } from '../src/db/types.js';
+import type { ClientFileRow } from '../src/db/types.js';
 
 // Every planner tool is an audited step name (openspec `conversation-trace`): a compile-time check.
 const TOOL_ACTIONS: AuditAction[] = [...DECISION_TOOL_NAMES];
@@ -71,8 +71,8 @@ const files = new Map([
 ]);
 const fileName = (id: string) => files.get(id);
 const call = (name: ParsedToolCall['name'], args: Record<string, unknown>, turn?: number): ParsedToolCall => ({ name, args, ...(turn !== undefined ? { turn } : {}) });
-const fileRow = (id: string, extra: Partial<DocumentFileRow> = {}): DocumentFileRow =>
-  ({ id, filename: files.get(id) ?? id, label: null, analysis_status: 'done', analysis: { legible: true }, parent_file_id: null, ...extra }) as unknown as DocumentFileRow;
+const fileRow = (id: string, extra: Partial<ClientFileRow> = {}): ClientFileRow =>
+  ({ id, filename: files.get(id) ?? id, label: null, analysis_status: 'done', analysis: { legible: true }, parent_file_id: null, ...extra }) as unknown as ClientFileRow;
 const fileById = new Map([fileRow('f1'), fileRow('fh'), fileRow('fc'), fileRow('fm'), fileRow('fq', { analysis_status: 'blocked' })].map((f) => [f.id, f]));
 
 test('set_required: name next to id, the quote, the created rows and the outcome line; a turn is kept', () => {

@@ -102,7 +102,7 @@ export interface LlmCallLogContext {
    * classification, extraction) — the admin trace names the file on the
    * stage chip. Omit for calls that read no single file.
    */
-  documentFileId?: string | null;
+  clientFileId?: string | null;
   /**
    * The planning cycle the call belongs to (openspec
    * `discarded-message-analytics`): the draft the cycle schedules carries the
@@ -160,7 +160,7 @@ export async function recordLlmCall(
       userId: log.userId,
       agentInstanceId: log.agentInstanceId,
       clientId: log.clientId,
-      documentFileId: log.documentFileId ?? null,
+      clientFileId: log.clientFileId ?? null,
       planRunId: log.planRunId ?? null,
       appVersion: APP_VERSION,
       purpose: log.purpose,

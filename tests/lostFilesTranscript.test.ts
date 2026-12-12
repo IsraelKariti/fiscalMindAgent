@@ -6,7 +6,7 @@ import { filesByMessage } from '../src/agents/declarationOfCapital/prompt.js';
 const buildFilesSection = (_token: string, ...args: Parameters<typeof filesByMessage>): string => [...filesByMessage(...args).values()].join('\n\n');
 
 import { lostFilesByMessage } from '../src/agents/declarationOfCapital/lostFiles.js';
-import type { DocumentFileRow, MessageRow } from '../src/db/types.js';
+import type { ClientFileRow, MessageRow } from '../src/db/types.js';
 
 const TOKEN = 'tok123';
 
@@ -50,7 +50,7 @@ const storedFile = {
   parent_file_id: null,
   page_from: null,
   page_to: null,
-} as unknown as DocumentFileRow;
+} as unknown as ClientFileRow;
 
 const failedStep = (overrides: Record<string, unknown> = {}) => ({
   target_id: 'msg-1',

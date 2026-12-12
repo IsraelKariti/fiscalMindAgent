@@ -117,10 +117,10 @@ function ConversationModal({ clientId, onClose }: { clientId: string; onClose: (
               return (
                 <p key={`c-${c.id}`} className="muted admin-timeline-call" dir="ltr" style={{ textAlign: 'left', marginBottom: 6 }}>
                   🤖 {formatTimestamp(c.createdAt)} · <span className="mono">{c.purpose}</span>
-                  {c.documentFileName && (
+                  {c.clientFileName && (
                     <>
                       {' · '}
-                      <span dir="auto">{c.documentFileName}</span>
+                      <span dir="auto">{c.clientFileName}</span>
                     </>
                   )}{' '}
                   · {c.model} ·{' '}

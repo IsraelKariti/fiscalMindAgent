@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { ingestInboundFileWith as ingestInboundFile, type InboundFileContext, type InboundFileDeps, type InboundFileItem } from '../src/webhook/ingestInboundFileCore.js';
-import type { DocumentFileRow } from '../src/db/types.js';
+import type { ClientFileRow } from '../src/db/types.js';
 
 const ctx: InboundFileContext = {
   clientId: 'client-1',
@@ -23,7 +23,7 @@ function harness(download: () => Promise<Buffer>, existing = new Set<string>()) 
       if (existing.has(args.providerAttachmentId)) return null;
       existing.add(args.providerAttachmentId);
       inserts.push(args.providerAttachmentId);
-      return { id: `file-${inserts.length}`, provider_attachment_id: args.providerAttachmentId, filename: args.filename } as unknown as DocumentFileRow;
+      return { id: `file-${inserts.length}`, provider_attachment_id: args.providerAttachmentId, filename: args.filename } as unknown as ClientFileRow;
     },
     analyze: async (_clientId, file) => { analyzed.push(file.id); },
     recordAudit: (e) => { audits.push(e); },

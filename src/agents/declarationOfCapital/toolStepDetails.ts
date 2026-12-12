@@ -3,7 +3,7 @@ import type { ParsedToolCall } from './decisionTools.js';
 import type { RetirementReplacement } from '../../db/types.js';
 import type { RefusedTie } from './fileTies.js';
 import { applicableFilePairs, isQuarantined } from '../shared/fileEvidence.js';
-import type { DocumentFileRow } from '../../db/types.js';
+import type { ClientFileRow } from '../../db/types.js';
 
 /**
  * The audit detail of each tool-call step the planner records (plan.ts,
@@ -238,7 +238,7 @@ export function attributeCollectionOutcome(
     pendingIds: ReadonlySet<string>;
     /** The rows that existed before this cycle's split. */
     documentIds: ReadonlySet<string>;
-    fileById: ReadonlyMap<string, DocumentFileRow>;
+    fileById: ReadonlyMap<string, ClientFileRow>;
     docName: NameLookup;
     fileName: NameLookup;
   },

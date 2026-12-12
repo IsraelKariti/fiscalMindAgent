@@ -7,7 +7,7 @@ import { filesByMessage } from '../src/agents/declarationOfCapital/prompt.js';
 const buildFilesSection = (_token: string, ...args: Parameters<typeof filesByMessage>): string => [...filesByMessage(...args).values()].join('\n\n');
 
 import { CAPITAL_DOCUMENT_CATALOG, isEmployerBound, isInstitutionBound } from '../src/agents/declarationOfCapital/catalog.js';
-import type { DocumentFileRow, MessageRow, FileAnalysis } from '../src/db/types.js';
+import type { ClientFileRow, MessageRow, FileAnalysis } from '../src/db/types.js';
 
 const TOKEN = 'tok123';
 
@@ -56,7 +56,7 @@ const lineFor = (a: FileAnalysis): string => {
     parent_file_id: null,
     page_from: null,
     page_to: null,
-  } as unknown as DocumentFileRow;
+  } as unknown as ClientFileRow;
   const line = buildFilesSection(TOKEN, [inbound], [file])
     .split('\n')
     .find((l) => l.includes('content analysis'));

@@ -3,7 +3,7 @@ import { identifyInstitution, type Institution } from './institutions.js';
 import { isSplitParent, isVerifiedLegibleFile } from '../shared/fileEvidence.js';
 import { sharedNameTokens, type SpouseOnFile } from './spouseIdentity.js';
 import { cleanEmployer, companySuffixedName, employerSuffixedName } from './splitChildNames.js';
-import type { DocumentFileRow } from '../../db/types.js';
+import type { ClientFileRow } from '../../db/types.js';
 
 /**
  * A received file that proves its own list item (openspec `unlisted-files`,
@@ -61,7 +61,7 @@ const MIN_SHARED_NAME_TOKENS = 2;
  * one stranger is not self-evident; one with the client and the spouse is
  * (matched: client).
  */
-export function selfEvidentFileOf(file: DocumentFileRow, people: PeopleOnFile, institutions?: readonly Institution[]): SelfEvidentFile | null {
+export function selfEvidentFileOf(file: ClientFileRow, people: PeopleOnFile, institutions?: readonly Institution[]): SelfEvidentFile | null {
   const a = file.analysis;
   if (!a || !isVerifiedLegibleFile(file) || isSplitParent(file)) return null;
   if (file.client_document_id !== null || a.matched_document_id !== null) return null;
@@ -102,7 +102,7 @@ export function selfEvidentFileOf(file: DocumentFileRow, people: PeopleOnFile, i
 
 /** The pool `proven_by_file_id` may cite for a row of the file's type: every self-evident file of the client, by file id. */
 export function selfEvidentFilesOf(
-  files: readonly DocumentFileRow[],
+  files: readonly ClientFileRow[],
   people: PeopleOnFile,
   institutions?: readonly Institution[],
 ): Map<string, SelfEvidentFile> {

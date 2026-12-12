@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { ClientDocument, DocumentFile, Message, NextScheduled } from '../../api';
+import type { ClientDocument, ClientFile, Message, NextScheduled } from '../../api';
 import { useT, type Messages } from '../../i18n';
 import { ChartCard, ChartEmpty, NEUTRAL, SERIES } from './common';
 import { DonutChart, type DonutDatum } from './DonutChart';
@@ -15,7 +15,7 @@ const FILE_KINDS = [
   { id: 'other', labelKey: 'fileOther', color: NEUTRAL },
 ] as const satisfies readonly { id: string; labelKey: keyof Messages; color: string }[];
 
-function fileKind(f: DocumentFile): (typeof FILE_KINDS)[number]['id'] {
+function fileKind(f: ClientFile): (typeof FILE_KINDS)[number]['id'] {
   const ct = f.content_type.toLowerCase();
   const name = f.filename.toLowerCase();
   if (ct.includes('pdf') || name.endsWith('.pdf')) return 'pdf';
@@ -30,7 +30,7 @@ function fileKind(f: DocumentFile): (typeof FILE_KINDS)[number]['id'] {
 interface Props {
   documents: ClientDocument[];
   messages: Message[];
-  files: DocumentFile[];
+  files: ClientFile[];
   nextScheduled: NextScheduled | null;
 }
 

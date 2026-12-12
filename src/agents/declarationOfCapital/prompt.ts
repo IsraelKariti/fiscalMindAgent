@@ -1,4 +1,4 @@
-import type { ClientDocumentRow, ClientRow, DocumentFileRow, MessageRow, TeamQuestionRow, UserRow, WaTemplateRow } from '../../db/types.js';
+import type { ClientDocumentRow, ClientRow, ClientFileRow, MessageRow, TeamQuestionRow, UserRow, WaTemplateRow } from '../../db/types.js';
 import { env } from '../../config/env.js';
 import { humanizeDuration } from '../../util/time.js';
 import { isQuarantined } from '../shared/fileEvidence.js';
@@ -817,7 +817,7 @@ export function buildIntakeSection(token: string, intake?: IntakePromptInput): s
  * characters — enough to tell two policies apart. Null for an older analysis,
  * an empty list, or a type that is not institution-bound.
  */
-function formatHoldings(a: NonNullable<DocumentFileRow['analysis']>): string | null {
+function formatHoldings(a: NonNullable<ClientFileRow['analysis']>): string | null {
   if (!a.holdings || a.holdings.length === 0 || !isInstitutionBound(a.document_type)) return null;
   const entries = a.holdings.map((h, i) => {
     // Cut first, so the truncation marker never becomes the "last 4 characters".
@@ -837,7 +837,7 @@ function formatHoldings(a: NonNullable<DocumentFileRow['analysis']>): string | n
  * Null for a type that is not employer-bound, an older analysis, or an
  * employer that fails cleaning.
  */
-function formatEmployer(a: NonNullable<DocumentFileRow['analysis']>): string | null {
+function formatEmployer(a: NonNullable<ClientFileRow['analysis']>): string | null {
   if (!isEmployerBound(a.document_type)) return null;
   const employer = cleanEmployer(a.employer_name);
   return employer === null ? null : `employer: ${sanitizeInline(employer, MAX_EMPLOYER)}`;
@@ -850,7 +850,7 @@ function formatEmployer(a: NonNullable<DocumentFileRow['analysis']>): string | n
  * fields came from attacker-controlled bytes. All free-text fields are
  * sanitized before entering the prompt.
  */
-function formatFileAnalysis(file: DocumentFileRow, childCount = 0, selfEvident: SelfEvidentFile | undefined = undefined): string {
+function formatFileAnalysis(file: ClientFileRow, childCount = 0, selfEvident: SelfEvidentFile | undefined = undefined): string {
   if (file.analysis_status === 'split') {
     return `content analysis: not applicable — this PDF held several documents and the platform split it into ${childCount} separate files, listed next to it with their own content analysis; NEVER match this file to a document and NEVER mark a document collected based on it — judge the split files instead`;
   }
@@ -1119,13 +1119,13 @@ export function buildNewMessagesSection(token: string, fresh: readonly MessageRo
  */
 export function filesByMessage(
   history: readonly MessageRow[],
-  files: readonly DocumentFileRow[] = [],
+  files: readonly ClientFileRow[] = [],
   /** Files the client sent that could not be stored, by message (openspec `inbound-files`). */
   lostFiles: LostFilesByMessage = new Map(),
   /** The self-evident files of the client, by file id (openspec `unlisted-files`): their lines carry the marker. */
   selfEvidentFiles: ReadonlyMap<string, SelfEvidentFile> = new Map(),
 ): Map<string, string> {
-  const filesOfMessage = new Map<string, DocumentFileRow[]>();
+  const filesOfMessage = new Map<string, ClientFileRow[]>();
   // Children cut out of a multi-document PDF (058), counted per parent.
   const childCounts = new Map<string, number>();
   for (const file of files) {
@@ -1387,7 +1387,7 @@ export function buildPrompt(
   accountant: UserRow | null,
   history: MessageRow[],
   documents: ClientDocumentRow[],
-  files: DocumentFileRow[],
+  files: ClientFileRow[],
   now: Date,
   waState: WaChannelState = WHATSAPP_UNAVAILABLE,
   documentFetch: DocumentFetchPromptInput[] = [],

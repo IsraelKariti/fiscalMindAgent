@@ -14,7 +14,7 @@ import {
   type RepairTarget,
 } from './tiedRowsRepairRules.js';
 import type { VerificationOutcome } from './verifyBatchRules.js';
-import type { ClientDocumentRow, ClientRow, DocumentFileRow } from '../../db/types.js';
+import type { ClientDocumentRow, ClientRow, ClientFileRow } from '../../db/types.js';
 
 /**
  * The walk of the admin's repair of rows that have a file attached and were
@@ -67,7 +67,7 @@ export interface RepairDeps {
   candidateClients(): Promise<ClientRow[]>;
   /** The live client, read again right before its row is checked; null = deleted meanwhile. */
   getClient(clientId: string): Promise<ClientRow | null>;
-  loadRows(clientId: string): Promise<{ documents: ClientDocumentRow[]; files: DocumentFileRow[] }>;
+  loadRows(clientId: string): Promise<{ documents: ClientDocumentRow[]; files: ClientFileRow[] }>;
   isAnalyzable: IsAnalyzable;
   /** The client's lock: a planner run of the client never interleaves with a row's mark-and-check. */
   withClientLock<T>(clientId: string, fn: () => Promise<T>): Promise<T>;

@@ -2,7 +2,7 @@ import { DelayedError, Worker, type Job } from 'bullmq';
 import { bullOpts } from './connection.js';
 import { REPLAN_QUEUE_NAME, replanQueue } from './replanQueue.js';
 import * as clients from '../db/queries/clients.js';
-import * as documentFiles from '../db/queries/documentFiles.js';
+import * as clientFiles from '../db/queries/clientFiles.js';
 import * as messages from '../db/queries/messages.js';
 import { plannerHeld } from '../orchestration/outageRecovery.js';
 import { withClientLock } from '../db/withClientLock.js';
@@ -44,8 +44,8 @@ async function onReplan(job: Job<ReplanJobData>, token?: string): Promise<void> 
 
   const [{ inflight, lastInboundAt }, pendingFiles, heldFiles, heldMessages, providerHeld] = await Promise.all([
     turnStore.read(clientId),
-    documentFiles.countRecentPendingForClient(clientId, timing.maxWaitSeconds),
-    documentFiles.countOutageHeldForClient(clientId),
+    clientFiles.countRecentPendingForClient(clientId, timing.maxWaitSeconds),
+    clientFiles.countOutageHeldForClient(clientId),
     messages.countScreenPendingForClient(clientId),
     plannerHeld(clientId),
   ]);

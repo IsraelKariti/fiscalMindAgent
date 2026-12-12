@@ -3,7 +3,7 @@ import { isCollectorType } from '../../collectorTypes.js';
 import { createHash } from 'node:crypto';
 import * as agentInstances from '../../../db/queries/agentInstances.js';
 import * as clientDocuments from '../../../db/queries/clientDocuments.js';
-import * as documentFiles from '../../../db/queries/documentFiles.js';
+import * as clientFiles from '../../../db/queries/clientFiles.js';
 import * as messages from '../../../db/queries/messages.js';
 import * as documentFetchSessions from '../../../db/queries/documentFetchSessions.js';
 import * as users from '../../../db/queries/users.js';
@@ -19,7 +19,7 @@ import { uploadBlob } from '../../../storage/blob.js';
 import { isSyntheticWaEmail } from '../../../util/syntheticEmail.js';
 import { sendWhatsAppTextAndRecord } from '../../../twilio/sendAndRecord.js';
 import { logger } from '../../../util/logger.js';
-import type { AgentInstanceRow, ClientRow, DocumentFileRow } from '../../../db/types.js';
+import type { AgentInstanceRow, ClientRow, ClientFileRow } from '../../../db/types.js';
 import { verifyBatchAndReplan } from '../../declarationOfCapital/verifyDocument.js';
 import type { VerificationTarget } from '../../declarationOfCapital/verifyBatchRules.js';
 import { fetchedTargetRow, planFetchedRows } from './fetchedRows.js';
@@ -29,7 +29,7 @@ import type { DocumentFetchSessionRow } from '../../../db/queries/documentFetchS
 
 /**
  * The successfully downloaded documents land here: store them on the platform
- * (blobs + document_files + mark the checklist item collected) and email the
+ * (blobs + client_files + mark the checklist item collected) and email the
  * client a copy, then re-plan so the normal collection loop continues (and
  * derives goal-complete if this was the last document). A fetch may yield
  * several documents (e.g. one Form 106 per employer plus the salary summary) —
@@ -105,7 +105,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     verifyPairs.set(documentId, [...(verifyPairs.get(documentId) ?? []), fileId]);
   };
 
-  const files: DocumentFileRow[] = [];
+  const files: ClientFileRow[] = [];
   const usedNames = new Set<string>();
   for (const [i, doc] of docs.entries()) {
     // The filename originates on the external site — never let it shape the key
@@ -116,7 +116,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     const blobKey = `clients/${client.id}/documentfetch-${session.id}/${safeName}`;
     await uploadBlob(blobKey, doc.buffer, doc.contentType);
 
-    const file = await documentFiles.insertIfNew({
+    const file = await clientFiles.insertIfNew({
       clientId: client.id,
       messageId: message.id,
       // Pre-multi-download sessions used the bare `documentfetch-<session>` id; the
@@ -132,14 +132,14 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
       // analyzer (which matches a client-sent file to a document) never runs on it.
       analysisStatus: 'not_needed',
     });
-    if (!file) throw new Error(`document fetch: document_files insert returned no row for session ${session.id}`);
+    if (!file) throw new Error(`document fetch: client_files insert returned no row for session ${session.id}`);
     files.push(file);
 
     // A file of a kind that gets its own row is linked after that row exists.
     if (plannedDocIndexes.has(i)) continue;
     const targetDocId = targetDocIdFor(doc);
     if (targetDocId) {
-      await documentFiles.linkToDocument(file.id, client.id, targetDocId);
+      await clientFiles.linkToDocument(file.id, client.id, targetDocId);
       collectedDocIds.add(targetDocId);
       addVerifyFile(targetDocId, file.id);
     }
@@ -175,14 +175,14 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
       for (const i of plan.docIndexes) {
         const targetDocId = targetDocIdFor(docs[i]!);
         if (!targetDocId) continue;
-        await documentFiles.linkToDocument(files[i]!.id, client.id, targetDocId);
+        await clientFiles.linkToDocument(files[i]!.id, client.id, targetDocId);
         collectedDocIds.add(targetDocId);
         addVerifyFile(targetDocId, files[i]!.id);
       }
       continue;
     }
     for (const file of planFiles) {
-      await documentFiles.linkToDocument(file.id, client.id, row.id);
+      await clientFiles.linkToDocument(file.id, client.id, row.id);
       addVerifyFile(row.id, file.id);
     }
     collectedDocIds.add(row.id);
@@ -264,7 +264,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
 
   const firstFile = files[0]!;
   await documentFetchSessions.updateStatus(session.id, 'delivered', {
-    documentFileId: firstFile.id,
+    clientFileId: firstFile.id,
     deliveredAt: new Date(),
   });
   logger.info('document fetch: delivered', {

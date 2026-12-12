@@ -1,7 +1,7 @@
 import { isEmployerBound, isInstitutionBound } from './catalog.js';
 import { identifyInstitution, institutionLabelHe, institutionsNamedIn, type Institution } from './institutions.js';
 import { cleanEmployer, employerKey, nameContainsEmployer } from './splitChildNames.js';
-import type { ClientDocumentRow, DocumentFileRow } from '../../db/types.js';
+import type { ClientDocumentRow, ClientFileRow } from '../../db/types.js';
 
 /**
  * Pure rule for the per-company and per-employer split of a list item
@@ -109,7 +109,7 @@ interface Group<T extends SplitPair> {
  */
 export function planCompanySplit<T extends SplitPair>(
   pairs: readonly T[],
-  fileById: ReadonlyMap<string, DocumentFileRow>,
+  fileById: ReadonlyMap<string, ClientFileRow>,
   documents: readonly SplitDocument[],
   institutions?: readonly Institution[],
 ): CompanySplitPlan<T> {

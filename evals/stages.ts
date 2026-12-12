@@ -62,7 +62,7 @@ type ToolCall = LlmToolCall;
 import type {
   ClientDocumentRow,
   ClientRow,
-  DocumentFileRow,
+  ClientFileRow,
   DocumentStatus,
   MessageRow,
   TeamQuestionRow,
@@ -1018,7 +1018,7 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
   const client = clientRow(c);
   const history = threadRows(c);
   const documents = documentRows(c, taxYear);
-  const files: DocumentFileRow[] = (c.files ?? []).map((f) => {
+  const files: ClientFileRow[] = (c.files ?? []).map((f) => {
     const message = c.thread.find((m) => m.id === f.message_id);
     if (!message) throw new Error(`planner case ${c.id}: file ${f.id} names an unknown message ${f.message_id}`);
     const at = new Date(message.at);
@@ -1056,7 +1056,7 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
       page_from: null,
       page_to: null,
       created_at: at,
-    } as DocumentFileRow;
+    } as ClientFileRow;
   });
   // Like plan.ts: intro templates only before the first delivered message, reopen ones after (openspec `whatsapp-templates`).
   const firstContactDone = history.some((m) => m.direction === 'outbound' && m.status === 'sent');

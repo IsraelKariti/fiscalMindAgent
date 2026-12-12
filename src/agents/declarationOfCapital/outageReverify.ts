@@ -1,5 +1,5 @@
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
-import * as documentFiles from '../../db/queries/documentFiles.js';
+import * as clientFiles from '../../db/queries/clientFiles.js';
 import { recordRerunAfterVerification, verifyBatch } from './verifyDocument.js';
 import { holdClientForOutage, isProviderHeld } from '../../orchestration/outageHold.js';
 import { logger } from '../../util/logger.js';
@@ -15,7 +15,7 @@ import type { AgentContext } from '../types.js';
 export async function reverifyCollected(ctx: AgentContext): Promise<void> {
   const client = ctx.client;
   const docs = await clientDocuments.listForClient(client.id);
-  const files = await documentFiles.listForClient(client.id);
+  const files = await clientFiles.listForClient(client.id);
   const targets = docs
     .filter((d) => d.status === 'collected' && d.verification === null)
     .flatMap((d) => {

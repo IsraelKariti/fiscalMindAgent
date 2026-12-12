@@ -4,7 +4,7 @@ import { z } from 'zod';
 import * as clients from '../db/queries/clients.js';
 import * as clientDocuments from '../db/queries/clientDocuments.js';
 import * as dashboard from '../db/queries/dashboard.js';
-import * as documentFiles from '../db/queries/documentFiles.js';
+import * as clientFiles from '../db/queries/clientFiles.js';
 import * as messages from '../db/queries/messages.js';
 import * as llmCalls from '../db/queries/llmCalls.js';
 import * as agentMailboxes from '../db/queries/agentMailboxes.js';
@@ -512,7 +512,7 @@ workspaceRouter.get(
       res.status(404).json({ error: 'Client not found.' });
       return;
     }
-    res.json({ files: await documentFiles.listForClient(client.id) });
+    res.json({ files: await clientFiles.listForClient(client.id) });
   }),
 );
 
@@ -523,7 +523,7 @@ function serveFile(disposition: 'attachment' | 'inline'): RequestHandler {
   return wrap(async (req, res) => {
     const fileId = uuidParam(req.params.fileId);
     const client = await readableClient(req, uuidParam(req.params.id));
-    const file = client && fileId ? await documentFiles.getForClient(fileId, client.id) : null;
+    const file = client && fileId ? await clientFiles.getForClient(fileId, client.id) : null;
     if (!file) {
       res.status(404).json({ error: 'File not found.' });
       return;
@@ -543,7 +543,7 @@ workspaceRouter.get(
       res.status(404).json({ error: 'Client not found.' });
       return;
     }
-    const entries = zipEntriesFor(await documentFiles.listForClient(client.id));
+    const entries = zipEntriesFor(await clientFiles.listForClient(client.id));
     await streamFilesZip(res, zipDownloadName(client.name), entries, downloadBlob, (entry, err) =>
       logger.error('files zip: a file could not be read — left out', err, { clientId: client.id, fileId: entry.file.id }),
     );

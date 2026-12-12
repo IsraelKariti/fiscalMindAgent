@@ -45,8 +45,8 @@ test('callDetailsText: link first, then the whole call as JSON, nothing dropped'
     durationMs: 1234,
     clientId: '32107d96-4599-4484-9fa6-0c134ba4586d',
     clientName: 'Test Client',
-    documentFileId: null,
-    documentFileName: null,
+    clientFileId: null,
+    clientFileName: null,
     request: {
       model: 'gemini-2.5-pro',
       systemInstruction: 'You are the planner.',
@@ -63,8 +63,8 @@ test('callDetailsText: link first, then the whole call as JSON, nothing dropped'
   assert.deepEqual(parsed, call);
   assert.deepEqual(parsed.request, call.request);
   assert.equal(parsed.response, call.response);
-  assert.equal(parsed.documentFileId, null);
-  assert.equal(parsed.documentFileName, null);
+  assert.equal(parsed.clientFileId, null);
+  assert.equal(parsed.clientFileName, null);
 });
 
 // openspec `llm-call-cache-usage`: the pasted JSON says how many tokens the

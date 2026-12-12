@@ -400,7 +400,7 @@ The button SHALL confirm the copy inside the button, SHALL NOT use a browser-nat
 
 #### Scenario: Call without a file
 - **WHEN** an admin presses "copy details" on a `planner` call
-- **THEN** the copied JSON carries `documentFileId: null` and `documentFileName: null`, and everything else is present
+- **THEN** the copied JSON carries `clientFileId: null` and `clientFileName: null`, and everything else is present
 
 ### Requirement: Discarded drafts are shown with the LLM calls
 A draft the agent threw away in a re-plan (a "regenerate" by the admin, a reply that arrived before the send, a resume that redrafted) SHALL stay part of the admin trace. While the **LLM calls** toggle or the **planner calls** toggle of the workspace timeline is on, the timeline SHALL show every discarded draft of the client as a muted outbound bubble, in time order by the moment the draft was written, carrying the draft's text and a "discarded draft" badge. The bubble SHALL offer no action: no approve, no send now, no regenerate, no pause.

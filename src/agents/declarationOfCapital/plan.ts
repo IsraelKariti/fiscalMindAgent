@@ -2,7 +2,7 @@ import { profileOfClient } from '../shared/clientWork.js';
 import * as llmUsage from '../../db/queries/llmUsage.js';
 import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
-import * as documentFiles from '../../db/queries/documentFiles.js';
+import * as clientFiles from '../../db/queries/clientFiles.js';
 import * as messages from '../../db/queries/messages.js';
 import * as auditEvents from '../../db/queries/auditEvents.js';
 import * as waSenders from '../../db/queries/waSenders.js';
@@ -84,7 +84,7 @@ import { windowCloseTime } from '../../orchestration/whatsappWindow.js';
 import { env } from '../../config/env.js';
 import { logger } from '../../util/logger.js';
 import type { AgentContext } from '../types.js';
-import type { ClientAnswerRow, ClientDocumentRow, ClientRow, DocumentFileRow, MessageRow, TeamQuestionRow } from '../../db/types.js';
+import type { ClientAnswerRow, ClientDocumentRow, ClientRow, ClientFileRow, MessageRow, TeamQuestionRow } from '../../db/types.js';
 import { missingTemplateReason, splitTemplatesByPurpose } from './templatePurpose.js';
 import { handleClientDecline } from './clientDecline.js';
 
@@ -202,8 +202,8 @@ interface PlanRun {
   /** Delivered messages only: every rule reads what the client saw. */
   history: MessageRow[];
   documents: ClientDocumentRow[];
-  files: DocumentFileRow[];
-  fileById: Map<string, DocumentFileRow>;
+  files: ClientFileRow[];
+  fileById: Map<string, ClientFileRow>;
   waState: WaChannelState;
   documentFetchContexts: DocumentFetchContext[];
   intake: IntakeDecisionState;
@@ -485,7 +485,7 @@ async function runTies(run: PlanRun, ctx: DecisionContext): Promise<void> {
 async function reloadSnapshot(run: PlanRun): Promise<void> {
   const { client, clientId } = run;
   run.documents = await clientDocuments.listForClient(clientId);
-  run.files = await documentFiles.listForClient(clientId);
+  run.files = await clientFiles.listForClient(clientId);
   run.fileById = new Map(run.files.map((f) => [f.id, f]));
   run.intake = buildIntakeState(client, run.history, run.documents, run.files);
   run.answers = await loadAnswers(run.profile, clientId);
@@ -765,7 +765,7 @@ async function loadPlanningContext(ctx: AgentContext): Promise<PlanRun> {
   const taxYear = capitalClientTaxYear(client, now);
   const history = await messages.listForClient(clientId);
   const documents = await clientDocuments.listForClient(clientId);
-  const files = await documentFiles.listForClient(clientId);
+  const files = await clientFiles.listForClient(clientId);
   const waState = await loadWaChannelOrThrow(client, now, agentType);
   const documentFetchContexts = await loadDocumentFetchContexts(client, documents, waState, lastInboundWhatsAppAt(history));
   const intake = buildIntakeState(client, history, documents, files);
@@ -831,7 +831,7 @@ function buildIntakeState(
   client: ClientRow,
   history: readonly MessageRow[],
   documents: readonly ClientDocumentRow[],
-  files: readonly DocumentFileRow[],
+  files: readonly ClientFileRow[],
 ): IntakeDecisionState {
   // The model quotes from the sanitized transcript it reads (bidi/zero-width
   // chars stripped, fences defanged) — validate against that same view, or
@@ -1650,9 +1650,9 @@ async function linkFilesToDocuments(run: PlanRun, proposedPairs: readonly { file
   for (const match of proposedPairs) {
     const file = fileById.get(match.file_id);
     if (!file || isQuarantined(file)) continue;
-    await documentFiles.linkToDocument(match.file_id, clientId, match.document_id);
+    await clientFiles.linkToDocument(match.file_id, clientId, match.document_id);
     if (file.parent_file_id !== null) {
-      await documentFiles.setLabel(file.id, childDisplayName(docName(run, match.document_id)));
+      await clientFiles.setLabel(file.id, childDisplayName(docName(run, match.document_id)));
     }
     logger.info('file linked to document', { clientId, fileId: match.file_id, documentId: match.document_id });
   }

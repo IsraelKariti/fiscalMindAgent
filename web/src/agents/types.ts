@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type {
   Client,
   ClientDocument,
-  DocumentFile,
+  ClientFile,
   Message,
   MessageChannel,
   NextScheduled,
@@ -21,7 +21,7 @@ export interface ClientTabContext {
   /** The client's required-documents checklist. */
   documents: ClientDocument[];
   /** Files received over the channels (channel-level, agent-agnostic). */
-  files: DocumentFile[];
+  files: ClientFile[];
   /** The agent's questions to the team, newest first (openspec `team-questions`). */
   teamQuestions: TeamQuestion[];
   /** Refetch everything ClientView loads. */

@@ -6,7 +6,7 @@ import {
   type AdminConversation,
   type AdminConversationMessage,
   type AdminConversationStep,
-  type DocumentFile,
+  type ClientFile,
   type Message,
   type GoalStatus,
   type LlmCallSummary,
@@ -43,7 +43,7 @@ function subjectKey(subject: string): string {
 // stay listed in the Documents tab's files card.
 const SIGNATURE_IMAGE_MAX_BYTES = 20 * 1024;
 
-function isTimelineAttachment(file: DocumentFile): boolean {
+function isTimelineAttachment(file: ClientFile): boolean {
   if (!file.content_type.startsWith('image/')) return true;
   if (file.client_document_id) return true;
   return Number(file.size_bytes) >= SIGNATURE_IMAGE_MAX_BYTES;
@@ -51,7 +51,7 @@ function isTimelineAttachment(file: DocumentFile): boolean {
 
 // WhatsApp media carries no real filename — ingestion synthesizes
 // "whatsapp-media-<yyyymmdd-hhmmss>[-N].ext", which means nothing to the accountant.
-function hasSyntheticName(file: DocumentFile): boolean {
+function hasSyntheticName(file: ClientFile): boolean {
   return /^whatsapp-media-[\d-]+\./.test(file.filename);
 }
 
@@ -94,8 +94,8 @@ function CallChip({ call, files, showCost }: { call: LlmCallSummary; files: Step
   // The file's label as its attachment chip shows it (display name, split page
   // range); the stored name when the timeline no longer has the file; nothing
   // for a call that read no file or a row older than the file column.
-  const file = call.documentFileId ? files.byId.get(call.documentFileId) : undefined;
-  const fileLabel = file ? files.attachmentLabel(file) : (call.documentFileName ?? null);
+  const file = call.clientFileId ? files.byId.get(call.clientFileId) : undefined;
+  const fileLabel = file ? files.attachmentLabel(file) : (call.clientFileName ?? null);
   // The file label leads the tooltip too: the chip clips a long one.
   // Each part sits between the Unicode marks U+2068 and U+2069, so it keeps its
   // own text direction: without them the Hebrew date splits inside the
@@ -149,11 +149,11 @@ function CallChip({ call, files, showCost }: { call: LlmCallSummary; files: Step
  */
 interface StepFilesProps {
   /** Every file of the client by id. */
-  byId: Map<string, DocumentFile>;
+  byId: Map<string, ClientFile>;
   /** Children cut out of a parent file, keyed by parent id, in page order. */
-  childrenByParent: Map<string, DocumentFile[]>;
-  attachmentLabel: (file: DocumentFile) => string;
-  onOpenFile: (file: DocumentFile) => void;
+  childrenByParent: Map<string, ClientFile[]>;
+  attachmentLabel: (file: ClientFile) => string;
+  onOpenFile: (file: ClientFile) => void;
 }
 
 /** What a trace row needs to draw a discarded draft like the ordinary bubbles around it. */
@@ -265,7 +265,7 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
  * back to its icon-only look. The box is reserved at a fixed size from the
  * first paint, so a finished thumbnail never moves the timeline.
  */
-function AttachmentThumbnail({ file, label, onUnavailable }: { file: DocumentFile; label: string; onUnavailable: () => void }) {
+function AttachmentThumbnail({ file, label, onUnavailable }: { file: ClientFile; label: string; onUnavailable: () => void }) {
   const api = useWorkspaceApi();
   const kind = previewKind(file);
   const ref = useRef<HTMLSpanElement>(null);
@@ -319,7 +319,7 @@ function AttachmentThumbnail({ file, label, onUnavailable }: { file: DocumentFil
 }
 
 /** One received file as a clickable chip: in a message bubble, or under the split step that produced it. */
-function AttachmentChip({ file, label, onOpen }: { file: DocumentFile; label: string; onOpen: (file: DocumentFile) => void }) {
+function AttachmentChip({ file, label, onOpen }: { file: ClientFile; label: string; onOpen: (file: ClientFile) => void }) {
   const { t } = useT();
   // False once a thumbnail could not be produced: the chip then keeps the
   // icon-only look of a file that never had one.
@@ -431,7 +431,7 @@ export function Timeline({
    */
   clientId?: string;
   /** The client's stored files; each carries message_id, linking it to the message it arrived (or was sent) on. */
-  files?: DocumentFile[];
+  files?: ClientFile[];
   nextScheduled: NextScheduled | null;
   goalStatus: GoalStatus;
   /** True while the agent's outreach to this client is paused. */
@@ -480,7 +480,7 @@ export function Timeline({
   // Resume of a preserved draft whose planned time passed: warn first — the
   // same text goes out immediately on resume (openspec `first-message-approval`).
   const [confirmingResume, setConfirmingResume] = useState(false);
-  const [viewingFile, setViewingFile] = useState<DocumentFile | null>(null);
+  const [viewingFile, setViewingFile] = useState<ClientFile | null>(null);
   const [pauseBusy, setPauseBusy] = useState(false);
   const [pauseError, setPauseError] = useState<string | null>(null);
   const [retryBusy, setRetryBusy] = useState(false);
@@ -665,7 +665,7 @@ export function Timeline({
   // was produced by the split step, not sent by the client — it is listed
   // under that step's trace row instead (childrenByParent).
   const filesByMessage = useMemo(() => {
-    const map = new Map<string, DocumentFile[]>();
+    const map = new Map<string, ClientFile[]>();
     for (const file of files) {
       if (!file.message_id || file.parent_file_id || !isTimelineAttachment(file)) continue;
       const group = map.get(file.message_id);
@@ -678,7 +678,7 @@ export function Timeline({
   const filesById = useMemo(() => new Map(files.map((file) => [file.id, file])), [files]);
 
   const childrenByParent = useMemo(() => {
-    const map = new Map<string, DocumentFile[]>();
+    const map = new Map<string, ClientFile[]>();
     for (const file of files) {
       if (!file.parent_file_id) continue;
       const group = map.get(file.parent_file_id);
@@ -691,7 +691,7 @@ export function Timeline({
     return map;
   }, [files]);
 
-  const attachmentLabel = (file: DocumentFile): string => {
+  const attachmentLabel = (file: ClientFile): string => {
     // A child cut out of a multi-document PDF: the original's name plus its pages,
     // after the name of the list document it matched (its label) when it has one.
     const parent = file.parent_file_id ? files.find((f) => f.id === file.parent_file_id) : undefined;

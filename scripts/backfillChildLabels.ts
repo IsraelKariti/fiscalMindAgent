@@ -17,7 +17,7 @@ import { logger } from '../src/util/logger.js';
 async function main(): Promise<void> {
   const pool = new Pool({ connectionString: env.DATABASE_URL });
   const { rows } = await pool.query<{ id: string; analysis: FileAnalysis | null }>(
-    `SELECT id, analysis FROM document_files
+    `SELECT id, analysis FROM client_files
       WHERE parent_file_id IS NOT NULL AND label IS NULL
         AND analysis_status = 'done' AND client_document_id IS NULL`,
   );
@@ -30,7 +30,7 @@ async function main(): Promise<void> {
       quarantined: classificationQuarantined(row.analysis),
     });
     if (label === null) continue;
-    await pool.query('UPDATE document_files SET label = $2 WHERE id = $1 AND label IS NULL', [row.id, label]);
+    await pool.query('UPDATE client_files SET label = $2 WHERE id = $1 AND label IS NULL', [row.id, label]);
     named++;
   }
   logger.info(`split child files: named ${named} of ${rows.length} unnamed rows (rest have no known type or are quarantined)`);

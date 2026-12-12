@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { DocumentFile } from '../api';
+import type { ClientFile } from '../api';
 import { useWorkspaceApi } from '../agents/ApiContext';
 import { useT } from '../i18n';
 
@@ -63,7 +63,7 @@ export function fileDisplayName(file: { filename: string; label: string | null; 
 
 interface Props {
   clientId: string;
-  file: DocumentFile;
+  file: ClientFile;
   onClose: () => void;
 }
 

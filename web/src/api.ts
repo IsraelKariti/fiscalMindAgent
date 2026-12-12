@@ -202,7 +202,7 @@ export interface FileAnalysis {
   injection_suspected?: boolean;
 }
 
-export interface DocumentFile {
+export interface ClientFile {
   id: string;
   client_id: string;
   message_id: string | null;
@@ -879,9 +879,9 @@ export interface LlmCallSummary {
   clientId: string | null;
   clientName: string | null;
   /** The received file the call read (splitting, classification, extraction); null for other calls and rows older than migration 059. */
-  documentFileId: string | null;
+  clientFileId: string | null;
   /** That file's stored name; null when the call read no file or the file is gone. */
-  documentFileName: string | null;
+  clientFileName: string | null;
   purpose: string;
   provider: string;
   model: string;
@@ -1643,7 +1643,7 @@ function makeWorkspaceApi(prefix: string) {
     /** Re-fires a scheduled send whose attempt failed, keeping the same draft. */
     retrySend: (clientId: string) => request<{ ok: true }>(`${prefix}/clients/${clientId}/retry-send`, { method: 'POST' }),
     listFiles: (clientId: string, opts?: RequestOpts) =>
-      request<{ files: DocumentFile[] }>(`${prefix}/clients/${clientId}/files`, undefined, opts),
+      request<{ files: ClientFile[] }>(`${prefix}/clients/${clientId}/files`, undefined, opts),
     /** Async because the monday transport appends a freshly fetched ?sessionToken=. */
     fileDownloadUrl: (clientId: string, fileId: string) =>
       tokenizedUrl(`${prefix}/clients/${clientId}/files/${fileId}/download`),

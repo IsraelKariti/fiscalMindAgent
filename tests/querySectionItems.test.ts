@@ -23,7 +23,7 @@ import {
   type WaChannelState,
 } from '../src/agents/declarationOfCapital/prompt.js';
 import type { LostFilesByMessage } from '../src/agents/declarationOfCapital/lostFiles.js';
-import type { ClientDocumentRow, ClientRow, DocumentFileRow, MessageRow, TeamQuestionRow } from '../src/db/types.js';
+import type { ClientDocumentRow, ClientRow, ClientFileRow, MessageRow, TeamQuestionRow } from '../src/db/types.js';
 import { querySectionsOf, sectionItemCountOf, sectionPartsOf, type SectionPart } from '../web/src/components/querySections.js';
 
 // openspec `llm-call-modal-section-cards`: an open query section of the call
@@ -109,7 +109,7 @@ const docRow = (over: Partial<ClientDocumentRow>): ClientDocumentRow =>
     ...over,
   }) as ClientDocumentRow;
 
-const fileRow = (over: Partial<DocumentFileRow>): DocumentFileRow =>
+const fileRow = (over: Partial<ClientFileRow>): ClientFileRow =>
   ({
     id: 'file-1',
     client_id: 'c1',
@@ -128,7 +128,7 @@ const fileRow = (over: Partial<DocumentFileRow>): DocumentFileRow =>
     page_from: null,
     page_to: null,
     ...over,
-  }) as unknown as DocumentFileRow;
+  }) as unknown as ClientFileRow;
 
 const question = (over: Partial<TeamQuestionRow>): TeamQuestionRow => ({
   id: 'q1',

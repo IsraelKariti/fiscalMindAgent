@@ -23,7 +23,7 @@ export const FileHoldingSchema = z.object({
 });
 export type FileHolding = z.infer<typeof FileHoldingSchema>;
 
-/** Verdict from reading the file's actual contents; persisted as document_files.analysis. */
+/** Verdict from reading the file's actual contents; persisted as client_files.analysis. */
 export const FileAnalysisSchema = z.object({
   /** What the document actually is, from its contents (e.g. "טופס 867 מבנק לאומי"). */
   document_kind: z.string(),

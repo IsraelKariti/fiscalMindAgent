@@ -2,7 +2,7 @@ import { COLLECTOR_AGENT_TYPES } from '../collectorTypes.js';
 import * as appSettings from '../../db/queries/appSettings.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as clients from '../../db/queries/clients.js';
-import * as documentFiles from '../../db/queries/documentFiles.js';
+import * as clientFiles from '../../db/queries/clientFiles.js';
 import { withClientLock } from '../../db/withClientLock.js';
 import { recordAudit } from '../../audit/audit.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
@@ -65,7 +65,7 @@ export const realRepairDeps: RepairDeps = {
   candidateClients: () => clients.listOpenWithUncheckedTiedRows([...COLLECTOR_AGENT_TYPES]),
   getClient: (clientId) => clients.getById(clientId),
   async loadRows(clientId) {
-    const [documents, files] = await Promise.all([clientDocuments.listForClient(clientId), documentFiles.listForClient(clientId)]);
+    const [documents, files] = await Promise.all([clientDocuments.listForClient(clientId), clientFiles.listForClient(clientId)]);
     return { documents, files };
   },
   isAnalyzable,

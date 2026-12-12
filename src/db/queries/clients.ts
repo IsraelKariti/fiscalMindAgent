@@ -518,7 +518,7 @@ export async function listOpenWithUncheckedTiedRows(agentTypes: string[]): Promi
        AND c.deleted_at IS NULL AND c.goal_status = 'pending'
        AND EXISTS (
          SELECT 1 FROM client_documents d
-         JOIN document_files f ON f.client_document_id = d.id
+         JOIN client_files f ON f.client_document_id = d.id
          WHERE d.client_id = c.id AND d.status IN ('pending', 'collected')
            AND f.analysis_status = 'done'
            AND (

@@ -104,7 +104,7 @@ test('resolveStepFile: the file is gone', async () => {
 
 const CALL = 'a4c1f1a0-7c2e-4d7e-9a1b-2f0c9d8e7b6a';
 
-function callLookups(call: { document_file_id: string | null } | null, file: { id: string } | null) {
+function callLookups(call: { client_file_id: string | null } | null, file: { id: string } | null) {
   const asked: string[] = [];
   return {
     asked,
@@ -117,13 +117,13 @@ function callLookups(call: { document_file_id: string | null } | null, file: { i
 }
 
 test('resolveCallFile: a call that read a file returns it', async () => {
-  const l = callLookups({ document_file_id: FILE }, { id: FILE });
+  const l = callLookups({ client_file_id: FILE }, { id: FILE });
   assert.deepEqual(await resolveCallFile(CALL, l), { id: FILE });
   assert.deepEqual(l.asked, [FILE]);
 });
 
 test('resolveCallFile: malformed or missing call id', async () => {
-  const l = callLookups({ document_file_id: FILE }, { id: FILE });
+  const l = callLookups({ client_file_id: FILE }, { id: FILE });
   assert.equal(await resolveCallFile('not-a-uuid', l), null);
   assert.equal(await resolveCallFile(undefined, l), null);
   assert.deepEqual(l.asked, []);
@@ -134,11 +134,11 @@ test('resolveCallFile: unknown call', async () => {
 });
 
 test('resolveCallFile: a call that read no file never reads a file', async () => {
-  const l = callLookups({ document_file_id: null }, { id: FILE });
+  const l = callLookups({ client_file_id: null }, { id: FILE });
   assert.equal(await resolveCallFile(CALL, l), null);
   assert.deepEqual(l.asked, []);
 });
 
 test('resolveCallFile: the file is gone', async () => {
-  assert.equal(await resolveCallFile(CALL, callLookups({ document_file_id: FILE }, null)), null);
+  assert.equal(await resolveCallFile(CALL, callLookups({ client_file_id: FILE }, null)), null);
 });

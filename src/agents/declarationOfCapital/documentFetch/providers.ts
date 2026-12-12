@@ -83,7 +83,7 @@ export interface FetchProviderSpec {
     emailSubject(docs: FetchedDocument[], taxYear: number): string;
     /** Body lines after the greeting (deliver.ts adds 'שלום,' and joins). */
     emailBodyLines(docs: FetchedDocument[], taxYear: number): string[];
-    /** document_files.label for a fetched doc, or null for no label. */
+    /** client_files.label for a fetched doc, or null for no label. */
     fileLabel(doc: FetchedDocument, taxYear: number): string | null;
   };
 }

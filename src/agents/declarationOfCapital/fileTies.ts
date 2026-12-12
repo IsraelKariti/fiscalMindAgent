@@ -1,7 +1,7 @@
 import { isInstitutionBound } from './catalog.js';
 import { compareCompanies, tieAllowedByCompany, type Institution } from './institutions.js';
 import { fileMatchesDocument, isSplitParent, isVerifiedLegibleFile } from '../shared/fileEvidence.js';
-import type { ClientDocumentRow, DocumentFileRow } from '../../db/types.js';
+import type { ClientDocumentRow, ClientFileRow } from '../../db/types.js';
 
 /**
  * Pure rules for the ties the planner proposes between a received file and a
@@ -35,7 +35,7 @@ export type TieRefusal =
  * for one paper takes only a file of that paper; a file with no paper is not
  * it either. Items without a paper are never refused here.
  */
-export function paperRefusal(file: DocumentFileRow, doc: TieDocument): TieRefusal | null {
+export function paperRefusal(file: ClientFileRow, doc: TieDocument): TieRefusal | null {
   if (!doc.paper_key) return null;
   return (file.analysis?.document_paper ?? null) === doc.paper_key ? null : 'paper_differs';
 }
@@ -46,7 +46,7 @@ export function paperRefusal(file: DocumentFileRow, doc: TieDocument): TieRefusa
  * instead, so that case alone also checks the file's analysed type.
  */
 export function companyRefusal(
-  file: DocumentFileRow,
+  file: ClientFileRow,
   doc: TieDocument,
   hasEvidence: boolean,
   /** The institutions table; the tests pass a small one. */
@@ -68,7 +68,7 @@ export interface RefusedTie {
 /** Splits the planner's pairs into the ones the company check lets through and the refused ones. */
 export function filterPairsByCompany<T extends { file_id: string; document_id: string; evidence: unknown | null }>(
   pairs: readonly T[],
-  fileById: ReadonlyMap<string, DocumentFileRow>,
+  fileById: ReadonlyMap<string, ClientFileRow>,
   documents: readonly TieDocument[],
   institutions?: readonly Institution[],
 ): { allowed: T[]; refused: RefusedTie[] } {
@@ -101,7 +101,7 @@ export interface NewRowFiles {
  */
 export function assignFilesToNewRows(
   created: readonly NewRowFiles[],
-  fileById: ReadonlyMap<string, DocumentFileRow>,
+  fileById: ReadonlyMap<string, ClientFileRow>,
   institutions?: readonly Institution[],
 ): { pairs: { file_id: string; document_id: string }[]; refused: RefusedTie[] } {
   const taken = new Set<string>();
@@ -166,8 +166,8 @@ export function decideCollectOrClaim(input: {
   pendingIds: ReadonlySet<string>;
   pairs: readonly { file_id: string; document_id: string }[];
   refusedTies: readonly { document_id: string }[];
-  files: readonly DocumentFileRow[];
-  fileById: ReadonlyMap<string, DocumentFileRow>;
+  files: readonly ClientFileRow[];
+  fileById: ReadonlyMap<string, ClientFileRow>;
   /** Row id → the file its last check rejected (the row is pending again). */
   rejectedFileByDocument: ReadonlyMap<string, string>;
 }): CollectDecision {

@@ -752,7 +752,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
   // A call that read a file shows it beside the details, like a file step's
   // modal. The document is asked for (by call id) once the call says it has
   // one; a call without a file asks for nothing.
-  const doc = useDocumentOf(call?.documentFileId ? call.id : null, api.adminGetCallFile);
+  const doc = useDocumentOf(call?.clientFileId ? call.id : null, api.adminGetCallFile);
   const twoPane = isTwoPane(doc);
 
   // The schema / tools as declared in the code, and — when the provider adapter
@@ -843,9 +843,9 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                 <span className="badge badge-neutral mono" dir="ltr" title={t.adminLlmCallStageKey}>
                   {call.purpose}
                 </span>
-                {call.documentFileName && (
+                {call.clientFileName && (
                   <span className="badge badge-neutral" dir="auto" title={t.adminLlmCallFile}>
-                    {call.documentFileName}
+                    {call.clientFileName}
                   </span>
                 )}
                 {call.status === 'error' ? (

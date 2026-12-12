@@ -34,7 +34,7 @@ export interface DocumentFetchSessionRow {
   tax_year: number;
   otp_attempts: number;
   error: string | null;
-  document_file_id: string | null;
+  client_file_id: string | null;
   otp_requested_at: Date | null;
   delivered_at: Date | null;
   /** Agreed in-scope document-type keys (providers.ts). NULL = the provider's default type(s). */
@@ -113,18 +113,18 @@ export async function setDocumentKeys(id: string, documentKeys: string[]): Promi
 export async function updateStatus(
   id: string,
   status: DocumentFetchStatus,
-  patch: { error?: string | null; documentFileId?: string; otpRequestedAt?: Date; deliveredAt?: Date } = {},
+  patch: { error?: string | null; clientFileId?: string; otpRequestedAt?: Date; deliveredAt?: Date } = {},
 ): Promise<void> {
   await pool.query(
     `UPDATE document_fetch_sessions
      SET status = $2,
          error = COALESCE($3, error),
-         document_file_id = COALESCE($4, document_file_id),
+         client_file_id = COALESCE($4, client_file_id),
          otp_requested_at = COALESCE($5, otp_requested_at),
          delivered_at = COALESCE($6, delivered_at),
          updated_at = now()
      WHERE id = $1`,
-    [id, status, patch.error ?? null, patch.documentFileId ?? null, patch.otpRequestedAt ?? null, patch.deliveredAt ?? null],
+    [id, status, patch.error ?? null, patch.clientFileId ?? null, patch.otpRequestedAt ?? null, patch.deliveredAt ?? null],
   );
 }
 

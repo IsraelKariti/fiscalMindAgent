@@ -36,14 +36,14 @@ Never start a full run to answer a question the stored `evals/results/latest.jso
 ```
 npm run evals -- --stages file_classification --models gemini-2.5-flash --concurrency 2 --out evals/results/smoke.json
 npm run evals -- --cases <id>,<id> --models gemini-2.5-flash,gpt-5.6-luna
-npm run evals -- --stages questionnaire_schema_mapping,extract_document
+npm run evals -- --stages questionnaire_schema_mapping,file_content_extraction
 npm run evals                                   # full run: every stage × every model whose key is set
 npm run evals:rejudge -- --in evals/results/run-<ts>.json
 ```
 
 Flags: `--stages a,b`, `--models x,y`, `--cases id,id`, `--concurrency N`, `--out file.json`
 (`--out` keeps `latest.json` untouched: use it for smoke runs). Stages: `injection_detection_llm`,
-`questionnaire_schema_mapping`, `file_classification`, `extract_document`, `planner`. Default models are the
+`questionnaire_schema_mapping`, `file_classification`, `file_content_extraction`, `planner`. Default models are the
 platform's `LLM_MODEL_OPTIONS` filtered by available keys (`evals/run.ts`). Test PDFs live in
 `evals/files/`; regenerate the synthetic ones with `npm run evals:files` (needs Chrome).
 

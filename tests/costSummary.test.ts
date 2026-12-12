@@ -115,7 +115,7 @@ test('groups by type: cost descending, with calls, failed, share and average', (
       call({ purpose: 'planner', cost: 0.01 }),
       call({ purpose: 'planner', cost: 0.01, status: 'error' }),
       call({ purpose: 'planner', cost: 0.01 }),
-      call({ purpose: 'extract_document', cost: 0.01, model: 'claude-sonnet-4-5' }),
+      call({ purpose: 'file_content_extraction', cost: 0.01, model: 'claude-sonnet-4-5' }),
     ],
     0,
   );
@@ -126,7 +126,7 @@ test('groups by type: cost descending, with calls, failed, share and average', (
   near(s.byPurpose[0]!.cost, 0.03);
   near(s.byPurpose[0]!.share, 0.75);
   near(s.byPurpose[0]!.avg, 0.01);
-  assert.equal(s.byPurpose[1]!.key, 'extract_document');
+  assert.equal(s.byPurpose[1]!.key, 'file_content_extraction');
   near(s.byPurpose[1]!.share, 0.25);
 
   assert.deepEqual(

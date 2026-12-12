@@ -342,7 +342,7 @@ monday WorkForm is the only source of which documents a declaration needs):
   declaration, spouse-owned instances carry the spouse's name, tie by the
   printed holder, never ask for an id number). The capital documents card
   shows one household line (masked id). Evals: `client.spouse` /
-  `client.maritalStatus` per `extract_document` case.
+  `client.maritalStatus` per `file_content_extraction` case.
 - **One module per document type** (2026-10-10; openspec
   `document-extraction`, change `per-type-document-schemas`):
   `src/agents/declarationOfCapital/documentTypes/<type>.ts` holds, written
@@ -763,7 +763,7 @@ Industry pattern followed: one app with an agent registry
   `summarizeVersions`, `tests/versionCost.test.ts`): one card per version,
   newest first by first call, with calls, failed, total cost (`+` when any
   call is unpriced), cost per planning cycle (planner cost ÷ distinct
-  `plan_run_id`), cost per document (`extract_document` cost ÷ distinct
+  `plan_run_id`), cost per document (`file_content_extraction` cost ÷ distinct
   `document_file_id`), average planner input tokens, each with its change
   against the next older version (decrease = green ▼, increase = red ▲, none
   on the oldest), a "few calls" badge under 10 calls, a last "before
@@ -1876,7 +1876,7 @@ Tests for the pure helpers live in `tests/` (`npm test`, node:test via tsx).
   `LlmCallLogContext` (fire-and-forget; logging never fails the call). **Every
   new LLM call site should pass a `LlmCallLogContext` to `generateWithRetry`**
   alongside the existing `llmUsage.add` obligation (today wired: the
-  the agent's six sites — `planner`, `questionnaire_schema_mapping`, `injection_detection_llm`, `file_splitting`, `file_classification`, `extract_document`).
+  the agent's six sites — `planner`, `questionnaire_schema_mapping`, `injection_detection_llm`, `file_splitting`, `file_classification`, `file_content_extraction`).
   Like `audit_events`, `llm_calls` has no FKs — call history outlives clients.
 - **Audit trail + anomaly detection** (migrations 031-032): `audit_events` is
   the per-action forensic record — one row per outbound email/WhatsApp,
@@ -2061,7 +2061,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   / document_file, `detail.source` = `inbound_message_screen` /
   `inbound_file_screen`). Stage purposes carry the sibling's names too since
   migration 056: `injection_detection_llm`, `questionnaire_schema_mapping`,
-  `planner`, `file_classification`, `extract_document`.
+  `planner`, `file_classification`, `file_content_extraction`.
 - **Multi-document PDFs are split before classification** (2026-09-19,
   migration 058, openspec `file-splitting`). Inbound-file order in
   `analyzeInboundFile.ts`: analyzable check → what the model reads

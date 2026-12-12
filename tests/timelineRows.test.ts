@@ -112,7 +112,7 @@ test('a discarded send_whatsapp_text step is hidden with the LLM calls off and s
 // The planner calls toggle (openspec `trace-planner-calls-toggle`): the
 // planner's call rows on their own. A per-file call (here a document
 // extraction that ran between the two planner calls) needs the LLM calls toggle.
-const extraction = { id: 'c-extract', purpose: 'extract_document', createdAt: at(21), durationMs: 1000 } as unknown as LlmCallSummary;
+const extraction = { id: 'c-extract', purpose: 'file_content_extraction', createdAt: at(21), durationMs: 1000 } as unknown as LlmCallSummary;
 const withExtraction = { ...trace, calls: [...trace.calls, extraction] } as AdminConversation;
 const idsWithExtraction = (show: { calls: boolean; steps: boolean; plannerCalls?: boolean }) =>
   mergeTrace([inbound], withExtraction, show).map((r) =>

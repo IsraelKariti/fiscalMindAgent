@@ -84,7 +84,7 @@ const TEMPERATURES: Record<LlmCallPurpose, number> = {
   injection_detection_llm: 0,
   file_splitting: FILE_SPLIT_TEMPERATURE,
   file_classification: 0.1,
-  extract_document: 0,
+  file_content_extraction: 0,
 };
 
 function jsonSchema(zod: unknown): Record<string, unknown> {
@@ -148,7 +148,7 @@ const STAGES: StageStatic[] = [
   {
     purpose: 'planner',
     title: 'Conversation planner',
-    file: 'src/agents/declarationOfCapital/decide.ts · decide (prompt: prompt.ts + the section files of prompt/; tools: decisionTools.ts — the model answers with one or more tool calls ending in conclude: one turn on Gemini/Anthropic, on OpenAI each call is answered "recorded" and the model asked again until conclude (toolTransport.ts · runOpenAiToolTurns); assembleDecision rebuilds the decision) — an answer that ties a file is a "collect" decision with no message (step withhold_reply, label "Reply deferred"); the code verifies the collected documents (extract_document), then runs once more and that second call writes the reply',
+    file: 'src/agents/declarationOfCapital/decide.ts · decide (prompt: prompt.ts + the section files of prompt/; tools: decisionTools.ts — the model answers with one or more tool calls ending in conclude: one turn on Gemini/Anthropic, on OpenAI each call is answered "recorded" and the model asked again until conclude (toolTransport.ts · runOpenAiToolTurns); assembleDecision rebuilds the decision) — an answer that ties a file is a "collect" decision with no message (step withhold_reply, label "Reply deferred"); the code verifies the collected documents (file_content_extraction), then runs once more and that second call writes the reply',
     gate: 'validate_message',
     prompts: [
       {
@@ -196,7 +196,7 @@ const STAGES: StageStatic[] = [
     schema: jsonSchema(CapitalFileAnalysisSchema),
   },
   {
-    purpose: 'extract_document',
+    purpose: 'file_content_extraction',
     title: 'Extraction for verification',
     file: 'src/agents/declarationOfCapital/verifyDocument.ts · verifyCollectedDocument, run per batch by verifyBatch — inline in the collecting planner cycle, or after a fetch delivery; one follow-up planner per batch (prompt + schema: documentTypes/<type>.ts, filled by extractionCall.ts)',
     gate: 'verify_extraction',

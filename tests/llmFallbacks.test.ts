@@ -44,14 +44,14 @@ describe('summarizeFallbacks', () => {
   });
 
   it('counts a held-provider fallback as aimed at the primary it never reached', () => {
-    const s = summarizeFallbacks([backupFor('gemini-2.5-pro', 'claude-opus-5', 'provider held', 3, 'ok', 'extract_document')]);
+    const s = summarizeFallbacks([backupFor('gemini-2.5-pro', 'claude-opus-5', 'provider held', 3, 'ok', 'file_content_extraction')]);
     const claude = s.models.find((m) => m.model === 'claude-opus-5')!;
     assert.deepEqual(
       { aimed: claude.primary!.aimed, fellBack: claude.primary!.fellBack, failedNoBackup: claude.primary!.failedNoBackup },
       { aimed: 3, fellBack: 3, failedNoBackup: 0 },
     );
     assert.deepEqual(claude.primary!.byReason, [{ reason: 'provider held', calls: 3 }]);
-    assert.deepEqual(claude.primary!.byStage, [{ purpose: 'extract_document', aimed: 3, fellBack: 3, share: 1 }]);
+    assert.deepEqual(claude.primary!.byStage, [{ purpose: 'file_content_extraction', aimed: 3, fellBack: 3, share: 1 }]);
   });
 
   it('reports failures with no backup and a backup that failed too', () => {

@@ -29,7 +29,7 @@ const injection: Record<string, unknown> = {
   additionalProperties: false,
 };
 const classification = stage('file_classification').schema!;
-const extraction = stage('extract_document').schema!;
+const extraction = stage('file_content_extraction').schema!;
 const plannerTools = stage('planner').tools!;
 
 const schemaRequest = (schema: Record<string, unknown>, temperature = 0) => ({

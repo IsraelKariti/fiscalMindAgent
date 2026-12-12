@@ -8,7 +8,7 @@
  *
  * Only planner-purpose calls carry a plan_run_id today, so the planner
  * group's distinct-cycle count is the version's cycle count; only
- * extract_document calls are "document extractions". Calls with no version
+ * file_content_extraction calls are "document extractions". Calls with no version
  * (older than migration 078) fold into one `before` entry, last, which takes
  * part in no comparison.
  */
@@ -32,7 +32,7 @@ export interface VersionGroupInput {
 }
 
 export const PLANNER_PURPOSE = 'planner';
-export const EXTRACTION_PURPOSE = 'extract_document';
+export const EXTRACTION_PURPOSE = 'file_content_extraction';
 /** Below this many calls a version's figures are weak and the card says so. */
 export const FEW_CALLS = 10;
 

@@ -488,7 +488,7 @@ const analyzeFile: StageAdapter<AnalyzeFileCase, AnalyzeFileCtx> = {
 };
 
 // ---------------------------------------------------------------------------
-// extract_document
+// file_content_extraction
 
 interface VerifyDocumentCase {
   id: string;
@@ -532,9 +532,9 @@ interface VerifyDocumentCtx {
 }
 
 const verifyDocument: StageAdapter<VerifyDocumentCase, VerifyDocumentCtx> = {
-  purpose: 'extract_document',
-  load: () => readCases('extract_document'),
-  prepare: () => prepareModelFiles('extract_document'),
+  purpose: 'file_content_extraction',
+  load: () => readCases('file_content_extraction'),
+  prepare: () => prepareModelFiles('file_content_extraction'),
   build(c, ctx) {
     const spec = buildExtractionCall({
       doc: c.doc,
@@ -598,7 +598,7 @@ const verifyDocument: StageAdapter<VerifyDocumentCase, VerifyDocumentCtx> = {
       const pass = Array.isArray(wanted) ? wanted.some(matches) : matches(wanted);
       checks.push({ key: `fields.${key}`, expected: wanted, actual: data[key], pass });
     }
-    // The deterministic verdict the app would reach with these fields (extract_document's code half).
+    // The deterministic verdict the app would reach with these fields (file_content_extraction's code half).
     const verdict = type.verify(data, {
       clientName: c.client.name,
       credentialIdNumber: c.client.idNumber ?? null,
@@ -1466,7 +1466,7 @@ export const STAGES: Record<string, StageAdapter<never, never>> = {
   questionnaire_schema_mapping: formIntake as StageAdapter<never, never>,
   file_splitting: splitFileStage as StageAdapter<never, never>,
   file_classification: analyzeFile as StageAdapter<never, never>,
-  extract_document: verifyDocument as StageAdapter<never, never>,
+  file_content_extraction: verifyDocument as StageAdapter<never, never>,
   planner: conversationDecide as StageAdapter<never, never>,
 };
 

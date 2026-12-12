@@ -58,11 +58,11 @@ const base: BucketQuery = { purpose: null, model: null, from: '2026-03-01', to: 
 
 test('options list types and models by total cost, and the life range', () => {
   const o = costGraphOptions([
-    call({ purpose: 'extract_document', model: 'claude-sonnet-4-5', cost: 0.05, createdAt: at(2, 10) }),
+    call({ purpose: 'file_content_extraction', model: 'claude-sonnet-4-5', cost: 0.05, createdAt: at(2, 10) }),
     call({ purpose: 'planner', cost: 0.01, createdAt: at(3, 3) }),
     call({ purpose: 'planner', cost: 0.01, createdAt: at(1, 20) }),
   ]);
-  assert.deepEqual(o.purposes, ['extract_document', 'planner']);
+  assert.deepEqual(o.purposes, ['file_content_extraction', 'planner']);
   assert.deepEqual(o.models, ['claude-sonnet-4-5', 'gemini-2.5-pro']);
   assert.deepEqual(o.life, { first: '2026-01-20', last: '2026-03-03' });
 });
@@ -76,7 +76,7 @@ test('type and model filters combine', () => {
   const calls = [
     call({ purpose: 'planner', model: 'gemini-2.5-pro', cost: 0.01 }),
     call({ purpose: 'planner', model: 'claude-sonnet-4-5', cost: 0.02 }),
-    call({ purpose: 'extract_document', model: 'gemini-2.5-pro', cost: 0.04 }),
+    call({ purpose: 'file_content_extraction', model: 'gemini-2.5-pro', cost: 0.04 }),
   ];
   const g = bucketCalls(calls, { ...base, purpose: 'planner', model: 'gemini-2.5-pro' });
   assert.equal(g.summary.calls, 1);
@@ -163,9 +163,9 @@ test('exactly six types get six lines and no other', () => {
 });
 
 test('a chosen type gives a single series', () => {
-  const calls = [call({ purpose: 'planner' }), call({ purpose: 'extract_document' })];
-  const g = bucketCalls(calls, { ...base, purpose: 'extract_document' });
-  assert.deepEqual(g.series.map((s) => s.key), ['extract_document']);
+  const calls = [call({ purpose: 'planner' }), call({ purpose: 'file_content_extraction' })];
+  const g = bucketCalls(calls, { ...base, purpose: 'file_content_extraction' });
+  assert.deepEqual(g.series.map((s) => s.key), ['file_content_extraction']);
 });
 
 test('from after to gives no buckets and no series', () => {

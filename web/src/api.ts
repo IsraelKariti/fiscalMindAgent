@@ -507,7 +507,7 @@ export const LLM_CALL_PURPOSES = [
   'injection_detection_llm',
   'file_splitting',
   'file_classification',
-  'extract_document',
+  'file_content_extraction',
 ] as const;
 export type LlmCallPurpose = (typeof LLM_CALL_PURPOSES)[number];
 

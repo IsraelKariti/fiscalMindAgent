@@ -46,7 +46,7 @@ test('versions are ordered by first call, newest first; before-versions last', (
 test('cost per cycle and per document, unpriced count, few calls', () => {
   const [v] = summarizeVersions([
     group({ appVersion: 'a', purpose: 'planner', calls: 6, cost: 0.6, cycles: 4, unpriced: 2, inputTokens: 60_000 }),
-    group({ appVersion: 'a', purpose: 'extract_document', calls: 4, cost: 0.08, files: 2 }),
+    group({ appVersion: 'a', purpose: 'file_content_extraction', calls: 4, cost: 0.08, files: 2 }),
   ]);
   assert.equal(v!.calls, 10);
   assert.ok(Math.abs(v!.costPerCycle! - 0.15) < 1e-12);
@@ -88,10 +88,10 @@ test('stage rows: sorted by cost, averages and cache share', () => {
 test('average input tokens leave out cached and cache-write tokens', () => {
   const [v] = summarizeVersions([
     group({ appVersion: 'a', purpose: 'planner', calls: 2, cost: 0.19, cycles: 1, inputTokens: 107_138, cachedTokens: 85_536 }),
-    group({ appVersion: 'a', purpose: 'extract_document', calls: 1, cost: 0.3, files: 1, inputTokens: 52_000, cacheWriteTokens: 45_000 }),
+    group({ appVersion: 'a', purpose: 'file_content_extraction', calls: 1, cost: 0.3, files: 1, inputTokens: 52_000, cacheWriteTokens: 45_000 }),
   ]);
   assert.equal(v!.plannerInputTokensAvg, 10_801);
-  const extraction = v!.stages.find((s) => s.purpose === 'extract_document')!;
+  const extraction = v!.stages.find((s) => s.purpose === 'file_content_extraction')!;
   assert.equal(extraction.avgInputTokens, 7_000);
   // Cache share stays over all prompt tokens.
   assert.equal(v!.stages.find((s) => s.purpose === 'planner')!.cacheShare, 85_536 / 107_138);
@@ -100,7 +100,7 @@ test('average input tokens leave out cached and cache-write tokens', () => {
 test('deltas against the previous version: cheaper cycle, more tokens, missing stage', () => {
   const out = summarizeVersions([
     group({ appVersion: 'old', purpose: 'planner', calls: 5, cost: 1.0, cycles: 5, inputTokens: 100_000, firstAt: nov10, lastAt: nov10 }),
-    group({ appVersion: 'old', purpose: 'extract_document', calls: 2, cost: 0.1, files: 2, firstAt: nov10, lastAt: nov10 }),
+    group({ appVersion: 'old', purpose: 'file_content_extraction', calls: 2, cost: 0.1, files: 2, firstAt: nov10, lastAt: nov10 }),
     group({ appVersion: 'new', purpose: 'planner', calls: 10, cost: 1.5, cycles: 10, inputTokens: 220_000, firstAt: nov12, lastAt: nov14 }),
     group({ appVersion: 'new', purpose: 'file_splitting', calls: 1, cost: 0.01, firstAt: nov12, lastAt: nov12 }),
   ]);

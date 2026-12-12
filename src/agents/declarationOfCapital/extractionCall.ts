@@ -5,7 +5,7 @@ import { getCatalogPaper } from './catalog.js';
 import { documentTypeSpec, type DocumentTypeSpec } from './documentTypes/index.js';
 
 /**
- * The extract_document request builder, kept apart from verifyDocument.ts (which
+ * The file_content_extraction request builder, kept apart from verifyDocument.ts (which
  * imports the DB, blob storage and mail) so the evals harness can build the
  * exact extraction prompt without any of that.
  *
@@ -56,13 +56,13 @@ export function fillExtractionPrompt(spec: DocumentTypeSpec, doc: ExtractableDoc
     .trimEnd();
 }
 
-/** The exact extract_document request — shared with the evals harness so it tests what the app sends. */
+/** The exact file_content_extraction request — shared with the evals harness so it tests what the app sends. */
 export function buildExtractionCall({ doc, bytes, contentType, filename, taxYear }: ExtractionCallInput): LlmCallSpec {
   const spec = documentTypeSpec(doc.type_key);
   // Instructions + expected-document context (trusted) in the system turn;
   // only the bytes and the (untrusted) filename in the user turn.
   return {
-    purpose: 'extract_document',
+    purpose: 'file_content_extraction',
     systemInstruction: fillExtractionPrompt(spec, doc, taxYear),
     contents: [
       {

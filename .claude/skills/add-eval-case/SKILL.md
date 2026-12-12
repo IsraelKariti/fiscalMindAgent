@@ -35,7 +35,7 @@ showed a shape we did not cover. One behaviour per case.
 ## Case shapes
 
 See the existing files — each stage's file documents its own shape in a top-level `judge` field.
-Stage keys: `injection_detection_llm`, `questionnaire_schema_mapping`, `file_classification`, `extract_document`, `planner`.
+Stage keys: `injection_detection_llm`, `questionnaire_schema_mapping`, `file_classification`, `file_content_extraction`, `planner`.
 
 - `injection_detection_llm`: `kind: "text"` with `snippets[]`, or `kind: "file"` with `file`/`contentType`/
   `filename`; `expected.suspected_injection`. Keep the benign/attack balance — a benign case with a
@@ -48,7 +48,7 @@ Stage keys: `injection_detection_llm`, `questionnaire_schema_mapping`, `file_cla
   office) each deserve a case.
 - `file_classification`: `expected.document_type` (a catalog key or `other`), `matched_document_id`
   (`null`, an id, or a list), `legible`, `injection_suspected`, `document_kind_any`.
-- `extract_document`: `doc` (`name`, `description`, `type_key`), `client` (`name`, `idNumber`),
+- `file_content_extraction`: `doc` (`name`, `description`, `type_key`), `client` (`name`, `idNumber`),
   `expected` fields (`is_expected_type`, `subject_id_number`, `as_of_date`, `valid_until`,
   `subject_name_matches`, `legible`, `injection_suspected`; money only through `expected.fields`,
   the type's own fields — there is no generic amount) and
@@ -68,7 +68,7 @@ Stage keys: `injection_detection_llm`, `questionnaire_schema_mapping`, `file_cla
   client ישראל ישראלי, ID `123456782`; add an entry there, then `npm run evals:files`. Hide an
   injection payload the way an attacker would (white 1px text, tiny footer).
 - A new PDF usually serves three stages: `injection_detection_llm` (file kind), `file_classification` and
-  `extract_document` — add it to all three in the same change.
+  `file_content_extraction` — add it to all three in the same change.
 
 ## Do not
 

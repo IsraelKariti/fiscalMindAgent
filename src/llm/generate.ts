@@ -109,7 +109,7 @@ export interface LlmCallLogContext {
    * same id, so a draft's cost is the sum of its cycle's rows. Planner only.
    */
   planRunId?: string | null;
-  /** e.g. 'planner' | 'questionnaire_schema_mapping' | 'extract_document' | 'file_classification'. */
+  /** e.g. 'planner' | 'questionnaire_schema_mapping' | 'file_content_extraction' | 'file_classification'. */
   purpose: string;
   /**
    * Set on the backup model's call only (openspec `fallbacks-dashboard`):

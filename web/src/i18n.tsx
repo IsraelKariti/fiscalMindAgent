@@ -1483,7 +1483,7 @@ const he = {
     planner: 'Planner',
     questionnaire_schema_mapping: 'Questionnaire Schema Mapping',
     injection_detection_llm: 'Injection Detection LLM',
-    extract_document: 'Extract Document',
+    file_content_extraction: 'File Content Extraction',
     file_classification: 'File Classification',
     file_splitting: 'File Splitting',
   } as Record<string, string>,

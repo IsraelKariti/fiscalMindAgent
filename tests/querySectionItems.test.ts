@@ -377,7 +377,7 @@ describe('sectionPartsOf: the items of a query section', () => {
     assertWhole(text);
   });
 
-  it('TEAM QUESTIONS: the instruction lines, then an item per question', () => {
+  it('QUESTIONS TO THE TEAM: the instruction lines, then an item per question', () => {
     const text = buildTeamQuestionsSection(TOKEN, [
       question({}),
       question({ id: 'q2', closed_how: 'answered', closed_text: 'יש לנו אותה', closed_at: new Date('2026-11-15T12:30:00.000Z'), closed_by_name: 'דנה לוי' }),
@@ -386,6 +386,15 @@ describe('sectionPartsOf: the items of a query section', () => {
     assert.deepEqual(kinds(parts), ['text', 'item', 'item']);
     assert.equal(parts[0]!.text.split('\n').length, 3);
     assert.ok(firstLine(parts[2]!).startsWith('[question 2] asked '));
+    assertWhole(text);
+  });
+
+  it('TEAM QUESTIONS (a call recorded under the old name): still an item per question', () => {
+    const text = buildTeamQuestionsSection(TOKEN, [question({}), question({ id: 'q2' })]).replaceAll('QUESTIONS TO THE TEAM', 'TEAM QUESTIONS');
+    assert.equal(sectionOf(text).name, 'TEAM QUESTIONS');
+    const parts = partsOf(text);
+    assert.deepEqual(kinds(parts), ['text', 'item', 'item']);
+    assert.equal(items(parts).length, 2);
     assertWhole(text);
   });
 
@@ -469,7 +478,7 @@ describe('sectionItemCountOf: the number of cards of a query section', () => {
     assert.equal(countOf(text), 2);
   });
 
-  it('TEAM QUESTIONS: the instruction lines are not counted', () => {
+  it('QUESTIONS TO THE TEAM: the instruction lines are not counted', () => {
     assert.equal(countOf(buildTeamQuestionsSection(TOKEN, [question({}), question({ id: 'q2' })])), 2);
   });
 

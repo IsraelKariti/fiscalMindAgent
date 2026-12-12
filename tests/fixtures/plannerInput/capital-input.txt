@@ -53,23 +53,14 @@ Marital status: unknown
 Spouse on file: none on file
 --- END CLIENT IDENTITY [50c65288] ---
 
+--- REQUIRED DOCUMENTS [50c65288] ---
+[id: doc-1] אישור יתרה — אישור יתרה ליום 31.12 | status: pending
+--- END REQUIRED DOCUMENTS [50c65288] ---
+
 --- INTAKE STATUS [50c65288] ---
 שאלות בירור פתוחות (status: unresolved): 1
 מצב הרשימה: יש מסמכים שטרם הוסדרו — עדיין אין להשלים את היעד.
 --- END INTAKE STATUS [50c65288] ---
-
---- TEAM QUESTIONS [50c65288] ---
-Questions you asked the office team about this client, newest first. An OPEN question is still waiting: do not ask it again and do not answer that topic yourself; everything else continues as usual.
-An ANSWERED question carries office knowledge: relay the answer to the client in plain, friendly words (the thread shows whether you already did).
-A HANDLED DIRECTLY question was settled by the team member with the client outside this chat: do not repeat it, just continue the collection.
-
-[question 1] asked 2026-11-20T09:00:00.000Z | to: דנה (team member) | OPEN — waiting for the team
-Q: האם יש שכר טרחה?
---- END TEAM QUESTIONS [50c65288] ---
-
---- REQUIRED DOCUMENTS [50c65288] ---
-[id: doc-1] אישור יתרה — אישור יתרה ליום 31.12 | status: pending
---- END REQUIRED DOCUMENTS [50c65288] ---
 
 --- WEBSITE DOWNLOADS [50c65288] ---
 — מקור: הראל (document_fetch_provider: harel)
@@ -83,6 +74,15 @@ status: none
 
 פעולת משיכה נמסרת בקריאה אחת לכלי document_fetch (action, provider, document_keys). בכל מצב אחר, או כשאין פעולה לבצע, אל תקרא ל-document_fetch כלל.
 --- END WEBSITE DOWNLOADS [50c65288] ---
+
+--- QUESTIONS TO THE TEAM [50c65288] ---
+Questions you asked the office team about this client, newest first. An OPEN question is still waiting: do not ask it again and do not answer that topic yourself; everything else continues as usual.
+An ANSWERED question carries office knowledge: relay the answer to the client in plain, friendly words (the thread shows whether you already did).
+A HANDLED DIRECTLY question was settled by the team member with the client outside this chat: do not repeat it, just continue the collection.
+
+[question 1] asked 2026-11-20T09:00:00.000Z | to: דנה (team member) | OPEN — waiting for the team
+Q: האם יש שכר טרחה?
+--- END QUESTIONS TO THE TEAM [50c65288] ---
 
 --- FILE CONTENT VERIFICATION RESULTS [50c65288] ---
 The automatic verification of the files below finished after your last delivered message. The client has not heard these results yet. Report every line below in your message.

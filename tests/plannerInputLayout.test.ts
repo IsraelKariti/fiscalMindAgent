@@ -182,18 +182,21 @@ describe('the layout list is the order of the planner input', () => {
       ['WHATSAPP TEMPLATES', 'fixed'],
     ]);
     assert.equal(PLANNER_INPUT_LAYOUT[at + 1]!.group, 'earlier');
-    assert.equal(PLANNER_INPUT_LAYOUT.filter((s) => s.group === 'stable').at(-1)!.name, 'WEBSITE DOWNLOADS');
+    // openspec `status-after-lists-and-team-questions-name`: the questions to the team are the last stable section.
+    assert.equal(PLANNER_INPUT_LAYOUT.filter((s) => s.group === 'stable').at(-1)!.name, 'QUESTIONS TO THE TEAM');
   });
 
   // openspec `intake-questions-before-status`: the answers stop changing once every question is
   // answered, so the questions stand before the status that counts them and before the document list.
-  it('the stable sections: the annual report has the intake questions right after the client identity; the capital declaration is unchanged', () => {
+  // openspec `status-after-lists-and-team-questions-name`: the intake status is a summary of the two
+  // lists, so it stands after both; the questions to the team are a separate topic and stand last.
+  it('the stable sections: the intake questions, the document list, the intake status, the website downloads, then the questions to the team', () => {
     const stable = (i: number) =>
       plannerInputSectionsFor(PROFILES[i]![1])
         .filter((s) => s.group === 'stable')
         .map((s) => s.name);
-    assert.deepEqual(stable(1), ['CLIENT IDENTITY', 'INTAKE QUESTIONS AND ANSWERS', 'INTAKE STATUS', 'TEAM QUESTIONS', 'REQUIRED DOCUMENTS', 'WEBSITE DOWNLOADS']);
-    assert.deepEqual(stable(0), ['CLIENT IDENTITY', 'INTAKE STATUS', 'TEAM QUESTIONS', 'REQUIRED DOCUMENTS', 'WEBSITE DOWNLOADS']);
+    assert.deepEqual(stable(1), ['CLIENT IDENTITY', 'INTAKE QUESTIONS AND ANSWERS', 'REQUIRED DOCUMENTS', 'INTAKE STATUS', 'WEBSITE DOWNLOADS', 'QUESTIONS TO THE TEAM']);
+    assert.deepEqual(stable(0), ['CLIENT IDENTITY', 'REQUIRED DOCUMENTS', 'INTAKE STATUS', 'WEBSITE DOWNLOADS', 'QUESTIONS TO THE TEAM']);
   });
 });
 

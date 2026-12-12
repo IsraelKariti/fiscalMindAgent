@@ -99,7 +99,7 @@ const ALWAYS_TOOLS: DecisionTool[] = [
   {
     name: 'ask_team',
     description:
-      "Ask the client's team member at the office one question you cannot settle yourself (office practice, an unusual document, a tax judgement). Before this run's message, which tells the client you will check with the office (send_at \"asap\"); never while a question is still open (see TEAM QUESTIONS).",
+      "Ask the client's team member at the office one question you cannot settle yourself (office practice, an unusual document, a tax judgement). Before this run's message, which tells the client you will check with the office (send_at \"asap\"); never while a question is still open (see QUESTIONS TO THE TEAM).",
     params: z
       .object({
         question: z.string().describe('The question for the team member, in Hebrew, self-contained.'),

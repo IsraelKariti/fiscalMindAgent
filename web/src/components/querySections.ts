@@ -128,6 +128,8 @@ const ITEM_RULES: readonly (readonly [string, ItemRule])[] = [
   // Calls recorded before openspec `verification-results-until-delivery`: the planner read its own undelivered replies, "[draft N] …" then the draft text, drafts joined by a blank line. The block is no longer sent.
   ['UNSENT DRAFTS', { itemStart: /^\[draft \d+\] /, afterBlankOnly: true }],
   // buildTeamQuestionsSection: instruction lines, a blank line, then "[question N] asked …" blocks.
+  ['QUESTIONS TO THE TEAM', { itemStart: /^\[question \d+\] asked /, afterBlankOnly: true }],
+  // Calls recorded before openspec `status-after-lists-and-team-questions-name`: the same block under its old name.
   ['TEAM QUESTIONS', { itemStart: /^\[question \d+\] asked /, afterBlankOnly: true }],
   // buildVerificationResultsSection: one instruction line, then one line per checked file.
   ['FILE CONTENT VERIFICATION RESULTS', { itemStart: /^\[document id: / }],

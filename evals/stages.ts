@@ -741,7 +741,7 @@ interface DecideCase {
    */
   tool_results?: Record<string, string>;
   /**
-   * Questions the agent asked the team (openspec `team-questions`), shown in the TEAM QUESTIONS block newest
+   * Questions the agent asked the team (openspec `team-questions`), shown in the QUESTIONS TO THE TEAM block newest
    * first. An entry without `closed_how` is open — the gate then refuses a second `ask_team`.
    */
   team_questions?: {

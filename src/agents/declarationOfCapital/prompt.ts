@@ -43,8 +43,8 @@ export const PLATFORM_SECTIONS = {
   intake: 'INTAKE STATUS',
   /** The verification results the client has not heard yet (openspec `verification-reply`). Named VERIFICATION RESULTS before 2026-12-12. */
   verification: 'FILE CONTENT VERIFICATION RESULTS',
-  /** The questions the agent asked the client's team member and how each was closed (openspec `team-questions`). */
-  teamQuestions: 'TEAM QUESTIONS',
+  /** The questions the agent asked the client's team member and how each was closed (openspec `team-questions`). Named TEAM QUESTIONS before 2026-12-12. */
+  teamQuestions: 'QUESTIONS TO THE TEAM',
 } as const;
 
 /** The client's document list. Not a platform section: its lines carry client-sourced names. */
@@ -1226,27 +1226,15 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     presentWhen: 'תמיד.',
     textId: 'client_identity',
   },
+  // openspec `status-after-lists-and-team-questions-name`: the intake status is a summary computed from the
+  // two lists (intake questions, required documents), so it stands after both; the website downloads read from
+  // the document list and follow it; the questions to the team are a separate topic and stand last.
   {
     name: INTAKE_QUESTIONS_SECTION,
     group: 'stable',
     appliesTo: (profile) => profile.questions.length > 0,
     holds: 'שאלות הפתיחה הקבועות של סוג הסוכן, סוגי המסמכים שכל תשובה קובעת, והתשובה שנרשמה עד עכשיו.',
-    presentWhen: 'תמיד, בסוכן ששואל שאלות פתיחה בשיחה. התשובות מפסיקות להשתנות אחרי שכל השאלות נענו, ולכן הבלוק יושב לפני מצב הרשימה ולפני רשימת המסמכים.',
-  },
-  {
-    name: PLATFORM_SECTIONS.intake,
-    group: 'stable',
-    appliesTo: everyType,
-    holds: 'מצב רשימת המסמכים: שאלות בירור פתוחות, שאלות פתיחה שטרם נענו, והאם אפשר להשלים את היעד.',
-    presentWhen: 'תמיד.',
-    textId: 'intake_status',
-  },
-  {
-    name: PLATFORM_SECTIONS.teamQuestions,
-    group: 'stable',
-    appliesTo: everyType,
-    holds: 'השאלות שהסוכן שאל את צוות המשרד על הלקוח, מהחדשה לישנה. כל שאלה פתוחה, נענתה או טופלה ישירות.',
-    presentWhen: 'רק כשהסוכן שאל את הצוות לפחות שאלה אחת.',
+    presentWhen: 'תמיד, בסוכן ששואל שאלות פתיחה בשיחה. התשובות מפסיקות להשתנות אחרי שכל השאלות נענו, ולכן הבלוק יושב לפני רשימת המסמכים.',
   },
   {
     name: DOCUMENTS_SECTION,
@@ -1256,11 +1244,26 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     presentWhen: 'תמיד.',
   },
   {
+    name: PLATFORM_SECTIONS.intake,
+    group: 'stable',
+    appliesTo: everyType,
+    holds: 'מצב רשימת המסמכים: שאלות בירור פתוחות, שאלות פתיחה שטרם נענו, והאם אפשר להשלים את היעד.',
+    presentWhen: 'תמיד. הבלוק הוא סיכום שמחושב משתי הרשימות, שאלות הפתיחה ורשימת המסמכים, ולכן הוא יושב אחרי שתיהן.',
+    textId: 'intake_status',
+  },
+  {
     name: PLATFORM_SECTIONS.documentFetch,
     group: 'stable',
     appliesTo: (profile) => profile.features.documentFetch,
     holds: 'כל אתר שאפשר להוריד ממנו מסמך: המסמכים שלו, מצב ההורדה, והפעולות שמותרות עכשיו.',
     presentWhen: 'רק כשיש אתר הורדה שמתאים ללקוח.',
+  },
+  {
+    name: PLATFORM_SECTIONS.teamQuestions,
+    group: 'stable',
+    appliesTo: everyType,
+    holds: 'השאלות שהסוכן שאל את צוות המשרד על הלקוח, מהחדשה לישנה. כל שאלה פתוחה, נענתה או טופלה ישירות.',
+    presentWhen: 'רק כשהסוכן שאל את הצוות לפחות שאלה אחת. זה נושא נפרד משאלות הפתיחה ומרשימת המסמכים, ולכן הבלוק יושב אחרי אתרי ההורדה, אחרון בקבוצה שלו.',
   },
   {
     name: PLATFORM_SECTIONS.verification,

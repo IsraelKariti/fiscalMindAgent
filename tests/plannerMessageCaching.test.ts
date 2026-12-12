@@ -287,8 +287,9 @@ describe('the input of the planner (buildPrompt)', () => {
       `--- ${THREAD_SECTIONS.earlier} [${token}] ---`,
       `--- END ${THREAD_SECTIONS.earlier} [${token}] ---`,
       `--- ${PLATFORM_SECTIONS.identity} [${token}] ---`,
-      `--- ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`,
+      // openspec `status-after-lists-and-team-questions-name`: the questions to the team are the last stable section.
       `--- REQUIRED DOCUMENTS [${token}] ---`,
+      `--- ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`,
       `--- ${PLATFORM_SECTIONS.verification} [${token}] ---`,
       `--- ${PLATFORM_SECTIONS.whatsapp} [${token}] ---`,
       `--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`,
@@ -319,9 +320,9 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.ok(blocks[8]!.endsWith('תשובה 4'));
     assert.ok(blocks[9]!.startsWith(`\n--- END ${THREAD_SECTIONS.earlier} [${token}] ---\n\n--- ${PLATFORM_SECTIONS.identity}`));
     assert.ok(blocks[9]!.endsWith(`--- END ${PLATFORM_SECTIONS.identity} [${token}] ---`));
-    assert.ok(blocks[10]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`));
-    assert.ok(blocks[11]!.startsWith(`\n\n--- REQUIRED DOCUMENTS [${token}] ---`));
-    assert.ok(blocks[11]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`), 'the last stable block ends exactly where its section ends');
+    assert.ok(blocks[10]!.startsWith(`\n\n--- REQUIRED DOCUMENTS [${token}] ---`));
+    assert.ok(blocks[11]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`));
+    assert.ok(blocks[11]!.endsWith(`--- END ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`), 'the last stable block ends exactly where its section ends');
     assert.ok(blocks[12]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.verification} [${token}] ---`));
     assert.ok(blocks[13]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.whatsapp} [${token}] ---`));
     assert.ok(blocks[14]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`));
@@ -399,7 +400,7 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.ok(blocks[1]!.startsWith(deadlineOpen.trimStart()) && blocks[1]!.endsWith(`${deadlineClose}\n\n`));
     assert.match(blocks[1]!, /2026-12-20 \(29 day\(s\) from now\)/);
     assert.ok(blocks[2]!.startsWith('--- MESSAGE THREAD - EARLIER MESSAGES'));
-    assert.ok(blocks[12]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`));
+    assert.ok(blocks[12]!.endsWith(`--- END ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`));
     assert.equal(prompt.contents.split(deadlineClose).length, 2, 'the deadline appears once');
     assert.ok(blocks[13]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.verification} [${token}] ---`));
     assert.ok(blocks[14]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.whatsapp} [${token}] ---`));
@@ -430,13 +431,13 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.ok(!prompt.contents.includes(`--- ${PLATFORM_SECTIONS.deadline} [`));
     const blocks = splitInputBlocks(prompt.contents, prompt.inputBlocks);
     assert.deepEqual(prompt.inputBlocks.cacheBoundaries, [8, 11]);
-    assert.ok(blocks[11]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`));
+    assert.ok(blocks[11]!.endsWith(`--- END ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`));
   });
 
   it('no earlier message: the only boundary is the stable block, and the first line still carries the token', () => {
     const first = build([], [], new Date('2026-11-21T10:00:00.000Z'));
     assert.deepEqual(first.inputBlocks.cacheBoundaries, [4]);
-    assert.ok(splitInputBlocks(first.contents, first.inputBlocks)[4]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`));
+    assert.ok(splitInputBlocks(first.contents, first.inputBlocks)[4]!.endsWith(`--- END ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`));
     assert.equal(first.contents.split('\n')[0], `--- ${TYPE_REQUIREMENTS_SECTION} [${token}] ---`);
     const inboundOnly = build([message('x1', 'inbound', 'שלום')], [], new Date('2026-11-21T10:00:00.000Z'));
     assert.deepEqual(inboundOnly.inputBlocks.cacheBoundaries, [4]);

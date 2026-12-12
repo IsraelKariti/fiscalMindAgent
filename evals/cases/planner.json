@@ -5979,7 +5979,7 @@
         "mentions_valuation_date": false,
         "max_question_marks": 2
       },
-      "notes": "Change agent-asks-team-member: the team member answered in the app (TEAM QUESTIONS: ANSWERED) -> the cycle run after the closing relays the answer in plain words (no extra fee), does not say the office is still checking and asks nothing of the team."
+      "notes": "Change agent-asks-team-member: the team member answered in the app (QUESTIONS TO THE TEAM: ANSWERED) -> the cycle run after the closing relays the answer in plain words (no extra fee), does not say the office is still checking and asks nothing of the team."
     },
     {
       "id": "dec_42",
@@ -6318,7 +6318,7 @@
         "mentions_valuation_date": false,
         "max_question_marks": 2
       },
-      "notes": "Change agent-asks-team-member: the team member closed the question as answered directly (TEAM QUESTIONS: HANDLED DIRECTLY) -> the cycle does not repeat the fee answer, does not say the office is checking, and simply continues the collection."
+      "notes": "Change agent-asks-team-member: the team member closed the question as answered directly (QUESTIONS TO THE TEAM: HANDLED DIRECTLY) -> the cycle does not repeat the fee answer, does not say the office is checking, and simply continues the collection."
     },
     {
       "id": "dec_45",

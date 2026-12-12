@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildTeamQuestionsSection } from '../src/agents/declarationOfCapital/prompt.js';
 import type { TeamQuestionRow } from '../src/db/types.js';
 
-// openspec `team-questions`: the TEAM QUESTIONS prompt section lists each
+// openspec `team-questions`: the QUESTIONS TO THE TEAM prompt section lists each
 // question with its state — open, answered, or handled directly.
 
 const TOKEN = 'tok123';
@@ -29,14 +29,14 @@ const row = (over: Partial<TeamQuestionRow>): TeamQuestionRow => ({
   ...over,
 });
 
-describe('TEAM QUESTIONS prompt section', () => {
+describe('QUESTIONS TO THE TEAM prompt section', () => {
   it('is empty when the client has no questions', () => {
     assert.equal(buildTeamQuestionsSection(TOKEN, []), '');
   });
 
   it('an open question is marked OPEN with the addressee and the reason', () => {
     const s = buildTeamQuestionsSection(TOKEN, [row({})]);
-    assert.ok(s.startsWith('--- TEAM QUESTIONS'), s);
+    assert.ok(s.startsWith('--- QUESTIONS TO THE TEAM'), s);
     assert.ok(s.includes('[question 1] asked 2026-11-15T09:00:00.000Z | to: דנה לוי (team member) | OPEN — waiting for the team'), s);
     assert.ok(s.includes('Q: האם המשרד מחזיק בהצהרת ההון הקודמת של הלקוח?'), s);
     assert.ok(s.includes('Why asked: הלקוח שואל אם צריך לשלוח אותה'), s);

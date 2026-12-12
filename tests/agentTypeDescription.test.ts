@@ -167,7 +167,7 @@ describe('describeAgentType', () => {
     assert.deepEqual(names(capital).slice(2, 5).map((n) => n.split(' (')[0]), ['WHATSAPP TEMPLATES', 'COLLECTION DEADLINE', 'MESSAGE THREAD - EARLIER MESSAGES']);
     assert.deepEqual(names(annual).slice(0, 4).map((n) => n.split(' (')[0]), ['DOCUMENT TYPE REQUIREMENTS', 'WHATSAPP TEMPLATES', 'COLLECTION DEADLINE', 'MESSAGE THREAD - EARLIER MESSAGES']);
     assert.equal(capital.inputBlocks.find((s) => s.name === 'COLLECTION DEADLINE')!.group, 'daily');
-    assert.equal(capital.inputBlocks.filter((s) => s.group === 'stable').at(-1)!.name, 'WEBSITE DOWNLOADS');
+    assert.equal(capital.inputBlocks.filter((s) => s.group === 'stable').at(-1)!.name, 'QUESTIONS TO THE TEAM');
     assert.ok(!names(capital).includes('INTAKE QUESTIONS AND ANSWERS'));
     assert.ok(names(annual).includes('INTAKE QUESTIONS AND ANSWERS') && !names(annual).includes('SUBMITTED QUESTIONNAIRE'));
     // The block that is not always sent: it says when it is (openspec `verification-reply`).
@@ -189,7 +189,7 @@ describe('describeAgentType', () => {
         d.inputBlocks.filter((b) => b.cacheMark).map((b) => [b.name.split(' (')[0], b.cacheMark]),
         [
           ['MESSAGE THREAD - EARLIER MESSAGES', '1h'],
-          ['WEBSITE DOWNLOADS', '1h'],
+          ['QUESTIONS TO THE TEAM', '1h'],
           ['MESSAGE THREAD - NEW MESSAGES', '5m'],
         ],
       );

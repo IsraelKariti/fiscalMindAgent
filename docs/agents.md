@@ -559,7 +559,7 @@ Industry pattern followed: one app with an agent registry
   plain words) or as "I answered the client myself" with an optional note
   (the cycle continues the collection without repeating it). Both closings
   wake the agent once (`setFutureMessage` under the client lock; quiet for a
-  paused / completed / declined client). The prompt's TEAM QUESTIONS section
+  paused / completed / declined client). The prompt's QUESTIONS TO THE TEAM section
   shows every question with its state; an open question blocks only its own
   topic — files, clarifications and reminders go on. The sidebar badges a
   client with an open question and shows a "questions for me" chip that
@@ -1052,8 +1052,11 @@ so `buildPrompt` orders the input by how often each part changes:
    once. There is no FILES section; on production 91% of its text was the
    same from call to call and all of it was written to the cache every time.
 2. The stable sections (openspec `planner-per-run-cache-mark`) — CLIENT
-   IDENTITY, INTAKE STATUS, TEAM QUESTIONS, REQUIRED DOCUMENTS, WEBSITE
-   DOWNLOADS. They change only when the client's record
+   IDENTITY, INTAKE QUESTIONS AND ANSWERS (annual report only), REQUIRED
+   DOCUMENTS, INTAKE STATUS, WEBSITE DOWNLOADS, QUESTIONS TO THE TEAM
+   (openspec `status-after-lists-and-team-questions-name`: the intake status
+   is a summary of the two lists, so it stands after both; the questions to
+   the team are a separate topic and stand last). They change only when the client's record
    changes, never with the clock, so a run where the record did not change
    repeats them byte for byte. WHATSAPP TEMPLATES (openspec
    `whatsapp-templates-own-block`) is the list of approved templates, apart

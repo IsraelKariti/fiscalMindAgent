@@ -211,7 +211,7 @@ The screen SHALL show, with an icon and one line of text, each place where an An
 
 #### Scenario: Lifetime of one hour
 - **WHEN** the cache lifetime of this agent type is one hour
-- **THEN** the marks after the calendar, the earlier messages and WEBSITE DOWNLOADS say one hour, and the mark after the new messages says 5 minutes
+- **THEN** the marks after the calendar, the earlier messages and QUESTIONS TO THE TEAM say one hour, and the mark after the new messages says 5 minutes
 
 #### Scenario: Lifetime differs per agent type
 - **WHEN** the cache lifetime is one hour for the capital declaration agent and 5 minutes for the annual report agent
@@ -219,11 +219,11 @@ The screen SHALL show, with an icon and one line of text, each place where an An
 
 #### Scenario: Four marks
 - **WHEN** the prompt tab of an agent type opens
-- **THEN** a cache mark is shown after the calendar, after MESSAGE THREAD - EARLIER MESSAGES, after WEBSITE DOWNLOADS and after MESSAGE THREAD - NEW MESSAGES, and after no other block
+- **THEN** a cache mark is shown after the calendar, after MESSAGE THREAD - EARLIER MESSAGES, after QUESTIONS TO THE TEAM and after MESSAGE THREAD - NEW MESSAGES, and after no other block
 
 #### Scenario: Numbered marks
 - **WHEN** the prompt tab of an agent type opens
-- **THEN** the mark after the calendar shows 1, the mark after MESSAGE THREAD - EARLIER MESSAGES shows 2, the mark after WEBSITE DOWNLOADS shows 3 and the mark after MESSAGE THREAD - NEW MESSAGES shows 4
+- **THEN** the mark after the calendar shows 1, the mark after MESSAGE THREAD - EARLIER MESSAGES shows 2, the mark after QUESTIONS TO THE TEAM shows 3 and the mark after MESSAGE THREAD - NEW MESSAGES shows 4
 
 #### Scenario: The deadline block is before the earlier messages
 - **WHEN** the prompt tab of an agent type opens
@@ -492,7 +492,7 @@ The request sends the earlier messages as several blocks, one block per message.
 ### Requirement: Input blocks with a static format are fixed texts with variables
 The wording of the `CLIENT IDENTITY`, `INTAKE STATUS` and `COLLECTION DEADLINE` blocks SHALL each live in one file in the backend, with the ids `client_identity`, `intake_status` and `collection_deadline`, the same files for every agent type. Each file SHALL hold the lines of its block with one `{{name}}` variable for every value that changes. The code SHALL fill the variables at call time and SHALL NOT write the fixed wording of these blocks itself. The service SHALL refuse to start when one of the files is missing. An id SHALL NOT be the id of a section of the system instructions of any agent type.
 
-The block the planner sends SHALL be the same as before this change, character for character, for the same client and clock: the same opening and closing lines of the block, the same lines between them, and the same values, cleaned the same way. A block that was not sent before (no deadline set; an agent type with no intake status) SHALL still not be sent. Each block SHALL stay in the same place of the input, and the cache marks SHALL stay where they are.
+The block the planner sends SHALL be the same as before this change, character for character, for the same client and clock: the same opening and closing lines of the block, the same lines between them, and the same values, cleaned the same way. A block that was not sent before (no deadline set; an agent type with no intake status) SHALL still not be sent. The place of each block in the input SHALL be the planner's order (see "The planner's input is ordered by how often each part changes" in `planner-prompt-caching`); a text file SHALL NOT set it. The prompt tab SHALL show each block at that place.
 
 A value SHALL be written into the text as plain text. A `{{name}}` that appears inside a value (for example inside a client name) SHALL reach the model as written and SHALL NOT be filled.
 
@@ -539,3 +539,7 @@ The input blocks whose text is a list with a changing number of rows SHALL stay 
 #### Scenario: List blocks
 - **WHEN** the admin opens the REQUIRED DOCUMENTS block
 - **THEN** it shows what the block holds and when it is sent, and no text with variables
+
+#### Scenario: INTAKE STATUS stands after the document list
+- **WHEN** the admin opens the prompt tab of an agent type
+- **THEN** the INTAKE STATUS card stands directly below the REQUIRED DOCUMENTS card and above the WEBSITE DOWNLOADS card, and it still shows its text file with the variables highlighted

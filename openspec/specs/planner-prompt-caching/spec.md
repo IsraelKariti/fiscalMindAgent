@@ -95,7 +95,7 @@ The planner's input SHALL consist of eight parts, in this order:
 3. **The WhatsApp templates**: the WHATSAPP TEMPLATES section (see "The planner reads the templates in a section of their own" in `whatsapp-templates`). This part SHALL be present whenever the WhatsApp channel of the client is usable.
 4. **The collection deadline**: the COLLECTION DEADLINE section, with the date and the number of days left. This part SHALL be present only when the client has a due date.
 5. **The old conversation**: every delivered message of the client's thread up to and including the agent's last delivered outbound message, oldest first, each followed by the files that came with it. When the agent has not delivered any message yet, this part holds no message.
-6. **The stable sections**: the sections that change only when the client's record changes, in this order: client identity, intake status, team questions, required documents, document fetch. Each is present under the same rules as before this change.
+6. **The stable sections**: the sections that change only when the client's record changes, in this order: client identity, intake questions and answers (only for an agent type with intake questions), required documents, intake status, website downloads, questions to the team. Each is present under the same rules as before this change. The intake status SHALL stand after the intake questions and after the required documents: it is a summary computed from these two lists, so the agent reads both lists first and the summary after them. The website downloads SHALL stand directly after the intake status, so the four connected sections (intake questions, required documents, intake status, website downloads) stand together. The questions to the team SHALL be the last stable section: they are a separate topic, and a question that is asked or closed then writes no other stable section again.
 7. **The volatile sections**: the sections that change on most runs, in this order: verification results, WhatsApp channel, per-request facts. Each is present under the same rules as before this change; the verification results follow "A file check result stays in the input until a message is delivered" in `verification-reply`. The input SHALL NOT hold a section of the agent's unsent drafts.
 8. **The new client messages**: every delivered message after the agent's last delivered outbound message, oldest first, each followed by the files that came with it, then the closing line that tells the model to decide now. When there is none, the section says so.
 
@@ -172,6 +172,26 @@ Nothing SHALL come after the new client messages except that closing line. No st
 #### Scenario: A document changes status
 - **WHEN** a pending document becomes approved between two runs of one client
 - **THEN** the input of the second run is identical to the first up to the end of the old conversation, and that start holds the WHATSAPP TEMPLATES section
+
+#### Scenario: The status stands after the two lists
+- **WHEN** the planner runs for an annual report client that has every stable section
+- **THEN** the stable sections are, in order: CLIENT IDENTITY, INTAKE QUESTIONS AND ANSWERS, REQUIRED DOCUMENTS, INTAKE STATUS, WEBSITE DOWNLOADS, QUESTIONS TO THE TEAM
+
+#### Scenario: An agent type with no intake questions
+- **WHEN** the planner runs for a declaration of capital client that has every stable section
+- **THEN** the stable sections are, in order: CLIENT IDENTITY, REQUIRED DOCUMENTS, INTAKE STATUS, WEBSITE DOWNLOADS, QUESTIONS TO THE TEAM
+
+#### Scenario: Client with a question to the team
+- **WHEN** the planner runs for a client with a document list, a website download and one question to the team
+- **THEN** the last stable section is QUESTIONS TO THE TEAM, and the cache mark of the stable sections is at its end
+
+#### Scenario: Client with no website download and no question to the team
+- **WHEN** the planner runs for a client with a document list, no website download and no question to the team
+- **THEN** the last stable section is INTAKE STATUS, and the cache mark of the stable sections is at its end
+
+#### Scenario: Only the place changes
+- **WHEN** the planner builds the input of one client and one clock before and after this change
+- **THEN** the INTAKE STATUS section and the REQUIRED DOCUMENTS section hold the same text, character for character, and only their order differs
 
 ### Requirement: The old conversation is byte-identical between runs
 The text of the submitted questionnaire (when one is stored), followed by the text of the document type requirements, followed by the WhatsApp templates, followed by the collection deadline (when the client has a due date), followed by the text of the old conversation in one planner run SHALL appear unchanged, byte for byte, as the beginning of the input of every later run for the same client, as long as no earlier message changed state, no file of an earlier message changed its lines, the stored questionnaire was not replaced, and, for a client with a due date, the UTC day and the due date did not change. A message in the old conversation SHALL show only: its number, its delivery time, its channel, its sender, its message id (inbound), its subject (email), its text (or the withheld / waiting-for-safety-check marker), the security note for instruction-like text, and the lines of the files that came with it (see "Files are listed under the message they came with"). It SHALL NOT show any fact that depends on the time of the run, and nothing that depends on the state of a document other than those file lines. The questionnaire section SHALL NOT show any fact that depends on the time of the run, on the state of a document, or on the messages of the thread.

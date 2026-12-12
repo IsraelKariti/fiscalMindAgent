@@ -861,7 +861,7 @@ The same view SHALL be used for the query of a one-turn call, for the turn 1 que
 
 #### Scenario: Plain text around the cards is not counted
 
-- **WHEN** the `TEAM QUESTIONS` section holds three instruction lines and then two questions
+- **WHEN** the `QUESTIONS TO THE TEAM` section holds three instruction lines and then two questions
 - **THEN** its header reads "2 items"
 
 #### Scenario: A section in one text box keeps its line count
@@ -930,7 +930,8 @@ An item starts at a line with the item start of its section:
 - `WHATSAPP TEMPLATES`: a line that starts with `[template_id: ` or `[hidden] `. One card per template.
 - `WHATSAPP CHANNEL`, in a call recorded while it still listed the templates: a line that starts with `[template_id: ` or `[hidden] `. One card per template.
 - `UNSENT DRAFTS`: a line that starts with `[draft number]`, at the start of the section or after a blank line. One card per draft.
-- `TEAM QUESTIONS`: a line that starts with `[question number]`, after a blank line. One card per question.
+- `QUESTIONS TO THE TEAM`: a line that starts with `[question number]`, after a blank line. One card per question.
+- `TEAM QUESTIONS`, in a call recorded while the block still had that name: a line that starts with `[question number]`, after a blank line. One card per question.
 - `FILE CONTENT VERIFICATION RESULTS`: a line that starts with `[document id: `. One card per checked file.
 - `VERIFICATION RESULTS`, in a call recorded while the block still had that name: a line that starts with `[document id: `. One card per checked file.
 
@@ -975,7 +976,7 @@ The copy button of a section and the copy button of the whole query SHALL copy t
 
 #### Scenario: Lines around the items
 
-- **WHEN** the `TEAM QUESTIONS` section opens with its three instruction lines and then lists two questions
+- **WHEN** the `QUESTIONS TO THE TEAM` section opens with its three instruction lines and then lists two questions
 - **THEN** the three instruction lines show as plain text above two cards
 
 #### Scenario: A closing line after the last item
@@ -1002,6 +1003,11 @@ The copy button of a section and the copy button of the whole query SHALL copy t
 
 - **WHEN** the admin opens the `VERIFICATION RESULTS` section of a planner call that was recorded before the block was renamed, and the section lists two checked files
 - **THEN** the instruction line shows as plain text and the two files show as two cards, the same as in a `FILE CONTENT VERIFICATION RESULTS` section
+
+#### Scenario: A call stored under the old name of the team section
+
+- **WHEN** an admin opens a planner call recorded before the rename, whose `TEAM QUESTIONS` section opens with its three instruction lines and then lists two questions
+- **THEN** the section is shown under the name `TEAM QUESTIONS`, with the three instruction lines as plain text above two cards
 
 ### Requirement: The query text is laid out line by line
 

@@ -138,3 +138,34 @@ test('loading sections: Windows line ends and the end of the file are normalised
   assert.deepEqual(loadPromptSections(url, ['one']), [{ id: 'one', text: '**A**\nline' }]);
   assert.throws(() => loadPromptSections(url, ['one', 'missing']));
 });
+
+// openspec `verification-reply`: a section that names a block the input does not
+// hold sends the planner to look for a block that is never there (a renamed or
+// a removed block). Every name of two words or more in capital letters must be
+// a block of the input, or one of the values the sections quote from inside a block.
+test('every block the system instructions name in capital letters is a block of the planner input', async () => {
+  const { PLANNER_INPUT_LAYOUT } = await import('../src/agents/declarationOfCapital/prompt.js');
+  const { SHARED_PROMPT_TEXT } = await import('../src/agents/shared/prompt/index.js');
+  const blocks = PLANNER_INPUT_LAYOUT.map((section) => section.name.split(' (')[0]!);
+  const QUOTED_VALUES = ['HANDED TO THE OFFICE', 'NOT VERIFIED YET', 'NOT LEGIBLE', 'NOT CHECKED YET', 'NOT ANSWERED', 'HANDLED DIRECTLY', 'DD HH'];
+  // "MESSAGE THREAD" alone names the two thread blocks together.
+  const isBlock = (phrase: string) => blocks.includes(phrase) || blocks.some((name) => name.startsWith(`${phrase} - `));
+  const namesIn = (text: string) => [...text.matchAll(/[A-Z][A-Z0-9]*(?:(?: - | )[A-Z][A-Z0-9]*)+/g)].map((m) => m[0]);
+
+  assert.ok(blocks.includes('FILE CONTENT VERIFICATION RESULTS'));
+  assert.deepEqual(namesIn('מקטע VERIFICATION RESULTS או מקטע UNSENT DRAFTS').filter((p) => !isBlock(p)), ['VERIFICATION RESULTS', 'UNSENT DRAFTS'], 'an old name is caught');
+
+  const sections = [
+    ...TYPES.flatMap(({ agentType }) => profileFor(agentType)!.promptSections.map((s) => ({ where: `${agentType} ${s.id}`, text: s.text }))),
+    ...Object.entries(SHARED_PROMPT_TEXT).map(([id, text]) => ({ where: `shared ${id}`, text: text as string })),
+  ];
+  let named = 0;
+  for (const { where, text } of sections) {
+    for (const phrase of namesIn(text)) {
+      if (QUOTED_VALUES.includes(phrase)) continue;
+      assert.ok(isBlock(phrase), `${where}: "${phrase}" is not a block of the planner input`);
+      named++;
+    }
+  }
+  assert.ok(named > 20, 'the sections do name blocks');
+});

@@ -84,15 +84,10 @@ status: none
 פעולת משיכה נמסרת בקריאה אחת לכלי document_fetch (action, provider, document_keys). בכל מצב אחר, או כשאין פעולה לבצע, אל תקרא ל-document_fetch כלל.
 --- END WEBSITE DOWNLOADS [50c65288] ---
 
---- UNSENT DRAFTS (your own earlier replies — NEVER DELIVERED, the client has not read them) [50c65288] ---
-[draft 1] 2026-11-20T08:05:00.000Z | via: whatsapp | NOT DELIVERED (replaced by a newer plan)
-טיוטה שלא נשלחה
---- END UNSENT DRAFTS (your own earlier replies — NEVER DELIVERED, the client has not read them) [50c65288] ---
-
---- VERIFICATION RESULTS [50c65288] ---
-The automatic verification of the files the client sent in this turn has just finished. Report every line below in your message.
-[document id: doc-1] אישור יתרה | file just received: [file_id: f1] f1.pdf | result: APPROVED — the document is closed
---- END VERIFICATION RESULTS [50c65288] ---
+--- FILE CONTENT VERIFICATION RESULTS [50c65288] ---
+The automatic verification of the files below finished after your last delivered message. The client has not heard these results yet. Report every line below in your message.
+[document id: doc-1] אישור יתרה | file checked: [file_id: f1] f1.pdf | result: APPROVED — the document is closed
+--- END FILE CONTENT VERIFICATION RESULTS [50c65288] ---
 
 --- WHATSAPP CHANNEL [50c65288] ---
 status: ENABLED — the client agreed to receive WhatsApp messages

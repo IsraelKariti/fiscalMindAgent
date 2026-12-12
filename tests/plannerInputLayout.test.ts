@@ -76,7 +76,6 @@ const client = {
   agent_fields: { due_date: '2026-12-15', form_answers: [{ question: 'האם יש לך חשבון בנק?', answer: 'כן, בבנק לאומי' }] },
 } as unknown as ClientRow;
 const history = [message('m1', 'outbound', 'שלום, נא לשלוח אישור יתרה'), message('m2', 'inbound', 'בסדר'), message('m3', 'outbound', 'תודה'), message('m4', 'inbound', 'שלחתי')];
-const draft = message('d1', 'outbound', 'טיוטה שלא נשלחה', { status: 'draft' } as never);
 const question = { id: 'q1', question: 'האם יש שכר טרחה?', reason: '', to_name: 'דנה', to_match: 'staff', asked_at: new Date('2026-11-20T09:00:00.000Z'), closed_at: null } as never;
 const document = { id: 'doc-1', name: 'אישור יתרה', description: 'אישור יתרה ליום 31.12', status: 'pending', type_key: null, resolution_evidence: null } as unknown as ClientDocumentRow;
 const fetchProvider = {
@@ -112,7 +111,6 @@ function build(profile: CollectorProfile) {
     [fetchProvider],
     2025,
     { unresolvedCount: 1, allSettled: false },
-    [draft],
     [verification],
     false,
     null,

@@ -170,8 +170,14 @@ describe('describeAgentType', () => {
     assert.equal(capital.inputBlocks.filter((s) => s.group === 'stable').at(-1)!.name, 'WEBSITE DOWNLOADS');
     assert.ok(!names(capital).includes('INTAKE QUESTIONS AND ANSWERS'));
     assert.ok(names(annual).includes('INTAKE QUESTIONS AND ANSWERS') && !names(annual).includes('SUBMITTED QUESTIONNAIRE'));
-    const drafts = capital.inputBlocks.find((s) => s.name.startsWith('UNSENT DRAFTS'))!;
-    assert.match(drafts.presentWhen, /טיוטות שלא נמסרו/);
+    // The block that is not always sent: it says when it is (openspec `verification-reply`).
+    for (const d of [capital, annual]) {
+      assert.ok(!names(d).some((n) => n.startsWith('UNSENT DRAFTS')));
+      const results = d.inputBlocks.find((s) => s.name === 'FILE CONTENT VERIFICATION RESULTS')!;
+      assert.equal(results.group, 'volatile');
+      assert.match(results.presentWhen, /אחרי ההודעה האחרונה שנמסרה ללקוח/);
+      assert.match(results.presentWhen, /עד שהודעה נמסרת/);
+    }
     // Hebrew only: the admin screen shows these texts as they are.
     for (const b of [...capital.inputBlocks, ...annual.inputBlocks]) assert.match(b.holds + b.presentWhen, /[א-ת]/, b.name);
   });

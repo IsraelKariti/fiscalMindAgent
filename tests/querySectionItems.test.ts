@@ -13,7 +13,6 @@ import {
   buildRunContextSection,
   buildTeamQuestionsSection,
   buildTypeRequirementsSection,
-  buildUnsentDraftsSection,
   buildVerificationResultsSection,
   buildWhatsAppSection,
   buildWhatsAppTemplatesSection,
@@ -367,9 +366,11 @@ describe('sectionPartsOf: the items of a query section', () => {
     assertWhole(text);
   });
 
-  it('UNSENT DRAFTS: one item per draft', () => {
-    const draft = (id: string, body: string): MessageRow => message({ id, direction: 'outbound', status: 'draft', body, review_status: 'superseded' } as Partial<MessageRow>);
-    const text = buildUnsentDraftsSection(TOKEN, [draft('d1', 'טיוטה ראשונה\nשורה שנייה'), draft('d2', 'טיוטה שנייה')]);
+  // The planner's input no longer has this block (openspec `verification-results-until-delivery`); a call recorded before that still shows cards.
+  it('UNSENT DRAFTS of a stored call: one item per draft', () => {
+    const name = 'UNSENT DRAFTS (your own earlier replies — NEVER DELIVERED, the client has not read them)';
+    const head = (n: number) => `[draft ${n}] 2026-09-18T14:19:05.000Z | via: whatsapp | NOT DELIVERED (replaced by a newer plan)`;
+    const text = `--- ${name} [${TOKEN}] ---\n${head(1)}\nטיוטה ראשונה\nשורה שנייה\n\n${head(2)}\nטיוטה שנייה\n--- END ${name} [${TOKEN}] ---`;
     const parts = partsOf(text);
     assert.deepEqual(kinds(parts), ['item', 'item']);
     assert.ok(firstLine(parts[1]!).startsWith('[draft 2] '));
@@ -388,7 +389,7 @@ describe('sectionPartsOf: the items of a query section', () => {
     assertWhole(text);
   });
 
-  it('VERIFICATION RESULTS: the instruction line, then an item per checked file', () => {
+  it('FILE CONTENT VERIFICATION RESULTS: the instruction line, then an item per checked file', () => {
     const result = (fileId: string, outcome: 'approved' | 'reopened') => ({
       documentId: '886c7fc9-cd25-49f7-ba95-263d62b79cf6',
       documentName: 'אישור מס',
@@ -402,8 +403,25 @@ describe('sectionPartsOf: the items of a query section', () => {
     assert.deepEqual(kinds(parts), ['text', 'item', 'item']);
     assertWhole(text);
 
+    assert.equal(sectionOf(text).name, 'FILE CONTENT VERIFICATION RESULTS');
+
     const empty = sectionOf(buildVerificationResultsSection(TOKEN, [], true));
     assert.deepEqual(kinds(sectionPartsOf(empty.name, empty.body)), ['text']);
+  });
+
+  // A call recorded before the block was renamed names it VERIFICATION RESULTS.
+  it('VERIFICATION RESULTS of a stored call: the instruction line, then an item per checked file', () => {
+    const line = (fileId: string, verdict: string) => `[document id: 886c7fc9-cd25-49f7-ba95-263d62b79cf6] אישור מס | file just received: [file_id: ${fileId}] ${fileId}.pdf | result: ${verdict}`;
+    const text = [
+      `--- VERIFICATION RESULTS [${TOKEN}] ---`,
+      'The automatic verification of the files the client sent in this turn has just finished. Report every line below in your message.',
+      line('f1', 'APPROVED — the document is closed'),
+      line('f2', 'REJECTED: המסמך אינו ליום 31.12 — this file does NOT count as received; ask for a corrected document'),
+      `--- END VERIFICATION RESULTS [${TOKEN}] ---`,
+    ].join('\n');
+    const parts = partsOf(text);
+    assert.deepEqual(kinds(parts), ['text', 'item', 'item']);
+    assertWhole(text);
   });
 
   it('the short sections are one text part', () => {

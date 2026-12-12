@@ -14,15 +14,16 @@ export type ConversationModel = 'scheduled_follow_up' | 'immediate_reply' | 'non
 export interface PlanHints {
   /**
    * The run follows a fetch-delivery verification batch (openspec
-   * `verification-reply`): the VERIFICATION RESULTS section of the prompt
+   * `verification-reply`): the FILE CONTENT VERIFICATION RESULTS section of the prompt
    * renders even when the batch is empty. A planner tie is answered with its
    * verdict in the same run, so no other run carries this.
    */
   afterVerification?: boolean;
   /**
-   * The verdicts that just landed (openspec `verification-reply`): shown to
-   * the planner in the VERIFICATION RESULTS block so it reports THIS turn's
-   * files — a rejected file is never "received" or "being checked".
+   * The verdicts of the batch this run follows (openspec `verification-reply`).
+   * The FILE CONTENT VERIFICATION RESULTS block reads the stored record of each
+   * document; from this hint it takes only the outcomes that leave no record
+   * ('skipped', 'error') — a rejected file is never "received" or "being checked".
    */
   verificationResults?: { documentId: string; fileId: string; outcome: 'approved' | 'reopened' | 'stalled' | 'skipped' | 'error' }[];
   /**

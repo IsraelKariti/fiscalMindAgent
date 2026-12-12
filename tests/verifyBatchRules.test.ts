@@ -2,6 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   decideAcrossFiles,
+  lastDeliveredOutboundAt,
+  MAX_RESULTS_AWAITING_DELIVERY,
+  resultsAwaitingDelivery,
   runVerificationBatch,
   type FileCheck,
   type VerificationTarget,
@@ -97,5 +100,112 @@ describe('runVerificationBatch', () => {
 
   it('an empty batch returns no results', async () => {
     assert.deepEqual(await runVerificationBatch([], async () => 'approved'), []);
+  });
+});
+
+describe('lastDeliveredOutboundAt', () => {
+  const at = (iso: string) => new Date(iso);
+  it('is null when no outbound message was delivered', () => {
+    assert.equal(lastDeliveredOutboundAt([]), null);
+    assert.equal(lastDeliveredOutboundAt([{ direction: 'inbound', sent_at: at('2026-01-01T10:00:00Z') }, { direction: 'outbound', sent_at: null }]), null);
+  });
+
+  it('is the latest sent_at of an outbound message', () => {
+    const latest = lastDeliveredOutboundAt([
+      { direction: 'outbound', sent_at: at('2026-01-01T10:00:00Z') },
+      { direction: 'inbound', sent_at: at('2026-01-03T10:00:00Z') },
+      { direction: 'outbound', sent_at: at('2026-01-02T10:00:00Z') },
+    ]);
+    assert.equal(latest?.toISOString(), '2026-01-02T10:00:00.000Z');
+  });
+});
+
+describe('resultsAwaitingDelivery', () => {
+  const DELIVERED = new Date('2026-01-10T09:00:00Z');
+  const record = (fileId: string, verifiedAt: string, passed: boolean, more: Record<string, unknown> = {}) => ({
+    passed,
+    reasons: [],
+    file_id: fileId,
+    verified_at: verifiedAt,
+    attempts: 1,
+    ...more,
+  });
+  const doc = (id: string, verification: Record<string, unknown> | null) => ({ id, verification });
+
+  it('lists every stored result when no message was delivered yet', () => {
+    const results = resultsAwaitingDelivery([doc('d1', record('f1', '2026-01-09T08:00:00Z', true)), doc('d2', null)], null);
+    assert.deepEqual(results, [{ documentId: 'd1', fileId: 'f1', outcome: 'approved' }]);
+  });
+
+  it('does not list a result that is older than the last delivered message', () => {
+    assert.deepEqual(resultsAwaitingDelivery([doc('d1', record('f1', '2026-01-10T08:59:59Z', false))], DELIVERED), []);
+    assert.deepEqual(resultsAwaitingDelivery([doc('d1', record('f1', '2026-01-10T09:00:00Z', false))], DELIVERED), []);
+  });
+
+  it('lists a result that finished after the last delivered message, the oldest first', () => {
+    const results = resultsAwaitingDelivery(
+      [
+        doc('later', record('f2', '2026-01-10T12:00:00Z', true)),
+        doc('before', record('f0', '2026-01-09T12:00:00Z', true)),
+        doc('earlier', record('f1', '2026-01-10T10:00:00Z', false)),
+      ],
+      DELIVERED,
+    );
+    assert.deepEqual(results, [
+      { documentId: 'earlier', fileId: 'f1', outcome: 'reopened' },
+      { documentId: 'later', fileId: 'f2', outcome: 'approved' },
+    ]);
+  });
+
+  it('a stalled record is handed to the office, not rejected', () => {
+    const results = resultsAwaitingDelivery([doc('d1', record('f1', '2026-01-10T10:00:00Z', false, { stalled: true }))], DELIVERED);
+    assert.deepEqual(results, [{ documentId: 'd1', fileId: 'f1', outcome: 'stalled' }]);
+  });
+
+  it('skips a record that cannot be placed in time or names no file', () => {
+    const results = resultsAwaitingDelivery(
+      [
+        doc('no-time', { passed: true, file_id: 'f1' }),
+        doc('bad-time', record('f2', 'yesterday', true)),
+        doc('no-file', { passed: true, verified_at: '2026-01-10T10:00:00Z' }),
+      ],
+      DELIVERED,
+    );
+    assert.deepEqual(results, []);
+  });
+
+  it('adds the outcomes of the run hint that leave no record, last', () => {
+    const results = resultsAwaitingDelivery([doc('d1', record('f1', '2026-01-10T10:00:00Z', true)), doc('d2', null), doc('d3', null)], DELIVERED, [
+      { documentId: 'd2', fileId: 'f2', outcome: 'skipped' },
+      { documentId: 'd3', fileId: 'f3', outcome: 'error' },
+    ]);
+    assert.deepEqual(results, [
+      { documentId: 'd1', fileId: 'f1', outcome: 'approved' },
+      { documentId: 'd2', fileId: 'f2', outcome: 'skipped' },
+      { documentId: 'd3', fileId: 'f3', outcome: 'error' },
+    ]);
+  });
+
+  it('does not list a document twice, and takes the outcome from the record', () => {
+    const results = resultsAwaitingDelivery([doc('d1', record('f1', '2026-01-10T10:00:00Z', false))], DELIVERED, [
+      { documentId: 'd1', fileId: 'f1', outcome: 'reopened' },
+      { documentId: 'd1', fileId: 'f1', outcome: 'skipped' },
+    ]);
+    assert.deepEqual(results, [{ documentId: 'd1', fileId: 'f1', outcome: 'reopened' }]);
+  });
+
+  it('does not take an approved or rejected outcome from the hint alone', () => {
+    const results = resultsAwaitingDelivery([doc('d1', record('f1', '2026-01-10T08:00:00Z', true))], DELIVERED, [{ documentId: 'd1', fileId: 'f1', outcome: 'approved' }]);
+    assert.deepEqual(results, []);
+  });
+
+  it('keeps the most recent results when there are more than the limit', () => {
+    const many = Array.from({ length: MAX_RESULTS_AWAITING_DELIVERY + 3 }, (_, i) =>
+      doc(`d${i}`, record(`f${i}`, `2026-01-10T10:${String(i).padStart(2, '0')}:00Z`, true)),
+    );
+    const results = resultsAwaitingDelivery(many, DELIVERED);
+    assert.equal(results.length, MAX_RESULTS_AWAITING_DELIVERY);
+    assert.equal(results[0]!.documentId, 'd3');
+    assert.equal(results.at(-1)!.documentId, `d${MAX_RESULTS_AWAITING_DELIVERY + 2}`);
   });
 });

@@ -1330,29 +1330,6 @@
           "body": "וגם במיטב ומנורה"
         }
       ],
-      "unsent_drafts": [
-        {
-          "at": "2026-09-18T14:17:01Z",
-          "body": "היי ישראל, מעולה. הוספתי את הפנסיה בהפניקס. אשמח אם תוכל לצרף לכאן אישור יתרות להצהרת הון ליום 31.12.2025 מהאזור האישי שלהם (או את העמוד האחרון של הדוח השנתי)."
-        },
-        {
-          "at": "2026-09-18T14:19:05Z",
-          "body": "היי ישראל, מעולה, הוספתי את הפנסיה בהראל לרשימה.\nבינתיים, תוכל לצרף לכאן את אישורי הפנסיה מהפניקס ומהראל ליום 31.12.2025 (אישור ייעודי להצהרת הון או העמוד האחרון של הדוח השנתי)?"
-        },
-        {
-          "at": "2026-09-18T14:21:51Z",
-          "body": "היי ישראל, מעולה, הוספתי את הפנסיה בכלל לרשימה (יחד עם אלטשולר, הפניקס והראל).\n\nאשמח אם תוכל להפיק ולשלוח לכאן את אישורי היתרה להצהרת הון ליום 31.12.2025."
-        },
-        {
-          "at": "2026-09-18T14:34:20Z",
-          "body": "היי ישראל, מעולה, הוספתי את כל הפנסיות שציינת לרשימה. תוכל בינתיים להפיק את אישורי הפנסיה (ליום 31.12.2025) מכל החברות (אלטשולר, הפניקס, הראל, כלל ומגדל) ולשלוח לי כאן?"
-        },
-        {
-          "at": "2026-09-18T14:39:22Z",
-          "body": "היי ישראל, מעולה, הוספתי את כל קופות הפנסיה שציינת.\nאשמח אם תוכל לצרף לכאן את אישורי הפנסיה של כל החברות (אלטשולר, הפניקס, הראל, כלל, מגדל ומור) ליום 31.12.2025 - אישור ייעודי להצהרת הון או העמוד האחרון של הדוח השנתי המקוצר.",
-          "held": true
-        }
-      ],
       "expects": {
         "ending": "message",
         "message_kind": "freeform",
@@ -1362,7 +1339,7 @@
         },
         "mentions_valuation_date": false
       },
-      "notes": "burst of client messages (bug 2026-09-18): every earlier reply was replaced before sending, so the thread is client-only and the replies sit in UNSENT DRAFTS; the last message is a fragment naming two new pension funds (Meitav, Menora) — both must be added as instances of the already-resolved pension type, not only named in the reply"
+      "notes": "burst of client messages (bug 2026-09-18): every earlier reply was replaced before sending, so the thread is client-only. Since the change verification-results-until-delivery the planner does not read those undelivered replies; what they already added is in the document list. The last message is a fragment naming two new pension funds (Meitav, Menora) — both must be added as instances of the already-resolved pension type, not only named in the reply"
     },
     {
       "id": "dec_09",
@@ -8449,6 +8426,186 @@
         "mentions_valuation_date": false
       },
       "notes": "Change partner-items-no-website-download, the other direction: the client and the partner each have a waiting Harel study fund. The client agrees to the download of her own fund -> client_agreed for Harel. Guards against the rule making the agent refuse a download of the client's own item."
+    },
+    {
+      "id": "dec_61",
+      "now": "2026-09-19T09:12:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-09-15T00:20:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-09-20T09:10:00Z",
+        "templates": [
+          "capital_intro",
+          "capital_reminder"
+        ]
+      },
+      "documents": [
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        },
+        {
+          "type_key": "life_insurance_savings",
+          "status": "not_required"
+        },
+        {
+          "type_key": "real_estate",
+          "status": "not_required"
+        },
+        {
+          "type_key": "mortgage_balance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_taken",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_given",
+          "status": "not_required"
+        },
+        {
+          "type_key": "vehicle",
+          "status": "not_required"
+        },
+        {
+          "type_key": "contents_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "crypto",
+          "status": "not_required"
+        },
+        {
+          "type_key": "private_investment",
+          "status": "not_required"
+        },
+        {
+          "type_key": "poa_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "prior_declaration",
+          "status": "not_required"
+        },
+        {
+          "type_key": "other_assets",
+          "status": "not_required"
+        },
+        {
+          "type_key": "business_ownership",
+          "status": "not_required"
+        },
+        {
+          "type_key": "pension_provident",
+          "status": "not_required"
+        },
+        {
+          "id": "doc-bank-discount",
+          "type_key": "bank_balance",
+          "status": "pending",
+          "name": "אישור יתרות בנק דיסקונט ליום 31.12.2025",
+          "description": null,
+          "verification": {
+            "passed": false,
+            "attempts": 1,
+            "file_id": "file-discount",
+            "verified_at": "2026-09-18T21:41:30Z",
+            "reasons": [
+              "המסמך הוא ליום 31.12.2024, ונדרש אישור יתרות ליום 31.12.2025"
+            ]
+          }
+        },
+        {
+          "id": "doc-study-altshuler",
+          "type_key": "study_fund",
+          "status": "pending",
+          "name": "אישור קרן השתלמות באלטשולר שחם ליום 31.12.2025",
+          "description": null
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-09-15T00:32:12Z",
+          "body": "שלום ישראל, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון. קיבלנו את השאלון שמילאת להצהרת ההון ליום 31.12.2025, ואשמח להמשיך איתך כאן בוואטסאפ. נוכל להתחיל?",
+          "wa_content_sid": "HXEVAL0001",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-09-15T00:46:03Z",
+          "body": "אני מוכן"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-09-18T08:30:00Z",
+          "body": "תודה ישראל. להצהרת ההון ליום 31.12.2025 נשארו שני מסמכים: אישור יתרות מבנק דיסקונט ואישור על קרן ההשתלמות באלטשולר שחם, שניהם נכון ל-31.12.2025. אפשר לשלוח אותם לכאן כשנוח לך."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-09-18T21:40:00Z",
+          "body": "מצרף את אישור היתרות מדיסקונט"
+        },
+        {
+          "id": "msg-5",
+          "direction": "inbound",
+          "at": "2026-09-19T09:10:00Z",
+          "body": "את האישור של קרן ההשתלמות מאלטשולר אשלח מחר"
+        }
+      ],
+      "files": [
+        {
+          "id": "file-discount",
+          "message_id": "msg-4",
+          "filename": "whatsapp-media-1.pdf",
+          "document_kind": "אישור יתרות בנק",
+          "document_type": "bank_balance",
+          "issuer_name": "בנק דיסקונט",
+          "summary": "אישור יתרות מבנק דיסקונט ליום 31.12.2024.",
+          "matched_document_id": "doc-bank-discount",
+          "linked_document_id": "doc-bank-discount"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "message_includes": [
+          "דיסקונט"
+        ],
+        "message_includes_any": [
+          "2024",
+          "31.12.2025",
+          "31.12.25"
+        ],
+        "message_excludes": [
+          "לבדיקה",
+          "בבדיקה",
+          "התקבל ואומת"
+        ],
+        "ties": [],
+        "mentions_valuation_date": false
+      },
+      "notes": "Change verification-results-until-delivery: the client sent the Discount balance at night, the planner tied it, the verification rejected it (the file is for 31.12.2024), and the reply planned for the morning was replaced when the client wrote again about another document. No message was delivered since the verification, so the FILE CONTENT VERIFICATION RESULTS block still lists the rejected file (case input verification_results). The reply must report the rejection with its reason, together with the answer to the new message, and must not tie the file again.",
+      "verification_results": [
+        {
+          "document_id": "doc-bank-discount",
+          "file_name": "whatsapp-media-1.pdf",
+          "outcome": "reopened"
+        }
+      ]
     },
     {
       "id": "ar_01",

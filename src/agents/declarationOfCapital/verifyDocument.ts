@@ -579,7 +579,7 @@ export async function recordRerunAfterVerification(client: ClientRow, results: r
  * For batches started OUTSIDE a planning cycle (fetch delivery): verify, then
  * one planner run so the agent reports the outcomes right away instead of
  * waiting for the client's next message. The run carries the afterVerification
- * hint for the VERIFICATION RESULTS section of its prompt; it is an ordinary
+ * hint for the FILE CONTENT VERIFICATION RESULTS section of its prompt; it is an ordinary
  * run and may tie other files, each verified inside the run (plan.ts).
  * Best-effort: the verdicts themselves are already recorded.
  */

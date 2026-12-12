@@ -41,7 +41,8 @@ export const PLATFORM_SECTIONS = {
   documentFetch: 'WEBSITE DOWNLOADS',
   deadline: 'COLLECTION DEADLINE',
   intake: 'INTAKE STATUS',
-  verification: 'VERIFICATION RESULTS',
+  /** The verification results the client has not heard yet (openspec `verification-reply`). Named VERIFICATION RESULTS before 2026-12-12. */
+  verification: 'FILE CONTENT VERIFICATION RESULTS',
   /** The questions the agent asked the client's team member and how each was closed (openspec `team-questions`). */
   teamQuestions: 'TEAM QUESTIONS',
 } as const;
@@ -50,8 +51,6 @@ export const PLATFORM_SECTIONS = {
 export const DOCUMENTS_SECTION = 'REQUIRED DOCUMENTS';
 /** The questionnaire the client filled before the conversation (a `form` type only). */
 export const QUESTIONNAIRE_SECTION = 'SUBMITTED QUESTIONNAIRE';
-/** The agent's own replies that never reached the client. */
-export const UNSENT_DRAFTS_SECTION = 'UNSENT DRAFTS (your own earlier replies — NEVER DELIVERED, the client has not read them)';
 
 /** Everything the prompt tells the LLM about the WhatsApp channel's current availability. */
 export interface WaChannelState {
@@ -899,7 +898,7 @@ function formatFileAnalysis(file: ClientFileRow, childCount = 0, selfEvident: Se
   return `content analysis (from the file's actual contents): ${parts.join(' | ')}`;
 }
 
-/** One just-verified file of this turn, as the follow-up planning cycle is told about it. */
+/** One verified file whose result the client has not heard yet, as the planner is told about it. */
 export interface VerificationResultPromptInput {
   documentId: string;
   documentName: string;
@@ -913,10 +912,11 @@ export interface VerificationResultPromptInput {
 }
 
 /**
- * The verdicts of the files the client sent in THIS turn (openspec
- * `verification-reply`). The row note "קובץ קודם נפסל באימות" cannot tell the
- * model that the rejected file is the one it is answering about; this block
- * can. Platform-written (trusted); empty list → no block.
+ * The verdicts of the files that were verified after the agent's last
+ * delivered message (openspec `verification-reply`): the client has not heard
+ * them yet. The row note "קובץ קודם נפסל באימות" cannot tell the model whether
+ * the client was already told; this block can. Platform-written (trusted);
+ * empty list → no block, except in the run after a website download.
  */
 export function buildVerificationResultsSection(
   token: string,
@@ -946,30 +946,11 @@ export function buildVerificationResultsSection(
           : r.outcome === 'stalled'
             ? `HANDED TO THE OFFICE${reasons ? `: ${reasons}` : ''} — automatic verification could not approve it; the office will check it, do not ask for it again`
             : 'NOT VERIFIED YET — received, the automatic check has not run; do not call it approved or rejected';
-    return `[document id: ${r.documentId}] ${sanitizeInline(r.documentName, 200)} | file just received: [file_id: ${r.fileId}] ${sanitizeInline(r.fileName, 150)} | result: ${verdict}`;
+    return `[document id: ${r.documentId}] ${sanitizeInline(r.documentName, 200)} | file checked: [file_id: ${r.fileId}] ${sanitizeInline(r.fileName, 150)} | result: ${verdict}`;
   });
-  const intro = 'The automatic verification of the files the client sent in this turn has just finished. Report every line below in your message.';
+  const intro =
+    'The automatic verification of the files below finished after your last delivered message. The client has not heard these results yet. Report every line below in your message.';
   return `${fence(token, name)}\n${intro}\n${lines.join('\n')}\n${endFence(token, name)}`;
-}
-
-const UNSENT_DRAFT_BODY_MAX = 1_500;
-
-/**
- * The agent's own outbound drafts that never reached the client (replaced by a
- * newer plan, or parked for review). Kept out of the thread on purpose: the
- * thread is the record of what the client actually saw. Empty list → no block.
- */
-export function buildUnsentDraftsSection(token: string, drafts: MessageRow[]): string {
-  if (drafts.length === 0) return '';
-  const name = UNSENT_DRAFTS_SECTION;
-  const lines = drafts.map((draft, i) => {
-    const reason =
-      draft.status === 'held' || draft.review_status === 'pending' ? 'held for review' : 'replaced by a newer plan';
-    // A draft can echo client text — same fence-safe sanitizing as inbound bodies.
-    const body = sanitizeUntrusted(draft.body, UNSENT_DRAFT_BODY_MAX);
-    return `[draft ${i + 1}] ${draft.created_at.toISOString()} | via: ${draft.channel} | NOT DELIVERED (${reason})\n${body}`;
-  });
-  return `${fence(token, name)}\n${lines.join('\n\n')}\n${endFence(token, name)}`;
 }
 
 /** How many of the client's team questions the prompt lists (newest first); older ones add nothing the thread does not show. */
@@ -1282,18 +1263,11 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     presentWhen: 'רק כשיש אתר הורדה שמתאים ללקוח.',
   },
   {
-    name: UNSENT_DRAFTS_SECTION,
-    group: 'volatile',
-    appliesTo: everyType,
-    holds: 'התשובות שהסוכן כתב ולא הגיעו ללקוח: הוחלפו בתכנון חדש יותר, או ממתינות לאישור.',
-    presentWhen: 'רק כשיש לסוכן טיוטות שלא נמסרו.',
-  },
-  {
     name: PLATFORM_SECTIONS.verification,
     group: 'volatile',
     appliesTo: everyType,
-    holds: 'תוצאת הבדיקה האוטומטית של כל קובץ מהתור הזה: אושר, נדחה עם הסיבות, הועבר למשרד, או טרם נבדק.',
-    presentWhen: 'רק בריצה שבאה אחרי בדיקת קבצים של התור הזה.',
+    holds: 'תוצאת האימות האוטומטי של כל קובץ שהלקוח עוד לא שמע עליה: אושר, נדחה עם הסיבות, הועבר למשרד, או טרם נבדק.',
+    presentWhen: 'רק כשאימות של קובץ הסתיים אחרי ההודעה האחרונה שנמסרה ללקוח. הבלוק נשאר בכל ריצה עד שהודעה נמסרת.',
   },
   {
     name: PLATFORM_SECTIONS.whatsapp,
@@ -1393,7 +1367,6 @@ export function buildPrompt(
   documentFetch: DocumentFetchPromptInput[] = [],
   taxYear?: number,
   intake?: IntakePromptInput,
-  unsentDrafts: MessageRow[] = [],
   verificationResults: VerificationResultPromptInput[] = [],
   /** The follow-up cycle after a verification batch: the section renders even when the batch is empty. */
   afterVerification = false,
@@ -1433,7 +1406,6 @@ export function buildPrompt(
     [INTAKE_QUESTIONS_SECTION, buildIntakeQuestionsSection(token, collector.questions ?? [])],
     [PLATFORM_SECTIONS.documentFetch, buildDocumentFetchSection(token, documentFetch)],
     [PLATFORM_SECTIONS.deadline, buildDeadlineSection(token, client, now)],
-    [UNSENT_DRAFTS_SECTION, buildUnsentDraftsSection(token, unsentDrafts)],
     [PLATFORM_SECTIONS.verification, buildVerificationResultsSection(token, verificationResults, afterVerification)],
     [PLATFORM_SECTIONS.whatsapp, buildWhatsAppSection(token, waState)],
     [PLATFORM_SECTIONS.runContext, buildRunContextSection(token, client, accountant, history, now)],

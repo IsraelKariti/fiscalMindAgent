@@ -1066,9 +1066,10 @@ so `buildPrompt` orders the input by how often each part changes:
    after DOCUMENT TYPE REQUIREMENTS (group `daily` in `PLANNER_INPUT_LAYOUT`).
    A new day rewrites the cache from that block on, once, at a time when the
    calendar of the instructions ends the cached request anyway.
-3. The volatile sections — UNSENT DRAFTS, VERIFICATION RESULTS, WHATSAPP
-   CHANNEL (the time the 24h window closes), RUN CONTEXT (clock). They change
-   on most runs; RUN CONTEXT changes on every run and is last. A new section
+3. The volatile sections — FILE CONTENT VERIFICATION RESULTS (only while a
+   verification result waits for a delivered message), WHATSAPP CHANNEL (the
+   time the 24h window closes), RUN CONTEXT (clock). They change on most
+   runs; RUN CONTEXT changes on every run and is last. A new section
    goes in the stable list only if it shows no fact that depends on the time
    of the run; the deadline is the only exception.
 4. `MESSAGE THREAD - NEW MESSAGES` — what the client wrote after the agent's
@@ -2245,7 +2246,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   price and no seller). `provenFacts.ts` · `provenFactsOf` reads an APPROVED
   row's stored extraction (owners from `parties`, the typed fields) into the
   "הוכח במסמך שאושר" line that `buildDocumentsSection` appends to the row and
-  `verificationResultsForPrompt` appends to the APPROVED verdict; the prompt
+  `promptResultsAwaitingDelivery` appends to the APPROVED verdict; the prompt
   says a proven fact is never asked (private seller = second hand, builder =
   from a builder, a proven cost closes the property). `proven_by_file_id` on
   `added_instances` / `retired_documents` lets an approved contract stand in
@@ -2441,14 +2442,32 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   only returns its outcome and never re-plans. Batches started outside a
   planning cycle (fetch delivery, `documentFetch/deliver.ts`) use
   `verifyBatchAndReplan`: verify the batch, then one locked re-plan with the
-  hint. The follow-up cycle is told which verdicts just landed:
-  `PlanHints.verificationResults` becomes the **VERIFICATION RESULTS** prompt
-  block (`buildVerificationResultsSection`, a trusted `PLATFORM_SECTIONS`
-  entry, placed before the thread; absent in every other cycle) — one line per
-  document with the file of this turn and `APPROVED` / `REJECTED: <reasons>` /
-  `HANDED TO THE OFFICE` / `NOT VERIFIED YET`; with the hint set and an empty
-  batch the block instead says that no file of this turn was verified and
-  that the answer may not collect. Without it the model only saw
+  hint. Every planner run is told which verification results the client has
+  not heard yet (openspec `verification-reply`, "A file check result stays in
+  the input until a message is delivered"): the **FILE CONTENT VERIFICATION
+  RESULTS** prompt block (`buildVerificationResultsSection`, a trusted
+  `PLATFORM_SECTIONS` entry, placed before the new messages; named
+  VERIFICATION RESULTS before 2026-12-12). Its lines are read from the stored
+  record of each document (`client_documents.verification`: `file_id`,
+  `verified_at`, `passed`, `stalled`, `reasons`), not from the run:
+  `verifyBatchRules.ts` · `resultsAwaitingDelivery` lists every record written
+  after the agent's last delivered message (`lastDeliveredOutboundAt`: the
+  latest `sent_at` of an outbound row), oldest first, at most 10, and
+  `promptResultsAwaitingDelivery` adds the names, the reasons and the proven
+  facts. So a file the planner tied in an earlier run and a fetched file are
+  listed alike, in every run, until a message is delivered; a reply that was
+  replaced, held or not yet sent removes nothing. From
+  `PlanHints.verificationResults` the block takes only the outcomes that leave
+  no record (`skipped`, `error`), in the run that follows the batch. A tie of
+  the current run is answered in its result text only; the block is built once,
+  at the start of the run. One line per document with the checked file and
+  `APPROVED` / `REJECTED: <reasons>` / `HANDED TO THE OFFICE` /
+  `NOT VERIFIED YET`; with the `afterVerification` hint set and nothing to list
+  the block instead says that no file of this turn was verified and that the
+  answer may not collect. The planner no longer reads its own undelivered
+  replies: the UNSENT DRAFTS block is removed (same change), and the section
+  `message_thread` of the system instructions says that the thread shows
+  delivered messages only. Without it the model only saw
   the row note "קובץ קודם נפסל באימות" and described just-rejected files as
   "received, being checked" (live test 2026-09-19). the prompt template (`prompt/`) keys its
   report-the-verdict rule on this block, not on "the last message is yours".

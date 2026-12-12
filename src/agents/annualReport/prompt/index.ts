@@ -15,7 +15,7 @@ export const ANNUAL_REPORT_PROMPT_SECTION_IDS = [
   'professional_background',
   'document_list',
   'intake_questions',
-  'unsent_drafts',
+  'message_thread',
   'household',
   'action_1_clarify',
   'action_1b_update_list',

@@ -14,7 +14,7 @@ export const CAPITAL_PROMPT_SECTION_IDS = [
   'professional_background',
   'document_list',
   'online_questionnaire',
-  'unsent_drafts',
+  'message_thread',
   'household',
   'action_1_clarify',
   'proven_facts',

@@ -30,7 +30,7 @@ import { readSpouse } from './spouseIdentity.js';
 import { mergeVehicleEvidence, vehicleEvidenceOf } from './vehicleDeclaration.js';
 import { replacementOfRetirement } from './retirementReplacement.js';
 import { verifyBatch } from './verifyDocument.js';
-import type { VerificationResult } from './verifyBatchRules.js';
+import { promptResultsAwaitingDelivery, type VerificationResult } from './verifyBatchRules.js';
 import { childDisplayName } from './splitChildNames.js';
 import { assignFilesToNewRows, decideCollectOrClaim, filterPairsByCompany, type NewRowFiles } from './fileTies.js';
 import { planCompanySplit } from './companySplit.js';
@@ -87,9 +87,6 @@ import type { AgentContext } from '../types.js';
 import type { ClientAnswerRow, ClientDocumentRow, ClientRow, ClientFileRow, MessageRow, TeamQuestionRow } from '../../db/types.js';
 import { missingTemplateReason, splitTemplatesByPurpose } from './templatePurpose.js';
 import { handleClientDecline } from './clientDecline.js';
-
-/** Covers a realistic burst of client messages; older drafts add nothing the documents list doesn't already show. */
-const MAX_UNSENT_DRAFTS = 5;
 
 /**
  * What the agent may do on WhatsApp right now: the client must be opted in
@@ -899,7 +896,7 @@ async function askPlanner(run: PlanRun): Promise<DecideResult> {
   return result;
 }
 
-/** The system prompt and the fenced data of this cycle (buildPrompt), with the prompt-only context: fetch states, unsent drafts, verification results, lost files. */
+/** The system prompt and the fenced data of this cycle (buildPrompt), with the prompt-only context: fetch states, verification results, lost files. */
 async function buildPlannerPrompt(run: PlanRun): Promise<Prompt> {
   const { ctx, client, clientId, history, documents, files, now, waState, taxYear, intake } = run;
   // Files the client sent that never arrived (openspec `inbound-files`): the
@@ -923,7 +920,6 @@ async function buildPlannerPrompt(run: PlanRun): Promise<Prompt> {
       allSettled: intake.allSettled,
       ...(run.profile.questions.length > 0 ? { unansweredQuestions: unansweredQuestions(run).length } : {}),
     },
-    await loadUnsentDrafts(run),
     verificationResultsForPrompt(run),
     // A run after a fetch-delivery batch (openspec `verification-reply`): the section renders even for an empty batch.
     run.ctx.hints?.afterVerification === true,
@@ -969,42 +965,15 @@ function documentFetchPromptInputs(run: PlanRun) {
 }
 
 /**
- * The model's own drafts that never went out (replaced by a newer plan, or
- * parked for review) since its last delivered reply — prompt context only.
- * `history` stays delivered-only: every rule reads what the client saw.
- */
-async function loadUnsentDrafts(run: PlanRun) {
-  const lastDeliveredOutboundAt = run.history.reduce<Date | null>(
-    (latest, m) => (m.direction === 'outbound' && m.sent_at && (!latest || m.sent_at > latest) ? m.sent_at : latest),
-    null,
-  );
-  return messages.listUnsentDraftsForClient(run.clientId, lastDeliveredOutboundAt, MAX_UNSENT_DRAFTS);
-}
-
-/**
- * The run after a fetch-delivery batch (openspec `verification-reply`): tell
- * the model which fetched files were just approved or rejected (the reasons
- * live on the rows). A planner tie is answered with its verdict directly.
+ * The verification results the client has not heard yet (openspec
+ * `verification-reply`): every result that finished after the agent's last
+ * delivered message, whichever run made it — a file the planner tied in an
+ * earlier run, or a file a website download delivered. The reasons live on
+ * the rows. A tie of THIS run is answered with its verdict directly; the
+ * section is built once, at the start of the run.
  */
 function verificationResultsForPrompt(run: PlanRun): VerificationResultPromptInput[] {
-  return (run.ctx.hints?.verificationResults ?? []).flatMap((r) => {
-    const doc = run.documents.find((d) => d.id === r.documentId);
-    if (!doc) return [];
-    const file = run.files.find((f) => f.id === r.fileId);
-    const reasons = (doc.verification as { reasons?: unknown } | null)?.reasons;
-    return [
-      {
-        documentId: doc.id,
-        documentName: doc.name,
-        fileId: r.fileId,
-        fileName: file ? (file.label ?? file.filename) : r.fileId,
-        outcome: r.outcome,
-        reasons: Array.isArray(reasons) ? reasons.filter((x): x is string => typeof x === 'string') : [],
-        // What an approved property paper proved (openspec `real-estate-goal-driven-clarification`).
-        provenFacts: provenFactsLine(provenFactsOf(doc)),
-      },
-    ];
-  });
+  return promptResultsAwaitingDelivery(run.documents, run.files, run.history, run.ctx.hints?.verificationResults ?? []);
 }
 
 /** What the validate_message gate is allowed to accept in this cycle. */

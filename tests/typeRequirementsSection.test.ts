@@ -107,7 +107,7 @@ describe('the input of the planner with type requirements (buildPrompt)', () => 
   const token = plannerFenceToken('client-1', process.env.SECRET_ENC_KEY!);
   const four = [message('in1', 'inbound', 'שלום'), message('out1', 'outbound', 'תשובה 1'), message('in2', 'inbound', 'עוד'), message('out2', 'outbound', 'תשובה 2')];
   const build = (client: ClientRow, history: MessageRow[], documents: ClientDocumentRow[], now: Date, taxYear: number | null = TAX_YEAR) =>
-    buildPrompt(client, null, history, documents, [], now, undefined, [], taxYear ?? undefined, undefined, [], [], false, null, new Map(), new Map(), [], new Map());
+    buildPrompt(client, null, history, documents, [], now, undefined, [], taxYear ?? undefined, undefined, [], false, null, new Map(), new Map(), [], new Map());
   const now = new Date('2026-11-21T10:00:00.000Z');
   const open = `--- ${TYPE_REQUIREMENTS_SECTION} [${token}] ---`;
   /** The cached start of an input: everything up to and including the last earlier message. */

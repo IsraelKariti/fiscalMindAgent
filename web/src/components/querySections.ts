@@ -125,11 +125,13 @@ const ITEM_RULES: readonly (readonly [string, ItemRule])[] = [
   ['WHATSAPP TEMPLATES', { itemStart: /^\[(?:template_id: |hidden\] )/, itemEnd: /^not usable for this client/ }],
   // Calls recorded before openspec `whatsapp-templates-own-block`: the templates were listed under the status lines of WHATSAPP CHANNEL.
   ['WHATSAPP CHANNEL', { itemStart: /^\[(?:template_id: |hidden\] )/, itemEnd: /^not usable for this client/ }],
-  // buildUnsentDraftsSection: "[draft N] …" then the draft text, drafts joined by a blank line.
+  // Calls recorded before openspec `verification-results-until-delivery`: the planner read its own undelivered replies, "[draft N] …" then the draft text, drafts joined by a blank line. The block is no longer sent.
   ['UNSENT DRAFTS', { itemStart: /^\[draft \d+\] /, afterBlankOnly: true }],
   // buildTeamQuestionsSection: instruction lines, a blank line, then "[question N] asked …" blocks.
   ['TEAM QUESTIONS', { itemStart: /^\[question \d+\] asked /, afterBlankOnly: true }],
   // buildVerificationResultsSection: one instruction line, then one line per checked file.
+  ['FILE CONTENT VERIFICATION RESULTS', { itemStart: /^\[document id: / }],
+  // Calls recorded before openspec `verification-results-until-delivery`: the same block under its old name.
   ['VERIFICATION RESULTS', { itemStart: /^\[document id: / }],
 ];
 

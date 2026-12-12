@@ -679,14 +679,6 @@ interface DecideFileInput {
   /** The classifier's confidence; default high. */
   confidence?: 'high' | 'medium' | 'low';
 }
-/** One of the agent's own replies that never reached the client (plan.ts: listUnsentDraftsForClient). */
-interface DecideUnsentDraftInput {
-  body: string;
-  /** ISO instant the draft was written. */
-  at: string;
-  /** true = parked for admin review; default = replaced by a newer plan. */
-  held?: boolean;
-}
 interface DecideCase {
   id: string;
   /** ISO instant "now" — every date in the prompt (and the send_at check) derives from it. */
@@ -719,8 +711,6 @@ interface DecideCase {
   thread: DecideMessageInput[];
   /** Received files shown under their inbound message, each with its content-analysis line. */
   files?: DecideFileInput[];
-  /** Shown to the model in the UNSENT DRAFTS block, oldest first; never part of the thread. */
-  unsent_drafts?: DecideUnsentDraftInput[];
   /**
    * Fetch providers shown in the WEBSITE DOWNLOADS block (credentials on file). Per-document status is derived from the
    * checklist like the app does (documentFetch/flow.ts); the client counts as live on WhatsApp when the window is open.
@@ -733,13 +723,14 @@ interface DecideCase {
    */
   fetch_credentials?: string[];
   /**
-   * Follow-up cycle after a verification batch: the verdicts that just landed, shown in the VERIFICATION RESULTS
-   * block. The reasons come from the row's `verification.reasons`, like in the app.
+   * The verification results the client has not heard yet (openspec `verification-reply`): a batch that just
+   * finished, or a result of an earlier run whose reply was not delivered. Shown in the FILE CONTENT VERIFICATION
+   * RESULTS block. The reasons come from the row's `verification.reasons`, like in the app.
    */
   verification_results?: { document_id: string; file_name: string; outcome: 'approved' | 'reopened' | 'stalled' | 'skipped' | 'error' }[];
   /**
-   * The run after a fetch-delivery batch (openspec `verification-reply`): the VERIFICATION RESULTS block renders
-   * even when the batch is empty. Implied true when `verification_results` is given.
+   * The run after a fetch-delivery batch (openspec `verification-reply`): the FILE CONTENT VERIFICATION RESULTS block
+   * renders even when the batch is empty. Implied true when `verification_results` is given.
    */
   after_verification?: boolean;
   /**
@@ -975,34 +966,6 @@ function threadRows(c: DecideCase): MessageRow[] {
   });
 }
 
-function unsentDraftRows(c: DecideCase): MessageRow[] {
-  return (c.unsent_drafts ?? []).map((d, i) => ({
-    id: `draft-${i + 1}`,
-    client_id: 'client-eval',
-    direction: 'outbound',
-    status: d.held ? 'held' : 'draft',
-    channel: 'whatsapp',
-    provider_message_id: null,
-    resend_id: null,
-    subject: '',
-    body: d.body,
-    wa_content_sid: null,
-    wa_content_variables: null,
-    reasoning: null,
-    review_status: d.held ? 'pending' : null,
-    plan_trigger: null,
-    scheduled_for: null,
-    discarded_at: null,
-    discard_reason: null,
-    plan_run_id: null,
-    held_at: d.held ? new Date(d.at) : null,
-    blocked: null,
-    screen_pending: false,
-    sent_at: null,
-    created_at: new Date(d.at),
-  }));
-}
-
 function templateRows(c: DecideCase, ctx: DecideCtx): WaTemplateRow[] {
   return c.wa.templates.map((name) => {
     const t = ctx.templates.find((x) => x.name === name);
@@ -1229,7 +1192,6 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       documentFetchPrompt,
       taxYear,
       intakePrompt,
-      unsentDraftRows(c),
       verificationResults,
       afterVerification,
       null,

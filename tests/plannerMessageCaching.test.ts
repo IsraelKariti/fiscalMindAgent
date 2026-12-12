@@ -33,7 +33,7 @@ const {
   buildClientIdentitySection,
   buildDocumentsSection,
   buildWhatsAppSection,
-  buildUnsentDraftsSection,
+  buildVerificationResultsSection,
   buildTeamQuestionsSection,
   WHATSAPP_UNAVAILABLE,
   filesByMessage,
@@ -268,10 +268,11 @@ describe('the input of the planner (buildPrompt)', () => {
   const client = { id: 'client-1', name: 'דנה לוי', email_address: '', wa_phone: '+972500000000', phone: null, created_at: new Date('2026-11-01T00:00:00.000Z'), agent_fields: {} } as unknown as ClientRow;
   const token = plannerFenceToken('client-1', process.env.SECRET_ENC_KEY!);
   const eight = [1, 2, 3, 4].flatMap((n) => [message(`in${n}`, 'inbound', `הודעת לקוח ${n}`), message(`out${n}`, 'outbound', `תשובה ${n}`)]);
-  const draft = message('d1', 'outbound', 'טיוטה שלא נשלחה', { status: 'draft' } as never);
+  // A verification result the client has not heard yet: the one volatile section a run does not always have.
+  const waiting = { documentId: 'doc-1', documentName: 'אישור יתרה', fileId: 'f9', fileName: 'תוצאה שממתינה.pdf', outcome: 'approved' as const, reasons: [] };
   const question = { id: 'q1', question: 'האם יש שכר טרחה?', reason: '', to_name: 'דנה', to_match: 'staff', asked_at: new Date('2026-11-20T09:00:00.000Z'), closed_at: null } as never;
   const build = (history: MessageRow[], files: ClientFileRow[], now: Date) =>
-    buildPrompt(client, null, history, [], files, now, undefined, [], 2025, undefined, [draft], [], false, null, new Map(), new Map(), [question]);
+    buildPrompt(client, null, history, [], files, now, undefined, [], 2025, undefined, [waiting], false, null, new Map(), new Map(), [question]);
 
   it('orders the sections: earlier conversation, stable sections, volatile sections (RUN CONTEXT last), new messages last', () => {
     const history = [...eight, message('in5', 'inbound', 'הודעה חדשה')];
@@ -288,7 +289,7 @@ describe('the input of the planner (buildPrompt)', () => {
       `--- ${PLATFORM_SECTIONS.identity} [${token}] ---`,
       `--- ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`,
       `--- REQUIRED DOCUMENTS [${token}] ---`,
-      '--- UNSENT DRAFTS',
+      `--- ${PLATFORM_SECTIONS.verification} [${token}] ---`,
       `--- ${PLATFORM_SECTIONS.whatsapp} [${token}] ---`,
       `--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`,
       `--- END ${PLATFORM_SECTIONS.runContext} [${token}] ---`,
@@ -301,8 +302,10 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.deepEqual([...order].sort((a, b) => a - b), order);
     assert.equal(contents.indexOf(`--- ${TYPE_REQUIREMENTS_SECTION} [${token}] ---`), 0, 'the first line of the input is the opening fence of the type requirements');
     assert.ok(contents.endsWith('Decide the next action now.'));
-    // The draft sits between the two thread sections and in neither of them.
-    assert.equal(contents.split('טיוטה שלא נשלחה').length, 2);
+    // The waiting result sits between the two thread sections and in neither of them.
+    assert.equal(contents.split('תוצאה שממתינה.pdf').length, 2);
+    // No section shows a reply that was not delivered (openspec `planner-thread-context`).
+    assert.ok(!contents.includes('UNSENT DRAFTS'));
   });
 
   it('the blocks rebuild the input; every section is its own block; the boundaries are the last earlier message and the last stable section', () => {
@@ -319,7 +322,7 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.ok(blocks[10]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.teamQuestions} [${token}] ---`));
     assert.ok(blocks[11]!.startsWith(`\n\n--- REQUIRED DOCUMENTS [${token}] ---`));
     assert.ok(blocks[11]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`), 'the last stable block ends exactly where its section ends');
-    assert.ok(blocks[12]!.startsWith('\n\n--- UNSENT DRAFTS'));
+    assert.ok(blocks[12]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.verification} [${token}] ---`));
     assert.ok(blocks[13]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.whatsapp} [${token}] ---`));
     assert.ok(blocks[14]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`));
     assert.ok(blocks[14]!.endsWith(`--- END ${PLATFORM_SECTIONS.runContext} [${token}] ---`));
@@ -361,7 +364,7 @@ describe('the input of the planner (buildPrompt)', () => {
       buildClientIdentitySection(token, client, null),
       buildDocumentsSection(token, [], 2025),
       buildWhatsAppSection(token, WHATSAPP_UNAVAILABLE),
-      buildUnsentDraftsSection(token, [draft]),
+      buildVerificationResultsSection(token, [waiting]),
       buildTeamQuestionsSection(token, [question]),
     ]) {
       assert.ok(section !== '' && contents.includes(`\n\n${section}\n\n`), section.split('\n')[0]);
@@ -381,7 +384,7 @@ describe('the input of the planner (buildPrompt)', () => {
   // openspec `deadline-before-earlier-messages`: the collection deadline stands after the document
   // type requirements and before the earlier messages.
   const dueClient = { ...client, agent_fields: { due_date: '2026-12-20' } } as unknown as ClientRow;
-  const buildDue = (now: Date) => buildPrompt(dueClient, null, eight, [], [], now, undefined, [], 2025, undefined, [draft], [], false, null, new Map(), new Map(), [question]);
+  const buildDue = (now: Date) => buildPrompt(dueClient, null, eight, [], [], now, undefined, [], 2025, undefined, [waiting], false, null, new Map(), new Map(), [question]);
   const deadlineOpen = `\n\n--- ${PLATFORM_SECTIONS.deadline} [${token}] ---`;
   const deadlineClose = `--- END ${PLATFORM_SECTIONS.deadline} [${token}] ---`;
 
@@ -398,7 +401,7 @@ describe('the input of the planner (buildPrompt)', () => {
     assert.ok(blocks[2]!.startsWith('--- MESSAGE THREAD - EARLIER MESSAGES'));
     assert.ok(blocks[12]!.endsWith(`--- END REQUIRED DOCUMENTS [${token}] ---`));
     assert.equal(prompt.contents.split(deadlineClose).length, 2, 'the deadline appears once');
-    assert.ok(blocks[13]!.startsWith('\n\n--- UNSENT DRAFTS'));
+    assert.ok(blocks[13]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.verification} [${token}] ---`));
     assert.ok(blocks[14]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.whatsapp} [${token}] ---`));
     assert.ok(blocks[15]!.startsWith(`\n\n--- ${PLATFORM_SECTIONS.runContext} [${token}] ---`));
   });
@@ -475,7 +478,7 @@ describe('the input of the planner (buildPrompt)', () => {
   describe('a client with a submitted questionnaire', () => {
     const answered = { ...client, agent_fields: { form_answers: [{ question: 'האם יש לך רכב?', answer: 'כן, סובארו ירוקה משנת 2011' }] } } as unknown as ClientRow;
     const buildAnswered = (history: MessageRow[], files: ClientFileRow[], now: Date) =>
-      buildPrompt(answered, null, history, [], files, now, undefined, [], 2025, undefined, [draft], [], false, null, new Map(), new Map(), [question]);
+      buildPrompt(answered, null, history, [], files, now, undefined, [], 2025, undefined, [waiting], false, null, new Map(), new Map(), [question]);
     const open = `--- SUBMITTED QUESTIONNAIRE [${token}] ---`;
 
     it('orders the sections: questionnaire, earlier conversation, RUN CONTEXT, new messages; the questionnaire appears once', () => {

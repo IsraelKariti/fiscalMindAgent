@@ -1,5 +1,5 @@
 import * as clients from '../db/queries/clients.js';
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import * as documentFiles from '../db/queries/documentFiles.js';
 import * as waSenders from '../db/queries/waSenders.js';
 import * as keyRows from '../db/queries/accountantAnthropicKeys.js';
@@ -32,7 +32,7 @@ import { downloadBlob } from '../storage/blob.js';
 import { env } from '../config/env.js';
 import { logger } from '../util/logger.js';
 import { createOutageRecovery, type RecoveryCounts, type RecoveryDeps } from './outageRecoveryCore.js';
-import type { ClientRow, DocumentFileRow, EmailRow } from '../db/types.js';
+import type { ClientRow, DocumentFileRow, MessageRow } from '../db/types.js';
 import type { Readable } from 'node:stream';
 
 /**
@@ -80,7 +80,7 @@ export const realRecoveryDeps: RecoveryDeps = {
       },
     };
   },
-  pendingMessages: async (clientId) => (await emails.listScreenPending()).filter((r) => r.client_id === clientId),
+  pendingMessages: async (clientId) => (await messages.listScreenPending()).filter((r) => r.client_id === clientId),
   heldFiles: async (clientId) => (await documentFiles.listOutageHeld()).filter((f) => f.client_id === clientId && f.parent_file_id === null),
   inFlight: (clientId, fn) => withInboundInFlight(clientId, fn),
   stillHeld: async (provider) => (await getHoldsFresh())[provider] !== undefined,
@@ -262,7 +262,7 @@ export async function acknowledgeHeldClients(now = new Date()): Promise<number> 
   for (const client of await clients.listOutageHeld()) {
     if (client.outage_ack_sent_at || !client.wa_phone || !client.agent_instance_id) continue;
     if (!old.includes(client.outage_held_provider as OutageProvider) && !(client.user_id !== null && oldKeyHeld.has(client.user_id))) continue;
-    const wrote = (await emails.countScreenPendingForClient(client.id)) > 0 || (await documentFiles.countOutageHeldForClient(client.id)) > 0;
+    const wrote = (await messages.countScreenPendingForClient(client.id)) > 0 || (await documentFiles.countOutageHeldForClient(client.id)) > 0;
     if (!wrote) continue;
     if (!(await isWhatsAppWindowOpen(client.id, now))) continue;
     const sender = await waSenders.getByInstanceId(client.agent_instance_id);

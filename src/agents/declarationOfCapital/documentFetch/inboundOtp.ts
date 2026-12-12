@@ -1,4 +1,4 @@
-import * as emails from '../../../db/queries/emails.js';
+import * as messages from '../../../db/queries/messages.js';
 import * as documentFetchSessions from '../../../db/queries/documentFetchSessions.js';
 import { enqueueDocumentFetch } from '../../../queue/documentFetchQueue.js';
 import { logger } from '../../../util/logger.js';
@@ -27,7 +27,7 @@ export async function maybeHandleOtpInbound(ctx: AgentContext, evt: InboundEvent
   const session = await documentFetchSessions.getAwaitingOtpForClient(ctx.client.id);
   if (!session) return false;
 
-  const message = await emails.getById(evt.messageRowId);
+  const message = await messages.getById(evt.messageRowId);
   if (!message) return false;
   const otp = extractOtp(message.body);
   if (!otp) return false; // let the LLM converse; the prompt explains we're waiting
@@ -37,7 +37,7 @@ export async function maybeHandleOtpInbound(ctx: AgentContext, evt: InboundEvent
   // The code is single-use and now consumed — don't keep it at rest. Redaction
   // failing must not lose the fetch, so it only logs.
   try {
-    await emails.overwriteBody(message.id, message.body.replace(OTP_PATTERN, '••••••'));
+    await messages.overwriteBody(message.id, message.body.replace(OTP_PATTERN, '••••••'));
   } catch (err) {
     logger.error('document fetch: failed to redact otp from stored message', err, { messageRowId: message.id });
   }

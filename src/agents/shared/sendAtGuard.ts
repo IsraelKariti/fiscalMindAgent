@@ -89,7 +89,7 @@ export function isBlockedLocalDate(now: Date, timeZone: string): boolean {
 /**
  * Code-level enforcement of the prompts' calendar rule: proactive messages
  * never send on the Israeli weekend, on a chag, or on erev chag. The prompt
- * states it too, but an LLM instruction is not enforcement (a live first email
+ * states it too, but an LLM instruction is not enforcement (a live first message
  * was scheduled on a Friday despite it) — this clamp is the guarantee, like
  * the 24h-window check.
  *

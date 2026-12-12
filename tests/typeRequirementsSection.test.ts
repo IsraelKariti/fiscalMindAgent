@@ -24,7 +24,7 @@ const { plannerFenceToken } = await import('../src/agents/shared/promptSafety.js
 const { CAPITAL_DOCUMENT_CATALOG, getCatalogType } = await import('../src/agents/declarationOfCapital/catalog.js');
 const { buildPrompt, buildTypeRequirementsSection, typeRequirementsReference, THREAD_SECTIONS, TYPE_REQUIREMENTS_SECTION } = await import('../src/agents/declarationOfCapital/prompt.js');
 const { splitInputBlocks } = await import('../src/llm/wireRequest.js');
-type EmailRow = import('../src/db/types.js').EmailRow;
+type MessageRow = import('../src/db/types.js').MessageRow;
 type ClientRow = import('../src/db/types.js').ClientRow;
 type ClientDocumentRow = import('../src/db/types.js').ClientDocumentRow;
 
@@ -87,7 +87,7 @@ describe('DOCUMENT TYPE REQUIREMENTS section (buildTypeRequirementsSection)', ()
 
 describe('the input of the planner with type requirements (buildPrompt)', () => {
   let clock = Date.parse('2026-11-20T08:00:00.000Z');
-  const message = (id: string, direction: 'inbound' | 'outbound', body: string): EmailRow =>
+  const message = (id: string, direction: 'inbound' | 'outbound', body: string): MessageRow =>
     ({
       id,
       direction,
@@ -99,14 +99,14 @@ describe('the input of the planner with type requirements (buildPrompt)', () => 
       screen_pending: false,
       sent_at: new Date((clock += 60_000)),
       created_at: new Date(clock),
-    }) as unknown as EmailRow;
+    }) as unknown as MessageRow;
 
   const base = { id: 'client-1', name: 'דנה לוי', email_address: '', wa_phone: '+972500000000', phone: null, created_at: new Date('2026-11-01T00:00:00.000Z') };
   const plain = { ...base, agent_fields: {} } as unknown as ClientRow;
   const answered = { ...base, agent_fields: { form_answers: [{ question: 'האם יש לך רכב?', answer: 'כן' }] } } as unknown as ClientRow;
   const token = plannerFenceToken('client-1', process.env.SECRET_ENC_KEY!);
   const four = [message('in1', 'inbound', 'שלום'), message('out1', 'outbound', 'תשובה 1'), message('in2', 'inbound', 'עוד'), message('out2', 'outbound', 'תשובה 2')];
-  const build = (client: ClientRow, history: EmailRow[], documents: ClientDocumentRow[], now: Date, taxYear: number | null = TAX_YEAR) =>
+  const build = (client: ClientRow, history: MessageRow[], documents: ClientDocumentRow[], now: Date, taxYear: number | null = TAX_YEAR) =>
     buildPrompt(client, null, history, documents, [], now, undefined, [], taxYear ?? undefined, undefined, [], [], false, null, new Map(), new Map(), [], new Map());
   const now = new Date('2026-11-21T10:00:00.000Z');
   const open = `--- ${TYPE_REQUIREMENTS_SECTION} [${token}] ---`;

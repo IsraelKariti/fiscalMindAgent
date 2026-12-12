@@ -13,7 +13,7 @@ function fileWith(analysis: Partial<FileAnalysis> | null, status: DocumentFileRo
   return {
     id: 'file-1',
     client_id: 'client-1',
-    email_id: 'email-1',
+    message_id: 'email-1',
     client_document_id: null,
     provider_attachment_id: 'att-1',
     blob_key: 'blob',

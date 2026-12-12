@@ -96,7 +96,7 @@ export async function listForInstance(agentInstanceId: string, clientKind: Clien
               COUNT(*) FILTER (WHERE e.direction = 'inbound' AND e.status = 'received')::float8 AS messages_received,
               MIN(e.created_at) FILTER (WHERE e.status IN ('sent', 'received')) AS first_message_at,
               MAX(e.created_at) FILTER (WHERE e.status IN ('sent', 'received')) AS last_message_at
-       FROM emails e WHERE e.client_id = c.id
+       FROM messages e WHERE e.client_id = c.id
      ) em ON true
      WHERE c.agent_instance_id = $1 ${kind}
      ORDER BY c.created_at ASC`,

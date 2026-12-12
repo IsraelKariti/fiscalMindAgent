@@ -50,7 +50,7 @@ export function Overview({ onSelectClient }: Props) {
   }, [load]);
 
   const messagesTotal = useMemo(
-    () => (data?.clients ?? []).reduce((sum, c) => sum + c.emails_sent + c.emails_received, 0),
+    () => (data?.clients ?? []).reduce((sum, c) => sum + c.messages_sent + c.messages_received, 0),
     [data],
   );
 
@@ -103,10 +103,10 @@ export function Overview({ onSelectClient }: Props) {
       <StatRow data={data} />
 
       <div className="chart-grid">
-        <ChartCard title={t.emailActivity} subtitle={t.allClientsLastWeeks(WEEKS)} span={2}>
+        <ChartCard title={t.messageActivity} subtitle={t.allClientsLastWeeks(WEEKS)} span={2}>
           {messagesTotal > 0 ? (
             <LineChart
-              title={t.emailsPerWeekAllClients}
+              title={t.messagesPerWeekAllClients}
               labels={activity.labels}
               series={[
                 { name: t.seriesSent, color: SERIES.violet, values: activity.sent },
@@ -114,7 +114,7 @@ export function Overview({ onSelectClient }: Props) {
               ]}
             />
           ) : (
-            <ChartEmpty>{t.noEmailsYet}</ChartEmpty>
+            <ChartEmpty>{t.noMessagesYet}</ChartEmpty>
           )}
         </ChartCard>
 

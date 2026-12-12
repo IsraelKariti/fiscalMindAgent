@@ -20,7 +20,7 @@ const answersTab: ClientTab = {
   labelKey: 'tabAnswers',
   render: (ctx) => (
     <div className="tab-pane panel-stack" role="tabpanel">
-      <AnswersCard clientId={ctx.client.id} emails={ctx.emails} focusMessage={ctx.focusMessage} />
+      <AnswersCard clientId={ctx.client.id} messages={ctx.messages} focusMessage={ctx.focusMessage} />
     </div>
   ),
 };

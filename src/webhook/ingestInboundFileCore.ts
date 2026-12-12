@@ -16,8 +16,8 @@ export interface InboundFileContext {
   clientId: string;
   agentInstanceId: string | null;
   clientName: string;
-  /** The inbound message row (emails.id), when it exists. */
-  emailId: string | null;
+  /** The inbound message row (messages.id), when it exists. */
+  messageId: string | null;
   channel: 'whatsapp' | 'email';
 }
 
@@ -70,7 +70,7 @@ export async function ingestInboundFileWith(
       await deps.uploadBlob(blobKey, body, item.contentType);
       const inserted = await deps.insertIfNew({
         clientId: ctx.clientId,
-        emailId: ctx.emailId,
+        messageId: ctx.messageId,
         providerAttachmentId: item.providerAttachmentId,
         blobKey,
         filename: item.filename,
@@ -105,8 +105,8 @@ export async function ingestInboundFileWith(
       severity: 'warning',
       agentInstanceId: ctx.agentInstanceId,
       clientId: ctx.clientId,
-      targetType: ctx.emailId ? 'email' : null,
-      targetId: ctx.emailId,
+      targetType: ctx.messageId ? 'email' : null,
+      targetId: ctx.messageId,
       detail: {
         channel: ctx.channel,
         providerAttachmentId: item.providerAttachmentId,

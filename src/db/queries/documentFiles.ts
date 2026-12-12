@@ -25,7 +25,7 @@ export async function getForClient(id: string, clientId: string): Promise<Docume
 /** Returns the inserted row, or null if this attachment was already ingested (idempotent). */
 export async function insertIfNew(args: {
   clientId: string;
-  emailId: string | null;
+  messageId: string | null;
   /** Resend attachment id (email) or Twilio MessageSid-index (whatsapp media) — the dedupe key. */
   providerAttachmentId: string;
   blobKey: string;
@@ -43,13 +43,13 @@ export async function insertIfNew(args: {
   pageTo?: number | null;
 }): Promise<DocumentFileRow | null> {
   const { rows } = await pool.query<DocumentFileRow>(
-    `INSERT INTO document_files (client_id, email_id, provider_attachment_id, blob_key, filename, label, content_type, size_bytes, sha256, analysis_status, parent_file_id, page_from, page_to)
+    `INSERT INTO document_files (client_id, message_id, provider_attachment_id, blob_key, filename, label, content_type, size_bytes, sha256, analysis_status, parent_file_id, page_from, page_to)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (provider_attachment_id) DO NOTHING
      RETURNING *`,
     [
       args.clientId,
-      args.emailId,
+      args.messageId,
       args.providerAttachmentId,
       args.blobKey,
       args.filename,

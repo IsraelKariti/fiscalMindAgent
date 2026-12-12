@@ -1,5 +1,5 @@
 import { pool } from '../pool.js';
-import type { EmailDirection, GoalStatus } from '../types.js';
+import type { MessageDirection, GoalStatus } from '../types.js';
 
 /** One client with everything the workspace dashboard shows about it, pre-aggregated in SQL. */
 export interface ClientSummaryRow {
@@ -14,8 +14,8 @@ export interface ClientSummaryRow {
   created_at: Date;
   docs_total: number;
   docs_collected: number;
-  emails_sent: number;
-  emails_received: number;
+  messages_sent: number;
+  messages_received: number;
   last_inbound_at: Date | null;
   next_scheduled_for: Date | null;
 }
@@ -27,8 +27,8 @@ export async function listClientSummaries(userId: string): Promise<ClientSummary
             (c.goal_status = 'pending' AND c.paused AND c.agent_fields ? 'declined_at') AS declined,
             COALESCE(d.total, 0)::int AS docs_total,
             COALESCE(d.collected, 0)::int AS docs_collected,
-            COALESCE(e.sent, 0)::int AS emails_sent,
-            COALESCE(e.received, 0)::int AS emails_received,
+            COALESCE(e.sent, 0)::int AS messages_sent,
+            COALESCE(e.received, 0)::int AS messages_received,
             e.last_inbound_at,
             sj.scheduled_for AS next_scheduled_for
      FROM clients c
@@ -46,7 +46,7 @@ export async function listClientSummaries(userId: string): Promise<ClientSummary
               count(*) FILTER (WHERE direction = 'inbound' AND status = 'received') AS received,
               max(COALESCE(sent_at, created_at))
                 FILTER (WHERE direction = 'inbound' AND status = 'received') AS last_inbound_at
-       FROM emails
+       FROM messages
        GROUP BY client_id
      ) e ON e.client_id = c.id
      LEFT JOIN scheduled_jobs sj ON sj.client_id = c.id
@@ -65,8 +65,8 @@ export async function listClientSummariesForInstance(agentInstanceId: string): P
             (c.goal_status = 'pending' AND c.paused AND c.agent_fields ? 'declined_at') AS declined,
             COALESCE(d.total, 0)::int AS docs_total,
             COALESCE(d.collected, 0)::int AS docs_collected,
-            COALESCE(e.sent, 0)::int AS emails_sent,
-            COALESCE(e.received, 0)::int AS emails_received,
+            COALESCE(e.sent, 0)::int AS messages_sent,
+            COALESCE(e.received, 0)::int AS messages_received,
             e.last_inbound_at,
             sj.scheduled_for AS next_scheduled_for
      FROM clients c
@@ -84,7 +84,7 @@ export async function listClientSummariesForInstance(agentInstanceId: string): P
               count(*) FILTER (WHERE direction = 'inbound' AND status = 'received') AS received,
               max(COALESCE(sent_at, created_at))
                 FILTER (WHERE direction = 'inbound' AND status = 'received') AS last_inbound_at
-       FROM emails
+       FROM messages
        GROUP BY client_id
      ) e ON e.client_id = c.id
      LEFT JOIN scheduled_jobs sj ON sj.client_id = c.id
@@ -95,16 +95,16 @@ export async function listClientSummariesForInstance(agentInstanceId: string): P
   return rows;
 }
 
-export interface EmailActivityRow {
+export interface MessageActivityRow {
   at: Date;
-  direction: EmailDirection;
+  direction: MessageDirection;
 }
 
-/** Delivered emails across all the user's clients within the window — feeds the weekly activity chart. */
-export async function listEmailActivity(userId: string, days: number): Promise<EmailActivityRow[]> {
-  const { rows } = await pool.query<EmailActivityRow>(
+/** Delivered messages across all the user's clients within the window — feeds the weekly activity chart. */
+export async function listMessageActivity(userId: string, days: number): Promise<MessageActivityRow[]> {
+  const { rows } = await pool.query<MessageActivityRow>(
     `SELECT COALESCE(e.sent_at, e.created_at) AS at, e.direction
-     FROM emails e
+     FROM messages e
      JOIN clients c ON c.id = e.client_id
      WHERE c.user_id = $1 AND c.deleted_at IS NULL AND e.status IN ('sent', 'received')
        AND COALESCE(e.sent_at, e.created_at) >= now() - make_interval(days => $2)`,
@@ -125,10 +125,10 @@ export async function countFilesForUser(userId: string): Promise<number> {
 }
 
 /** Delivered messages across one instance's clients within the window — agent-scoped activity chart. */
-export async function listEmailActivityForInstance(agentInstanceId: string, days: number): Promise<EmailActivityRow[]> {
-  const { rows } = await pool.query<EmailActivityRow>(
+export async function listMessageActivityForInstance(agentInstanceId: string, days: number): Promise<MessageActivityRow[]> {
+  const { rows } = await pool.query<MessageActivityRow>(
     `SELECT COALESCE(e.sent_at, e.created_at) AS at, e.direction
-     FROM emails e
+     FROM messages e
      JOIN clients c ON c.id = e.client_id
      WHERE c.agent_instance_id = $1 AND c.deleted_at IS NULL AND c.is_test = false AND e.status IN ('sent', 'received')
        AND COALESCE(e.sent_at, e.created_at) >= now() - make_interval(days => $2)`,

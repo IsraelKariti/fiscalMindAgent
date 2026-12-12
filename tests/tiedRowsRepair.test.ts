@@ -431,7 +431,7 @@ describe('tied rows repair', () => {
     // The owner's decision (openspec `tied-rows-repair`): no planner run and no
     // message follow the repair. The walk can only do what its deps allow.
     const names = Object.keys(stub(world()).deps);
-    for (const forbidden of ['requestReplan', 'setFutureEmail', 'holdClientForOutage', 'markProcessingStarted', 'send']) {
+    for (const forbidden of ['requestReplan', 'setFutureMessage', 'holdClientForOutage', 'markProcessingStarted', 'send']) {
       assert.ok(!names.some((n) => n.toLowerCase().includes(forbidden.toLowerCase())), `no "${forbidden}" dependency`);
     }
   });

@@ -3,7 +3,7 @@ import type {
   Client,
   ClientDocument,
   DocumentFile,
-  Email,
+  Message,
   MessageChannel,
   NextScheduled,
   TeamQuestion,
@@ -16,7 +16,7 @@ import type { TurnActivity } from '../components/turnActivity';
 export interface ClientTabContext {
   api: WorkspaceApi;
   client: Client;
-  emails: Email[];
+  messages: Message[];
   nextScheduled: NextScheduled | null;
   /** The client's required-documents checklist. */
   documents: ClientDocument[];

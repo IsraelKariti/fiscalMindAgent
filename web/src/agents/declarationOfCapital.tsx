@@ -27,7 +27,7 @@ export const clientTabs: ClientTab[] = [
       <div className="tab-pane tab-pane-fill" role="tabpanel">
         <Timeline
           clientId={ctx.client.id}
-          emails={ctx.emails}
+          messages={ctx.messages}
           files={ctx.files}
           channels={CHANNELS}
           nextScheduled={ctx.nextScheduled}
@@ -73,7 +73,7 @@ export const clientTabs: ClientTab[] = [
       <div className="tab-pane tab-pane-dashboard" role="tabpanel">
         <StatTiles
           documents={ctx.documents}
-          emails={ctx.emails}
+          messages={ctx.messages}
           nextScheduled={ctx.nextScheduled}
           goalStatus={ctx.client.goal_status}
           dueDate={ctx.client.agent_fields?.due_date ?? null}
@@ -82,7 +82,7 @@ export const clientTabs: ClientTab[] = [
         />
         <DashboardCharts
           documents={ctx.documents}
-          emails={ctx.emails}
+          messages={ctx.messages}
           files={ctx.files}
           nextScheduled={ctx.nextScheduled}
         />
@@ -124,7 +124,7 @@ export const clientTabs: ClientTab[] = [
         <TeamQuestionsTab
           clientId={ctx.client.id}
           questions={ctx.teamQuestions}
-          emails={ctx.emails}
+          messages={ctx.messages}
           readOnly={ctx.readOnly}
           onFocusMessage={ctx.focusMessage}
           onClosed={async () => {
@@ -183,7 +183,7 @@ export const clientTabs: ClientTab[] = [
     adminOnly: true,
     render: (ctx) => (
       <div className="tab-pane tab-pane-dashboard" role="tabpanel">
-        <CostCard clientId={ctx.client.id} emails={ctx.emails} />
+        <CostCard clientId={ctx.client.id} messages={ctx.messages} />
       </div>
     ),
   },

@@ -1,4 +1,4 @@
-import * as emails from '../../db/queries/emails.js';
+import * as messages from '../../db/queries/messages.js';
 import * as waSenders from '../../db/queries/waSenders.js';
 import { recordAudit } from '../../audit/audit.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
@@ -8,7 +8,7 @@ import { holdClientForOutage, isProviderHeld } from '../../orchestration/outageH
 import { sanitizeInline, sanitizeUntrusted } from '../shared/promptSafety.js';
 import { logger } from '../../util/logger.js';
 import type { AgentContext, InboundEvent } from '../types.js';
-import type { ClientRow, EmailRow, InjectionBlock } from '../../db/types.js';
+import type { ClientRow, MessageRow, InjectionBlock } from '../../db/types.js';
 
 /**
  * The three injection layers on every inbound client message (regex → the
@@ -49,7 +49,7 @@ export async function screenInboundMessage(ctx: AgentContext, evt: InboundEvent)
  * held — the screen's provider is down, the row waits (openspec
  * `llm-provider-outage`). The recovery calls this for every waiting row.
  */
-export async function screenMessageRow(ctx: AgentContext, target: { row: EmailRow; text: string }): Promise<{ blocked: boolean; held: boolean }> {
+export async function screenMessageRow(ctx: AgentContext, target: { row: MessageRow; text: string }): Promise<{ blocked: boolean; held: boolean }> {
   const { row, text } = target;
   const client = ctx.client;
   let block: InjectionBlock | null;
@@ -64,7 +64,7 @@ export async function screenMessageRow(ctx: AgentContext, target: { row: EmailRo
     await holdMessage(client, row, err);
     return { blocked: false, held: true };
   }
-  if (row.screen_pending) await emails.setScreenPending(row.id, false);
+  if (row.screen_pending) await messages.setScreenPending(row.id, false);
   if (!block) return { blocked: false, held: false };
   await withholdMessage(client, row, block);
   await sendBlockedReply(client, row);
@@ -73,7 +73,7 @@ export async function screenMessageRow(ctx: AgentContext, target: { row: EmailRo
 }
 
 /** The text a waiting row is screened with — the same as a fresh one. */
-export function messageScreenText(row: EmailRow): string {
+export function messageScreenText(row: MessageRow): string {
   return `${row.channel === 'email' ? `${sanitizeInline(row.subject, 300)}\n` : ''}${sanitizeUntrusted(row.body, 10_000)}`.trim();
 }
 
@@ -82,8 +82,8 @@ export function messageScreenText(row: EmailRow): string {
  * the safety check — not withheld, no injection audit row, no fixed reply —
  * and the client is marked held so the turn waits and the recovery returns.
  */
-async function holdMessage(client: ClientRow, row: EmailRow, err: Parameters<typeof holdClientForOutage>[1]): Promise<void> {
-  await emails.setScreenPending(row.id, true);
+async function holdMessage(client: ClientRow, row: MessageRow, err: Parameters<typeof holdClientForOutage>[1]): Promise<void> {
+  await messages.setScreenPending(row.id, true);
   await holdClientForOutage(client, err, { what: 'message', targetType: 'email', targetId: row.id });
 }
 
@@ -92,9 +92,9 @@ async function holdMessage(client: ClientRow, row: EmailRow, err: Parameters<typ
  * withheld and has some text. The text is the sanitized body (and the subject,
  * for an email).
  */
-async function inboundMessageToScreen(evt: InboundEvent): Promise<{ row: EmailRow; text: string } | null> {
+async function inboundMessageToScreen(evt: InboundEvent): Promise<{ row: MessageRow; text: string } | null> {
   if (!evt.isNewMessage || !evt.messageRowId) return null;
-  const row = await emails.getById(evt.messageRowId);
+  const row = await messages.getById(evt.messageRowId);
   if (!row || row.direction !== 'inbound' || row.blocked) return null;
   const text = messageScreenText(row);
   if (text === '') return null;
@@ -107,8 +107,8 @@ async function inboundMessageToScreen(evt: InboundEvent): Promise<{ row: EmailRo
  * suppressed. The row targets the email so the trail links it to the withheld
  * message.
  */
-async function withholdMessage(client: ClientRow, row: EmailRow, block: InjectionBlock): Promise<void> {
-  await emails.markBlocked(row.id, block);
+async function withholdMessage(client: ClientRow, row: MessageRow, block: InjectionBlock): Promise<void> {
+  await messages.markBlocked(row.id, block);
   recordAudit({
     actorType: 'agent',
     action: 'injection.cycle_suppressed',
@@ -127,7 +127,7 @@ async function withholdMessage(client: ClientRow, row: EmailRow, block: Injectio
  * just opened the 24h window); email clients hear from the planned follow-up.
  * Best-effort: a send failure is logged, the message stays withheld.
  */
-async function sendBlockedReply(client: ClientRow, row: EmailRow): Promise<void> {
+async function sendBlockedReply(client: ClientRow, row: MessageRow): Promise<void> {
   if (row.channel !== 'whatsapp' || !client.wa_phone || !client.agent_instance_id) return;
   try {
     const sender = await waSenders.getByInstanceId(client.agent_instance_id);

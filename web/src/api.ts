@@ -205,7 +205,7 @@ export interface FileAnalysis {
 export interface DocumentFile {
   id: string;
   client_id: string;
-  email_id: string | null;
+  message_id: string | null;
   client_document_id: string | null;
   filename: string;
   /** Display label when the filename isn't descriptive (e.g. employer name on a document-fetched 106). */
@@ -226,7 +226,7 @@ export interface DocumentFile {
 
 export type MessageChannel = 'email' | 'whatsapp';
 
-export interface Email {
+export interface Message {
   id: string;
   client_id: string;
   direction: 'inbound' | 'outbound';
@@ -270,8 +270,8 @@ export interface DashboardClientSummary {
   created_at: string;
   docs_total: number;
   docs_collected: number;
-  emails_sent: number;
-  emails_received: number;
+  messages_sent: number;
+  messages_received: number;
   last_inbound_at: string | null;
   next_scheduled_for: string | null;
 }
@@ -1621,8 +1621,8 @@ function makeWorkspaceApi(prefix: string) {
       request<{ client: Client }>(`${prefix}/clients/${id}/whatsapp`, { method: 'PUT', body: JSON.stringify(args) }),
     waSenderStatus: () => request<WaSenderStatus>(`${prefix}/wa-sender`),
     emailSender: () => request<EmailSenderStatus>(`${prefix}/email-sender`),
-    listEmails: (clientId: string, opts?: RequestOpts) =>
-      request<{ emails: Email[] }>(`${prefix}/clients/${clientId}/emails`, undefined, opts),
+    listMessages: (clientId: string, opts?: RequestOpts) =>
+      request<{ messages: Message[] }>(`${prefix}/clients/${clientId}/messages`, undefined, opts),
     sendScheduledNow: (clientId: string) =>
       request<{ ok: true }>(`${prefix}/clients/${clientId}/send-now`, { method: 'POST' }),
     setPaused: (clientId: string, paused: boolean) =>
@@ -1775,10 +1775,10 @@ export const api = {
     }),
   adminListReviewMessages: () => request<{ messages: ReviewMessage[] }>('/admin/review/messages'),
   adminReviewCount: () => request<{ pendingCount: number }>('/admin/review/count'),
-  adminApproveReviewMessage: (emailId: string) =>
-    request<{ ok: true; sentImmediately: boolean }>(`/admin/review/messages/${emailId}/approve`, { method: 'POST' }),
-  adminRegenerateReviewMessage: (emailId: string) =>
-    request<{ ok: true }>(`/admin/review/messages/${emailId}/regenerate`, { method: 'POST' }),
+  adminApproveReviewMessage: (messageId: string) =>
+    request<{ ok: true; sentImmediately: boolean }>(`/admin/review/messages/${messageId}/approve`, { method: 'POST' }),
+  adminRegenerateReviewMessage: (messageId: string) =>
+    request<{ ok: true }>(`/admin/review/messages/${messageId}/regenerate`, { method: 'POST' }),
   adminSetAgentFirstMessageApproval: (agentInstanceId: string, on: boolean) =>
     request<{ on: boolean }>('/admin/agent-first-message-approval', {
       method: 'POST',

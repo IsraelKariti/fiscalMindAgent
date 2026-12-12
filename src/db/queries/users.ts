@@ -59,7 +59,7 @@ export async function listAll(): Promise<UserListRow[]> {
 
 /**
  * Permanently deletes an account; FK cascades take its agent instances,
- * clients, emails, documents and tokens with it. `NOT is_admin` is a second
+ * clients, messages, documents and tokens with it. `NOT is_admin` is a second
  * line of defense under the handler's own guard — an admin row is never
  * deletable here regardless of caller bugs.
  */

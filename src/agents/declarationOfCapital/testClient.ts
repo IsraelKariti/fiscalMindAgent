@@ -1,7 +1,7 @@
 import { profileOrCapital } from '../shared/collectorProfile.js';
 import * as clients from '../../db/queries/clients.js';
 import { recordAudit } from '../../audit/audit.js';
-import { draftFirstEmail } from '../../api/draftFirstEmail.js';
+import { draftFirstMessage } from '../../api/draftFirstMessage.js';
 import { normalizeE164 } from '../../util/phone.js';
 import { logger } from '../../util/logger.js';
 import { sanitizeInline } from '../shared/promptSafety.js';
@@ -30,7 +30,7 @@ export type CreateTestClientResult =
 
 /**
  * One named function per step: validatePhone, enrollDeclarationClient
- * (kickoff.ts), preResolveTestForm, draftFirstEmail. The audit entry names the
+ * (kickoff.ts), preResolveTestForm, draftFirstMessage. The audit entry names the
  * real admin as the actor.
  */
 export async function createTestClient(
@@ -90,7 +90,7 @@ export async function createTestClient(
   // Same fire-and-forget first-draft path as the monday kickoff: with the
   // instance's first-message approval on the client is paused, so the draft is
   // stored with its planned time and held; with it off the send is queued.
-  draftFirstEmail(client.id);
+  draftFirstMessage(client.id);
   return { ok: true, client };
 }
 

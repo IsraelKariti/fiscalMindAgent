@@ -7,7 +7,7 @@ const ctx: InboundFileContext = {
   clientId: 'client-1',
   agentInstanceId: 'instance-1',
   clientName: 'Niv',
-  emailId: 'message-1',
+  messageId: 'message-1',
   channel: 'whatsapp',
 };
 
@@ -123,7 +123,7 @@ test('a failing analysis does not undo the stored file', async () => {
 
 test('a message row that does not exist leaves the step without a target', async () => {
   const h = harness(async () => { throw new Error('nope'); });
-  await ingestInboundFile({ ...ctx, emailId: null }, h.item, h.deps);
+  await ingestInboundFile({ ...ctx, messageId: null }, h.item, h.deps);
   assert.equal(h.audits[0]!.targetType, null);
   assert.equal(h.audits[0]!.targetId, null);
 });

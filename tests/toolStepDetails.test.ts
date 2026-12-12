@@ -275,7 +275,7 @@ test('refusedDetail: the refusal as outcome and as the result the model was give
 
 test('send_whatsapp_text / send_whatsapp_template: the requested and the scheduled time, the roll, the template name', () => {
   const text = sendMessageDetail(call('send_whatsapp_text', { text: 'שלום', send_at: 'asap' }), {
-    emailId: 'e1',
+    messageId: 'e1',
     sendAt: '2026-11-08 10:14',
     requestedSendAt: 'asap',
     requested: 'asap',
@@ -284,7 +284,7 @@ test('send_whatsapp_text / send_whatsapp_template: the requested and the schedul
   });
   assert.deepEqual(text, { tool: 'send_whatsapp_text', emailId: 'e1', channel: 'whatsapp', kind: 'freeform', send_at: '2026-11-08 10:14', requestedSendAt: 'asap', requested: 'asap', rolled: false, chars: 4, reason: 'scheduled 2026-11-08 10:14 (asap)' });
   const template = sendMessageDetail(call('send_whatsapp_template', { template_id: 'HX1', variables: ['דני'], send_at: '2026-11-07 09:00' }), {
-    emailId: 'e2',
+    messageId: 'e2',
     sendAt: '2026-11-08 09:00',
     requestedSendAt: '2026-11-07 09:00',
     requested: 'time',
@@ -299,13 +299,13 @@ test('send_whatsapp_text / send_whatsapp_template: the requested and the schedul
 });
 
 test('document_fetch records the action and whether a context took it', () => {
-  assert.equal(documentFetchDetail(call('document_fetch', { action: 'client_agreed', provider: 'tax_authority', document_keys: ['form_106'] }), { applied: true, provider: 'tax_authority', documentKeys: ['form_106'], emailId: 'e1' }).reason, 'client_agreed applied');
-  assert.equal(documentFetchDetail(call('document_fetch', { action: 'cancel', provider: 'x' }), { applied: false, provider: null, documentKeys: null, emailId: null }).reason, 'cancel: no fetch context for this provider');
+  assert.equal(documentFetchDetail(call('document_fetch', { action: 'client_agreed', provider: 'tax_authority', document_keys: ['form_106'] }), { applied: true, provider: 'tax_authority', documentKeys: ['form_106'], messageId: 'e1' }).reason, 'client_agreed applied');
+  assert.equal(documentFetchDetail(call('document_fetch', { action: 'cancel', provider: 'x' }), { applied: false, provider: null, documentKeys: null, messageId: null }).reason, 'cancel: no fetch context for this provider');
 });
 
 // openspec conversation-trace, "The conclude step records the decision and what the cycle did with it": written by code at the end of the run.
 test('concludeDetail: how the run ended, the reasoning of the terminal call, the turn count; a failure is marked', () => {
-  assert.deepEqual(concludeDetail({ kind: 'message', emailId: 'e1', sendAt: '2026-11-27 10:00', reasoning: 'קובץ אושר', turns: 2 }), {
+  assert.deepEqual(concludeDetail({ kind: 'message', messageId: 'e1', sendAt: '2026-11-27 10:00', reasoning: 'קובץ אושר', turns: 2 }), {
     tool: 'conclude',
     ended_by: 'message',
     turns: 2,

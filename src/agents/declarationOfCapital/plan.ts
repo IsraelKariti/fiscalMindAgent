@@ -3,7 +3,7 @@ import * as llmUsage from '../../db/queries/llmUsage.js';
 import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as documentFiles from '../../db/queries/documentFiles.js';
-import * as emails from '../../db/queries/emails.js';
+import * as messages from '../../db/queries/messages.js';
 import * as auditEvents from '../../db/queries/auditEvents.js';
 import * as waSenders from '../../db/queries/waSenders.js';
 import * as waTemplates from '../../db/queries/waTemplates.js';
@@ -79,12 +79,12 @@ import { getProviderSpec } from './documentFetch/providers.js';
 import { clientIdNumber } from './documentFetch/clientId.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
 import { recordAudit, type AuditAction } from '../../audit/audit.js';
-import { scheduleDraftMessage } from '../../orchestration/scheduleDraftEmail.js';
+import { scheduleDraftMessage } from '../../orchestration/scheduleDraftMessage.js';
 import { windowCloseTime } from '../../orchestration/whatsappWindow.js';
 import { env } from '../../config/env.js';
 import { logger } from '../../util/logger.js';
 import type { AgentContext } from '../types.js';
-import type { ClientAnswerRow, ClientDocumentRow, ClientRow, DocumentFileRow, EmailRow, TeamQuestionRow } from '../../db/types.js';
+import type { ClientAnswerRow, ClientDocumentRow, ClientRow, DocumentFileRow, MessageRow, TeamQuestionRow } from '../../db/types.js';
 import { missingTemplateReason, splitTemplatesByPurpose } from './templatePurpose.js';
 import { handleClientDecline } from './clientDecline.js';
 
@@ -120,8 +120,8 @@ export async function getWaChannelState(client: ClientRow, now: Date, agentType:
     };
   }
   const [lastInboundAt, firstContactDone, allTemplates] = await Promise.all([
-    emails.lastInboundWhatsAppAt(client.id),
-    emails.hasDeliveredOutbound(client.id),
+    messages.lastInboundWhatsAppAt(client.id),
+    messages.hasDeliveredOutbound(client.id),
     waTemplates.listForAgentType(agentType),
   ]);
   const windowClosesAt = windowCloseTime(lastInboundAt);
@@ -146,7 +146,7 @@ export async function getWaChannelState(client: ClientRow, now: Date, agentType:
 interface RunEnded {
   kind: 'message' | 'goal_complete' | 'client_declined' | 'wait';
   call: ParsedToolCall;
-  emailId?: string;
+  messageId?: string;
   sendAt?: string;
 }
 
@@ -200,7 +200,7 @@ interface PlanRun {
   /** The declaration year is per client (from the monday board row) — the instance has no year. */
   taxYear: number;
   /** Delivered messages only: every rule reads what the client saw. */
-  history: EmailRow[];
+  history: MessageRow[];
   documents: ClientDocumentRow[];
   files: DocumentFileRow[];
   fileById: Map<string, DocumentFileRow>;
@@ -296,7 +296,7 @@ export async function planFollowUp(ctx: AgentContext): Promise<void> {
   recordGateRow(run, result.turns, false, [check('ending', false, note, { observed: describeCalls(result.calls) })]);
   if (run.state.pendingFetch) {
     const { call, decision } = run.state.pendingFetch;
-    recordToolStep(run, call, { ...documentFetchDetail(call, { applied: false, provider: decision.provider, documentKeys: decision.documentKeys, emailId: null }), reason: 'not applied: the run ended without a message' });
+    recordToolStep(run, call, { ...documentFetchDetail(call, { applied: false, provider: decision.provider, documentKeys: decision.documentKeys, messageId: null }), reason: 'not applied: the run ended without a message' });
   }
   recordConclude(run, { kind: 'failed', why, turns: result.turns });
   throw new Error(`planFollowUp: the planner run ended without an ending (${result.ended}) for client ${run.clientId} after ${result.turns} turns`);
@@ -305,7 +305,7 @@ export async function planFollowUp(ctx: AgentContext): Promise<void> {
 /** The code-written conclude step's input, from the terminal call that ended the run. */
 function runEndingOf(ended: RunEnded, turns: number): RunEnding {
   const reasoning = typeof ended.call.args.reasoning === 'string' ? ended.call.args.reasoning : '';
-  if (ended.kind === 'message') return { kind: 'message', emailId: ended.emailId ?? '', sendAt: ended.sendAt ?? '', reasoning, turns };
+  if (ended.kind === 'message') return { kind: 'message', messageId: ended.messageId ?? '', sendAt: ended.sendAt ?? '', reasoning, turns };
   // `wait` carries its reason where the other endings carry their reasoning.
   if (ended.kind === 'wait') return { kind: 'wait', reasoning: typeof ended.call.args.reason === 'string' ? ended.call.args.reason.trim() : '', turns };
   return { kind: ended.kind, reasoning, turns };
@@ -763,7 +763,7 @@ async function loadPlanningContext(ctx: AgentContext): Promise<PlanRun> {
   const agentType = ctx.instance?.agent_type ?? DECLARATION_OF_CAPITAL;
   const profile = profileOrCapital(agentType);
   const taxYear = capitalClientTaxYear(client, now);
-  const history = await emails.listForClient(clientId);
+  const history = await messages.listForClient(clientId);
   const documents = await clientDocuments.listForClient(clientId);
   const files = await documentFiles.listForClient(clientId);
   const waState = await loadWaChannelOrThrow(client, now, agentType);
@@ -818,7 +818,7 @@ async function loadWaChannelOrThrow(client: ClientRow, now: Date, agentType: str
  * spoof-adjacent, and a forged "I'm ready" email must never be able to
  * trigger the real OTP email. (The OTP relay is WhatsApp-only anyway.)
  */
-function lastInboundWhatsAppAt(history: readonly EmailRow[]): Date | null {
+function lastInboundWhatsAppAt(history: readonly MessageRow[]): Date | null {
   const lastInboundWa = [...history].reverse().find((m) => m.direction === 'inbound' && m.channel === 'whatsapp');
   return lastInboundWa ? (lastInboundWa.sent_at ?? lastInboundWa.created_at) : null;
 }
@@ -829,7 +829,7 @@ function lastInboundWhatsAppAt(history: readonly EmailRow[]): Date | null {
  */
 function buildIntakeState(
   client: ClientRow,
-  history: readonly EmailRow[],
+  history: readonly MessageRow[],
   documents: readonly ClientDocumentRow[],
   files: readonly DocumentFileRow[],
 ): IntakeDecisionState {
@@ -978,7 +978,7 @@ async function loadUnsentDrafts(run: PlanRun) {
     (latest, m) => (m.direction === 'outbound' && m.sent_at && (!latest || m.sent_at > latest) ? m.sent_at : latest),
     null,
   );
-  return emails.listUnsentDraftsForClient(run.clientId, lastDeliveredOutboundAt, MAX_UNSENT_DRAFTS);
+  return messages.listUnsentDraftsForClient(run.clientId, lastDeliveredOutboundAt, MAX_UNSENT_DRAFTS);
 }
 
 /**
@@ -1706,7 +1706,7 @@ async function completeGoal(run: PlanRun, call: ParsedToolCall): Promise<void> {
   // No message is drafted on this path; a fresh offer can't happen here (no
   // pending matching document left), but cancel/agreed actions still need to land.
   const fetch = documentFetchDecisionOf(run);
-  await applyDocumentFetchAction(client, fetch.action, fetch.targetCtx, fetch.keys, taxYear, { emailId: null, delayMs: 0 });
+  await applyDocumentFetchAction(client, fetch.action, fetch.targetCtx, fetch.keys, taxYear, { messageId: null, delayMs: 0 });
   recordDocumentFetchStep(run, fetch, null);
   recordToolStep(run, call, { tool: call.name, ...(call.turn !== undefined ? { turn: call.turn } : {}), reasoning: String(call.args.reasoning ?? ''), applied: true, reason: 'goal completed (every row settled)' });
   await clients.updateGoalStatus(clientId, 'complete');
@@ -1725,20 +1725,20 @@ async function completeGoal(run: PlanRun, call: ParsedToolCall): Promise<void> {
   // on arrival, e.g. monday imports) where the email would be nonsense.
   if (documents.length > 0) {
     const closing = await sendClosingMessage(client, run.now);
-    recordPlannerStep(run, 'send_closing', closing.sent ? { emailId: closing.emailId } : { skipped: closing.reason });
+    recordPlannerStep(run, 'send_closing', closing.sent ? { emailId: closing.messageId } : { skipped: closing.reason });
     sendGoalCompleteEmail(client).catch((err) => logger.error('goal-complete notification failed', err, { clientId }));
   }
 }
 
 /** The `document_fetch` step: the action the call asked for and whether a fetch context took it. */
-function recordDocumentFetchStep(run: PlanRun, fetch: ReturnType<typeof documentFetchDecisionOf>, emailId: string | null): void {
+function recordDocumentFetchStep(run: PlanRun, fetch: ReturnType<typeof documentFetchDecisionOf>, messageId: string | null): void {
   const call = run.state.pendingFetch?.call;
   if (!call) return;
   run.state.pendingFetch = null;
   recordToolStep(
     run,
     call,
-    documentFetchDetail(call, { applied: fetch.action !== null && fetch.targetCtx !== null, provider: fetch.targetCtx?.provider ?? null, documentKeys: fetch.keys, emailId }),
+    documentFetchDetail(call, { applied: fetch.action !== null && fetch.targetCtx !== null, provider: fetch.targetCtx?.provider ?? null, documentKeys: fetch.keys, messageId }),
   );
 }
 
@@ -1756,7 +1756,7 @@ function recordDocumentFetchStep(run: PlanRun, fetch: ReturnType<typeof document
 export async function sendClosingMessage(
   client: ClientRow,
   now: Date,
-): Promise<{ sent: true; emailId: string } | { sent: false; reason: string }> {
+): Promise<{ sent: true; messageId: string } | { sent: false; reason: string }> {
   try {
     const profile = await profileOfClient(client);
     const [wa, sender, accountant] = await Promise.all([
@@ -1777,8 +1777,8 @@ export async function sendClosingMessage(
       agentInstanceId: client.agent_instance_id,
     });
     publishClientUpdated(client.id);
-    logger.info('closing message sent', { clientId: client.id, emailId: row.id });
-    return { sent: true, emailId: row.id };
+    logger.info('closing message sent', { clientId: client.id, messageId: row.id });
+    return { sent: true, messageId: row.id };
   } catch (err) {
     logger.error('closing message failed', err, { clientId: client.id });
     return { sent: false, reason: 'send failed' };
@@ -1834,7 +1834,7 @@ async function scheduleReply(run: PlanRun, decision: ReplyInput): Promise<void> 
   // WhatsApp only (openspec `planner-answer-schema`): the message is free-form text or a rendered template.
   const message = decision.message;
   const body = message.kind === 'freeform' ? message.body : message.renderedBody;
-  const { emailId } = await scheduleDraftMessage(clientId, {
+  const { messageId } = await scheduleDraftMessage(clientId, {
     channel: message.channel,
     subject: '',
     body,
@@ -1848,11 +1848,11 @@ async function scheduleReply(run: PlanRun, decision: ReplyInput): Promise<void> 
     planTrigger: run.ctx.hints?.trigger ?? null,
     planRunId: run.ctx.hints?.planRunId ?? null,
   });
-  run.state.ended = { kind: 'message', call: decision.call, emailId, sendAt: sendAtLabel };
+  run.state.ended = { kind: 'message', call: decision.call, messageId, sendAt: sendAtLabel };
   // A message in the same turn as a tie was written before the verdict was known (openspec `verification-reply`).
   const beforeVerdict = run.turnHadTies;
   const sendDetail = sendMessageDetail(decision.call, {
-    emailId,
+    messageId,
     sendAt: sendAtLabel,
     requestedSendAt: decision.sendAt,
     requested: resolved.requested,
@@ -1868,14 +1868,14 @@ async function scheduleReply(run: PlanRun, decision: ReplyInput): Promise<void> 
       ...(beforeVerdict ? { beforeVerdict: true } : {}),
       result: `${sendDetail.reason}; the run ended${beforeVerdict ? ' · note: this message was written in the same turn as a tie, before its verdict was known — next time send after the tie results' : ''}`,
     },
-    { type: 'email', id: emailId },
+    { type: 'email', id: messageId },
   );
   const fetch = documentFetchDecisionOf(run);
   await applyDocumentFetchAction(client, fetch.action, fetch.targetCtx, fetch.keys, taxYear, {
-    emailId,
+    messageId,
     delayMs: Math.max(0, delayMs),
   });
-  recordDocumentFetchStep(run, fetch, emailId);
+  recordDocumentFetchStep(run, fetch, messageId);
   logger.info('follow-up scheduled', {
     clientId,
     channel: message.channel,

@@ -1,10 +1,10 @@
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as clients from '../db/queries/clients.js';
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import * as waSenders from '../db/queries/waSenders.js';
 import { withClientLock } from '../db/withClientLock.js';
 import { publishClientUpdated, publishInstanceClientsUpdated } from '../events/clientEvents.js';
-import { removeFutureEmail } from '../orchestration/removeFutureEmail.js';
+import { removeFutureMessage } from '../orchestration/removeFutureMessage.js';
 import { loadAgentContext } from '../agents/resolve.js';
 import { isKillSwitchOn } from '../agents/killSwitch.js';
 import { recordAudit } from '../audit/audit.js';
@@ -140,15 +140,15 @@ async function storeInboundMessage(
   client: ClientRow,
   params: TwilioInboundParams,
   body: string,
-): Promise<{ inserted: Awaited<ReturnType<typeof emails.insertInboundIfNew>>; messageRow: Awaited<ReturnType<typeof emails.getByMessageIdForClient>> }> {
-  const inserted = await emails.insertInboundIfNew(client.id, {
+): Promise<{ inserted: Awaited<ReturnType<typeof messages.insertInboundIfNew>>; messageRow: Awaited<ReturnType<typeof messages.getByProviderMessageIdForClient>> }> {
+  const inserted = await messages.insertInboundIfNew(client.id, {
     channel: 'whatsapp',
-    messageId: params.MessageSid,
+    providerMessageId: params.MessageSid,
     subject: '',
     body,
     sentAt: new Date(),
   });
-  const messageRow = inserted ?? (await emails.getByMessageIdForClient(client.id, params.MessageSid));
+  const messageRow = inserted ?? (await messages.getByProviderMessageIdForClient(client.id, params.MessageSid));
   // The sidebar orders clients by the last message (openspec `client-list-order`).
   if (inserted && client.agent_instance_id) publishInstanceClientsUpdated(client.agent_instance_id);
   return { inserted, messageRow };
@@ -171,7 +171,7 @@ async function disableWhatsAppOnOptOut(client: ClientRow): Promise<void> {
  * `turn-activity-states`): the inputs are being analyzed, nothing is drafted yet.
  */
 async function cancelPendingSendAndShowProcessing(client: ClientRow): Promise<void> {
-  await withClientLock(client.id, () => removeFutureEmail(client.id, 'client_message'));
+  await withClientLock(client.id, () => removeFutureMessage(client.id, 'client_message'));
   if (!client.paused && client.goal_status === 'pending') await clients.markProcessingStarted(client.id);
   publishClientUpdated(client.id);
 }
@@ -182,7 +182,7 @@ async function cancelPendingSendAndShowProcessing(client: ClientRow): Promise<vo
  * idempotent and backfills items a failed earlier run missed. Returns how many
  * new files were stored.
  */
-async function ingestMessageMedia(params: TwilioInboundParams, client: ClientRow, body: string, emailId: string | null): Promise<number> {
+async function ingestMessageMedia(params: TwilioInboundParams, client: ClientRow, body: string, messageId: string | null): Promise<number> {
   const numMedia = Number(params.NumMedia ?? '0') || 0;
   const media: WaMediaItem[] = [];
   for (let i = 0; i < numMedia; i++) {
@@ -191,7 +191,7 @@ async function ingestMessageMedia(params: TwilioInboundParams, client: ClientRow
   }
   if (media.length === 0) return 0;
   return ingestWaMedia(
-    { clientId: client.id, agentInstanceId: client.agent_instance_id, clientName: client.name, emailId },
+    { clientId: client.id, agentInstanceId: client.agent_instance_id, clientName: client.name, messageId: messageId },
     params.MessageSid,
     media,
     body,

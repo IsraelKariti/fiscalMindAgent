@@ -1,12 +1,12 @@
 import { sendEmail } from '../resend/send.js';
 import { env } from '../config/env.js';
 import { logger } from '../util/logger.js';
-import type { AgentInstanceRow, ClientRow, EmailRow } from '../db/types.js';
+import type { AgentInstanceRow, ClientRow, MessageRow } from '../db/types.js';
 
 /**
  * Alerts to the platform admin (ADMIN_ALERT_EMAIL) about drafts awaiting
  * review (048). Like the accountant notifications, these are deliberately NOT
- * stored in the emails table, and callers fire and forget — an alert failure
+ * stored in the messages table, and callers fire and forget — an alert failure
  * must never fail drafting or a send.
  */
 
@@ -30,7 +30,7 @@ async function sendAlert(subject: string, lines: string[]): Promise<void> {
   logger.info('review alert sent', { to: env.ADMIN_ALERT_EMAIL, subject });
 }
 
-function draftContext(client: ClientRow, instance: AgentInstanceRow, draft: EmailRow): string[] {
+function draftContext(client: ClientRow, instance: AgentInstanceRow, draft: MessageRow): string[] {
   return [
     `לקוח: ${client.name}`,
     `סוכן: ${instance.name}`,
@@ -49,7 +49,7 @@ function draftContext(client: ClientRow, instance: AgentInstanceRow, draft: Emai
 export async function sendReviewAlertEmail(
   client: ClientRow,
   instance: AgentInstanceRow,
-  draft: EmailRow,
+  draft: MessageRow,
   scheduledFor: Date,
 ): Promise<void> {
   await sendAlert(`הודעה חדשה ממתינה לאישור — ${client.name} (${instance.name})`, [
@@ -66,7 +66,7 @@ export async function sendReviewAlertEmail(
 export async function sendReviewReminderEmail(
   client: ClientRow,
   instance: AgentInstanceRow,
-  draft: EmailRow,
+  draft: MessageRow,
 ): Promise<void> {
   await sendAlert(`מועד השליחה הגיע — הודעה עדיין ממתינה לאישור — ${client.name}`, [
     'שלום,',

@@ -17,7 +17,7 @@ describe('viewerMayRequest', () => {
     assert.equal(viewerMayRequest('GET', '/agents/a1/clients/c1/files/f1/view'), true);
     assert.equal(viewerMayRequest('GET', '/agents/a1/events'), true);
     assert.equal(viewerMayRequest('GET', '/agents/a1/dashboard'), true);
-    assert.equal(viewerMayRequest('get', '/agents/a1/clients/c1/emails'), true);
+    assert.equal(viewerMayRequest('get', '/agents/a1/clients/c1/messages'), true);
   });
 
   it('allows the conversation-flow actions on a client', () => {

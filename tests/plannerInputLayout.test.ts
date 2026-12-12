@@ -31,7 +31,7 @@ const { buildPrompt } = prompt;
 const { plannerFenceToken } = await import('../src/agents/shared/promptSafety.js');
 const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
 const { renderQuestions } = await import('../src/agents/annualReport/questions.js');
-type EmailRow = import('../src/db/types.js').EmailRow;
+type MessageRow = import('../src/db/types.js').MessageRow;
 type ClientRow = import('../src/db/types.js').ClientRow;
 type ClientDocumentRow = import('../src/db/types.js').ClientDocumentRow;
 type CollectorProfile = import('../src/agents/shared/collectorProfileTypes.js').CollectorProfile;
@@ -50,7 +50,7 @@ function pinned(name: string, actual: string): string {
 }
 
 let clock = Date.parse('2026-11-20T08:00:00.000Z');
-const message = (id: string, direction: 'inbound' | 'outbound', body: string, overrides: Partial<EmailRow> = {}): EmailRow =>
+const message = (id: string, direction: 'inbound' | 'outbound', body: string, overrides: Partial<MessageRow> = {}): MessageRow =>
   ({
     id,
     direction,
@@ -63,7 +63,7 @@ const message = (id: string, direction: 'inbound' | 'outbound', body: string, ov
     sent_at: new Date((clock += 60_000)),
     created_at: new Date(clock),
     ...overrides,
-  }) as unknown as EmailRow;
+  }) as unknown as MessageRow;
 
 // A client whose every input is filled, so every section the agent type can send is present.
 const client = {

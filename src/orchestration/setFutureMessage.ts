@@ -17,13 +17,13 @@ import type { PlanTrigger } from '../db/types.js';
  * schedules, together with a fresh cycle id that every LLM call of the cycle
  * records (openspec `discarded-message-analytics`).
  */
-export async function setFutureEmail(clientId: string, trigger: PlanTrigger, hints?: PlanHints): Promise<void> {
+export async function setFutureMessage(clientId: string, trigger: PlanTrigger, hints?: PlanHints): Promise<void> {
   hints = { ...hints, trigger, planRunId: randomUUID() };
   const client = await clients.getById(clientId);
   if (!client) {
     // No live client: deleted meanwhile (openspec `soft-delete-clients`) or
     // never existed — the job ends quietly, nothing is drafted or sent.
-    logger.info('setFutureEmail: no live client, nothing planned', { clientId });
+    logger.info('setFutureMessage: no live client, nothing planned', { clientId });
     return;
   }
   if (client.goal_status === 'complete') return;

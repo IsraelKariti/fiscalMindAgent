@@ -1,6 +1,6 @@
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
-import { sendEmailQueue } from '../queue/sendEmailQueue.js';
+import { sendMessageQueue } from '../queue/sendMessageQueue.js';
 import { logger } from '../util/logger.js';
 
 export type RetrySendResult = 'retried' | 'no_failed_send';
@@ -14,7 +14,7 @@ export async function retryFailedSend(clientId: string): Promise<RetrySendResult
   const row = await scheduledJobs.getForClient(clientId);
   if (!row?.send_failed_at) return 'no_failed_send';
 
-  const job = await sendEmailQueue.getJob(row.bullmq_job_id);
+  const job = await sendMessageQueue.getJob(row.bullmq_job_id);
   if (job) {
     const state = await job.getState();
     if (state === 'failed') {
@@ -31,12 +31,12 @@ export async function retryFailedSend(clientId: string): Promise<RetrySendResult
   } else {
     // Redis lost the failed job — re-enqueue the same draft under its original
     // id. onScheduledSend is idempotent, so a stale row sends nothing.
-    const [, jobClientId, emailId] = row.bullmq_job_id.split(':');
-    if (!jobClientId || !emailId) {
+    const [, jobClientId, messageId] = row.bullmq_job_id.split(':');
+    if (!jobClientId || !messageId) {
       logger.warn('unparseable bullmq_job_id in scheduled_jobs, cannot retry', { clientId, jobId: row.bullmq_job_id });
       return 'no_failed_send';
     }
-    await sendEmailQueue.add('send_email', { clientId: jobClientId, emailId }, { jobId: row.bullmq_job_id });
+    await sendMessageQueue.add('send_email', { clientId: jobClientId, messageId }, { jobId: row.bullmq_job_id });
   }
 
   // The upsert clears send_failed_at, so the UI flips back to a pending send.

@@ -1,7 +1,7 @@
 import * as clients from '../db/queries/clients.js';
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import { withClientLock } from '../db/withClientLock.js';
-import { sendEmailQueue } from './sendEmailQueue.js';
+import { sendMessageQueue } from './sendMessageQueue.js';
 import { logger } from '../util/logger.js';
 
 /**
@@ -37,16 +37,16 @@ export async function resyncScheduledJobs(): Promise<void> {
       // them at boot would retry into the same broken provider setup.
       if (current.send_failed_at) return;
 
-      if (await sendEmailQueue.getJob(current.bullmq_job_id)) return;
+      if (await sendMessageQueue.getJob(current.bullmq_job_id)) return;
 
-      const [, clientId, emailId] = current.bullmq_job_id.split(':');
-      if (!clientId || !emailId) {
+      const [, clientId, messageId] = current.bullmq_job_id.split(':');
+      if (!clientId || !messageId) {
         logger.warn('unparseable bullmq_job_id in scheduled_jobs, skipping', { jobId: current.bullmq_job_id });
         return;
       }
 
       const delay = Math.max(0, current.scheduled_for.getTime() - Date.now());
-      await sendEmailQueue.add('send_email', { clientId, emailId }, { delay, jobId: current.bullmq_job_id });
+      await sendMessageQueue.add('send_email', { clientId, messageId }, { delay, jobId: current.bullmq_job_id });
       restored += 1;
       logger.info('restored scheduled send lost from Redis', {
         clientId,

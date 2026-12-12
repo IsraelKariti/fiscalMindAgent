@@ -368,7 +368,7 @@ topic.
   change the outcome (review mode, provider down).
 - **A log line** after every event: one plain English sentence, the same
   in Hebrew, and a code chip with the function chain that ran
-  (`inboundTurn → removeFutureEmail → setFutureEmail`).
+  (`inboundTurn → removeFutureMessage → setFutureMessage`).
 - **A state × event grid** under the scene: every state as a row, every
   event as a column, one emoji plus three words per cell, "—" when the
   button is hidden. A cell outlined in red marks a known bug.

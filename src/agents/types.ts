@@ -1,5 +1,5 @@
 import type { Router } from 'express';
-import type { AgentInstanceRow, ClientRow, DocumentFileRow, MessageChannel, PlanTrigger, UserRow, EmailRow } from '../db/types.js';
+import type { AgentInstanceRow, ClientRow, DocumentFileRow, MessageChannel, PlanTrigger, UserRow, MessageRow } from '../db/types.js';
 
 /**
  * How an agent type converses with clients:
@@ -33,7 +33,7 @@ export interface PlanHints {
   hold?: boolean;
   /**
    * What started this cycle and the cycle's id (openspec
-   * `discarded-message-analytics`). Set by setFutureEmail on every run: the
+   * `discarded-message-analytics`). Set by setFutureMessage on every run: the
    * draft the cycle schedules stores both, every LLM call of the cycle
    * records the id, so a draft's cost is the sum of its cycle's calls.
    */
@@ -47,7 +47,7 @@ export interface AgentContext {
   instance: AgentInstanceRow | null;
   client: ClientRow;
   accountant: UserRow | null;
-  /** Set by setFutureEmail when the caller passed hints. */
+  /** Set by setFutureMessage when the caller passed hints. */
   hints?: PlanHints;
 }
 
@@ -118,7 +118,7 @@ export interface AgentTypeDefinition {
   /**
    * One planning step for one client — decide, act on goal state, and (for
    * conversational agents) schedule the next message. Runs inside
-   * setFutureEmail's drafting-state wrapper (paused/complete guards, drafting
+   * setFutureMessage's drafting-state wrapper (paused/complete guards, drafting
    * stamps, failure recording).
    */
   planNextAction(ctx: AgentContext): Promise<void>;
@@ -141,7 +141,7 @@ export interface AgentTypeDefinition {
    * the safety check of a message that waited for it. Undefined = the agent
    * screens nothing.
    */
-  rescreenInboundMessage?(ctx: AgentContext, row: EmailRow): Promise<void>;
+  rescreenInboundMessage?(ctx: AgentContext, row: MessageRow): Promise<void>;
   /**
    * Same recovery: verify the collected documents whose verification the
    * hold cut short. Undefined = the agent verifies nothing.

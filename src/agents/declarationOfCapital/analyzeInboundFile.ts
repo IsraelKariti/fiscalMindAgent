@@ -350,7 +350,7 @@ async function storeChild(parent: DocumentFileRow, range: PageRange, bytes: Buff
   await uploadBlob(blobKey, bytes, PDF_CONTENT_TYPE);
   await documentFiles.insertIfNew({
     clientId: parent.client_id,
-    emailId: parent.email_id,
+    messageId: parent.message_id,
     providerAttachmentId: `${parent.provider_attachment_id}#${pages}`,
     blobKey,
     filename,

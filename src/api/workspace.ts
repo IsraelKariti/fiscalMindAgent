@@ -5,7 +5,7 @@ import * as clients from '../db/queries/clients.js';
 import * as clientDocuments from '../db/queries/clientDocuments.js';
 import * as dashboard from '../db/queries/dashboard.js';
 import * as documentFiles from '../db/queries/documentFiles.js';
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import * as llmCalls from '../db/queries/llmCalls.js';
 import * as agentMailboxes from '../db/queries/agentMailboxes.js';
 import * as waSenders from '../db/queries/waSenders.js';
@@ -20,14 +20,14 @@ import {
   publishClientUpdated,
   publishInstanceClientsUpdated,
 } from '../events/clientEvents.js';
-import { pauseFutureEmail } from '../orchestration/pauseFutureEmail.js';
-import { removeFutureEmail } from '../orchestration/removeFutureEmail.js';
+import { pauseFutureMessage } from '../orchestration/pauseFutureMessage.js';
+import { removeFutureMessage } from '../orchestration/removeFutureMessage.js';
 import { queuedReplanUntil } from '../orchestration/requestReplan.js';
-import { resumeFutureEmail } from '../orchestration/resumeFutureEmail.js';
+import { resumeFutureMessage } from '../orchestration/resumeFutureMessage.js';
 import { retryFailedSend } from '../orchestration/retryFailedSend.js';
-import { sendFutureEmailNow } from '../orchestration/sendFutureEmailNow.js';
+import { sendFutureMessageNow } from '../orchestration/sendFutureMessageNow.js';
 import { reviewWaitState } from '../orchestration/reviewWait.js';
-import { setFutureEmail } from '../orchestration/setFutureEmail.js';
+import { setFutureMessage } from '../orchestration/setFutureMessage.js';
 import { isHeldFirstMessageClient } from '../orchestration/heldFirstMessage.js';
 import { getAgentType, listAgentTypes } from '../agents/registry.js';
 import { syncMondayDocumentsStatus } from '../agents/shared/mondayStatusSync.js';
@@ -36,12 +36,12 @@ import { capitalClientTaxYear, defaultTaxYear } from '../agents/shared/taxYear.j
 import { applyFormIntake, type FormAnswer } from '../agents/declarationOfCapital/formIntake.js';
 import { logger } from '../util/logger.js';
 import { recordAudit } from '../audit/audit.js';
-import { draftFirstEmail } from './draftFirstEmail.js';
+import { draftFirstMessage } from './draftFirstMessage.js';
 import { streamFile } from './fileStream.js';
 import { streamFilesZip, zipDownloadName, zipEntriesFor } from './filesZip.js';
 import { downloadBlob } from '../storage/blob.js';
 import { DueDateSchema } from './schemas.js';
-import { attachOpenTeamQuestion, attachRosterCost, toTeamQuestion, toWorkspaceClient, toWorkspaceEmail } from './workspaceSerialize.js';
+import { attachOpenTeamQuestion, attachRosterCost, toTeamQuestion, toWorkspaceClient, toWorkspaceMessage } from './workspaceSerialize.js';
 import { clientScope, isViewingAs } from './viewAs.js';
 import { accountantName } from '../agents/declarationOfCapital/teamQuestions.js';
 
@@ -121,7 +121,7 @@ workspaceRouter.get(
   wrap(async (req, res) => {
     const [clientSummaries, activity, filesTotal] = await Promise.all([
       dashboard.listClientSummariesForInstance(req.agentInstance!.id),
-      dashboard.listEmailActivityForInstance(req.agentInstance!.id, ACTIVITY_WINDOW_DAYS),
+      dashboard.listMessageActivityForInstance(req.agentInstance!.id, ACTIVITY_WINDOW_DAYS),
       dashboard.countFilesForInstance(req.agentInstance!.id),
     ]);
     res.json({ clients: clientSummaries, activity, filesTotal });
@@ -289,12 +289,12 @@ workspaceRouter.post(
         await clientDocuments.insert({ clientId: client.id, name: doc.name, description: doc.description ?? null });
       }
     }
-    // Respond before the LLM drafts the first email — the drafting takes seconds, and the
-    // conversation tab shows a "drafting…" placeholder until the scheduled email appears.
+    // Respond before the LLM drafts the first message — the drafting takes seconds, and the
+    // conversation tab shows a "drafting…" placeholder until the scheduled message appears.
     // Only follow-up agents initiate; an immediate_reply agent (customer service)
     // never drafts first, so kicking it off would leave the client in "drafting…" forever.
     if (getAgentType(req.agentInstance!.agent_type).conversationModel === 'scheduled_follow_up') {
-      draftFirstEmail(client.id);
+      draftFirstMessage(client.id);
     }
     publishInstanceClientsUpdated(req.agentInstance!.id);
     res.status(201).json({ client: toWorkspaceClient(client) });
@@ -310,12 +310,12 @@ workspaceRouter.get(
       return;
     }
 
-    // The pending BullMQ job id embeds the draft email id: send_email:<clientId>:<emailId>.
+    // The pending BullMQ job id embeds the draft message id: send_email:<clientId>:<messageId>.
     const job = await scheduledJobs.getForClient(client.id);
     let nextScheduled = null;
     if (job) {
       const draftId = job.bullmq_job_id.split(':')[2];
-      const draft = draftId ? await emails.getById(draftId) : null;
+      const draft = draftId ? await messages.getById(draftId) : null;
       nextScheduled = {
         scheduledFor: job.scheduled_for,
         sendFailedAt: job.send_failed_at,
@@ -394,8 +394,8 @@ workspaceRouter.patch(
         // Channel availability changed — let the agent re-decide the pending message.
         if (enabled.goal_status === 'pending') {
           await withClientLock(enabled.id, async () => {
-            await removeFutureEmail(enabled.id, 'channel_changed');
-            await setFutureEmail(enabled.id, 'channel_changed');
+            await removeFutureMessage(enabled.id, 'channel_changed');
+            await setFutureMessage(enabled.id, 'channel_changed');
           });
         }
       }
@@ -457,8 +457,8 @@ workspaceRouter.put(
     // Channel availability changed — let the agent re-decide the pending message.
     if (updated.goal_status === 'pending') {
       await withClientLock(updated.id, async () => {
-        await removeFutureEmail(updated.id, 'channel_changed');
-        await setFutureEmail(updated.id, 'channel_changed');
+        await removeFutureMessage(updated.id, 'channel_changed');
+        await setFutureMessage(updated.id, 'channel_changed');
       });
     }
     res.json({ client: toWorkspaceClient(updated) });
@@ -482,7 +482,7 @@ workspaceRouter.delete(
     // Cancel the pending BullMQ send under the client lock so an in-flight
     // draft/send settles first; work that re-reads the client afterwards finds
     // no live row and stops.
-    await withClientLock(client.id, () => removeFutureEmail(client.id, 'client_deleted'));
+    await withClientLock(client.id, () => removeFutureMessage(client.id, 'client_deleted'));
     // False = already deleted meanwhile (a double delete) — "not found", as above.
     if (!(await clients.markDeleted(client.id, req.agentInstance!.id, req.realUserId ?? req.userId ?? null))) {
       res.status(404).json({ error: 'Client not found.' });
@@ -554,20 +554,20 @@ workspaceRouter.get('/clients/:id/files/:fileId/download', serveFile('attachment
 workspaceRouter.get('/clients/:id/files/:fileId/view', serveFile('inline'));
 
 workspaceRouter.get(
-  '/clients/:id/emails',
+  '/clients/:id/messages',
   wrap(async (req, res) => {
     const client = await readableClient(req, uuidParam(req.params.id));
     if (!client) {
       res.status(404).json({ error: 'Client not found.' });
       return;
     }
-    res.json({ emails: (await emails.listForClient(client.id)).map(toWorkspaceEmail) });
+    res.json({ messages: (await messages.listForClient(client.id)).map(toWorkspaceMessage) });
   }),
 );
 
 // Pause switch for the agent's outreach. Pausing pulls the pending job out of the
 // queue but preserves the draft and its scheduled time; the paused flag then keeps
-// setFutureEmail from scheduling anything new when replies come in. Resuming restores
+// setFutureMessage from scheduling anything new when replies come in. Resuming restores
 // the preserved send as-is when its time is still in the future, and only redrafts
 // when that time passed while paused (or a reply obsoleted the draft). The flag is
 // flipped before taking the client lock so a send that is mid-flight re-plans into
@@ -595,7 +595,7 @@ workspaceRouter.put(
     let updated = paused;
 
     if (parsed.data.paused) {
-      await withClientLock(updated.id, () => pauseFutureEmail(updated.id));
+      await withClientLock(updated.id, () => pauseFutureMessage(updated.id));
     } else if (updated.goal_status === 'pending') {
       // Resuming an overdue-stopped or declined client hands it back to the
       // agent: drop the "handed off" markers (the overdue notified stamp stays
@@ -611,7 +611,7 @@ workspaceRouter.put(
       // board row's status column like the webhook does.
       if (
         getAgentType(req.agentInstance!.agent_type).manualKickoff === true &&
-        (await emails.listForClient(client.id)).length === 0
+        (await messages.listForClient(client.id)).length === 0
       ) {
         // Same pre-resolution the monday kickoff webhook runs: map the stored
         // questionnaire onto the checklist before the first draft is planned,
@@ -630,17 +630,17 @@ workspaceRouter.put(
         }
         void syncMondayDocumentsStatus(client.id);
       }
-      await withClientLock(client.id, () => resumeFutureEmail(client.id));
+      await withClientLock(client.id, () => resumeFutureMessage(client.id));
     }
     res.json({ client: toWorkspaceClient(updated) });
   }),
 );
 
 // Manual retry for a draft that failed (draft_failed_at set) or was abandoned mid-flight
-// (crash/restart killed setFutureEmail, leaving a stale drafting_since). The drafting
+// (crash/restart killed setFutureMessage, leaving a stale drafting_since). The drafting
 // stamp is refreshed before responding so the timeline flips straight back to the
 // "drafting…" placeholder, then the re-plan runs in the background like client creation;
-// a failure lands back in draft_failed_at via setFutureEmail's own bookkeeping.
+// a failure lands back in draft_failed_at via setFutureMessage's own bookkeeping.
 workspaceRouter.post(
   '/clients/:id/redraft',
   wrap(async (req, res) => {
@@ -661,8 +661,8 @@ workspaceRouter.post(
     await clients.markDraftingStarted(client.id);
     publishClientUpdated(client.id);
     withClientLock(client.id, async () => {
-      await removeFutureEmail(client.id, 'admin_redraft');
-      await setFutureEmail(client.id, 'admin_redraft');
+      await removeFutureMessage(client.id, 'admin_redraft');
+      await setFutureMessage(client.id, 'admin_redraft');
     }).catch((err) => logger.error('manual redraft failed', err, { clientId: client.id }));
     res.status(202).json({ ok: true });
   }),
@@ -672,7 +672,7 @@ workspaceRouter.post(
 // answer for the agent to relay, or "I answered the client myself" with an
 // optional note. Open to the accountant, a staff viewer (viewerAccess.ts) and
 // an admin viewing as. The first closing stands; a second one is refused. The
-// agent is then run once (fire and forget, like a redraft) — setFutureEmail
+// agent is then run once (fire and forget, like a redraft) — setFutureMessage
 // returns quietly for a paused, completed or declined client, so the answer is
 // stored and nothing is scheduled.
 workspaceRouter.post(
@@ -720,7 +720,7 @@ workspaceRouter.post(
       detail: { clientName: client.name, questionId: closed.id, how: closed.closed_how, textLength: text.length, by: actorName, question: closed.question },
     });
     publishClientUpdated(client.id);
-    withClientLock(client.id, () => setFutureEmail(client.id, 'team_answer')).catch((err) =>
+    withClientLock(client.id, () => setFutureMessage(client.id, 'team_answer')).catch((err) =>
       logger.error('planner run after a team question closed failed', err, { clientId: client.id, questionId: closed.id }),
     );
     res.json({ question: toTeamQuestion(closed) });
@@ -737,9 +737,9 @@ workspaceRouter.post(
       res.status(404).json({ error: 'Client not found.' });
       return;
     }
-    const result = await withClientLock(client.id, () => sendFutureEmailNow(client.id));
+    const result = await withClientLock(client.id, () => sendFutureMessageNow(client.id));
     if (result === 'none_scheduled') {
-      res.status(409).json({ error: 'There is no scheduled email to send.' });
+      res.status(409).json({ error: 'There is no scheduled message to send.' });
       return;
     }
     if (result === 'awaiting_review') {

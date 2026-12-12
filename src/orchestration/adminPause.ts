@@ -2,8 +2,8 @@ import { isCollectorType } from '../agents/collectorTypes.js';
 import * as clients from '../db/queries/clients.js';
 import * as agentInstances from '../db/queries/agentInstances.js';
 import { withClientLock } from '../db/withClientLock.js';
-import { removeFutureEmail } from './removeFutureEmail.js';
-import { setFutureEmail } from './setFutureEmail.js';
+import { removeFutureMessage } from './removeFutureMessage.js';
+import { setFutureMessage } from './setFutureMessage.js';
 import { logger } from '../util/logger.js';
 import type { AgentInstanceRow, ClientRow } from '../db/types.js';
 
@@ -48,8 +48,8 @@ export async function replanClientsAfterUnpause(clientIds: string[]): Promise<vo
         if (!client) return;
         if (client.goal_status === 'complete' || client.paused || client.admin_paused) return;
         if (await adminCommsPaused(client)) return; // instance still paused
-        await removeFutureEmail(clientId, 'admin_pause');
-        await setFutureEmail(clientId, 'admin_unpause');
+        await removeFutureMessage(clientId, 'admin_pause');
+        await setFutureMessage(clientId, 'admin_unpause');
       });
     } catch (err) {
       logger.error('unpause replan failed for client', err, { clientId });

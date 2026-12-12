@@ -46,7 +46,7 @@ const {
 const { cacheMarksOf, sentRequestOf, splitInputBlocks } = await import('../src/llm/wireRequest.js');
 const { generateContentAnthropic } = await import('../src/llm/anthropic.js');
 const { generateContentOpenAI } = await import('../src/llm/openai.js');
-type EmailRow = import('../src/db/types.js').EmailRow;
+type MessageRow = import('../src/db/types.js').MessageRow;
 type ClientRow = import('../src/db/types.js').ClientRow;
 type DocumentFileRow = import('../src/db/types.js').DocumentFileRow;
 type DecisionContext = import('../src/agents/declarationOfCapital/decisionSchema.js').DecisionContext;
@@ -141,7 +141,7 @@ describe('the fence token of the planner', () => {
 
 const TOKEN = 'a1b2c3d4';
 let clock = Date.parse('2026-11-20T08:00:00.000Z');
-const message = (id: string, direction: 'inbound' | 'outbound', body: string, overrides: Partial<EmailRow> = {}): EmailRow =>
+const message = (id: string, direction: 'inbound' | 'outbound', body: string, overrides: Partial<MessageRow> = {}): MessageRow =>
   ({
     id,
     direction,
@@ -154,13 +154,13 @@ const message = (id: string, direction: 'inbound' | 'outbound', body: string, ov
     sent_at: new Date((clock += 60_000)),
     created_at: new Date(clock),
     ...overrides,
-  }) as unknown as EmailRow;
+  }) as unknown as MessageRow;
 
-const file = (id: string, emailId: string, overrides: Record<string, unknown> = {}): DocumentFileRow =>
+const file = (id: string, messageId: string, overrides: Record<string, unknown> = {}): DocumentFileRow =>
   ({
     id,
     client_id: 'client-1',
-    email_id: emailId,
+    message_id: messageId,
     client_document_id: null,
     provider_attachment_id: `MM-${id}`,
     filename: `${id}.pdf`,
@@ -183,7 +183,7 @@ const analysed = {
 };
 
 describe('splitThreadAtLastOutbound', () => {
-  const ids = (rows: EmailRow[]) => rows.map((r) => r.id);
+  const ids = (rows: MessageRow[]) => rows.map((r) => r.id);
 
   it('a thread that ends with the agent: everything is earlier, nothing is new', () => {
     const { earlier, fresh } = splitThreadAtLastOutbound([message('m1', 'inbound', 'a'), message('m2', 'outbound', 'b')]);
@@ -270,7 +270,7 @@ describe('the input of the planner (buildPrompt)', () => {
   const eight = [1, 2, 3, 4].flatMap((n) => [message(`in${n}`, 'inbound', `הודעת לקוח ${n}`), message(`out${n}`, 'outbound', `תשובה ${n}`)]);
   const draft = message('d1', 'outbound', 'טיוטה שלא נשלחה', { status: 'draft' } as never);
   const question = { id: 'q1', question: 'האם יש שכר טרחה?', reason: '', to_name: 'דנה', to_match: 'staff', asked_at: new Date('2026-11-20T09:00:00.000Z'), closed_at: null } as never;
-  const build = (history: EmailRow[], files: DocumentFileRow[], now: Date) =>
+  const build = (history: MessageRow[], files: DocumentFileRow[], now: Date) =>
     buildPrompt(client, null, history, [], files, now, undefined, [], 2025, undefined, [draft], [], false, null, new Map(), new Map(), [question]);
 
   it('orders the sections: earlier conversation, stable sections, volatile sections (RUN CONTEXT last), new messages last', () => {
@@ -474,7 +474,7 @@ describe('the input of the planner (buildPrompt)', () => {
   // openspec `cache-submitted-questionnaire`: the questionnaire is fixed after kickoff, so it opens the input.
   describe('a client with a submitted questionnaire', () => {
     const answered = { ...client, agent_fields: { form_answers: [{ question: 'האם יש לך רכב?', answer: 'כן, סובארו ירוקה משנת 2011' }] } } as unknown as ClientRow;
-    const buildAnswered = (history: EmailRow[], files: DocumentFileRow[], now: Date) =>
+    const buildAnswered = (history: MessageRow[], files: DocumentFileRow[], now: Date) =>
       buildPrompt(answered, null, history, [], files, now, undefined, [], 2025, undefined, [draft], [], false, null, new Map(), new Map(), [question]);
     const open = `--- SUBMITTED QUESTIONNAIRE [${token}] ---`;
 

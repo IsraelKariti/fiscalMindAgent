@@ -144,11 +144,11 @@ records `client.kickoff_refused`, and nothing is drafted; the header shows
 email, which clears the stamp. The webhook still answers 200.
 Since 2026-10-11 the kickoff **does not unpause** the client (openspec
 `first-message-approval`): the planner runs in hold mode (`PlanHints.hold`,
-derived in `setFutureEmail` from paused + manual-kickoff + no sent/received
+derived in `setFutureMessage` from paused + manual-kickoff + no sent/received
 message), `scheduleDraftMessage` stores the draft and mirrors its planned time
 in `scheduled_jobs` but queues no send — the exact state a pause leaves behind,
 so the timeline shows the text with the paused note and a Resume button. The
-accountant's Resume is the approval: `resumeFutureEmail` restores the same
+accountant's Resume is the approval: `resumeFutureMessage` restores the same
 draft for its planned time, or — when that time passed — sends the same draft
 immediately (the workspace warns in an in-app modal first; this late-resume
 rule applies to every preserved draft, not only the first). A draft held for
@@ -162,7 +162,7 @@ Since 2026-11-04 the hold is a **per-instance admin setting**
 only when `enrollsPaused` (`orchestration/holdRule.ts`: manual kickoff AND
 approval on) says so — `enrollDeclarationClient` and the import scan both ask
 it. With approval **off** the client enrolls *running*, so the same
-`draftFirstEmail` call takes the normal path (draft stored, send queued for
+`draftFirstMessage` call takes the normal path (draft stored, send queued for
 its planned time) and no Resume is needed; the kickoff route's `isStartable`
 therefore no longer looks at `paused` (`kickoffStartable`: goal open, no
 messages, no draft in flight or stored). The switch applies to clients
@@ -530,7 +530,7 @@ Industry pattern followed: one app with an agent registry
   hides an instance; **never DELETE an instance row — clients cascade off it
   and the agent's data would be destroyed.**
 - **Kill switches** — `agent_instances.enabled` is re-checked at act time
-  wherever work runs deferred (queued sends in `sendEmailWorker`, document-fetch
+  wherever work runs deferred (queued sends in `sendMessageWorker`, document-fetch
   jobs in the runner), not only on inbound webhooks and daily scans, so
   disabling an agent also drains its in-flight work. The org-wide emergency
   stop is the `platform_kill_switch` app-setting (`src/agents/killSwitch.ts`,
@@ -558,7 +558,7 @@ Industry pattern followed: one app with an agent registry
   as closes one either with an answer (the next planner cycle relays it in
   plain words) or as "I answered the client myself" with an optional note
   (the cycle continues the collection without repeating it). Both closings
-  wake the agent once (`setFutureEmail` under the client lock; quiet for a
+  wake the agent once (`setFutureMessage` under the client lock; quiet for a
   paused / completed / declined client). The prompt's TEAM QUESTIONS section
   shows every question with its state; an open question blocks only its own
   topic — files, clarifications and reminders go on. The sidebar badges a
@@ -590,7 +590,7 @@ Industry pattern followed: one app with an agent registry
   `markOverdueStopped`, the two `updateDetails*` writes — plus
   `dashboard.ts` (summaries, activity, file counts),
   `agentInstances.listAllWithClientCounts` and the admin review queue. Work
-  in flight that re-reads its client (`setFutureEmail`, `sendEmailWorker`,
+  in flight that re-reads its client (`setFutureMessage`, `sendMessageWorker`,
   `resyncScheduledJobs`, the document-fetch runner, `plan.ts`' fresh read)
   finds `null` and ends with a log line; an inbound message from a deleted
   client's number is an unknown number unless a live client has it. Display
@@ -620,13 +620,13 @@ Industry pattern followed: one app with an agent registry
   `createTestClient` (`testClient.ts`): `enrollDeclarationClient`
   (`kickoff.ts`, shared with the monday kickoff — paused, synthetic email,
   identity on `agent_fields`, catalog seeded), `applyFormIntake` when
-  answers were typed, `draftFirstEmail` (held, the client is paused),
+  answers were typed, `draftFirstMessage` (held, the client is paused),
   audit `client.test_created` with the admin as actor. Nothing on monday is
   read or written. **Visibility**: the accountant never sees a test client.
   Every accountant-facing roster query carries `is_test = false`:
   `clients.listForInstance` (default; `{ includeTest: true }` for the
   admin's list), `listOverdueForAgentTypes`,
-  `dashboard.listClientSummariesForInstance` / `listEmailActivityForInstance`
+  `dashboard.listClientSummariesForInstance` / `listMessageActivityForInstance`
   / `countFilesForInstance`, `agentInstances.listAllWithClientCounts` — add
   the clause to any new roster query. By-id loads in the workspace router
   and the agent router all pass `clientScope(req)` (`src/api/viewAs.ts`:
@@ -688,17 +688,17 @@ Industry pattern followed: one app with an agent registry
   custom dates do not.
 - **Draft outcomes + admin analytics tab** (openspec
   `discarded-message-analytics`, migration 076): every outbound draft records
-  what started the planning cycle that wrote it (`emails.plan_trigger`, a
-  `PlanTrigger` every `setFutureEmail` caller passes: `client_message`,
+  what started the planning cycle that wrote it (`messages.plan_trigger`, a
+  `PlanTrigger` every `setFutureMessage` caller passes: `client_message`,
   `agent_message_sent`, `file_verification`, `document_fetch`, `kickoff`,
   `team_answer`, `admin_redraft`, `review_regenerate`, `admin_unpause`,
   `resume`, `goal_reopened`, `channel_changed`), its planned send time
   (`scheduled_for`, kept after the `scheduled_jobs` mirror row goes) and the
-  cycle id (`plan_run_id`, minted by `setFutureEmail`, carried on
+  cycle id (`plan_run_id`, minted by `setFutureMessage`, carried on
   `PlanHints`, written on every `llm_calls` row of the cycle through
   `LlmCallLogContext.planRunId`) — so a draft's cost is the sum of its cycle's
   call rows (null = unknown for pre-076 drafts, never zero).
-  `removeFutureEmail(clientId, reason)` stamps the cancelled draft
+  `removeFutureMessage(clientId, reason)` stamps the cancelled draft
   (`discarded_at`, `discard_reason` — a `DiscardReason` every caller names;
   `emails.markDiscarded` guards on status draft/held so a sent row is never
   stamped; review-superseded rows get the same stamp). The migration backfills
@@ -917,7 +917,7 @@ Industry pattern followed: one app with an agent registry
   send; collectors), `'immediate_reply'` (support agents, reserved), `'none'`
   (periodic agents, reserved).
 - `planNextAction(ctx)` — one planning step for one client. Runs inside
-  `setFutureEmail`'s generic wrapper (complete/paused guards, drafting stamps,
+  `setFutureMessage`'s generic wrapper (complete/paused guards, drafting stamps,
   failure recording) — keep that contract.
 - `onInboundMessage(ctx, evt)` — reaction after the shared webhook half
   (routing, dedupe, attachment/media ingestion) stored an inbound message.
@@ -1139,7 +1139,7 @@ flag and the same job plans again after the quiet window. Not deferred: the
 document-fetch OTP fast path (returns before `requestReplan`) and the fixed reply
 to a blocked message. Worker boot re-requests a lost job for clients with a
 recent `drafting_since` or `processing_since` and nothing scheduled (`recoverLostReplans`). New
-inbound reactions must call `requestReplan`, never `setFutureEmail` directly.
+inbound reactions must call `requestReplan`, never `setFutureMessage` directly.
 
 **Inbound files are fetched with a retry, and a lost file is a trace step**
 (2026-09-24, openspec `inbound-files`): both channels go through
@@ -1161,13 +1161,13 @@ of the input, "Attachments the client sent … the platform could NOT store …
 ask the client to send them again" (`lostFiles.ts`). Before this, a lost download was one `logger.error` line
 and the model guessed from the caption that "the file did not arrive".
 
-Dispatch seams: `src/orchestration/setFutureEmail.ts` (generic dispatcher),
+Dispatch seams: `src/orchestration/setFutureMessage.ts` (generic dispatcher),
 `src/webhook/onInbound{Email,WhatsApp}.ts` (reaction half),
 `src/webhook/analyzeStoredFile.ts`, `src/agents/resolve.ts`
 (`loadAgentContext(client)` → instance + definition + accountant).
 
 Shared infrastructure (agent-agnostic, reuse as-is): Resend/Twilio transport,
-`emails` messages table, BullMQ delayed-send queue + `scheduled_jobs` +
+`messages` table, BullMQ delayed-send queue + `scheduled_jobs` +
 `withClientLock`, Azure blob storage, Gemini plumbing (`src/llm/`), auth /
 tenancy / admin impersonation / monday token auth.
 
@@ -1376,9 +1376,9 @@ three after `requireMondayUser`:
   the planner ends the run with `goal_complete`, and the accountant's manual
   change that settles the last row completes it in `router.ts` ·
   `onDocumentsChanged`): the
-  agent stops (guards in `setFutureEmail`/`sendEmailWorker`) and emails the
+  agent stops (guards in `setFutureMessage`/`sendMessageWorker`) and emails the
   accountant — `notifyAccountant.ts`, sent from a no-reply platform address
-  to their login address, deliberately *not* stored in `emails` (that table is
+  to their login address, deliberately *not* stored in `messages` (that table is
   the client conversation). Its record is the client's trace (openspec
   `conversation-trace`): every accountant notification (goal complete,
   claimed documents, verification problem, overdue) writes an
@@ -1423,7 +1423,7 @@ three after `requireMondayUser`:
   `agent_instances.collection_window_days` (integer 1..365, default 14,
   admin-set on the agent page via `POST /api/admin/agent-collection-window`,
   shown as `collectionWindowDays` in the admin agents payload). When the
-  agent's first message to a client is delivered — `sendEmailWorker` reads
+  agent's first message to a client is delivered — `sendMessageWorker` reads
   `emails.hasDeliveredOutbound` before the send and, when it was false and
   the send succeeded, calls the agent type's `onFirstContact` hook before
   the replan — `collectionWindow.ts` · `startCollectionWindow` stamps
@@ -2051,7 +2051,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   multimodal file variant (margins, footers, tiny/low-contrast text), fails
   closed; (3) `validate_injection_scan` — a hit must quote the reviewed text
   verbatim, a clean verdict carries no evidence, a rejected proof never flips
-  a hit. A hit on a message sets `emails.blocked` (migration 054): the
+  a hit. A hit on a message sets `messages.blocked` (migration 054): the
   transcript shows `[message withheld …]`, the client gets a fixed WhatsApp
   reply with no model consulted (`BLOCKED_REPLY_HE`), and the re-plan still
   runs so the follow-up chain survives. A hit on a file sets
@@ -2078,7 +2078,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   one range; audited on the parent file) → when 2+ documents are accepted,
   `cutPdf` makes one child PDF per range, each stored as an ordinary
   `document_files` row (`parent_file_id`, `page_from`, `page_to`, the parent's
-  `email_id`, attachment id `<parent>#p<from>-<to>` so a re-run inserts
+  `message_id`, attachment id `<parent>#p<from>-<to>` so a re-run inserts
   nothing) → the parent gets `analysis_status = 'split'` → **each child goes
   through the unchanged classifier** (one file, one verdict) and then links and
   verifies like any file. Children skip the injection layers (the whole parent
@@ -2426,7 +2426,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `withhold_reply` on older trails), applies the
   message-independent state changes, verifies every just-collected document
   inline (one after the other, under the caller's client lock and inside the
-  same `setFutureEmail` drafting attempt, so a restart cannot lose the reply;
+  same `setFutureMessage` drafting attempt, so a restart cannot lose the reply;
   a throwing verification is logged and skipped), records ONE
   `planner.rerun_after_verification` step listing each document with its
   outcome (approved / reopened / stalled / skipped / error), and calls
@@ -2528,7 +2528,7 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `DiscardedDraftRow` bubble at its `createdAt` with a "טיוטה שנזנחה" badge
   and no controls, its call shows like any call, and its step shows when the
   code steps toggle is on as well. Discarded drafts never enter
-  `visibleEmails`, so the message count and the "no messages" notice ignore
+  `visibleMessages`, so the message count and the "no messages" notice ignore
   them; the channel filter applies to them like to messages.
 - **Apply phase** (openspec `conversation-trace`, 2026-11-11): after the
   gate accepts the answer, `plan.ts` executes the tool calls in a fixed

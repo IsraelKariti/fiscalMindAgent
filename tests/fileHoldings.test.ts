@@ -7,7 +7,7 @@ import { filesByMessage } from '../src/agents/declarationOfCapital/prompt.js';
 const buildFilesSection = (_token: string, ...args: Parameters<typeof filesByMessage>): string => [...filesByMessage(...args).values()].join('\n\n');
 
 import { CAPITAL_DOCUMENT_CATALOG, isEmployerBound, isInstitutionBound } from '../src/agents/declarationOfCapital/catalog.js';
-import type { DocumentFileRow, EmailRow, FileAnalysis } from '../src/db/types.js';
+import type { DocumentFileRow, MessageRow, FileAnalysis } from '../src/db/types.js';
 
 const TOKEN = 'tok123';
 
@@ -23,7 +23,7 @@ const inbound = {
   screen_pending: false,
   sent_at: null,
   created_at: new Date('2026-09-19T08:00:00.000Z'),
-} as unknown as EmailRow;
+} as unknown as MessageRow;
 
 const analysis = (over: Partial<FileAnalysis> = {}): FileAnalysis => ({
   document_kind: 'דוח שנתי ואישור מס להצהרת הון',
@@ -43,7 +43,7 @@ const lineFor = (a: FileAnalysis): string => {
   const file = {
     id: 'file-1',
     client_id: 'client-1',
-    email_id: 'msg-1',
+    message_id: 'msg-1',
     client_document_id: null,
     filename: 'clal.pdf',
     label: null,

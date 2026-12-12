@@ -1,4 +1,4 @@
-import type { AdminConversation, AdminConversationMessage, AdminConversationStep, Email, LlmCallSummary } from '../api.js';
+import type { AdminConversation, AdminConversationMessage, AdminConversationStep, Message, LlmCallSummary } from '../api.js';
 
 /**
  * Admin-only trace rows woven between the messages: the LLM calls and the
@@ -14,7 +14,7 @@ export type TraceEntry =
   | { kind: 'step'; at: number; step: AdminConversationStep }
   | { kind: 'draft'; at: number; message: AdminConversationMessage };
 
-export type TimelineRow = { kind: 'message'; at: number; email: Email; index: number } | TraceEntry;
+export type TimelineRow = { kind: 'message'; at: number; message: Message; index: number } | TraceEntry;
 
 const ROW_RANK = { step: 0, call: 1, message: 2, draft: 2 } as const;
 
@@ -43,11 +43,11 @@ export interface TraceToggles {
  * show like any call, and their steps show when the code steps toggle is on
  * as well (a step of a draft the viewer cannot see is noise again).
  */
-export function mergeTrace(emails: Email[], trace: AdminConversation | null, show: TraceToggles): TimelineRow[] {
-  const rows: TimelineRow[] = emails.map((email, index) => ({
+export function mergeTrace(messages: Message[], trace: AdminConversation | null, show: TraceToggles): TimelineRow[] {
+  const rows: TimelineRow[] = messages.map((message, index) => ({
     kind: 'message',
-    at: Date.parse(email.sent_at ?? email.created_at),
-    email,
+    at: Date.parse(message.sent_at ?? message.created_at),
+    message,
     index,
   }));
   if (!trace) return rows;

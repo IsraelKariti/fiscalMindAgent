@@ -149,7 +149,7 @@ export interface ClientDeclineDeps {
   markDeclined: (clientId: string) => Promise<ClientRow | null>;
   /** Mirrors the (now red) dot to the board's documents status column; fire-and-forget. */
   syncDocumentsStatus: (clientId: string) => Promise<void>;
-  removeFutureEmail: (clientId: string) => Promise<void>;
+  removeFutureMessage: (clientId: string) => Promise<void>;
   clearDraftingState: (clientId: string) => Promise<void>;
   channelState: (client: ClientRow, now: Date) => Promise<{ allowed: boolean; windowOpen: boolean }>;
   getSender: (instanceId: string) => Promise<{ phone_number: string } | null>;
@@ -188,7 +188,7 @@ export async function handleClientDeclineWith(ctx: AgentContext, source: Decline
     return { handled: false, ackSent: false };
   }
   void deps.syncDocumentsStatus(client.id);
-  await deps.removeFutureEmail(client.id);
+  await deps.removeFutureMessage(client.id);
   await deps.clearDraftingState(client.id);
   const audit = { agentInstanceId: client.agent_instance_id, clientId: client.id };
   deps.recordAudit({ ...audit, actorType: 'agent', action: 'client.declined', detail: { clientName: client.name, source } });

@@ -1,7 +1,7 @@
 /**
  * Phase-5 API-level e2e for the capital-declaration intake surface, against
  * the running dev stack. Deliberately LLM-free and send-free: the test client
- * is created paused directly in the DB (no draftFirstEmail), only document
+ * is created paused directly in the DB (no draftFirstMessage), only document
  * PATCH transitions are exercised, and the client is deleted at the end.
  * The session cookie stays in memory — never printed.
  */

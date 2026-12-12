@@ -141,10 +141,10 @@ export async function getByIdForInstance(
 /**
  * The sidebar order (openspec `client-list-order`): the last message really
  * sent or received, newest first; a client with none is placed by the time it
- * was added. Same "last message" as emails.lastMessageAtByClient.
+ * was added. Same "last message" as messages.lastMessageAtByClient.
  */
 const LAST_MESSAGE_ORDER = `COALESCE(
-      (SELECT MAX(COALESCE(e.sent_at, e.created_at)) FROM emails e
+      (SELECT MAX(COALESCE(e.sent_at, e.created_at)) FROM messages e
        WHERE e.client_id = c.id AND e.status IN ('sent', 'received')),
       c.created_at) DESC, c.created_at DESC, c.id`;
 
@@ -459,7 +459,7 @@ export async function listDeliveredWithoutPlan(delaySeconds: number): Promise<{ 
     `SELECT c.id, e.sent_at
      FROM clients c
      JOIN LATERAL (
-       SELECT status, sent_at FROM emails
+       SELECT status, sent_at FROM messages
        WHERE client_id = c.id AND direction = 'outbound' AND discarded_at IS NULL
        ORDER BY created_at DESC LIMIT 1
      ) e ON TRUE

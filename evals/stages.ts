@@ -64,7 +64,7 @@ import type {
   ClientRow,
   DocumentFileRow,
   DocumentStatus,
-  EmailRow,
+  MessageRow,
   TeamQuestionRow,
   UserRow,
   WaTemplatePurpose,
@@ -944,7 +944,7 @@ function documentRows(c: DecideCase, taxYear: number): ClientDocumentRow[] {
   });
 }
 
-function threadRows(c: DecideCase): EmailRow[] {
+function threadRows(c: DecideCase): MessageRow[] {
   return c.thread.map((m) => {
     const at = new Date(m.at);
     return {
@@ -953,7 +953,7 @@ function threadRows(c: DecideCase): EmailRow[] {
       direction: m.direction,
       status: m.direction === 'inbound' ? 'received' : 'sent',
       channel: m.channel ?? 'whatsapp',
-      message_id: null,
+      provider_message_id: null,
       resend_id: null,
       subject: '',
       body: m.body,
@@ -975,14 +975,14 @@ function threadRows(c: DecideCase): EmailRow[] {
   });
 }
 
-function unsentDraftRows(c: DecideCase): EmailRow[] {
+function unsentDraftRows(c: DecideCase): MessageRow[] {
   return (c.unsent_drafts ?? []).map((d, i) => ({
     id: `draft-${i + 1}`,
     client_id: 'client-eval',
     direction: 'outbound',
     status: d.held ? 'held' : 'draft',
     channel: 'whatsapp',
-    message_id: null,
+    provider_message_id: null,
     resend_id: null,
     subject: '',
     body: d.body,
@@ -1025,7 +1025,7 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     return {
       id: f.id,
       client_id: 'client-eval',
-      email_id: f.message_id,
+      message_id: f.message_id,
       client_document_id: f.linked_document_id ?? null,
       provider_attachment_id: `eval-${f.id}`,
       blob_key: `eval/${f.id}`,

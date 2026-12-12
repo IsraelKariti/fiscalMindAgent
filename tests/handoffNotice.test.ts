@@ -14,7 +14,7 @@ import { sendWhatsAppTemplateAndRecord } from '../src/twilio/sendAndRecord.js';
 import { isBlockedLocalDate } from '../src/agents/shared/sendAtGuard.js';
 import { splitTemplatesByPurpose } from '../src/agents/declarationOfCapital/templatePurpose.js';
 import { normalizeFollowUpMessage, type DecisionContext } from '../src/agents/declarationOfCapital/decisionSchema.js';
-import type { ClientRow, EmailRow, WaTemplateRow } from '../src/db/types.js';
+import type { ClientRow, MessageRow, WaTemplateRow } from '../src/db/types.js';
 
 // openspec `handoff-notice`: one fixed template to the client on the business
 // morning after the agent stopped at the end of the collection window.
@@ -204,10 +204,10 @@ describe('sendWhatsAppTemplateAndRecord', () => {
         insertDraft: async (_id, args) => {
           log.push('insert');
           inserted = args;
-          return { id: 'e1' } as EmailRow;
+          return { id: 'e1' } as MessageRow;
         },
         markSent: async (id, args) => {
-          log.push(`sent:${id}:${args.messageId}`);
+          log.push(`sent:${id}:${args.providerMessageId}`);
         },
         audit: ((event: Record<string, unknown>) => {
           audited = event;
@@ -233,7 +233,7 @@ describe('sendWhatsAppTemplateAndRecord', () => {
           },
           insertDraft: async () => {
             log.push('insert');
-            return { id: 'e1' } as EmailRow;
+            return { id: 'e1' } as MessageRow;
           },
           markSent: async () => {},
           audit: (() => {}) as never,

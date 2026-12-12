@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ClientAnswer, Email } from '../api';
+import type { ClientAnswer, Message } from '../api';
 import { useWorkspaceApi } from '../agents/ApiContext';
 import { formatTimestamp } from '../format';
 import { useT } from '../i18n';
@@ -15,13 +15,13 @@ import { answersSummary, isAnswered } from './answersSummary';
  * again whenever the conversation changes, so a new answer shows up without a
  * reload.
  */
-export function AnswersCard({ clientId, emails, focusMessage }: { clientId: string; emails: readonly Email[]; focusMessage: (messageId: string) => void }) {
+export function AnswersCard({ clientId, messages, focusMessage }: { clientId: string; messages: readonly Message[]; focusMessage: (messageId: string) => void }) {
   const { t } = useT();
   const api = useWorkspaceApi();
   const [answers, setAnswers] = useState<ClientAnswer[] | null>(null);
   const [failed, setFailed] = useState(false);
   // The conversation's length and newest message: a change means the agent may have recorded an answer.
-  const conversationMark = `${emails.length}:${emails[emails.length - 1]?.id ?? ''}`;
+  const conversationMark = `${messages.length}:${messages[messages.length - 1]?.id ?? ''}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -41,7 +41,7 @@ export function AnswersCard({ clientId, emails, focusMessage }: { clientId: stri
   }, [api, clientId, conversationMark]);
 
   const summary = answersSummary(answers ?? []);
-  const inConversation = new Set(emails.map((e) => e.id));
+  const inConversation = new Set(messages.map((e) => e.id));
 
   return (
     <section className="card panel">

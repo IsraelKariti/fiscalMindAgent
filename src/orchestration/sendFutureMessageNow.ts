@@ -1,8 +1,8 @@
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
 import { awaitsAdminReview } from './reviewWait.js';
-import { sendEmailQueue } from '../queue/sendEmailQueue.js';
+import { sendMessageQueue } from '../queue/sendMessageQueue.js';
 import { logger } from '../util/logger.js';
 
 export type SendNowResult = 'promoted' | 'already_sending' | 'none_scheduled' | 'send_failed' | 'awaiting_review';
@@ -15,9 +15,9 @@ export type SendNowResult = 'promoted' | 'already_sending' | 'none_scheduled' | 
  * unparseable — the caller then logs and falls back.
  */
 export async function enqueuePreservedSendNow(clientId: string, bullmqJobId: string): Promise<boolean> {
-  const [, jobClientId, emailId] = bullmqJobId.split(':');
-  if (!jobClientId || !emailId) return false;
-  await sendEmailQueue.add('send_email', { clientId: jobClientId, emailId }, { jobId: bullmqJobId });
+  const [, jobClientId, messageId] = bullmqJobId.split(':');
+  if (!jobClientId || !messageId) return false;
+  await sendMessageQueue.add('send_email', { clientId: jobClientId, messageId }, { jobId: bullmqJobId });
   await scheduledJobs.upsertForClient(clientId, bullmqJobId, new Date());
   publishClientUpdated(clientId);
   return true;
@@ -28,7 +28,7 @@ export async function enqueuePreservedSendNow(clientId: string, bullmqJobId: str
  * picks it up and sends within seconds. Call under withClientLock so it can't
  * race a redraft swapping the job out.
  */
-export async function sendFutureEmailNow(clientId: string): Promise<SendNowResult> {
+export async function sendFutureMessageNow(clientId: string): Promise<SendNowResult> {
   const row = await scheduledJobs.getForClient(clientId);
   if (!row) return 'none_scheduled';
   // A failed send has its own recovery path (retryFailedSend); the UI disables
@@ -38,9 +38,9 @@ export async function sendFutureEmailNow(clientId: string): Promise<SendNowResul
   // approved can only end up held by the worker, so refuse before touching the
   // queue — a stale tab must not promote the job or restamp the planned time.
   const [, , draftId] = row.bullmq_job_id.split(':');
-  if (draftId && awaitsAdminReview(await emails.getById(draftId))) return 'awaiting_review';
+  if (draftId && awaitsAdminReview(await messages.getById(draftId))) return 'awaiting_review';
 
-  const job = await sendEmailQueue.getJob(row.bullmq_job_id);
+  const job = await sendMessageQueue.getJob(row.bullmq_job_id);
   if (!job) {
     // Redis lost the job (wipe/eviction before the boot resync ran). The row is
     // the durable mirror — re-enqueue the same draft to fire right away.
@@ -67,9 +67,9 @@ export async function sendFutureEmailNow(clientId: string): Promise<SendNowResul
     // draft is parked awaiting admin review — keep the row (the accountant's
     // "scheduled" bubble must not vanish) and report ok; the admin's approval
     // will re-enqueue the actual send.
-    const [, , heldEmailId] = row.bullmq_job_id.split(':');
-    if (heldEmailId) {
-      const draft = await emails.getById(heldEmailId);
+    const [, , heldMessageId] = row.bullmq_job_id.split(':');
+    if (heldMessageId) {
+      const draft = await messages.getById(heldMessageId);
       if (draft?.status === 'held') return 'already_sending';
     }
     // Otherwise drop the stale row so the timeline stops showing a phantom

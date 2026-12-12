@@ -1,9 +1,9 @@
 import { Worker, type Job } from 'bullmq';
 import { bullOpts } from './connection.js';
-import { SEND_EMAIL_QUEUE_NAME } from './sendEmailQueue.js';
+import { SEND_MESSAGE_QUEUE_NAME } from './sendMessageQueue.js';
 import { withClientLock } from '../db/withClientLock.js';
 import * as clients from '../db/queries/clients.js';
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as users from '../db/queries/users.js';
@@ -12,8 +12,8 @@ import { formatFrom, resolveSenderMailbox } from '../agents/instanceEmail.js';
 import { sendEmail } from '../resend/send.js';
 import { sendWhatsAppTemplate, sendWhatsAppText } from '../twilio/send.js';
 import { publishClientUpdated, publishInstanceClientsUpdated } from '../events/clientEvents.js';
-import { removeFutureEmail } from '../orchestration/removeFutureEmail.js';
-import { setFutureEmail } from '../orchestration/setFutureEmail.js';
+import { removeFutureMessage } from '../orchestration/removeFutureMessage.js';
+import { setFutureMessage } from '../orchestration/setFutureMessage.js';
 import { requestReplanAfterSend } from '../orchestration/requestReplan.js';
 import { isWhatsAppWindowOpen } from '../orchestration/whatsappWindow.js';
 import { agentWorkBlocked } from '../agents/killSwitch.js';
@@ -22,10 +22,12 @@ import { sendReviewReminderEmail } from '../orchestration/reviewAlert.js';
 import { recordAudit } from '../audit/audit.js';
 import { getAgentTypeIfKnown } from '../agents/registry.js';
 import { logger } from '../util/logger.js';
-import type { AgentInstanceRow, ClientRow, EmailRow } from '../db/types.js';
+import type { AgentInstanceRow, ClientRow, MessageRow } from '../db/types.js';
 
-export async function onScheduledSend(job: Job<{ clientId: string; emailId: string }>): Promise<void> {
-  const { clientId, emailId } = job.data;
+export async function onScheduledSend(job: Job<{ clientId: string; messageId: string }>): Promise<void> {
+  const { clientId } = job.data;
+  // A send queued before the rename of migration 098 carries the id under the old key `emailId`.
+  const messageId = job.data.messageId ?? (job.data as { emailId?: string }).emailId ?? '';
 
   await withClientLock(clientId, async () => {
     const client = await clients.getById(clientId);
@@ -48,7 +50,7 @@ export async function onScheduledSend(job: Job<{ clientId: string; emailId: stri
     // touch BullMQ, so the check has to happen here at send time.
     const blocked = await agentWorkBlocked(client);
     if (blocked) {
-      logger.warn('agent disabled, dropping queued send', { clientId, emailId, reason: blocked });
+      logger.warn('agent disabled, dropping queued send', { clientId, messageId, reason: blocked });
       return;
     }
     const instance = client.agent_instance_id ? await agentInstances.getById(client.agent_instance_id) : null;
@@ -56,15 +58,15 @@ export async function onScheduledSend(job: Job<{ clientId: string; emailId: stri
       // Admin emergency brake (048): swallow the due send silently. The draft
       // and the scheduled_jobs mirror stay, so the accountant's timeline keeps
       // showing a normal "scheduled" bubble; the admin unpause replans.
-      logger.info('client admin-paused, swallowing queued send', { clientId, emailId });
+      logger.info('client admin-paused, swallowing queued send', { clientId, messageId });
       return;
     }
 
-    const draft = await emails.getById(emailId);
+    const draft = await messages.getById(messageId);
     if (!draft || draft.status !== 'draft') {
       // Idempotency: BullMQ retried this job (e.g. after a crash) after it already sent once.
       // Also parks stay parked: 'held' drafts (048) hit this on resyncs/retries.
-      logger.warn('draft missing or already sent, skipping (retry/duplicate)', { clientId, emailId });
+      logger.warn('draft missing or already sent, skipping (retry/duplicate)', { clientId, messageId });
       return;
     }
     if (isSupervisedInstance(instance) && instance.review_mode && draft.review_status !== 'approved') {
@@ -72,7 +74,7 @@ export async function onScheduledSend(job: Job<{ clientId: string; emailId: stri
       // approved the draft — park it instead of sending. Checked at act time
       // like the kill switch, so every enqueue path (plan, resync, send-now,
       // kickoff) is covered. Approval flips it back to 'draft' and re-enqueues.
-      const held = await emails.markHeld(draft.id);
+      const held = await messages.markHeld(draft.id);
       if (held) {
         recordAudit({
           actorType: 'agent',
@@ -92,7 +94,7 @@ export async function onScheduledSend(job: Job<{ clientId: string; emailId: stri
 
     // First contact is decided before the send: a delivered outbound existing
     // afterwards but not before means this message was the first one.
-    const contactedBefore = await emails.hasDeliveredOutbound(clientId);
+    const contactedBefore = await messages.hasDeliveredOutbound(clientId);
     let sent: SendOutcome;
     try {
       sent = draft.channel === 'whatsapp' ? await sendWhatsAppDraft(client, draft) : await sendEmailDraft(client, draft);
@@ -113,16 +115,16 @@ export async function onScheduledSend(job: Job<{ clientId: string; emailId: stri
     // abandoned draft simply stays in 'draft' status (the established pattern)
     // and the fresh decision, taken at once, sees the current state.
     if (sent === 'sent') {
-      await removeFutureEmail(clientId, 'send_settled');
+      await removeFutureMessage(clientId, 'send_settled');
       await requestReplanAfterSend(clientId);
-      // removeFutureEmail already ticked the page, but before the wait was
+      // removeFutureMessage already ticked the page, but before the wait was
       // queued; tick again so the next read sees it (openspec `after-send-wait-state`).
       publishClientUpdated(clientId);
       // The sidebar orders clients by the last message (openspec `client-list-order`).
       if (client.agent_instance_id) publishInstanceClientsUpdated(client.agent_instance_id);
     } else if (sent === 'not_sent') {
-      await removeFutureEmail(clientId, 'send_settled');
-      await setFutureEmail(clientId, 'agent_message_sent');
+      await removeFutureMessage(clientId, 'send_settled');
+      await setFutureMessage(clientId, 'agent_message_sent');
     }
   });
 }
@@ -146,7 +148,7 @@ async function onFirstContact(client: ClientRow, instance: AgentInstanceRow | nu
   }
 }
 
-async function sendEmailDraft(client: ClientRow, draft: EmailRow): Promise<SendOutcome> {
+async function sendEmailDraft(client: ClientRow, draft: MessageRow): Promise<SendOutcome> {
   // Each agent sends from its own admin-assigned address with a role display
   // name so clients can tell the conversations apart; pre-mandatory-email
   // instances that never got an address keep the accountant's legacy account
@@ -168,7 +170,7 @@ async function sendEmailDraft(client: ClientRow, draft: EmailRow): Promise<SendO
 
   // Thread the conversation via In-Reply-To/References built from the
   // Message-IDs exchanged with this client so far (capped to the last 20).
-  const messageIds = await emails.listMessageIdsForClient(client.id);
+  const messageIds = await messages.listMessageIdsForClient(client.id);
   const result = await sendEmail({
     from: formatFrom(displayName, sender.email_address),
     to: client.email_address,
@@ -178,7 +180,7 @@ async function sendEmailDraft(client: ClientRow, draft: EmailRow): Promise<SendO
     references: messageIds.slice(-20),
   });
 
-  await emails.markSent(draft.id, { messageId: result.messageId, resendId: result.resendId, sentAt: new Date() });
+  await messages.markSent(draft.id, { providerMessageId: result.messageId, resendId: result.resendId, sentAt: new Date() });
   recordAudit({
     actorType: 'agent',
     action: 'email.client_sent',
@@ -191,7 +193,7 @@ async function sendEmailDraft(client: ClientRow, draft: EmailRow): Promise<SendO
   return 'sent';
 }
 
-async function sendWhatsAppDraft(client: ClientRow, draft: EmailRow): Promise<SendOutcome> {
+async function sendWhatsAppDraft(client: ClientRow, draft: MessageRow): Promise<SendOutcome> {
   // The channel may have been disabled (opt-out, toggle) after drafting; a
   // re-plan falls back to email rather than sending anyway.
   const sender = client.agent_instance_id ? await waSenders.getByInstanceId(client.agent_instance_id) : null;
@@ -212,7 +214,7 @@ async function sendWhatsAppDraft(client: ClientRow, draft: EmailRow): Promise<Se
       contentSid: draft.wa_content_sid,
       variables: draft.wa_content_variables ?? [],
     });
-    await emails.markSent(draft.id, { messageId: sid, sentAt: new Date() });
+    await messages.markSent(draft.id, { providerMessageId: sid, sentAt: new Date() });
     recordAudit({
       actorType: 'agent',
       action: 'wa.template_sent',
@@ -234,7 +236,7 @@ async function sendWhatsAppDraft(client: ClientRow, draft: EmailRow): Promise<Se
   }
 
   const { sid } = await sendWhatsAppText({ from: sender.phone_number, to: client.wa_phone, body: draft.body });
-  await emails.markSent(draft.id, { messageId: sid, sentAt: new Date() });
+  await messages.markSent(draft.id, { providerMessageId: sid, sentAt: new Date() });
   recordAudit({
     actorType: 'agent',
     action: 'wa.text_sent',
@@ -247,8 +249,8 @@ async function sendWhatsAppDraft(client: ClientRow, draft: EmailRow): Promise<Se
   return 'sent';
 }
 
-export function createSendEmailWorker(): Worker {
-  const worker = new Worker(SEND_EMAIL_QUEUE_NAME, onScheduledSend, { ...bullOpts });
+export function createSendMessageWorker(): Worker {
+  const worker = new Worker(SEND_MESSAGE_QUEUE_NAME, onScheduledSend, { ...bullOpts });
   worker.on('completed', (job) => logger.info('send_email job completed', { jobId: job.id }));
   worker.on('failed', (job, err) => logger.error('send_email job failed', err, { jobId: job?.id }));
   return worker;

@@ -9,7 +9,7 @@ export type DocumentFetchJob =
       kind: 'start_login';
       sessionId: string;
       /** The heads-up message that must have been SENT before the login may run (it triggers the OTP email). */
-      awaitEmailId?: string;
+      awaitMessageId?: string;
       /** How many times the runner has already re-checked an unsent heads-up message. */
       awaitAttempt?: number;
     }

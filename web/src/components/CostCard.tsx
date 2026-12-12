@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, type Email, type LlmCallSummary } from '../api';
+import { api, type Message, type LlmCallSummary } from '../api';
 import { formatCompact, formatTimestamp, formatUsd, humanizePurpose, LOCALE } from '../format';
 import { useT } from '../i18n';
 import { CallDetailModal } from './admin/AdminLlmCalls';
@@ -35,7 +35,7 @@ function pct(share: number): string {
   return `${Math.round(share * 100)}%`;
 }
 
-export function CostCard({ clientId, emails }: { clientId: string; emails: Email[] }) {
+export function CostCard({ clientId, messages }: { clientId: string; messages: Message[] }) {
   const { t } = useT();
   const [calls, setCalls] = useState<LlmCallSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,8 +60,8 @@ export function CostCard({ clientId, emails }: { clientId: string; emails: Email
   }, [clientId]);
 
   const sentMessages = useMemo(
-    () => emails.filter((e) => e.direction === 'outbound' && e.status !== 'draft').length,
-    [emails],
+    () => messages.filter((e) => e.direction === 'outbound' && e.status !== 'draft').length,
+    [messages],
   );
   const summary = useMemo(() => summarizeCost(calls ?? [], sentMessages), [calls, sentMessages]);
   const { totals } = summary;

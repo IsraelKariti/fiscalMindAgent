@@ -4,15 +4,15 @@ import { createHash } from 'node:crypto';
 import * as agentInstances from '../../../db/queries/agentInstances.js';
 import * as clientDocuments from '../../../db/queries/clientDocuments.js';
 import * as documentFiles from '../../../db/queries/documentFiles.js';
-import * as emails from '../../../db/queries/emails.js';
+import * as messages from '../../../db/queries/messages.js';
 import * as documentFetchSessions from '../../../db/queries/documentFetchSessions.js';
 import * as users from '../../../db/queries/users.js';
 import * as waSenders from '../../../db/queries/waSenders.js';
 import { withClientLock } from '../../../db/withClientLock.js';
 import { recordAudit } from '../../../audit/audit.js';
 import { publishClientUpdated } from '../../../events/clientEvents.js';
-import { removeFutureEmail } from '../../../orchestration/removeFutureEmail.js';
-import { setFutureEmail } from '../../../orchestration/setFutureEmail.js';
+import { removeFutureMessage } from '../../../orchestration/removeFutureMessage.js';
+import { setFutureMessage } from '../../../orchestration/setFutureMessage.js';
 import { formatFrom, resolveSenderMailbox } from '../../instanceEmail.js';
 import { sendEmail } from '../../../resend/send.js';
 import { uploadBlob } from '../../../storage/blob.js';
@@ -72,7 +72,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   const plannedDocIndexes = new Set(rowPlans.flatMap((p) => p.docIndexes));
 
   // Confirmation text first, so a timeline row exists to hang the files off of
-  // (the prompt transcript groups files by their email_id).
+  // (the prompt transcript groups files by their message_id).
   const message = await sendWhatsAppTextAndRecord(client.id, {
     from: sender.phone_number,
     to: client.wa_phone,
@@ -118,7 +118,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
 
     const file = await documentFiles.insertIfNew({
       clientId: client.id,
-      emailId: message.id,
+      messageId: message.id,
       // Pre-multi-download sessions used the bare `documentfetch-<session>` id; the
       // `-<n>` suffix keeps each employer's form its own idempotency key.
       providerAttachmentId: single ? `documentfetch-${session.id}` : `documentfetch-${session.id}-${i + 1}`,
@@ -231,7 +231,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   }
 
   // The files themselves, as email attachments on the client's collection
-  // thread. Not recorded in the emails table (that table is the conversation
+  // thread. Not recorded in the messages table (that table is the conversation
   // the LLM replays) — the WhatsApp confirmation above already tells the
   // transcript copies went to the client's email.
   if (canEmail) {
@@ -239,7 +239,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     const accountant = client.user_id ? await users.getById(client.user_id) : null;
     const displayName =
       [accountant?.hebrew_name?.trim() || accountant?.name, instance?.name].filter(Boolean).join(' – ') || null;
-    const messageIds = await emails.listMessageIdsForClient(client.id);
+    const messageIds = await messages.listMessageIdsForClient(client.id);
     await sendEmail({
       from: formatFrom(displayName, mailbox!.email_address),
       to: client.email_address,
@@ -293,8 +293,8 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   // follow-up for the remaining documents should be (re)scheduled.
   const replan = (): Promise<void> =>
     withClientLock(client.id, async () => {
-      await removeFutureEmail(client.id, 'document_fetch');
-      await setFutureEmail(client.id, 'document_fetch');
+      await removeFutureMessage(client.id, 'document_fetch');
+      await setFutureMessage(client.id, 'document_fetch');
     });
   if (verification) {
     // The verification pipeline ends with its own planner run, which knows the

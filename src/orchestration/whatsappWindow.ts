@@ -1,4 +1,4 @@
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 
 /**
  * Meta's 24-hour customer-service window: free-form WhatsApp messages are only
@@ -8,7 +8,7 @@ import * as emails from '../db/queries/emails.js';
 export const WHATSAPP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export async function lastInboundWhatsAppAt(clientId: string): Promise<Date | null> {
-  return emails.lastInboundWhatsAppAt(clientId);
+  return messages.lastInboundWhatsAppAt(clientId);
 }
 
 export function windowCloseTime(lastInboundAt: Date | null): Date | null {

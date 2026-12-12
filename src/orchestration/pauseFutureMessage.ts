@@ -1,20 +1,20 @@
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
-import { sendEmailQueue } from '../queue/sendEmailQueue.js';
+import { sendMessageQueue } from '../queue/sendMessageQueue.js';
 import { logger } from '../util/logger.js';
 
 /**
  * Takes the client's pending "send_email" job out of the queue while keeping the
  * scheduled_jobs row and the draft, so resuming before the scheduled time can
- * restore the exact same send (see resumeFutureEmail). Safe to call with none
+ * restore the exact same send (see resumeFutureMessage). Safe to call with none
  * pending. The caller must have set clients.paused first — that flag is what
  * keeps resyncScheduledJobs from re-enqueueing the mirrored row at boot.
  */
-export async function pauseFutureEmail(clientId: string): Promise<void> {
+export async function pauseFutureMessage(clientId: string): Promise<void> {
   const row = await scheduledJobs.getForClient(clientId);
   if (!row) return;
 
-  const job = await sendEmailQueue.getJob(row.bullmq_job_id);
+  const job = await sendMessageQueue.getJob(row.bullmq_job_id);
   if (job) {
     const state = await job.getState();
     if (state === 'delayed' || state === 'waiting' || state === 'waiting-children') {

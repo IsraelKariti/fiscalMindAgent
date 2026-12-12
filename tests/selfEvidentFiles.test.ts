@@ -15,7 +15,7 @@ import { filesByMessage } from '../src/agents/declarationOfCapital/prompt.js';
 const buildFilesSection = (_token: string, ...args: Parameters<typeof filesByMessage>): string => [...filesByMessage(...args).values()].join('\n\n');
 
 import type { Institution } from '../src/agents/declarationOfCapital/institutions.js';
-import type { DocumentFileRow, EmailRow, FileAnalysis } from '../src/db/types.js';
+import type { DocumentFileRow, MessageRow, FileAnalysis } from '../src/db/types.js';
 
 const TABLE: Institution[] = [
   { key: 'phoenix', name: 'The Phoenix', nameHe: 'הפניקס', aliases: ['הפניקס', 'Phoenix'] },
@@ -159,8 +159,8 @@ describe('the item a self-evident file creates', () => {
       screen_pending: false,
       sent_at: null,
       created_at: new Date('2026-10-19T13:17:00.000Z'),
-    } as unknown as EmailRow;
-    const rows = [file('f1', { email_id: 'msg-1', filename: 'a.pdf', content_type: 'application/pdf', size_bytes: '1' } as Partial<DocumentFileRow>), file('f2', { email_id: 'msg-1', filename: 'b.pdf', content_type: 'application/pdf', size_bytes: '1' } as Partial<DocumentFileRow>)];
+    } as unknown as MessageRow;
+    const rows = [file('f1', { message_id: 'msg-1', filename: 'a.pdf', content_type: 'application/pdf', size_bytes: '1' } as Partial<DocumentFileRow>), file('f2', { message_id: 'msg-1', filename: 'b.pdf', content_type: 'application/pdf', size_bytes: '1' } as Partial<DocumentFileRow>)];
     const pool = selfEvidentFilesOf([rows[0]!], CLIENT, TABLE);
     const text = buildFilesSection('tok', [inbound], rows, new Map(), pool);
     const lines = text.split('\n').filter((l) => l.includes('content analysis'));

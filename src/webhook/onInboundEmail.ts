@@ -1,13 +1,13 @@
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as agentMailboxes from '../db/queries/agentMailboxes.js';
 import * as clients from '../db/queries/clients.js';
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import { withClientLock } from '../db/withClientLock.js';
 import { env } from '../config/env.js';
 import { resend } from '../resend/client.js';
 import { parseEmailAddress, stripQuotedReply } from '../util/email.js';
 import { publishClientUpdated, publishInstanceClientsUpdated } from '../events/clientEvents.js';
-import { removeFutureEmail } from '../orchestration/removeFutureEmail.js';
+import { removeFutureMessage } from '../orchestration/removeFutureMessage.js';
 import { loadAgentContext } from '../agents/resolve.js';
 import { isKillSwitchOn } from '../agents/killSwitch.js';
 import { detectInjectionHeuristics } from '../agents/shared/promptSafety.js';
@@ -116,16 +116,16 @@ async function handleClientEmail(data: ResendInboundData, resendId: string, clie
     });
   }
 
-  const messageId = data.message_id ?? full.message_id ?? `<resend-${resendId}@inbound>`;
-  const inserted = await emails.insertInboundIfNew(client.id, {
+  const providerMessageId = data.message_id ?? full.message_id ?? `<resend-${resendId}@inbound>`;
+  const inserted = await messages.insertInboundIfNew(client.id, {
     channel: 'email',
-    messageId,
+    providerMessageId: providerMessageId,
     resendId,
     subject: data.subject,
     body,
     sentAt: new Date(data.created_at),
   });
-  const emailRow = inserted ?? (await emails.getByMessageIdForClient(client.id, messageId));
+  const messageRow = inserted ?? (await messages.getByProviderMessageIdForClient(client.id, providerMessageId));
   // The sidebar orders clients by the last message (openspec `client-list-order`).
   if (inserted && client.agent_instance_id) publishInstanceClientsUpdated(client.agent_instance_id);
 
@@ -133,9 +133,9 @@ async function handleClientEmail(data: ResendInboundData, resendId: string, clie
   if (inserted && agent.definition.conversationModel === 'scheduled_follow_up') {
     // A new reply always leads to a fresh draft, so cancel the now-outdated pending send
     // right away — before the slow attachment ingestion below — and signal the UI: the
-    // timeline must never show the reply alongside the scheduled email it obsoletes, and
+    // timeline must never show the reply alongside the scheduled message it obsoletes, and
     // should show its "processing" placeholder while the agent analyzes the inputs.
-    await withClientLock(client.id, () => removeFutureEmail(client.id, 'client_message'));
+    await withClientLock(client.id, () => removeFutureMessage(client.id, 'client_message'));
     // The planner runs later, once for the whole turn — show "processing" from now (openspec `turn-activity-states`).
     if (!client.paused && client.goal_status === 'pending') await clients.markProcessingStarted(client.id);
     publishClientUpdated(client.id);
@@ -145,7 +145,7 @@ async function handleClientEmail(data: ResendInboundData, resendId: string, clie
   // Runs on duplicate deliveries too (inserted === null): ingestion is
   // idempotent and this backfills attachments a failed earlier run missed.
   const newFiles = await ingestAttachments(
-    { clientId: client.id, agentInstanceId: client.agent_instance_id, clientName: client.name, emailId: emailRow?.id ?? null },
+    { clientId: client.id, agentInstanceId: client.agent_instance_id, clientName: client.name, messageId: messageRow?.id ?? null },
     resendId,
     full.attachments ?? [],
   );
@@ -153,7 +153,7 @@ async function handleClientEmail(data: ResendInboundData, resendId: string, clie
   if (inserted || newFiles > 0) {
     await agent.definition.onInboundMessage(agent, {
       channel: 'email',
-      messageRowId: emailRow?.id ?? null,
+      messageRowId: messageRow?.id ?? null,
       isNewMessage: inserted !== null,
       newFileCount: newFiles,
       buttonPayload: null,

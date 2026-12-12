@@ -9,9 +9,9 @@ import { answersView } from '../annualReport/answersView.js';
 import { withClientLock } from '../../db/withClientLock.js';
 import { recordAudit } from '../../audit/audit.js';
 import { clientScope, isViewingAs } from '../../api/viewAs.js';
-import { removeFutureEmail } from '../../orchestration/removeFutureEmail.js';
-import { setFutureEmail } from '../../orchestration/setFutureEmail.js';
-import { resumeFutureEmail } from '../../orchestration/resumeFutureEmail.js';
+import { removeFutureMessage } from '../../orchestration/removeFutureMessage.js';
+import { setFutureMessage } from '../../orchestration/setFutureMessage.js';
+import { resumeFutureMessage } from '../../orchestration/resumeFutureMessage.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
 import { DueDateSchema } from '../../api/schemas.js';
 import { toWorkspaceClient } from '../../api/workspaceSerialize.js';
@@ -69,8 +69,8 @@ const MANUAL_TRANSITIONS: Record<string, DocumentStatus[]> = {
  * Re-derives goal_status from the documents list after a manual change and keeps the follow-up
  * loop consistent: goal done -> mark complete and cancel any pending send; a document (re)opened
  * on a complete client -> reopen the goal and have the agent draft the next chase email.
- * While the goal stays pending, an already-scheduled email is left alone — the updated list is
- * picked up when the next email is drafted.
+ * While the goal stays pending, an already-scheduled message is left alone — the updated list is
+ * picked up when the next message is drafted.
  *
  * Done = every row approved/stated/not_required/retired, with no confirmation
  * from the client (openspec `declaration-completion`).
@@ -84,7 +84,7 @@ async function onDocumentsChanged(clientId: string): Promise<void> {
     await clients.updateGoalStatus(clientId, 'complete');
     // Report the finished collection back to the board row's documents status column.
     void syncMondayDocumentsStatus(clientId);
-    await withClientLock(clientId, () => removeFutureEmail(clientId, 'goal_changed'));
+    await withClientLock(clientId, () => removeFutureMessage(clientId, 'goal_changed'));
     // The fixed closing message (openspec `declaration-completion`): sent only
     // inside an open 24h window; silently skipped otherwise (never a template).
     await sendClosingMessage(client, new Date());
@@ -94,8 +94,8 @@ async function onDocumentsChanged(clientId: string): Promise<void> {
     // The goal reopened — the board must not keep claiming the documents are in.
     void syncMondayDocumentsStatus(clientId);
     await withClientLock(clientId, async () => {
-      await removeFutureEmail(clientId, 'goal_changed');
-      await setFutureEmail(clientId, 'goal_reopened');
+      await removeFutureMessage(clientId, 'goal_changed');
+      await setFutureMessage(clientId, 'goal_reopened');
     });
   }
 }
@@ -184,7 +184,7 @@ export function buildRouter(): Router {
       }
       if (wasHandedOff) {
         updated = (await clients.setPaused(client.id, false)) ?? updated;
-        await withClientLock(client.id, () => resumeFutureEmail(client.id));
+        await withClientLock(client.id, () => resumeFutureMessage(client.id));
         // The dot turns blue again — mirror it to the documents status column.
         void syncMondayDocumentsStatus(client.id);
       }

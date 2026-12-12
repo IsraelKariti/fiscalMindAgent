@@ -191,7 +191,7 @@ export async function applyDocumentFetchAction(
   agreedKeys: string[] | null,
   /** The instance's configured tax year (resolveTaxYear) — sites hold documents for multiple years. */
   taxYear: number,
-  message: { emailId: string | null; delayMs: number },
+  message: { messageId: string | null; delayMs: number },
 ): Promise<void> {
   if (!action || !ctx) return;
   const provider = ctx.provider;
@@ -265,14 +265,14 @@ export async function applyDocumentFetchAction(
       // Delayed to just after the heads-up message's send time; the runner then
       // verifies that message actually went out before driving the browser.
       await enqueueDocumentFetch(
-        { kind: 'start_login', sessionId, awaitEmailId: message.emailId ?? undefined },
-        { delayMs: message.emailId ? message.delayMs + START_LOGIN_SEND_GRACE_MS : 0 },
+        { kind: 'start_login', sessionId, awaitMessageId: message.messageId ?? undefined },
+        { delayMs: message.messageId ? message.delayMs + START_LOGIN_SEND_GRACE_MS : 0 },
       );
       logger.info('document fetch: start_login enqueued', {
         clientId: client.id,
         provider,
         sessionId,
-        awaitEmailId: message.emailId,
+        awaitMessageId: message.messageId,
         delayMs: message.delayMs,
       });
       return;

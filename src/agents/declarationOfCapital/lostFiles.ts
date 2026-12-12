@@ -14,7 +14,7 @@ export interface LostFile {
   attempts: number;
 }
 
-/** Keyed by the inbound message row id (emails.id). */
+/** Keyed by the inbound message row id (messages.id). */
 export type LostFilesByMessage = Map<string, LostFile[]>;
 
 /** The slice of an audit row this needs (see auditEvents.listForClientAction). */

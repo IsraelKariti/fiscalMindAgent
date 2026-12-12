@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { ClientDocument, DocumentFile, Email, NextScheduled } from '../../api';
+import type { ClientDocument, DocumentFile, Message, NextScheduled } from '../../api';
 import { useT, type Messages } from '../../i18n';
 import { ChartCard, ChartEmpty, NEUTRAL, SERIES } from './common';
 import { DonutChart, type DonutDatum } from './DonutChart';
@@ -29,19 +29,19 @@ function fileKind(f: DocumentFile): (typeof FILE_KINDS)[number]['id'] {
 
 interface Props {
   documents: ClientDocument[];
-  emails: Email[];
+  messages: Message[];
   files: DocumentFile[];
   nextScheduled: NextScheduled | null;
 }
 
-export function DashboardCharts({ documents, emails, files, nextScheduled }: Props) {
+export function DashboardCharts({ documents, messages: messages, files, nextScheduled }: Props) {
   const { t } = useT();
   const activity = useMemo(() => {
     const starts = weekStarts();
     const index = new Map(starts.map((d, i) => [d.getTime(), i]));
     const sent = new Array<number>(WEEKS).fill(0);
     const received = new Array<number>(WEEKS).fill(0);
-    for (const e of emails) {
+    for (const e of messages) {
       if (e.status === 'draft') continue;
       const week = startOfWeek(new Date(e.sent_at ?? e.created_at)).getTime();
       const i = index.get(week);
@@ -50,7 +50,7 @@ export function DashboardCharts({ documents, emails, files, nextScheduled }: Pro
       else received[i] = (received[i] ?? 0) + 1;
     }
     return { labels: starts.map(weekLabel), sent, received };
-  }, [emails]);
+  }, [messages]);
 
   const cumulativeFiles = useMemo(() => {
     const starts = weekStarts();
@@ -118,14 +118,14 @@ export function DashboardCharts({ documents, emails, files, nextScheduled }: Pro
     return { nodes, links };
   }, [documents, files, nextScheduled, t]);
 
-  const hasEmails = emails.some((e) => e.status !== 'draft');
+  const hasMessages = messages.some((e) => e.status !== 'draft');
 
   return (
     <div className="chart-grid">
-      <ChartCard title={t.emailActivity} subtitle={t.perWeekLastN(WEEKS)} span={2}>
-        {hasEmails ? (
+      <ChartCard title={t.messageActivity} subtitle={t.perWeekLastN(WEEKS)} span={2}>
+        {hasMessages ? (
           <LineChart
-            title={t.emailsPerWeek}
+            title={t.messagesPerWeek}
             labels={activity.labels}
             series={[
               { name: t.seriesSent, color: SERIES.violet, values: activity.sent },
@@ -133,7 +133,7 @@ export function DashboardCharts({ documents, emails, files, nextScheduled }: Pro
             ]}
           />
         ) : (
-          <ChartEmpty>{t.noEmailsYet}</ChartEmpty>
+          <ChartEmpty>{t.noMessagesYet}</ChartEmpty>
         )}
       </ChartCard>
 

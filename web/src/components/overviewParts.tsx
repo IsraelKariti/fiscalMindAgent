@@ -27,10 +27,10 @@ export function attentionItems(clients: DashboardClientSummary[], t: Messages): 
   const items: AttentionItem[] = [];
   for (const client of clients) {
     if (client.goal_status === 'complete') continue;
-    // Never-replied clients are measured from creation — the first email may still be pending.
+    // Never-replied clients are measured from creation — the first message may still be pending.
     const silentDays = client.last_inbound_at
       ? daysSince(client.last_inbound_at)
-      : client.emails_sent > 0
+      : client.messages_sent > 0
         ? daysSince(client.created_at)
         : null;
     if (silentDays !== null && silentDays >= STALE_REPLY_DAYS) {
@@ -65,8 +65,8 @@ export function StatRow({ data }: { data: DashboardSummary }) {
       pending: data.clients.length - complete,
       docsTotal: data.clients.reduce((sum, c) => sum + c.docs_total, 0),
       docsCollected: data.clients.reduce((sum, c) => sum + c.docs_collected, 0),
-      sent: data.clients.reduce((sum, c) => sum + c.emails_sent, 0),
-      received: data.clients.reduce((sum, c) => sum + c.emails_received, 0),
+      sent: data.clients.reduce((sum, c) => sum + c.messages_sent, 0),
+      received: data.clients.reduce((sum, c) => sum + c.messages_received, 0),
     };
   }, [data]);
 
@@ -105,7 +105,7 @@ export function StatRow({ data }: { data: DashboardSummary }) {
         <span className="stat-value">{totals.sent + totals.received}</span>
         <span className="stat-context">
           {totals.sent + totals.received === 0
-            ? t.noEmailsYet
+            ? t.noMessagesYet
             : t.sentReceivedFiles(totals.sent, totals.received, data.filesTotal)}
         </span>
       </div>

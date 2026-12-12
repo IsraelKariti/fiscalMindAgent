@@ -11,11 +11,11 @@ import * as auditEvents from '../db/queries/auditEvents.js';
 import * as clientDocuments from '../db/queries/clientDocuments.js';
 import * as clients from '../db/queries/clients.js';
 import * as documentFiles from '../db/queries/documentFiles.js';
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import * as llmCalls from '../db/queries/llmCalls.js';
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import * as users from '../db/queries/users.js';
-import type { ClientRow, EmailRow } from '../db/types.js';
+import type { ClientRow, MessageRow } from '../db/types.js';
 import { streamFile } from './fileStream.js';
 import { resend } from '../resend/client.js';
 import { emailDeliveryStatus, isBlockedSendId } from '../resend/deliveryStatus.js';
@@ -44,7 +44,7 @@ function toAdminClient(c: ClientRow) {
   };
 }
 
-function toAdminMessage(m: EmailRow) {
+function toAdminMessage(m: MessageRow) {
   return {
     id: m.id,
     direction: m.direction,
@@ -72,7 +72,7 @@ export const adminListInstanceClients: RequestHandler = async (req, res) => {
   // Admin surface: the admin's test clients are listed too.
   const list = [...(await clients.listForInstance(instance.id, { includeTest: true })), ...(await clients.listDeletedForInstance(instance.id))];
   const ids = list.map((c) => c.id);
-  const [lastAt, cost] = await Promise.all([emails.lastMessageAtByClient(ids), llmCalls.costByClient(ids)]);
+  const [lastAt, cost] = await Promise.all([messages.lastMessageAtByClient(ids), llmCalls.costByClient(ids)]);
   res.json({
     clients: list.map((c) => ({ ...toAdminClient(c), lastMessageAt: lastAt.get(c.id) ?? null, cost: cost.get(c.id) ?? 0 })),
   });
@@ -94,14 +94,14 @@ export const adminGetClientConversation: RequestHandler = async (req, res) => {
   const [instance, accountant, thread, calls, steps, job] = await Promise.all([
     client.agent_instance_id ? agentInstances.getById(client.agent_instance_id) : null,
     client.user_id ? users.getById(client.user_id) : null,
-    emails.listFullThreadForClient(client.id),
+    messages.listFullThreadForClient(client.id),
     // The whole trail, not a page: a capped list drops the oldest calls and
     // steps, so the first messages of a long thread showed no trace at all.
     llmCalls.list({ clientId: client.id }),
     auditEvents.listForClient(client.id),
     scheduledJobs.getForClient(client.id),
   ]);
-  // A replan discards the pending draft (removeFutureEmail drops its job but
+  // A replan discards the pending draft (removeFutureMessage drops its job but
   // keeps the row), so any unsent outbound row other than the live job's
   // draft is a discarded one. Its send step and the planner
   // call that drafted it are flagged so the timeline can drop them too — a
@@ -125,8 +125,8 @@ export const adminGetClientConversation: RequestHandler = async (req, res) => {
   for (const s of steps) {
     // The step that scheduled the draft: send_whatsapp_text / send_whatsapp_template since the per-tool steps, send_reply on older trails.
     if (s.action !== 'send_reply' && s.action !== 'send_whatsapp_text' && s.action !== 'send_whatsapp_template') continue;
-    const emailId = typeof s.detail['emailId'] === 'string' ? (s.detail['emailId'] as string) : null;
-    if (!emailId || !discardedDraftIds.has(emailId)) continue;
+    const messageId = typeof s.detail['emailId'] === 'string' ? (s.detail['emailId'] as string) : null;
+    if (!messageId || !discardedDraftIds.has(messageId)) continue;
     discardedStepIds.add(s.id);
     // The call that drafted it: the last planner started before the step.
     const call = generateCalls.filter((c) => c.startedAt <= s.occurred_at.getTime()).pop();

@@ -206,8 +206,8 @@ apiRouter.delete('/admin/agents/:agentInstanceId/logo', wrap(requireAdmin), wrap
 // Pilot supervision (048): declaration_of_capital message review + hidden pauses.
 apiRouter.get('/admin/review/messages', wrap(requireAdmin), wrap(adminListReviewMessages));
 apiRouter.get('/admin/review/count', wrap(requireAdmin), wrap(adminReviewCount));
-apiRouter.post('/admin/review/messages/:emailId/approve', wrap(requireAdmin), wrap(adminApproveReviewMessage));
-apiRouter.post('/admin/review/messages/:emailId/regenerate', wrap(requireAdmin), wrap(adminRegenerateReviewMessage));
+apiRouter.post('/admin/review/messages/:messageId/approve', wrap(requireAdmin), wrap(adminApproveReviewMessage));
+apiRouter.post('/admin/review/messages/:messageId/regenerate', wrap(requireAdmin), wrap(adminRegenerateReviewMessage));
 apiRouter.post('/admin/agent-review-mode', wrap(requireAdmin), wrap(adminSetAgentReviewMode));
 apiRouter.post('/admin/agent-admin-pause', wrap(requireAdmin), wrap(adminSetAgentAdminPause));
 apiRouter.post('/admin/clients/:clientId/admin-pause', wrap(requireAdmin), wrap(adminSetClientAdminPause));

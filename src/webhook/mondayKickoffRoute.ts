@@ -10,11 +10,11 @@ import { applyFormIntake } from '../agents/declarationOfCapital/formIntake.js';
 import { kickoffBlockReason, refuseKickoffWith } from '../agents/declarationOfCapital/kickoffGate.js';
 import { fetchBoardItemCells } from '../agents/shared/mondayData.js';
 import { normalizeE164 } from '../util/phone.js';
-import { draftFirstEmail } from '../api/draftFirstEmail.js';
+import { draftFirstMessage } from '../api/draftFirstMessage.js';
 import { recordAudit } from '../audit/audit.js';
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as clients from '../db/queries/clients.js';
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import * as mondayOauthTokens from '../db/queries/mondayOauthTokens.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
@@ -123,10 +123,10 @@ async function startClientForItem(instance: AgentInstanceRow, boardId: string, i
   await recordKickoff(instance, target, boardId, itemId);
   await preResolveFromForm(client, target.intake, log);
   // Same fire-and-forget first-draft path as manual client creation. With
-  // first-message approval on the client is paused, so setFutureEmail drafts
+  // first-message approval on the client is paused, so setFutureMessage drafts
   // in hold mode (draft stored with its planned time, no send queued); with
   // approval off the client is running and the send is queued as usual.
-  draftFirstEmail(client.id);
+  draftFirstMessage(client.id);
   // Report the start back to the board row's documents status column (fire-and-forget).
   void syncMondayDocumentsStatus(client.id);
   logger.info('monday kickoff: conversation started', { ...log, clientId: client.id });
@@ -209,9 +209,9 @@ async function rememberBoardRow(client: KickoffTarget['client'], boardId: string
  * left alone.
  */
 async function isStartable(client: KickoffTarget['client']): Promise<boolean> {
-  const messages = (await emails.listForClient(client.id)).length;
+  const messageCount = (await messages.listForClient(client.id)).length;
   const hasScheduledJob = (await scheduledJobs.getForClient(client.id)) !== null;
-  return kickoffStartable({ goalStatus: client.goal_status, draftingSince: client.drafting_since, messages, hasScheduledJob });
+  return kickoffStartable({ goalStatus: client.goal_status, draftingSince: client.drafting_since, messages: messageCount, hasScheduledJob });
 }
 
 /**

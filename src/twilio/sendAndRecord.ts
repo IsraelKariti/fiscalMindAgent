@@ -1,7 +1,7 @@
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import { recordAudit } from '../audit/audit.js';
 import { sendWhatsAppText, sendWhatsAppTemplate } from './send.js';
-import type { EmailRow } from '../db/types.js';
+import type { MessageRow } from '../db/types.js';
 
 /**
  * Tells open workspaces to reload the client list, which is ordered by the last
@@ -31,15 +31,15 @@ export async function sendWhatsAppTextAndRecord(
     /** Owning instance, for the audit trail (callers always know it). */
     agentInstanceId?: string | null;
   },
-): Promise<EmailRow> {
-  const draft = await emails.insertDraft(clientId, {
+): Promise<MessageRow> {
+  const draft = await messages.insertDraft(clientId, {
     channel: 'whatsapp',
     subject: '',
     body: args.body,
     reasoning: args.reasoning ?? null,
   });
   const { sid } = await sendWhatsAppText({ from: args.from, to: args.to, body: args.body });
-  await emails.markSent(draft.id, { messageId: sid, sentAt: new Date() });
+  await messages.markSent(draft.id, { providerMessageId: sid, sentAt: new Date() });
   await publishRosterTick(args.agentInstanceId);
   recordAudit({
     actorType: 'agent',
@@ -74,13 +74,13 @@ export async function sendWhatsAppTemplateAndRecord(
   },
   deps: {
     send: typeof sendWhatsAppTemplate;
-    insertDraft: typeof emails.insertDraft;
-    markSent: typeof emails.markSent;
+    insertDraft: typeof messages.insertDraft;
+    markSent: typeof messages.markSent;
     audit: typeof recordAudit;
     /** Absent in tests that pass their own deps: no list reload is signalled. */
     publishRosterTick?: typeof publishRosterTick;
-  } = { send: sendWhatsAppTemplate, insertDraft: emails.insertDraft, markSent: emails.markSent, audit: recordAudit, publishRosterTick },
-): Promise<EmailRow> {
+  } = { send: sendWhatsAppTemplate, insertDraft: messages.insertDraft, markSent: messages.markSent, audit: recordAudit, publishRosterTick },
+): Promise<MessageRow> {
   const { sid } = await deps.send({ from: args.from, to: args.to, contentSid: args.contentSid, variables: args.variables });
   const row = await deps.insertDraft(clientId, {
     channel: 'whatsapp',
@@ -90,7 +90,7 @@ export async function sendWhatsAppTemplateAndRecord(
     waContentSid: args.contentSid,
     waContentVariables: args.variables,
   });
-  await deps.markSent(row.id, { messageId: sid, sentAt: new Date() });
+  await deps.markSent(row.id, { providerMessageId: sid, sentAt: new Date() });
   await deps.publishRosterTick?.(args.agentInstanceId);
   deps.audit({
     actorType: 'agent',

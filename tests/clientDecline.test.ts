@@ -136,8 +136,8 @@ function harness(opts: { claim?: boolean; windowOpen?: boolean; sender?: boolean
     syncDocumentsStatus: async (id) => {
       calls.push(`syncDocumentsStatus:${id}`);
     },
-    removeFutureEmail: async (id) => {
-      calls.push(`removeFutureEmail:${id}`);
+    removeFutureMessage: async (id) => {
+      calls.push(`removeFutureMessage:${id}`);
     },
     clearDraftingState: async (id) => {
       calls.push(`clearDraftingState:${id}`);
@@ -175,7 +175,7 @@ test('a decline pauses the client, drops the pending send, sends the ack once, e
   const h = harness();
   const out = await handleClientDeclineWith(h.ctx, 'button', h.deps);
   assert.deepEqual(out, { handled: true, ackSent: true });
-  assert.deepEqual(h.calls, ['markDeclined:c1', 'syncDocumentsStatus:c1', 'removeFutureEmail:c1', 'clearDraftingState:c1', 'listDocuments:c1', 'publish:c1']);
+  assert.deepEqual(h.calls, ['markDeclined:c1', 'syncDocumentsStatus:c1', 'removeFutureMessage:c1', 'clearDraftingState:c1', 'listDocuments:c1', 'publish:c1']);
   assert.equal(h.texts.length, 1);
   // No advisor stored (a test client): the accountant is named, with the login email, and the missing list follows.
   assert.ok(h.texts[0]!.includes('בידי אריה רותם'));

@@ -1,11 +1,11 @@
 import * as clients from '../../../db/queries/clients.js';
-import * as emails from '../../../db/queries/emails.js';
+import * as messages from '../../../db/queries/messages.js';
 import * as documentFetchSessions from '../../../db/queries/documentFetchSessions.js';
 import * as waSenders from '../../../db/queries/waSenders.js';
 import { withClientLock } from '../../../db/withClientLock.js';
 import { publishClientUpdated } from '../../../events/clientEvents.js';
-import { removeFutureEmail } from '../../../orchestration/removeFutureEmail.js';
-import { setFutureEmail } from '../../../orchestration/setFutureEmail.js';
+import { removeFutureMessage } from '../../../orchestration/removeFutureMessage.js';
+import { setFutureMessage } from '../../../orchestration/setFutureMessage.js';
 import { getFetchClient } from './fetchClient.js';
 import { resolveFetchRoute } from './fetchRoute.js';
 import { evidencePrefixFor } from './stepEvidence.js';
@@ -65,8 +65,8 @@ async function sendCanned(client: ClientRow, body: string): Promise<void> {
 async function replanAfterFetchEnd(clientId: string): Promise<void> {
   try {
     await withClientLock(clientId, async () => {
-      await removeFutureEmail(clientId, 'document_fetch');
-      await setFutureEmail(clientId, 'document_fetch');
+      await removeFutureMessage(clientId, 'document_fetch');
+      await setFutureMessage(clientId, 'document_fetch');
     });
   } catch (err) {
     logger.error('document fetch: post-outcome re-plan failed', err, { clientId });
@@ -110,10 +110,12 @@ async function runStartLogin(job: Extract<DocumentFetchJob, { kind: 'start_login
 
   // The login triggers the real OTP email — it may only run after the message
   // telling the client to expect the code has actually been sent.
-  if (job.awaitEmailId) {
-    const headsUp = await emails.getById(job.awaitEmailId);
+  // A job queued before the rename of migration 098 carries the id under the old key `awaitEmailId`.
+  const awaitMessageId = job.awaitMessageId ?? (job as { awaitEmailId?: string }).awaitEmailId;
+  if (awaitMessageId) {
+    const headsUp = await messages.getById(awaitMessageId);
     if (!headsUp) {
-      logger.warn('document fetch: heads-up message row missing, not starting login', { sessionId, emailId: job.awaitEmailId });
+      logger.warn('document fetch: heads-up message row missing, not starting login', { sessionId, messageId: awaitMessageId });
       return; // session stays pre-login; a later re-plan can start again
     }
     if (headsUp.status !== 'sent') {
@@ -123,7 +125,7 @@ async function runStartLogin(job: Extract<DocumentFetchJob, { kind: 'start_login
         // pre-login; the next client reply re-plans and can start afresh.
         logger.warn('document fetch: heads-up message never sent, giving up on this start_login', {
           sessionId,
-          emailId: job.awaitEmailId,
+          messageId: awaitMessageId,
           status: headsUp.status,
         });
         return;

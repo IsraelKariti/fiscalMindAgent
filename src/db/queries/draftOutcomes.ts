@@ -1,5 +1,5 @@
 import { pool } from '../pool.js';
-import type { DiscardReason, EmailStatus, PlanTrigger } from '../types.js';
+import type { DiscardReason, MessageStatus, PlanTrigger } from '../types.js';
 
 /**
  * One outbound draft of an agent instance with what became of it (openspec
@@ -13,7 +13,7 @@ export interface DraftOutcomeRow {
   client_id: string;
   client_name: string;
   client_deleted: boolean;
-  status: EmailStatus;
+  status: MessageStatus;
   created_at: Date;
   sent_at: Date | null;
   plan_trigger: PlanTrigger | null;
@@ -32,14 +32,14 @@ export async function listForInstance(agentInstanceId: string, from: Date, to: D
             e.status, e.created_at, e.sent_at, e.plan_trigger, e.scheduled_for, e.discarded_at, e.discard_reason,
             CASE WHEN lc.priced THEN lc.cost ELSE NULL END AS cost,
             li.at AS last_inbound_at
-     FROM emails e
+     FROM messages e
      JOIN clients c ON c.id = e.client_id
      LEFT JOIN LATERAL (
        SELECT SUM(l.cost)::float8 AS cost, bool_or(l.cost IS NOT NULL) AS priced
        FROM llm_calls l WHERE l.plan_run_id = e.plan_run_id
      ) lc ON e.plan_run_id IS NOT NULL
      LEFT JOIN LATERAL (
-       SELECT MAX(i.created_at) AS at FROM emails i
+       SELECT MAX(i.created_at) AS at FROM messages i
        WHERE i.client_id = e.client_id AND i.direction = 'inbound' AND i.created_at <= e.created_at
      ) li ON true
      WHERE c.agent_instance_id = $1
@@ -55,7 +55,7 @@ export async function listForInstance(agentInstanceId: string, from: Date, to: D
 export async function firstDraftAt(agentInstanceId: string): Promise<Date | null> {
   const { rows } = await pool.query<{ first_at: Date | null }>(
     `SELECT MIN(e.created_at) AS first_at
-     FROM emails e JOIN clients c ON c.id = e.client_id
+     FROM messages e JOIN clients c ON c.id = e.client_id
      WHERE c.agent_instance_id = $1 AND e.direction = 'outbound'`,
     [agentInstanceId],
   );

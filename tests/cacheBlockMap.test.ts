@@ -18,7 +18,7 @@ import {
 } from '../src/llm/cacheBlockMap.js';
 import { buildPrompt, THREAD_SECTIONS } from '../src/agents/declarationOfCapital/prompt.js';
 import { splitInputBlocks } from '../src/llm/wireRequest.js';
-import type { ClientRow, EmailRow } from '../src/db/types.js';
+import type { ClientRow, MessageRow } from '../src/db/types.js';
 import { enqueueMissingCacheBlockMaps, resolveCountKey, workOutCacheBlockMap, type CacheBlockMapDeps } from '../src/llm/cacheBlockMapJob.js';
 import { cacheBlockMapJobOptions, requestCacheBlockMap } from '../src/llm/cacheBlockMapRequest.js';
 import type { CacheMapCallRow } from '../src/db/queries/llmCalls.js';
@@ -211,8 +211,8 @@ describe('blockNamesOf', () => {
 
   it('every block of a real planner input has a section name', () => {
     const client = { id: 'client-1', name: 'דנה', email_address: '', wa_phone: '+972500000000', phone: null, created_at: new Date('2026-11-01T00:00:00.000Z'), agent_fields: { form_answers: [{ question: 'רכב?', answer: 'כן' }] } } as unknown as ClientRow;
-    const message = (id: string, direction: 'inbound' | 'outbound', text: string, minute: number): EmailRow =>
-      ({ id, direction, channel: 'whatsapp', subject: '', body: text, sent_at: new Date(Date.UTC(2026, 10, 20, 9, minute)), created_at: new Date(Date.UTC(2026, 10, 20, 9, minute)), status: direction === 'inbound' ? 'received' : 'sent', blocked: null, screen_pending: false }) as unknown as EmailRow;
+    const message = (id: string, direction: 'inbound' | 'outbound', text: string, minute: number): MessageRow =>
+      ({ id, direction, channel: 'whatsapp', subject: '', body: text, sent_at: new Date(Date.UTC(2026, 10, 20, 9, minute)), created_at: new Date(Date.UTC(2026, 10, 20, 9, minute)), status: direction === 'inbound' ? 'received' : 'sent', blocked: null, screen_pending: false }) as unknown as MessageRow;
     const history = [message('in1', 'inbound', 'שלום', 0), message('out1', 'outbound', 'תשובה', 1), message('in2', 'inbound', 'חדש', 2), message('in3', 'inbound', 'ועוד', 3)];
     const prompt = buildPrompt(client, null, history, [], [], new Date('2026-11-21T10:00:00.000Z'), undefined, [], 2025);
     const blocks = splitInputBlocks(prompt.contents, prompt.inputBlocks);

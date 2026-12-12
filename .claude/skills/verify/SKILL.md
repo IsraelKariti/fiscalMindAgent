@@ -28,7 +28,7 @@ and delete the file when done.
 ## Useful drive points
 
 - Client detail (goal status, `nextScheduled`): `GET /api/clients/:id`
-- Timeline data: `GET /api/clients/:id/emails`
+- Timeline data: `GET /api/clients/:id/messages`
 - Live update stream: `GET /api/clients/:id/events` (SSE; also works through the
   Vite proxy). To simulate a worker-side state change without touching data,
   publish the client id on the Redis channel `client_updated`
@@ -36,7 +36,7 @@ and delete the file when done.
 
 ## Avoid
 
-- Anything that triggers `setFutureEmail` (document status flips, inbound
+- Anything that triggers `setFutureMessage` (document status flips, inbound
   webhook replays): it spends a real Gemini call and schedules a real email send.
 - Canceling/removing `scheduled_jobs` rows of real clients — that's the user's
   live dev data.

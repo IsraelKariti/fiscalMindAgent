@@ -1,10 +1,10 @@
 import { forWorkHeOfClient } from '../shared/clientWork.js';
 import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
-import * as emails from '../../db/queries/emails.js';
+import * as messages from '../../db/queries/messages.js';
 import * as waSenders from '../../db/queries/waSenders.js';
 import { sendWhatsAppTextAndRecord } from '../../twilio/sendAndRecord.js';
-import { removeFutureEmail } from '../../orchestration/removeFutureEmail.js';
+import { removeFutureMessage } from '../../orchestration/removeFutureMessage.js';
 import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
 import { recordAudit } from '../../audit/audit.js';
@@ -28,7 +28,7 @@ export { DECLINE_BUTTON_ID, DECLINE_BUTTON_TEXT, isDeclineButton } from './clien
 /** The stored text of the event's message, for isDeclineButton; null when the row cannot be read. */
 export async function inboundMessageBody(evt: Pick<InboundEvent, 'messageRowId'>): Promise<string | null> {
   if (!evt.messageRowId) return null;
-  const row = await emails.getById(evt.messageRowId);
+  const row = await messages.getById(evt.messageRowId);
   return row?.body ?? null;
 }
 
@@ -37,7 +37,7 @@ export function handleClientDecline(ctx: AgentContext, source: DeclineSource): P
   return handleClientDeclineWith(ctx, source, {
     markDeclined: clients.markDeclined,
     syncDocumentsStatus: syncMondayDocumentsStatus,
-    removeFutureEmail: (id) => removeFutureEmail(id, 'client_declined'),
+    removeFutureMessage: (id) => removeFutureMessage(id, 'client_declined'),
     clearDraftingState: clients.clearDraftingState,
     channelState: (client, now) => getWaChannelState(client, now, ctx.instance?.agent_type ?? DECLARATION_OF_CAPITAL),
     getSender: waSenders.getByInstanceId,

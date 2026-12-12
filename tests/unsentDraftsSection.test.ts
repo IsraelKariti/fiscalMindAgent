@@ -6,10 +6,10 @@ import {
   buildOldConversationParts,
   buildUnsentDraftsSection,
 } from '../src/agents/declarationOfCapital/prompt.js';
-import type { ClientRow, EmailRow } from '../src/db/types.js';
+import type { ClientRow, MessageRow } from '../src/db/types.js';
 
 /** Only the fields the section builders read. */
-const draft = (overrides: Partial<EmailRow>): EmailRow =>
+const draft = (overrides: Partial<MessageRow>): MessageRow =>
   ({
     id: 'd1',
     direction: 'outbound',
@@ -23,7 +23,7 @@ const draft = (overrides: Partial<EmailRow>): EmailRow =>
     sent_at: null,
     created_at: new Date('2026-09-18T14:19:05.000Z'),
     ...overrides,
-  }) as unknown as EmailRow;
+  }) as unknown as MessageRow;
 
 const TOKEN = 'tok123';
 

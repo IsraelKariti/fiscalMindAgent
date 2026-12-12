@@ -4,7 +4,7 @@ import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as clientPortalCredentials from '../../db/queries/clientPortalCredentials.js';
 import * as clients from '../../db/queries/clients.js';
 import * as waSenders from '../../db/queries/waSenders.js';
-import { draftFirstEmail } from '../../api/draftFirstEmail.js';
+import { draftFirstMessage } from '../../api/draftFirstMessage.js';
 import { recordAudit } from '../../audit/audit.js';
 import { publishInstanceClientsUpdated } from '../../events/clientEvents.js';
 import { resolveSenderMailbox } from '../instanceEmail.js';
@@ -297,7 +297,7 @@ export async function scanClientImportInstance(
       await syncCredentials(client.id, candidate.credentials);
       // Same fire-and-forget first-draft path as manual client creation,
       // staggered so a big import doesn't fire hundreds of concurrent Gemini calls.
-      if (!manualKickoff) setTimeout(() => draftFirstEmail(client.id), result.enrolled * DRAFT_STAGGER_MS);
+      if (!manualKickoff) setTimeout(() => draftFirstMessage(client.id), result.enrolled * DRAFT_STAGGER_MS);
       result.enrolled += 1;
       logger.info('client import: client enrolled', {
         instanceId: instance.id,

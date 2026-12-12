@@ -2,16 +2,16 @@ import { z } from 'zod';
 import type { RequestHandler } from 'express';
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as clients from '../db/queries/clients.js';
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import { withClientLock } from '../db/withClientLock.js';
 import { adminCommsPaused, isSupervisedInstance, replanClientsAfterUnpause } from '../orchestration/adminPause.js';
-import { removeFutureEmail } from '../orchestration/removeFutureEmail.js';
-import { setFutureEmail } from '../orchestration/setFutureEmail.js';
+import { removeFutureMessage } from '../orchestration/removeFutureMessage.js';
+import { setFutureMessage } from '../orchestration/setFutureMessage.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
-import { sendEmailQueue } from '../queue/sendEmailQueue.js';
+import { sendMessageQueue } from '../queue/sendMessageQueue.js';
 import { logger } from '../util/logger.js';
-import type { ReviewQueueRow } from '../db/queries/emails.js';
+import type { ReviewQueueRow } from '../db/queries/messages.js';
 
 /**
  * Admin-only supervision of the declaration_of_capital pilot (048): the
@@ -46,13 +46,13 @@ function toReviewMessage(r: ReviewQueueRow) {
 
 /** GET /api/admin/review/messages — drafts awaiting approval, soonest send first. */
 export const adminListReviewMessages: RequestHandler = async (_req, res) => {
-  const rows = await emails.listPendingReview();
+  const rows = await messages.listPendingReview();
   res.json({ messages: rows.map(toReviewMessage) });
 };
 
 /** GET /api/admin/review/count — the nav badge poll. */
 export const adminReviewCount: RequestHandler = async (_req, res) => {
-  res.json({ pendingCount: await emails.countPendingReview() });
+  res.json({ pendingCount: await messages.countPendingReview() });
 };
 
 /**
@@ -60,11 +60,11 @@ export const adminReviewCount: RequestHandler = async (_req, res) => {
  * after having written the error response.
  */
 async function loadPendingDraft(
-  emailIdRaw: string,
+  messageIdRaw: string,
   res: Parameters<RequestHandler>[1],
 ): Promise<{ draftId: string; clientId: string } | null> {
-  const emailId = z.string().uuid().safeParse(emailIdRaw);
-  const draft = emailId.success ? await emails.getById(emailId.data) : null;
+  const messageId = z.string().uuid().safeParse(messageIdRaw);
+  const draft = messageId.success ? await messages.getById(messageId.data) : null;
   if (!draft) {
     res.status(404).json({ error: 'Message not found.' });
     return null;
@@ -77,17 +77,17 @@ async function loadPendingDraft(
 }
 
 /**
- * POST /api/admin/review/messages/:emailId/approve — clear the draft to send.
+ * POST /api/admin/review/messages/:messageId/approve — clear the draft to send.
  * Before its send time this is just a stamp (the delayed job sends on
  * schedule); a parked draft is re-enqueued to send immediately. The original
  * jobId is squatted by its completed job, so the re-add uses a distinct
  * 'send_email_approved' prefix. BullMQ (5.x) rejects custom ids that don't
  * have exactly three ':' segments, so the suffix must replace the prefix
  * segment rather than append a fourth; every jobId consumer parses by
- * split(':') positions [1]/[2], which still hold clientId/emailId.
+ * split(':') positions [1]/[2], which still hold clientId/messageId.
  */
 export const adminApproveReviewMessage: RequestHandler = async (req, res) => {
-  const target = await loadPendingDraft(req.params.emailId ?? '', res);
+  const target = await loadPendingDraft(req.params.messageId ?? '', res);
   if (!target) return;
 
   await withClientLock(target.clientId, async () => {
@@ -96,15 +96,15 @@ export const adminApproveReviewMessage: RequestHandler = async (req, res) => {
       res.status(409).json({ error: 'The client is paused or complete — the message cannot be approved.' });
       return;
     }
-    const before = await emails.getById(target.draftId);
-    const approved = before ? await emails.approvePending(target.draftId) : null;
+    const before = await messages.getById(target.draftId);
+    const approved = before ? await messages.approvePending(target.draftId) : null;
     if (!before || !approved) {
       res.status(409).json({ error: 'This message is no longer awaiting review.' });
       return;
     }
     if (before.status === 'held') {
       const jobId = `send_email_approved:${target.clientId}:${target.draftId}`;
-      await sendEmailQueue.add('send_email', { clientId: target.clientId, emailId: target.draftId }, { jobId });
+      await sendMessageQueue.add('send_email', { clientId: target.clientId, messageId: target.draftId }, { jobId });
       await scheduledJobs.upsertForClient(target.clientId, jobId, new Date());
     }
     publishClientUpdated(target.clientId);
@@ -113,12 +113,12 @@ export const adminApproveReviewMessage: RequestHandler = async (req, res) => {
 };
 
 /**
- * POST /api/admin/review/messages/:emailId/regenerate — discard the pending
+ * POST /api/admin/review/messages/:messageId/regenerate — discard the pending
  * draft and have the agent decide afresh. The replanned draft re-enters the
  * review queue via the draft-time hook, at its own planned send time.
  */
 export const adminRegenerateReviewMessage: RequestHandler = async (req, res) => {
-  const target = await loadPendingDraft(req.params.emailId ?? '', res);
+  const target = await loadPendingDraft(req.params.messageId ?? '', res);
   if (!target) return;
 
   const blocked = await withClientLock(target.clientId, async () => {
@@ -126,7 +126,7 @@ export const adminRegenerateReviewMessage: RequestHandler = async (req, res) => 
     if (!client || client.goal_status === 'complete' || client.paused || (await adminCommsPaused(client))) return true;
     // Supersedes the pending draft and cancels its job; the UI refetch after
     // the 202 already sees it gone from the queue.
-    await removeFutureEmail(target.clientId, 'review_regenerate');
+    await removeFutureMessage(target.clientId, 'review_regenerate');
     await clients.markDraftingStarted(target.clientId);
     return false;
   });
@@ -135,7 +135,7 @@ export const adminRegenerateReviewMessage: RequestHandler = async (req, res) => 
     return;
   }
 
-  withClientLock(target.clientId, () => setFutureEmail(target.clientId, 'review_regenerate')).catch((err) =>
+  withClientLock(target.clientId, () => setFutureMessage(target.clientId, 'review_regenerate')).catch((err) =>
     logger.error('review regenerate replan failed', err, { clientId: target.clientId }),
   );
   publishClientUpdated(target.clientId);

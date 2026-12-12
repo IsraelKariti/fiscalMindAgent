@@ -42,7 +42,7 @@ describe('client list order (DB)', { skip: enabled ? false : 'run with `npm run 
     sentAt: string | null,
   ): Promise<void> {
     await pool.query(
-      `INSERT INTO emails (client_id, direction, status, channel, subject, body, created_at, sent_at)
+      `INSERT INTO messages (client_id, direction, status, channel, subject, body, created_at, sent_at)
        VALUES ($1, $2, $3, 'whatsapp', '', 'x', $4, $5)`,
       [ids[key], direction, status, createdAt, sentAt],
     );

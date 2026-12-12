@@ -83,7 +83,7 @@ from a model's answer. Each case has `id`, `notes` (one sentence: what it proves
 `planner` cases are plain row objects: `client`, `documents` (explicit rows; every other catalog type
 is seeded `unresolved` unless `seedCatalog: false`), `thread` (inbound rows are the only evidence pool), `wa`
 (window + template names from the file's `templates`), optional `unsent_drafts` (the agent's own undelivered replies, oldest first — never part of `thread`), and a fixed `now` — the adapter
-turns them into `ClientRow` / `EmailRow[]` / `ClientDocumentRow[]` and the `DecisionContext` the way
+turns them into `ClientRow` / `MessageRow[]` / `ClientDocumentRow[]` and the `DecisionContext` the way
 `declarationOfCapital/plan.ts` does.
 
 ## Results file

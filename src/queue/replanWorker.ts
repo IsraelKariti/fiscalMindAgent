@@ -3,12 +3,12 @@ import { bullOpts } from './connection.js';
 import { REPLAN_QUEUE_NAME, replanQueue } from './replanQueue.js';
 import * as clients from '../db/queries/clients.js';
 import * as documentFiles from '../db/queries/documentFiles.js';
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import { plannerHeld } from '../orchestration/outageRecovery.js';
 import { withClientLock } from '../db/withClientLock.js';
 import { isKillSwitchOn } from '../agents/killSwitch.js';
-import { removeFutureEmail } from '../orchestration/removeFutureEmail.js';
-import { setFutureEmail } from '../orchestration/setFutureEmail.js';
+import { removeFutureMessage } from '../orchestration/removeFutureMessage.js';
+import { setFutureMessage } from '../orchestration/setFutureMessage.js';
 import { turnStore } from '../orchestration/inboundTurn.js';
 import { replanJobId, replanKindOf, replanTriggerOf, type ReplanJobData } from '../orchestration/inboundTurnCore.js';
 import { decideReplan, waitKindOf } from '../orchestration/inboundTurnRules.js';
@@ -46,7 +46,7 @@ async function onReplan(job: Job<ReplanJobData>, token?: string): Promise<void> 
     turnStore.read(clientId),
     documentFiles.countRecentPendingForClient(clientId, timing.maxWaitSeconds),
     documentFiles.countOutageHeldForClient(clientId),
-    emails.countScreenPendingForClient(clientId),
+    messages.countScreenPendingForClient(clientId),
     plannerHeld(clientId),
   ]);
   // A provider outage hold (openspec `llm-provider-outage`): the turn waits
@@ -88,10 +88,10 @@ async function onReplan(job: Job<ReplanJobData>, token?: string): Promise<void> 
   // message as the trigger of the draft it writes; a turn names the reply.
   const trigger = replanTriggerOf(job.data);
   await withClientLock(clientId, async () => {
-    await removeFutureEmail(clientId, replanKindOf(job.data) === 'turn' ? 'client_message' : 'send_settled');
-    await setFutureEmail(clientId, trigger);
+    await removeFutureMessage(clientId, replanKindOf(job.data) === 'turn' ? 'client_message' : 'send_settled');
+    await setFutureMessage(clientId, trigger);
   });
-  // setFutureEmail returns early for a complete or paused client without
+  // setFutureMessage returns early for a complete or paused client without
   // touching the stamp the webhook set.
   await clients.clearDraftingState(clientId);
   publishClientUpdated(clientId);

@@ -7,7 +7,7 @@ import {
   type AdminConversationMessage,
   type AdminConversationStep,
   type DocumentFile,
-  type Email,
+  type Message,
   type GoalStatus,
   type LlmCallSummary,
   type MessageChannel,
@@ -398,7 +398,7 @@ const icon = {
 };
 
 export function Timeline({
-  emails,
+  messages,
   files = [],
   nextScheduled,
   goalStatus,
@@ -420,7 +420,7 @@ export function Timeline({
   focusedMessageId = null,
   onFocusedMessageShown,
 }: {
-  emails: Email[];
+  messages: Message[];
   /** Scroll to this message and highlight it briefly (openspec `chat-stated-cost`); the caller clears it through onFocusedMessageShown. */
   focusedMessageId?: string | null;
   onFocusedMessageShown?: () => void;
@@ -430,7 +430,7 @@ export function Timeline({
    * data comes from the admin-gated conversation endpoint.
    */
   clientId?: string;
-  /** The client's stored files; each carries email_id, linking it to the message it arrived (or was sent) on. */
+  /** The client's stored files; each carries message_id, linking it to the message it arrived (or was sent) on. */
   files?: DocumentFile[];
   nextScheduled: NextScheduled | null;
   goalStatus: GoalStatus;
@@ -574,7 +574,7 @@ export function Timeline({
     };
     // Refetch whenever the thread changes (a new message means new calls/steps).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [traceAvailable, clientId, emails, nextScheduled]);
+  }, [traceAvailable, clientId, messages, nextScheduled]);
   // The live draft awaiting admin review, if any (admin viewer only). A replan's
   // discarded draft never counts — the endpoint flags those.
   const pendingReview = useMemo(
@@ -640,10 +640,10 @@ export function Timeline({
 
   // The filter only exists when the client actually has (or is about to get)
   // WhatsApp traffic — email-only conversations keep the plain header.
-  const hasWhatsApp = emails.some((e) => e.channel === 'whatsapp') || nextScheduled?.channel === 'whatsapp';
+  const hasWhatsApp = messages.some((e) => e.channel === 'whatsapp') || nextScheduled?.channel === 'whatsapp';
   const showChannelFilter = multiChannel && hasWhatsApp;
   const showChannelBadges = multiChannel && hasWhatsApp;
-  const visibleEmails = filter === 'all' ? emails : emails.filter((e) => e.channel === filter);
+  const visibleMessages = filter === 'all' ? messages : messages.filter((e) => e.channel === filter);
   // The same channel filter on the trace's discarded drafts (its calls and steps
   // carry no channel and always show).
   const visibleTrace = useMemo(
@@ -661,16 +661,16 @@ export function Timeline({
 
   // Files grouped under the message they arrived on. Chronological, so chip
   // order inside a bubble matches the order the attachments were sent in.
-  // A child cut out of a multi-document PDF shares the parent's email_id but
+  // A child cut out of a multi-document PDF shares the parent's message_id but
   // was produced by the split step, not sent by the client — it is listed
   // under that step's trace row instead (childrenByParent).
-  const filesByEmail = useMemo(() => {
+  const filesByMessage = useMemo(() => {
     const map = new Map<string, DocumentFile[]>();
     for (const file of files) {
-      if (!file.email_id || file.parent_file_id || !isTimelineAttachment(file)) continue;
-      const group = map.get(file.email_id);
+      if (!file.message_id || file.parent_file_id || !isTimelineAttachment(file)) continue;
+      const group = map.get(file.message_id);
       if (group) group.push(file);
-      else map.set(file.email_id, [file]);
+      else map.set(file.message_id, [file]);
     }
     return map;
   }, [files]);
@@ -834,22 +834,22 @@ export function Timeline({
   const copyConversation = async () => {
     // agent_reasoning is the LLM's internal explanation for the follow-up decision
     // (mainly the chosen send time); absent on client messages and pre-feature emails.
-    const messages: { time: string; sender: string; channel: string; status: string; subject: string; body: string; agent_reasoning?: string; attachments?: string[] }[] =
-      emails.map((email) => {
-        const attachments = filesByEmail.get(email.id);
+    const copyRows: { time: string; sender: string; channel: string; status: string; subject: string; body: string; agent_reasoning?: string; attachments?: string[] }[] =
+      messages.map((message) => {
+        const attachments = filesByMessage.get(message.id);
         return {
-          time: email.sent_at ?? email.created_at,
-          sender: email.direction === 'outbound' ? 'agent' : 'client',
-          channel: email.channel,
-          status: email.status,
-          subject: email.subject,
-          body: email.body,
-          ...(email.reasoning ? { agent_reasoning: email.reasoning } : {}),
+          time: message.sent_at ?? message.created_at,
+          sender: message.direction === 'outbound' ? 'agent' : 'client',
+          channel: message.channel,
+          status: message.status,
+          subject: message.subject,
+          body: message.body,
+          ...(message.reasoning ? { agent_reasoning: message.reasoning } : {}),
           ...(attachments ? { attachments: attachments.map((f) => f.filename) } : {}),
         };
       });
     if (nextScheduled) {
-      messages.push({
+      copyRows.push({
         time: nextScheduled.scheduledFor,
         sender: 'agent',
         channel: nextScheduled.channel,
@@ -859,7 +859,7 @@ export function Timeline({
         ...(nextScheduled.reasoning ? { agent_reasoning: nextScheduled.reasoning } : {}),
       });
     }
-    await navigator.clipboard.writeText(JSON.stringify(messages, null, 2));
+    await navigator.clipboard.writeText(JSON.stringify(copyRows, null, 2));
     setCopied(true);
     clearTimeout(copyResetTimer.current);
     copyResetTimer.current = setTimeout(() => setCopied(false), 1600);
@@ -919,9 +919,9 @@ export function Timeline({
               )}
             </>
           )}
-          {visibleEmails.length > 0 && (
+          {visibleMessages.length > 0 && (
             <span className="muted panel-count">
-              {visibleEmails.length === 1 ? t.oneMessage : t.nMessages(visibleEmails.length)}
+              {visibleMessages.length === 1 ? t.oneMessage : t.nMessages(visibleMessages.length)}
             </span>
           )}
           {/* Pause while nothing is scheduled (openspec `conversation-pause`): the
@@ -940,7 +940,7 @@ export function Timeline({
               {pauseBusy ? t.pausing : t.pauseSchedule}
             </button>
           )}
-          {(emails.length > 0 || nextScheduled) && (
+          {(messages.length > 0 || nextScheduled) && (
             <button
               className={`icon-btn ${copied ? 'icon-btn-success' : ''}`}
               onClick={copyConversation}
@@ -966,12 +966,12 @@ export function Timeline({
             </button>
           </div>
         )}
-        {visibleEmails.length === 0 && !showScheduled && goalStatus !== 'pending' && (
-          <p className="muted">{t.noEmailsExchangedYet}</p>
+        {visibleMessages.length === 0 && !showScheduled && goalStatus !== 'pending' && (
+          <p className="muted">{t.noMessagesExchangedYet}</p>
         )}
         {traceError && traceOn && <div className="error-banner">{traceError}</div>}
         <ol className="timeline" ref={listRef}>
-          {mergeTrace(visibleEmails, traceOn ? visibleTrace : null, { calls: showCalls, steps: showSteps, plannerCalls: showPlannerCalls }).map((row) => {
+          {mergeTrace(visibleMessages, traceOn ? visibleTrace : null, { calls: showCalls, steps: showSteps, plannerCalls: showPlannerCalls }).map((row) => {
             if (row.kind !== 'message') {
               return (
                 <TraceRow
@@ -983,34 +983,34 @@ export function Timeline({
                 />
               );
             }
-            const { email, index: i } = row;
-            const outbound = email.direction === 'outbound';
-            const prev = i > 0 ? visibleEmails[i - 1] : undefined;
+            const { message, index: i } = row;
+            const outbound = message.direction === 'outbound';
+            const prev = i > 0 ? visibleMessages[i - 1] : undefined;
             // WhatsApp messages have no subject; only email bubbles show a thread title.
             const newSubject =
-              email.channel === 'email' &&
-              email.subject !== '' &&
-              (!prev || subjectKey(email.subject) !== subjectKey(prev.subject));
-            const attachments = filesByEmail.get(email.id) ?? [];
+              message.channel === 'email' &&
+              message.subject !== '' &&
+              (!prev || subjectKey(message.subject) !== subjectKey(prev.subject));
+            const attachments = filesByMessage.get(message.id) ?? [];
             return (
               <li
-                key={email.id}
-                id={`message-${email.id}`}
-                className={`timeline-item ${outbound ? 'outbound' : 'inbound'}${highlightedId === email.id ? ' highlighted' : ''}`}
+                key={message.id}
+                id={`message-${message.id}`}
+                className={`timeline-item ${outbound ? 'outbound' : 'inbound'}${highlightedId === message.id ? ' highlighted' : ''}`}
               >
                 <div className="timeline-meta">
                   {showChannelBadges && (
-                    <span className={`channel-badge channel-${email.channel}`}>{channelLabel(email.channel)}</span>
+                    <span className={`channel-badge channel-${message.channel}`}>{channelLabel(message.channel)}</span>
                   )}
-                  <span className="muted">{formatTimestamp(email.sent_at ?? email.created_at)}</span>
+                  <span className="muted">{formatTimestamp(message.sent_at ?? message.created_at)}</span>
                 </div>
                 <div className="bubble">
-                  {newSubject && <div className="bubble-subject" dir="auto">{email.subject}</div>}
+                  {newSubject && <div className="bubble-subject" dir="auto">{message.subject}</div>}
                   {/* WhatsApp media can arrive with no text at all — a chip-only bubble. */}
-                  {(email.body !== '' || attachments.length === 0) && (
-                    <div className="bubble-body" dir="auto">{email.body}</div>
+                  {(message.body !== '' || attachments.length === 0) && (
+                    <div className="bubble-body" dir="auto">{message.body}</div>
                   )}
-                  {email.blocked && (
+                  {message.blocked && (
                     <div className="bubble-blocked">
                       <span className="badge badge-danger" title={t.messageBlockedTitle}>{t.messageBlocked}</span>
                     </div>
@@ -1165,7 +1165,7 @@ export function Timeline({
                   <>
                     {nextScheduled.channel === 'email' &&
                       nextScheduled.subject &&
-                      subjectKey(nextScheduled.subject) !== subjectKey(emails[emails.length - 1]?.subject ?? '') && (
+                      subjectKey(nextScheduled.subject) !== subjectKey(messages[messages.length - 1]?.subject ?? '') && (
                         <div className="bubble-subject" dir="auto">{nextScheduled.subject}</div>
                       )}
                     <div className="bubble-body" dir="auto">{nextScheduled.body}</div>
@@ -1272,7 +1272,7 @@ export function Timeline({
                   <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
                   <path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                 </svg>
-                <span>{activity === 'processing' ? t.processingInputs : t.draftingEmail(emails.length === 0)}</span>
+                <span>{activity === 'processing' ? t.processingInputs : t.draftingMessage(messages.length === 0)}</span>
               </div>
             </li>
           )}

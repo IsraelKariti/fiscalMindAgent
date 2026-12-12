@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { APP_VERSION } from './config/appVersion.js';
-import { createSendEmailWorker } from './queue/sendEmailWorker.js';
+import { createSendMessageWorker } from './queue/sendMessageWorker.js';
 import { resyncScheduledJobs } from './queue/resyncScheduledJobs.js';
 import { createOverdueScanWorker, ensureHandoffNoticeScheduler, ensureOverdueScanScheduler, ensureTeamQuestionReminderScheduler } from './queue/overdueScanWorker.js';
 import { createClientImportScanWorker, ensureClientImportScanScheduler } from './queue/clientImportScanWorker.js';
@@ -40,7 +40,7 @@ if (env.WORKER_HEALTH_PORT) {
 publishProxyHosts().catch((err) => logger.error('publishing the fetch proxy hosts failed', err));
 
 await resyncScheduledJobs();
-const worker = createSendEmailWorker();
+const worker = createSendMessageWorker();
 logger.info('send_email worker started');
 
 const replanWorker = createReplanWorker();

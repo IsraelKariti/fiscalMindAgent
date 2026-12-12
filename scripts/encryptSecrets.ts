@@ -45,7 +45,7 @@ const OTP_PATTERN = /\b(\d[\d\s-]{2,}\d)\b/;
  */
 async function redactHistoricalOtps(pool: Pool): Promise<void> {
   const { rows } = await pool.query<{ id: string; body: string }>(
-    `SELECT DISTINCT e.id, e.body FROM emails e
+    `SELECT DISTINCT e.id, e.body FROM messages e
      JOIN document_fetch_sessions s ON s.client_id = e.client_id
      WHERE e.direction = 'inbound' AND e.channel = 'whatsapp'
        AND s.otp_requested_at IS NOT NULL
@@ -58,10 +58,10 @@ async function redactHistoricalOtps(pool: Pool): Promise<void> {
     if (!match?.[1]) continue;
     const digits = match[1].replace(/[\s-]/g, '');
     if (digits.length < 4 || digits.length > 8) continue;
-    await pool.query('UPDATE emails SET body = $2 WHERE id = $1', [row.id, row.body.replace(OTP_PATTERN, '••••••')]);
+    await pool.query('UPDATE messages SET body = $2 WHERE id = $1', [row.id, row.body.replace(OTP_PATTERN, '••••••')]);
     redacted++;
   }
-  logger.info(`emails: redacted OTPs in ${redacted} of ${rows.length} candidate messages`);
+  logger.info(`messages: redacted OTPs in ${redacted} of ${rows.length} candidate messages`);
 }
 
 async function main(): Promise<void> {

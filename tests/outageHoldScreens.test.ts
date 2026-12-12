@@ -23,7 +23,7 @@ for (const [key, value] of Object.entries({
 const { screenFailureHandling } = await import('../src/agents/shared/injectionScreen.js');
 const { ProviderHeldError } = await import('../src/llm/providerOutage.js');
 const { renderThreadMessage } = await import('../src/agents/declarationOfCapital/prompt.js');
-type EmailRow = import('../src/db/types.js').EmailRow;
+type MessageRow = import('../src/db/types.js').MessageRow;
 
 const held = new ProviderHeldError('anthropic', 'billing', 'credit balance is too low');
 
@@ -54,14 +54,14 @@ describe('thread transcript and a message waiting for its screen', () => {
   };
 
   it('shows the neutral marker and none of the text', () => {
-    const transcript = renderThreadMessage({ ...base, screen_pending: true } as unknown as EmailRow, 1);
+    const transcript = renderThreadMessage({ ...base, screen_pending: true } as unknown as MessageRow, 1);
     assert.match(transcript, /\[message waiting for the safety check — not shown\]/);
     assert.doesNotMatch(transcript, /pension reports/);
     assert.doesNotMatch(transcript, /SECURITY NOTE/);
   });
 
   it('shows the text once the screen has run', () => {
-    const transcript = renderThreadMessage({ ...base, screen_pending: false } as unknown as EmailRow, 1);
+    const transcript = renderThreadMessage({ ...base, screen_pending: false } as unknown as MessageRow, 1);
     assert.match(transcript, /pension reports/);
     assert.doesNotMatch(transcript, /waiting for the safety check/);
   });

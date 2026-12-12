@@ -4,7 +4,7 @@ import {
   type Client,
   type ClientDocument,
   type DocumentFile,
-  type Email,
+  type Message,
   type NextScheduled,
   type RequestOpts,
   type TeamQuestion,
@@ -53,7 +53,7 @@ export function ClientView({
   const [nextScheduled, setNextScheduled] = useState<NextScheduled | null>(null);
   const [planWaitUntil, setPlanWaitUntil] = useState<string | null>(null);
   const [documents, setDocuments] = useState<ClientDocument[]>([]);
-  const [emails, setEmails] = useState<Email[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [files, setFiles] = useState<DocumentFile[]>([]);
   const [teamQuestions, setTeamQuestions] = useState<TeamQuestion[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +88,7 @@ export function ClientView({
     try {
       const [detail, thread, received] = await Promise.all([
         api.getClient(clientId, opts),
-        api.listEmails(clientId, opts),
+        api.listMessages(clientId, opts),
         api.listFiles(clientId, opts),
       ]);
       setClient(detail.client);
@@ -96,7 +96,7 @@ export function ClientView({
       setPlanWaitUntil(detail.planWaitUntil ?? null);
       setDocuments(detail.documents);
       setTeamQuestions(detail.teamQuestions ?? []);
-      setEmails(thread.emails);
+      setMessages(thread.messages);
       setFiles(received.files);
       setError(null);
     } catch (err) {
@@ -111,7 +111,7 @@ export function ClientView({
   }, [api, clientId, t]);
 
   // Server-pushed refresh: the API streams a tick whenever this client's state changes
-  // (reply stored, scheduled email canceled for redrafting, new draft scheduled, goal
+  // (reply stored, scheduled message canceled for redrafting, new draft scheduled, goal
   // completed), so the timeline updates the moment it happens — e.g. the old scheduled
   // email swaps to the "drafting…" placeholder as soon as the agent starts replacing it.
   useEffect(() => {
@@ -137,7 +137,7 @@ export function ClientView({
     };
   }, [api, clientId, load]);
 
-  // Goal open with nothing scheduled means the agent is drafting the next email in the
+  // Goal open with nothing scheduled means the agent is drafting the next message in the
   // background (e.g. right after client creation) — poll fast so it pops in when ready.
   // Not while paused: paused clients have nothing scheduled by design — except a
   // never-contacted client whose first message is being drafted and held for
@@ -154,7 +154,7 @@ export function ClientView({
   // processing its inputs, drafting the message, stuck/failed/held — or nothing
   // while it only waits for a queued run. Rendered from server facts only;
   // "nothing scheduled" never implies drafting any more.
-  const lastEmail = emails[emails.length - 1];
+  const lastMessage = messages[messages.length - 1];
   const activity: TurnActivity =
     client === null
       ? null
@@ -162,7 +162,7 @@ export function ClientView({
           client: { ...client, handedOff: isOverdueStopped(client) || isDeclined(client) },
           hasScheduled: nextScheduled != null,
           planWaitUntil,
-          lastActivityAt: lastEmail?.sent_at ?? lastEmail?.created_at ?? client.created_at,
+          lastActivityAt: lastMessage?.sent_at ?? lastMessage?.created_at ?? client.created_at,
           now: Date.now(),
         });
   const busy = activity === 'processing' || activity === 'drafting';
@@ -198,7 +198,7 @@ export function ClientView({
   const ctx: ClientTabContext = {
     api,
     client,
-    emails,
+    messages,
     nextScheduled,
     documents,
     files,

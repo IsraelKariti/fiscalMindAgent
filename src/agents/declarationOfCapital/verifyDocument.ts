@@ -6,8 +6,8 @@ import { downloadBlob } from '../../storage/blob.js';
 import { runLlmCall } from '../../llm/llmCall.js';
 import { recordAudit } from '../../audit/audit.js';
 import { withClientLock } from '../../db/withClientLock.js';
-import { removeFutureEmail } from '../../orchestration/removeFutureEmail.js';
-import { setFutureEmail } from '../../orchestration/setFutureEmail.js';
+import { removeFutureMessage } from '../../orchestration/removeFutureMessage.js';
+import { setFutureMessage } from '../../orchestration/setFutureMessage.js';
 import { holdClientForOutage, isProviderHeld } from '../../orchestration/outageHold.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
 import { isKillSwitchOn } from '../killSwitch.js';
@@ -602,8 +602,8 @@ export async function verifyBatchAndReplan(
   await recordRerunAfterVerification(client, results);
   try {
     await withClientLock(client.id, async () => {
-      await removeFutureEmail(client.id, 'file_verification');
-      await setFutureEmail(client.id, 'file_verification', { afterVerification: true, verificationResults: results });
+      await removeFutureMessage(client.id, 'file_verification');
+      await setFutureMessage(client.id, 'file_verification', { afterVerification: true, verificationResults: results });
     });
   } catch (err) {
     logger.error('post-verification re-plan failed', err, { clientId: client.id, documentIds: targets.map((t) => t.documentId) });

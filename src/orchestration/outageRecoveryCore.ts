@@ -1,6 +1,6 @@
 import { logger } from '../util/logger.js';
 import type { AgentContext } from '../agents/types.js';
-import type { ClientRow, DocumentFileRow, EmailRow } from '../db/types.js';
+import type { ClientRow, DocumentFileRow, MessageRow } from '../db/types.js';
 import type { OutageProvider } from '../llm/outageRules.js';
 
 /**
@@ -27,7 +27,7 @@ export interface RecoveryCounts {
 }
 
 export interface RecoveryAgent {
-  rescreen: (row: EmailRow) => Promise<void>;
+  rescreen: (row: MessageRow) => Promise<void>;
   reanalyze: (file: DocumentFileRow) => Promise<void>;
   reverify: () => Promise<void>;
 }
@@ -37,7 +37,7 @@ export interface RecoveryDeps {
   heldClients(provider: OutageProvider): Promise<ClientRow[]>;
   getClient(id: string): Promise<ClientRow | null>;
   loadAgent(client: ClientRow): Promise<(AgentContext & RecoveryAgent) | RecoveryAgent>;
-  pendingMessages(clientId: string): Promise<EmailRow[]>;
+  pendingMessages(clientId: string): Promise<MessageRow[]>;
   heldFiles(clientId: string): Promise<DocumentFileRow[]>;
   inFlight<T>(clientId: string, fn: () => Promise<T>): Promise<T>;
   /** The hold reopened while this client was being recovered (the item is still held). */

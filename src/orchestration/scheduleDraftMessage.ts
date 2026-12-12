@@ -1,18 +1,18 @@
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as clients from '../db/queries/clients.js';
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import { isSupervisedInstance } from './adminPause.js';
 import { sendReviewAlertEmail } from './reviewAlert.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
 import { recordAudit } from '../audit/audit.js';
-import { sendEmailQueue } from '../queue/sendEmailQueue.js';
+import { sendMessageQueue } from '../queue/sendMessageQueue.js';
 import { logger } from '../util/logger.js';
 import type { MessageChannel, PlanTrigger } from '../db/types.js';
 
 /**
  * Stores the drafted message (email or WhatsApp) and schedules its send.
- * Shared by setFutureEmail (LLM-drafted follow-ups) and the CLI bootstrap
+ * Shared by setFutureMessage (LLM-drafted follow-ups) and the CLI bootstrap
  * script (first outreach email).
  */
 export async function scheduleDraftMessage(
@@ -30,7 +30,7 @@ export async function scheduleDraftMessage(
     /**
      * Held first message (openspec `first-message-approval`): store the draft
      * and mirror its planned time, but queue no send — exactly the state
-     * pauseFutureEmail leaves behind, so the accountant's resume restores it.
+     * pauseFutureMessage leaves behind, so the accountant's resume restores it.
      */
     hold?: boolean;
     /**
@@ -41,9 +41,9 @@ export async function scheduleDraftMessage(
     planTrigger?: PlanTrigger | null;
     planRunId?: string | null;
   },
-): Promise<{ emailId: string; jobId: string }> {
+): Promise<{ messageId: string; jobId: string }> {
   const scheduledFor = new Date(Date.now() + args.delayMs);
-  const draft = await emails.insertDraft(clientId, {
+  const draft = await messages.insertDraft(clientId, {
     channel: args.channel,
     subject: args.subject,
     body: args.body,
@@ -60,7 +60,7 @@ export async function scheduleDraftMessage(
   const client = await clients.getById(clientId);
   const instance = client?.agent_instance_id ? await agentInstances.getById(client.agent_instance_id) : null;
   if (client && isSupervisedInstance(instance) && instance.review_mode) {
-    const pending = await emails.markReviewPending(draft.id);
+    const pending = await messages.markReviewPending(draft.id);
     if (pending) {
       recordAudit({
         actorType: 'agent',
@@ -80,13 +80,13 @@ export async function scheduleDraftMessage(
   const jobId = `send_email:${clientId}:${draft.id}`;
   if (args.hold) {
     await scheduledJobs.upsertForClient(clientId, jobId, scheduledFor);
-    logger.info('first message drafted and held (client paused, no send queued)', { clientId, emailId: draft.id, scheduledFor });
+    logger.info('first message drafted and held (client paused, no send queued)', { clientId, messageId: draft.id, scheduledFor });
     publishClientUpdated(clientId);
-    return { emailId: draft.id, jobId };
+    return { messageId: draft.id, jobId };
   }
-  const job = await sendEmailQueue.add('send_email', { clientId, emailId: draft.id }, { delay: args.delayMs, jobId });
+  const job = await sendMessageQueue.add('send_email', { clientId, messageId: draft.id }, { delay: args.delayMs, jobId });
   if (!job.id) throw new Error('scheduleDraftMessage: enqueued job has no id');
   await scheduledJobs.upsertForClient(clientId, job.id, scheduledFor);
   publishClientUpdated(clientId);
-  return { emailId: draft.id, jobId: job.id };
+  return { messageId: draft.id, jobId: job.id };
 }

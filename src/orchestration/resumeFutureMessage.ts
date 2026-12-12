@@ -1,15 +1,15 @@
-import * as emails from '../db/queries/emails.js';
+import * as messages from '../db/queries/messages.js';
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
-import { sendEmailQueue } from '../queue/sendEmailQueue.js';
-import { removeFutureEmail } from './removeFutureEmail.js';
+import { sendMessageQueue } from '../queue/sendMessageQueue.js';
+import { removeFutureMessage } from './removeFutureMessage.js';
 import { resumeAction } from './resumeDecision.js';
-import { enqueuePreservedSendNow } from './sendFutureEmailNow.js';
-import { setFutureEmail } from './setFutureEmail.js';
+import { enqueuePreservedSendNow } from './sendFutureMessageNow.js';
+import { setFutureMessage } from './setFutureMessage.js';
 import { logger } from '../util/logger.js';
 
 /**
- * Undoes pauseFutureEmail: if the preserved send's scheduled time is still in
+ * Undoes pauseFutureMessage: if the preserved send's scheduled time is still in
  * the future, re-enqueue the very same draft under its original job id and
  * time; if that time passed, send the very same draft right away (openspec
  * `first-message-approval` — the workspace warns the accountant first; the
@@ -19,9 +19,9 @@ import { logger } from '../util/logger.js';
  * cannot be re-queued does the agent redraft from current state. Call with
  * clients.paused already cleared and under withClientLock.
  */
-export async function resumeFutureEmail(clientId: string): Promise<void> {
+export async function resumeFutureMessage(clientId: string): Promise<void> {
   const row = await scheduledJobs.getForClient(clientId);
-  const existing = row ? await sendEmailQueue.getJob(row.bullmq_job_id) : null;
+  const existing = row ? await sendMessageQueue.getJob(row.bullmq_job_id) : null;
   const jobState = existing ? await existing.getState() : null;
   const draftHeld = row ? await isDraftHeld(row.bullmq_job_id) : false;
   const action = resumeAction({ row, jobState, draftHeld, now: new Date() });
@@ -38,10 +38,10 @@ export async function resumeFutureEmail(clientId: string): Promise<void> {
   }
   if (row && action === 'restore') {
     // resumeAction only answers 'restore' for a parseable id.
-    const emailId = row.bullmq_job_id.split(':')[2] ?? '';
-    await sendEmailQueue.add(
+    const messageId = row.bullmq_job_id.split(':')[2] ?? '';
+    await sendMessageQueue.add(
       'send_email',
-      { clientId, emailId },
+      { clientId, messageId },
       { delay: row.scheduled_for.getTime() - Date.now(), jobId: row.bullmq_job_id },
     );
     logger.info('paused send restored on resume', { clientId, jobId: row.bullmq_job_id, scheduledFor: row.scheduled_for });
@@ -59,14 +59,14 @@ export async function resumeFutureEmail(clientId: string): Promise<void> {
     logger.warn('preserved send not restorable, redrafting', { clientId, jobId: row.bullmq_job_id, state: jobState });
   }
 
-  await removeFutureEmail(clientId, 'resume');
-  await setFutureEmail(clientId, 'resume');
+  await removeFutureMessage(clientId, 'resume');
+  await setFutureMessage(clientId, 'resume');
 }
 
 /** Whether the job's draft is parked for admin review ('held'); false for an unparseable id or a missing draft. */
 async function isDraftHeld(bullmqJobId: string): Promise<boolean> {
-  const emailId = bullmqJobId.split(':')[2];
-  if (!emailId) return false;
-  const draft = await emails.getById(emailId);
+  const messageId = bullmqJobId.split(':')[2];
+  if (!messageId) return false;
+  const draft = await messages.getById(messageId);
   return draft?.status === 'held';
 }

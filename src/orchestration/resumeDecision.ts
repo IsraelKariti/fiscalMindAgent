@@ -1,6 +1,6 @@
 /**
  * What resuming a paused client does with its preserved send (pure rule;
- * resumeFutureEmail applies it). Openspec `first-message-approval`:
+ * resumeFutureMessage applies it). Openspec `first-message-approval`:
  * - 'restore': the planned time is still ahead — the same draft is re-queued for it.
  * - 'send_now': the planned time passed — the same draft is sent immediately
  *   (the workspace warned the accountant before the resume).
@@ -29,7 +29,7 @@ export function resumeAction(args: {
   if (!row) return 'redraft';
   if (draftHeld) return 'keep';
   if (jobState !== null && QUEUED_STATES.has(jobState)) return 'already_queued';
-  const [, jobClientId, emailId] = row.bullmq_job_id.split(':');
-  if (!jobClientId || !emailId || jobState !== null) return 'redraft';
+  const [, jobClientId, messageId] = row.bullmq_job_id.split(':');
+  if (!jobClientId || !messageId || jobState !== null) return 'redraft';
   return row.scheduled_for.getTime() > now.getTime() ? 'restore' : 'send_now';
 }

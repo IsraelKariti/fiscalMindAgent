@@ -126,7 +126,7 @@ export interface ClientRow {
   paused: boolean;
   /** Admin-owned emergency brake (048), separate from the accountant-visible `paused`. Only effective on declaration_of_capital clients. Never serialized to the workspace. */
   admin_paused: boolean;
-  /** Set while a planning attempt (setFutureEmail) is in flight; stale = attempt died mid-flight. */
+  /** Set while a planning attempt (setFutureMessage) is in flight; stale = attempt died mid-flight. */
   drafting_since: Date | null;
   /** Set while the turn's inputs are being analyzed (080, openspec `turn-activity-states`): media stored, files split/classified, documents verified. The workspace shows "processing". */
   processing_since: Date | null;
@@ -306,7 +306,7 @@ export interface FileAnalysis {
 export interface DocumentFileRow {
   id: string;
   client_id: string;
-  email_id: string | null;
+  message_id: string | null;
   client_document_id: string | null;
   provider_attachment_id: string;
   blob_key: string;
@@ -330,9 +330,9 @@ export interface DocumentFileRow {
   created_at: Date;
 }
 
-export type EmailDirection = 'inbound' | 'outbound';
+export type MessageDirection = 'inbound' | 'outbound';
 /** 'held' (048): the send time arrived while the draft awaited admin review; parked, sends on approval. */
-export type EmailStatus = 'draft' | 'held' | 'sent' | 'received';
+export type MessageStatus = 'draft' | 'held' | 'sent' | 'received';
 export type MessageChannel = 'email' | 'whatsapp';
 
 /**
@@ -344,7 +344,7 @@ export type ReviewStatus = 'pending' | 'approved' | 'superseded';
 
 /**
  * What started the planning cycle that wrote an outbound draft (076, openspec
- * `discarded-message-analytics`). Every setFutureEmail caller names one.
+ * `discarded-message-analytics`). Every setFutureMessage caller names one.
  */
 export type PlanTrigger =
   | 'client_message'
@@ -362,7 +362,7 @@ export type PlanTrigger =
 
 /**
  * Why a pending draft was cancelled without being sent (076). Every
- * removeFutureEmail caller names one; 'unknown' = backfilled before 076.
+ * removeFutureMessage caller names one; 'unknown' = backfilled before 076.
  */
 export type DiscardReason =
   | 'client_message'
@@ -379,14 +379,14 @@ export type DiscardReason =
   | 'review_regenerate'
   | 'unknown';
 
-export interface EmailRow {
+export interface MessageRow {
   id: string;
   client_id: string;
-  direction: EmailDirection;
-  status: EmailStatus;
+  direction: MessageDirection;
+  status: MessageStatus;
   channel: MessageChannel;
   /** RFC 5322 Message-ID (email) or Twilio MessageSid (whatsapp) — dedupe key. */
-  message_id: string | null;
+  provider_message_id: string | null;
   /** Resend's id for the email (send response / inbound email_id); NULL on whatsapp rows. */
   resend_id: string | null;
   /** Always '' on whatsapp rows. */
@@ -410,7 +410,7 @@ export interface EmailRow {
   plan_trigger: PlanTrigger | null;
   /** Outbound drafts (076): the planned send time, kept after the scheduled_jobs mirror row is deleted. */
   scheduled_for: Date | null;
-  /** Outbound drafts (076): stamped by removeFutureEmail when the pending draft is cancelled unsent. */
+  /** Outbound drafts (076): stamped by removeFutureMessage when the pending draft is cancelled unsent. */
   discarded_at: Date | null;
   discard_reason: DiscardReason | null;
   /** Outbound drafts (076): the planning cycle id shared with the cycle's llm_calls rows; NULL before 076. */
@@ -462,7 +462,7 @@ export interface TeamQuestionRow {
   agent_instance_id: string;
   question: string;
   reason: string;
-  /** The inbound message (emails.id) the question rests on; null when none. */
+  /** The inbound message (messages.id) the question rests on; null when none. */
   evidence_message_id: string | null;
   asked_at: Date;
   to_email: string;
@@ -494,7 +494,7 @@ export interface ClientAnswerRow {
   answer: string;
   /** The client's own words, verbatim from the message. */
   quote: string;
-  /** The inbound message (emails.id) the quote was found in; null once that message is gone. */
+  /** The inbound message (messages.id) the quote was found in; null once that message is gone. */
   message_id: string | null;
   created_at: Date;
   updated_at: Date;

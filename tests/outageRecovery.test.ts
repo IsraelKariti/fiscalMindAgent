@@ -23,7 +23,7 @@ for (const [key, value] of Object.entries({
 const { createOutageRecovery } = await import('../src/orchestration/outageRecoveryCore.js');
 type RecoveryDeps = import('../src/orchestration/outageRecoveryCore.js').RecoveryDeps;
 type ClientRow = import('../src/db/types.js').ClientRow;
-type EmailRow = import('../src/db/types.js').EmailRow;
+type MessageRow = import('../src/db/types.js').MessageRow;
 type DocumentFileRow = import('../src/db/types.js').DocumentFileRow;
 
 function clientOf(overrides: Partial<ClientRow> = {}): ClientRow {
@@ -33,7 +33,7 @@ function clientOf(overrides: Partial<ClientRow> = {}): ClientRow {
 function stubDeps(opts: { client?: ClientRow; messages?: number; files?: number; stillHeld?: boolean } = {}) {
   const log: string[] = [];
   const client = opts.client ?? clientOf();
-  const messages = Array.from({ length: opts.messages ?? 0 }, (_, i) => ({ id: `msg-${i}`, client_id: client.id }) as EmailRow);
+  const messages = Array.from({ length: opts.messages ?? 0 }, (_, i) => ({ id: `msg-${i}`, client_id: client.id }) as MessageRow);
   const files = Array.from({ length: opts.files ?? 0 }, (_, i) => ({ id: `file-${i}`, client_id: client.id, parent_file_id: null }) as DocumentFileRow);
   let inflight = 0;
   const deps: RecoveryDeps = {
@@ -41,7 +41,7 @@ function stubDeps(opts: { client?: ClientRow; messages?: number; files?: number;
     getClient: async () => client,
     loadAgent: async () =>
       ({
-        rescreen: async (row: EmailRow) => {
+        rescreen: async (row: MessageRow) => {
           assert.equal(inflight, 1, 'a re-screen runs as in-flight inbound work');
           log.push(`screen:${row.id}`);
         },

@@ -16,7 +16,7 @@ export interface NotifyAccountantDeps {
 /**
  * Sends one platform notification to the client's accountant and records it on
  * the client's trace (openspec `conversation-trace`). Deliberately NOT stored
- * in the emails table — that table is the client conversation (it feeds the
+ * in the messages table — that table is the client conversation (it feeds the
  * timeline, the LLM transcript and the threading headers). The trace row is
  * `email.accountant_sent` with the kind, recipient, subject, body and the
  * provider id (a `blocked-` stand-in when the outbound fence stopped it), or

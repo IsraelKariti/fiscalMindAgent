@@ -6,7 +6,7 @@ import { filesByMessage } from '../src/agents/declarationOfCapital/prompt.js';
 const buildFilesSection = (_token: string, ...args: Parameters<typeof filesByMessage>): string => [...filesByMessage(...args).values()].join('\n\n');
 
 import { lostFilesByMessage } from '../src/agents/declarationOfCapital/lostFiles.js';
-import type { DocumentFileRow, EmailRow } from '../src/db/types.js';
+import type { DocumentFileRow, MessageRow } from '../src/db/types.js';
 
 const TOKEN = 'tok123';
 
@@ -22,12 +22,12 @@ const inbound = {
   screen_pending: false,
   sent_at: null,
   created_at: new Date('2026-09-24T07:19:23.000Z'),
-} as unknown as EmailRow;
+} as unknown as MessageRow;
 
 const storedFile = {
   id: 'file-1',
   client_id: 'client-1',
-  email_id: 'msg-1',
+  message_id: 'msg-1',
   client_document_id: null,
   provider_attachment_id: 'MM1-0',
   filename: 'whatsapp-media-20260924-101923.pdf',

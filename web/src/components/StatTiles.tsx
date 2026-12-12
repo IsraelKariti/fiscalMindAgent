@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
-import type { ClientDocument, Email, GoalStatus, NextScheduled } from '../api';
+import type { ClientDocument, Message, GoalStatus, NextScheduled } from '../api';
 import { daysSince, formatDateOnly, LOCALE } from '../format';
 import { useT } from '../i18n';
 
 interface Props {
   documents: ClientDocument[];
-  emails: Email[];
+  messages: Message[];
   nextScheduled: NextScheduled | null;
   goalStatus: GoalStatus;
   /** Doc collector: the collection due date ("YYYY-MM-DD"), shown on the follow-up tile. */
@@ -18,7 +18,7 @@ interface Props {
 
 const STALE_REPLY_DAYS = 7;
 
-export function StatTiles({ documents, emails, nextScheduled, goalStatus, dueDate = null, overdueStopped = false, declined = false }: Props) {
+export function StatTiles({ documents, messages: messages, nextScheduled, goalStatus, dueDate = null, overdueStopped = false, declined = false }: Props) {
   const { t } = useT();
   const stats = useMemo(() => {
     // 'approved' (capital declaration: verified) counts as done; 'not_required'
@@ -27,7 +27,7 @@ export function StatTiles({ documents, emails, nextScheduled, goalStatus, dueDat
     const collected = documents.filter((d) => d.status === 'collected' || d.status === 'approved' || d.status === 'stated').length;
     const total = documents.filter((d) => d.status !== 'not_required' && d.status !== 'retired').length;
 
-    const delivered = emails.filter((e) => e.status !== 'draft');
+    const delivered = messages.filter((e) => e.status !== 'draft');
     const sent = delivered.filter((e) => e.direction === 'outbound').length;
     const received = delivered.length - sent;
 
@@ -40,7 +40,7 @@ export function StatTiles({ documents, emails, nextScheduled, goalStatus, dueDat
     const replyDays = lastReplyAt === null ? null : daysSince(lastReplyAt);
 
     return { collected, total, sent, received, lastReplyAt, replyDays };
-  }, [documents, emails]);
+  }, [documents, messages]);
 
   const followUpDate = nextScheduled ? new Date(nextScheduled.scheduledFor) : null;
 
@@ -70,7 +70,7 @@ export function StatTiles({ documents, emails, nextScheduled, goalStatus, dueDat
         <span className="stat-label">{t.messagesExchangedLabel}</span>
         <span className="stat-value">{stats.sent + stats.received}</span>
         <span className="stat-context">
-          {stats.sent + stats.received === 0 ? t.noEmailsYet : t.sentReceived(stats.sent, stats.received)}
+          {stats.sent + stats.received === 0 ? t.noMessagesYet : t.sentReceived(stats.sent, stats.received)}
         </span>
       </div>
 

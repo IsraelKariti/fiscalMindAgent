@@ -1628,7 +1628,7 @@ textarea {
   flex-shrink: 0;
 }
 
-/* "Agent is drafting the next email" placeholder: same pending grammar as a
+/* "Agent is drafting the next message" placeholder: same pending grammar as a
    scheduled message, but a single pulsing line instead of a full bubble. */
 .bubble-drafting {
   display: flex;

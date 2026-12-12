@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildDocumentFetchSection, buildPrompt, buildRunContextSection, buildSystemPrompt, PLATFORM_SECTIONS, PROMPT_PLACEHOLDERS, RUN_CONTEXT_VARIABLES, THREAD_SECTIONS, TYPE_REQUIREMENTS_SECTION, UPCOMING_DATES_RULE } from '../src/agents/declarationOfCapital/prompt.js';
 import { RUN_CONTEXT_TEXT } from '../src/agents/shared/prompt/index.js';
 import type { DocumentFetchPromptInput } from '../src/agents/declarationOfCapital/prompt.js';
-import type { ClientRow, EmailRow, UserRow } from '../src/db/types.js';
+import type { ClientRow, MessageRow, UserRow } from '../src/db/types.js';
 import { documentTypeState } from '../src/agents/declarationOfCapital/documentFetch/typeState.js';
 import { getProviderSpec } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
 
@@ -31,8 +31,8 @@ const client = (name: string, phone: string): ClientRow =>
 
 const accountant = (hebrewName: string): UserRow => ({ id: 'u1', email: 'acc@example.com', name: 'Acc', hebrew_name: hebrewName }) as unknown as UserRow;
 
-const sentMessage = (at: string): EmailRow =>
-  ({ id: 'm1', direction: 'outbound', channel: 'whatsapp', body: 'היי', sent_at: new Date(at), created_at: new Date(at) }) as unknown as EmailRow;
+const sentMessage = (at: string): MessageRow =>
+  ({ id: 'm1', direction: 'outbound', channel: 'whatsapp', body: 'היי', sent_at: new Date(at), created_at: new Date(at) }) as unknown as MessageRow;
 
 describe('RUN CONTEXT prompt section (buildRunContextSection)', () => {
   it('states the accountant, the client, the engagement start and the clock, and no calendar', () => {

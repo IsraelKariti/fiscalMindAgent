@@ -1,4 +1,4 @@
-import type { ClientRow, EmailRow, TeamQuestionRow } from '../db/types.js';
+import type { ClientRow, MessageRow, TeamQuestionRow } from '../db/types.js';
 
 /** A team question as the workspace reads it (openspec `team-questions`): the closer's user id stays server-side. */
 export interface WorkspaceTeamQuestion {
@@ -48,7 +48,7 @@ export function attachOpenTeamQuestion<T extends { id: string }>(
  * Strips the admin-only pilot-supervision fields (048) from rows before they
  * leave an accountant-facing endpoint. The supervision must be invisible to
  * the accountant, so every workspace/agent-router response that serializes a
- * raw ClientRow or EmailRow goes through these.
+ * raw ClientRow or MessageRow goes through these.
  */
 export function toWorkspaceClient(
   client: ClientRow & { deleted_by_name?: string | null },
@@ -59,8 +59,8 @@ export function toWorkspaceClient(
   return { ...rest, deletedAt: client.deleted_at, deletedBy: deleted_by_name ?? null, isTest: is_test };
 }
 
-export function toWorkspaceEmail(email: EmailRow): Omit<EmailRow, 'review_status' | 'held_at'> {
-  const { review_status: _reviewStatus, held_at: _heldAt, ...rest } = email;
+export function toWorkspaceMessage(message: MessageRow): Omit<MessageRow, 'review_status' | 'held_at'> {
+  const { review_status: _reviewStatus, held_at: _heldAt, ...rest } = message;
   return rest;
 }
 

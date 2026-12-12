@@ -326,7 +326,7 @@ export function attributeCollectionOutcome(
 export function sendMessageDetail(
   call: ParsedToolCall,
   outcome: {
-    emailId: string;
+    messageId: string;
     sendAt: string;
     requestedSendAt: string;
     requested: 'asap' | 'time';
@@ -338,7 +338,7 @@ export function sendMessageDetail(
   const template = call.name === 'send_whatsapp_template';
   return {
     ...toolHeader(call),
-    emailId: outcome.emailId,
+    emailId: outcome.messageId,
     channel: 'whatsapp',
     kind: template ? 'template' : 'freeform',
     ...(template
@@ -382,14 +382,14 @@ export function waitDetail(call: ParsedToolCall, outcome: { reason: string }) {
   };
 }
 
-export function documentFetchDetail(call: ParsedToolCall, outcome: { applied: boolean; provider: string | null; documentKeys: readonly string[] | null; emailId: string | null }) {
+export function documentFetchDetail(call: ParsedToolCall, outcome: { applied: boolean; provider: string | null; documentKeys: readonly string[] | null; messageId: string | null }) {
   const action = str(call.args.action);
   return {
     ...toolHeader(call),
     action,
     provider: outcome.provider ?? str(call.args.provider),
     documentKeys: outcome.documentKeys ?? strs(call.args.document_keys),
-    ...(outcome.emailId ? { emailId: outcome.emailId } : {}),
+    ...(outcome.messageId ? { emailId: outcome.messageId } : {}),
     applied: outcome.applied,
     reason: outcome.applied ? `${action} applied` : `${action}: no fetch context for this provider`,
   };
@@ -402,7 +402,7 @@ export function documentFetchDetail(call: ParsedToolCall, outcome: { applied: bo
  * key the trace reads (follow_up / goal_complete / client_declined / wait / failed).
  */
 export type RunEnding =
-  | { kind: 'message'; emailId: string; sendAt: string; reasoning: string; turns: number }
+  | { kind: 'message'; messageId: string; sendAt: string; reasoning: string; turns: number }
   | { kind: 'goal_complete'; reasoning: string; turns: number }
   | { kind: 'client_declined'; reasoning: string; turns: number }
   | { kind: 'wait'; reasoning: string; turns: number }
@@ -413,7 +413,7 @@ export function concludeDetail(ending: RunEnding) {
   const turns = `${ending.turns} turn${ending.turns === 1 ? '' : 's'}`;
   switch (ending.kind) {
     case 'message':
-      return { ...base, decision: 'follow_up', reasoning: ending.reasoning, emailId: ending.emailId, send_at: ending.sendAt, reason: `message scheduled for ${ending.sendAt} · ${turns}` };
+      return { ...base, decision: 'follow_up', reasoning: ending.reasoning, emailId: ending.messageId, send_at: ending.sendAt, reason: `message scheduled for ${ending.sendAt} · ${turns}` };
     case 'goal_complete':
       return { ...base, decision: 'goal_complete', reasoning: ending.reasoning, reason: `goal completed (every row settled) · ${turns}` };
     case 'client_declined':

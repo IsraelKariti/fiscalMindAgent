@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import type { AdminConversation, AdminConversationMessage, AdminConversationStep, Email, LlmCallSummary } from '../web/src/api.js';
+import type { AdminConversation, AdminConversationMessage, AdminConversationStep, LlmCallSummary, Message } from '../web/src/api.js';
 import { mergeTrace } from '../web/src/components/timelineRows.js';
 
 // One re-plan cycle: a planner call wrote a draft, send_reply scheduled
@@ -36,7 +36,7 @@ function draft(id: string, sec: number, discarded: boolean | undefined): AdminCo
   } as unknown as AdminConversationMessage;
 }
 
-const inbound: Email = {
+const inbound: Message = {
   id: 'in',
   direction: 'inbound',
   channel: 'whatsapp',
@@ -44,7 +44,7 @@ const inbound: Email = {
   body: 'hi',
   sent_at: at(0),
   created_at: at(0),
-} as unknown as Email;
+} as unknown as Message;
 
 const trace: AdminConversation = {
   messages: [inbound as unknown as AdminConversationMessage, draft('old', 12, true), draft('live', 32, false)],
@@ -55,7 +55,7 @@ const trace: AdminConversation = {
 
 const ids = (show: { calls: boolean; steps: boolean }) =>
   mergeTrace([inbound], trace, show).map((r) =>
-    r.kind === 'message' ? `message:${r.email.id}` : r.kind === 'call' ? `call:${r.call.id}` : r.kind === 'draft' ? `draft:${r.message.id}` : `step:${r.step.id}`,
+    r.kind === 'message' ? `message:${r.message.id}` : r.kind === 'call' ? `call:${r.call.id}` : r.kind === 'draft' ? `draft:${r.message.id}` : `step:${r.step.id}`,
   );
 
 test('no trace: only the thread', () => {
@@ -116,7 +116,7 @@ const extraction = { id: 'c-extract', purpose: 'extract_document', createdAt: at
 const withExtraction = { ...trace, calls: [...trace.calls, extraction] } as AdminConversation;
 const idsWithExtraction = (show: { calls: boolean; steps: boolean; plannerCalls?: boolean }) =>
   mergeTrace([inbound], withExtraction, show).map((r) =>
-    r.kind === 'message' ? `message:${r.email.id}` : r.kind === 'call' ? `call:${r.call.id}` : r.kind === 'draft' ? `draft:${r.message.id}` : `step:${r.step.id}`,
+    r.kind === 'message' ? `message:${r.message.id}` : r.kind === 'call' ? `call:${r.call.id}` : r.kind === 'draft' ? `draft:${r.message.id}` : `step:${r.step.id}`,
   );
 
 test('planner calls alone: the planner calls and the discarded draft, no other call', () => {

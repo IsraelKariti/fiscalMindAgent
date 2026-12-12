@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Email, TeamQuestion } from '../api';
+import type { Message, TeamQuestion } from '../api';
 import { useWorkspaceApi } from '../agents/ApiContext';
 import { formatTimestamp } from '../format';
 import { useT } from '../i18n';
@@ -15,14 +15,14 @@ import { useT } from '../i18n';
 export function TeamQuestionsTab({
   clientId,
   questions,
-  emails,
+  messages,
   readOnly,
   onFocusMessage,
   onClosed,
 }: {
   clientId: string;
   questions: TeamQuestion[];
-  emails: Email[];
+  messages: Message[];
   readOnly: boolean;
   onFocusMessage: (messageId: string) => void;
   onClosed: () => Promise<void>;
@@ -53,7 +53,7 @@ export function TeamQuestionsTab({
               clientId={clientId}
               question={q}
               single={single}
-              quoted={q.evidenceMessageId ? (emails.find((e) => e.id === q.evidenceMessageId) ?? null) : null}
+              quoted={q.evidenceMessageId ? (messages.find((e) => e.id === q.evidenceMessageId) ?? null) : null}
               readOnly={readOnly}
               onFocusMessage={onFocusMessage}
               onClosed={onClosed}
@@ -78,7 +78,7 @@ function TeamQuestionCard({
   question: TeamQuestion;
   /** The only question of the tab: the header already shows its time and chip. */
   single: boolean;
-  quoted: Email | null;
+  quoted: Message | null;
   readOnly: boolean;
   onFocusMessage: (messageId: string) => void;
   onClosed: () => Promise<void>;

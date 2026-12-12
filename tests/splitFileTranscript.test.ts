@@ -5,7 +5,7 @@ import { filesByMessage } from '../src/agents/declarationOfCapital/prompt.js';
 /** The attachment lines of every message, as the thread prints them under the messages. */
 const buildFilesSection = (_token: string, ...args: Parameters<typeof filesByMessage>): string => [...filesByMessage(...args).values()].join('\n\n');
 
-import type { DocumentFileRow, EmailRow } from '../src/db/types.js';
+import type { DocumentFileRow, MessageRow } from '../src/db/types.js';
 
 const TOKEN = 'tok123';
 
@@ -21,13 +21,13 @@ const inbound = {
   screen_pending: false,
   sent_at: null,
   created_at: new Date('2026-09-19T08:00:00.000Z'),
-} as unknown as EmailRow;
+} as unknown as MessageRow;
 
 const file = (overrides: Partial<DocumentFileRow>): DocumentFileRow =>
   ({
     id: 'file',
     client_id: 'client-1',
-    email_id: 'msg-1',
+    message_id: 'msg-1',
     client_document_id: null,
     filename: 'scan.pdf',
     label: null,

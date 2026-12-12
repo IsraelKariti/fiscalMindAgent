@@ -3,7 +3,7 @@ import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import { withClientLock } from '../../db/withClientLock.js';
 import { adminCommsPaused } from '../../orchestration/adminPause.js';
-import { pauseFutureEmail } from '../../orchestration/pauseFutureEmail.js';
+import { pauseFutureMessage } from '../../orchestration/pauseFutureMessage.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
 import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
 import { sendOverdueEmail } from './notifyAccountant.js';
@@ -42,7 +42,7 @@ export async function runOverdueScan(): Promise<void> {
       void syncMondayDocumentsStatus(candidate.id);
       // Same order as the manual pause: flag first, then pull the pending job
       // (the preserved draft can be restored as-is on resume).
-      await pauseFutureEmail(candidate.id);
+      await pauseFutureMessage(candidate.id);
       try {
         const documents = await clientDocuments.listForClient(candidate.id);
         // 'unresolved' (capital-declaration intake questions never answered) is

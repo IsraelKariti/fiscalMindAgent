@@ -19,7 +19,7 @@ describe('annual report agent (DB)', { skip: enabled ? false : 'run with `npm ru
   let clientDocuments: typeof import('../src/db/queries/clientDocuments.js');
   let clientAnswers: typeof import('../src/db/queries/clientAnswers.js');
   let agentInstances: typeof import('../src/db/queries/agentInstances.js');
-  let emails: typeof import('../src/db/queries/emails.js');
+  let messages: typeof import('../src/db/queries/messages.js');
   let catalog: typeof import('../src/agents/declarationOfCapital/catalog.js');
   let profiles: typeof import('../src/agents/shared/collectorProfile.js');
   let answersView: typeof import('../src/agents/annualReport/answersView.js')['answersView'];
@@ -34,7 +34,7 @@ describe('annual report agent (DB)', { skip: enabled ? false : 'run with `npm ru
     clientDocuments = await import('../src/db/queries/clientDocuments.js');
     clientAnswers = await import('../src/db/queries/clientAnswers.js');
     agentInstances = await import('../src/db/queries/agentInstances.js');
-    emails = await import('../src/db/queries/emails.js');
+    messages = await import('../src/db/queries/messages.js');
     catalog = await import('../src/agents/declarationOfCapital/catalog.js');
     profiles = await import('../src/agents/shared/collectorProfile.js');
     ({ answersView } = await import('../src/agents/annualReport/answersView.js'));
@@ -115,8 +115,8 @@ describe('annual report agent (DB)', { skip: enabled ? false : 'run with `npm ru
 
   test('the review queue reads both collector types', async () => {
     // The query runs with the collector type list as its parameter.
-    assert.equal(typeof (await emails.countPendingReview()), 'number');
-    assert.ok(Array.isArray(await emails.listPendingReview()));
+    assert.equal(typeof (await messages.countPendingReview()), 'number');
+    assert.ok(Array.isArray(await messages.listPendingReview()));
   });
 
   test('the annual report agent is never offered a template of another agent type', async () => {

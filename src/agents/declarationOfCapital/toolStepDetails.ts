@@ -338,7 +338,7 @@ export function sendMessageDetail(
   const template = call.name === 'send_whatsapp_template';
   return {
     ...toolHeader(call),
-    emailId: outcome.messageId,
+    draftId: outcome.messageId,
     channel: 'whatsapp',
     kind: template ? 'template' : 'freeform',
     ...(template
@@ -389,7 +389,7 @@ export function documentFetchDetail(call: ParsedToolCall, outcome: { applied: bo
     action,
     provider: outcome.provider ?? str(call.args.provider),
     documentKeys: outcome.documentKeys ?? strs(call.args.document_keys),
-    ...(outcome.messageId ? { emailId: outcome.messageId } : {}),
+    ...(outcome.messageId ? { draftId: outcome.messageId } : {}),
     applied: outcome.applied,
     reason: outcome.applied ? `${action} applied` : `${action}: no fetch context for this provider`,
   };
@@ -413,7 +413,7 @@ export function concludeDetail(ending: RunEnding) {
   const turns = `${ending.turns} turn${ending.turns === 1 ? '' : 's'}`;
   switch (ending.kind) {
     case 'message':
-      return { ...base, decision: 'follow_up', reasoning: ending.reasoning, emailId: ending.messageId, send_at: ending.sendAt, reason: `message scheduled for ${ending.sendAt} · ${turns}` };
+      return { ...base, decision: 'follow_up', reasoning: ending.reasoning, draftId: ending.messageId, send_at: ending.sendAt, reason: `message scheduled for ${ending.sendAt} · ${turns}` };
     case 'goal_complete':
       return { ...base, decision: 'goal_complete', reasoning: ending.reasoning, reason: `goal completed (every row settled) · ${turns}` };
     case 'client_declined':

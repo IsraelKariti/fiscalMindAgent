@@ -125,7 +125,9 @@ export const adminGetClientConversation: RequestHandler = async (req, res) => {
   for (const s of steps) {
     // The step that scheduled the draft: send_whatsapp_text / send_whatsapp_template since the per-tool steps, send_reply on older trails.
     if (s.action !== 'send_reply' && s.action !== 'send_whatsapp_text' && s.action !== 'send_whatsapp_template') continue;
-    const messageId = typeof s.detail['emailId'] === 'string' ? (s.detail['emailId'] as string) : null;
+    // The key is `draftId`; a step stored before the rename carries it as `emailId`.
+    const stored = s.detail['draftId'] ?? s.detail['emailId'];
+    const messageId = typeof stored === 'string' ? stored : null;
     if (!messageId || !discardedDraftIds.has(messageId)) continue;
     discardedStepIds.add(s.id);
     // The call that drafted it: the last planner started before the step.

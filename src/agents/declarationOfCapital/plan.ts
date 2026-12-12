@@ -1725,7 +1725,7 @@ async function completeGoal(run: PlanRun, call: ParsedToolCall): Promise<void> {
   // on arrival, e.g. monday imports) where the email would be nonsense.
   if (documents.length > 0) {
     const closing = await sendClosingMessage(client, run.now);
-    recordPlannerStep(run, 'send_closing', closing.sent ? { emailId: closing.messageId } : { skipped: closing.reason });
+    recordPlannerStep(run, 'send_closing', closing.sent ? { draftId: closing.messageId } : { skipped: closing.reason });
     sendGoalCompleteEmail(client).catch((err) => logger.error('goal-complete notification failed', err, { clientId }));
   }
 }

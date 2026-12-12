@@ -186,7 +186,7 @@ test('a decline pauses the client, drops the pending send, sends the ack once, e
   const actions = h.audits.map((a) => a.action);
   assert.deepEqual(actions, ['client.declined', 'send_decline_ack']);
   assert.equal(h.audits[0]!.detail?.['source'], 'button');
-  assert.equal(h.audits[1]!.detail?.['emailId'], 'msg-ack');
+  assert.equal(h.audits[1]!.detail?.['draftId'], 'msg-ack');
 });
 
 test('with a stored advisor the ack names the advisor and their email, not the accountant; the trace counts the missing items', async () => {
@@ -198,7 +198,7 @@ test('with a stored advisor the ack names the advisor and their email, not the a
   assert.ok(!h.texts[0]!.includes('אריה רותם'));
   assert.ok(h.texts[0]!.includes('• אישור יתרה בנק'));
   const step = h.audits.find((a) => a.action === 'send_decline_ack');
-  assert.equal(step?.detail?.['emailId'], 'msg-ack');
+  assert.equal(step?.detail?.['draftId'], 'msg-ack');
   assert.equal(step?.detail?.['missingCount'], 1);
 });
 

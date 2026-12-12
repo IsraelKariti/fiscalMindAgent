@@ -227,7 +227,7 @@ export async function handleClientDeclineWith(ctx: AgentContext, source: Decline
         ...audit,
         actorType: 'system',
         action: 'send_decline_ack',
-        detail: { clientName: client.name, emailId: ids[0], ...(ids.length > 1 ? { emailIds: ids } : {}), missingCount: (missing ?? []).length },
+        detail: { clientName: client.name, draftId: ids[0], ...(ids.length > 1 ? { draftIds: ids } : {}), missingCount: (missing ?? []).length },
       });
     } else {
       logger.info('decline acknowledgement skipped', { clientId: client.id, reason: delivery.reason });

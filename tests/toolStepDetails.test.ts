@@ -282,7 +282,7 @@ test('send_whatsapp_text / send_whatsapp_template: the requested and the schedul
     rolled: false,
     chars: 4,
   });
-  assert.deepEqual(text, { tool: 'send_whatsapp_text', emailId: 'e1', channel: 'whatsapp', kind: 'freeform', send_at: '2026-11-08 10:14', requestedSendAt: 'asap', requested: 'asap', rolled: false, chars: 4, reason: 'scheduled 2026-11-08 10:14 (asap)' });
+  assert.deepEqual(text, { tool: 'send_whatsapp_text', draftId: 'e1', channel: 'whatsapp', kind: 'freeform', send_at: '2026-11-08 10:14', requestedSendAt: 'asap', requested: 'asap', rolled: false, chars: 4, reason: 'scheduled 2026-11-08 10:14 (asap)' });
   const template = sendMessageDetail(call('send_whatsapp_template', { template_id: 'HX1', variables: ['דני'], send_at: '2026-11-07 09:00' }), {
     messageId: 'e2',
     sendAt: '2026-11-08 09:00',
@@ -311,7 +311,7 @@ test('concludeDetail: how the run ended, the reasoning of the terminal call, the
     turns: 2,
     decision: 'follow_up',
     reasoning: 'קובץ אושר',
-    emailId: 'e1',
+    draftId: 'e1',
     send_at: '2026-11-27 10:00',
     reason: 'message scheduled for 2026-11-27 10:00 · 2 turns',
   });

@@ -1745,6 +1745,8 @@ const he = {
     documents: 'מסמכים',
     count: 'מספר שינויים',
     action: 'פעולה',
+    draftId: 'מזהה טיוטה',
+    // Steps stored before the rename carry the draft id under this key.
     emailId: 'מזהה טיוטה',
     channel: 'ערוץ',
     kind: 'סוג הודעה',

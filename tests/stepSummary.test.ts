@@ -156,9 +156,9 @@ test('verify_extraction: the parties the extraction listed render as one line ea
 
 test('message and review steps: flat keys become labelled values; header keys are skipped', () => {
   assert.deepEqual(
-    stepSummaryOf('send_reply', { clientName: 'דני', emailId: 'e1', channel: 'whatsapp', kind: 'freeform', send_at: '2026-09-13T15:04:00', chars: 120 }),
+    stepSummaryOf('send_reply', { clientName: 'דני', draftId: 'e1', channel: 'whatsapp', kind: 'freeform', send_at: '2026-09-13T15:04:00', chars: 120 }),
     [
-      { key: 'emailId', value: 'e1' },
+      { key: 'draftId', value: 'e1' },
       { key: 'channel', value: 'whatsapp' },
       { key: 'kind', value: 'freeform' },
       { key: 'send_at', value: '2026-09-13T15:04:00' },
@@ -381,9 +381,9 @@ test('tool-call steps (openspec conversation-trace): the tool key is dropped, bo
       { key: 'created', items: ['ביטוח מנהלים ניב — כלל ← clal.pdf'] },
     ],
   );
-  assert.deepEqual(stepSummaryOf('send_whatsapp_text', { clientName: 'דני', tool: 'send_whatsapp_text', emailId: 'e1', rolled: true, chars: 12, reason: 'scheduled' }), [
+  assert.deepEqual(stepSummaryOf('send_whatsapp_text', { clientName: 'דני', tool: 'send_whatsapp_text', draftId: 'e1', rolled: true, chars: 12, reason: 'scheduled' }), [
     { key: 'rolled', value: 'כן' },
-    { key: 'emailId', value: 'e1' },
+    { key: 'draftId', value: 'e1' },
     { key: 'chars', value: '12' },
   ]);
   assert.deepEqual(stepSummaryOf('set_required', { clientName: 'דני', tool: 'set_required', applied: false, documentId: 'd1', reason: 'no change' }), [

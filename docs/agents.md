@@ -108,14 +108,14 @@ activation is not email-gated and no mailbox is required — the instance's
   paused with `agent_fields.declined_at` (`clients.markDeclined`, conditional
   — a second decline is a no-op), the pending send is removed for good, the
   still-missing documents are read once, one fixed acknowledgement goes out
-  (trace step `send_decline_ack`, open window only, `{emailId, missingCount}`
+  (trace step `send_decline_ack`, open window only, `{draftId, missingCount}`
   or `{skipped}`) and the accountant gets the `declined` email with the same
   list. Since 2026-11-21 the acknowledgement names the **tax advisor** stored
   on the client (`declineContact`: `agent_fields.tax_advisor`, guaranteed by
   the kickoff gate below), gives the advisor's email, asks the client to send
   the documents there, and lists every missing document (`declineAckBodies`;
   a body over the 1600-char WhatsApp limit is sent as the sentences and then
-  the list, `emailIds` in the step). A client with no stored advisor (admin
+  the list, `draftIds` in the step). A client with no stored advisor (admin
   test client, pre-gate client) is sent to the accountant's display name and
   login email instead. The workspace shows "הלקוח סירב"
   (`isDeclined`); resume or a new due date clears the marker
@@ -1401,7 +1401,7 @@ three after `requireMondayUser`:
   only inside an open 24h window (never a template), is stored as a sent
   outbound row, and is skipped silently otherwise — a provider failure is
   logged and the goal stays complete. The planner path records step
-  `send_closing` (`{emailId}` or `{skipped}`).
+  `send_closing` (`{draftId}` or `{skipped}`).
 - **No closing summary**: the agent never sends a summary of the list and
   never asks the client to confirm it (the attestation was removed —
   change `complete-without-attestation`). One thing still comes before

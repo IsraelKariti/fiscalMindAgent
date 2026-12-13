@@ -2487,6 +2487,11 @@ textarea {
   animation: bubble-highlight 2s ease-out;
 }
 
+/* A file the documents card asked the conversation to show (openspec file-origin-jump): the same glow on its chip. */
+.attachment-chip.highlighted {
+  animation: bubble-highlight 2s ease-out;
+}
+
 @keyframes bubble-highlight {
   0%,
   40% {

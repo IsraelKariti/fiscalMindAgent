@@ -926,6 +926,8 @@ const he = {
   removeDocument: 'הסרת המסמך',
   viewFile: 'צפייה בקובץ',
   downloadFile: 'הורדת הקובץ',
+  // The third icon of a file on the documents tab: opens the conversation where the file was created (openspec `file-origin-jump`).
+  showFileInConversation: 'הצגה בשיחה',
   previewUnavailable: 'לא ניתן להציג קובץ מסוג זה כאן — השתמשו בכפתור ההורדה.',
   // A spreadsheet is shown as the text the model read (openspec spreadsheet-files).
   spreadsheetTextFailed: 'לא ניתן לטעון את תוכן הגיליון.',

@@ -2213,6 +2213,22 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   documents card shows a stated row with its own badge and a clickable note
   that opens the Conversation tab on that message (`focusMessage` on the tab
   context; every bubble carries `id="message-<id>"`).
+- **Show a file in the conversation** (2026-12-13, openspec
+  `file-origin-jump`, web only, no migration). Every file on the documents
+  card has a third icon, "הצגה בשיחה" (`FileActions` in `DocumentsCard.tsx`,
+  shown when the file has a `message_id`, also in read-only mode). It calls
+  `focusFile` on the tab context; `Timeline` receives `focusedFileId`, asks the
+  pure `fileOriginTargets` (`web/src/components/fileOrigin.ts`,
+  tests/fileOrigin.test.ts) for the places to try, and lands on the first one
+  the list shows: the file's own chip (`data-file-id` on every chip — on the
+  client's message for a sent file, on the agent's delivery message for a
+  downloaded file, under the `validate_file_split` row for a child), then the
+  chip of the file a child was cut out of, then the message bubble. A child's
+  request waits for the admin trace while the code-steps rows are due, so an
+  admin lands on the split row and every other viewer on the original file.
+  The chip glows for 2 seconds and the scroll hold (`focusHoldRef`, a CSS
+  selector) keeps it centred. The card's status tab is kept per client
+  (`lastStatusTab`) so the way back reopens the same tab.
 - **Vehicle declaration** (2026-10-18, openspec `vehicle-license-optional`,
   capability `vehicle-declaration`, migration 066). One item per vehicle,
   paper `vehicle_declaration` ("הצהרת הלקוח על הרכב"), replaces the licence or

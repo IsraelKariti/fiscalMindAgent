@@ -37,7 +37,11 @@ export interface ClientTabContext {
   focusMessage: (messageId: string) => void;
   /** The message the Conversation tab should scroll to on its next render; null when none is requested. */
   focusedMessageId: string | null;
-  /** The Conversation tab reports that it handled (or could not find) the focused message. */
+  /** Show the Conversation tab scrolled to the place this file was created, highlighted briefly (openspec `file-origin-jump`). */
+  focusFile: (fileId: string) => void;
+  /** The file whose place of origin the Conversation tab should scroll to; null when none is requested. */
+  focusedFileId: string | null;
+  /** The Conversation tab reports that it handled (or could not find) the focused message or file. */
   clearFocusedMessage: () => void;
   /**
    * The client is soft-deleted (openspec `soft-delete-clients`): an admin

@@ -41,6 +41,7 @@ export const clientTabs: ClientTab[] = [
           onOpenQuestions={() => ctx.showTab('questions')}
           readOnly={ctx.readOnly}
           focusedMessageId={ctx.focusedMessageId}
+          focusedFileId={ctx.focusedFileId}
           onFocusedMessageShown={ctx.clearFocusedMessage}
           onRetryDraft={async () => {
             await ctx.api.retryDraft(ctx.client.id);
@@ -102,6 +103,7 @@ export const clientTabs: ClientTab[] = [
             capital
             readOnly={ctx.readOnly || ctx.viewer}
             onFocusMessage={ctx.focusMessage}
+            onFocusFile={ctx.focusFile}
             onChanged={async () => {
               // A document change can flip goal_status and (re)schedule messages — refresh everything.
               await ctx.load();

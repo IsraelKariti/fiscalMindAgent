@@ -76,11 +76,28 @@ export function ClientView({
     (messageId: string) => {
       setActiveTab('conversation');
       lastViewedTab.set(clientId, 'conversation');
+      setFocusedFileId(null);
       setFocusedMessageId(messageId);
     },
     [clientId],
   );
-  const clearFocusedMessage = useCallback(() => setFocusedMessageId(null), []);
+  // The same request for one file (the documents card's "show in conversation"
+  // button, openspec `file-origin-jump`): the timeline scrolls to the place the
+  // file was created. Only one of the two requests is open at a time.
+  const [focusedFileId, setFocusedFileId] = useState<string | null>(null);
+  const focusFile = useCallback(
+    (fileId: string) => {
+      setActiveTab('conversation');
+      lastViewedTab.set(clientId, 'conversation');
+      setFocusedMessageId(null);
+      setFocusedFileId(fileId);
+    },
+    [clientId],
+  );
+  const clearFocusedMessage = useCallback(() => {
+    setFocusedMessageId(null);
+    setFocusedFileId(null);
+  }, []);
 
   // `background`: the app's own refresh (interval, SSE tick, tab re-shown), not
   // something the user did — it must not keep an admin's view-as session alive.
@@ -210,6 +227,8 @@ export function ClientView({
     showTab: selectTab,
     focusMessage,
     focusedMessageId,
+    focusFile,
+    focusedFileId,
     clearFocusedMessage,
     readOnly,
     viewer,

@@ -22,6 +22,7 @@ import { CallDetailModal } from './admin/AdminLlmCalls';
 import { stepGlyph } from './stepGlyph';
 import { ConfirmModal } from './ConfirmModal';
 import { FileViewModal } from './FileViewModal';
+import { fileOriginSelector, fileOriginTargets } from './fileOrigin';
 import { isAccountantEmailStep } from './stepLink';
 import { StepDetailModal, gateReasonOf, gateResultOf } from './StepDetailModal';
 import { SendNowModal } from './SendNowModal';
@@ -154,6 +155,8 @@ interface StepFilesProps {
   childrenByParent: Map<string, ClientFile[]>;
   attachmentLabel: (file: ClientFile) => string;
   onOpenFile: (file: ClientFile) => void;
+  /** The file whose chip a "show in conversation" request is highlighting (openspec `file-origin-jump`); null when none. */
+  highlightedFileId: string | null;
 }
 
 /** What a trace row needs to draw a discarded draft like the ordinary bubbles around it. */
@@ -248,7 +251,13 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
       {children.length > 0 && (
         <div className="bubble-attachments timeline-trace-attachments">
           {children.map((file) => (
-            <AttachmentChip key={file.id} file={file} label={files.attachmentLabel(file)} onOpen={files.onOpenFile} />
+            <AttachmentChip
+              key={file.id}
+              file={file}
+              label={files.attachmentLabel(file)}
+              onOpen={files.onOpenFile}
+              highlighted={files.highlightedFileId === file.id}
+            />
           ))}
         </div>
       )}
@@ -319,7 +328,18 @@ function AttachmentThumbnail({ file, label, onUnavailable }: { file: ClientFile;
 }
 
 /** One received file as a clickable chip: in a message bubble, or under the split step that produced it. */
-function AttachmentChip({ file, label, onOpen }: { file: ClientFile; label: string; onOpen: (file: ClientFile) => void }) {
+function AttachmentChip({
+  file,
+  label,
+  onOpen,
+  highlighted = false,
+}: {
+  file: ClientFile;
+  label: string;
+  onOpen: (file: ClientFile) => void;
+  /** A "show in conversation" request landed on this chip (openspec `file-origin-jump`): a short glow. */
+  highlighted?: boolean;
+}) {
   const { t } = useT();
   // False once a thumbnail could not be produced: the chip then keeps the
   // icon-only look of a file that never had one.
@@ -329,7 +349,8 @@ function AttachmentChip({ file, label, onOpen }: { file: ClientFile; label: stri
   return (
     <button
       type="button"
-      className={`attachment-chip ${previewable ? 'attachment-chip-card' : ''} ${danger ? 'attachment-chip-danger' : ''}`}
+      className={`attachment-chip ${previewable ? 'attachment-chip-card' : ''} ${danger ? 'attachment-chip-danger' : ''} ${highlighted ? 'highlighted' : ''}`}
+      data-file-id={file.id}
       title={
         file.analysis_status === 'blocked'
           ? t.analysisBlockedTitle
@@ -418,11 +439,17 @@ export function Timeline({
   readOnly = false,
   clientId,
   focusedMessageId = null,
+  focusedFileId = null,
   onFocusedMessageShown,
 }: {
   messages: Message[];
   /** Scroll to this message and highlight it briefly (openspec `chat-stated-cost`); the caller clears it through onFocusedMessageShown. */
   focusedMessageId?: string | null;
+  /**
+   * Scroll to the place this file was created and highlight it briefly
+   * (openspec `file-origin-jump`); the caller clears it through onFocusedMessageShown.
+   */
+  focusedFileId?: string | null;
   onFocusedMessageShown?: () => void;
   /**
    * Enables the admin-only LLM trace toggle (calls + audited code steps woven
@@ -500,29 +527,38 @@ export function Timeline({
   const listRef = useRef<HTMLOListElement>(null);
   // The bubble a focus request highlighted; cleared after a moment.
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  // The message a focus request is still holding in view: the follow pin below
-  // keeps re-centering it while the panel settles (trace rows, images), instead
-  // of jumping to the latest message. Cleared when the highlight fades.
+  // The chip a "show in conversation" request highlighted (openspec `file-origin-jump`).
+  const [highlightedFileId, setHighlightedFileId] = useState<string | null>(null);
+  // The element (a CSS selector inside the list) a focus request is still
+  // holding in view: the follow pin below keeps re-centering it while the panel
+  // settles (trace rows, images), instead of jumping to the latest message.
+  // Cleared when the highlight fades.
   const focusHoldRef = useRef<string | null>(null);
+  // Scrolls one element of the list to the middle of the panel and holds it
+  // there for two seconds; false when the list does not show it.
+  const showInView = useCallback((selector: string): boolean => {
+    const el = listRef.current?.querySelector<HTMLElement>(selector);
+    if (!el) return false;
+    // Unpin before scrolling: the follow effect runs right after the focus
+    // effects on mount and would otherwise yank the panel to the bottom.
+    nearBottomRef.current = false;
+    focusHoldRef.current = selector;
+    el.scrollIntoView({ block: 'center' });
+    window.setTimeout(() => {
+      if (focusHoldRef.current === selector) focusHoldRef.current = null;
+    }, 2000);
+    return true;
+  }, []);
   useEffect(() => {
     if (!focusedMessageId) return;
-    const el = listRef.current?.querySelector<HTMLElement>(`#message-${CSS.escape(focusedMessageId)}`);
-    if (el) {
-      // Unpin before scrolling: the follow effect runs right after this one on
-      // mount and would otherwise yank the panel to the bottom.
-      nearBottomRef.current = false;
-      focusHoldRef.current = focusedMessageId;
-      el.scrollIntoView({ block: 'center' });
+    if (showInView(`#message-${CSS.escape(focusedMessageId)}`)) {
       setHighlightedId(focusedMessageId);
-      window.setTimeout(() => {
-        if (focusHoldRef.current === focusedMessageId) focusHoldRef.current = null;
-        setHighlightedId((id) => (id === focusedMessageId ? null : id));
-      }, 2000);
+      window.setTimeout(() => setHighlightedId((id) => (id === focusedMessageId ? null : id)), 2000);
     }
     // The caller clears the request (which re-runs this effect with null); the
-    // highlight timer above must outlive that re-run, so it is not a cleanup.
+    // timers above must outlive that re-run, so they are not a cleanup.
     onFocusedMessageShown?.();
-  }, [focusedMessageId, onFocusedMessageShown]);
+  }, [focusedMessageId, onFocusedMessageShown, showInView]);
   // Admin-only LLM trace. The toggle exists only for an admin viewer with a
   // clientId; the accountant never sees it and the endpoint behind it
   // (requireAdmin, checked on the REAL user) refuses their session anyway.
@@ -691,6 +727,31 @@ export function Timeline({
     return map;
   }, [files]);
 
+  // "Show in conversation" from the documents tab (openspec `file-origin-jump`):
+  // land on the first place of the file's origin that the list shows — its own
+  // chip, the chip of the file it was cut out of, or the bubble of its message.
+  // A child's own chip sits under the split step row, which arrives with the
+  // admin trace a moment after this panel mounts: while those rows are due and
+  // not loaded yet, the request waits, so an admin does not land on the parent.
+  const traceRowsDue = traceOn && showSteps && trace === null && traceError === null;
+  useEffect(() => {
+    if (!focusedFileId) return;
+    const file = files.find((f) => f.id === focusedFileId);
+    if (file?.parent_file_id && traceRowsDue) return;
+    const target = file ? fileOriginTargets(file, files).find((candidate) => showInView(fileOriginSelector(candidate))) : undefined;
+    if (target?.kind === 'chip') {
+      const fileId = target.fileId;
+      setHighlightedFileId(fileId);
+      window.setTimeout(() => setHighlightedFileId((id) => (id === fileId ? null : id)), 2000);
+    } else if (target?.kind === 'message') {
+      const messageId = target.messageId;
+      setHighlightedId(messageId);
+      window.setTimeout(() => setHighlightedId((id) => (id === messageId ? null : id)), 2000);
+    }
+    // As for a message request: the caller clears it, the timers outlive the re-run.
+    onFocusedMessageShown?.();
+  }, [focusedFileId, files, traceRowsDue, onFocusedMessageShown, showInView]);
+
   const attachmentLabel = (file: ClientFile): string => {
     // A child cut out of a multi-document PDF: the original's name plus its pages,
     // after the name of the list document it matched (its label) when it has one.
@@ -758,7 +819,7 @@ export function Timeline({
     const list = listRef.current;
     if (!el || !list) return;
     const follow = () => {
-      const held = focusHoldRef.current ? list.querySelector<HTMLElement>(`#message-${CSS.escape(focusHoldRef.current)}`) : null;
+      const held = focusHoldRef.current ? list.querySelector<HTMLElement>(focusHoldRef.current) : null;
       if (held) held.scrollIntoView({ block: 'center' });
       else if (nearBottomRef.current) el.scrollTop = el.scrollHeight;
       setAtTop(el.scrollTop <= 4);
@@ -977,7 +1038,7 @@ export function Timeline({
                 <TraceRow
                   key={`${row.kind}-${row.kind === 'call' ? row.call.id : row.kind === 'draft' ? row.message.id : row.step.id}`}
                   entry={row}
-                  files={{ byId: filesById, childrenByParent, attachmentLabel, onOpenFile: setViewingFile }}
+                  files={{ byId: filesById, childrenByParent, attachmentLabel, onOpenFile: setViewingFile, highlightedFileId }}
                   draft={{ showChannelBadge: showChannelBadges, channelLabel }}
                   showCost={showCosts}
                 />
@@ -1018,7 +1079,13 @@ export function Timeline({
                   {attachments.length > 0 && (
                     <div className="bubble-attachments">
                       {attachments.map((file) => (
-                        <AttachmentChip key={file.id} file={file} label={attachmentLabel(file)} onOpen={setViewingFile} />
+                        <AttachmentChip
+                          key={file.id}
+                          file={file}
+                          label={attachmentLabel(file)}
+                          onOpen={setViewingFile}
+                          highlighted={highlightedFileId === file.id}
+                        />
                       ))}
                     </div>
                   )}

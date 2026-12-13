@@ -21,6 +21,8 @@ interface Props {
   capital?: boolean;
   /** Opens the conversation on the message a chat-stated cost rests on (openspec `chat-stated-cost`). */
   onFocusMessage?: (messageId: string) => void;
+  /** Opens the conversation on the place a file was created (openspec `file-origin-jump`). */
+  onFocusFile?: (fileId: string) => void;
   /** A deleted client under admin view-as (openspec `soft-delete-clients`): no row actions, no add form; files still open. */
   readOnly?: boolean;
 }
@@ -42,8 +44,30 @@ function vehicleFactsText(
     .join(' · ');
 }
 
-/** The view/download icon pair for one received file. */
-function FileActions({ clientId, file, onView }: { clientId: string; file: ClientFile; onView: (file: ClientFile) => void }) {
+/**
+ * The status tab each client's documents card was left on. The card unmounts
+ * when the accountant leaves the documents tab (the "show in conversation"
+ * jump does exactly that), so the choice lives here, per client, for the
+ * session — the `lastViewedTab` pattern of ClientView.
+ */
+const lastStatusTab = new Map<string, string>();
+
+/**
+ * The icon controls of one received file: view, download and, for a file that
+ * belongs to a message of the conversation, "show in conversation" (openspec
+ * `file-origin-jump`). Navigation only, so none of them is hidden in read-only mode.
+ */
+function FileActions({
+  clientId,
+  file,
+  onView,
+  onFocusFile,
+}: {
+  clientId: string;
+  file: ClientFile;
+  onView: (file: ClientFile) => void;
+  onFocusFile?: (fileId: string) => void;
+}) {
   const { t } = useT();
   const api = useWorkspaceApi();
   return (
@@ -66,6 +90,19 @@ function FileActions({ clientId, file, onView }: { clientId: string; file: Clien
           <line x1="12" y1="15" x2="12" y2="3" />
         </svg>
       </button>
+      {onFocusFile && file.message_id && (
+        <button
+          className="icon-btn"
+          type="button"
+          title={t.showFileInConversation}
+          aria-label={t.showFileInConversation}
+          onClick={() => onFocusFile(file.id)}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+        </button>
+      )}
     </span>
   );
 }
@@ -125,13 +162,14 @@ function sameName(a: string | null | undefined, b: string | null | undefined): b
   return a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
 }
 
-/** One received file: name, analysis warnings, and the view/download pair. */
+/** One received file: name, analysis warnings, and its icon controls. */
 function FileItem({
   clientId,
   file,
   files,
   documentName,
   onView,
+  onFocusFile,
 }: {
   clientId: string;
   file: ClientFile;
@@ -140,6 +178,7 @@ function FileItem({
   /** Name of the list document the file sits under; a label equal to it is not repeated. */
   documentName?: string;
   onView: (file: ClientFile) => void;
+  onFocusFile?: (fileId: string) => void;
 }) {
   const { t } = useT();
   const parent = file.parent_file_id ? files.find((f) => f.id === file.parent_file_id) : undefined;
@@ -170,7 +209,7 @@ function FileItem({
         )}
         <AnalysisLine file={file} childCount={childCount} />
       </span>
-      <FileActions clientId={clientId} file={file} onView={onView} />
+      <FileActions clientId={clientId} file={file} onView={onView} onFocusFile={onFocusFile} />
     </li>
   );
 }
@@ -194,7 +233,7 @@ const CAPITAL_GROUPS: { key: string; status: DocumentStatus; labelKey: keyof Mes
   { key: 'not_required_accountant', status: 'not_required', labelKey: 'groupNotRequiredAccountant', match: (doc) => notRequiredSource(doc) === 'accountant' },
 ];
 
-export function DocumentsCard({ clientId, documents, files, onChanged, titleKey, emptyTextKey, capital, onFocusMessage, readOnly = false }: Props) {
+export function DocumentsCard({ clientId, documents, files, onChanged, titleKey, emptyTextKey, capital, onFocusMessage, onFocusFile, readOnly = false }: Props) {
   const { t } = useT();
   const api = useWorkspaceApi();
   const [name, setName] = useState('');
@@ -203,7 +242,12 @@ export function DocumentsCard({ clientId, documents, files, onChanged, titleKey,
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<ClientFile | null>(null);
   // Capital flow: the status tab in view; falls back to the first non-empty tab.
-  const [tab, setTab] = useState<string | null>(null);
+  // Kept per client across unmounts (lastStatusTab), so a jump to the conversation and back reopens it.
+  const [tab, setTabState] = useState<string | null>(() => lastStatusTab.get(clientId) ?? null);
+  const setTab = (key: string) => {
+    lastStatusTab.set(clientId, key);
+    setTabState(key);
+  };
 
   // All files linked to a checklist item, oldest first (the list arrives
   // created_at ascending). A document-fetched multi-employer year links several
@@ -310,7 +354,7 @@ export function DocumentsCard({ clientId, documents, files, onChanged, titleKey,
         {linked.length > 0 && (
           <ul className="doc-file-list">
             {linked.map((file) => (
-              <FileItem key={file.id} clientId={clientId} file={file} files={files} documentName={doc.name} onView={setViewing} />
+              <FileItem key={file.id} clientId={clientId} file={file} files={files} documentName={doc.name} onView={setViewing} onFocusFile={onFocusFile} />
             ))}
           </ul>
         )}
@@ -412,7 +456,7 @@ export function DocumentsCard({ clientId, documents, files, onChanged, titleKey,
               {doc.description && <span className="doc-desc muted">{doc.description}</span>}
             </span>
           </label>
-          {inlineFile && <FileActions clientId={clientId} file={inlineFile} onView={setViewing} />}
+          {inlineFile && <FileActions clientId={clientId} file={inlineFile} onView={setViewing} onFocusFile={onFocusFile} />}
           <span
             className={`badge ${
               doc.status === 'collected' ? 'badge-success' : doc.status === 'claimed' ? 'badge-warning' : 'badge-pending'
@@ -433,7 +477,7 @@ export function DocumentsCard({ clientId, documents, files, onChanged, titleKey,
                 <span className="doc-file-label" title={file.filename}>
                   {file.label ?? file.filename}
                 </span>
-                <FileActions clientId={clientId} file={file} onView={setViewing} />
+                <FileActions clientId={clientId} file={file} onView={setViewing} onFocusFile={onFocusFile} />
               </li>
             ))}
           </ul>
@@ -493,7 +537,7 @@ export function DocumentsCard({ clientId, documents, files, onChanged, titleKey,
                     {unmatched.map((file) => (
                       <li key={file.id} className="doc-row unmatched">
                         <ul className="doc-file-list doc-file-list-unmatched">
-                          <FileItem clientId={clientId} file={file} files={files} onView={setViewing} />
+                          <FileItem clientId={clientId} file={file} files={files} onView={setViewing} onFocusFile={onFocusFile} />
                         </ul>
                       </li>
                     ))}

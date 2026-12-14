@@ -54,7 +54,7 @@ For every document type, the answer schema sent to the model SHALL be one flat o
 ### Requirement: First set of typed fields
 The catalog SHALL declare these extra fields (key, kind, required):
 
-- Bank balance: `account_number` (text, required), `current_account_balance` (number, required; zero or negative is a valid value), `deposits_balance` (number, optional).
+- Bank balance: `account_number` (text, required), `current_account_balance` (number, optional; zero or negative is a valid value; null when the document prints no checking balance, for example an account that was opened only for a loan), `deposits_balance` (number, optional). The type has no "at least one" group: a bank document that prints the account number and no balance passes `type_fields`.
 - Securities portfolio: `account_number` (text, required), `portfolio_value` (number, required; the value at 31.12 of the tax year, not a comparison column), `base_currency` (text, required).
 - Pension/provident, study fund and life-insurance savings carry one more field than the list below: `tax_certificate_title` (text, required; the heading of the tax certificate for the capital declaration as printed in the document — see the requirement "A savings document must carry the tax certificate").
 - Pension/provident, study fund and life-insurance savings (the same list for the three): `fund_name` (text, required), `account_number` (text, optional; the member, account or policy number when the document prints one — an employer's withholding-file number ("מספר תיק ניכויים") is not an account number), `closing_balance` (number, optional), `total_deposits` (number, optional; zero is a valid value); at least one of `closing_balance` and `total_deposits` must be read.
@@ -104,6 +104,18 @@ The other catalog types (loan taken, loan given, business ownership, crypto, pri
 #### Scenario: Crypto statement is read into named fields
 - **WHEN** an exchange statement valuing the holdings at 3,120.55 USD at 31.12 of the tax year is verified against a crypto item
 - **THEN** the answer has `market_value: 3120.55` and `value_currency: "USD"`, and `type_fields` passes
+
+#### Scenario: Loan-only bank account without a checking balance is approved
+- **WHEN** a Bank Hapoalim short annual report for an account that was opened only for a housing loan is verified against the item "אישור יתרות בנק הפועלים ליום 31.12.2025", and the model returns `account_number: "703 - 204418"`, `current_account_balance: null`, `deposits_balance: 0`, the 31.12 as-of date, and the client as one of two owners
+- **THEN** `type_fields` passes, its observed value lists "יתרת עו"ש ליום 31.12: לא נמצא" beside the account number and the deposits balance, and the document is approved when every other check passes
+
+#### Scenario: Bank document that prints no balance at all
+- **WHEN** a bank document is verified and the model returns the account number, `current_account_balance: null` and `deposits_balance: null`
+- **THEN** `type_fields` passes, and the document is approved or rejected by the other checks of the type (legibility, expected type, owner identity, as-of date)
+
+#### Scenario: The model is told when to leave the checking balance empty
+- **WHEN** a file is verified against a bank balance item
+- **THEN** the instruction line for `current_account_balance` tells the model to return null when the document prints no checking balance, and not to put a loan balance, a deposits balance or a total of the account in this field
 
 ### Requirement: Required fields are checked by code
 Each document type's definition SHALL carry its own verification: the ordered list of checks the code runs over the model's answer for that type. The checks available to a type SHALL be legibility, expected type, the owner identity checks, as-of date, not expired, `type_fields` and `period_covers_valuation_date`, with the same keys, observed values, expected values and notes as today, so the trace and the stored records keep their shape; there SHALL be no shared check over a generic list of amounts. For a type with extra fields, the verification SHALL include `type_fields`, which fails when a required field is null, when a field of a named "at least one" group is null for every member, or when a read value is malformed: a date not in the form YYYY-MM-DD, a year outside 1950 to the tax year plus one, a number that is not finite, a number below the lower bound its field declares, or a text that does not match its pattern. The check's observed value SHALL list every extra field by its Hebrew label with the value read (or "לא נמצא" when null). Its note SHALL name the missing or malformed field by label, and for a number below its bound SHALL say so with the value read (for example "השדה "יתרת פיקדונות וחסכונות" שלילי (-5)"). For a type whose period must cover the valuation date, the verification SHALL include `period_covers_valuation_date`, which runs when both period dates are well formed and fails unless 31.12 of the tax year lies inside the period, inclusive. A field that is not required and is null SHALL NOT fail any check.

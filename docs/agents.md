@@ -453,6 +453,25 @@ monday WorkForm is the only source of which documents a declaration needs):
   block tells the planner to ask for the certificate and never to offer the
   report as a replacement. Documents approved before the change are not
   re-judged.
+  **Since 2026-12-14 (owner's facts, openspec
+  `savings-certificate-in-short-report`) the wording says where the
+  certificate is found.** "אישור מס להצהרת הון" is usually the title of a
+  section inside the fund's *shortened* annual report ("דוח שנתי מקוצר"),
+  not a file with that name; the *detailed* annual report ("דוח שנתי
+  מפורט") usually does not hold it (a common confusion); a stand-alone
+  certificate is the less common form and is accepted too. The three
+  catalog descriptions (`descriptionHe`: the planner's DOCUMENT TYPE
+  REQUIREMENTS section, the file classifier, the questionnaire mapping) and
+  the savings special case in `prompt/proven_facts.md` now ask for the
+  shortened annual report and name the section. A client who finds no such
+  document on the site, or offers the detailed report, is pointed to the
+  shortened report by the planner itself, with no team question; after a
+  rejected detailed report the planner asks for the shortened one, after a
+  rejected shortened report it asks whether the site issues the certificate
+  separately, and only then a team question is allowed. The approval rule
+  above did not change, and the three extraction prompts and
+  `FUND_TAX_CERTIFICATE_HINT_HE` keep their own wording on purpose (the
+  extraction model reads a file and never talks to a client).
 Since 2026-08-23 the agent also reports **back to the board**
 (`src/agents/shared/mondayStatusSync.ts`). The write-back
 address is remembered per client in `agent_fields.monday_board_id/monday_item_id`

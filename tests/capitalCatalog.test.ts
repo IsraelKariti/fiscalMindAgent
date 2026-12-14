@@ -57,6 +57,20 @@ describe('capital-declaration catalog', () => {
     assert.ok(insurance!.analysisHintHe && insurance!.analysisHintHe.includes('אישור מס להצהרת הון'));
   });
 
+  // openspec `document-extraction`, change `savings-certificate-in-short-report`: the
+  // certificate is usually a section of the shortened annual report, not a file of that name.
+  it('savings family asks for the shortened annual report that holds the certificate section', () => {
+    for (const key of ['pension_provident', 'study_fund', 'life_insurance_savings']) {
+      const t = getCatalogType(key);
+      assert.ok(t, key);
+      assert.ok(t!.descriptionHe.includes('הדוח השנתי המקוצר'), `${key}: names the shortened annual report`);
+      assert.ok(t!.descriptionHe.includes('המפורט'), `${key}: says the detailed report usually lacks the section`);
+      assert.ok(t!.descriptionHe.includes('אישור מס להצהרת הון'), `${key}: names the section`);
+      assert.ok(t!.descriptionHe.includes('מסמך נפרד'), `${key}: keeps the stand-alone certificate as an accepted form`);
+      assert.ok(!t!.descriptionHe.includes('מופק מהאזור האישי'), `${key}: no longer presents the certificate as a file to produce`);
+    }
+  });
+
   it('seed rows render {{tax_year}} everywhere and cover the whole catalog', () => {
     const rows = catalogSeedRows(2025);
     assert.equal(rows.length, CAPITAL_DOCUMENT_CATALOG.length);

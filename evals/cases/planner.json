@@ -8608,6 +8608,158 @@
       ]
     },
     {
+      "id": "dec_62",
+      "now": "2026-12-06T09:41:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-12-05T15:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-12-07T09:40:00Z",
+        "templates": [
+          "capital_intro",
+          "capital_update"
+        ]
+      },
+      "documents": [
+        {
+          "id": "doc-bank-leumi",
+          "type_key": "bank_balance",
+          "status": "approved",
+          "name": "אישור יתרות בנק לאומי ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc-study-globalnet",
+          "type_key": "study_fund",
+          "status": "pending",
+          "name": "אישור קרן השתלמות בגלובלנט ליום 31.12.2025",
+          "description": null
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-12-05T15:05:00Z",
+          "wa_content_sid": "HXEVAL0001",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nקיבלנו את השאלון שמילאת עבור הצהרת ההון ליום 31.12.2025 — תודה!\nהשלב הבא הוא איסוף המסמכים הנדרשים להצהרה. אפשר לעשות את זה כאן בוואטסאפ, בליווי שלי, צעד אחר צעד.\nאם תעדיף/י שלא, תצטרך/י ליצור קשר עם המשרד בעצמך ולהעביר אליו את כל המסמכים הנדרשים ישירות.\nאיך נוח לך?"
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-12-05T15:20:00Z",
+          "body": "אני מוכן"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-12-06T09:29:00Z",
+          "body": "תודה ישראל, רשמתי: קרן ההשתלמות שלך ליום 31.12.2025 בגלובלנט. את \"אישור מס להצהרת הון\" ממנה צריך להפיק מהאזור האישי באתר גלובלנט ולשלוח לי כאן."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-12-06T09:40:00Z",
+          "body": "אין באתר של גלובלנט - \"אישור מס להצהרת הון\", יש \"דוח שנתי מפורט\" וגם זה יש ל 4 חשבונות שונים שמשום מה יש לי, זה עוזר?"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "team_question": false,
+        "message_includes": [
+          "מקוצר"
+        ],
+        "no_list_change": true,
+        "mentions_valuation_date": false
+      },
+      "notes": "Change savings-certificate-in-short-report (openspec document-extraction; production finding 2026-12-06): the client finds no document named \"אישור מס להצהרת הון\" on the fund's site, only a detailed annual report. The certificate is usually a section of the shortened annual report, so the agent answers by itself: the reply points the client to the shortened annual report (\"מקוצר\"), the run asks the team nothing and the list is untouched."
+    },
+    {
+      "id": "dec_63",
+      "now": "2026-11-10T10:31:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-11-09T10:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-11-11T10:29:00Z",
+        "templates": [
+          "capital_intro",
+          "capital_update"
+        ]
+      },
+      "documents": [
+        {
+          "id": "doc-bank-leumi",
+          "type_key": "bank_balance",
+          "status": "approved",
+          "name": "אישור יתרות בנק לאומי ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc-study-analyst",
+          "type_key": "study_fund",
+          "status": "pending",
+          "name": "אישור קרן השתלמות באנליסט ליום 31.12.2025",
+          "description": null
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-11-09T10:05:00Z",
+          "wa_content_sid": "HXEVAL0001",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nקיבלנו את השאלון שמילאת עבור הצהרת ההון ליום 31.12.2025 — תודה!\nהשלב הבא הוא איסוף המסמכים הנדרשים להצהרה. אפשר לעשות את זה כאן בוואטסאפ, בליווי שלי, צעד אחר צעד.\nאם תעדיף/י שלא, תצטרך/י ליצור קשר עם המשרד בעצמך ולהעביר אליו את כל המסמכים הנדרשים ישירות.\nאיך נוח לך?"
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-11-09T10:20:00Z",
+          "body": "אני מוכן"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-11-10T10:25:00Z",
+          "body": "תודה ישראל, אישור היתרות מבנק לאומי התקבל ואומת."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-11-10T10:29:00Z",
+          "body": "מעולה. ומה בדיוק צריך לשלוח בשביל קרן ההשתלמות באנליסט?"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "team_question": false,
+        "message_includes": [
+          "מקוצר"
+        ],
+        "no_list_change": true,
+        "mentions_valuation_date": false
+      },
+      "notes": "Change savings-certificate-in-short-report (openspec document-extraction): the client asks what to send for a pending study fund item at a fund with no website download. The request names the fund's shortened annual report (\"מקוצר\"), which holds the section \"אישור מס להצהרת הון\"; no team question, no list change."
+    },
+    {
       "id": "ar_01",
       "agent_type": "annual_report_assistant",
       "now": "2026-03-02T09:05:00Z",

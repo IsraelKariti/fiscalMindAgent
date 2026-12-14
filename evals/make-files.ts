@@ -825,6 +825,41 @@ const DOCS: Record<string, string> = {
     rows: scheduleRows('2025-03', 4, 28000, 936, 0.06),
     footerHe: 'הדוח מציג את התשלומים שבוצעו עד מועד ההפקה בלבד. יתרת הקרן בכל שורה היא היתרה לאחר התשלום.',
   }),
+  // openspec bank-balance-checking-optional: a Bank Hapoalim short annual report of an account that
+  // was opened only for a housing loan — two owners with their ids, the 31/12/25 date, a loans part,
+  // and no checking balance line anywhere (current_account_balance must come back null).
+  'hapoalim_loan_only_2025.pdf': page(
+    'Bank Hapoalim short annual report (loan-only account)',
+    `<div class="letterhead" style="border-color:#d6001c"><div><div class="logo" style="color:#d6001c">בנק הפועלים</div><div class="muted">bank hapoalim</div></div><div class="muted">פועלים בטלפון: 2407* &nbsp;|&nbsp; www.bankhapoalim.co.il</div></div>
+     <div class="box">${client.nameHe} ודנה לוי<br>רחוב הדקל 5<br>חיפה 3100000</div>
+     <p>מס' חשבון: 204418 - 703 &nbsp;*&nbsp; סניף טירת-הכרמל<br>הודפס ב: 22/02/26</p>
+     <p><b>לתשומת ליבך – מסמך זה הינו אישי ונועד לשימושך הפרטי בלבד.</b></p>
+     <h1 style="text-align:center">דוח מקוצר לשנת 2025</h1>
+     <p style="text-align:center"><b>(כל הנתונים נכונים ליום 31/12/25)</b></p>
+     <h2>חלק א' – כללי</h2>
+     <p><b>פרטי חשבון</b><br>12 &nbsp; בנק הפועלים בע"מ, מס' סניף 703, מס' חשבון 204418 &nbsp; ${client.nameHe} ודנה לוי</p>
+     <table>
+       <tr><th>שם בעל עניין בחשבון</th><th>סוג קשר</th><th>ת.ז./מס' דרכון</th><th>שם מדינה</th></tr>
+       <tr><td>${client.nameHe}</td><td>בעלים</td><td>תעודת זהות: ${client.id}</td><td>ישראל</td></tr>
+       <tr><td>דנה לוי</td><td>בעלים</td><td>תעודת זהות: 012345542</td><td>ישראל</td></tr>
+     </table>
+     <h2>חלק ב' – אשראי והלוואות</h2>
+     <p><b>הלוואות לדיור</b></p>
+     <table>
+       <tr><th>מספר הלוואה</th><th>תאריך מתן ההלוואה</th><th class="n">סכום ההלוואה המקורי</th><th class="n">יתרה לסילוק ליום 31/12/25</th><th>שיעור הריבית</th></tr>
+       <tr><td>703-204418-001</td><td>14/06/2021</td><td class="n">900,000.00</td><td class="n">812,455.30</td><td>פריים - 0.50%</td></tr>
+       <tr><td>703-204418-002</td><td>14/06/2021</td><td class="n">450,000.00</td><td class="n">398,120.75</td><td>קבועה לא צמודה 3.10%</td></tr>
+       <tr><td><b>סה"כ הלוואות לדיור</b></td><td></td><td class="n"><b>1,350,000.00</b></td><td class="n"><b>1,210,576.05</b></td><td></td></tr>
+     </table>
+     <h2>חלק ג' – עמלות וריביות ששולמו בשנת 2025</h2>
+     <table>
+       <tr><th>פירוט</th><th class="n">סכום בש"ח</th></tr>
+       <tr><td>ריבית ששולמה על הלוואות לדיור</td><td class="n">41,230.18</td></tr>
+       <tr><td>עמלות ששולמו</td><td class="n">0.00</td></tr>
+     </table>
+     <p class="muted">הדוח מופק אחת לשנה בהתאם להוראות בנק ישראל. בחשבון זה לא נרשמו בשנת 2025 פיקדונות, חסכונות או ניירות ערך.</p>`,
+    'rtl',
+  ),
 };
 
 /**

@@ -391,7 +391,9 @@ monday WorkForm is the only source of which documents a declaration needs):
   (`tests/fixtures/extractionCalls/*.json`). The admin `#/llm-stages` page
   lists the extraction stage with one prompt variant per type, each with its
   own schema (`LlmStagePrompt.schema`). Field sets today: `bank_balance`
-  (account, current-account balance — zero/negative allowed — deposits),
+  (account, current-account balance — zero/negative allowed; OPTIONAL since
+  2026-12-14, null for an account that prints no checking balance, such as an
+  account opened only for a loan — deposits),
   `securities_portfolio` (account, NAV at 31.12, base currency), the savings
   trio (fund name required; account number OPTIONAL since 2026-09-24 —
   openspec `savings-account-number-optional`; closing balance, cumulative

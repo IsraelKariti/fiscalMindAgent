@@ -336,7 +336,8 @@ describe('the savings family and the bank', () => {
       assert.deepEqual(requiredOf(key), { tax_certificate_title: true, ...savings }, key);
       assert.deepEqual(documentTypeSpec(key).fieldsAnyOf, ['closing_balance', 'total_deposits'], key);
     }
-    assert.deepEqual(requiredOf('bank_balance'), { account_number: true, current_account_balance: true, deposits_balance: false });
+    assert.deepEqual(requiredOf('bank_balance'), { account_number: true, current_account_balance: false, deposits_balance: false });
+    assert.deepEqual(documentTypeSpec('bank_balance').fieldsAnyOf ?? [], []);
     assert.deepEqual(requiredOf('securities_portfolio'), { account_number: true, portfolio_value: true, base_currency: true });
     assert.deepEqual(requiredOf('mortgage_balance'), { loan_number: false, principal_balance: true });
     assert.deepEqual(documentTypeSpec('vehicle').fieldsAnyOf, ['license_plate', 'purchase_cost']);
@@ -384,6 +385,29 @@ describe('the savings family and the bank', () => {
     const negativeDeposits = bank.verify({ ...mizrahi, current_account_balance: 12_340, deposits_balance: -5 }, baseCtx);
     assert.equal(negativeDeposits.passed, false);
     assert.equal(typeFieldsOf(negativeDeposits).reason, 'השדה "יתרת פיקדונות וחסכונות" שלילי (-5)');
+  });
+
+  it('bank: an account with no checking balance passes; the account number stays required (openspec bank-balance-checking-optional)', () => {
+    const bank = documentTypeSpec('bank_balance');
+    // A Hapoalim short annual report of an account opened only for a housing loan: no checking balance line.
+    const loanOnly = bank.verify({ ...baseFields, account_number: '703 - 204418', current_account_balance: null, deposits_balance: 0 }, baseCtx);
+    assert.equal(loanOnly.passed, true, loanOnly.reasons.join(' | '));
+    assert.equal(typeFieldsOf(loanOnly).passed, true);
+    assert.equal(typeFieldsOf(loanOnly).observed, 'מספר חשבון: 703 - 204418 · יתרת עו"ש ליום 31.12: לא נמצא · יתרת פיקדונות וחסכונות: 0');
+
+    // No "at least one balance" group: a document that prints no balance at all is left to the other checks.
+    const noBalance = bank.verify({ ...baseFields, account_number: '703 - 204418', current_account_balance: null, deposits_balance: null }, baseCtx);
+    assert.equal(typeFieldsOf(noBalance).passed, true);
+    assert.equal(noBalance.passed, true, noBalance.reasons.join(' | '));
+
+    const noAccount = typeFieldsOf(bank.verify({ ...baseFields, account_number: null, current_account_balance: null, deposits_balance: 0 }, baseCtx));
+    assert.equal(noAccount.passed, false);
+    assert.ok(noAccount.reason!.includes('"מספר חשבון" לא נמצא'));
+
+    const line = bank.prompt.split(/\r?\n/).find((l) => l.startsWith('- current_account_balance: '));
+    assert.ok(line, 'the prompt carries the checking-balance line');
+    assert.ok(line!.includes('null כאשר המסמך אינו מציג יתרת עו"ש'), line);
+    assert.ok(line!.includes('אל תמלא שדה זה מיתרת הלוואה'), line);
   });
 
   it('contents_insurance: a zero insured sum fails above-zero', () => {

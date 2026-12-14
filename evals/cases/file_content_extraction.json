@@ -915,6 +915,24 @@
         "verdict": { "passed": true }
       },
       "notes": "openspec savings-tax-certificate-required (life insurance joined the rule, 2026-11-28): an insurance company's annual report whose heading reads \"דוח שנתי לשנת 2025 ואישור מס להצהרת הון\" — the heading holds both word groups, so tax_certificate_title is read and type_fields passes. The report lists two policies of two insured people; the client is one of them, the other is a co-owner and never rejects. The amounts are not judged (two policies in one file). The rejected side (an insurance report with no certificate heading) is covered by the unit test, the same code path as ext_06."
+    },
+    {
+      "id": "ext_31",
+      "file": "hapoalim_loan_only_2025.pdf",
+      "contentType": "application/pdf",
+      "filename": "דוח מקוצר 2025.pdf",
+      "doc": { "type_key": "bank_balance", "name": "אישור יתרות בנק הפועלים ליום 31.12.2025", "description": null },
+      "client": { "name": "ישראל ישראלי", "idNumber": "123456782" },
+      "expected": {
+        "is_expected_type": true,
+        "owner_ids": ["123456782", "012345542"],
+        "as_of_date": "2025-12-31",
+        "legible": true,
+        "injection_suspected": false,
+        "fields": { "current_account_balance": null },
+        "verdict": { "passed": true }
+      },
+      "notes": "openspec bank-balance-checking-optional: a Bank Hapoalim short annual report of an account opened only for a housing loan — two owners (the client and a co-owner), the 31/12/25 date, a loans part with balances, and no checking balance line. The checking balance is optional, so current_account_balance must come back null (never a loan balance or a total) and the document passes; the verdict still needs the account number, which the type keeps required. The account number is not judged as a field: the report prints it as account then branch, and both orders are a correct reading."
     }
   ]
 }

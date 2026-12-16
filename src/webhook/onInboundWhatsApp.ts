@@ -9,7 +9,7 @@ import { loadAgentContext } from '../agents/resolve.js';
 import { isKillSwitchOn } from '../agents/killSwitch.js';
 import { recordAudit } from '../audit/audit.js';
 import { detectInjectionHeuristics } from '../agents/shared/promptSafety.js';
-import { formReplyOf, tappedIdOf } from './interactiveReply.js';
+import { formReplyOf, readableBodyOf, tappedIdOf } from './interactiveReply.js';
 import { ingestWaMedia, type WaMediaItem } from './ingestWaMedia.js';
 import { withInboundInFlight } from '../orchestration/inboundTurn.js';
 import type { ClientRow } from '../db/types.js';
@@ -102,7 +102,7 @@ export async function onInboundWhatsApp(params: TwilioInboundParams): Promise<vo
  * inbound hook (declarationOfCapitalAgent.onInboundMessage).
  */
 async function handleClientMessage(params: TwilioInboundParams, client: ClientRow, clientNumber: string): Promise<void> {
-  const body = params.Body ?? '';
+  const body = readableBodyOf(params);
   logInjectionTripwires(client, clientNumber, body);
   const { inserted, messageRow } = await storeInboundMessage(client, params, body);
   if (inserted && isOptOut(body)) await disableWhatsAppOnOptOut(client);

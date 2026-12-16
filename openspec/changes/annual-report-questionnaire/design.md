@@ -103,9 +103,9 @@ Each household question has the office's text and a second text without the spou
 
 ## Risks / Trade-offs
 
-- [The webhook fields of a list tap and of a form reply are not in Twilio's docs] → Task 1.1 sends one of each from a test number and stores the real payloads as test fixtures before any parser is written.
+- [The webhook fields of a list tap and of a form reply are not in Twilio's docs] → Checked 2026-12-16 with a real phone: a button sends `ButtonPayload` (our id) and its text as `Body`; a list row sends `ListId` (our id), `ListTitle` (its text) and our id again as `Body`, so the stored text is taken from `ListTitle`. The form is still open (1.2). Plan: task 1.1 sends one of each from a test number and stores the real payloads as test fixtures before any parser is written.
 - [Twilio may refuse a form in an open window without approval, or Meta may ask for a verified business] → Task 1.2 checks it with one form. If it fails, the numbered text stays in use and the owner decides about a template approval. No other task depends on it.
-- [A line break inside a Twilio variable may be refused] → Checked in 1.1. If refused, a reply of the model is sent as its own text before the question.
+- [A line break inside a Twilio variable may be refused] → Checked in 1.1: accepted. If refused, a reply of the model is sent as its own text before the question.
 - [A tap and a text arrive together] → The client lock orders them. A tap never sends while a free text waits, so the client gets one question.
 - [Four document types are no longer asked about: Form 161, fund withdrawals, the equity certificate, the bank account] → Owner's decision, 2026-12-16: follow the office's list, no extra question. The agent opens them when the client mentions them.
 - [The grants question's wording is not final in the document] → The text is in one place; a text change needs no migration. An option change needs the form to be updated in Meta; until then the numbered text is sent.

@@ -1,6 +1,6 @@
 ## 1. Check WhatsApp before building on it
 
-- [ ] 1.1 Write `scripts/createQuestionContents.ts` (two buttons, list of four, form; finds an existing content by name, else creates it). With the owner, send one buttons message and one list message from a test number to the owner's phone, tap both, and save the real webhook payloads as fixtures in `tests/fixtures/`. Verify: the fixtures name the fields of a button tap and of a list tap, and a body with a line break arrived correctly
+- [x] 1.1 Write `scripts/createQuestionContents.ts` (two buttons, list of four, form; finds an existing content by name, else creates it). With the owner, send one buttons message and one list message from a test number to the owner's phone, tap both, and save the real webhook payloads as fixtures in `tests/fixtures/`. Verify: the fixtures name the fields of a button tap and of a list tap, and a body with a line break arrived correctly
 - [ ] 1.2 Build one form by hand in Meta (National Insurance), send it through the form content in an open window, fill it, save the reply payload as a fixture. Verify: the fixture shows the chosen ids and whether the token comes back; write the result in design.md. If WhatsApp refuses the form, stop this task only and tell the owner
 
 ## 2. Questions and rules

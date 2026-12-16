@@ -18,6 +18,14 @@ export function tappedIdOf(params: Record<string, string | undefined>): string |
   return params['ButtonPayload']?.trim() || params['ListId']?.trim() || null;
 }
 
+/**
+ * The text of the message as the client saw it. A chosen list row arrives with
+ * its id as the Body and its text in `ListTitle`; a button with its text as the Body.
+ */
+export function readableBodyOf(params: Record<string, string | undefined>): string {
+  return (params['ListId'] && params['ListTitle']?.trim()) || (params['Body'] ?? '');
+}
+
 /** The reply of a form (`InteractiveData`, a JSON text); null when the message is no form reply or cannot be read. */
 export function formReplyOf(params: Record<string, string | undefined>): FormReply | null {
   const raw = params['InteractiveData'];

@@ -64,11 +64,15 @@ When the agent's first outbound message to a client is delivered, and the client
 - **THEN** the due date is counted from 2026-11-03, the local date
 
 ### Requirement: The agent paces reminders toward the due date
-While the client's due date has not passed, the planner SHALL see the due date and the days left as the collection deadline and SHALL pace reminders toward it, as it does today for a hand-set date. The deadline SHALL NOT make the planner send more often than the proactive-message rules allow.
+While the client's due date has not passed, the planner SHALL see the due date and the days left as the collection deadline and SHALL pace reminders toward it, as it does today for a hand-set date. The deadline SHALL NOT make the planner send more often than the proactive-message rules allow. For an annual report client the planner SHALL still see the deadline when it writes an answer, but the deadline SHALL NOT change the default of one week between reminders (capability `weekly-reminder`).
 
 #### Scenario: Deadline in the prompt
 - **WHEN** the planner runs for a client whose due date is 12 days away
 - **THEN** the planning input states the due date and that 12 days are left
+
+#### Scenario: Annual report client near the deadline
+- **WHEN** an annual report client's due date is 6 days away and the client is silent
+- **THEN** the weekly reminder keeps its 7 days and is not moved closer
 
 ### Requirement: The agent stops when the window ends
 On the first daily overdue scan after the due date has passed (the scan runs just after local midnight, and once at worker boot), a pending, not paused, not admin-paused, non-test client with a passed due date SHALL be paused, marked handed off, and the accountant SHALL receive one email listing the still-missing documents. From then on the agent SHALL send no further message to the client, except the one handoff notice (capability `handoff-notice`): no reminder is scheduled, and a message the client sends afterwards, including a reply to the handoff notice, is stored but not answered. Each due date SHALL trigger this at most once. The accountant SHALL be able to resume the client (the agent chases again, with the same due date and no second email), or set a new due date (the agent chases again and stops again when the new date passes).

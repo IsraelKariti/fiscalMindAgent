@@ -669,6 +669,8 @@ The toggle SHALL exist only where the trace exists today: for an admin viewing t
 ### Requirement: Every accepted tool call is executed and recorded as its own step
 The system SHALL execute the calls of each model turn as soon as the turn's `validate_message` row is written, in the fixed safe order within the turn (checklist changes, then file ties and collections, then the team question, then the terminal call), and SHALL record one code step per call, accepted or refused, named exactly after the tool: `set_required`, `add_instance`, `retire_document`, `state_cost`, `state_vehicle`, `set_company`, `tie_file`, `mark_collected`, `ask_team`, `send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined`, `wait`, `document_fetch`. Each step SHALL record the time it ran, the turn that made the call, the call's parameters with every document and file id accompanied by its name, the outcome of the execution, and the result text returned to the model. A `wait` step SHALL record the reason and that nothing was scheduled. A refused call SHALL get its step with the refusal as outcome and result. Steps of a later turn come after the steps of the earlier turn in the trail. The old group steps `apply_resolutions`, `apply_additions`, `apply_retirements`, `apply_stated_costs`, `apply_vehicle_declarations`, `apply_attestation`, `apply_collections`, `send_reply` and `withhold_reply` SHALL NOT be written; rows written before this change stay readable as they are. `attestation` steps and `client.attestation_requested` / `client.attestation_confirmed` rows written while the attestation existed SHALL stay readable with their labels.
 
+A step of an annual report client SHALL be named after the tool the model called, as the capability `annual-report-planner-tools` names it, and SHALL hold the same facts, the same icon and the same kind of label as the step of the shared tool it stands for. Every place that finds a step by its tool name (the labels, the icons, the details, the match of a discarded draft to its message step) SHALL know both names. A step stored under an old name SHALL stay as it was stored and SHALL stay readable.
+
 #### Scenario: Collect cycle
 - **WHEN** the model's first turn is `tie_file(F, D)` and `mark_collected(D)`, and its second turn `send_whatsapp_text(...)`
 - **THEN** the trail shows `validate_message` (turn 1), a `tie_file` step (file name, document name, outcome tied, the verdict and the result text), a `mark_collected` step (document name, outcome collected), the `verify_extraction` row, `validate_message` (turn 2), the `send_whatsapp_text` step (turn 2) and the code-written `conclude` step, and no `apply_collections` or `withhold_reply` row
@@ -696,6 +698,18 @@ The system SHALL execute the calls of each model turn as soon as the turn's `val
 #### Scenario: Old trail
 - **WHEN** an admin opens a client whose cycles ran before this change
 - **THEN** the `apply_*`, `send_reply` and `withhold_reply` rows still show with their current labels and detail rows
+
+#### Scenario: Annual report step names
+- **WHEN** a run of an annual report client adds a document in one step and sends a message in the next
+- **THEN** the trail shows an `add_required_document_to_client_list` step with the document's id, name and quote, and a `send_free_text_whatsapp_message_to_client` step with the scheduled time and the draft's id
+
+#### Scenario: Annual report message refused beside another call
+- **WHEN** a step attaches a file and sends a message
+- **THEN** the trail shows the file step with its outcome, and the message step as refused, with the reason and no draft
+
+#### Scenario: Older annual report steps
+- **WHEN** an admin opens an annual report client whose trail holds `set_required` and `add_instance` steps
+- **THEN** they show with their labels and details as before
 
 ### Requirement: Code outcomes are recorded on the tool call they belong to
 When code adds an outcome on top of a call, that outcome SHALL be recorded on that call's step, never on a step of its own: a `tie_file` step SHALL say whether the pair was tied, re-pointed to a row the per-company or per-employer split created (with the rename of the item, its old and new name, and every created sibling with its name, file and employer), or refused with the reason (company differs, paper differs, file quarantined, split parent); a `mark_collected` step SHALL say whether the document became collected, became claimed (no file proves it), or stayed pending because its tie was refused or it was not pending; an `add_instance` step SHALL list the created rows with their names, the files code assigned to them, and whether a row was born claimed; a `send_whatsapp_text` or `send_whatsapp_template` step SHALL record the requested time, the scheduled time, whether it was rolled off a weekend or chag or resolved from `asap`, the draft id and, for a template, its name and variables.

@@ -177,8 +177,12 @@ The system SHALL NOT leave a client without a planner run because the deferred r
 - **WHEN** the worker restarts while a client's after-send wait is running
 - **THEN** after the restart the after-send run is requested again for the remaining delay (at once if the delay has already passed)
 
+#### Scenario: Worker restarts before the reminder was scheduled
+- **WHEN** the worker stops after an annual report message was delivered and before the reminder was scheduled
+- **THEN** after the restart the future reminder is scheduled for its time, or the weekly one for 7 days after that delivery when there is none, with no planner run
+
 ### Requirement: The next plan after a delivered message waits
-After the system delivers an outbound message to the client, it SHALL NOT run the planner at once. It SHALL request the client's deferred planner run with the after-send delay — the admin-set value, else the configured default (`AFTER_SEND_PLAN_DELAY_SECONDS`, default 3600 seconds). A send that did not go out SHALL still re-plan at once.
+After the system delivers an outbound message to the client, it SHALL NOT run the planner at once. It SHALL request the client's deferred planner run with the after-send delay — the admin-set value, else the configured default (`AFTER_SEND_PLAN_DELAY_SECONDS`, default 3600 seconds). A send that did not go out SHALL still re-plan at once. For an annual report client no planner run SHALL follow a delivered message: code SHALL schedule the weekly reminder at once (capability `weekly-reminder`). When a turn of the client is already pending at that moment, the turn SHALL stay as it is and no reminder SHALL be scheduled.
 
 #### Scenario: Message delivered, client silent
 - **WHEN** the agent's WhatsApp message is delivered and the client sends nothing for the whole after-send delay
@@ -195,6 +199,14 @@ After the system delivers an outbound message to the client, it SHALL NOT run th
 #### Scenario: Send did not go out
 - **WHEN** a scheduled send is abandoned because the 24-hour WhatsApp window closed or the draft is no longer sendable
 - **THEN** the planner runs at once, as before this change
+
+#### Scenario: Annual report message delivered
+- **WHEN** a message is delivered to an annual report client
+- **THEN** no planner run is requested, and the future reminder is scheduled for its time, or the weekly one for 7 days later when there is none
+
+#### Scenario: Annual report client wrote during the send
+- **WHEN** an annual report client's reply waits for its quiet window while the agent's message is delivered
+- **THEN** no reminder is scheduled, and the planner runs once for the reply
 
 ### Requirement: Admin settings show and edit the message timing
 The admin settings page SHALL have a "message timing" section that shows and edits three values in whole seconds: the quiet window after the client's last message, the maximum wait of a turn, and the delay after the agent's own delivered message. A saved value SHALL apply to every accountant and every client from the next timing decision, without a restart of the web or the worker process. A value that was never saved SHALL be the server's configured default (`INBOUND_QUIET_SECONDS`, `INBOUND_MAX_WAIT_SECONDS`, `AFTER_SEND_PLAN_DELAY_SECONDS`, and their code defaults 15, 300 and 3600), and the section SHALL show that effective value. The section SHALL refuse a save that is not a whole number, a quiet window or maximum wait below 1 second, an after-send delay below 0 seconds, or a maximum wait shorter than the quiet window; the refusal SHALL say why and the shown values SHALL stay the saved ones.

@@ -40,4 +40,4 @@
 - [x] 6.1 Update `docs/agents.md`, `docs/pipeline.md` (the new step runner and its named functions) and the tool names in `CLAUDE.md` where they are about this type; verify that both documents name `standaloneStep.ts`.
 - [x] 6.2 Run `npm run typecheck`, `npm test` and `npm run test:db`; verify they pass (the known failure about the answers tab in `tests/annualReportDb.test.ts` is older than this change).
 - [ ] 6.3 Owner, with an admin test client on the local dev stack: answer "I worked at two employers and did not donate", send one file, and check the list, the trace and the single reply.
-- [ ] 6.4 Archive after `annual-report-weekly-reminders` is archived, and sync the rules into `openspec/specs/`.
+- [x] 6.4 Archive after `annual-report-weekly-reminders` is archived, and sync the rules into `openspec/specs/`.

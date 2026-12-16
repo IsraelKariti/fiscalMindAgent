@@ -67,7 +67,7 @@ The annual report type SHALL apply the same kickoff gate as the capital declarat
 - **THEN** the client is enrolled, nothing is drafted, and the header shows the missing-advisor notice
 
 ### Requirement: The conversation follows the collector lifecycle
-An annual report conversation SHALL follow the same lifecycle rules as a capital declaration conversation: the first contact goes out as the type's intro template; the first delivered message sets the due date from the instance's collection window; the agent paces reminders toward the due date and stops when the window ends; the client receives the handoff notice on the next business morning; a tap on the decline button or a refusal in words pauses the client, acknowledges it once and emails the accountant; pause, resume, send now, retry and admin review of drafts behave the same; a deleted or test client is treated the same. Every fixed text the client or the office receives (closing message, decline acknowledgement, accountant emails, team question email) SHALL name the annual report for the client's tax year, never the capital declaration.
+An annual report conversation SHALL follow the same lifecycle rules as a capital declaration conversation: the first contact goes out as the type's intro template, written by code; the first delivered message sets the due date from the instance's collection window; a silent client receives the fixed reminder, once a week, or a future reminder the agent created for a specific reason (capability `weekly-reminder`), and never a reminder written by the planner, and the agent stops when the window ends; the client receives the handoff notice on the next business morning; a tap on the decline button or a refusal in words pauses the client, acknowledges it once and emails the accountant; pause, resume, send now, retry and admin review of drafts behave the same; a deleted or test client is treated the same. Every fixed text the client or the office receives (closing message, decline acknowledgement, accountant emails, team question email) SHALL name the annual report for the client's tax year, never the capital declaration.
 
 #### Scenario: Due date from the window
 - **WHEN** the intro of an annual report client is delivered and the instance's collection window is 14 days
@@ -100,15 +100,19 @@ The annual report agent SHALL have the same team question mechanism as the capit
 - **THEN** the agent tells the client it is checking with the office, one open question appears on the client's questions tab, and the tax advisor receives the question email
 
 ### Requirement: Each agent type has its own fixed planner tool list
-The planner of the annual report type SHALL be offered the same tools in the same order on every request: `send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined`, `wait`, `ask_team`, `mark_collected`, `tie_file`, `set_required`, `add_instance`, `retire_document`, `set_company`, `document_fetch`, `record_answer`. It SHALL NOT be offered `state_cost` or `state_vehicle`, and a call to one of them SHALL be rejected as an unknown tool. The capital declaration planner's tool list, tool definitions and system prompt SHALL be unchanged by this change, and it SHALL NOT be offered `record_answer`.
+The planner of the annual report type SHALL be offered the same tools in the same order on every request: the seventeen tools of the capability `annual-report-planner-tools`, with their names, order and parameters. It SHALL NOT be offered a tool for a cost or a vehicle stated in the chat, and a call to one SHALL be rejected as an unknown tool. The capital declaration planner's tool list, tool definitions and system prompt SHALL be unchanged by this change; it SHALL NOT be offered a tool that records an intake answer, nor the reminder tools. For the annual report type, the two message tools SHALL have no send time. No tool that ends the run SHALL carry a parameter about reminders: the three reminder tools are calls of their own (capability `weekly-reminder`).
 
 #### Scenario: Annual report request
 - **WHEN** the planner runs for an annual report client
-- **THEN** the request offers exactly the fourteen tools above, in that order
+- **THEN** the request offers exactly the seventeen tools of `annual-report-planner-tools`, in that order
 
 #### Scenario: Capital declaration request unchanged
 - **WHEN** the planner runs for a capital declaration client after this change
 - **THEN** the offered tools and the system prompt are identical, character for character, to those before the change
+
+#### Scenario: No send time to choose
+- **WHEN** the planner of the annual report type ends a run with a message
+- **THEN** the call holds only the text or the template, and the reasoning: no send time and no reminder parameter
 
 ### Requirement: The agent downloads documents from websites
 The annual report agent SHALL offer and run website downloads under the same rules as the capital declaration agent: a download is offered only for a list item that a supported site can supply, only with the client's consent, with the one-time code the client relays in the chat, and the downloaded files are delivered to the client and tied to their list items. The supported downloads SHALL be Form 106 from the tax authority (every employer's form of the tax year satisfies the client's Form 106 items) and the annual report with tax certificates from every fund site the platform supports, for the pension / provident fund and study fund items that name that company. A fund item that names no company SHALL be clarified with the client first, as for the capital declaration agent. A reply that carries a one-time code during a download SHALL be routed to the download without a planner run. A file a download adds to the list SHALL create a list item of the annual report's own document types, never of a capital declaration type. Every fixed text of a download (progress lines, delivery confirmation, delivery email) SHALL fit the annual report and SHALL NOT mention a capital declaration. The admin site-access settings (route per site) SHALL apply to both agent types.

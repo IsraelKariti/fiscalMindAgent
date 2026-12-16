@@ -81,15 +81,15 @@ The tools SHALL be shown in the order the request carries them, one card per too
 
 #### Scenario: Tools differ per agent type
 - **WHEN** the screen of the annual report agent type opens
-- **THEN** the tool list holds `record_answer` and does not hold `state_cost` or `state_vehicle`
+- **THEN** the tool list holds the seventeen tools of the capability `annual-report-planner-tools` and no tool for a cost or a vehicle
 
 #### Scenario: One card per tool
-- **WHEN** the admin clicks the top of the `set_required` card
+- **WHEN** the admin opens the declaration of capital agent type and clicks the top of the `set_required` card
 - **THEN** that card shows the description and the parameters of `set_required`, and the other tool cards stay closed
 
 #### Scenario: Ending tools
 - **WHEN** the admin reads the tool cards without opening them
-- **THEN** `send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined` and `wait` are marked as tools that end a run
+- **THEN** `send_whatsapp_text`, `send_whatsapp_template`, `goal_complete`, `client_declined` and `wait` are marked as tools that end a run, and on the annual report agent type the five ending tools of the capability `annual-report-planner-tools` are
 
 #### Scenario: Copy a block
 - **WHEN** the admin uses the copy control of the scheduling contract block
@@ -142,7 +142,7 @@ The planner SHALL still send the template as one text inside the system instruct
 
 #### Scenario: Other agent type
 - **WHEN** the prompt tab of the annual report agent type opens
-- **THEN** the template card shows the parts of the annual report template, including "שאלות הבירור הקבועות (מקטע INTAKE QUESTIONS AND ANSWERS, הכלי `record_answer`)"
+- **THEN** the template card shows the parts of the annual report template, including "שאלות הבירור הקבועות (מקטע INTAKE QUESTIONS AND ANSWERS, הכלי `record_client_answer_to_intake_question`)"
 
 #### Scenario: The request does not change
 - **WHEN** the planner builds a request after this change

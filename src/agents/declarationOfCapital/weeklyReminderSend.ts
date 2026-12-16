@@ -1,0 +1,147 @@
+import * as auditEvents from '../../db/queries/auditEvents.js';
+import * as clientDocuments from '../../db/queries/clientDocuments.js';
+import * as clients from '../../db/queries/clients.js';
+import * as messages from '../../db/queries/messages.js';
+import * as teamQuestions from '../../db/queries/teamQuestions.js';
+import * as waSenders from '../../db/queries/waSenders.js';
+import * as waTemplates from '../../db/queries/waTemplates.js';
+import { env } from '../../config/env.js';
+import { publishClientUpdated } from '../../events/clientEvents.js';
+import { FixedMessageError } from '../../orchestration/fixedMessageError.js';
+import { scheduleDraftMessage } from '../../orchestration/scheduleDraftMessage.js';
+import { logger } from '../../util/logger.js';
+import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
+import { lastInboundMessageAt, nextBusinessMoment } from '../shared/sendAtGuard.js';
+import { capitalClientTaxYear } from '../shared/taxYear.js';
+import type { AgentContext } from '../types.js';
+import { lastDeliveredOutboundAt } from './verifyBatchRules.js';
+import { fixedMessage, fixedMessageTemplate, nextStep, reminderTime, type FixedMessageKind, type ReminderState } from './weeklyReminder.js';
+
+/**
+ * The database wiring of the fixed messages (openspec `weekly-reminder`). The
+ * rules live in weeklyReminder.ts.
+ */
+
+/** Why the agent waits while the reminders are held, as the workspace shows it. */
+export const WAITING_FOR_OFFICE_HE = 'כל מה שנותר תלוי בתשובת המשרד לשאלה הפתוחה';
+
+/** The newest time a file check result was written on the client's documents. */
+function newestFileResultAt(documents: readonly { verification: Record<string, unknown> | null }[]): Date | null {
+  const times = documents
+    .map((d) => d.verification?.['verified_at'])
+    .filter((at): at is string => typeof at === 'string')
+    .map((at) => Date.parse(at))
+    .filter((ms) => !Number.isNaN(ms));
+  return times.length > 0 ? new Date(Math.max(...times)) : null;
+}
+
+/** load_reminder_state — what the conversation looks like now, as the junction reads it. */
+async function loadReminderState(ctx: AgentContext): Promise<ReminderState> {
+  const { client } = ctx;
+  const [thread, questions, documents, waits] = await Promise.all([
+    messages.listFullThreadForClient(client.id),
+    teamQuestions.listForClient(client.id),
+    clientDocuments.listForClient(client.id),
+    auditEvents.listForClientAction(client.id, 'wait'),
+  ]);
+  const history = thread.filter((m) => m.status === 'sent' || m.status === 'received');
+  const undelivered = thread.filter((m) => m.direction === 'outbound' && m.status !== 'sent' && m.plan_trigger !== 'weekly_reminder').map((m) => m.created_at.getTime());
+  const closedAt = questions.flatMap((q) => (q.closed_at ? [q.closed_at.getTime()] : []));
+  const acceptedWaits = waits.filter((w) => w.detail['applied'] === true);
+  return {
+    lastInboundAt: lastInboundMessageAt(history),
+    lastDeliveredAt: lastDeliveredOutboundAt(history),
+    lastWaitAt: acceptedWaits.at(-1)?.occurred_at ?? null,
+    questionClosedAt: closedAt.length > 0 ? new Date(Math.max(...closedAt)) : null,
+    fileResultAt: newestFileResultAt(documents),
+    undeliveredAnswerAt: undelivered.length > 0 ? new Date(Math.max(...undelivered)) : null,
+    answerOwed: ctx.hints?.retryAnswer === true || client.outage_held_at !== null,
+  };
+}
+
+/**
+ * plan_next_message — the next action of a client whose type has fixed
+ * follow-ups: the planner (`answer`) when something waits for an answer,
+ * otherwise the intro or the weekly reminder, with no model call.
+ */
+export async function planNextMessage(
+  ctx: AgentContext,
+  profile: CollectorProfile,
+  everyDays: number,
+  answer: (ctx: AgentContext) => Promise<void>,
+): Promise<void> {
+  const trigger = ctx.hints?.trigger ?? null;
+  const state = await loadReminderState(ctx);
+  const step = nextStep(trigger, state);
+  if (step === 'answer') return answer(ctx);
+  if (step === 'intro') return scheduleFixedMessage(ctx, profile, 'intro', nextBusinessMoment(new Date(), env.ACCOUNTANT_TIMEZONE));
+  const from = [state.lastDeliveredAt, state.lastWaitAt].reduce<Date>((max, d) => (d && d > max ? d : max), new Date(0));
+  await scheduleReminder(ctx, profile, { from, everyDays, writeNow: ctx.hints?.writeNow === true });
+}
+
+/**
+ * plan_after_wait — what follows a run the planner ended with `wait`: the
+ * reminder, counted from now (or the intro, for a client who wrote before the
+ * first message). Taken from the run itself: its `wait` step may not be stored yet.
+ */
+export async function planAfterWait(ctx: AgentContext, profile: CollectorProfile, everyDays: number, waitingReason: string): Promise<void> {
+  const now = new Date();
+  if (!(await messages.hasDeliveredOutbound(ctx.client.id))) {
+    return scheduleFixedMessage(ctx, profile, 'intro', nextBusinessMoment(now, env.ACCOUNTANT_TIMEZONE));
+  }
+  await scheduleReminder(ctx, profile, { from: now, everyDays, waitingReason });
+}
+
+/**
+ * schedule_reminder — the weekly reminder for the time the agent set, else
+ * `everyDays` after `from`. While the agent said that only the open office
+ * question is left, nothing is scheduled and the client is marked as waiting —
+ * unless the accountant asked to write now.
+ */
+export async function scheduleReminder(
+  ctx: AgentContext,
+  profile: CollectorProfile,
+  opts: { from: Date; everyDays: number; writeNow?: boolean; waitingReason?: string },
+): Promise<void> {
+  const clientId = ctx.client.id;
+  const writeNow = opts.writeNow === true;
+  const question = await teamQuestions.getOpenForClient(clientId);
+  if (question?.holds_reminders && !writeNow) {
+    await clients.markWaiting(clientId, opts.waitingReason ?? WAITING_FOR_OFFICE_HE);
+    publishClientUpdated(clientId);
+    logger.info('weekly reminder held: only an office question is left', { clientId, questionId: question.id });
+    return;
+  }
+  // Read fresh: the run that just ended wrote the agent's time on the row.
+  const client = (await clients.getById(clientId)) ?? ctx.client;
+  const at = reminderTime({ now: new Date(), from: opts.from, setAt: client.next_reminder_at, everyDays: opts.everyDays, writeNow, timeZone: env.ACCOUNTANT_TIMEZONE });
+  await scheduleFixedMessage(ctx, profile, 'reminder', at);
+}
+
+/** schedule_fixed_message — fills the approved template and stores it as a scheduled draft. Throws FixedMessageError when it cannot go out. */
+async function scheduleFixedMessage(ctx: AgentContext, profile: CollectorProfile, kind: FixedMessageKind, at: Date): Promise<void> {
+  const { client } = ctx;
+  const now = new Date();
+  const [sender, templates] = await Promise.all([
+    client.agent_instance_id ? waSenders.getByInstanceId(client.agent_instance_id) : null,
+    waTemplates.listForAgentType(profile.agentType),
+  ]);
+  const message = fixedMessage(kind, client, ctx.accountant, sender, fixedMessageTemplate(templates, profile.agentType, kind), capitalClientTaxYear(client, now));
+  if (!message.send) throw new FixedMessageError(message.reason);
+  try {
+    const { messageId } = await scheduleDraftMessage(client.id, {
+      channel: 'whatsapp',
+      subject: '',
+      body: message.renderedBody,
+      waContentSid: message.contentSid,
+      waContentVariables: message.variables,
+      delayMs: Math.max(0, at.getTime() - Date.now()),
+      // Held first message (openspec `first-message-approval`): stored, not queued.
+      hold: ctx.hints?.hold === true,
+      planTrigger: kind === 'reminder' ? 'weekly_reminder' : (ctx.hints?.trigger ?? null),
+    });
+    logger.info('fixed message scheduled', { clientId: client.id, kind, messageId, at: at.toISOString() });
+  } catch (err) {
+    throw new FixedMessageError('תזמון ההודעה נכשל', { cause: err });
+  }
+}

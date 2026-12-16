@@ -82,6 +82,9 @@ file directly; never fetch the link over HTTP (the site needs a login):
   the text of one block of the input (RUN CONTEXT, CLIENT IDENTITY, INTAKE
   STATUS, COLLECTION DEADLINE), with one `{{variable}}` per value the code
   fills in at call time.
+- `reply_contract` and `reminder_calendar` of `annual_report_assistant` are its
+  own texts for the `scheduling_contract` and `calendar` blocks, so for this
+  type those two are `src/agents/annualReport/prompt/<sectionId>.md`.
 - any other `<sectionId>` → `src/agents/<folder>/prompt/<sectionId>.md`, where
   `<folder>` is `declarationOfCapital` for `declaration_of_capital` and
   `annualReport` for `annual_report_assistant`.

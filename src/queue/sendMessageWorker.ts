@@ -14,7 +14,9 @@ import { sendWhatsAppTemplate, sendWhatsAppText } from '../twilio/send.js';
 import { publishClientUpdated, publishInstanceClientsUpdated } from '../events/clientEvents.js';
 import { removeFutureMessage } from '../orchestration/removeFutureMessage.js';
 import { setFutureMessage } from '../orchestration/setFutureMessage.js';
-import { requestReplanAfterSend } from '../orchestration/requestReplan.js';
+import { queuedReplanUntil, requestReplanAfterSend } from '../orchestration/requestReplan.js';
+import { planAfterDelivery } from '../orchestration/planAfterDelivery.js';
+import { profileOfClient } from '../agents/shared/clientWork.js';
 import { isWhatsAppWindowOpen } from '../orchestration/whatsappWindow.js';
 import { agentWorkBlocked } from '../agents/killSwitch.js';
 import { adminCommsPaused, isSupervisedInstance } from '../orchestration/adminPause.js';
@@ -113,10 +115,18 @@ export async function onScheduledSend(job: Job<{ clientId: string; messageId: st
     // `after-send-plan-delay`): most clients answer within minutes, and the
     // reply then merges into one planner run. On the not-sent path the
     // abandoned draft simply stays in 'draft' status (the established pattern)
-    // and the fresh decision, taken at once, sees the current state.
+    // and the fresh decision, taken at once, sees the current state. A type
+    // with fixed follow-ups has no planner run to wait for: its weekly reminder
+    // is scheduled at once (openspec `weekly-reminder`).
     if (sent === 'sent') {
       await removeFutureMessage(clientId, 'send_settled');
-      await requestReplanAfterSend(clientId);
+      await planAfterDelivery(clientId, draft.plan_trigger, {
+        followUps: (await profileOfClient(client)).followUps,
+        requestReplanAfterSend,
+        queuedReplanUntil,
+        clearNextReminder: (id) => clients.setNextReminder(id, null),
+        planNow: (id) => setFutureMessage(id, 'agent_message_sent'),
+      });
       // removeFutureMessage already ticked the page, but before the wait was
       // queued; tick again so the next read sees it (openspec `after-send-wait-state`).
       publishClientUpdated(clientId);

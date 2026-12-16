@@ -111,10 +111,28 @@ describe('the annual report tool list', () => {
     assert.equal(toolJsonSchemas(ANNUAL.tools), toolJsonSchemas(ANNUAL.tools));
   });
 
-  it('the shared tools are the very definitions the capital list sends', () => {
+  // openspec `weekly-reminder`: the planner of this type only answers, so its messages, `wait` and `ask_team` are its own definitions.
+  const OWN = new Set(['send_whatsapp_text', 'send_whatsapp_template', 'wait', 'ask_team', 'record_answer']);
+
+  it('the messages and wait carry the reminder parameters and no send time', () => {
+    const tools = toolJsonSchemas(ANNUAL.tools);
+    assert.ok(!JSON.stringify(tools).includes('send_at'));
+    for (const name of ['send_whatsapp_text', 'send_whatsapp_template', 'wait']) {
+      const schema = JSON.stringify(tools.find((t) => t.name === name));
+      for (const param of ['next_reminder', 'next_reminder_reason', 'only_office_question_left']) assert.ok(schema.includes(`"${param}"`), `${name} ${param}`);
+    }
+    assert.ok(!JSON.stringify(toolJsonSchemas()).includes('next_reminder'));
+  });
+
+  it('who writes the follow-ups: the planner for the capital declaration, code every 7 days for the annual report', () => {
+    assert.equal(CAPITAL.followUps, 'planner');
+    assert.deepEqual(ANNUAL.followUps, { everyDays: 7 });
+  });
+
+  it('the other shared tools are the very definitions the capital list sends', () => {
     const capital = new Map(toolJsonSchemas().map((t) => [t.name, JSON.stringify(t)]));
     for (const tool of toolJsonSchemas(ANNUAL.tools)) {
-      if (tool.name !== 'record_answer') assert.equal(JSON.stringify(tool), capital.get(tool.name), tool.name);
+      if (!OWN.has(tool.name)) assert.equal(JSON.stringify(tool), capital.get(tool.name), tool.name);
     }
     assert.equal(capital.has('record_answer'), false);
   });

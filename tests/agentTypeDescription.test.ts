@@ -141,13 +141,16 @@ describe('describeAgentType', () => {
       assert.equal(template!.sections[0]!.id, 'opening');
       assert.equal(template!.sections[0]!.title, '');
       assert.equal(template!.sections.find((s) => s.id === 'goal')!.title, 'מטרה');
-      assert.equal(template!.sections.find((s) => s.id === 'send_at')!.title, 'קביעת `send_at`');
-      for (const b of others) assert.deepEqual(b.sections, [{ id: b.key, title: '', text: b.text }]);
+      // A block the type words itself is named by its own file (openspec `weekly-reminder`).
+      const own: Record<string, string> = d === annual ? { scheduling_contract: 'reply_contract', calendar: 'reminder_calendar' } : {};
+      for (const b of others) assert.deepEqual(b.sections, [{ id: own[b.key] ?? b.key, title: '', text: b.text }]);
       const ids = d.systemBlocks.flatMap((b) => b.sections.map((s) => s.id));
       assert.equal(new Set(ids).size, ids.length);
     }
     assert.equal(capital.systemBlocks[0]!.sections.length, 20);
-    assert.equal(annual.systemBlocks[0]!.sections.length, 19);
+    assert.equal(annual.systemBlocks[0]!.sections.length, 18);
+    assert.equal(capital.systemBlocks[0]!.sections.find((s) => s.id === 'send_at')!.title, 'קביעת `send_at`');
+    assert.ok(!annual.systemBlocks[0]!.sections.some((s) => s.id === 'send_at'));
     assert.equal(capital.systemBlocks[0]!.sections.find((s) => s.id === 'action_1_clarify')!.title, 'פעולה 1: בירור (הכלי `set_required`)');
     assert.equal(annual.systemBlocks[0]!.sections.find((s) => s.id === 'intake_questions')!.title, 'שאלות הבירור הקבועות (מקטע INTAKE QUESTIONS AND ANSWERS, הכלי `record_answer`)');
   });

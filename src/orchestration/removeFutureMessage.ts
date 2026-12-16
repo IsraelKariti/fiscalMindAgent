@@ -18,6 +18,8 @@ export async function removeFutureMessage(clientId: string, reason: DiscardReaso
   // Runs before the early return: a pending draft normally has a job row, but
   // a crash between the two writes must not leave a zombie review item.
   await messages.supersedePendingReview(clientId, reason);
+  // A fixed reminder that will not be sent is deleted, not kept as a discarded draft (openspec `weekly-reminder`).
+  await messages.deleteUnsentReminder(clientId);
   const row = await scheduledJobs.getForClient(clientId);
   if (!row) return;
   // The mirror row's job id is `send_email:<clientId>:<messageId>` (scheduleDraftMessage).

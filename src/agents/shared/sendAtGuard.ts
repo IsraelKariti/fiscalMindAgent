@@ -123,6 +123,47 @@ export function rollBlockedSendAt(
   return { sendAt: `${isoFromUtcMs(dayUtc)}${time}`, rolled: true };
 }
 
+/** Working hours of a message that interrupts the client, in minutes of the accountant's local day: 09:00 up to (not including) 17:00. */
+const BUSINESS_OPEN_MINUTE = 9 * 60;
+const BUSINESS_CLOSE_MINUTE = 17 * 60;
+
+/** The instant's local "YYYY-MM-DD", its calendar day as UTC midnight and its minute of the day. */
+function localParts(instant: Date, timeZone: string): { dayUtc: number; minute: number } {
+  const label = wallClockLabel(instant, timeZone);
+  const [y, m, d] = label.slice(0, 10).split('-').map(Number) as [number, number, number];
+  return { dayUtc: Date.UTC(y, m - 1, d), minute: Number(label.slice(11, 13)) * 60 + Number(label.slice(14, 16)) };
+}
+
+/**
+ * The first moment inside working hours from `instant` on (openspec
+ * `weekly-reminder`, "The reminder leaves in working hours"): the instant
+ * itself on a business day between 09:00 and 17:00; 09:00 of that day when it
+ * is earlier; otherwise 09:00 of the next business day (Sunday to Thursday,
+ * not a chag and not an erev chag).
+ */
+export function nextBusinessMoment(instant: Date, timeZone: string): Date {
+  const { dayUtc, minute } = localParts(instant, timeZone);
+  let day = dayUtc;
+  if (!isBlockedDay(day) && minute < BUSINESS_CLOSE_MINUTE) {
+    return minute >= BUSINESS_OPEN_MINUTE ? instant : zonedTimeToUtc(`${isoFromUtcMs(day)} 09:00`, timeZone);
+  }
+  do day += DAY_MS;
+  while (isBlockedDay(day));
+  return zonedTimeToUtc(`${isoFromUtcMs(day)} 09:00`, timeZone);
+}
+
+/** The instant `days` local days later at the same clock time, so a clock change in between does not move the hour. */
+export function addLocalDays(instant: Date, days: number, timeZone: string): Date {
+  const label = wallClockLabel(instant, timeZone);
+  const { dayUtc } = localParts(instant, timeZone);
+  return zonedTimeToUtc(`${isoFromUtcMs(dayUtc + days * DAY_MS)} ${label.slice(11)}`, timeZone);
+}
+
+/** The instant as "YYYY-MM-DD HH:MM" in `timeZone`. */
+export function localMinuteLabel(instant: Date, timeZone: string): string {
+  return wallClockLabel(instant, timeZone).slice(0, 16);
+}
+
 /** The client's most recent inbound message time (any channel), for the active-conversation test. */
 export function lastInboundMessageAt(history: { direction: string; sent_at: Date | null; created_at: Date }[]): Date | null {
   for (let i = history.length - 1; i >= 0; i--) {

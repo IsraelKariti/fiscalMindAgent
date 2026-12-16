@@ -73,6 +73,9 @@ const client = {
   wa_phone: '+972500000000',
   phone: null,
   created_at: new Date('2026-11-01T00:00:00.000Z'),
+  // A moved reminder (openspec `weekly-reminder`): only the annual report shows it.
+  next_reminder_at: new Date('2026-12-06T09:00:00.000Z'),
+  next_reminder_reason: 'הלקוח ביקש תזכורת בעוד שבועיים',
   agent_fields: { due_date: '2026-12-15', form_answers: [{ question: 'האם יש לך חשבון בנק?', answer: 'כן, בבנק לאומי' }] },
 } as unknown as ClientRow;
 const history = [message('m1', 'outbound', 'שלום, נא לשלוח אישור יתרה'), message('m2', 'inbound', 'בסדר'), message('m3', 'outbound', 'תודה'), message('m4', 'inbound', 'שלחתי')];

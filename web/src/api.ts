@@ -54,6 +54,8 @@ export interface Client {
   processing_since?: string | null;
   /** Set when the last planning attempt threw; the timeline shows a Retry button. */
   draft_failed_at: string | null;
+  /** Why a fixed message (first message, weekly reminder) could not go out, in Hebrew; null for a planner failure. Absent on a server without migration 102. */
+  draft_failed_reason?: string | null;
   /** Set when the agent's last run ended waiting by its own choice (openspec `wait-for-team-answer`): no message, nothing scheduled. Absent on a server without migration 087. */
   waiting_since?: string | null;
   /** The agent's own reason for that wait. */
@@ -255,6 +257,8 @@ export interface NextScheduled {
   subject: string | null;
   body: string | null;
   reasoning: string | null;
+  /** The fixed weekly reminder (openspec `weekly-reminder`): code wrote it, so it has no redraft control. */
+  fixedReminder?: boolean;
 }
 
 /** One client with everything the workspace dashboard shows about it, pre-aggregated server-side. */

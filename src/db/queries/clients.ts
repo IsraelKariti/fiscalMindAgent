@@ -344,7 +344,7 @@ export async function markDraftingStarted(id: string): Promise<void> {
   // The planner takes over from the input analysis: one activity at a time (openspec `turn-activity-states`).
   // A new attempt also ends a chosen wait (openspec `wait-for-team-answer`): the stamp means "the last run ended waiting, and nothing has run since".
   await pool.query(
-    'UPDATE clients SET drafting_since = now(), processing_since = NULL, draft_failed_at = NULL, waiting_since = NULL, waiting_reason = NULL WHERE id = $1',
+    'UPDATE clients SET drafting_since = now(), processing_since = NULL, draft_failed_at = NULL, draft_failed_reason = NULL, waiting_since = NULL, waiting_reason = NULL WHERE id = $1',
     [id],
   );
 }
@@ -359,11 +359,20 @@ export async function markWaiting(id: string, reason: string): Promise<void> {
 }
 
 /**
+ * Stores the time the agent set for the next fixed reminder and its reason
+ * (openspec `weekly-reminder`), or clears both with null: the default week
+ * applies again. Agent-status fields only, so updated_at is left alone.
+ */
+export async function setNextReminder(id: string, next: { at: Date; reason: string } | null): Promise<void> {
+  await pool.query('UPDATE clients SET next_reminder_at = $2, next_reminder_reason = $3 WHERE id = $1', [id, next?.at ?? null, next?.reason ?? null]);
+}
+
+/**
  * Stamps (or refreshes) the analysis of the turn's inputs (openspec
  * `turn-activity-states`): the workspace shows "processing" while it is fresh.
  */
 export async function markProcessingStarted(id: string): Promise<void> {
-  await pool.query('UPDATE clients SET processing_since = now(), draft_failed_at = NULL WHERE id = $1', [id]);
+  await pool.query('UPDATE clients SET processing_since = now(), draft_failed_at = NULL, draft_failed_reason = NULL WHERE id = $1', [id]);
 }
 
 /** The analysis is over and only a timer remains: the workspace shows nothing. */
@@ -372,13 +381,13 @@ export async function clearProcessing(id: string): Promise<void> {
 }
 
 /** Records that the planning attempt threw; the UI offers a manual retry. */
-export async function markDraftingFailed(id: string): Promise<void> {
-  await pool.query('UPDATE clients SET drafting_since = NULL, processing_since = NULL, draft_failed_at = now() WHERE id = $1', [id]);
+export async function markDraftingFailed(id: string, reason: string | null = null): Promise<void> {
+  await pool.query('UPDATE clients SET drafting_since = NULL, processing_since = NULL, draft_failed_at = now(), draft_failed_reason = $2 WHERE id = $1', [id, reason]);
 }
 
 /** Clears both activity stamps after a successful planning attempt. */
 export async function clearDraftingState(id: string): Promise<void> {
-  await pool.query('UPDATE clients SET drafting_since = NULL, processing_since = NULL, draft_failed_at = NULL WHERE id = $1', [id]);
+  await pool.query('UPDATE clients SET drafting_since = NULL, processing_since = NULL, draft_failed_at = NULL, draft_failed_reason = NULL WHERE id = $1', [id]);
 }
 
 /**
@@ -389,7 +398,7 @@ export async function clearDraftingState(id: string): Promise<void> {
  */
 export async function markOutageHeld(id: string, provider: string): Promise<boolean> {
   const { rowCount } = await pool.query(
-    `UPDATE clients SET outage_held_at = now(), outage_held_provider = $2, drafting_since = NULL, draft_failed_at = NULL
+    `UPDATE clients SET outage_held_at = now(), outage_held_provider = $2, drafting_since = NULL, draft_failed_at = NULL, draft_failed_reason = NULL
      WHERE id = $1 AND outage_held_at IS NULL`,
     [id, provider],
   );

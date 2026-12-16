@@ -7,6 +7,7 @@ import { resumeAction } from './resumeDecision.js';
 import { enqueuePreservedSendNow } from './sendFutureMessageNow.js';
 import { setFutureMessage } from './setFutureMessage.js';
 import { logger } from '../util/logger.js';
+import type { MessageRow } from '../db/types.js';
 
 /**
  * Undoes pauseFutureMessage: if the preserved send's scheduled time is still in
@@ -23,7 +24,8 @@ export async function resumeFutureMessage(clientId: string): Promise<void> {
   const row = await scheduledJobs.getForClient(clientId);
   const existing = row ? await sendMessageQueue.getJob(row.bullmq_job_id) : null;
   const jobState = existing ? await existing.getState() : null;
-  const draftHeld = row ? await isDraftHeld(row.bullmq_job_id) : false;
+  const draft = row ? await draftOf(row.bullmq_job_id) : null;
+  const draftHeld = draft?.status === 'held';
   const action = resumeAction({ row, jobState, draftHeld, now: new Date() });
 
   if (row && action === 'already_queued') {
@@ -48,12 +50,15 @@ export async function resumeFutureMessage(clientId: string): Promise<void> {
     publishClientUpdated(clientId);
     return;
   }
-  if (row && action === 'send_now') {
+  // A fixed reminder whose time passed leaves at the next moment inside working
+  // hours (openspec `weekly-reminder`), not at the moment of the resume: it is
+  // scheduled again below, with no planner run.
+  if (row && action === 'send_now' && draft?.plan_trigger !== 'weekly_reminder') {
     await enqueuePreservedSendNow(clientId, row.bullmq_job_id);
     logger.info('paused send past its time, sending now on resume', { clientId, jobId: row.bullmq_job_id, scheduledFor: row.scheduled_for });
     return;
   }
-  if (row) {
+  if (row && action !== 'send_now') {
     // Unparseable job id, or a stale completed/failed job squatting on the id
     // (BullMQ would silently ignore a re-add) — fall through to a fresh plan.
     logger.warn('preserved send not restorable, redrafting', { clientId, jobId: row.bullmq_job_id, state: jobState });
@@ -63,10 +68,8 @@ export async function resumeFutureMessage(clientId: string): Promise<void> {
   await setFutureMessage(clientId, 'resume');
 }
 
-/** Whether the job's draft is parked for admin review ('held'); false for an unparseable id or a missing draft. */
-async function isDraftHeld(bullmqJobId: string): Promise<boolean> {
+/** The draft the job sends; null for an unparseable id or a missing draft. */
+async function draftOf(bullmqJobId: string): Promise<MessageRow | null> {
   const messageId = bullmqJobId.split(':')[2];
-  if (!messageId) return false;
-  const draft = await messages.getById(messageId);
-  return draft?.status === 'held';
+  return messageId ? messages.getById(messageId) : null;
 }

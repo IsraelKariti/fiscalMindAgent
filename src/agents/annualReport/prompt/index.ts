@@ -27,7 +27,17 @@ export const ANNUAL_REPORT_PROMPT_SECTION_IDS = [
   'whatsapp_conduct',
   'website_downloads',
   'message_wording',
-  'send_at',
 ] as const;
 
 export const ANNUAL_REPORT_PROMPT_SECTIONS = loadPromptSections(new URL('./', import.meta.url), ANNUAL_REPORT_PROMPT_SECTION_IDS);
+
+/**
+ * The type's own texts for two blocks that are otherwise shared
+ * (shared/prompt/): its planner only answers and picks no `send_at` (openspec
+ * `weekly-reminder`), so the contract and the calendar speak of the reminder.
+ */
+export const ANNUAL_REPORT_OWN_BLOCK_IDS = ['reply_contract', 'reminder_calendar'] as const;
+
+const [replyContract, reminderCalendar] = loadPromptSections(new URL('./', import.meta.url), ANNUAL_REPORT_OWN_BLOCK_IDS);
+
+export const ANNUAL_REPORT_OWN_BLOCKS = { scheduling_contract: replyContract!, calendar: reminderCalendar! };

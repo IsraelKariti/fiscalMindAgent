@@ -34,6 +34,12 @@ export interface CollectorProfile {
   promptSections: readonly PromptSection[];
   /** The planner's system-prompt template: `promptSections` joined with one blank line. */
   promptTemplate: string;
+  /**
+   * The type's own text for a block of the system instructions that is
+   * otherwise shared (shared/prompt/): the section `id` is the name of its
+   * file in the type's prompt/ folder. Absent = the shared text.
+   */
+  ownBlocks?: Partial<Record<'scheduling_contract' | 'calendar', PromptSection>>;
   /** The planner's tools: the same list in the same order on every request of this type. */
   tools: readonly DecisionTool[];
   /**
@@ -42,6 +48,14 @@ export interface CollectorProfile {
    * `questions` = the agent asks the type's intake questions in the chat.
    */
   intake: 'form' | 'questions';
+  /**
+   * Who writes the follow-ups to a silent client (openspec `weekly-reminder`):
+   * `planner` = the planner writes each one and picks its time (declaration of
+   * capital); otherwise code sends the type's fixed `reopen` template every
+   * `everyDays` days, and its `intro` template as the first message, and the
+   * planner only answers.
+   */
+  followUps: 'planner' | { everyDays: number };
   /** The intake questions of the type; empty for a `form` type. */
   questions: readonly IntakeQuestion[];
   /** "for the <work>" as fixed texts say it: "להצהרת ההון" / "לדוח השנתי לשנת 2025". */

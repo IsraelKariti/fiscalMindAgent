@@ -428,6 +428,7 @@ export function Timeline({
   declined = false,
   activity = null,
   waitingReason = null,
+  failedReason = null,
   waitingFor = null,
   onOpenQuestions,
   onSendNow,
@@ -477,6 +478,8 @@ export function Timeline({
   activity?: TurnActivity;
   /** The agent's own reason for a chosen wait (activity 'chosen_wait', openspec `wait-for-team-answer`). */
   waitingReason?: string | null;
+  /** Why a fixed message could not go out (openspec `weekly-reminder`); null for a failed planner run. */
+  failedReason?: string | null;
   /** The addressee of the open team question, when one is open: the waiting notice names them. */
   waitingFor?: string | null;
   /** Opens the questions tab from the waiting notice. */
@@ -1204,14 +1207,17 @@ export function Timeline({
                         {t.sendNow}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-small regenerate-btn"
-                      onClick={regenerateDraft}
-                      disabled={regenBusy || pauseBusy}
-                    >
-                      {regenBusy ? t.regeneratingDraft : t.regenerateDraft}
-                    </button>
+                    {/* The weekly reminder is a fixed text (openspec `weekly-reminder`): nothing to redraft. */}
+                    {!nextScheduled.fixedReminder && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-small regenerate-btn"
+                        onClick={regenerateDraft}
+                        disabled={regenBusy || pauseBusy}
+                      >
+                        {regenBusy ? t.regeneratingDraft : t.regenerateDraft}
+                      </button>
+                    )}
                     {/* A held message is already stopped (openspec `review-wait-visibility`):
                         pausing it would only block the admin's approval, so no pause control. */}
                     {nextScheduled.heldAt == null && (
@@ -1312,7 +1318,7 @@ export function Timeline({
                   <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
                   <path d="M12 9v4M12 17h.01" />
                 </svg>
-                <span>{activity === 'failed' ? t.draftingFailed : t.draftingStuck}</span>
+                <span>{activity === 'failed' ? (failedReason ?? t.draftingFailed) : t.draftingStuck}</span>
                 <button
                   type="button"
                   className="btn btn-ghost btn-small retry-draft-btn"

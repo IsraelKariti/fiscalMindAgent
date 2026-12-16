@@ -33,6 +33,18 @@ export interface PlanHints {
    */
   hold?: boolean;
   /**
+   * The last planner answer failed and this run retries it (openspec
+   * `weekly-reminder`): the planner runs even when the conversation shows
+   * nothing new, because what the failed run answered still waits.
+   */
+  retryAnswer?: boolean;
+  /**
+   * The accountant pressed "write now" on a waiting agent (openspec
+   * `weekly-reminder`): a fixed reminder leaves at the next moment inside
+   * working hours. Any other manual start keeps the reminder's time.
+   */
+  writeNow?: boolean;
+  /**
    * What started this cycle and the cycle's id (openspec
    * `discarded-message-analytics`). Set by setFutureMessage on every run: the
    * draft the cycle schedules stores both, every LLM call of the cycle

@@ -4,6 +4,7 @@ import type { RetirementReplacement } from '../../db/types.js';
 import type { RefusedTie } from './fileTies.js';
 import { applicableFilePairs, isQuarantined } from '../shared/fileEvidence.js';
 import type { ClientFileRow } from '../../db/types.js';
+import type { ReminderChoice } from './weeklyReminder.js';
 
 /**
  * The audit detail of each tool-call step the planner records (plan.ts,
@@ -333,6 +334,8 @@ export function sendMessageDetail(
     rolled: boolean;
     chars: number;
     templateName?: string | null;
+    /** What the ending said about the next fixed reminder (openspec `weekly-reminder`); absent for a type without them. */
+    reminder?: ReminderChoice | null;
   },
 ) {
   const template = call.name === 'send_whatsapp_template';
@@ -349,6 +352,7 @@ export function sendMessageDetail(
     requested: outcome.requested,
     rolled: outcome.rolled,
     chars: outcome.chars,
+    ...reminderFields(outcome.reminder ?? null),
     reason: `scheduled ${outcome.sendAt}${outcome.rolled ? ' (rolled off a weekend / chag)' : outcome.requested === 'asap' ? ' (asap)' : ''}`,
   };
 }
@@ -372,8 +376,28 @@ export function askTeamDetail(
   };
 }
 
-/** The `wait` step (openspec `wait-for-team-answer`): the agent's reason, and that nothing was scheduled. */
-export function waitDetail(call: ParsedToolCall, outcome: { reason: string }) {
+/** The reminder fields of an ending's step: the time the agent set with its reason (null = the default week), and the office mark. */
+function reminderFields(choice: ReminderChoice | null) {
+  if (!choice) return {};
+  return {
+    next_reminder: choice.next?.at.toISOString() ?? null,
+    next_reminder_reason: choice.next?.reason ?? null,
+    only_office_question_left: choice.onlyOfficeQuestionLeft,
+  };
+}
+
+/** The `wait` step (openspec `wait-for-team-answer`): the agent's reason, and that nothing was scheduled — or, with fixed reminders, what happens to the next one. */
+export function waitDetail(call: ParsedToolCall, outcome: { reason: string; reminder?: ReminderChoice | null }) {
+  if (outcome.reminder) {
+    const { next, onlyOfficeQuestionLeft } = outcome.reminder;
+    return {
+      ...toolHeader(call),
+      reasoning: outcome.reason,
+      applied: true,
+      ...reminderFields(outcome.reminder),
+      reason: `no message; ${onlyOfficeQuestionLeft ? 'the reminders wait for the office answer' : next ? `the next reminder is moved: ${next.reason}` : 'the weekly reminder goes on'}`,
+    };
+  }
   return {
     ...toolHeader(call),
     reasoning: outcome.reason,

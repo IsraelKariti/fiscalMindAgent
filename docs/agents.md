@@ -960,12 +960,35 @@ type ids alone live in the leaf `src/agents/collectorTypes.ts`
 | --- | --- | --- |
 | `catalog` | `CAPITAL_DOCUMENT_CATALOG` (17 types) | `ANNUAL_REPORT_DOCUMENT_CATALOG` (26 types, keys prefixed `ar_`; the source documents of Form 1301, from `docs/annual-report-documents.html`) |
 | `promptTemplate` | the files of `declarationOfCapital/prompt/` | the files of `annualReport/prompt/` |
-| `tools` | `DECISION_TOOLS` | `ANNUAL_REPORT_TOOLS`: no `state_cost` / `state_vehicle`, plus `record_answer` |
+| `tools` | `DECISION_TOOLS` | `ANNUAL_REPORT_TOOLS`: no `state_cost` / `state_vehicle`, plus `record_answer`; its own messages, `wait` and `ask_team` |
+| `followUps` | `'planner'` — the planner writes every message and picks its time | `{ everyDays: 7 }` — the planner only answers; code sends the first message and the weekly reminder |
 | `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — seventeen predefined questions asked in the chat |
 | `questions` | none | `annualReport/questions.ts` (17 questions in the order of Form 1301; keys are stored, never rename one) |
 | `forWorkHe`, `yearContextHe`, `dateRuleHe` | the 31.12 valuation date wording | the tax-year wording; no date rule |
 | `features` | downloads, company clarification, chat-stated facts | downloads, company clarification |
 | `fetchTypeKey` | identity | the fund sites' `pension_provident` / `study_fund` map to `ar_pension_provident` / `ar_study_fund` |
+
+**Fixed messages of the annual report** (openspec `weekly-reminder`). The
+planner runs only when something waits for an answer. Everything else is code:
+
+- `weeklyReminder.ts` holds the pure rules: `nextStep` (answer / intro /
+  reminder), `reminderTime`, `answerSendAt`, `judgeReminderChoice`,
+  `fixedMessage`. `weeklyReminderSend.ts` is the database wiring.
+- The two texts are approved templates of the type: purpose `intro`
+  (`annual_report_intro`) and purpose `reopen` (`annual_report_update`). With
+  one missing, nothing is sent and the client shows the failed state with the
+  reason (`clients.draft_failed_reason`) and a retry.
+- A silent client is reminded 7 days after the last delivered message, in
+  working hours (Sunday to Thursday, 09:00-17:00, no holiday). A client message
+  cancels the waiting reminder, and its row is deleted.
+- Every ending of the planner carries `next_reminder` + `next_reminder_reason`
+  (a moved time, for one reminder: `clients.next_reminder_at`) and
+  `only_office_question_left` (`team_questions.holds_reminders`: no reminder
+  while that question is open). Empty values return to the default week.
+- A retry keeps the reminder's time; only "write now" on a waiting agent plans it
+  for the next moment inside working hours. The reminder has no redraft control.
+- An answer takes no `send_at`: at once inside the 24h window, else at the next
+  moment inside working hours.
 
 Rules that keep the two types apart:
 
@@ -1019,7 +1042,10 @@ the list in `prompt/index.ts`; the planner sends them joined with one blank
 line (`joinPromptSections`). The three blocks that are one section each and
 the same for every type are `src/agents/shared/prompt/scheduling_contract.md`,
 `input_safety.md` and `calendar.md`; the code only fills in what changes (the
-platform section names, the dates of the calendar). Four blocks of the
+platform section names, the dates of the calendar). A type may word the first
+and the last of them itself (`CollectorProfile.ownBlocks`): the annual report
+does, in `annualReport/prompt/reply_contract.md` and `reminder_calendar.md`,
+because its planner picks no `send_at`. Four blocks of the
 planner's input have a static format, so their wording is a file there too:
 `run_context.md`, `client_identity.md`, `intake_status.md` and
 `collection_deadline.md` (`INPUT_BLOCK_TEXTS`; the section builders in

@@ -227,6 +227,19 @@ export async function markDiscarded(messageId: string, reason: DiscardReason): P
   );
 }
 
+/**
+ * Deletes the client's fixed reminder that was not sent (openspec
+ * `weekly-reminder`): it cost no model call and its text is known, so a
+ * cancelled one leaves no row and no discarded bubble. A sent one stays.
+ */
+export async function deleteUnsentReminder(clientId: string): Promise<void> {
+  await pool.query(
+    `DELETE FROM messages
+     WHERE client_id = $1 AND direction = 'outbound' AND status IN ('draft', 'held') AND plan_trigger = 'weekly_reminder'`,
+    [clientId],
+  );
+}
+
 /** Badge count; same scoping as listPendingReview so the badge always matches the list. */
 export async function countPendingReview(): Promise<number> {
   const { rows } = await pool.query<{ count: number }>(

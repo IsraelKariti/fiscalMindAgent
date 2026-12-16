@@ -140,6 +140,7 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
   if (!profile) return undefined;
   const terminal = new Set<string>(TERMINAL_TOOL_NAMES);
   const blocks = systemPromptBlocks(undefined, now, profile);
+  const ownBlocks: Partial<Record<SystemBlockKey, string>> = { scheduling_contract: profile.ownBlocks?.scheduling_contract?.id, calendar: profile.ownBlocks?.calendar?.id };
   // The instructions carry one mark, at their end.
   const systemBlocks = blocks.map((block, i) => ({
     key: block.key,
@@ -148,7 +149,8 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
     sections:
       block.key === 'template'
         ? profile.promptSections.map((section) => ({ id: section.id, title: promptSectionTitle(section.text), text: section.text }))
-        : [{ id: block.key, title: '', text: block.text }],
+        : // A block the type words itself is its own file, named by the section id.
+          [{ id: ownBlocks[block.key] ?? block.key, title: '', text: block.text }],
   }));
   const sections = plannerInputSectionsFor(profile);
   const lastOfGroup = (group: PlannerInputGroup): string | undefined => sections.filter((s) => s.group === group).at(-1)?.name;

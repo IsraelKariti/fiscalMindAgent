@@ -1,4 +1,7 @@
 import type { GateCheck } from '../shared/gateChecks.js';
+import { ASAP_SEND_AT } from '../shared/sendAtGuard.js';
+import { zonedTimeToUtc } from '../../util/time.js';
+import { answerSendAt, judgeReminderChoice, type ReminderChoice } from './weeklyReminder.js';
 import {
   changeCount,
   mergeChanges,
@@ -142,8 +145,25 @@ export function judgeDocumentFetch(call: ParsedToolCall, ctx: DecisionContext, s
   }
 }
 
-/** The one message of a run, as the terminal call carries it: the window and template rules, the send time. */
-export function judgeMessage(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<{ message: FollowUpMessage; sendAt: string; reasoning: string }> {
+/** An accepted message call: the message, its send time, and — for a type with fixed reminders — what happens to the next one. */
+export interface JudgedMessage {
+  message: FollowUpMessage;
+  sendAt: string;
+  reasoning: string;
+  /** Null for a type whose planner writes the follow-ups. */
+  reminder: ReminderChoice | null;
+}
+
+/** The reminder parameters of an ending (openspec `weekly-reminder`); null for a type without fixed reminders. */
+function judgeReminder(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState, sendAt: string): Judged<ReminderChoice | null> {
+  const rules = ctx.fixedReminders;
+  if (!rules) return { ok: true, value: null };
+  const sentAt = sendAt === ASAP_SEND_AT ? rules.now : zonedTimeToUtc(sendAt, rules.timeZone);
+  return judgeReminderChoice(call.args, rules, { sentAt, questionOpen: state.asked || (ctx.openTeamQuestion ?? null) !== null });
+}
+
+/** The one message of a run, as the terminal call carries it: the window and template rules, the send time (picked by code for a type with fixed reminders). */
+export function judgeMessage(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<JudgedMessage> {
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
   try {
     const message = normalizeFollowUpMessage(
@@ -152,11 +172,17 @@ export function judgeMessage(call: ParsedToolCall, ctx: DecisionContext, state: 
         : { whatsapp_text: null, whatsapp_template: { template_id: String(call.args.template_id ?? ''), variables: Array.isArray(call.args.variables) ? call.args.variables.map(String) : [] } },
       ctx,
     );
+    if (ctx.fixedReminders) {
+      const sendAt = answerSendAt(ctx.windowOpen, ctx.fixedReminders.now, ctx.fixedReminders.timeZone);
+      const reminder = judgeReminder(call, ctx, state, sendAt);
+      if (!reminder.ok) return reminder;
+      return { ok: true, value: { message, sendAt, reasoning: String(call.args.reasoning ?? ''), reminder: reminder.value } };
+    }
     const sendAt = normalizeSendAt(typeof call.args.send_at === 'string' ? call.args.send_at : null);
     if (!sendAt) {
       return refused(`send_at "${String(call.args.send_at ?? '')}" is not valid — give "YYYY-MM-DD HH:MM" in the accountant's timezone, or "asap" for a client who is waiting now`);
     }
-    return { ok: true, value: { message, sendAt, reasoning: String(call.args.reasoning ?? '') } };
+    return { ok: true, value: { message, sendAt, reasoning: String(call.args.reasoning ?? ''), reminder: null } };
   } catch (err) {
     return refused(messageOf(err));
   }
@@ -181,9 +207,17 @@ export function judgeDecline(call: ParsedToolCall, state: RunJudgeState): Judged
  * is required and the reason is not judged beyond being there. Refused when
  * the run owes the client a message: it asked the team, tied a file, changed
  * the checklist or set a fetch step; or when the accountant asked for a
- * message with the manual redraft (`trigger`).
+ * message with the manual redraft (`trigger`). For a type with fixed
+ * reminders (openspec `weekly-reminder`) it only means that nothing needs an
+ * answer, and its reminder parameters are judged like a message's.
  */
-export function judgeWait(call: ParsedToolCall, state: RunJudgeState, trigger: string | null = null): Judged<{ reason: string }> {
+export function judgeWait(
+  call: ParsedToolCall,
+  state: RunJudgeState,
+  trigger: string | null = null,
+  /** The context of the run: its `fixedReminders` make the call's reminder parameters count. */
+  ctx: DecisionContext | null = null,
+): Judged<{ reason: string; reminder: ReminderChoice | null }> {
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
   const reason = String(call.args.reason ?? '').trim();
   if (reason === '') return refused('wait: the reason is empty — say in one short sentence what you are waiting for');
@@ -195,7 +229,10 @@ export function judgeWait(call: ParsedToolCall, state: RunJudgeState, trigger: s
   ];
   if (done.length > 0) return refused(`wait refused: this run already made ${done.join(', ')} — the client must be told the result; end the run with a message`);
   if (trigger === 'admin_redraft') return refused('wait refused: the accountant asked for a message now — end the run with a message');
-  return { ok: true, value: { reason } };
+  if (!ctx) return { ok: true, value: { reason, reminder: null } };
+  const reminder = judgeReminder(call, ctx, state, ASAP_SEND_AT);
+  if (!reminder.ok) return reminder;
+  return { ok: true, value: { reason, reminder: reminder.value } };
 }
 
 /** One accepted `record_answer` call: the question, the summary, the client's words and the message they were found in. */
@@ -284,7 +321,9 @@ export interface JudgedRun {
   documentFetch: DocumentFetchDecision | null;
   ending: RunEndingKind;
   /** The accepted message, when the run ended with one. */
-  message: { message: FollowUpMessage; sendAt: string; reasoning: string } | null;
+  message: JudgedMessage | null;
+  /** What the accepted ending said about the next fixed reminder (openspec `weekly-reminder`); null for a type without them or an ending that says nothing. */
+  reminder: ReminderChoice | null;
   /** The reasoning of the terminal call, '' when none. */
   reasoning: string;
 }
@@ -332,6 +371,7 @@ export function judgeRun(
   let ending: RunEndingKind = 'none';
   let message: JudgedRun['message'] = null;
   let reasoning = '';
+  let reminder: ReminderChoice | null = null;
   for (const call of ordered) {
     if (call.name === 'ask_team') {
       const j = judgeAskTeam(call, ctx, state);
@@ -350,6 +390,7 @@ export function judgeRun(
         const j = judgeMessage(call, ctx, state);
         if (j.ok) {
           message = j.value;
+          reminder = j.value.reminder;
           reasoning = j.value.reasoning;
           ending = 'message';
           state.endedBy = call.name;
@@ -362,8 +403,9 @@ export function judgeRun(
           state.endedBy = call.name;
         } else refusals.push({ call, reason: j.refusal });
       } else if (call.name === 'wait') {
-        const j = judgeWait(call, state, trigger);
+        const j = judgeWait(call, state, trigger, ctx);
         if (j.ok) {
+          reminder = j.value.reminder;
           reasoning = j.value.reason;
           ending = 'wait';
           state.endedBy = call.name;
@@ -378,5 +420,5 @@ export function judgeRun(
       }
     }
   }
-  return { accepted: ordered, refusals, checks, answers, changes: { ...changes, document_fetch: documentFetch, teamQuestion }, teamQuestion, documentFetch, ending, message, reasoning };
+  return { accepted: ordered, refusals, checks, answers, changes: { ...changes, document_fetch: documentFetch, teamQuestion }, teamQuestion, documentFetch, ending, message, reminder, reasoning };
 }

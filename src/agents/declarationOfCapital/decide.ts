@@ -57,7 +57,7 @@ export function buildDecisionCall({ systemInstruction, contents, inputBlocks, ct
       tools,
       execute,
       terminalTools: [...TERMINAL_TOOL_NAMES],
-      correctiveNote: endingCorrectionNote(),
+      correctiveNote: endingCorrectionNote(ctx.tools),
       temperature: 0.3,
     },
     tools,

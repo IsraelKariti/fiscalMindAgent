@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import * as clients from '../db/queries/clients.js';
 import { loadAgentContext } from '../agents/resolve.js';
 import { adminCommsPaused } from './adminPause.js';
+import { FixedMessageError } from './fixedMessageError.js';
 import { isHeldFirstMessageClient } from './heldFirstMessage.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
 import { holdClientForOutage, isProviderHeld } from './outageHold.js';
@@ -67,7 +68,7 @@ export async function setFutureMessage(clientId: string, trigger: PlanTrigger, h
       await clients.clearDraftingState(clientId).catch(() => {});
       return;
     }
-    await clients.markDraftingFailed(clientId).catch((markErr) => {
+    await clients.markDraftingFailed(clientId, err instanceof FixedMessageError ? err.reasonHe : null).catch((markErr) => {
       logger.error('failed to record draft failure', markErr, { clientId });
     });
     publishClientUpdated(clientId);

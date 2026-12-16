@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { lastInboundMessageAt, resolveSendAt, rollBlockedSendAt } from '../src/agents/shared/sendAtGuard.js';
+import { addLocalDays, lastInboundMessageAt, nextBusinessMoment, resolveSendAt, rollBlockedSendAt } from '../src/agents/shared/sendAtGuard.js';
+import { zonedTimeToUtc } from '../src/util/time.js';
 
 // 2026-07-31 is a Friday, 2026-08-01 a Saturday, 2026-08-02 a Sunday.
 const now = new Date('2026-07-31T08:00:00Z');
@@ -149,5 +150,40 @@ describe('resolveSendAt', () => {
 
   it('still throws on an unparseable time', () => {
     assert.throws(() => resolveSendAt('soon', now, tz), /invalid wall-clock datetime/);
+  });
+});
+
+// openspec `weekly-reminder`, "The reminder leaves in working hours".
+describe('nextBusinessMoment and addLocalDays', () => {
+  const TZ = 'Asia/Jerusalem';
+  const il = (wall: string): Date => zonedTimeToUtc(wall, TZ);
+  const moment = (wall: string): Date => nextBusinessMoment(il(wall), TZ);
+
+  it('keeps a moment inside working hours, 09:00 included', () => {
+    assert.deepEqual(moment('2027-01-11 11:20'), il('2027-01-11 11:20'));
+    assert.deepEqual(moment('2027-01-11 09:00'), il('2027-01-11 09:00'));
+    assert.deepEqual(moment('2027-01-11 16:59'), il('2027-01-11 16:59'));
+  });
+
+  it('before 09:00 waits for 09:00; from 17:00 on moves to the next business day', () => {
+    assert.deepEqual(moment('2027-01-11 06:30'), il('2027-01-11 09:00'));
+    assert.deepEqual(moment('2027-01-11 17:00'), il('2027-01-12 09:00'));
+    assert.deepEqual(moment('2027-01-14 19:00'), il('2027-01-17 09:00'));
+  });
+
+  it('Friday and Saturday move to Sunday', () => {
+    assert.deepEqual(moment('2027-01-15 10:00'), il('2027-01-17 09:00'));
+    assert.deepEqual(moment('2027-01-16 23:30'), il('2027-01-17 09:00'));
+  });
+
+  it('a holiday eve and the holiday after it are skipped', () => {
+    // Yom Kippur 5787: the eve is Sunday 2026-09-20, the day itself Monday 2026-09-21.
+    assert.deepEqual(moment('2026-09-20 10:00'), il('2026-09-22 09:00'));
+  });
+
+  it('a clock change in between does not move the hour', () => {
+    // Summer time starts on 2027-03-26 in Israel.
+    assert.deepEqual(addLocalDays(il('2027-03-23 11:00'), 7, TZ), il('2027-03-30 11:00'));
+    assert.equal(addLocalDays(il('2027-03-23 11:00'), 7, TZ).getTime() - il('2027-03-23 11:00').getTime(), 7 * 86_400_000 - 3_600_000);
   });
 });

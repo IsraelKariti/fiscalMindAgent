@@ -10,6 +10,7 @@ import { companyAppearsInQuote, companyRename, rowCompanyUnknown } from './compa
 import type { VehicleFacts } from '../../db/types.js';
 import { VEHICLE_FACT_KEYS, VEHICLE_FACT_LABELS_HE, hasAnyVehicleFact, vehicleFactMissingFromQuote } from './vehicleDeclaration.js';
 import type { ApprovedPropertyFile } from './provenFacts.js';
+import type { FixedReminderRules } from './weeklyReminder.js';
 import { selfEvidentEvidenceOf, selfEvidentItemName, type SelfEvidentFile, type SelfEvidentFileEvidence } from './selfEvidentFiles.js';
 
 /**
@@ -554,6 +555,12 @@ export interface DecisionContext {
    * refused while one is unanswered.
    */
   questions?: { key: string; text: string; answered: boolean }[];
+  /**
+   * Set for a type with fixed reminders (openspec `weekly-reminder`): the
+   * planner picks no send time, and every ending says what the next reminder
+   * does. Absent = the planner writes the follow-ups and picks `send_at`.
+   */
+  fixedReminders?: FixedReminderRules;
 }
 
 /** Refuses an outgoing text that repeats the client's fence token: the token is fixed per client, so it must never reach anyone. */

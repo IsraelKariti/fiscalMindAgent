@@ -157,8 +157,9 @@ const STAGES: StageStatic[] = [
       },
       // The annual report agent runs the same stage with its own prompt and tool list (openspec `annual-report-agent`):
       // its tools are the shared ones without state_cost / state_vehicle, plus record_answer (decisionTools.ts · ANNUAL_REPORT_TOOLS).
+      // It only answers: the first message and the weekly reminder are fixed templates sent by code (openspec `weekly-reminder`).
       {
-        variant: 'annual report agent (placeholder prompt): template + untrusted-data doctrine; tools: ' + ANNUAL_REPORT_PROFILE.tools.map((t) => t.name).join(', '),
+        variant: 'annual report agent: answers only — the first message and the weekly reminder are sent by code (weeklyReminder.ts); template + its own ending contract + untrusted-data doctrine + calendar of the coming 42 days; tools: ' + ANNUAL_REPORT_PROFILE.tools.map((t) => t.name).join(', '),
         systemPrompt: ANNUAL_REPORT_PROFILE.promptTemplate + '\n\n' + buildUntrustedDataDoctrine(platformSectionNames(ANNUAL_REPORT_PROFILE)),
       },
     ],

@@ -15,7 +15,7 @@ import { renderQuestions } from '../annualReport/questions.js';
 import * as scheduledJobs from '../../db/queries/scheduledJobs.js';
 import { sendWhatsAppTextAndRecord } from '../../twilio/sendAndRecord.js';
 import { closingMessageDelivery } from './closingMessage.js';
-import { buildPrompt, type IntakeQuestionPromptInput, type Prompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
+import { buildPrompt, clientDueDate, type IntakeQuestionPromptInput, type Prompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
 import { sendClaimedDocumentsEmail, sendGoalCompleteEmail, sendTeamQuestionEmail } from './notifyAccountant.js';
 import { teamQuestionAddressee } from './teamQuestions.js';
 import { applicableFilePairs, fileMatchesDocument, isQuarantined } from '../shared/fileEvidence.js';
@@ -87,6 +87,8 @@ import type { AgentContext } from '../types.js';
 import type { ClientAnswerRow, ClientDocumentRow, ClientRow, ClientFileRow, MessageRow, TeamQuestionRow } from '../../db/types.js';
 import { missingTemplateReason, splitTemplatesByPurpose } from './templatePurpose.js';
 import { handleClientDecline } from './clientDecline.js';
+import { DEFAULT_REMINDER_CHOICE, type ReminderChoice } from './weeklyReminder.js';
+import { planAfterWait } from './weeklyReminderSend.js';
 
 /**
  * What the agent may do on WhatsApp right now: the client must be opted in
@@ -123,7 +125,10 @@ export async function getWaChannelState(client: ClientRow, now: Date, agentType:
   ]);
   const windowClosesAt = windowCloseTime(lastInboundAt);
   const windowOpen = windowClosesAt !== null && now < windowClosesAt;
-  const { templates, hiddenTemplates } = splitTemplatesByPurpose(allTemplates, firstContactDone);
+  // A type with fixed messages (openspec `weekly-reminder`) uses its own templates only: one
+  // without an agent type speaks of other work.
+  const ownTemplates = profileOrCapital(agentType).followUps === 'planner' ? allTemplates : allTemplates.filter((t) => t.agent_type === agentType);
+  const { templates, hiddenTemplates } = splitTemplatesByPurpose(ownTemplates, firstContactDone);
   const unavailableReason = missingTemplateReason(windowOpen, templates.length, firstContactDone);
   if (unavailableReason) {
     return {
@@ -282,6 +287,9 @@ export async function planFollowUp(ctx: AgentContext): Promise<void> {
   const ended = run.state.ended;
   if (result.ended === 'terminal' && ended) {
     recordConclude(run, runEndingOf(ended, result.turns));
+    // `wait` with fixed reminders (openspec `weekly-reminder`): no answer now, and the week starts here.
+    const { followUps } = run.profile;
+    if (ended.kind === 'wait' && followUps !== 'planner') await planAfterWait(run.ctx, run.profile, followUps.everyDays, String(ended.call.args.reason ?? '').trim());
     return;
   }
   // No ending (openspec `planner-answer-tools`, "A run ends with exactly one ending"): the gate row of the last turn says so, the conclude step records the failure.
@@ -616,8 +624,21 @@ async function declineRun(run: PlanRun, call: ParsedToolCall): Promise<void> {
     return;
   }
   run.state.ended = { kind: 'client_declined', call };
+  await storeReminderChoice(run, DEFAULT_REMINDER_CHOICE);
   recordToolStep(run, call, { tool: call.name, ...(call.turn !== undefined ? { turn: call.turn } : {}), reasoning: judged.value.reasoning, applied: true, reason: 'the client declined: the decline routine answers and pauses' });
   await handleClientDecline(run.ctx, 'planner');
+}
+
+/**
+ * store_reminder_choice — what the accepted ending says about the next fixed
+ * reminder (openspec `weekly-reminder`): the moved time on the client and the
+ * office mark on the open question, empty values included, so the last run
+ * always decides. Nothing for a type whose planner writes the follow-ups.
+ */
+async function storeReminderChoice(run: PlanRun, choice: ReminderChoice): Promise<void> {
+  if (run.profile.followUps === 'planner') return;
+  await clients.setNextReminder(run.clientId, choice.next);
+  await teamQuestions.setHoldsReminders(run.clientId, choice.onlyOfficeQuestionLeft);
 }
 
 /**
@@ -630,7 +651,7 @@ async function declineRun(run: PlanRun, call: ParsedToolCall): Promise<void> {
  * send behind a "waiting" client.
  */
 async function waitRun(run: PlanRun, call: ParsedToolCall): Promise<void> {
-  const judged = judgeWait(call, judgeStateOf(run.state), run.ctx.hints?.trigger ?? null);
+  const judged = judgeWait(call, judgeStateOf(run.state), run.ctx.hints?.trigger ?? null, buildDecisionContext(run));
   if (!judged.ok) {
     refuseCall(run, call, judged.refusal);
     return;
@@ -639,8 +660,11 @@ async function waitRun(run: PlanRun, call: ParsedToolCall): Promise<void> {
     throw new Error(`waitRun: client ${run.clientId} has a scheduled send — a waiting run must leave nothing scheduled`);
   }
   run.state.ended = { kind: 'wait', call };
-  await clients.markWaiting(run.clientId, judged.value.reason);
-  recordToolStep(run, call, waitDetail(call, { reason: judged.value.reason }));
+  const { reason, reminder } = judged.value;
+  // With fixed reminders the run leaves a scheduled reminder, or the waiting stamp while only the office question is left (planAfterWait).
+  if (reminder) await storeReminderChoice(run, reminder);
+  else await clients.markWaiting(run.clientId, reason);
+  recordToolStep(run, call, waitDetail(call, { reason, reminder }));
   publishClientUpdated(run.clientId);
 }
 
@@ -995,6 +1019,8 @@ function buildDecisionContext(run: PlanRun): DecisionContext {
     openTeamQuestion: openTeamQuestionOf(run.teamQuestions),
     // The token of this client's prompt: an outgoing text that repeats it is refused (openspec `planner-prompt-caching`).
     fenceToken: plannerFenceToken(run.client.id, env.SECRET_ENC_KEY),
+    // Fixed reminders (openspec `weekly-reminder`): code picks the send time, the ending says what the next reminder does.
+    ...(run.profile.followUps === 'planner' ? {} : { fixedReminders: { now: new Date(), timeZone: env.ACCOUNTANT_TIMEZONE, dueDate: clientDueDate(run.client) } }),
   };
 }
 
@@ -1672,6 +1698,7 @@ async function completeGoal(run: PlanRun, call: ParsedToolCall): Promise<void> {
     return;
   }
   run.state.ended = { kind: 'goal_complete', call };
+  await storeReminderChoice(run, DEFAULT_REMINDER_CHOICE);
   // No message is drafted on this path; a fresh offer can't happen here (no
   // pending matching document left), but cancel/agreed actions still need to land.
   const fetch = documentFetchDecisionOf(run);
@@ -1769,6 +1796,8 @@ interface ReplyInput {
   message: FollowUpMessage;
   sendAt: string;
   reasoning: string;
+  /** What happens to the next fixed reminder; null for a type without them. */
+  reminder: ReminderChoice | null;
   call: ParsedToolCall;
 }
 
@@ -1803,6 +1832,8 @@ async function scheduleReply(run: PlanRun, decision: ReplyInput): Promise<void> 
   // WhatsApp only (openspec `planner-answer-schema`): the message is free-form text or a rendered template.
   const message = decision.message;
   const body = message.kind === 'freeform' ? message.body : message.renderedBody;
+  // Before the draft: the delivery reads it to schedule the next reminder (openspec `weekly-reminder`).
+  if (decision.reminder) await storeReminderChoice(run, decision.reminder);
   const { messageId } = await scheduleDraftMessage(clientId, {
     channel: message.channel,
     subject: '',
@@ -1827,6 +1858,7 @@ async function scheduleReply(run: PlanRun, decision: ReplyInput): Promise<void> 
     requested: resolved.requested,
     rolled: sendAtGuard.rolled,
     chars: body.length,
+    reminder: decision.reminder,
     templateName: message.kind === 'template' ? (run.waState.templates.find((t) => t.content_sid === message.contentSid)?.name ?? null) : null,
   });
   recordToolStep(

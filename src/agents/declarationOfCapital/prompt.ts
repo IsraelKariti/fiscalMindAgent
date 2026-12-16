@@ -140,6 +140,9 @@ export type RunContextVariable = (typeof RUN_CONTEXT_VARIABLES)[number];
 /** The section of the intake questions and their recorded answers (openspec `intake-questions`): only in the input of a type that has questions. */
 export const INTAKE_QUESTIONS_SECTION = 'INTAKE QUESTIONS AND ANSWERS';
 
+/** The section of the moved reminder (openspec `weekly-reminder`): only in the input of a type with fixed reminders, and only while a time is set. */
+export const NEXT_REMINDER_SECTION = 'NEXT REMINDER';
+
 /** The variables of the CLIENT IDENTITY text (shared/prompt/client_identity.md), one per value buildClientIdentitySection fills in. */
 export const CLIENT_IDENTITY_VARIABLES = ['client_name', 'client_id_on_file', 'marital_status', 'spouse_on_file'] as const;
 export type ClientIdentityVariable = (typeof CLIENT_IDENTITY_VARIABLES)[number];
@@ -269,10 +272,10 @@ export const INPUT_TEXT_VARIABLE_INFO: Record<InputTextVariable, { meaning: stri
 export const PROMPT_TEMPLATE = CAPITAL_PROFILE.promptTemplate;
 
 
-/** The platform sections the untrusted-data doctrine of a type names: the shared ones, and the questions section for a type that has questions. */
+/** The platform sections the untrusted-data doctrine of a type names: the shared ones, the questions section for a type that has questions, and the moved reminder for a type with fixed reminders. */
 export function platformSectionNames(profile: CollectorProfile = CAPITAL_PROFILE): string[] {
   const shared: string[] = Object.values(PLATFORM_SECTIONS);
-  return profile.questions.length > 0 ? [...shared, INTAKE_QUESTIONS_SECTION] : shared;
+  return [...shared, ...(profile.questions.length > 0 ? [INTAKE_QUESTIONS_SECTION] : []), ...(profile.followUps === 'planner' ? [] : [NEXT_REMINDER_SECTION])];
 }
 
 /**
@@ -296,8 +299,8 @@ export const UPCOMING_DATES_RULE = SHARED_PROMPT_TEXT.calendar;
  * client and every call of one local day, so it sits in the system prompt
  * (openspec `planner-prompt-caching`).
  */
-export function buildUpcomingDatesBlock(now: Date): string {
-  return `${UPCOMING_DATES_RULE}\n${formatUpcomingDates(now, env.ACCOUNTANT_TIMEZONE)}`;
+export function buildUpcomingDatesBlock(now: Date, rule: string = UPCOMING_DATES_RULE): string {
+  return `${rule}\n${formatUpcomingDates(now, env.ACCOUNTANT_TIMEZONE)}`;
 }
 
 /**
@@ -348,9 +351,9 @@ export function systemPromptBlocks(taxYear: number | undefined, now: Date, profi
   });
   return [
     { key: 'template', text: rendered },
-    { key: 'scheduling_contract', text: KEEPALIVE_CONTRACT },
+    { key: 'scheduling_contract', text: profile.ownBlocks?.scheduling_contract?.text ?? KEEPALIVE_CONTRACT },
     { key: 'input_safety', text: buildUntrustedDataDoctrine(platformSectionNames(profile)) },
-    { key: 'calendar', text: buildUpcomingDatesBlock(now) },
+    { key: 'calendar', text: buildUpcomingDatesBlock(now, profile.ownBlocks?.calendar?.text) },
   ];
 }
 
@@ -392,7 +395,12 @@ export function buildRunContextSection(token: string, client: ClientRow, account
 }
 
 /** Lives in `contents` (like the documents section) so the system prompt stays static and cacheable. */
-export function buildWhatsAppSection(token: string, wa: WaChannelState): string {
+export function buildWhatsAppSection(
+  token: string,
+  wa: WaChannelState,
+  /** The planner picks `send_at`; false for a type with fixed reminders, whose answers code sends (openspec `weekly-reminder`). */
+  picksSendTime = true,
+): string {
   if (!wa.allowed) {
     // Dead in practice: plan.ts refuses to run the planner without a usable channel (loadWaChannelOrThrow).
     return `${fence(token, PLATFORM_SECTIONS.whatsapp)}\nstatus: UNAVAILABLE (${wa.unavailableReason ?? 'unavailable'}) — no message can be sent\n${endFence(token, PLATFORM_SECTIONS.whatsapp)}`;
@@ -400,9 +408,23 @@ export function buildWhatsAppSection(token: string, wa: WaChannelState): string 
   const windowLine = wa.windowOpen
     ? `24h window: OPEN — free-form messages (send_whatsapp_text) allowed until ${
         wa.windowClosesAt ? formatLocalDateTime(wa.windowClosesAt, env.ACCOUNTANT_TIMEZONE) : 'unknown'
-      } local time; an explicit send_at must be before that (send_at "asap" always is).`
+      } local time${picksSendTime ? '; an explicit send_at must be before that (send_at "asap" always is)' : ''}.`
     : `24h window: CLOSED — the client has not written on WhatsApp in the last 24h; only the approved templates of the ${PLATFORM_SECTIONS.whatsappTemplates} section may be sent (send_whatsapp_template).`;
   return `${fence(token, PLATFORM_SECTIONS.whatsapp)}\nstatus: ENABLED — the client agreed to receive WhatsApp messages\n${windowLine}\n${endFence(token, PLATFORM_SECTIONS.whatsapp)}`;
+}
+
+/**
+ * NEXT REMINDER — the time the agent set for the next fixed reminder, with its
+ * reason (openspec `weekly-reminder`): a client message cancels the waiting
+ * reminder, so the run that answers must decide about the time again. Empty
+ * with no time set, or once it has passed.
+ */
+export function buildNextReminderSection(token: string, client: Pick<ClientRow, 'next_reminder_at' | 'next_reminder_reason'>, now: Date): string {
+  const at = client.next_reminder_at;
+  if (!at || at <= now) return '';
+  const label = formatLocalDateTime(at, env.ACCOUNTANT_TIMEZONE);
+  const line = `You set the next reminder for ${label}. Reason: ${sanitizeInline(client.next_reminder_reason ?? '', 300)}. To keep it, set next_reminder to "${label.slice(0, 16)}" again with the reason; an empty next_reminder returns to the default week.`;
+  return `${fence(token, NEXT_REMINDER_SECTION)}\n${line}\n${endFence(token, NEXT_REMINDER_SECTION)}`;
 }
 
 /**
@@ -1280,6 +1302,13 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     presentWhen: 'תמיד.',
   },
   {
+    name: NEXT_REMINDER_SECTION,
+    group: 'volatile',
+    appliesTo: (profile) => profile.followUps !== 'planner',
+    holds: 'המועד שהסוכן קבע לתזכורת הקבועה הבאה, והסיבה.',
+    presentWhen: 'רק כשהסוכן הזיז את התזכורת הבאה והמועד עוד לא עבר. בלי מועד כזה התזכורת יוצאת שבוע אחרי ההודעה האחרונה.',
+  },
+  {
     name: PLATFORM_SECTIONS.runContext,
     group: 'volatile',
     appliesTo: everyType,
@@ -1410,7 +1439,8 @@ export function buildPrompt(
     [PLATFORM_SECTIONS.documentFetch, buildDocumentFetchSection(token, documentFetch)],
     [PLATFORM_SECTIONS.deadline, buildDeadlineSection(token, client, now)],
     [PLATFORM_SECTIONS.verification, buildVerificationResultsSection(token, verificationResults, afterVerification)],
-    [PLATFORM_SECTIONS.whatsapp, buildWhatsAppSection(token, waState)],
+    [PLATFORM_SECTIONS.whatsapp, buildWhatsAppSection(token, waState, profile.followUps === 'planner')],
+    [NEXT_REMINDER_SECTION, profile.followUps === 'planner' ? '' : buildNextReminderSection(token, client, now)],
     [PLATFORM_SECTIONS.runContext, buildRunContextSection(token, client, accountant, history, now)],
   ]);
   const stableSections = sectionsInLayoutOrder('stable', built);

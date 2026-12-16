@@ -292,15 +292,72 @@ const toolNamed = (name: DecisionToolName): DecisionTool => {
 };
 
 /**
+ * What an ending of a type with fixed reminders says about the next one
+ * (openspec `weekly-reminder`), judged by judgeReminderChoice.
+ */
+const REMINDER_PARAMS = {
+  next_reminder: z
+    .string()
+    .describe(
+      'When the next fixed reminder leaves, if the client stays silent: "YYYY-MM-DD", or "YYYY-MM-DD HH:MM" in the accountant\'s timezone only when the client named an hour. "" = the default, one week after this run. Set it only for a specific reason from the conversation: the client asked to be reminded at a time, or said when a document will be ready. Every ending decides again: to keep the time shown in the NEXT REMINDER section, set it again.',
+    ),
+  next_reminder_reason: z.string().describe('One short sentence in Hebrew: why the reminder moves. "" when next_reminder is "".'),
+  only_office_question_left: z
+    .boolean()
+    .describe('true only when an open question to the office (one asked in this run included) is the ONLY thing left in the collection: no reminder is sent to the client while it is open. Otherwise false.'),
+};
+
+/**
+ * The definitions of a type whose planner only answers (openspec
+ * `weekly-reminder`): no send time — code picks it — and the three reminder
+ * parameters on every ending that leaves the collection open.
+ */
+const ANSWER_ONLY_TOOLS: Partial<Record<DecisionToolName, DecisionTool>> = {
+  send_whatsapp_text: {
+    name: 'send_whatsapp_text',
+    description:
+      'Send the one free-form WhatsApp message of this run (only while the 24h window is open) and END the run. The system sends it at once. Call it after the results of your other calls (a tie returns its verification verdict).',
+    params: z.object({ text: z.string().describe('The message text, plain text.'), ...REMINDER_PARAMS, ...REASONING_PARAM }).strict(),
+  },
+  send_whatsapp_template: {
+    name: 'send_whatsapp_template',
+    description:
+      'Send the one approved WhatsApp template message of this run (the only option outside the 24h window) and END the run. The system picks the time: the next moment inside working hours.',
+    params: z
+      .object({
+        template_id: z.string().describe('The template id from the WHATSAPP TEMPLATES section.'),
+        variables: z.array(z.string()).describe('The {{n}} variable values, exactly as many as the template needs.'),
+        ...REMINDER_PARAMS,
+        ...REASONING_PARAM,
+      })
+      .strict(),
+  },
+  wait: {
+    name: 'wait',
+    description:
+      "END the run with NO message: what the client wrote needs no answer (for example \"ok\" or \"thanks\"). It does not stop the fixed weekly reminder. Not in a run that asked the team, tied a file or changed the checklist: the client hears that first. Never when the client asked or sent something.",
+    params: z.object({ reason: z.string().describe('One short sentence in Hebrew: why no answer is needed. The accountant may see it.'), ...REMINDER_PARAMS }).strict(),
+  },
+  ask_team: {
+    name: 'ask_team',
+    description:
+      "Ask the client's team member at the office one question you cannot settle yourself (office practice, an unusual document, a tax judgement). Before this run's message, which tells the client you will check with the office; never while a question is still open (see QUESTIONS TO THE TEAM).",
+    params: toolNamed('ask_team').params,
+  },
+};
+
+/**
  * The annual report agent's fixed list (openspec `annual-report-agent`, "Each
  * agent type has its own fixed planner tool list"): the shared tools — the same
  * definitions the capital declaration list sends — without the chat-stated
- * facts (`state_cost`, `state_vehicle`), and `record_answer` last. The same
- * list in the same order on every request of the type.
+ * facts (`state_cost`, `state_vehicle`), and `record_answer` last. The type has
+ * fixed weekly reminders (openspec `weekly-reminder`), so the messages, `wait`
+ * and `ask_team` are its own definitions (ANSWER_ONLY_TOOLS). The same list in
+ * the same order on every request of the type.
  */
 export const ANNUAL_REPORT_TOOLS: readonly DecisionTool[] = [
-  ...TERMINAL_TOOLS,
-  toolNamed('ask_team'),
+  ...TERMINAL_TOOLS.map((t) => ANSWER_ONLY_TOOLS[t.name] ?? t),
+  ANSWER_ONLY_TOOLS.ask_team!,
   toolNamed('mark_collected'),
   toolNamed('tie_file'),
   toolNamed('set_required'),
@@ -692,13 +749,14 @@ export function describeCalls(calls: readonly ToolCall[]): string {
 /** The key parameters of a call as the gate row's `observed` shows them: ids with the names the caller resolves, capped. */
 export function describeCall(call: ParsedToolCall, nameOf: (id: string) => string | undefined): string {
   const parts: string[] = [];
-  for (const key of ['document_id', 'anchor_document_id', 'file_id', 'instance_name', 'resolution', 'action', 'provider', 'send_at', 'template_id', 'company', 'question_key'] as const) {
+  for (const key of ['document_id', 'anchor_document_id', 'file_id', 'instance_name', 'resolution', 'action', 'provider', 'send_at', 'template_id', 'company', 'question_key', 'next_reminder'] as const) {
     const v = call.args[key];
     if (typeof v !== 'string' || v === '') continue;
     const name = key.endsWith('_id') ? nameOf(v) : undefined;
     parts.push(`${key}: ${v}${name ? ` (${name})` : ''}`);
   }
   if (typeof call.args.text === 'string') parts.push(`text: ${call.args.text.length} chars`);
+  if (call.args.only_office_question_left === true) parts.push('only_office_question_left');
   return `${call.name}${parts.length > 0 ? ` — ${parts.join(', ')}` : ''}`.slice(0, 500);
 }
 
@@ -707,7 +765,15 @@ export function describeCall(call: ParsedToolCall, nameOf: (id: string) => strin
  * run ends with exactly one ending"): sent after a turn without calls while no
  * terminal call was accepted. It states the ending rule and nothing else.
  */
-export function endingCorrectionNote(): string {
+export function endingCorrectionNote(tools: readonly DecisionTool[] = DECISION_TOOLS): string {
+  if (!tools.some((t) => 'send_at' in t.params.shape)) {
+    // A type with fixed reminders (openspec `weekly-reminder`): its planner only answers and picks no send time.
+    return [
+      'SYSTEM NOTE: your last turn made no tool call, and this run has no ending yet. Your text is NOT sent to the client — only a tool call acts.',
+      'End the run with exactly one terminal tool: send_whatsapp_text (inside the 24h window) or send_whatsapp_template, with the full message; goal_complete only when every document is settled; client_declined only when the client refused the WhatsApp collection in words; wait (with its reason) when what the client wrote needs no answer.',
+      'Make the calls now.',
+    ].join('\n');
+  }
   return [
     'SYSTEM NOTE: your last turn made no tool call, and this run has no ending yet. Your text is NOT sent to the client — only a tool call acts.',
     `End the run with exactly one terminal tool: send_whatsapp_text (inside the 24h window) or send_whatsapp_template, with the full message and its send_at (a future "YYYY-MM-DD HH:MM", or "asap" for a client who is waiting right now); goal_complete only when every document is settled; client_declined only when the client refused the WhatsApp collection in words; wait (with its reason) when you decide to write nothing now.`,

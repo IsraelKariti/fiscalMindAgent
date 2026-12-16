@@ -1,5 +1,6 @@
 import { requestReplan } from '../../orchestration/requestReplan.js';
 import { planFollowUp } from './plan.js';
+import { planNextMessage } from './weeklyReminderSend.js';
 import { analyzeInboundFile } from './analyzeInboundFile.js';
 import { messageScreenText, screenInboundMessage, screenMessageRow } from './screenInbound.js';
 import { reverifyCollected } from './outageReverify.js';
@@ -18,8 +19,9 @@ import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
  * types are built here — the declaration of capital (index.ts) and the annual
  * report (annualReport/index.ts): the agent converses with clients over
  * WhatsApp to collect the documents the work needs (client_documents, seeded
- * from the profile's catalog and resolved by the intake), with LLM-scheduled
- * follow-ups and per-document verification; the goal completes when the list
+ * from the profile's catalog and resolved by the intake), with
+ * follow-ups (written by the planner, or fixed weekly reminders — the profile
+ * says which) and per-document verification; the goal completes when the list
  * is settled.
  */
 export function collectorAgentDefinition(profile: CollectorProfile): AgentTypeDefinition {
@@ -43,7 +45,12 @@ export function collectorAgentDefinition(profile: CollectorProfile): AgentTypeDe
     // year: the admin field is hidden and a row without a parseable year is not
     // started.
     collectsTaxYear: false,
-    planNextAction: planFollowUp,
+    // Who writes the next message (openspec `weekly-reminder`): the planner
+    // always, or code when the type has fixed follow-ups and nothing waits for an answer.
+    planNextAction: (ctx) => {
+      const { followUps } = profile;
+      return followUps === 'planner' ? planFollowUp(ctx) : planNextMessage(ctx, profile, followUps.everyDays, planFollowUp);
+    },
     // Collection window: the first delivered message starts the clock on the
     // client's due date (unless the accountant set one by hand).
     async onFirstContact(ctx, sentAt) {

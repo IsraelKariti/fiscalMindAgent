@@ -25,7 +25,7 @@ export interface DraftOutcomeRow {
   last_inbound_at: Date | null;
 }
 
-/** Every outbound draft of the instance written in [from, to), oldest first. Deleted and test clients included (admin surface). */
+/** Every outbound draft of the instance written in [from, to), oldest first, without the fixed reminders code writes (openspec `weekly-reminder`). Deleted and test clients included (admin surface). */
 export async function listForInstance(agentInstanceId: string, from: Date, to: Date): Promise<DraftOutcomeRow[]> {
   const { rows } = await pool.query<DraftOutcomeRow>(
     `SELECT e.id, e.client_id, c.name AS client_name, (c.deleted_at IS NOT NULL) AS client_deleted,
@@ -44,6 +44,7 @@ export async function listForInstance(agentInstanceId: string, from: Date, to: D
      ) li ON true
      WHERE c.agent_instance_id = $1
        AND e.direction = 'outbound'
+       AND e.plan_trigger IS DISTINCT FROM 'weekly_reminder'
        AND e.created_at >= $2 AND e.created_at < $3
      ORDER BY e.created_at ASC`,
     [agentInstanceId, from, to],
@@ -56,7 +57,8 @@ export async function firstDraftAt(agentInstanceId: string): Promise<Date | null
   const { rows } = await pool.query<{ first_at: Date | null }>(
     `SELECT MIN(e.created_at) AS first_at
      FROM messages e JOIN clients c ON c.id = e.client_id
-     WHERE c.agent_instance_id = $1 AND e.direction = 'outbound'`,
+     WHERE c.agent_instance_id = $1 AND e.direction = 'outbound'
+       AND e.plan_trigger IS DISTINCT FROM 'weekly_reminder'`,
     [agentInstanceId],
   );
   return rows[0]?.first_at ?? null;

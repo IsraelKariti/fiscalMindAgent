@@ -132,10 +132,16 @@ export interface ClientRow {
   processing_since: Date | null;
   /** Set when the last planning attempt threw; the UI shows a Retry button. */
   draft_failed_at: Date | null;
+  /** Why that attempt failed, in Hebrew, when code knows it (102, openspec `weekly-reminder`): a fixed message that cannot be sent. Null = the planner failed, or nothing failed. */
+  draft_failed_reason: string | null;
   /** Set when the last planner run ended on the `wait` tool (087, openspec `wait-for-team-answer`): no message, nothing scheduled. Cleared when the next planner attempt starts. */
   waiting_since: Date | null;
   /** The agent's own reason for that wait, shown in the workspace; null when not waiting. */
   waiting_reason: string | null;
+  /** The time the agent set for the next fixed reminder (102, openspec `weekly-reminder`); null = the default week. Cleared when a reminder is delivered. */
+  next_reminder_at: Date | null;
+  /** The agent's reason for that time; null with no time. */
+  next_reminder_reason: string | null;
   /** Held by a model-provider outage (079, openspec `llm-provider-outage`): a message, file or planner run of this client waits for the provider; the workspace shows "waiting for the system". Cleared by the recovery. */
   outage_held_at: Date | null;
   /** The provider the hold waits for (gemini | openai | anthropic | budget); set with outage_held_at. */
@@ -358,7 +364,9 @@ export type PlanTrigger =
   | 'admin_unpause'
   | 'resume'
   | 'goal_reopened'
-  | 'channel_changed';
+  | 'channel_changed'
+  /** A fixed reminder written by code (102, openspec `weekly-reminder`): in no planning cycle, never counted by the draft analytics. */
+  | 'weekly_reminder';
 
 /**
  * Why a pending draft was cancelled without being sent (076). Every
@@ -478,6 +486,8 @@ export interface TeamQuestionRow {
   reminded_at: Date | null;
   /** How many reminder emails were sent (087). */
   reminder_count: number;
+  /** The agent said this question is the only thing left (102, openspec `weekly-reminder`): no fixed reminder goes to the client while it is open. */
+  holds_reminders: boolean;
   created_at: Date;
 }
 

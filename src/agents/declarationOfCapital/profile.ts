@@ -18,6 +18,7 @@ export const CAPITAL_PROFILE: CollectorProfile = {
   promptTemplate: joinPromptSections(CAPITAL_PROMPT_SECTIONS),
   tools: DECISION_TOOLS,
   intake: 'form',
+  followUps: 'planner',
   questions: [],
   forWorkHe: () => 'להצהרת ההון',
   yearContextHe: YEAR_CONTEXT,

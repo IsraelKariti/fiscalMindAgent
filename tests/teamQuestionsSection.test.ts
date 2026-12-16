@@ -25,6 +25,7 @@ const row = (over: Partial<TeamQuestionRow>): TeamQuestionRow => ({
   closed_by_name: null,
   reminded_at: null,
   reminder_count: 0,
+    holds_reminders: false,
   created_at: new Date('2026-11-15T09:00:00.000Z'),
   ...over,
 });

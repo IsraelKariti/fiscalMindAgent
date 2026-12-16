@@ -45,6 +45,7 @@ import { renderQuestions } from '../src/agents/annualReport/questions.js';
 import type { IntakeQuestionPromptInput } from '../src/agents/declarationOfCapital/prompt.js';
 import {
   buildPrompt,
+  clientDueDate,
   type IntakePromptInput,
   type DocumentFetchPromptInput,
   type VerificationResultPromptInput,
@@ -53,6 +54,7 @@ import {
 import { getProviderSpec } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
 import { documentTypeState } from '../src/agents/declarationOfCapital/documentFetch/typeState.js';
 import { rowCompanyUnknown, sitesForUnnamedRow } from '../src/agents/declarationOfCapital/companyClarification.js';
+import { localMinuteLabel } from '../src/agents/shared/sendAtGuard.js';
 import { env } from '../src/config/env.js';
 import { zonedTimeToUtc } from '../src/util/time.js';
 import type { LlmCallPurpose } from '../src/llm/modelCatalog.js';
@@ -697,6 +699,8 @@ interface DecideCase {
     /** ISO instant the engagement started. */
     created_at: string;
     agent_fields?: Record<string, unknown>;
+    /** The time the agent set for the next fixed reminder, with its reason (openspec `weekly-reminder`). */
+    next_reminder?: { at: string; reason: string };
   };
   wa: {
     windowOpen: boolean;
@@ -810,6 +814,10 @@ interface DecideCase {
     max_question_marks?: number;
     /** When set: the answer must (true) / must not (false) carry send_at "asap" (openspec reply-send-asap). */
     send_asap?: boolean;
+    /** When set (a type with fixed reminders, openspec `weekly-reminder`): the local day the next reminder is moved to, a range of days, or null for the default week. */
+    next_reminder?: string | [string, string] | null;
+    /** When set: the ending must (true) / must not (false) say that only an open office question is left. */
+    office_question_mark?: boolean;
     /** When set: the answer must (true) / must not (false) ask the team (`ask_team`, openspec `team-questions`). */
     team_question?: boolean;
     /** Substrings that must ALL appear in the question asked to the team. */
@@ -839,6 +847,7 @@ function teamQuestionRows(c: DecideCase): TeamQuestionRow[] {
       closed_by_name: q.closed_by_name ?? null,
       reminded_at: null,
       reminder_count: 0,
+      holds_reminders: false,
       created_at: new Date(q.asked_at),
     }))
     .sort((a, b) => b.asked_at.getTime() - a.asked_at.getTime());
@@ -858,6 +867,8 @@ function clientRow(c: DecideCase): ClientRow {
     user_id: 'user-eval',
     agent_instance_id: 'instance-eval',
     agent_fields: { tax_year: c.taxYear ?? null, ...(c.client.agent_fields ?? {}) },
+    next_reminder_at: c.client.next_reminder ? new Date(c.client.next_reminder.at) : null,
+    next_reminder_reason: c.client.next_reminder?.reason ?? null,
     name: c.client.name,
     email_address: '',
     goal_status: 'pending',
@@ -875,6 +886,7 @@ function clientRow(c: DecideCase): ClientRow {
     drafting_since: null,
     processing_since: null,
     draft_failed_at: null,
+    draft_failed_reason: null,
     waiting_since: null,
     waiting_reason: null,
     outage_held_at: null,
@@ -1109,6 +1121,8 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     fenceToken: plannerFenceToken(client.id, env.SECRET_ENC_KEY),
     tools: profile.tools,
     questions: questions.map((q) => ({ key: q.key, text: q.text, answered: q.answer !== null })),
+    // Like plan.ts: a type with fixed reminders picks no send time and judges the reminder parameters.
+    ...(profile.followUps === 'planner' ? {} : { fixedReminders: { now, timeZone: env.ACCOUNTANT_TIMEZONE, dueDate: clientDueDate(client) } }),
   };
   const teamQuestions = teamQuestionRows(c);
   const openQuestion = teamQuestions.find((q) => q.closed_at === null);
@@ -1147,7 +1161,7 @@ function cannedExecutor(c: DecideCase): (calls: ToolCall[], turn: number) => Pro
       else if (call.name === 'mark_collected') output = 'collected · verification: APPROVED — the document is closed';
       else if (call.name === 'add_instance') output = `created "${str(args.name)}" — document id eval-row-${++created}`;
       else if (call.name === 'set_required') output = `resolved ${str(args.resolution)}`;
-      else if (call.name === 'send_whatsapp_text' || call.name === 'send_whatsapp_template') output = `scheduled ${str(args.send_at)}; the run ended`;
+      else if (call.name === 'send_whatsapp_text' || call.name === 'send_whatsapp_template') output = `scheduled ${'send_at' in args ? str(args.send_at) : 'asap'}; the run ended`;
       else if (call.name === 'goal_complete') output = 'goal completed; the run ended';
       else if (call.name === 'client_declined') output = 'the client declined; the run ended';
       else if (call.name === 'wait') output = 'waiting: no message, nothing scheduled; the run ended';
@@ -1235,6 +1249,19 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
     if (ending === 'client_declined') {
       // The decline is the whole run (openspec `client-decline`): the judge refuses anything else, the check makes it visible.
       checks.push({ key: 'decline_alone', expected: 'client_declined is the only call', actual: calls.map((k) => k.name), pass: calls.every((k) => k.name === 'client_declined') });
+    }
+
+    if (run.reminder) {
+      const day = run.reminder.next ? localMinuteLabel(run.reminder.next.at, env.ACCOUNTANT_TIMEZONE).slice(0, 10) : null;
+      info.next_reminder = run.reminder;
+      if (e.next_reminder !== undefined) {
+        const want = e.next_reminder;
+        const pass = Array.isArray(want) ? day !== null && day >= want[0] && day <= want[1] : day === want;
+        checks.push({ key: 'next_reminder', expected: want ?? 'the default week', actual: day ?? 'the default week', pass });
+      }
+      if (e.office_question_mark !== undefined) checks.push(eq('office_question_mark', e.office_question_mark, run.reminder.onlyOfficeQuestionLeft));
+    } else if (e.next_reminder !== undefined || e.office_question_mark !== undefined) {
+      checks.push({ key: 'next_reminder', expected: 'an accepted ending with the reminder parameters', actual: ending, pass: false });
     }
 
     if (ending === 'message' && run.message) {

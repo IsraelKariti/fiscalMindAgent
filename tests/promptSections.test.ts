@@ -53,7 +53,8 @@ for (const { agentType, folder } of TYPES) {
   });
 
   test(`${agentType}: the folder holds exactly the files the list names`, () => {
-    assert.deepEqual(mdFilesOf(folder), [...ids].sort());
+    const ownBlocks = Object.values(profile.ownBlocks ?? {}).map((s) => s.id);
+    assert.deepEqual(mdFilesOf(folder), [...ids, ...ownBlocks].sort());
   });
 
   test(`${agentType}: every id is lower case with underscores and unique, the block keys included`, () => {
@@ -74,6 +75,15 @@ for (const { agentType, folder } of TYPES) {
     for (const section of profile.promptSections) assert.equal(section.text, section.text.trim(), section.id);
   });
 }
+
+// openspec `weekly-reminder`: the annual report's planner only answers, so nothing in its instructions speaks of a send time.
+test('the annual report words its own contract and calendar, and never names send_at', () => {
+  const annual = profileFor('annual_report_assistant')!;
+  const text = buildSystemPrompt(2025, NOW, annual);
+  assert.ok(!text.includes('send_at'));
+  assert.ok(text.includes(annual.ownBlocks!.scheduling_contract!.text) && text.includes(annual.ownBlocks!.calendar!.text));
+  assert.equal(profileFor('declaration_of_capital')!.ownBlocks, undefined);
+});
 
 test('a section with the same role has the same id in both agent types, each with its own text', () => {
   const capital = profileFor('declaration_of_capital')!.promptSections;

@@ -48,6 +48,16 @@ export async function getOpenForClient(clientId: string): Promise<TeamQuestionRo
   return rows[0] ?? null;
 }
 
+/**
+ * Writes the agent's word on the client's open question (openspec
+ * `weekly-reminder`): true = it is the only thing left in the collection, so
+ * no fixed reminder goes out while it is open. Returns whether one is open.
+ */
+export async function setHoldsReminders(clientId: string, holds: boolean): Promise<boolean> {
+  const { rowCount } = await pool.query('UPDATE team_questions SET holds_reminders = $2 WHERE client_id = $1 AND closed_at IS NULL', [clientId, holds]);
+  return (rowCount ?? 0) > 0;
+}
+
 /** The open question of each listed client (one query for the roster): client id → row. */
 export async function listOpenByClientIds(clientIds: readonly string[]): Promise<Map<string, TeamQuestionRow>> {
   if (clientIds.length === 0) return new Map();

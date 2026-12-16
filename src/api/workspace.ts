@@ -326,6 +326,8 @@ workspaceRouter.get(
         subject: draft?.subject ?? null,
         body: draft?.body ?? null,
         reasoning: draft?.reasoning ?? null,
+        // A fixed text (openspec `weekly-reminder`): there is nothing to redraft.
+        fixedReminder: draft?.plan_trigger === 'weekly_reminder',
       };
     }
 
@@ -658,11 +660,16 @@ workspaceRouter.post(
       return;
     }
 
+    // A failure with no reason is the planner's: what it answered still waits,
+    // so the retry runs it again (openspec `weekly-reminder`).
+    const retryAnswer = client.draft_failed_at !== null && client.draft_failed_reason === null;
+    // "Write now" is this same route on a client whose agent waits by choice.
+    const writeNow = client.waiting_since !== null;
     await clients.markDraftingStarted(client.id);
     publishClientUpdated(client.id);
     withClientLock(client.id, async () => {
       await removeFutureMessage(client.id, 'admin_redraft');
-      await setFutureMessage(client.id, 'admin_redraft');
+      await setFutureMessage(client.id, 'admin_redraft', { retryAnswer, writeNow });
     }).catch((err) => logger.error('manual redraft failed', err, { clientId: client.id }));
     res.status(202).json({ ok: true });
   }),

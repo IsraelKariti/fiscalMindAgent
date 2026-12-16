@@ -37,6 +37,7 @@ export const clientTabs: ClientTab[] = [
           declined={isDeclined(ctx.client)}
           activity={ctx.activity}
           waitingReason={ctx.client.waiting_reason ?? null}
+          failedReason={ctx.client.draft_failed_reason ?? null}
           waitingFor={ctx.teamQuestions.find((q) => q.closedAt === null)?.toName ?? null}
           onOpenQuestions={() => ctx.showTab('questions')}
           readOnly={ctx.readOnly}

@@ -15,6 +15,7 @@ import { decideReplan, waitKindOf } from '../orchestration/inboundTurnRules.js';
 import { requestReplan, requestReplanAfterSend } from '../orchestration/requestReplan.js';
 import { getMessageTiming } from '../orchestration/timingSettings.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
+import { profileOfClient } from '../agents/shared/clientWork.js';
 import { env } from '../config/env.js';
 import { logger } from '../util/logger.js';
 
@@ -120,7 +121,8 @@ export function createReplanWorker(): Worker<ReplanJobData> {
  * with nothing scheduled. Ask for its re-plan again on worker boot. The same
  * for an after-send wait (openspec `after-send-plan-delay`): a client whose
  * last outbound was delivered and that has nothing planned gets its wait back,
- * for the time that is left.
+ * for the time that is left — or, for a type with fixed follow-ups, its weekly
+ * reminder, counted from the delivery (openspec `weekly-reminder`).
  */
 export async function recoverLostReplans(): Promise<void> {
   const clientIds = await clients.listDraftingWithoutSchedule(RECOVERY_WINDOW_SECONDS);
@@ -149,8 +151,27 @@ export async function recoverLostReplans(): Promise<void> {
   let waits = 0;
   for (const { id, sentAt } of delivered) {
     if (await replanQueue.getJob(replanJobId(id))) continue;
+    if (await recoverLostReminder(id)) continue;
     await requestReplanAfterSend(id, Math.max(0, sentAt.getTime() + delayMs - Date.now()));
     waits += 1;
   }
   if (waits > 0) logger.info('re-requested lost after-send plan waits', { recovered: waits });
+}
+
+/**
+ * The boot recovery of a client whose type has fixed follow-ups: the reminder
+ * is scheduled now, with no planner run. False for a type whose planner writes
+ * the follow-ups — the caller asks for its wait again.
+ */
+async function recoverLostReminder(clientId: string): Promise<boolean> {
+  const client = await clients.getById(clientId);
+  if (!client || (await profileOfClient(client)).followUps === 'planner') return false;
+  try {
+    await withClientLock(clientId, () => setFutureMessage(clientId, 'agent_message_sent'));
+    logger.info('rescheduled a lost weekly reminder', { clientId });
+  } catch (err) {
+    // The client shows the failed state with a retry; the others still recover.
+    logger.error('rescheduling a lost weekly reminder failed', err, { clientId });
+  }
+  return true;
 }

@@ -148,7 +148,7 @@ describe('describeAgentType', () => {
       assert.equal(new Set(ids).size, ids.length);
     }
     assert.equal(capital.systemBlocks[0]!.sections.length, 20);
-    assert.equal(annual.systemBlocks[0]!.sections.length, 18);
+    assert.equal(annual.systemBlocks[0]!.sections.length, 19);
     assert.equal(capital.systemBlocks[0]!.sections.find((s) => s.id === 'send_at')!.title, 'קביעת `send_at`');
     assert.ok(!annual.systemBlocks[0]!.sections.some((s) => s.id === 'send_at'));
     assert.equal(capital.systemBlocks[0]!.sections.find((s) => s.id === 'action_1_clarify')!.title, 'פעולה 1: בירור (הכלי `set_required`)');

@@ -1,11 +1,11 @@
 ## Purpose
 
-Defines the fixed weekly reminder of the annual report agent: code, not the AI, reminds a silent client once a week with one approved text, and the agent may move the next reminder when there is a specific reason. It also covers the first message, which code sends in the same way.
+Defines the fixed weekly reminder of the annual report agent: code, not the AI, reminds a silent client once a week with one approved text. The agent has three tools about reminders: it can create a future reminder for a date, remove it, and stop the weekly reminders while only a question to the office is left. It also covers the first message, which code sends in the same way.
 
 ## ADDED Requirements
 
 ### Requirement: A silent client is reminded once a week
-When a message of an annual report agent is delivered to a client, the system SHALL schedule the weekly reminder for 7 days later, without a model call, unless the agent set another time for it ("The agent may move the next reminder"). When the reminder itself is delivered, the next one SHALL be scheduled for 7 days later. The collection due date SHALL NOT change the interval. No reminder SHALL be scheduled for a client whose collection is complete, who declined, or who is paused. This requirement SHALL NOT apply to the capital declaration agent.
+When a message of an annual report agent is delivered to a client, the system SHALL schedule the weekly reminder for 7 days later, without a model call, unless a future reminder the agent created waits ("The agent creates a future reminder") or the agent stopped the weekly reminders ("The agent stops the weekly reminders only for an open office question"). When the reminder itself is delivered, the next one SHALL be scheduled for 7 days later. The collection due date SHALL NOT change the interval. No reminder SHALL be scheduled for a client whose collection is complete, who declined, or who is paused. This requirement SHALL NOT apply to the capital declaration agent.
 
 #### Scenario: Client does not answer
 - **WHEN** an annual report client receives a message on Monday 2027-01-11 at 11:00 and writes nothing
@@ -19,47 +19,64 @@ When a message of an annual report agent is delivered to a client, the system SH
 - **WHEN** a message is delivered to a capital declaration client
 - **THEN** the planner writes the next follow-up and picks its time, as before this change
 
-### Requirement: The agent may move the next reminder
-When the agent ends a run with a message or without one, it SHALL be able to set the time of the next reminder, earlier or later than the default 7 days, together with a short reason. It SHALL do so only for a specific reason found in the conversation: the client asked to be reminded at a time, or said when a document will be ready. With no such reason it SHALL leave the time empty, and the default SHALL apply. The time SHALL be a date, or a date with an hour when the client named an hour. The text SHALL stay the fixed reminder text, sent by code without a model call.
+### Requirement: The agent creates a future reminder
+The agent SHALL have a tool `create_future_reminder(when, reason)`. `when` SHALL be a date, or a date with an hour when the client named an hour. `reason` SHALL be one short sentence that says why; it is kept for the agent's later runs and for the admin, and SHALL NOT be sent to the client. Code sends the fixed reminder text at that time, without a model call. The call SHALL NOT end the run: the agent calls it before the tool that ends the run, and the result SHALL say when the reminder will leave.
 
-The moved time SHALL count for one reminder only: after that reminder is delivered, the default of 7 days SHALL apply again. When the client writes before the moved reminder is sent, the agent SHALL see the time and the reason in its input, and SHALL keep the time by setting it again, change it, or leave it empty to return to the default.
+The agent SHALL create a future reminder only for a specific reason found in the conversation: the client asked to be reminded at a time, or said when a document will be ready. When the client asked for it, the agent's message in the same run SHALL confirm the date. The agent SHALL promise a date only when it created the reminder.
 
-The system SHALL refuse a moved time, answering the call with the reason, when it is in the past, when it is later than the client's collection due date, when the reason is empty, or when the same call says that only an office question is left.
+A client SHALL have at most one future reminder: a new one SHALL replace the one before it. While it waits, no weekly reminder SHALL be sent. It SHALL stay until it is sent, removed by the agent, or replaced, also when the client writes in the meantime; the agent SHALL see its time and reason in its input. When its time passes before the agent's answer is delivered, the answer SHALL take its place and the reminder SHALL be cleared. After it is delivered, the weekly reminder SHALL be scheduled for 7 days later. A completed collection or a decline SHALL clear it.
+
+The system SHALL refuse the call, answering it with the reason, when the time is not a real date or hour, is not in the future, or is later than the client's collection due date, and when the reason is empty.
 
 #### Scenario: Remind me in three days
-- **WHEN** the client writes on Monday 2027-01-11 at 11:00 "remind me in 3 days" and the agent answers at once
-- **THEN** the fixed reminder is scheduled for Thursday 2027-01-14 at 11:00, and no planner call is made when it is sent
+- **WHEN** the client writes on Monday 2027-01-11 at 11:00 "remind me in 3 days to send Form 106"
+- **THEN** the agent calls `create_future_reminder` with 2027-01-14, its message confirms the date, the reminder is scheduled for Thursday 2027-01-14 at 11:00, and no planner call is made when it is sent
 
 #### Scenario: Remind me in two weeks
 - **WHEN** the client writes "remind me in 2 weeks" and the agent answers
-- **THEN** the fixed reminder is scheduled for two weeks later, and the client gets no reminder after one week
+- **THEN** the future reminder is scheduled for two weeks later, and the client gets no weekly reminder after one week
 
 #### Scenario: A document that comes later
-- **WHEN** the client writes "the bank sends me the form on the 25th" and the agent answers
-- **THEN** the agent may set the reminder for the 25th or shortly after it, with that reason
+- **WHEN** the client writes "the bank sends me the form on the 25th"
+- **THEN** the agent may create a future reminder for the 25th or shortly after it, with that reason
 
 #### Scenario: Client names an hour
 - **WHEN** the client writes "remind me tonight at 20:00"
-- **THEN** the fixed reminder is sent that evening at 20:00, also outside working hours
+- **THEN** the future reminder is sent that evening at 20:00, also outside working hours
 
 #### Scenario: No specific reason
 - **WHEN** the client answers a question and names no time
-- **THEN** the agent sets no time, and the reminder is scheduled for 7 days later
+- **THEN** the agent does not call the tool, and the weekly reminder is scheduled for 7 days later
 
-#### Scenario: After the moved reminder
-- **WHEN** a reminder the client asked for in two weeks was delivered and the client stays silent
-- **THEN** the next reminder is scheduled for 7 days after it
+#### Scenario: Client says thanks before the reminder
+- **WHEN** a future reminder waits for 2027-02-01 and the client writes "thanks" the next day
+- **THEN** the agent calls none of the reminder tools, and the reminder stays on 2027-02-01
 
-#### Scenario: Client says thanks before the moved reminder
-- **WHEN** a reminder was moved to 2027-02-01 at the client's request and the client writes "thanks" the next day
-- **THEN** the agent sees the moved time in its input, sets it again, and the reminder stays on 2027-02-01
+#### Scenario: Client asks for another date
+- **WHEN** a future reminder waits for 2027-02-01 and the client writes "better on the 10th"
+- **THEN** the agent creates a reminder for 2027-02-10, and only that one waits
+
+#### Scenario: After the future reminder
+- **WHEN** a future reminder was delivered and the client stays silent
+- **THEN** the weekly reminder is scheduled for 7 days after it
 
 #### Scenario: Later than the due date
 - **WHEN** the client asks for a reminder in two months and the client's due date is in one month
 - **THEN** the call is refused with the due date in the reason, and the run goes on
 
+### Requirement: The agent removes a future reminder that is no longer relevant
+The agent SHALL have a tool `remove_future_reminder(reason)`, with one short sentence that says why. It SHALL remove the waiting future reminder, and the weekly reminder SHALL apply again. The call SHALL NOT end the run. The agent SHALL remove the reminder when its reason is settled or the client no longer wants it. The system SHALL refuse the call when no future reminder waits or when the reason is empty.
+
+#### Scenario: The document came early
+- **WHEN** a future reminder about Form 106 waits for next week, the client sends the form today and it is approved, and one other document is still missing
+- **THEN** the agent removes the reminder, and after its answer the weekly reminder is scheduled for 7 days later
+
+#### Scenario: Nothing to remove
+- **WHEN** the model calls `remove_future_reminder` and no future reminder waits
+- **THEN** the call is refused with that reason, and the run goes on
+
 ### Requirement: The reminder leaves in working hours
-The reminder SHALL be sent on a business day (Sunday to Thursday, not a holiday and not a holiday eve) between 09:00 and 17:00 in the accountant's timezone, except when the client named the hour. A moved reminder with a date and no hour SHALL take the clock time of the last message. When the planned moment is earlier than 09:00 on a business day, the reminder SHALL leave at 09:00 that day. When it is 17:00 or later, or not on a business day, the reminder SHALL leave at 09:00 on the next business day.
+The reminder SHALL be sent on a business day (Sunday to Thursday, not a holiday and not a holiday eve) between 09:00 and 17:00 in the accountant's timezone, except a future reminder created with an hour, which leaves at that hour. A future reminder created with a date only SHALL take the clock time at which it was created. When the planned moment is earlier than 09:00 on a business day, the reminder SHALL leave at 09:00 that day. When it is 17:00 or later, or not on a business day, the reminder SHALL leave at 09:00 on the next business day.
 
 #### Scenario: Last message in the evening
 - **WHEN** the last message was delivered on Tuesday at 21:30
@@ -73,19 +90,23 @@ The reminder SHALL be sent on a business day (Sunday to Thursday, not a holiday 
 - **WHEN** the moment 7 days later falls on a holiday eve
 - **THEN** the reminder is scheduled for 09:00 on the first business day after the holiday
 
-### Requirement: The reminder has one fixed text
-The reminder SHALL be the approved template `annual_report_update` of the annual report agent, with the client's first name and the office name filled in by code. It SHALL be sent as this template also while the 24-hour window is open. When the template is not registered, or a value for it is empty, nothing SHALL be sent, and the client SHALL show the failed state with a reason that names what is missing and a retry.
+### Requirement: The reminders have one fixed text
+The weekly reminder and the future reminder SHALL both be the approved template `annual_report_update` of the annual report agent, with the client's first name and the office name filled in by code. The agent SHALL give no part of the text. It SHALL be sent as this template also while the 24-hour window is open. When the template is not registered, or a value for it is empty, nothing SHALL be sent, and the client SHALL show the failed state with a reason that names what is missing and a retry.
 
 #### Scenario: Reminder text
 - **WHEN** the reminder of client "ישראל ישראלי" of office "אריה רותם" is sent
 - **THEN** the client receives `annual_report_update` with "ישראל" and "אריה רותם", and no document is named
+
+#### Scenario: Future reminder text
+- **WHEN** the future reminder of the same client is sent
+- **THEN** the client receives exactly the same text as the weekly reminder
 
 #### Scenario: Template missing
 - **WHEN** a reminder must be scheduled and no `annual_report_update` template is registered
 - **THEN** nothing is scheduled, no planner runs, and the client shows the failed state with a reason that names the missing template
 
 ### Requirement: A client's message cancels the waiting reminder
-When the client writes or sends a file, the waiting reminder SHALL be cancelled at once, as any scheduled message is. The week SHALL start again when the agent's answer is delivered. When the agent decides that the client's message needs no answer, the week SHALL start at that decision.
+When the client writes or sends a file, the waiting reminder SHALL be cancelled at once, as any scheduled message is. After the agent's answer is delivered, a future reminder the agent created and did not remove SHALL be scheduled again for its own time; otherwise the week SHALL start again. When the agent decides that the client's message needs no answer, the week SHALL start at that decision.
 
 #### Scenario: Client writes on day five
 - **WHEN** the client writes 5 days after the last message and the agent answers the same day
@@ -95,31 +116,37 @@ When the client writes or sends a file, the waiting reminder SHALL be cancelled 
 - **WHEN** the client writes "thanks", the agent ends its run without a message, and documents are still missing
 - **THEN** a reminder is scheduled for 7 days later
 
-### Requirement: The agent holds the reminders only for an open office question
-When the agent ends a run, it SHALL say whether an open question to the office is the only thing left in the collection. While it said so and that question is still open, no weekly reminder SHALL be scheduled or sent, except one the accountant asks for with the write-now control, and the workspace SHALL show that the agent waits for the office's answer. The system SHALL refuse this mark when no question is open and none was asked in the same run. Each later run SHALL decide again. When the question is closed, the hold SHALL end, the agent SHALL answer the client as it does today, and the week SHALL start at the delivery of that answer. The agent SHALL have no other way to stop the reminders; it may only move the next one.
+### Requirement: The agent stops the weekly reminders only for an open office question
+The agent SHALL have a tool `stop_weekly_reminders(reason)`, for the case in which an open question to the office is the only thing left and there is nothing to ask the client. The call SHALL NOT end the run. After it, no weekly reminder SHALL be scheduled or sent, except one the accountant asks for with the write-now control, and the workspace SHALL show that the agent waits, with the reason. The system SHALL refuse the call when no question to the office is open and none was asked earlier in the same run, and when the reason is empty.
+
+The weekly reminders SHALL come back without any call: the stop SHALL end when the question is closed, and when a new planner run starts for the client (for example, the client wrote). A run that finds that still only the office question is left SHALL call the tool again. The stop SHALL NOT touch a future reminder: a waiting one is still sent, unless the agent removes it. The agent SHALL have no other way to stop the weekly reminders.
 
 #### Scenario: Only the office question is left
-- **WHEN** every other item is settled, the agent asks the office about the last one, tells the client it is checking, and marks that only this question is left
+- **WHEN** every other item is settled, the agent asks the office about the last one, calls `stop_weekly_reminders`, and tells the client it is checking
 - **THEN** no reminder is scheduled, and the workspace shows that the agent waits for the office
 
 #### Scenario: Other documents are missing too
 - **WHEN** the agent asked the office about one document and two other documents are still missing from the client
-- **THEN** the agent does not set the mark, and the weekly reminder is scheduled
+- **THEN** the agent does not call the tool, and the weekly reminder is scheduled
 
 #### Scenario: Office answers
-- **WHEN** the reminders are held and the office answers the question
-- **THEN** the agent writes to the client, and a reminder is scheduled for 7 days after that message
+- **WHEN** the weekly reminders are stopped and the office answers the question
+- **THEN** the agent writes to the client, and a reminder is scheduled for 7 days after that message, with no call that turns the reminders on
 
-#### Scenario: Mark without a question
-- **WHEN** the model sets the mark and no question to the office is open
-- **THEN** the call is refused with the reason, and the run goes on
+#### Scenario: Client writes during the stop
+- **WHEN** the weekly reminders are stopped, the client writes about another document, and the agent answers without calling the tool again
+- **THEN** the weekly reminder is scheduled for 7 days after the answer
+
+#### Scenario: No open question
+- **WHEN** the model calls the tool and no question to the office is open
+- **THEN** the call is refused with the reason, the weekly reminders go on, and the run goes on
 
 #### Scenario: Client asks for no reminders
 - **WHEN** the client writes "stop reminding me, I will write when I have the papers" and no office question is open
-- **THEN** the mark is not accepted and the reminders go on; the agent may move the next one to a later date, and the accountant can pause the client
+- **THEN** `stop_weekly_reminders` is refused; the agent may create a future reminder for a later date, and the accountant can pause the client
 
 ### Requirement: The reminder is visible and can be controlled
-The waiting reminder SHALL be shown in the client's timeline as a scheduled message, with its text and its planned time. Send now, pause, resume, admin review, the admin pause and the platform off switch SHALL act on it as on any scheduled message. A reminder that was cancelled before it was sent SHALL leave no trace in the timeline.
+The waiting reminder SHALL be shown in the client's timeline as a scheduled message, with its text and its planned time. Send now, pause, resume, admin review, the admin pause and the platform off switch SHALL act on it as on any scheduled message. The same SHALL hold for a future reminder. A reminder that was cancelled before it was sent SHALL leave no trace in the timeline.
 
 #### Scenario: Accountant looks at a silent client
 - **WHEN** the accountant opens a client who received a message two days ago
@@ -157,7 +184,7 @@ The first message to an annual report client SHALL be written by code, without a
 - **THEN** the intro is scheduled for Sunday at 09:00
 
 ### Requirement: The planner runs only when there is something to answer
-For an annual report client, the planner SHALL run only when one of these waits for an answer: a message or a file of the client, an answer of the office to a question, the result of a file check or a website download, a document the office reopened, or an answer the agent wrote that never reached the client. An action that would otherwise start a planner run (a resume, the end of an admin pause, a retry, a request to write now, a changed WhatsApp number) SHALL run the planner only when one of these still waits for an answer. Otherwise code SHALL schedule the fixed message the client is due: the intro before first contact, the weekly reminder after it. A request to write now SHALL plan that message for the next moment inside working hours. Any other such action SHALL keep the time the agent set for the next reminder, or the 7 days counted from the last delivered message when none is set; when that time has already passed, the reminder SHALL leave at the next moment inside working hours.
+For an annual report client, the planner SHALL run only when one of these waits for an answer: a message or a file of the client, an answer of the office to a question, the result of a file check or a website download, a document the office reopened, or an answer the agent wrote that never reached the client. An action that would otherwise start a planner run (a resume, the end of an admin pause, a retry, a request to write now, a changed WhatsApp number) SHALL run the planner only when one of these still waits for an answer. Otherwise code SHALL schedule the fixed message the client is due: the intro before first contact, the weekly reminder after it. A request to write now SHALL plan that message for the next moment inside working hours. Any other such action SHALL keep the time of the future reminder, or the 7 days counted from the last delivered message when there is none; when that time has already passed, the reminder SHALL leave at the next moment inside working hours.
 
 #### Scenario: Resume with nothing to answer
 - **WHEN** the accountant resumes a client with no stored message, the last message is the agent's from 3 days ago
@@ -172,5 +199,5 @@ For an annual report client, the planner SHALL run only when one of these waits 
 - **THEN** the planner runs and answers the client
 
 #### Scenario: Write now while waiting for the office
-- **WHEN** the reminders are held and the accountant asks the agent to write now
+- **WHEN** the weekly reminders are stopped and the accountant asks the agent to write now
 - **THEN** the weekly reminder is planned for the next moment inside working hours, with no planner run

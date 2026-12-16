@@ -1,8 +1,8 @@
 /**
  * The fixed messages of the annual report agent against a real database and
  * queue (openspec `weekly-reminder`): the failed state with its reason, the
- * weekly reminder after a delivery, the time the agent set, the hold by an
- * office question, the held intro, and the reminder that leaves no trace. Runs
+ * weekly reminder after a delivery, the future reminder the agent created, the
+ * stop while an office question is open, the held intro, and the reminder that leaves no trace. Runs
  * only through `npm run test:db` (or with DB_TESTS=1). Every job it queues is
  * days away and is removed at the end, so nothing is sent.
  */
@@ -130,7 +130,7 @@ describe('weekly reminder (DB)', { skip: enabled ? false : 'run with `npm run te
     assert.equal(await scheduledJobs.getForClient(clientId), null);
   });
 
-  test('the time the agent set is kept, and after it was used the week is back', async () => {
+  test('a future reminder stays through a client message, is replaced by a new one, and after it the week is back', async () => {
     const setAt = new Date(stamp + 14 * DAY_MS);
     await clients.setNextReminder(clientId, { at: setAt, reason: 'הלקוח ביקש תזכורת בעוד שבועיים' });
     await setFutureMessage(clientId, 'agent_message_sent');
@@ -139,10 +139,35 @@ describe('weekly reminder (DB)', { skip: enabled ? false : 'run with `npm run te
     const row = (await clients.getById(clientId))!;
     assert.equal(row.next_reminder_at?.getTime(), setAt.getTime());
     assert.equal(row.next_reminder_reason, 'הלקוח ביקש תזכורת בעוד שבועיים');
+    // The client wrote "thanks", the agent answered: the same reminder again.
+    await setFutureMessage(clientId, 'agent_message_sent');
+    near(await plannedAt(clientId), setAt);
+    await removeFutureMessage(clientId, 'client_message');
+    const later = new Date(stamp + 20 * DAY_MS);
+    await clients.setNextReminder(clientId, { at: later, reason: 'הלקוח ביקש מועד אחר' });
+    await setFutureMessage(clientId, 'agent_message_sent');
+    near(await plannedAt(clientId), later);
+    assert.equal((await reminders(clientId)).length, 1);
+    await removeFutureMessage(clientId, 'client_message');
     await clients.setNextReminder(clientId, null);
     await setFutureMessage(clientId, 'agent_message_sent');
     near(await plannedAt(clientId), defaultTime(deliveredAt));
     await removeFutureMessage(clientId, 'client_message');
+  });
+
+  test('a future reminder whose time passed before the answer left is used up', async () => {
+    await clients.setNextReminder(clientId, { at: new Date(deliveredAt.getTime() - 3_600_000), reason: 'עבר' });
+    await setFutureMessage(clientId, 'agent_message_sent');
+    near(await plannedAt(clientId), defaultTime(deliveredAt));
+    assert.equal((await clients.getById(clientId))!.next_reminder_at, null);
+    await removeFutureMessage(clientId, 'client_message');
+  });
+
+  test('a decline clears the future reminder', async () => {
+    const declined = await newClient('רון כהן', false);
+    await clients.setNextReminder(declined, { at: new Date(stamp + 14 * DAY_MS), reason: 'הלקוח ביקש' });
+    const row = (await clients.markDeclined(declined))!;
+    assert.deepEqual([row.next_reminder_at, row.next_reminder_reason], [null, null]);
   });
 
   test('a manual retry keeps the time of the reminder', async () => {
@@ -151,20 +176,36 @@ describe('weekly reminder (DB)', { skip: enabled ? false : 'run with `npm run te
     await removeFutureMessage(clientId, 'admin_redraft');
   });
 
-  test('no reminder while only the office question is left; the mark goes with the question', async () => {
-    assert.equal(await teamQuestions.setHoldsReminders(clientId, true), false);
+  test('no weekly reminder while the agent stopped them; a future one still goes out; the stop ends with the question', async () => {
+    const reason = 'ממתין לתשובת המשרד על הגג הסולארי';
+    assert.equal(await teamQuestions.setWeeklyStopped(clientId, reason), false);
     const question = await teamQuestions.insert({ clientId, agentInstanceId: instanceId, question: 'ש', reason: '', evidenceMessageId: null, toEmail: 'team@test.invalid', toName: 'צוות', toMatch: 'accountant' });
-    assert.equal(question.holds_reminders, false);
-    assert.equal(await teamQuestions.setHoldsReminders(clientId, true), true);
+    assert.equal(question.weekly_stopped_reason, null);
+    assert.equal(await teamQuestions.setWeeklyStopped(clientId, reason), true);
     await setFutureMessage(clientId, 'agent_message_sent');
     assert.equal(await scheduledJobs.getForClient(clientId), null);
     const row = (await clients.getById(clientId))!;
     assert.ok(row.waiting_since);
-    assert.match(row.waiting_reason ?? '', /המשרד/);
-    await teamQuestions.setHoldsReminders(clientId, false);
+    assert.equal(row.waiting_reason, reason);
+    // A future reminder the agent created is not stopped.
+    const setAt = new Date(stamp + 14 * DAY_MS);
+    await clients.setNextReminder(clientId, { at: setAt, reason: 'הלקוח ביקש' });
+    await setFutureMessage(clientId, 'resume');
+    near(await plannedAt(clientId), setAt);
+    await removeFutureMessage(clientId, 'client_message');
+    await clients.setNextReminder(clientId, null);
+    // The next planner run clears the stop (plan.ts): the week is back.
+    await teamQuestions.setWeeklyStopped(clientId, null);
     await setFutureMessage(clientId, 'resume');
     near(await plannedAt(clientId), defaultTime(deliveredAt));
     assert.equal((await clients.getById(clientId))!.waiting_since, null);
+    await removeFutureMessage(clientId, 'client_message');
+    // Closing the question ends the stop with no cleanup.
+    await teamQuestions.setWeeklyStopped(clientId, reason);
+    await pool.query(`UPDATE team_questions SET closed_at = $2, closed_how = 'handled_outside' WHERE id = $1`, [question.id, new Date(deliveredAt.getTime() - 60_000)]);
+    await setFutureMessage(clientId, 'agent_message_sent');
+    near(await plannedAt(clientId), defaultTime(deliveredAt));
+    await removeFutureMessage(clientId, 'client_message');
   });
 
   test('the first message is the filled intro, held while the new client is paused', async () => {

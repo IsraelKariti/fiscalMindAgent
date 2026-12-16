@@ -138,9 +138,9 @@ export interface ClientRow {
   waiting_since: Date | null;
   /** The agent's own reason for that wait, shown in the workspace; null when not waiting. */
   waiting_reason: string | null;
-  /** The time the agent set for the next fixed reminder (102, openspec `weekly-reminder`); null = the default week. Cleared when a reminder is delivered. */
+  /** When the future reminder the agent created leaves (102, openspec `weekly-reminder`); null = none, the weekly one applies. Cleared when it is delivered or removed. */
   next_reminder_at: Date | null;
-  /** The agent's reason for that time; null with no time. */
+  /** Why the agent created it, never sent to the client; null with no reminder. */
   next_reminder_reason: string | null;
   /** Held by a model-provider outage (079, openspec `llm-provider-outage`): a message, file or planner run of this client waits for the provider; the workspace shows "waiting for the system". Cleared by the recovery. */
   outage_held_at: Date | null;
@@ -486,8 +486,8 @@ export interface TeamQuestionRow {
   reminded_at: Date | null;
   /** How many reminder emails were sent (087). */
   reminder_count: number;
-  /** The agent said this question is the only thing left (102, openspec `weekly-reminder`): no fixed reminder goes to the client while it is open. */
-  holds_reminders: boolean;
+  /** Why the agent stopped the weekly reminders while this question is open (103, openspec `weekly-reminder`), in Hebrew; null = they go on. */
+  weekly_stopped_reason: string | null;
   created_at: Date;
 }
 

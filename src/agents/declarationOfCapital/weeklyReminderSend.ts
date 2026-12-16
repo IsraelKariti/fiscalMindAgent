@@ -22,9 +22,6 @@ import { fixedMessage, fixedMessageTemplate, nextStep, reminderTime, type FixedM
  * rules live in weeklyReminder.ts.
  */
 
-/** Why the agent waits while the reminders are held, as the workspace shows it. */
-export const WAITING_FOR_OFFICE_HE = 'כל מה שנותר תלוי בתשובת המשרד לשאלה הפתוחה';
-
 /** The newest time a file check result was written on the client's documents. */
 function newestFileResultAt(documents: readonly { verification: Record<string, unknown> | null }[]): Date | null {
   const times = documents
@@ -84,37 +81,44 @@ export async function planNextMessage(
  * reminder, counted from now (or the intro, for a client who wrote before the
  * first message). Taken from the run itself: its `wait` step may not be stored yet.
  */
-export async function planAfterWait(ctx: AgentContext, profile: CollectorProfile, everyDays: number, waitingReason: string): Promise<void> {
+export async function planAfterWait(ctx: AgentContext, profile: CollectorProfile, everyDays: number): Promise<void> {
   const now = new Date();
   if (!(await messages.hasDeliveredOutbound(ctx.client.id))) {
     return scheduleFixedMessage(ctx, profile, 'intro', nextBusinessMoment(now, env.ACCOUNTANT_TIMEZONE));
   }
-  await scheduleReminder(ctx, profile, { from: now, everyDays, waitingReason });
+  await scheduleReminder(ctx, profile, { from: now, everyDays });
 }
 
 /**
- * schedule_reminder — the weekly reminder for the time the agent set, else
- * `everyDays` after `from`. While the agent said that only the open office
- * question is left, nothing is scheduled and the client is marked as waiting —
- * unless the accountant asked to write now.
+ * schedule_reminder — the future reminder the agent created, at its own time,
+ * else the weekly one `everyDays` after `from`. While the agent stopped the
+ * weekly reminders (an open office question is the only thing left), nothing
+ * is scheduled and the client is marked as waiting with the agent's reason —
+ * unless a future reminder waits, or the accountant asked to write now.
  */
 export async function scheduleReminder(
   ctx: AgentContext,
   profile: CollectorProfile,
-  opts: { from: Date; everyDays: number; writeNow?: boolean; waitingReason?: string },
+  opts: { from: Date; everyDays: number; writeNow?: boolean },
 ): Promise<void> {
   const clientId = ctx.client.id;
   const writeNow = opts.writeNow === true;
+  // Read fresh: the run that just ended wrote the agent's reminder on the row.
+  const client = (await clients.getById(clientId)) ?? ctx.client;
+  let setAt = client.next_reminder_at;
+  if (setAt && setAt <= opts.from) {
+    // Its time passed before this message left: the message took its place.
+    await clients.setNextReminder(clientId, null);
+    setAt = null;
+  }
   const question = await teamQuestions.getOpenForClient(clientId);
-  if (question?.holds_reminders && !writeNow) {
-    await clients.markWaiting(clientId, opts.waitingReason ?? WAITING_FOR_OFFICE_HE);
+  if (question?.weekly_stopped_reason && !setAt && !writeNow) {
+    await clients.markWaiting(clientId, question.weekly_stopped_reason);
     publishClientUpdated(clientId);
-    logger.info('weekly reminder held: only an office question is left', { clientId, questionId: question.id });
+    logger.info('weekly reminders stopped: only an office question is left', { clientId, questionId: question.id });
     return;
   }
-  // Read fresh: the run that just ended wrote the agent's time on the row.
-  const client = (await clients.getById(clientId)) ?? ctx.client;
-  const at = reminderTime({ now: new Date(), from: opts.from, setAt: client.next_reminder_at, everyDays: opts.everyDays, writeNow, timeZone: env.ACCOUNTANT_TIMEZONE });
+  const at = reminderTime({ now: new Date(), from: opts.from, setAt, everyDays: opts.everyDays, writeNow, timeZone: env.ACCOUNTANT_TIMEZONE });
   await scheduleFixedMessage(ctx, profile, 'reminder', at);
 }
 

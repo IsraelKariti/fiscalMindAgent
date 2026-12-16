@@ -21,6 +21,7 @@ export const ANNUAL_REPORT_PROMPT_SECTION_IDS = [
   'action_1b_update_list',
   'action_2_statuses',
   'action_2b_ask_team',
+  'action_2c_reminders',
   'action_3_end_run',
   'refused_call',
   'scheduled_message',

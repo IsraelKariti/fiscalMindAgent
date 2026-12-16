@@ -99,11 +99,12 @@ describe('collector profiles', () => {
 
 describe('the annual report tool list', () => {
   const NAMES = [
-    'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'ask_team', 'mark_collected', 'tie_file',
+    'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'ask_team',
+    'create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders', 'mark_collected', 'tie_file',
     'set_required', 'add_instance', 'retire_document', 'set_company', 'document_fetch', 'record_answer',
   ];
 
-  it('is the fourteen tools in the fixed order, without the chat-stated facts', () => {
+  it('is the seventeen tools in the fixed order, without the chat-stated facts', () => {
     assert.deepEqual(ANNUAL.tools.map((t) => t.name), NAMES);
     assert.equal(ANNUAL.tools, ANNUAL_REPORT_TOOLS);
     assert.deepEqual(toolJsonSchemas(ANNUAL.tools).map((t) => t.name), NAMES);
@@ -111,17 +112,20 @@ describe('the annual report tool list', () => {
     assert.equal(toolJsonSchemas(ANNUAL.tools), toolJsonSchemas(ANNUAL.tools));
   });
 
-  // openspec `weekly-reminder`: the planner of this type only answers, so its messages, `wait` and `ask_team` are its own definitions.
-  const OWN = new Set(['send_whatsapp_text', 'send_whatsapp_template', 'wait', 'ask_team', 'record_answer']);
+  // openspec `weekly-reminder`: the planner of this type only answers, so its messages, `wait` and `ask_team` are its own definitions, and it has three reminder tools.
+  const OWN = new Set(['send_whatsapp_text', 'send_whatsapp_template', 'wait', 'ask_team', 'record_answer', 'create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders']);
 
-  it('the messages and wait carry the reminder parameters and no send time', () => {
+  it('the endings carry no send time and nothing about reminders; the reminder tools are the annual report\'s alone', () => {
     const tools = toolJsonSchemas(ANNUAL.tools);
     assert.ok(!JSON.stringify(tools).includes('send_at'));
-    for (const name of ['send_whatsapp_text', 'send_whatsapp_template', 'wait']) {
-      const schema = JSON.stringify(tools.find((t) => t.name === name));
-      for (const param of ['next_reminder', 'next_reminder_reason', 'only_office_question_left']) assert.ok(schema.includes(`"${param}"`), `${name} ${param}`);
-    }
-    assert.ok(!JSON.stringify(toolJsonSchemas()).includes('next_reminder'));
+    const params = (name: string) => Object.keys((tools.find((t) => t.name === name)!.parameters as { properties: Record<string, unknown> }).properties);
+    assert.deepEqual(params('send_whatsapp_text'), ['text', 'reasoning']);
+    assert.deepEqual(params('send_whatsapp_template'), ['template_id', 'variables', 'reasoning']);
+    assert.deepEqual(params('wait'), ['reason']);
+    assert.deepEqual(params('create_future_reminder'), ['when', 'reason']);
+    assert.deepEqual(params('remove_future_reminder'), ['reason']);
+    assert.deepEqual(params('stop_weekly_reminders'), ['reason']);
+    assert.ok(!JSON.stringify(toolJsonSchemas()).includes('_reminder'));
   });
 
   it('who writes the follow-ups: the planner for the capital declaration, code every 7 days for the annual report', () => {

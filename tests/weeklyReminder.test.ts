@@ -1,15 +1,18 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { judgeRun } from '../src/agents/declarationOfCapital/decisionJudge.js';
+import { freshRunState, judgeReminderTool, judgeRun } from '../src/agents/declarationOfCapital/decisionJudge.js';
 import type { DecisionContext } from '../src/agents/declarationOfCapital/decisionSchema.js';
 import { ANNUAL_REPORT_TOOLS, endingCorrectionNote, type ToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
 import {
   answerSendAt,
   fixedMessage,
   fixedMessageTemplate,
-  judgeReminderChoice,
+  judgeCreateReminder,
+  judgeRemoveReminder,
+  judgeStopReminders,
   nextStep,
   reminderTime,
+  waitingReminder,
   type FixedReminderRules,
   type ReminderState,
 } from '../src/agents/declarationOfCapital/weeklyReminder.js';
@@ -116,76 +119,115 @@ describe('answerSendAt: code picks the time of an answer', () => {
   });
 });
 
-const rules: FixedReminderRules = { now: MONDAY, timeZone: TZ, dueDate: '2027-04-30' };
-const judge = (args: Record<string, unknown>, over: Partial<FixedReminderRules> = {}, questionOpen = false) =>
-  judgeReminderChoice({ next_reminder: '', next_reminder_reason: '', only_office_question_left: false, ...args }, { ...rules, ...over }, { sentAt: MONDAY, questionOpen });
-const refusalOf = (result: ReturnType<typeof judge>): string => (result.ok ? assert.fail('expected a refusal') : result.refusal);
+const rules: FixedReminderRules = { now: MONDAY, timeZone: TZ, dueDate: '2027-04-30', next: null };
+const refusalOf = (result: { ok: true } | { ok: false; refusal: string }): string => (result.ok ? assert.fail('expected a refusal') : result.refusal);
 
-describe('judgeReminderChoice', () => {
-  it('empty = the default week', () => {
-    assert.deepEqual(judge({}), { ok: true, value: { next: null, onlyOfficeQuestionLeft: false } });
-  });
+describe('create_future_reminder', () => {
+  const create = (when: string, over: Partial<FixedReminderRules> = {}, reason = 'הלקוח ביקש') => judgeCreateReminder({ when, reason }, { ...rules, ...over });
+  const at = (when: string): Date => {
+    const j = create(when);
+    return j.ok ? j.value.at : assert.fail(j.refusal);
+  };
 
-  it('a date takes the hour of the message; a named hour stays, also in the evening', () => {
-    const next = (args: Record<string, unknown>) => {
-      const j = judge({ next_reminder_reason: 'הלקוח ביקש', ...args });
-      return j.ok ? j.value.next?.at : assert.fail(j.refusal);
-    };
-    assert.deepEqual(next({ next_reminder: '2027-01-14' }), il('2027-01-14 11:00'));
-    assert.deepEqual(next({ next_reminder: '2027-01-25' }), il('2027-01-25 11:00'));
-    assert.deepEqual(next({ next_reminder: '2027-01-11 20:00' }), il('2027-01-11 20:00'));
+  it('a date takes the hour of the call; a named hour stays, also in the evening', () => {
+    assert.deepEqual(at('2027-01-14'), il('2027-01-14 11:00'));
+    assert.deepEqual(at('2027-01-25'), il('2027-01-25 11:00'));
+    assert.deepEqual(at('2027-01-11 20:00'), il('2027-01-11 20:00'));
     // A Saturday date with no hour moves to Sunday morning.
-    assert.deepEqual(next({ next_reminder: '2027-01-16' }), il('2027-01-17 09:00'));
+    assert.deepEqual(at('2027-01-16'), il('2027-01-17 09:00'));
   });
 
   it('refuses a past time, the same day with no hour, a bad value, an empty reason and a time after the due date', () => {
-    const reason = { next_reminder_reason: 'הלקוח ביקש' };
-    assert.match(refusalOf(judge({ ...reason, next_reminder: '2027-01-10' })), /not after this run's message/);
-    assert.match(refusalOf(judge({ ...reason, next_reminder: '2027-01-11' })), /add the hour/);
-    for (const bad of ['in two weeks', '2027-02-30', '2027-01-14 25:00']) assert.match(refusalOf(judge({ ...reason, next_reminder: bad })), /is not valid/, bad);
-    assert.match(refusalOf(judge({ next_reminder: '2027-01-14' })), /next_reminder_reason is empty/);
-    assert.match(refusalOf(judge({ ...reason, next_reminder: '2027-03-11' }, { dueDate: '2027-02-11' })), /later than the collection due date 2027-02-11/);
-    assert.equal(judge({ ...reason, next_reminder: '2027-03-11' }, { dueDate: null }).ok, true);
-  });
-
-  it('the office mark needs an open question and goes with no moved time', () => {
-    assert.match(refusalOf(judge({ only_office_question_left: true })), /no question to the office is open/);
-    assert.deepEqual(judge({ only_office_question_left: true }, {}, true), { ok: true, value: { next: null, onlyOfficeQuestionLeft: true } });
-    assert.match(refusalOf(judge({ only_office_question_left: true, next_reminder: '2027-01-14', next_reminder_reason: 'x' }, {}, true)), /do not go together/);
+    assert.match(refusalOf(create('2027-01-10')), /not in the future/);
+    assert.match(refusalOf(create('2027-01-11')), /add the hour/);
+    for (const bad of ['', 'in two weeks', '2027-02-30', '2027-01-14 25:00']) assert.match(refusalOf(create(bad)), /is not valid/, bad);
+    assert.match(refusalOf(create('2027-01-14', {}, ' ')), /the reason is empty/);
+    assert.match(refusalOf(create('2027-03-11', { dueDate: '2027-02-11' })), /later than the collection due date 2027-02-11/);
+    assert.equal(create('2027-03-11', { dueDate: null }).ok, true);
   });
 });
 
-describe('the endings of a type with fixed reminders', () => {
+describe('remove_future_reminder and stop_weekly_reminders', () => {
+  const next = { at: il('2027-02-01 11:00'), reason: 'הלקוח ביקש' };
+
+  it('remove needs a waiting reminder and a reason', () => {
+    assert.match(refusalOf(judgeRemoveReminder({ reason: 'x' }, rules)), /no future reminder waits/);
+    assert.match(refusalOf(judgeRemoveReminder({ reason: '' }, { ...rules, next })), /the reason is empty/);
+    assert.deepEqual(judgeRemoveReminder({ reason: 'המסמך הגיע' }, { ...rules, next }), { ok: true, value: { reason: 'המסמך הגיע' } });
+  });
+
+  it('stop needs an open office question and a reason', () => {
+    assert.match(refusalOf(judgeStopReminders({ reason: 'x' }, false)), /no question to the office is open/);
+    assert.match(refusalOf(judgeStopReminders({ reason: '' }, true)), /the reason is empty/);
+    assert.deepEqual(judgeStopReminders({ reason: 'ממתין למשרד' }, true), { ok: true, value: { reason: 'ממתין למשרד' } });
+  });
+
+  it('a reminder whose time has passed no longer waits', () => {
+    const row = { next_reminder_at: next.at, next_reminder_reason: next.reason };
+    assert.deepEqual(waitingReminder(row, MONDAY), next);
+    assert.equal(waitingReminder(row, il('2027-02-01 11:00')), null);
+    assert.equal(waitingReminder({ next_reminder_at: null, next_reminder_reason: null }, MONDAY), null);
+  });
+});
+
+describe('a run of a type with fixed reminders', () => {
   const ctx: DecisionContext = { windowOpen: true, templates: [], tools: ANNUAL_REPORT_TOOLS, fixedReminders: rules };
-  const reminder = { next_reminder: '', next_reminder_reason: '', only_office_question_left: false };
-  const text = (over: Record<string, unknown> = {}): ToolCall => ({ name: 'send_whatsapp_text', args: { text: 'תודה, קיבלתי', ...reminder, reasoning: 'r', ...over } });
-  const wait = (over: Record<string, unknown> = {}): ToolCall => ({ name: 'wait', args: { reason: 'הלקוח רק אמר תודה', ...reminder, ...over } });
+  const next = { at: il('2027-02-01 11:00'), reason: 'הלקוח ביקש' };
+  const waiting: DecisionContext = { ...ctx, fixedReminders: { ...rules, next } };
+  const text = (over: Record<string, unknown> = {}): ToolCall => ({ name: 'send_whatsapp_text', args: { text: 'תודה, קיבלתי', reasoning: 'r', ...over } });
+  const wait: ToolCall = { name: 'wait', args: { reason: 'הלקוח רק אמר תודה' } };
   const ask: ToolCall = { name: 'ask_team', args: { question: 'האם צריך אישור?', why: 'מקרה חריג', evidence_message_id: '' } };
+  const create = (when: string): ToolCall => ({ name: 'create_future_reminder', args: { when, reason: 'הלקוח ביקש תזכורת בעוד שבועיים' } });
+  const remove: ToolCall = { name: 'remove_future_reminder', args: { reason: 'המסמך הגיע' } };
+  const stop: ToolCall = { name: 'stop_weekly_reminders', args: { reason: 'ממתין לתשובת המשרד' } };
 
-  it('an answer leaves at once and carries the moved reminder', () => {
-    const run = judgeRun([text({ next_reminder: '2027-01-25', next_reminder_reason: 'הלקוח ביקש תזכורת בעוד שבועיים' })], ctx);
+  it('a reminder is created beside the answer, which leaves at once', () => {
+    const run = judgeRun([text(), create('2027-01-25')], ctx);
     assert.deepEqual(run.refusals, []);
+    assert.equal(run.ending, 'message');
     assert.equal(run.message?.sendAt, 'asap');
-    assert.deepEqual(run.reminder, { next: { at: il('2027-01-25 11:00'), reason: 'הלקוח ביקש תזכורת בעוד שבועיים' }, onlyOfficeQuestionLeft: false });
+    assert.deepEqual(run.futureReminder, { at: il('2027-01-25 11:00'), reason: 'הלקוח ביקש תזכורת בעוד שבועיים' });
+    assert.equal(run.weeklyStopped, null);
   });
 
-  it('a send_at is refused: the tool has no such parameter', () => {
-    assert.equal(judgeRun([text({ send_at: 'asap' })], ctx).refusals.length, 1);
+  it('the endings take no send time and no reminder field', () => {
+    for (const extra of [{ send_at: 'asap' }, { next_reminder: '' }, { only_office_question_left: false }]) {
+      assert.equal(judgeRun([text(extra)], ctx).refusals.length, 1, JSON.stringify(extra));
+    }
   });
 
-  it('wait keeps the week, or moves the reminder', () => {
-    assert.deepEqual(judgeRun([wait()], ctx).reminder, { next: null, onlyOfficeQuestionLeft: false });
-    const moved = judgeRun([wait({ next_reminder: '2027-02-01', next_reminder_reason: 'המועד שסוכם' })], ctx);
-    assert.equal(moved.ending, 'wait');
-    assert.deepEqual(moved.reminder?.next?.at, il('2027-02-01 11:00'));
+  it('a waiting reminder stays with no call, is replaced by a new one, and is removed once', () => {
+    assert.deepEqual(judgeRun([wait], waiting).futureReminder, next);
+    assert.deepEqual(judgeRun([create('2027-01-25'), text()], waiting).futureReminder?.at, il('2027-01-25 11:00'));
+    const removed = judgeRun([remove, remove, text()], waiting);
+    assert.equal(removed.futureReminder, null);
+    assert.equal(removed.ending, 'message');
+    assert.match(removed.refusals[0]!.reason, /no future reminder waits/);
   });
 
-  it('the office mark: accepted in the run that asked and while a question is open, refused otherwise', () => {
-    assert.equal(judgeRun([ask, text({ only_office_question_left: true })], ctx).reminder?.onlyOfficeQuestionLeft, true);
-    assert.equal(judgeRun([wait({ only_office_question_left: true })], { ...ctx, openTeamQuestion: { askedAt: MONDAY, question: 'x' } as never }).reminder?.onlyOfficeQuestionLeft, true);
-    const refused = judgeRun([text({ only_office_question_left: true })], ctx);
-    assert.equal(refused.ending, 'none');
+  it('no reminder tool stands in the way of wait', () => {
+    const run = judgeRun([create('2027-01-25'), wait], ctx);
+    assert.deepEqual(run.refusals, []);
+    assert.equal(run.ending, 'wait');
+  });
+
+  it('the stop: accepted in the run that asked and while a question is open; refused otherwise, and the run goes on', () => {
+    assert.equal(judgeRun([stop, text(), ask], ctx).weeklyStopped, 'ממתין לתשובת המשרד');
+    const open = { ...waiting, openTeamQuestion: { askedAt: MONDAY, question: 'x' } as never };
+    const stopped = judgeRun([stop, wait], open);
+    assert.equal(stopped.weeklyStopped, 'ממתין לתשובת המשרד');
+    // A stop leaves the future reminder alone.
+    assert.deepEqual(stopped.futureReminder, next);
+    const refused = judgeRun([stop, text()], ctx);
+    assert.equal(refused.weeklyStopped, null);
+    assert.equal(refused.ending, 'message');
     assert.match(refused.refusals[0]!.reason, /no question to the office is open/);
+  });
+
+  it('nothing runs after the ending, and a type without fixed reminders has no such tool', () => {
+    const call = { name: 'create_future_reminder' as const, args: { when: '2027-01-25', reason: 'x' } };
+    assert.match(refusalOf(judgeReminderTool(call, ctx, { ...freshRunState(), endedBy: 'wait' })), /already ended/);
+    assert.equal(judgeRun([create('2027-01-25')], { windowOpen: true, templates: [] }).refusals.length, 1);
   });
 
   it('the correction note names no send time', () => {

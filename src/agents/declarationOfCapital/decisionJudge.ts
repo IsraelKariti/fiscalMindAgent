@@ -1,7 +1,5 @@
 import type { GateCheck } from '../shared/gateChecks.js';
-import { ASAP_SEND_AT } from '../shared/sendAtGuard.js';
-import { zonedTimeToUtc } from '../../util/time.js';
-import { answerSendAt, judgeReminderChoice, type ReminderChoice } from './weeklyReminder.js';
+import { answerSendAt, judgeCreateReminder, judgeRemoveReminder, judgeStopReminders, type FutureReminder } from './weeklyReminder.js';
 import {
   changeCount,
   mergeChanges,
@@ -22,6 +20,7 @@ import {
   checklistUnits,
   inExecutionOrder,
   isChecklistTool,
+  isReminderTool,
   isTerminalTool,
   parseTurnCalls,
   type ParsedToolCall,
@@ -145,21 +144,31 @@ export function judgeDocumentFetch(call: ParsedToolCall, ctx: DecisionContext, s
   }
 }
 
-/** An accepted message call: the message, its send time, and — for a type with fixed reminders — what happens to the next one. */
+/** What an accepted reminder call does (openspec `weekly-reminder`). */
+export type ReminderStep = { kind: 'create'; next: FutureReminder } | { kind: 'remove'; reason: string } | { kind: 'stop'; reason: string };
+
+/** One reminder call: before the ending, and the rule of its tool. `ctx.fixedReminders.next` is the future reminder that waits at the moment of the call. */
+export function judgeReminderTool(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<ReminderStep> {
+  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — nothing runs after the ending`);
+  const rules = ctx.fixedReminders;
+  if (!rules) return refused(`${call.name}: this agent has no fixed reminders`);
+  if (call.name === 'create_future_reminder') {
+    const created = judgeCreateReminder(call.args, rules);
+    return created.ok ? { ok: true, value: { kind: 'create', next: created.value } } : created;
+  }
+  if (call.name === 'remove_future_reminder') {
+    const removed = judgeRemoveReminder(call.args, rules);
+    return removed.ok ? { ok: true, value: { kind: 'remove', reason: removed.value.reason } } : removed;
+  }
+  const stopped = judgeStopReminders(call.args, state.asked || (ctx.openTeamQuestion ?? null) !== null);
+  return stopped.ok ? { ok: true, value: { kind: 'stop', reason: stopped.value.reason } } : stopped;
+}
+
+/** An accepted message call: the message and its send time. */
 export interface JudgedMessage {
   message: FollowUpMessage;
   sendAt: string;
   reasoning: string;
-  /** Null for a type whose planner writes the follow-ups. */
-  reminder: ReminderChoice | null;
-}
-
-/** The reminder parameters of an ending (openspec `weekly-reminder`); null for a type without fixed reminders. */
-function judgeReminder(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState, sendAt: string): Judged<ReminderChoice | null> {
-  const rules = ctx.fixedReminders;
-  if (!rules) return { ok: true, value: null };
-  const sentAt = sendAt === ASAP_SEND_AT ? rules.now : zonedTimeToUtc(sendAt, rules.timeZone);
-  return judgeReminderChoice(call.args, rules, { sentAt, questionOpen: state.asked || (ctx.openTeamQuestion ?? null) !== null });
 }
 
 /** The one message of a run, as the terminal call carries it: the window and template rules, the send time (picked by code for a type with fixed reminders). */
@@ -174,15 +183,13 @@ export function judgeMessage(call: ParsedToolCall, ctx: DecisionContext, state: 
     );
     if (ctx.fixedReminders) {
       const sendAt = answerSendAt(ctx.windowOpen, ctx.fixedReminders.now, ctx.fixedReminders.timeZone);
-      const reminder = judgeReminder(call, ctx, state, sendAt);
-      if (!reminder.ok) return reminder;
-      return { ok: true, value: { message, sendAt, reasoning: String(call.args.reasoning ?? ''), reminder: reminder.value } };
+      return { ok: true, value: { message, sendAt, reasoning: String(call.args.reasoning ?? '') } };
     }
     const sendAt = normalizeSendAt(typeof call.args.send_at === 'string' ? call.args.send_at : null);
     if (!sendAt) {
       return refused(`send_at "${String(call.args.send_at ?? '')}" is not valid — give "YYYY-MM-DD HH:MM" in the accountant's timezone, or "asap" for a client who is waiting now`);
     }
-    return { ok: true, value: { message, sendAt, reasoning: String(call.args.reasoning ?? ''), reminder: null } };
+    return { ok: true, value: { message, sendAt, reasoning: String(call.args.reasoning ?? '') } };
   } catch (err) {
     return refused(messageOf(err));
   }
@@ -209,15 +216,9 @@ export function judgeDecline(call: ParsedToolCall, state: RunJudgeState): Judged
  * the checklist or set a fetch step; or when the accountant asked for a
  * message with the manual redraft (`trigger`). For a type with fixed
  * reminders (openspec `weekly-reminder`) it only means that nothing needs an
- * answer, and its reminder parameters are judged like a message's.
+ * answer; a reminder tool called in the run does not stand in its way.
  */
-export function judgeWait(
-  call: ParsedToolCall,
-  state: RunJudgeState,
-  trigger: string | null = null,
-  /** The context of the run: its `fixedReminders` make the call's reminder parameters count. */
-  ctx: DecisionContext | null = null,
-): Judged<{ reason: string; reminder: ReminderChoice | null }> {
+export function judgeWait(call: ParsedToolCall, state: RunJudgeState, trigger: string | null = null): Judged<{ reason: string }> {
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
   const reason = String(call.args.reason ?? '').trim();
   if (reason === '') return refused('wait: the reason is empty — say in one short sentence what you are waiting for');
@@ -229,10 +230,7 @@ export function judgeWait(
   ];
   if (done.length > 0) return refused(`wait refused: this run already made ${done.join(', ')} — the client must be told the result; end the run with a message`);
   if (trigger === 'admin_redraft') return refused('wait refused: the accountant asked for a message now — end the run with a message');
-  if (!ctx) return { ok: true, value: { reason, reminder: null } };
-  const reminder = judgeReminder(call, ctx, state, ASAP_SEND_AT);
-  if (!reminder.ok) return reminder;
-  return { ok: true, value: { reason, reminder: reminder.value } };
+  return { ok: true, value: { reason } };
 }
 
 /** One accepted `record_answer` call: the question, the summary, the client's words and the message they were found in. */
@@ -322,15 +320,17 @@ export interface JudgedRun {
   ending: RunEndingKind;
   /** The accepted message, when the run ended with one. */
   message: JudgedMessage | null;
-  /** What the accepted ending said about the next fixed reminder (openspec `weekly-reminder`); null for a type without them or an ending that says nothing. */
-  reminder: ReminderChoice | null;
+  /** The future reminder that waits after the run (openspec `weekly-reminder`); null when none does. */
+  futureReminder: FutureReminder | null;
+  /** Why the run stopped the weekly reminders; null when it did not. */
+  weeklyStopped: string | null;
   /** The reasoning of the terminal call, '' when none. */
   reasoning: string;
 }
 
 /**
  * Judges the calls of a whole run as one turn, with no database: the shape
- * check, the checklist units, the ties, the team question, the fetch step and
+ * check, the checklist units, the ties, the team question, the reminder tools, the fetch step and
  * the terminal calls in the fixed order, a simulated run state in between. The
  * goal state (`live`) is what the caller knows of the checklist. Nothing is
  * applied; this is what the evals harness and the tests judge.
@@ -371,7 +371,8 @@ export function judgeRun(
   let ending: RunEndingKind = 'none';
   let message: JudgedRun['message'] = null;
   let reasoning = '';
-  let reminder: ReminderChoice | null = null;
+  let futureReminder: FutureReminder | null = ctx.fixedReminders?.next ?? null;
+  let weeklyStopped: string | null = null;
   for (const call of ordered) {
     if (call.name === 'ask_team') {
       const j = judgeAskTeam(call, ctx, state);
@@ -379,6 +380,12 @@ export function judgeRun(
         teamQuestion = j.value;
         state.asked = true;
       } else refusals.push({ call, reason: j.refusal });
+    } else if (isReminderTool(call.name)) {
+      const j = judgeReminderTool(call, ctx.fixedReminders ? { ...ctx, fixedReminders: { ...ctx.fixedReminders, next: futureReminder } } : ctx, state);
+      if (!j.ok) refusals.push({ call, reason: j.refusal });
+      else if (j.value.kind === 'create') futureReminder = j.value.next;
+      else if (j.value.kind === 'remove') futureReminder = null;
+      else weeklyStopped = j.value.reason;
     } else if (call.name === 'document_fetch') {
       const j = judgeDocumentFetch(call, ctx, state);
       if (j.ok) {
@@ -390,7 +397,6 @@ export function judgeRun(
         const j = judgeMessage(call, ctx, state);
         if (j.ok) {
           message = j.value;
-          reminder = j.value.reminder;
           reasoning = j.value.reasoning;
           ending = 'message';
           state.endedBy = call.name;
@@ -403,9 +409,8 @@ export function judgeRun(
           state.endedBy = call.name;
         } else refusals.push({ call, reason: j.refusal });
       } else if (call.name === 'wait') {
-        const j = judgeWait(call, state, trigger, ctx);
+        const j = judgeWait(call, state, trigger);
         if (j.ok) {
-          reminder = j.value.reminder;
           reasoning = j.value.reason;
           ending = 'wait';
           state.endedBy = call.name;
@@ -420,5 +425,5 @@ export function judgeRun(
       }
     }
   }
-  return { accepted: ordered, refusals, checks, answers, changes: { ...changes, document_fetch: documentFetch, teamQuestion }, teamQuestion, documentFetch, ending, message, reminder, reasoning };
+  return { accepted: ordered, refusals, checks, answers, changes: { ...changes, document_fetch: documentFetch, teamQuestion }, teamQuestion, documentFetch, ending, message, futureReminder, weeklyStopped, reasoning };
 }

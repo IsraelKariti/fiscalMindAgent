@@ -268,11 +268,18 @@ export const DECISION_TOOL_NAMES = [
   'ask_team',
 ] as const;
 /** Every tool of every collector agent type: the step names of the trace and the parsed-call type. */
-export const ALL_TOOL_NAMES = [...DECISION_TOOL_NAMES, 'record_answer'] as const;
+/** The tools of a type with fixed reminders (openspec `weekly-reminder`): none of them ends the run. */
+export const REMINDER_TOOL_NAMES = ['create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders'] as const;
+export type ReminderToolName = (typeof REMINDER_TOOL_NAMES)[number];
+export const ALL_TOOL_NAMES = [...DECISION_TOOL_NAMES, 'record_answer', ...REMINDER_TOOL_NAMES] as const;
 export type DecisionToolName = (typeof ALL_TOOL_NAMES)[number];
 
 export function isTerminalTool(name: string): name is TerminalToolName {
   return (TERMINAL_TOOL_NAMES as readonly string[]).includes(name);
+}
+
+export function isReminderTool(name: string): name is ReminderToolName {
+  return (REMINDER_TOOL_NAMES as readonly string[]).includes(name);
 }
 
 /**
@@ -292,32 +299,15 @@ const toolNamed = (name: DecisionToolName): DecisionTool => {
 };
 
 /**
- * What an ending of a type with fixed reminders says about the next one
- * (openspec `weekly-reminder`), judged by judgeReminderChoice.
- */
-const REMINDER_PARAMS = {
-  next_reminder: z
-    .string()
-    .describe(
-      'When the next fixed reminder leaves, if the client stays silent: "YYYY-MM-DD", or "YYYY-MM-DD HH:MM" in the accountant\'s timezone only when the client named an hour. "" = the default, one week after this run. Set it only for a specific reason from the conversation: the client asked to be reminded at a time, or said when a document will be ready. Every ending decides again: to keep the time shown in the NEXT REMINDER section, set it again.',
-    ),
-  next_reminder_reason: z.string().describe('One short sentence in Hebrew: why the reminder moves. "" when next_reminder is "".'),
-  only_office_question_left: z
-    .boolean()
-    .describe('true only when an open question to the office (one asked in this run included) is the ONLY thing left in the collection: no reminder is sent to the client while it is open. Otherwise false.'),
-};
-
-/**
  * The definitions of a type whose planner only answers (openspec
- * `weekly-reminder`): no send time — code picks it — and the three reminder
- * parameters on every ending that leaves the collection open.
+ * `weekly-reminder`): no send time — code picks it.
  */
 const ANSWER_ONLY_TOOLS: Partial<Record<DecisionToolName, DecisionTool>> = {
   send_whatsapp_text: {
     name: 'send_whatsapp_text',
     description:
       'Send the one free-form WhatsApp message of this run (only while the 24h window is open) and END the run. The system sends it at once. Call it after the results of your other calls (a tie returns its verification verdict).',
-    params: z.object({ text: z.string().describe('The message text, plain text.'), ...REMINDER_PARAMS, ...REASONING_PARAM }).strict(),
+    params: z.object({ text: z.string().describe('The message text, plain text.'), ...REASONING_PARAM }).strict(),
   },
   send_whatsapp_template: {
     name: 'send_whatsapp_template',
@@ -327,7 +317,6 @@ const ANSWER_ONLY_TOOLS: Partial<Record<DecisionToolName, DecisionTool>> = {
       .object({
         template_id: z.string().describe('The template id from the WHATSAPP TEMPLATES section.'),
         variables: z.array(z.string()).describe('The {{n}} variable values, exactly as many as the template needs.'),
-        ...REMINDER_PARAMS,
         ...REASONING_PARAM,
       })
       .strict(),
@@ -335,8 +324,8 @@ const ANSWER_ONLY_TOOLS: Partial<Record<DecisionToolName, DecisionTool>> = {
   wait: {
     name: 'wait',
     description:
-      "END the run with NO message: what the client wrote needs no answer (for example \"ok\" or \"thanks\"). It does not stop the fixed weekly reminder. Not in a run that asked the team, tied a file or changed the checklist: the client hears that first. Never when the client asked or sent something.",
-    params: z.object({ reason: z.string().describe('One short sentence in Hebrew: why no answer is needed. The accountant may see it.'), ...REMINDER_PARAMS }).strict(),
+      "END the run with NO message: what the client wrote needs no answer (for example \"ok\" or \"thanks\"). It does not stop the reminders. Not in a run that asked the team, tied a file or changed the checklist: the client hears that first. Never when the client asked or sent something.",
+    params: z.object({ reason: z.string().describe('One short sentence in Hebrew: why no answer is needed. The accountant may see it.') }).strict(),
   },
   ask_team: {
     name: 'ask_team',
@@ -347,17 +336,51 @@ const ANSWER_ONLY_TOOLS: Partial<Record<DecisionToolName, DecisionTool>> = {
 };
 
 /**
+ * The reminder tools (openspec `weekly-reminder`), judged by the rules of
+ * weeklyReminder.ts. Code writes every reminder: the agent gives a time and an
+ * internal reason, never a text. None of them ends the run.
+ */
+const REMINDER_TOOLS: readonly DecisionTool[] = [
+  {
+    name: 'create_future_reminder',
+    description:
+      'Create the one future reminder of this client: the system sends its fixed, general reminder text at that time if the collection is still open. Only for a specific reason from the conversation: the client asked to be reminded at a time, or said when a document will be ready. It replaces the future reminder that waits now, and no weekly reminder goes out until it is sent. It does not end the run: call it before the message, which confirms the date to a client who asked.',
+    params: z
+      .object({
+        when: z
+          .string()
+          .describe('"YYYY-MM-DD" copied from the calendar, or "YYYY-MM-DD HH:MM" in the accountant\'s timezone only when the client named an hour. Not later than the collection due date.'),
+        reason: z.string().describe('One short sentence in Hebrew: why at that time. Internal: the client never sees it; you see it in later runs.'),
+      })
+      .strict(),
+  },
+  {
+    name: 'remove_future_reminder',
+    description:
+      'Remove the future reminder shown in the FUTURE REMINDER section, when it is no longer relevant: what it was for is settled, or the client no longer wants it. The weekly reminder applies again. To change its time, call create_future_reminder instead. It does not end the run.',
+    params: z.object({ reason: z.string().describe('One short sentence in Hebrew: why it is no longer relevant.') }).strict(),
+  },
+  {
+    name: 'stop_weekly_reminders',
+    description:
+      'Stop the weekly reminders while a question to the office is open (one asked in this run included) and it is the ONLY thing left in the collection: nothing waits for the client. They start again by themselves at your next run or when the question is closed, so call it again in a later run while this is still true. It does not end the run and does not touch a future reminder.',
+    params: z.object({ reason: z.string().describe('One short sentence in Hebrew: what you are waiting for. The accountant sees it.') }).strict(),
+  },
+];
+
+/**
  * The annual report agent's fixed list (openspec `annual-report-agent`, "Each
  * agent type has its own fixed planner tool list"): the shared tools — the same
  * definitions the capital declaration list sends — without the chat-stated
  * facts (`state_cost`, `state_vehicle`), and `record_answer` last. The type has
  * fixed weekly reminders (openspec `weekly-reminder`), so the messages, `wait`
- * and `ask_team` are its own definitions (ANSWER_ONLY_TOOLS). The same list in
- * the same order on every request of the type.
+ * and `ask_team` are its own definitions (ANSWER_ONLY_TOOLS) and the reminder
+ * tools follow them. The same list in the same order on every request of the type.
  */
 export const ANNUAL_REPORT_TOOLS: readonly DecisionTool[] = [
   ...TERMINAL_TOOLS.map((t) => ANSWER_ONLY_TOOLS[t.name] ?? t),
   ANSWER_ONLY_TOOLS.ask_team!,
+  ...REMINDER_TOOLS,
   toolNamed('mark_collected'),
   toolNamed('tie_file'),
   toolNamed('set_required'),
@@ -488,8 +511,8 @@ export function parseTurnCalls(
 /**
  * The fixed safe order the calls of one turn execute in (openspec
  * `conversation-trace`): checklist changes, then ties and
- * collections, then the team question, then the fetch action, then the
- * terminal call. Stable within a group.
+ * collections, then the team question, then the reminder tools (a stop rests
+ * on the question), then the fetch action, then the terminal call. Stable within a group.
  */
 const EXECUTION_ORDER: Record<DecisionToolName, number> = {
   // The answer first: the resolutions of the same turn rest on it.
@@ -503,12 +526,15 @@ const EXECUTION_ORDER: Record<DecisionToolName, number> = {
   tie_file: 7,
   mark_collected: 8,
   ask_team: 9,
-  document_fetch: 10,
-  send_whatsapp_text: 11,
-  send_whatsapp_template: 11,
-  goal_complete: 11,
-  client_declined: 11,
-  wait: 11,
+  create_future_reminder: 10,
+  remove_future_reminder: 10,
+  stop_weekly_reminders: 10,
+  document_fetch: 11,
+  send_whatsapp_text: 12,
+  send_whatsapp_template: 12,
+  goal_complete: 12,
+  client_declined: 12,
+  wait: 12,
 };
 
 export function inExecutionOrder<T extends { name: DecisionToolName }>(calls: readonly T[]): T[] {
@@ -749,14 +775,13 @@ export function describeCalls(calls: readonly ToolCall[]): string {
 /** The key parameters of a call as the gate row's `observed` shows them: ids with the names the caller resolves, capped. */
 export function describeCall(call: ParsedToolCall, nameOf: (id: string) => string | undefined): string {
   const parts: string[] = [];
-  for (const key of ['document_id', 'anchor_document_id', 'file_id', 'instance_name', 'resolution', 'action', 'provider', 'send_at', 'template_id', 'company', 'question_key', 'next_reminder'] as const) {
+  for (const key of ['document_id', 'anchor_document_id', 'file_id', 'instance_name', 'resolution', 'action', 'provider', 'send_at', 'template_id', 'company', 'question_key', 'when'] as const) {
     const v = call.args[key];
     if (typeof v !== 'string' || v === '') continue;
     const name = key.endsWith('_id') ? nameOf(v) : undefined;
     parts.push(`${key}: ${v}${name ? ` (${name})` : ''}`);
   }
   if (typeof call.args.text === 'string') parts.push(`text: ${call.args.text.length} chars`);
-  if (call.args.only_office_question_left === true) parts.push('only_office_question_left');
   return `${call.name}${parts.length > 0 ? ` — ${parts.join(', ')}` : ''}`.slice(0, 500);
 }
 

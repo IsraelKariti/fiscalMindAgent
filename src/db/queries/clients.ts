@@ -359,9 +359,9 @@ export async function markWaiting(id: string, reason: string): Promise<void> {
 }
 
 /**
- * Stores the time the agent set for the next fixed reminder and its reason
- * (openspec `weekly-reminder`), or clears both with null: the default week
- * applies again. Agent-status fields only, so updated_at is left alone.
+ * Stores the future reminder the agent created, with its reason (openspec
+ * `weekly-reminder`), or clears it with null: the weekly one applies again.
+ * Agent-status fields only, so updated_at is left alone.
  */
 export async function setNextReminder(id: string, next: { at: Date; reason: string } | null): Promise<void> {
   await pool.query('UPDATE clients SET next_reminder_at = $2, next_reminder_reason = $3 WHERE id = $1', [id, next?.at ?? null, next?.reason ?? null]);
@@ -654,7 +654,8 @@ export function isHandedOff(client: Pick<ClientRow, 'paused' | 'agent_fields'>):
 
 /**
  * Client decline (openspec `client-decline`): pauses the client and stamps
- * `declined_at`. Conditional, so a second decline, a complete or a deleted
+ * `declined_at`; a future reminder the agent created is gone with it
+ * (openspec `weekly-reminder`). Conditional, so a second decline, a complete or a deleted
  * client returns null and the caller does nothing more.
  */
 export async function markDeclined(id: string): Promise<ClientRow | null> {
@@ -662,6 +663,8 @@ export async function markDeclined(id: string): Promise<ClientRow | null> {
     `UPDATE clients
      SET paused = true,
          agent_fields = agent_fields || jsonb_build_object('declined_at', $2::text),
+         next_reminder_at = NULL,
+         next_reminder_reason = NULL,
          updated_at = now()
      WHERE id = $1 AND deleted_at IS NULL AND goal_status = 'pending'
        AND (agent_fields->>'declined_at') IS NULL

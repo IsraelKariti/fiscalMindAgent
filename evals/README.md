@@ -85,8 +85,9 @@ is seeded `unresolved` unless `seedCatalog: false`), `thread` (inbound rows are 
 (window + template names from the file's `templates`), optional `verification_results` (the verification results the client has not heard yet, shown in the FILE CONTENT VERIFICATION RESULTS block), and a fixed `now` — the adapter
 turns them into `ClientRow` / `MessageRow[]` / `ClientDocumentRow[]` and the `DecisionContext` the way
 `declarationOfCapital/plan.ts` does.
-For a type with fixed reminders (the annual report) the ending is also checked: `next_reminder` (a day, a range of two
-days, or null for the default week) and `office_question_mark`; `client.next_reminder` is a time the agent set before.
+For a type with fixed reminders (the annual report) two more checks: `next_reminder` (the day of the future reminder that
+waits after the run, a range of two days, or null for none) and `reminder_calls` (exactly the reminder tools called);
+`client.next_reminder` is a future reminder the agent created before.
 
 ## Results file
 

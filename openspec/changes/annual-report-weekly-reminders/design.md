@@ -12,9 +12,10 @@ The capital declaration's prompt and tool list are pinned by `tests/capitalPins.
 
 **Non-Goals:**
 - No admin setting for the 7 days. It is one value in the profile.
-- No reminder text written by the AI, also not for a reminder the client asked for.
+- No reminder text written by the AI, not even a part of it.
+- No second reminder text: a future reminder and a weekly one are the same message.
+- No more than one future reminder per client.
 - No change to the capital declaration agent, and no change to the overdue scan or the handoff notice.
-- No second reminder text.
 
 ## Decisions
 
@@ -33,22 +34,23 @@ The capital declaration's prompt and tool list are pinned by `tests/capitalPins.
 
 5. **Send times come from one function, `nextBusinessMoment(instant)`,** next to `isBlockedDay` in `sendAtGuard.ts`: inside Sunday to Thursday 09:00-17:00 it returns the instant, otherwise 09:00 on the same or the next business day. The reminder, the intro and an answer outside the 24-hour window use it. An answer inside the window uses the existing `asap` path.
 
-6. **The hold lives on the question.** `team_questions.holds_reminders boolean NOT NULL DEFAULT false`. Every accepted message or `wait` of a run writes the value of `only_office_question_left` on the client's open question. The reminder is held while an open question has `true`. Closing the question ends the hold with no cleanup. When the reminder is held, the client is stamped with the existing `markWaiting`, so the page shows the notice it already has for a waiting agent.
-   Alternative: let the planner run once more after the message and choose `wait`, as the capital declaration does. Rejected: that is a model call with nothing to answer.
+6. **The stop lives on the question.** `stop_weekly_reminders(reason)` writes the reason on the client's open question (`team_questions.weekly_stopped_reason`, empty = not stopped). Closing the question ends the stop with no cleanup. Every planner run for the type clears it at its start, so the reminders are on unless the run says again that they stop. If the agent forgets, the client gets one extra reminder; the other way round, a client would be forgotten. When no reminder is scheduled, the client is stamped with the existing `markWaiting` and this reason, so the page shows the notice it already has.
+   Replaces: a yes/no field `only_office_question_left` in every ending. The owner found it noise, because it is almost always no.
    Alternative: code decides from the checklist. Rejected: the question is free text, and code cannot tell which items it covers.
 
-7. **A moved reminder is stored on the client.** Two columns, `clients.next_reminder_at` and `clients.next_reminder_reason`. The run that writes the answer sets them, and code reads them when the answer is delivered, because only then the reminder is scheduled. Every accepted ending of a run writes them, empty values included, so the last run always decides. They are cleared when a reminder is delivered. A client message deletes the waiting draft but not the columns, so the next planner run can show the agent the agreed time; without this, a simple "thanks" would silently bring the reminder back to one week.
-   The planner's input shows the agreed time and the reason in one line for this agent type, in the part of the input that changes on every run.
-   Why a reason and not a quote of the client: the reason may come from several messages ("the bank sends it on the 25th"), and a wrong date does little harm. The reason is recorded on the trace step, so the admin can check it.
-   Why the same fixed text: after 24 hours of silence WhatsApp accepts only an approved template.
+7. **The future reminder is stored on the client,** in the two existing columns `clients.next_reminder_at` and `clients.next_reminder_reason`. `create_future_reminder` writes them at once and `remove_future_reminder` clears them, like every other tool call. Code reads them when the answer is delivered, because only then a reminder is scheduled. A client message deletes the waiting draft but not the columns, so after a "thanks" the same reminder is scheduled again without any call. They are cleared when the reminder is delivered, when its time passed before the answer was delivered, and at `goal_complete` and `client_declined`.
+   The planner's input shows the time and the reason in a section `FUTURE REMINDER` (it replaces `NEXT REMINDER`), in the part of the input that changes on every run.
+   Why a reason that the client never sees: a later run must know why the reminder exists to decide whether it is still relevant, and the admin can check it.
+   Alternative: a topic inside the message. Rejected by the owner: the text is fixed and does not depend on the AI. It would also need one more approved template.
 
-8. **The annual report gets its own definitions of three tools** (`send_whatsapp_text`, `send_whatsapp_template`, `wait`) in `decisionTools.ts`: `send_at` is gone, and `next_reminder`, `next_reminder_reason` and `only_office_question_left` are added. `judgeMessage` and `judgeWait` refuse the mark when no question is open and none was asked in this run, and refuse a reminder time under the rules of the `weekly-reminder` spec. The names and the order of the fourteen tools stay.
+8. **Three tools of their own, and clean endings.** `create_future_reminder(when, reason)`, `remove_future_reminder(reason)` and `stop_weekly_reminders(reason)` stand after `ask_team` in the annual report's list, which grows from fourteen to seventeen tools. They do not end the run. In one turn they run after `ask_team` and before the ending, so a stop in the same turn as the question is accepted. The annual report keeps its own `send_whatsapp_text`, `send_whatsapp_template` (both without `send_at`) and `wait`, but the three reminder fields are removed from them. Each call gets its own trace step.
+   The three tools do not block `wait`, and do not depend on each other: a stop does not touch a future reminder.
 
-9. **Prompt.** The annual report's `send_at` section is removed. `scheduled_message`, `action_3_end_run`, `action_2b_ask_team`, `whatsapp_conduct`, `message_wording` and `website_downloads` lose the text about scheduling and reminders, and gain three rules: you only answer; a fixed reminder goes out after a week without you, so set `next_reminder` only for a specific reason, and promise the client a date only when you set it; set the mark only when the office question is the only thing left. The shared `scheduling_contract` block speaks about `send_at`, so the profile names its own contract text (`reply_contract.md`) and the capital declaration keeps the shared one.
+9. **Prompt.** The annual report's `send_at` section is removed. The sections about scheduling, reminders and ending a run say: you only answer; a fixed reminder goes out after a week without you; create a future reminder only for a specific reason, and promise the client a date only when you created it; remove it when it is no longer relevant; call `stop_weekly_reminders` only when the office question is the only thing left, already in the run that asks it, and again in each later run while this is still true. The three tools get their own prompt section `action_2c_reminders`. The shared `scheduling_contract` block speaks about `send_at`, so the profile names its own contract text (`reply_contract.md`) and the capital declaration keeps the shared one.
 
 10. **A cancelled reminder is deleted.** `removeFutureMessage` deletes an unsent draft whose trigger is `weekly_reminder` instead of stamping it as discarded. It has no model cost and a known text, and it would add a grey bubble to the trace on every client message. The analytics query leaves the trigger out, so sent reminders do not change the discard rate.
 
-11. **The template is `annual_report_update`.** It already exists in the plan of the annual report agent, with the purpose `reopen` and the two variables the reminder needs. Code picks the template of purpose `reopen` whose agent type is the client's own type, never one without an agent type.
+11. **The template is `annual_report_update`,** for both reminders, with the two variables that code fills in (client name, office name). It has the purpose `reopen`. Code picks the template of this purpose whose agent type is the client's own type, never one without an agent type. Both reminders also share the trigger `weekly_reminder`, so every rule for the one holds for the other.
 
 12. **A failed fixed message says why.** The app had no place for a failure reason, so migration 102 also adds `clients.draft_failed_reason` (Hebrew, shown next to the retry). It is set only when code could not send a fixed message (`FixedMessageError`); a failed planner run leaves it empty. That difference also tells the retry what to do: with no reason the planner runs again, with a reason code tries the fixed message again.
 
@@ -58,16 +60,19 @@ The capital declaration's prompt and tool list are pinned by `tests/capitalPins.
 
 - [The templates are not created in Twilio yet] → Without them the client shows the failed state with a reason. Task group 6 registers them. The change must not reach production before that.
 - [A client may get up to 17 equal reminders in 120 days] → This is the rule the owner chose. The accountant can pause the client, and the client can decline.
-- [The agent moves the reminder without a real reason] → The instructions name the allowed reasons, the reason is recorded, and evals cover both directions.
-- [The agent promises a date and does not set it] → The instructions tie the two together, and an eval case checks it.
+- [The agent creates a reminder without a real reason] → The instructions name the allowed reasons, the reason is recorded on the trace step, and evals cover both directions.
+- [The agent promises a date and does not create the reminder] → The instructions tie the two together, and an eval case checks it.
+- [A future reminder stays although it is no longer relevant] → The agent sees it in every run, the instructions say to remove it, and an eval case checks it.
+- [More calls in a run] → Only in the few runs that need a reminder. The endings get shorter in all the others.
 - [A client who does not send the login code gets no quick question about it] → The login session ends after a few minutes, and its result starts an answer.
 - [In review mode the admin must approve each reminder] → Same rule as for every message. A reminder nobody approves is not sent.
 - [A late answer inside the 24-hour window can leave at night, for example after an outage] → Accepted. The client wrote less than a day ago.
 
 ## Migration Plan
 
-1. Migration 102: the two `clients` columns, the `team_questions` column and the new `plan_trigger` value.
-2. Migration 103, when the Content SIDs exist: the two templates.
+1. Migration 102 (done): the first version of the columns and the trigger `weekly_reminder`.
+2. Migration 103: replace `team_questions.holds_reminders` by `weekly_stopped_reason`. No client uses the old value yet.
+   Migration 104, when the Content SIDs exist: the two templates.
 3. Messages that the planner already scheduled for annual report clients are sent as they are. The weekly rule starts after each of them.
 
 To go back, set `followUps` to `'planner'` and restore the prompt and tool changes. The columns and the trigger value can stay.

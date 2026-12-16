@@ -118,9 +118,9 @@ status: ENABLED — the client agreed to receive WhatsApp messages
 24h window: CLOSED — the client has not written on WhatsApp in the last 24h; only the approved templates of the WHATSAPP TEMPLATES section may be sent (send_whatsapp_template).
 --- END WHATSAPP CHANNEL [50c65288] ---
 
---- NEXT REMINDER [50c65288] ---
-You set the next reminder for 2026-12-06 11:00 (Sun). Reason: הלקוח ביקש תזכורת בעוד שבועיים. To keep it, set next_reminder to "2026-12-06 11:00" again with the reason; an empty next_reminder returns to the default week.
---- END NEXT REMINDER [50c65288] ---
+--- FUTURE REMINDER [50c65288] ---
+You created a reminder for 2026-12-06 11:00 (Sun). Reason: הלקוח ביקש תזכורת בעוד שבועיים. It stays as it is without any call. No longer relevant: remove_future_reminder. Another time: create_future_reminder.
+--- END FUTURE REMINDER [50c65288] ---
 
 --- RUN CONTEXT [50c65288] ---
 רואה החשבון: המטפל בתיק

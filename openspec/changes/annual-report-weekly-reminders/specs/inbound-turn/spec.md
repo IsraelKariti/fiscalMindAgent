@@ -21,7 +21,7 @@ After the system delivers an outbound message to the client, it SHALL NOT run th
 
 #### Scenario: Annual report message delivered
 - **WHEN** a message is delivered to an annual report client
-- **THEN** no planner run is requested, and the reminder is scheduled for the time the agent set, or for 7 days later when it set none
+- **THEN** no planner run is requested, and the future reminder is scheduled for its time, or the weekly one for 7 days later when there is none
 
 #### Scenario: Annual report client wrote during the send
 - **WHEN** an annual report client's reply waits for its quiet window while the agent's message is delivered
@@ -44,4 +44,4 @@ The system SHALL NOT leave a client without a planner run because the deferred r
 
 #### Scenario: Worker restarts before the reminder was scheduled
 - **WHEN** the worker stops after an annual report message was delivered and before the reminder was scheduled
-- **THEN** after the restart the reminder is scheduled for the time the agent set, or for 7 days after that delivery when it set none, with no planner run
+- **THEN** after the restart the future reminder is scheduled for its time, or the weekly one for 7 days after that delivery when there is none, with no planner run

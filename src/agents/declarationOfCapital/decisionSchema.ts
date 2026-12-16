@@ -557,8 +557,8 @@ export interface DecisionContext {
   questions?: { key: string; text: string; answered: boolean }[];
   /**
    * Set for a type with fixed reminders (openspec `weekly-reminder`): the
-   * planner picks no send time, and every ending says what the next reminder
-   * does. Absent = the planner writes the follow-ups and picks `send_at`.
+   * planner picks no send time, and the reminder tools are judged against it.
+   * Absent = the planner writes the follow-ups and picks `send_at`.
    */
   fixedReminders?: FixedReminderRules;
 }

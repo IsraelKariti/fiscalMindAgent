@@ -25,6 +25,7 @@ import { selfEvidentMarker, type SelfEvidentFile } from './selfEvidentFiles.js';
 import { rowCompanyUnknown } from './companyClarification.js';
 import type { InputBlocks } from '../../llm/wireRequest.js';
 import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
+import { waitingReminder } from './weeklyReminder.js';
 import { CAPITAL_PROFILE } from './profile.js';
 
 /**
@@ -141,7 +142,7 @@ export type RunContextVariable = (typeof RUN_CONTEXT_VARIABLES)[number];
 export const INTAKE_QUESTIONS_SECTION = 'INTAKE QUESTIONS AND ANSWERS';
 
 /** The section of the moved reminder (openspec `weekly-reminder`): only in the input of a type with fixed reminders, and only while a time is set. */
-export const NEXT_REMINDER_SECTION = 'NEXT REMINDER';
+export const FUTURE_REMINDER_SECTION = 'FUTURE REMINDER';
 
 /** The variables of the CLIENT IDENTITY text (shared/prompt/client_identity.md), one per value buildClientIdentitySection fills in. */
 export const CLIENT_IDENTITY_VARIABLES = ['client_name', 'client_id_on_file', 'marital_status', 'spouse_on_file'] as const;
@@ -275,7 +276,7 @@ export const PROMPT_TEMPLATE = CAPITAL_PROFILE.promptTemplate;
 /** The platform sections the untrusted-data doctrine of a type names: the shared ones, the questions section for a type that has questions, and the moved reminder for a type with fixed reminders. */
 export function platformSectionNames(profile: CollectorProfile = CAPITAL_PROFILE): string[] {
   const shared: string[] = Object.values(PLATFORM_SECTIONS);
-  return [...shared, ...(profile.questions.length > 0 ? [INTAKE_QUESTIONS_SECTION] : []), ...(profile.followUps === 'planner' ? [] : [NEXT_REMINDER_SECTION])];
+  return [...shared, ...(profile.questions.length > 0 ? [INTAKE_QUESTIONS_SECTION] : []), ...(profile.followUps === 'planner' ? [] : [FUTURE_REMINDER_SECTION])];
 }
 
 /**
@@ -414,17 +415,15 @@ export function buildWhatsAppSection(
 }
 
 /**
- * NEXT REMINDER — the time the agent set for the next fixed reminder, with its
- * reason (openspec `weekly-reminder`): a client message cancels the waiting
- * reminder, so the run that answers must decide about the time again. Empty
- * with no time set, or once it has passed.
+ * FUTURE REMINDER — the reminder the agent created and that still waits, with
+ * its reason (openspec `weekly-reminder`): it stays through a client message,
+ * so the run only acts to change or remove it. Empty when none waits.
  */
-export function buildNextReminderSection(token: string, client: Pick<ClientRow, 'next_reminder_at' | 'next_reminder_reason'>, now: Date): string {
-  const at = client.next_reminder_at;
-  if (!at || at <= now) return '';
-  const label = formatLocalDateTime(at, env.ACCOUNTANT_TIMEZONE);
-  const line = `You set the next reminder for ${label}. Reason: ${sanitizeInline(client.next_reminder_reason ?? '', 300)}. To keep it, set next_reminder to "${label.slice(0, 16)}" again with the reason; an empty next_reminder returns to the default week.`;
-  return `${fence(token, NEXT_REMINDER_SECTION)}\n${line}\n${endFence(token, NEXT_REMINDER_SECTION)}`;
+export function buildFutureReminderSection(token: string, client: Pick<ClientRow, 'next_reminder_at' | 'next_reminder_reason'>, now: Date): string {
+  const next = waitingReminder(client, now);
+  if (!next) return '';
+  const line = `You created a reminder for ${formatLocalDateTime(next.at, env.ACCOUNTANT_TIMEZONE)}. Reason: ${sanitizeInline(next.reason, 300)}. It stays as it is without any call. No longer relevant: remove_future_reminder. Another time: create_future_reminder.`;
+  return `${fence(token, FUTURE_REMINDER_SECTION)}\n${line}\n${endFence(token, FUTURE_REMINDER_SECTION)}`;
 }
 
 /**
@@ -1302,11 +1301,11 @@ export const PLANNER_INPUT_LAYOUT: readonly PlannerInputSection[] = [
     presentWhen: 'תמיד.',
   },
   {
-    name: NEXT_REMINDER_SECTION,
+    name: FUTURE_REMINDER_SECTION,
     group: 'volatile',
     appliesTo: (profile) => profile.followUps !== 'planner',
-    holds: 'המועד שהסוכן קבע לתזכורת הקבועה הבאה, והסיבה.',
-    presentWhen: 'רק כשהסוכן הזיז את התזכורת הבאה והמועד עוד לא עבר. בלי מועד כזה התזכורת יוצאת שבוע אחרי ההודעה האחרונה.',
+    holds: 'התזכורת העתידית שהסוכן יצר: המועד והסיבה.',
+    presentWhen: 'רק כשתזכורת שהסוכן יצר עדיין ממתינה. בלי תזכורת כזו התזכורת הקבועה יוצאת שבוע אחרי ההודעה האחרונה.',
   },
   {
     name: PLATFORM_SECTIONS.runContext,
@@ -1440,7 +1439,7 @@ export function buildPrompt(
     [PLATFORM_SECTIONS.deadline, buildDeadlineSection(token, client, now)],
     [PLATFORM_SECTIONS.verification, buildVerificationResultsSection(token, verificationResults, afterVerification)],
     [PLATFORM_SECTIONS.whatsapp, buildWhatsAppSection(token, waState, profile.followUps === 'planner')],
-    [NEXT_REMINDER_SECTION, profile.followUps === 'planner' ? '' : buildNextReminderSection(token, client, now)],
+    [FUTURE_REMINDER_SECTION, profile.followUps === 'planner' ? '' : buildFutureReminderSection(token, client, now)],
     [PLATFORM_SECTIONS.runContext, buildRunContextSection(token, client, accountant, history, now)],
   ]);
   const stableSections = sectionsInLayoutOrder('stable', built);

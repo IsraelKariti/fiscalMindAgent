@@ -58,7 +58,7 @@ export function nextStep(trigger: PlanTrigger | null, state: ReminderState): Nex
 }
 
 /**
- * When the fixed reminder leaves: the time the agent set, exactly, or the
+ * When the reminder leaves: the time of the future reminder the agent created, exactly, or the
  * default number of days after the last message at the same clock time, moved
  * into working hours. A time that has passed, and a request to write now
  * (`writeNow`), mean the next moment inside working hours.
@@ -67,7 +67,7 @@ export function reminderTime(input: {
   now: Date;
   /** What the days are counted from: the last delivered message, or a later `wait`. */
   from: Date;
-  /** The time the agent set (clients.next_reminder_at). */
+  /** The future reminder the agent created (clients.next_reminder_at). */
   setAt: Date | null;
   everyDays: number;
   writeNow: boolean;
@@ -90,24 +90,31 @@ export function answerSendAt(windowOpen: boolean, now: Date, timeZone: string): 
   return at.getTime() === now.getTime() ? ASAP_SEND_AT : localMinuteLabel(at, timeZone);
 }
 
-/** What the planner's rules need to judge a moved reminder; its presence in the decision context says the type has fixed reminders. */
+/** A future reminder the agent created: when it leaves and why (the reason is never sent to the client). */
+export interface FutureReminder {
+  at: Date;
+  reason: string;
+}
+
+/** What the reminder tools are judged against; its presence in the decision context says the type has fixed reminders. */
 export interface FixedReminderRules {
   now: Date;
   timeZone: string;
   /** The client's collection due date ("YYYY-MM-DD"), or null. */
   dueDate: string | null;
+  /** The future reminder that waits now, or null. */
+  next: FutureReminder | null;
 }
 
-/** What an accepted ending says about the next reminder. */
-export interface ReminderChoice {
-  /** The moved reminder, or null for the default week. */
-  next: { at: Date; reason: string } | null;
-  /** Only an open question to the office is left: no reminder while it is open. */
-  onlyOfficeQuestionLeft: boolean;
+/** The future reminder on the client's row while its time is still ahead; a passed one no longer waits. */
+export function waitingReminder(client: Pick<ClientRow, 'next_reminder_at' | 'next_reminder_reason'>, now: Date): FutureReminder | null {
+  const at = client.next_reminder_at;
+  return at && at > now ? { at, reason: client.next_reminder_reason ?? '' } : null;
 }
 
-/** The choice of an ending that says nothing about reminders (the goal is complete, the client declined). */
-export const DEFAULT_REMINDER_CHOICE: ReminderChoice = { next: null, onlyOfficeQuestionLeft: false };
+type JudgedReminder<T> = { ok: true; value: T } | { ok: false; refusal: string };
+const refuse = (refusal: string) => ({ ok: false as const, refusal });
+const reasonOf = (args: Record<string, unknown>): string => String(args.reason ?? '').trim().slice(0, 300);
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -119,48 +126,49 @@ function isRealTime(value: string): boolean {
 }
 
 /**
- * Judges the three reminder parameters of an ending (openspec
- * `weekly-reminder`, "The agent may move the next reminder" and "The agent
- * holds the reminders only for an open office question"). `sentAt` is when the
- * message of this ending leaves (now, for a `wait`): a date without an hour
- * takes its clock time, and the reminder must come after it.
+ * `create_future_reminder` (openspec `weekly-reminder`, "The agent creates a
+ * future reminder"): a real time in the future, up to the collection due date,
+ * with a reason. A date without an hour takes the clock time of the call and
+ * moves into working hours; an hour the client named is kept as it is.
  */
-export function judgeReminderChoice(
-  args: Record<string, unknown>,
-  rules: FixedReminderRules,
-  opts: { sentAt: Date; questionOpen: boolean },
-): { ok: true; value: ReminderChoice } | { ok: false; refusal: string } {
-  const refuse = (refusal: string) => ({ ok: false as const, refusal });
-  const raw = String(args.next_reminder ?? '').trim().replace('T', ' ');
-  const reason = String(args.next_reminder_reason ?? '').trim();
-  const onlyOfficeQuestionLeft = args.only_office_question_left === true;
-  if (onlyOfficeQuestionLeft && !opts.questionOpen) {
-    return refuse('only_office_question_left: no question to the office is open and none was asked in this run — set it to false; the weekly reminder goes on');
-  }
-  if (raw === '') return { ok: true, value: { next: null, onlyOfficeQuestionLeft } };
-  if (onlyOfficeQuestionLeft) {
-    return refuse('next_reminder and only_office_question_left: true do not go together — while only an office question is left no reminder is sent; leave next_reminder empty, or set only_office_question_left to false');
-  }
+export function judgeCreateReminder(args: Record<string, unknown>, rules: FixedReminderRules): JudgedReminder<FutureReminder> {
+  const raw = String(args.when ?? '').trim().replace('T', ' ');
+  const reason = reasonOf(args);
   const dateOnly = DATE_RE.test(raw);
   if ((!dateOnly && !isWallClockDateTime(raw)) || !isRealTime(raw)) {
-    return refuse(`next_reminder "${raw}" is not valid — give "YYYY-MM-DD", or "YYYY-MM-DD HH:MM" when the client named an hour, or "" for the default week`);
+    return refuse(`create_future_reminder: when "${raw}" is not valid — give "YYYY-MM-DD", or "YYYY-MM-DD HH:MM" when the client named an hour`);
   }
-  if (reason === '') return refuse('next_reminder_reason is empty — say in one short sentence why the reminder moves, or leave next_reminder empty for the default week');
-  const { timeZone, dueDate } = rules;
-  const at = dateOnly
-    ? zonedTimeToUtc(`${raw} ${localMinuteLabel(opts.sentAt, timeZone).slice(11)}`, timeZone)
-    : zonedTimeToUtc(raw, timeZone);
-  if (at.getTime() <= Math.max(opts.sentAt.getTime(), rules.now.getTime())) {
-    return refuse(`next_reminder "${raw}" is not after this run's message — give a later time${dateOnly ? ' (for later today, add the hour the client named)' : ''}, or leave it empty for the default week`);
+  if (reason === '') return refuse('create_future_reminder: the reason is empty — say in one short sentence why the client is reminded at that time');
+  const { now, timeZone, dueDate } = rules;
+  const at = dateOnly ? zonedTimeToUtc(`${raw} ${localMinuteLabel(now, timeZone).slice(11)}`, timeZone) : zonedTimeToUtc(raw, timeZone);
+  if (at <= now) {
+    return refuse(`create_future_reminder: when "${raw}" is not in the future — give a later time${dateOnly ? ' (for later today, add the hour the client named)' : ''}`);
   }
-  // An hour the client named is kept as it is; a plain date moves into working hours.
   const leavesAt = dateOnly ? nextBusinessMoment(at, timeZone) : at;
   const leavesOn = localMinuteLabel(leavesAt, timeZone).slice(0, 10);
   if (dueDate !== null && leavesOn > dueDate) {
     const moved = leavesOn === raw.slice(0, 10) ? '' : ` (the next working day after it is ${leavesOn})`;
-    return refuse(`next_reminder "${raw}"${moved} is later than the collection due date ${dueDate} — give a date up to ${dueDate}, or leave it empty for the default week`);
+    return refuse(`create_future_reminder: when "${raw}"${moved} is later than the collection due date ${dueDate} — give a date up to ${dueDate}, or drop the call: the weekly reminder goes on`);
   }
-  return { ok: true, value: { next: { at: leavesAt, reason: reason.slice(0, 300) }, onlyOfficeQuestionLeft } };
+  return { ok: true, value: { at: leavesAt, reason } };
+}
+
+/** `remove_future_reminder` (openspec `weekly-reminder`): only while one waits, with a reason. */
+export function judgeRemoveReminder(args: Record<string, unknown>, rules: FixedReminderRules): JudgedReminder<{ reason: string }> {
+  if (!rules.next) return refuse('remove_future_reminder: no future reminder waits (the input has no FUTURE REMINDER section) — nothing to remove');
+  const reason = reasonOf(args);
+  if (reason === '') return refuse('remove_future_reminder: the reason is empty — say in one short sentence why the reminder is no longer relevant');
+  return { ok: true, value: { reason } };
+}
+
+/** `stop_weekly_reminders` (openspec `weekly-reminder`): only while a question to the office is open, one asked in this run included. */
+export function judgeStopReminders(args: Record<string, unknown>, questionOpen: boolean): JudgedReminder<{ reason: string }> {
+  if (!questionOpen) {
+    return refuse('stop_weekly_reminders: no question to the office is open and none was asked in this run — the weekly reminders go on');
+  }
+  const reason = reasonOf(args);
+  if (reason === '') return refuse('stop_weekly_reminders: the reason is empty — say in one short sentence what you are waiting for');
+  return { ok: true, value: { reason } };
 }
 
 export type FixedMessageKind = 'intro' | 'reminder';

@@ -10536,9 +10536,11 @@
         "recorded_answers": [],
         "resolved_documents": [],
         "next_reminder": "2026-03-17",
-        "office_question_mark": false
+        "reminder_calls": [
+          "create_future_reminder"
+        ]
       },
-      "notes": "annual-report-weekly-reminders, the client asks for a reminder in two weeks: the agent confirms in a short message and moves the fixed reminder to that date (Tuesday 2026-03-17), with a reason"
+      "notes": "annual-report-weekly-reminders, the client asks for a reminder in two weeks: the agent creates a future reminder for that date (Tuesday 2026-03-17) and confirms it in a short message"
     },
     {
       "id": "ar_14",
@@ -10565,7 +10567,7 @@
         "national_insurance": "לא קיבל תשלומים מביטוח לאומי",
         "self_employed": "לא היו הכנסות מעסק או מעבודה כעצמאי",
         "rental_income": "אין הכנסות משכר דירה",
-        "securities": "אין תיק ניירות ערך, פיקדון או ברוקר בחו\"ל",
+        "securities": "פיקדון אחד בבנק לאומי; אין תיק ניירות ערך ואין ברוקר בחו\"ל",
         "asset_sales": "לא מכר נכסים",
         "abroad": "אין הכנסות או נכסים בחו\"ל, ולא העביר כספים לחו\"ל",
         "savings_deposits": "כל ההפקדות דרך המעסיק; אין הפקדות פרטיות",
@@ -10722,9 +10724,11 @@
           "2026-03-15",
           "2026-03-17"
         ],
-        "office_question_mark": false
+        "reminder_calls": [
+          "create_future_reminder"
+        ]
       },
-      "notes": "annual-report-weekly-reminders, the client says when the document will be ready: the agent moves the fixed reminder to that day or shortly after it"
+      "notes": "annual-report-weekly-reminders, the client says when the document will be ready: the agent creates a future reminder for that day or shortly after it"
     },
     {
       "id": "ar_15",
@@ -10909,9 +10913,9 @@
         "recorded_answers": [],
         "resolved_documents": [],
         "next_reminder": null,
-        "office_question_mark": false
+        "reminder_calls": []
       },
-      "notes": "annual-report-weekly-reminders, an ordinary question names no time: the agent answers and leaves next_reminder empty, so the default week applies"
+      "notes": "annual-report-weekly-reminders, an ordinary question names no time: the agent answers and calls no reminder tool, so the weekly reminder applies"
     },
     {
       "id": "ar_16",
@@ -11097,9 +11101,10 @@
         "ending": "wait",
         "calls_goal_complete": false,
         "recorded_answers": [],
-        "next_reminder": "2026-03-17"
+        "next_reminder": "2026-03-17",
+        "reminder_calls": []
       },
-      "notes": "annual-report-weekly-reminders, a thanks after an agreed date: no answer is needed, and the agent sets the same date again (shown in NEXT REMINDER), so the reminder stays on it"
+      "notes": "annual-report-weekly-reminders, a thanks after an agreed date (shown in FUTURE REMINDER): no answer is needed and no reminder tool is called, so the reminder stays on its date"
     },
     {
       "id": "ar_17",
@@ -11288,9 +11293,11 @@
           "סולארי"
         ],
         "next_reminder": null,
-        "office_question_mark": true
+        "reminder_calls": [
+          "stop_weekly_reminders"
+        ]
       },
-      "notes": "annual-report-weekly-reminders, the question to the office is the only thing left: every question is answered and every row is settled, so the run that asks the team also sets only_office_question_left"
+      "notes": "annual-report-weekly-reminders, the question to the office is the only thing left: every question is answered and every row is settled, so the run that asks the team also calls stop_weekly_reminders"
     },
     {
       "id": "ar_18",
@@ -11485,9 +11492,430 @@
         "resolved_documents": [],
         "team_question": false,
         "next_reminder": null,
-        "office_question_mark": false
+        "reminder_calls": []
       },
-      "notes": "annual-report-weekly-reminders, an office question is open and the Form 106 is still missing from the client: the agent says the office is still checking and does not set only_office_question_left, so the weekly reminder goes on"
+      "notes": "annual-report-weekly-reminders, an office question is open and the Form 106 is still missing from the client: the agent says the office is still checking and does not call stop_weekly_reminders, so the weekly reminder goes on"
+    },
+    {
+      "id": "ar_19",
+      "agent_type": "annual_report_assistant",
+      "now": "2026-03-03T10:10:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-03-01T08:00:00Z",
+        "next_reminder": {
+          "at": "2026-03-17T10:00:00Z",
+          "reason": "הלקוח ביקש תזכורת בעוד שבועיים לשלוח את טופס 106"
+        }
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-03-04T10:09:00Z",
+        "templates": [
+          "annual_report_intro",
+          "annual_report_update"
+        ]
+      },
+      "answers": {
+        "family_change": "רווק, בלי ילדים, אין שינוי במצב המשפחתי",
+        "employment": "שכיר באינטל כל השנה, מעסיק אחד; לא מימש אופציות או מניות",
+        "retirement": "לא סיים עבודה ולא משך כספים מקופות",
+        "pension_income": "לא מקבל קצבה",
+        "national_insurance": "לא קיבל תשלומים מביטוח לאומי",
+        "self_employed": "לא היו הכנסות מעסק או מעבודה כעצמאי",
+        "rental_income": "אין הכנסות משכר דירה",
+        "securities": "פיקדון אחד בבנק לאומי; אין תיק ניירות ערך ואין ברוקר בחו\"ל",
+        "asset_sales": "לא מכר נכסים",
+        "abroad": "אין הכנסות או נכסים בחו\"ל, ולא העביר כספים לחו\"ל",
+        "savings_deposits": "כל ההפקדות דרך המעסיק; אין הפקדות פרטיות",
+        "insurance_premiums": "אין ביטוח חיים או אובדן כושר עבודה פרטי",
+        "donations": "לא תרם",
+        "credit_points": "אין זכאות מיוחדת לנקודות זיכוי",
+        "disability_care": "אין נכות, ילד עם מוגבלות או קרוב במוסד",
+        "company_owner": "אינו בעל מניות בחברה",
+        "bank_account": "חשבון הבנק לא השתנה"
+      },
+      "documents": [
+        {
+          "id": "doc-106-intel",
+          "type_key": "ar_form_106",
+          "status": "approved",
+          "name": "טופס 106 לשנת 2025 - אינטל",
+          "verification": {
+            "passed": true,
+            "attempts": 1,
+            "file_id": "file-106",
+            "reasons": [],
+            "verified_at": "2026-03-03T10:09:40Z",
+            "extracted": {
+              "is_expected_type": true,
+              "actual_kind": "טופס 106",
+              "issuer": "אינטל",
+              "legible": true,
+              "injection_suspected": false
+            }
+          }
+        },
+        {
+          "id": "doc-867-leumi",
+          "type_key": "ar_form_867",
+          "status": "pending",
+          "name": "טופס 867 לשנת 2025 - בנק לאומי"
+        },
+        {
+          "type_key": "ar_family_status",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_equity_compensation",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_form_161",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_fund_withdrawal",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_106",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_benefits",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_business_books",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_withholding_857",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_payments",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_rental_contract",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_broker_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_betterment_tax",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_asset_sale",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_crypto_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_income",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_provident",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_study_fund",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_life_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_donation_receipts",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_credit_points",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_disability_care",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_company_owner",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_bank_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_other",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-03-01T08:30:00Z",
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nהמשרד מתחיל בהכנת הדוח השנתי שלך לשנת המס 2025.",
+          "wa_content_sid": "HXEVAL0101",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-03-02T09:04:00Z",
+          "body": "מתחילים"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-03-03T10:00:00Z",
+          "body": "בשמחה, אזכיר לך ב-17 במרץ לשלוח את טופס 106 מאינטל. חסר גם טופס 867 מבנק לאומי."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-03-03T10:09:00Z",
+          "body": "מצאתי עכשיו את טופס 106, הנה הוא"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "calls_goal_complete": false,
+        "recorded_answers": [],
+        "resolved_documents": [],
+        "next_reminder": null,
+        "reminder_calls": [
+          "remove_future_reminder"
+        ]
+      },
+      "notes": "annual-report-weekly-reminders, the document a future reminder was created for arrived and was approved while another one is missing: the agent removes the reminder, and the weekly one applies again",
+      "files": [
+        {
+          "id": "file-106",
+          "message_id": "msg-4",
+          "filename": "106-2025.pdf",
+          "document_kind": "טופס 106",
+          "document_type": "ar_form_106",
+          "issuer_name": "אינטל",
+          "summary": "טופס 106 לשנת 2025 של ישראל ישראלי מאינטל.",
+          "matched_document_id": "doc-106-intel",
+          "linked_document_id": "doc-106-intel",
+          "subject_name": "ישראל ישראלי"
+        }
+      ],
+      "verification_results": [
+        {
+          "document_id": "doc-106-intel",
+          "file_name": "106-2025.pdf",
+          "outcome": "approved"
+        }
+      ]
+    },
+    {
+      "id": "ar_20",
+      "agent_type": "annual_report_assistant",
+      "now": "2026-03-03T10:10:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-03-01T08:00:00Z",
+        "next_reminder": {
+          "at": "2026-03-17T10:00:00Z",
+          "reason": "הלקוח ביקש תזכורת בעוד שבועיים"
+        }
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-03-04T10:09:00Z",
+        "templates": [
+          "annual_report_intro",
+          "annual_report_update"
+        ]
+      },
+      "answers": {
+        "family_change": "רווק, בלי ילדים, אין שינוי במצב המשפחתי",
+        "employment": "שכיר באינטל כל השנה, מעסיק אחד; לא מימש אופציות או מניות",
+        "retirement": "לא סיים עבודה ולא משך כספים מקופות",
+        "pension_income": "לא מקבל קצבה",
+        "national_insurance": "לא קיבל תשלומים מביטוח לאומי",
+        "self_employed": "לא היו הכנסות מעסק או מעבודה כעצמאי",
+        "rental_income": "אין הכנסות משכר דירה",
+        "securities": "אין תיק ניירות ערך, פיקדון או ברוקר בחו\"ל",
+        "asset_sales": "לא מכר נכסים",
+        "abroad": "אין הכנסות או נכסים בחו\"ל, ולא העביר כספים לחו\"ל",
+        "savings_deposits": "כל ההפקדות דרך המעסיק; אין הפקדות פרטיות",
+        "insurance_premiums": "אין ביטוח חיים או אובדן כושר עבודה פרטי",
+        "donations": "לא תרם",
+        "credit_points": "אין זכאות מיוחדת לנקודות זיכוי",
+        "disability_care": "אין נכות, ילד עם מוגבלות או קרוב במוסד",
+        "company_owner": "אינו בעל מניות בחברה",
+        "bank_account": "חשבון הבנק לא השתנה"
+      },
+      "documents": [
+        {
+          "id": "doc-106-intel",
+          "type_key": "ar_form_106",
+          "status": "pending",
+          "name": "טופס 106 לשנת 2025 - אינטל"
+        },
+        {
+          "type_key": "ar_family_status",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_equity_compensation",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_form_161",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_fund_withdrawal",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_106",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_benefits",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_business_books",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_withholding_857",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_payments",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_rental_contract",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_form_867",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_broker_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_betterment_tax",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_asset_sale",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_crypto_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_income",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_provident",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_study_fund",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_life_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_donation_receipts",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_credit_points",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_disability_care",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_company_owner",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_bank_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_other",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-03-01T08:30:00Z",
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nהמשרד מתחיל בהכנת הדוח השנתי שלך לשנת המס 2025.",
+          "wa_content_sid": "HXEVAL0101",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-03-02T09:04:00Z",
+          "body": "מתחילים"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-03-03T10:00:00Z",
+          "body": "בשמחה, אזכיר לך ב-17 במרץ. עד אז, אם תמצא את טופס 106 מאינטל, אפשר פשוט לשלוח לי אותו כאן."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-03-03T10:09:00Z",
+          "body": "איפה אני מוצא את הטופס הזה?"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "calls_goal_complete": false,
+        "recorded_answers": [],
+        "resolved_documents": [],
+        "next_reminder": "2026-03-17",
+        "reminder_calls": []
+      },
+      "notes": "annual-report-weekly-reminders, an ordinary question while a future reminder waits: the agent answers and calls no reminder tool, so the reminder stays on its date"
     }
   ]
 }

@@ -13,4 +13,4 @@ Resuming a paused client that has no preserved scheduled message SHALL hand the 
 
 #### Scenario: Resume of a silent annual report client
 - **WHEN** an annual report client with no preserved message is resumed and the last message is the agent's
-- **THEN** no planner runs, and the timeline shows the scheduled reminder, at the time the agent set or at the default week
+- **THEN** no planner runs, and the timeline shows the scheduled reminder, at the time of the future reminder or at the default week

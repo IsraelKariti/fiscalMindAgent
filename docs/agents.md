@@ -960,7 +960,7 @@ type ids alone live in the leaf `src/agents/collectorTypes.ts`
 | --- | --- | --- |
 | `catalog` | `CAPITAL_DOCUMENT_CATALOG` (17 types) | `ANNUAL_REPORT_DOCUMENT_CATALOG` (26 types, keys prefixed `ar_`; the source documents of Form 1301, from `docs/annual-report-documents.html`) |
 | `promptTemplate` | the files of `declarationOfCapital/prompt/` | the files of `annualReport/prompt/` |
-| `tools` | `DECISION_TOOLS` | `ANNUAL_REPORT_TOOLS`: no `state_cost` / `state_vehicle`, plus `record_answer`; its own messages, `wait` and `ask_team` |
+| `tools` | `DECISION_TOOLS` | `ANNUAL_REPORT_TOOLS`: no `state_cost` / `state_vehicle`, plus `record_answer` and three reminder tools; its own messages, `wait` and `ask_team` |
 | `followUps` | `'planner'` — the planner writes every message and picks its time | `{ everyDays: 7 }` — the planner only answers; code sends the first message and the weekly reminder |
 | `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — seventeen predefined questions asked in the chat |
 | `questions` | none | `annualReport/questions.ts` (17 questions in the order of Form 1301; keys are stored, never rename one) |
@@ -972,8 +972,8 @@ type ids alone live in the leaf `src/agents/collectorTypes.ts`
 planner runs only when something waits for an answer. Everything else is code:
 
 - `weeklyReminder.ts` holds the pure rules: `nextStep` (answer / intro /
-  reminder), `reminderTime`, `answerSendAt`, `judgeReminderChoice`,
-  `fixedMessage`. `weeklyReminderSend.ts` is the database wiring.
+  reminder), `reminderTime`, `answerSendAt`, `judgeCreateReminder`,
+  `judgeRemoveReminder`, `judgeStopReminders`, `fixedMessage`. `weeklyReminderSend.ts` is the database wiring.
 - The two texts are approved templates of the type: purpose `intro`
   (`annual_report_intro`) and purpose `reopen` (`annual_report_update`). With
   one missing, nothing is sent and the client shows the failed state with the
@@ -981,10 +981,14 @@ planner runs only when something waits for an answer. Everything else is code:
 - A silent client is reminded 7 days after the last delivered message, in
   working hours (Sunday to Thursday, 09:00-17:00, no holiday). A client message
   cancels the waiting reminder, and its row is deleted.
-- Every ending of the planner carries `next_reminder` + `next_reminder_reason`
-  (a moved time, for one reminder: `clients.next_reminder_at`) and
-  `only_office_question_left` (`team_questions.holds_reminders`: no reminder
-  while that question is open). Empty values return to the default week.
+- Three planner tools change that, and none of them ends the run or carries a
+  text: `create_future_reminder(when, reason)` (one per client,
+  `clients.next_reminder_at` + `next_reminder_reason`; the same fixed text at
+  that time, no weekly reminder before it; it stays until it is sent, replaced
+  or removed, also when the client writes), `remove_future_reminder(reason)`,
+  and `stop_weekly_reminders(reason)` (only while an office question is open:
+  `team_questions.weekly_stopped_reason`; cleared at the start of every planner
+  run, and it ends with the question). The endings say nothing about reminders.
 - A retry keeps the reminder's time; only "write now" on a waiting agent plans it
   for the next moment inside working hours. The reminder has no redraft control.
 - An answer takes no `send_at`: at once inside the 24h window, else at the next

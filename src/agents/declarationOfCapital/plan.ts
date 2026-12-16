@@ -20,7 +20,7 @@ import { sendClaimedDocumentsEmail, sendGoalCompleteEmail, sendTeamQuestionEmail
 import { teamQuestionAddressee } from './teamQuestions.js';
 import { applicableFilePairs, fileMatchesDocument, isQuarantined } from '../shared/fileEvidence.js';
 import { plannerFenceToken, sanitizeInline, sanitizeUntrusted } from '../shared/promptSafety.js';
-import { lastInboundMessageAt, resolveSendAt, rollBlockedSendAt } from '../shared/sendAtGuard.js';
+import { lastInboundMessageAt, localMinuteLabel, resolveSendAt, rollBlockedSendAt } from '../shared/sendAtGuard.js';
 import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
 import { capitalClientTaxYear } from '../shared/taxYear.js';
 import { getCatalogType } from './catalog.js';
@@ -51,6 +51,7 @@ import {
   documentFetchDetail,
   tieResultText,
   toolResultText,
+  reminderToolDetail,
   waitDetail,
   type CompanySplitDetail,
   type RunEnding,
@@ -61,8 +62,8 @@ import type { ExecuteOutcome } from '../../llm/toolLoop.js';
 import { vehicleFactsLine } from './vehicleDeclaration.js';
 import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { decide, type DecideResult } from './decide.js';
-import { describeCall, describeCalls, inExecutionOrder, isChecklistTool, isTerminalTool, parseTurnCalls, type ParsedToolCall, type ToolCall } from './decisionTools.js';
-import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeRecordAnswer, judgeTies, judgeWait, type RecordedAnswer, type RunJudgeState } from './decisionJudge.js';
+import { describeCall, describeCalls, inExecutionOrder, isChecklistTool, isReminderTool, isTerminalTool, parseTurnCalls, type ParsedToolCall, type ToolCall } from './decisionTools.js';
+import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeRecordAnswer, judgeReminderTool, judgeTies, judgeWait, type RecordedAnswer, type RunJudgeState } from './decisionJudge.js';
 import {
   allowedDocumentFetchActions,
   type DecisionContext,
@@ -87,7 +88,7 @@ import type { AgentContext } from '../types.js';
 import type { ClientAnswerRow, ClientDocumentRow, ClientRow, ClientFileRow, MessageRow, TeamQuestionRow } from '../../db/types.js';
 import { missingTemplateReason, splitTemplatesByPurpose } from './templatePurpose.js';
 import { handleClientDecline } from './clientDecline.js';
-import { DEFAULT_REMINDER_CHOICE, type ReminderChoice } from './weeklyReminder.js';
+import { waitingReminder, type FixedReminderRules, type FutureReminder } from './weeklyReminder.js';
 import { planAfterWait } from './weeklyReminderSend.js';
 
 /**
@@ -283,13 +284,15 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
  */
 export async function planFollowUp(ctx: AgentContext): Promise<void> {
   const run = await loadPlanningContext(ctx);
+  // The stop of the weekly reminders holds until the next run, which decides again (openspec `weekly-reminder`).
+  if (run.profile.followUps !== 'planner') await teamQuestions.setWeeklyStopped(run.clientId, null);
   const result = await askPlanner(run);
   const ended = run.state.ended;
   if (result.ended === 'terminal' && ended) {
     recordConclude(run, runEndingOf(ended, result.turns));
     // `wait` with fixed reminders (openspec `weekly-reminder`): no answer now, and the week starts here.
     const { followUps } = run.profile;
-    if (ended.kind === 'wait' && followUps !== 'planner') await planAfterWait(run.ctx, run.profile, followUps.everyDays, String(ended.call.args.reason ?? '').trim());
+    if (ended.kind === 'wait' && followUps !== 'planner') await planAfterWait(run.ctx, run.profile, followUps.everyDays);
     return;
   }
   // No ending (openspec `planner-answer-tools`, "A run ends with exactly one ending"): the gate row of the last turn says so, the conclude step records the failure.
@@ -320,7 +323,7 @@ function runEndingOf(ended: RunEnded, turns: number): RunEnding {
  * One turn of the loop (openspec `planner-answer-tools`, "Each call is judged
  * and executed on its own"): the `tool_calls` check per call, then the calls
  * in the fixed safe order — the checklist units, the ties (verified at once),
- * the team question, the fetch action, the terminal call — each judged against
+ * the team question, the reminder tools, the fetch action, the terminal call — each judged against
  * the live context and answered with its result; a refused call is answered
  * with the refusal and the turn goes on. One `validate_message` row per turn.
  */
@@ -348,6 +351,7 @@ async function executeTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: nu
     await runChecklistUnits(run, ctx, checks);
     await runTies(run, ctx);
     await runAskTeam(run, ctx);
+    await runReminderTools(run);
     runDocumentFetch(run, ctx);
     await runTerminals(run, ctx);
   }
@@ -566,6 +570,40 @@ async function runAskTeam(run: PlanRun, ctx: DecisionContext): Promise<void> {
   }
 }
 
+/**
+ * The reminder calls of the turn (openspec `weekly-reminder`): each judged
+ * against the reminder that waits at that moment and applied at once — the
+ * future reminder on the client, the stop on the open question. Nothing is
+ * scheduled here: the delivery of the run's message, or `wait`, reads them.
+ */
+async function runReminderTools(run: PlanRun): Promise<void> {
+  for (const call of run.calls.filter((c) => isReminderTool(c.name))) {
+    const judged = judgeReminderTool(call, buildDecisionContext(run), judgeStateOf(run.state));
+    if (!judged.ok) {
+      refuseCall(run, call, judged.refusal);
+      continue;
+    }
+    const step = judged.value;
+    if (step.kind === 'stop') {
+      if (!(await teamQuestions.setWeeklyStopped(run.clientId, step.reason))) {
+        refuseCall(run, call, 'stop_weekly_reminders: the question to the office was closed in the meantime — the weekly reminders go on');
+        continue;
+      }
+    } else {
+      await setFutureReminder(run, step.kind === 'create' ? step.next : null);
+    }
+    recordToolStep(run, call, reminderToolDetail(call, step, step.kind === 'create' ? localMinuteLabel(step.next.at, env.ACCOUNTANT_TIMEZONE) : null));
+    publishClientUpdated(run.clientId);
+  }
+}
+
+/** Stores or clears the client's future reminder, on the row and on this run's copy of it. */
+async function setFutureReminder(run: PlanRun, next: FutureReminder | null): Promise<void> {
+  await clients.setNextReminder(run.clientId, next);
+  run.client.next_reminder_at = next?.at ?? null;
+  run.client.next_reminder_reason = next?.reason ?? null;
+}
+
 /** The `document_fetch` call of the turn: judged now, applied with this run's message (or the goal completion). */
 function runDocumentFetch(run: PlanRun, ctx: DecisionContext): void {
   for (const call of run.calls.filter((c) => c.name === 'document_fetch')) {
@@ -624,21 +662,8 @@ async function declineRun(run: PlanRun, call: ParsedToolCall): Promise<void> {
     return;
   }
   run.state.ended = { kind: 'client_declined', call };
-  await storeReminderChoice(run, DEFAULT_REMINDER_CHOICE);
   recordToolStep(run, call, { tool: call.name, ...(call.turn !== undefined ? { turn: call.turn } : {}), reasoning: judged.value.reasoning, applied: true, reason: 'the client declined: the decline routine answers and pauses' });
   await handleClientDecline(run.ctx, 'planner');
-}
-
-/**
- * store_reminder_choice — what the accepted ending says about the next fixed
- * reminder (openspec `weekly-reminder`): the moved time on the client and the
- * office mark on the open question, empty values included, so the last run
- * always decides. Nothing for a type whose planner writes the follow-ups.
- */
-async function storeReminderChoice(run: PlanRun, choice: ReminderChoice): Promise<void> {
-  if (run.profile.followUps === 'planner') return;
-  await clients.setNextReminder(run.clientId, choice.next);
-  await teamQuestions.setHoldsReminders(run.clientId, choice.onlyOfficeQuestionLeft);
 }
 
 /**
@@ -651,7 +676,7 @@ async function storeReminderChoice(run: PlanRun, choice: ReminderChoice): Promis
  * send behind a "waiting" client.
  */
 async function waitRun(run: PlanRun, call: ParsedToolCall): Promise<void> {
-  const judged = judgeWait(call, judgeStateOf(run.state), run.ctx.hints?.trigger ?? null, buildDecisionContext(run));
+  const judged = judgeWait(call, judgeStateOf(run.state), run.ctx.hints?.trigger ?? null);
   if (!judged.ok) {
     refuseCall(run, call, judged.refusal);
     return;
@@ -660,11 +685,11 @@ async function waitRun(run: PlanRun, call: ParsedToolCall): Promise<void> {
     throw new Error(`waitRun: client ${run.clientId} has a scheduled send — a waiting run must leave nothing scheduled`);
   }
   run.state.ended = { kind: 'wait', call };
-  const { reason, reminder } = judged.value;
-  // With fixed reminders the run leaves a scheduled reminder, or the waiting stamp while only the office question is left (planAfterWait).
-  if (reminder) await storeReminderChoice(run, reminder);
-  else await clients.markWaiting(run.clientId, reason);
-  recordToolStep(run, call, waitDetail(call, { reason, reminder }));
+  const { reason } = judged.value;
+  const fixedReminders = run.profile.followUps !== 'planner';
+  // With fixed reminders the run leaves a scheduled reminder, or the waiting stamp while they are stopped (planAfterWait).
+  if (!fixedReminders) await clients.markWaiting(run.clientId, reason);
+  recordToolStep(run, call, waitDetail(call, { reason, fixedReminders }));
   publishClientUpdated(run.clientId);
 }
 
@@ -1019,9 +1044,14 @@ function buildDecisionContext(run: PlanRun): DecisionContext {
     openTeamQuestion: openTeamQuestionOf(run.teamQuestions),
     // The token of this client's prompt: an outgoing text that repeats it is refused (openspec `planner-prompt-caching`).
     fenceToken: plannerFenceToken(run.client.id, env.SECRET_ENC_KEY),
-    // Fixed reminders (openspec `weekly-reminder`): code picks the send time, the ending says what the next reminder does.
-    ...(run.profile.followUps === 'planner' ? {} : { fixedReminders: { now: new Date(), timeZone: env.ACCOUNTANT_TIMEZONE, dueDate: clientDueDate(run.client) } }),
+    // Fixed reminders (openspec `weekly-reminder`): code picks the send time, and the reminder tools are judged against the reminder that waits now.
+    ...(run.profile.followUps === 'planner' ? {} : { fixedReminders: fixedReminderRules(run.client) }),
   };
+}
+
+function fixedReminderRules(client: ClientRow): FixedReminderRules {
+  const now = new Date();
+  return { now, timeZone: env.ACCOUNTANT_TIMEZONE, dueDate: clientDueDate(client), next: waitingReminder(client, now) };
 }
 
 /** The client's question still waiting for the team, as the gate reads it (openspec `team-questions`). */
@@ -1698,7 +1728,7 @@ async function completeGoal(run: PlanRun, call: ParsedToolCall): Promise<void> {
     return;
   }
   run.state.ended = { kind: 'goal_complete', call };
-  await storeReminderChoice(run, DEFAULT_REMINDER_CHOICE);
+  if (run.client.next_reminder_at) await setFutureReminder(run, null);
   // No message is drafted on this path; a fresh offer can't happen here (no
   // pending matching document left), but cancel/agreed actions still need to land.
   const fetch = documentFetchDecisionOf(run);
@@ -1796,8 +1826,6 @@ interface ReplyInput {
   message: FollowUpMessage;
   sendAt: string;
   reasoning: string;
-  /** What happens to the next fixed reminder; null for a type without them. */
-  reminder: ReminderChoice | null;
   call: ParsedToolCall;
 }
 
@@ -1832,8 +1860,6 @@ async function scheduleReply(run: PlanRun, decision: ReplyInput): Promise<void> 
   // WhatsApp only (openspec `planner-answer-schema`): the message is free-form text or a rendered template.
   const message = decision.message;
   const body = message.kind === 'freeform' ? message.body : message.renderedBody;
-  // Before the draft: the delivery reads it to schedule the next reminder (openspec `weekly-reminder`).
-  if (decision.reminder) await storeReminderChoice(run, decision.reminder);
   const { messageId } = await scheduleDraftMessage(clientId, {
     channel: message.channel,
     subject: '',
@@ -1858,7 +1884,6 @@ async function scheduleReply(run: PlanRun, decision: ReplyInput): Promise<void> 
     requested: resolved.requested,
     rolled: sendAtGuard.rolled,
     chars: body.length,
-    reminder: decision.reminder,
     templateName: message.kind === 'template' ? (run.waState.templates.find((t) => t.content_sid === message.contentSid)?.name ?? null) : null,
   });
   recordToolStep(

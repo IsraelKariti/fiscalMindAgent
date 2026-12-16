@@ -116,6 +116,10 @@ export type AuditAction =
   // `team-questions`): the tool step, and the closing by a person in the
   // workspace (detail.how = 'answered' | 'handled_outside').
   | 'ask_team'
+  // The annual report agent's reminder tools (openspec `weekly-reminder`): one step per call.
+  | 'create_future_reminder'
+  | 'remove_future_reminder'
+  | 'stop_weekly_reminders'
   | 'team_question.closed'
   // LEGACY — the apply phase before the per-tool steps (one row per decision
   // field, `withhold_reply` for a collecting answer). No code writes these any

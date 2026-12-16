@@ -13,7 +13,7 @@ The tools offered SHALL be exactly these, with these parameters; every parameter
 - `set_required(document_id, resolution, evidence_message_id, evidence_quote)`: `resolution` one of `required`, `not_required`; the evidence is the client's own words.
 - `add_instance(anchor_document_id, name, description, already_provided, file_ids, paper_key, evidence_message_id, evidence_quote, proven_by_file_id)`: one concrete item under a catalog row; `paper_key` one of the catalog papers or empty; exactly one of the evidence pair or `proven_by_file_id` is non-empty. The result names the created row's id; with `file_ids` it also carries each file's verdict.
 - `state_cost(document_id, instance_name, amount, currency, evidence_message_id, evidence_quote)`: a purchase cost the client stated in the chat, for an existing item (`document_id` set, `instance_name` empty) or for an item added in the same turn (`document_id` empty, `instance_name` equal to that `add_instance` call's `name`); an item added in an earlier turn is named by the id its result returned.
-- `state_vehicle`, `retire_document`, `set_company`, `ask_team(question, reason)`, `document_fetch(action, provider, document_keys)`: parameters unchanged. The annual report type SHALL differ in three tools: its `send_whatsapp_text` and `send_whatsapp_template` have no `send_at`, and these two and `wait` carry `next_reminder`, `next_reminder_reason` and `only_office_question_left` (capability `annual-report-agent`).
+- `state_vehicle`, `retire_document`, `set_company`, `ask_team(question, reason)`, `document_fetch(action, provider, document_keys)`: parameters unchanged. For the annual report type, `send_whatsapp_text` and `send_whatsapp_template` SHALL have no `send_at`, and three more tools SHALL be offered: `create_future_reminder(when, reason)`, `remove_future_reminder(reason)` and `stop_weekly_reminders(reason)`. They are not terminal, they take effect at once, and their rules are in the capability `weekly-reminder`.
 
 #### Scenario: Cost of a new item in the same turn
 - **WHEN** the model calls `add_instance(anchor_document_id: R, name: "דירה ברחוב הרצל", ..., paper_key: "cost_declaration")` and `state_cost(document_id: "", instance_name: "דירה ברחוב הרצל", ...)` in the same turn
@@ -58,7 +58,7 @@ The agent's instructions SHALL say when to wait: a message now would tell the cl
 
 An accepted wait SHALL be recorded on the client's trace as a `wait` step with the reason, and SHALL mark the client as waiting, with the reason, until the next planner run starts.
 
-For an annual report client, `wait` SHALL mean only that the client's last message needs no answer. It SHALL NOT stop the weekly reminder (capability `weekly-reminder`), unless the call also says that an open question to the office is the only thing left; it may move the next reminder for a specific reason. The instructions of that type SHALL name no other reason to hold the reminders.
+For an annual report client, `wait` SHALL mean only that the client's last message needs no answer. It SHALL NOT stop the weekly reminder (capability `weekly-reminder`); only `stop_weekly_reminders` does. A `wait` SHALL be accepted in a run that called a reminder tool.
 
 #### Scenario: Waiting for the team
 - **WHEN** a question to the team is open, the client was told the office is being consulted, the holding message was delivered, everything left depends on the answer, and the planner runs again
@@ -109,5 +109,5 @@ For an annual report client, `wait` SHALL mean only that the client's last messa
 - **THEN** no answer is sent, and the weekly reminder is scheduled for 7 days later
 
 #### Scenario: Annual report client during an office question
-- **WHEN** the office question is the only thing left, the client writes "ok", and the run ends with `wait` that says so
+- **WHEN** the office question is the only thing left, the client writes "ok", and the run calls `stop_weekly_reminders` and ends with `wait`
 - **THEN** no answer is sent, no reminder is scheduled, and the workspace shows that the agent waits for the office

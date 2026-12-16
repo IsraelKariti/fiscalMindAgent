@@ -6,6 +6,7 @@ import {
   attributeCollectionOutcome,
   concludeDetail,
   waitDetail,
+  reminderToolDetail,
   refusedDetail,
   resolveDocumentDetail,
   retireDocumentDetail,
@@ -343,4 +344,23 @@ test('waitDetail: the reason and the outcome', () => {
     applied: true,
     reason: 'waiting: no message, nothing scheduled — the next run starts when the client writes or the office acts',
   });
+});
+
+// openspec `weekly-reminder`: each reminder tool has its step — the agent's reason, when the reminder leaves, and the outcome the model reads.
+test('reminderToolDetail: create, remove and stop', () => {
+  const create = reminderToolDetail({ name: 'create_future_reminder', args: {}, turn: 1 }, { kind: 'create', next: { at: new Date(), reason: 'הלקוח ביקש' } }, '2027-01-25 11:00');
+  assert.deepEqual(create, {
+    tool: 'create_future_reminder',
+    turn: 1,
+    remind_at: '2027-01-25 11:00',
+    why: 'הלקוח ביקש',
+    applied: true,
+    reason: 'a reminder is set for 2027-01-25 11:00; no weekly reminder goes out before it',
+  });
+  const remove = reminderToolDetail({ name: 'remove_future_reminder', args: {} }, { kind: 'remove', reason: 'המסמך הגיע' }, null);
+  assert.deepEqual([remove.why, remove.reason], ['המסמך הגיע', 'the future reminder is removed; the weekly reminder applies again']);
+  const stop = reminderToolDetail({ name: 'stop_weekly_reminders', args: {} }, { kind: 'stop', reason: 'ממתין למשרד' }, null);
+  assert.equal(stop.why, 'ממתין למשרד');
+  assert.match(stop.reason, /stopped until the office question is closed/);
+  assert.match(waitDetail({ name: 'wait', args: {} }, { reason: 'תודה', fixedReminders: true }).reason, /the reminders stay as they are set/);
 });

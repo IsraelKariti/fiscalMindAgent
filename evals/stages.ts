@@ -59,7 +59,8 @@ import { env } from '../src/config/env.js';
 import { zonedTimeToUtc } from '../src/util/time.js';
 import type { LlmCallPurpose } from '../src/llm/modelCatalog.js';
 import type { LlmCallSpec, LlmToolCall } from '../src/llm/llmCall.js';
-import { isTerminalTool } from '../src/agents/declarationOfCapital/decisionTools.js';
+import { isReminderTool, isTerminalTool } from '../src/agents/declarationOfCapital/decisionTools.js';
+import { waitingReminder } from '../src/agents/declarationOfCapital/weeklyReminder.js';
 type ToolCall = LlmToolCall;
 import type {
   ClientDocumentRow,
@@ -699,7 +700,7 @@ interface DecideCase {
     /** ISO instant the engagement started. */
     created_at: string;
     agent_fields?: Record<string, unknown>;
-    /** The time the agent set for the next fixed reminder, with its reason (openspec `weekly-reminder`). */
+    /** The future reminder the agent created before and that still waits (openspec `weekly-reminder`). */
     next_reminder?: { at: string; reason: string };
   };
   wa: {
@@ -814,10 +815,10 @@ interface DecideCase {
     max_question_marks?: number;
     /** When set: the answer must (true) / must not (false) carry send_at "asap" (openspec reply-send-asap). */
     send_asap?: boolean;
-    /** When set (a type with fixed reminders, openspec `weekly-reminder`): the local day the next reminder is moved to, a range of days, or null for the default week. */
+    /** When set (a type with fixed reminders, openspec `weekly-reminder`): the local day of the future reminder that waits after the run, a range of days, or null for none. */
     next_reminder?: string | [string, string] | null;
-    /** When set: the ending must (true) / must not (false) say that only an open office question is left. */
-    office_question_mark?: boolean;
+    /** When set: exactly the reminder tools the run called, accepted ones, in any order ([] = none). */
+    reminder_calls?: string[];
     /** When set: the answer must (true) / must not (false) ask the team (`ask_team`, openspec `team-questions`). */
     team_question?: boolean;
     /** Substrings that must ALL appear in the question asked to the team. */
@@ -847,7 +848,7 @@ function teamQuestionRows(c: DecideCase): TeamQuestionRow[] {
       closed_by_name: q.closed_by_name ?? null,
       reminded_at: null,
       reminder_count: 0,
-      holds_reminders: false,
+      weekly_stopped_reason: null,
       created_at: new Date(q.asked_at),
     }))
     .sort((a, b) => b.asked_at.getTime() - a.asked_at.getTime());
@@ -1121,8 +1122,8 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     fenceToken: plannerFenceToken(client.id, env.SECRET_ENC_KEY),
     tools: profile.tools,
     questions: questions.map((q) => ({ key: q.key, text: q.text, answered: q.answer !== null })),
-    // Like plan.ts: a type with fixed reminders picks no send time and judges the reminder parameters.
-    ...(profile.followUps === 'planner' ? {} : { fixedReminders: { now, timeZone: env.ACCOUNTANT_TIMEZONE, dueDate: clientDueDate(client) } }),
+    // Like plan.ts: a type with fixed reminders picks no send time, and its reminder tools are judged against the reminder that waits.
+    ...(profile.followUps === 'planner' ? {} : { fixedReminders: { now, timeZone: env.ACCOUNTANT_TIMEZONE, dueDate: clientDueDate(client), next: waitingReminder(client, now) } }),
   };
   const teamQuestions = teamQuestionRows(c);
   const openQuestion = teamQuestions.find((q) => q.closed_at === null);
@@ -1165,6 +1166,9 @@ function cannedExecutor(c: DecideCase): (calls: ToolCall[], turn: number) => Pro
       else if (call.name === 'goal_complete') output = 'goal completed; the run ended';
       else if (call.name === 'client_declined') output = 'the client declined; the run ended';
       else if (call.name === 'wait') output = 'waiting: no message, nothing scheduled; the run ended';
+      else if (call.name === 'create_future_reminder') output = `a reminder is set for ${str(args.when)}; no weekly reminder goes out before it`;
+      else if (call.name === 'remove_future_reminder') output = 'the future reminder is removed; the weekly reminder applies again';
+      else if (call.name === 'stop_weekly_reminders') output = 'the weekly reminders are stopped until the office question is closed or your next run starts';
       else output = 'done';
       if (isTerminalTool(call.name) && !ended && !output.startsWith('refused:')) ended = true;
       return { ...(call.id !== undefined ? { id: call.id } : {}), name: call.name, output };
@@ -1251,17 +1255,18 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       checks.push({ key: 'decline_alone', expected: 'client_declined is the only call', actual: calls.map((k) => k.name), pass: calls.every((k) => k.name === 'client_declined') });
     }
 
-    if (run.reminder) {
-      const day = run.reminder.next ? localMinuteLabel(run.reminder.next.at, env.ACCOUNTANT_TIMEZONE).slice(0, 10) : null;
-      info.next_reminder = run.reminder;
-      if (e.next_reminder !== undefined) {
-        const want = e.next_reminder;
-        const pass = Array.isArray(want) ? day !== null && day >= want[0] && day <= want[1] : day === want;
-        checks.push({ key: 'next_reminder', expected: want ?? 'the default week', actual: day ?? 'the default week', pass });
-      }
-      if (e.office_question_mark !== undefined) checks.push(eq('office_question_mark', e.office_question_mark, run.reminder.onlyOfficeQuestionLeft));
-    } else if (e.next_reminder !== undefined || e.office_question_mark !== undefined) {
-      checks.push({ key: 'next_reminder', expected: 'an accepted ending with the reminder parameters', actual: ending, pass: false });
+    if (e.next_reminder !== undefined) {
+      const day = run.futureReminder ? localMinuteLabel(run.futureReminder.at, env.ACCOUNTANT_TIMEZONE).slice(0, 10) : null;
+      const want = e.next_reminder;
+      const pass = Array.isArray(want) ? day !== null && day >= want[0] && day <= want[1] : day === want;
+      checks.push({ key: 'next_reminder', expected: want ?? 'no future reminder', actual: day ?? 'no future reminder', pass });
+    }
+    if (decisionCtx.fixedReminders) Object.assign(info, { future_reminder: run.futureReminder, weekly_stopped: run.weeklyStopped });
+    if (e.reminder_calls !== undefined) {
+      const refusedCalls = new Set(run.refusals.map((r) => r.call));
+      const made = run.accepted.filter((k) => isReminderTool(k.name) && !refusedCalls.has(k)).map((k) => k.name).sort();
+      const want = [...e.reminder_calls].sort();
+      checks.push({ key: 'reminder_calls', expected: want, actual: made, pass: want.join() === made.join() });
     }
 
     if (ending === 'message' && run.message) {

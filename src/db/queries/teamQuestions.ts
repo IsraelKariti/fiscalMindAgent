@@ -49,12 +49,12 @@ export async function getOpenForClient(clientId: string): Promise<TeamQuestionRo
 }
 
 /**
- * Writes the agent's word on the client's open question (openspec
- * `weekly-reminder`): true = it is the only thing left in the collection, so
- * no fixed reminder goes out while it is open. Returns whether one is open.
+ * Stops the weekly reminders while the client's open question waits (openspec
+ * `weekly-reminder`), with the agent's reason, or starts them again with null.
+ * Returns whether a question is open.
  */
-export async function setHoldsReminders(clientId: string, holds: boolean): Promise<boolean> {
-  const { rowCount } = await pool.query('UPDATE team_questions SET holds_reminders = $2 WHERE client_id = $1 AND closed_at IS NULL', [clientId, holds]);
+export async function setWeeklyStopped(clientId: string, reason: string | null): Promise<boolean> {
+  const { rowCount } = await pool.query('UPDATE team_questions SET weekly_stopped_reason = $2 WHERE client_id = $1 AND closed_at IS NULL', [clientId, reason]);
   return (rowCount ?? 0) > 0;
 }
 

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ANNUAL_REPORT_QUESTIONS } from '../src/agents/annualReport/questions.js';
-import { readReply } from '../src/agents/annualReport/questionnaire.js';
+import { chosenHe, readReply } from '../src/agents/annualReport/questionnaire.js';
 import { formReplyOf, readableBodyOf, tappedIdOf } from '../src/webhook/interactiveReply.js';
 
 // openspec `questionnaire-conversation`: what a client chose, read from the webhook fields.
@@ -16,8 +16,8 @@ describe('tappedIdOf', () => {
   });
 });
 
-// The two payloads a real phone produced on 2026-12-16.
-describe('the real payloads of a button tap and of a list tap', () => {
+// The three payloads a real phone produced on 2026-12-16.
+describe('the real payloads of a button tap, a list tap and a form', () => {
   const payload = (name: string): Record<string, string> => JSON.parse(readFileSync(`tests/fixtures/${name}.json`, 'utf8'));
   for (const [name, text, key, option] of [['twilioButtonTap', 'כן', 'rent_income', 'yes'], ['twilioListTap', '2', 'rented_apartments', 'two']] as const) {
     it(`${name}: the client's text is readable and the answer is known`, () => {
@@ -28,6 +28,16 @@ describe('the real payloads of a button tap and of a list tap', () => {
       assert.deepEqual([read.question.key, read.optionIds], [key, [option]]);
     });
   }
+  it('twilioFormReply: no text arrives, the token and every choice do', () => {
+    const params = payload('twilioFormReply');
+    assert.equal(readableBodyOf(params), '');
+    const form = formReplyOf(params);
+    assert.deepEqual(form, { token: 'q:ni_benefits', formKey: 'ni_benefits', optionIds: ['reserve_duty', 'maternity'] });
+    const read = readReply(ANNUAL_REPORT_QUESTIONS, { tappedId: tappedIdOf(params), form, body: '', last: null });
+    assert.ok(read && read.kind === 'answer');
+    assert.deepEqual([read.question.key, read.optionIds], ['ni_benefits', ['reserve_duty', 'maternity']]);
+    assert.equal(chosenHe(ANNUAL_REPORT_QUESTIONS, { tappedId: null, form })?.textHe, 'מילואים, דמי לידה');
+  });
   it('a typed message keeps its own text', () => {
     assert.equal(readableBodyOf({ Body: 'שלום' }), 'שלום');
     assert.equal(readableBodyOf({}), '');

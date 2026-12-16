@@ -13,7 +13,7 @@ import { logger } from '../../util/logger.js';
 import { handleClientDecline, isDeclineButton } from '../declarationOfCapital/clientDecline.js';
 import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
 import type { AgentContext, InboundEvent } from '../types.js';
-import { answerTextHe, readReply, stepOf, SUMMARY_KEY, type ReadReply } from './questionnaire.js';
+import { answerTextHe, chosenHe, readReply, stepOf, SUMMARY_KEY, type ReadReply } from './questionnaire.js';
 import { approveQuestionnaire } from './questionnaireApproval.js';
 import { loadQuestionnaireState, scheduleQuestionnaireMessage } from './questionnaireSend.js';
 
@@ -59,7 +59,10 @@ async function answerByCode(ctx: AgentContext, evt: InboundEvent, row: MessageRo
   const client = await clients.getById(ctx.client.id);
   const state = client && client.goal_status === 'pending' ? await loadQuestionnaireState(profile, client) : null;
   // After the approval a tap on an old question may change the documents: the planner handles it.
-  if (!client || !state || state.approved) return false;
+  if (!client || !state || state.approved) {
+    await nameTheQuestion(row, evt, profile);
+    return false;
+  }
 
   if (isButton(evt, row.body, LATER)) {
     await messages.setQuestionKey(row.id, INTRO_KEY);
@@ -81,8 +84,11 @@ async function answerByCode(ctx: AgentContext, evt: InboundEvent, row: MessageRo
   });
   if (!read) return false;
   await messages.setQuestionKey(row.id, read.question.key);
+  logUnknownOptions(client, evt, read);
   if (read.kind === 'ask_again') {
     logger.info('questionnaire form cannot be stored, asking again', { clientId: client.id, questionKey: read.question.key, why: read.why });
+    const chosen = chosenHe(profile.questions, { tappedId: null, form: evt.formReply });
+    if (chosen) await messages.overwriteBody(row.id, chosen.textHe);
     await sendAfterTap(client, () => scheduleQuestionnaireMessage(client, profile, { reply: AGAIN_TEXT[read.why] }));
     return true;
   }
@@ -94,6 +100,20 @@ async function answerByCode(ctx: AgentContext, evt: InboundEvent, row: MessageRo
   if (read.question.key !== SUMMARY_KEY || read.optionIds.includes('needs_fix')) await storeTap(client, row, read, evt);
   await sendAfterTap(client, () => scheduleQuestionnaireMessage(client, profile));
   return true;
+}
+
+/**
+ * A tap the planner reads: the button says only "yes", and a form reply has no
+ * text at all, so the topic of its question is written before the choice.
+ */
+async function nameTheQuestion(row: MessageRow, evt: InboundEvent, profile: CollectorProfile): Promise<void> {
+  const chosen = chosenHe(profile.questions, { tappedId: evt.buttonPayload, form: evt.formReply });
+  if (chosen && chosen.question.key !== SUMMARY_KEY) await messages.overwriteBody(row.id, `${chosen.question.topicHe}: ${chosen.textHe}`);
+}
+
+function logUnknownOptions(client: ClientRow, evt: InboundEvent, { question }: ReadReply): void {
+  const unknown = (evt.formReply?.optionIds ?? []).filter((id) => !question.options.some((o) => o.id === id));
+  if (unknown.length > 0) logger.warn('questionnaire form holds unknown options, ignored', { clientId: client.id, questionKey: question.key, unknown: unknown.slice(0, 10).map((id) => id.slice(0, 60)) });
 }
 
 type TappedAnswer = Extract<ReadReply, { kind: 'answer' }>;

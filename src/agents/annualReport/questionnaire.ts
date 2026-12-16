@@ -233,6 +233,20 @@ export function readReply(questions: readonly IntakeQuestion[], reply: ReplyToRe
   return typed ? readChoice(question, typed) : null;
 }
 
+/**
+ * What a tap or a form says in Hebrew, for a message code does not store an
+ * answer from: the question it names and its known options. Null = it names no
+ * question, or none of its options is known.
+ */
+export function chosenHe(questions: readonly IntakeQuestion[], reply: Pick<ReplyToRead, 'tappedId' | 'form'>): { question: IntakeQuestion; textHe: string } | null {
+  const tap = readTapId(reply.form ? reply.form.token : reply.tappedId);
+  const question = tap ? questionOf(questions, tap.questionKey) : null;
+  if (!tap || !question) return null;
+  const ids = reply.form ? reply.form.optionIds : tap.optionId ? [tap.optionId] : [];
+  const textHe = answerTextHe(question, { optionIds: question.options.map((o) => o.id).filter((id) => ids.includes(id)), text: '' });
+  return textHe === '' ? null : { question, textHe };
+}
+
 /** The question of a form: the one its token names, else the last question sent when it uses this form. Unknown option ids are dropped. */
 function readForm(questions: readonly IntakeQuestion[], form: NonNullable<ReplyToRead['form']>, last: ReplyToRead['last']): ReadReply | null {
   const named = readTapId(form.token);

@@ -97,6 +97,7 @@ describe('questionnaire taps (DB)', { skip: enabled ? false : 'run with `npm run
       profile,
     );
   };
+  const lastReceived = async () => (await messages.listFullThreadForClient(clientId)).filter((m) => m.direction === 'inbound').at(-1)!;
   const answers = async (): Promise<Record<string, string[]>> => Object.fromEntries((await clientAnswers.listForClient(clientId)).map((r) => [r.question_key, r.option_ids]));
   const drafts = async () => (await messages.listFullThreadForClient(clientId)).filter((m) => m.direction === 'outbound' && m.status === 'draft' && !m.discarded_at);
   const due = async (): Promise<string | null> => {
@@ -183,11 +184,11 @@ describe('questionnaire taps (DB)', { skip: enabled ? false : 'run with `npm run
     const [again] = await drafts();
     assert.equal(again!.question_key, 'ni_benefits');
     assert.match(again!.body, /^סימנת שאין/);
+    assert.equal((await lastReceived()).body, 'מילואים, לא קיבלתי');
     await deliver();
     await receive('', { form: form('maternity', 'reserve_duty', 'unknown_id') });
     assert.deepEqual((await answers())['ni_benefits'], ['reserve_duty', 'maternity']);
-    const shown = (await messages.listFullThreadForClient(clientId)).filter((m) => m.direction === 'inbound').at(-1)!;
-    assert.match(shown.body, /^[א-ת "]+, [א-ת "]+$/);
+    assert.equal((await lastReceived()).body, 'מילואים, דמי לידה');
     assert.equal(await due(), 'private_life_insurance');
   });
 
@@ -229,6 +230,15 @@ describe('questionnaire taps (DB)', { skip: enabled ? false : 'run with `npm run
     // A late tap goes to the planner: the approval does not happen twice.
     assert.equal(await receive('הכל נכון', { tapped: 'q:summary:all_correct' }), false);
     assert.equal((await clients.getById(clientId))!.questionnaire_approved_at!.getTime(), client.questionnaire_approved_at.getTime());
+    assert.equal((await lastReceived()).body, 'הכל נכון');
+    // A late answer to an old question: the planner must see which question it belongs to.
+    const topic = (key: string) => profile.questions.find((q) => q.key === key)!.topicHe;
+    assert.equal(await receive('כן', { tapped: 'q:rent_income:yes' }), false);
+    assert.equal((await lastReceived()).body, `${topic('rent_income')}: כן`);
+    assert.equal(await receive('', { form: { token: 'q:ni_benefits', formKey: 'ni_benefits', optionIds: ['reserve_duty', 'maternity'] } }), false);
+    assert.equal((await lastReceived()).body, `${topic('ni_benefits')}: מילואים, דמי לידה`);
+    assert.equal(await receive('תודה'), false);
+    assert.equal((await lastReceived()).body, 'תודה');
   });
 
   test('review mode holds a question only when the model wrote a reply before it', async () => {

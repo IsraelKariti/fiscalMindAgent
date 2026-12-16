@@ -48,6 +48,10 @@ The system SHALL accept from a form reply only option ids that the question defi
 - **WHEN** the client marks "מילואים" and "דמי לידה" and sends the form
 - **THEN** the conversation shows the client's message "מילואים, דמי לידה"
 
+#### Scenario: Form sent again after the approval
+- **WHEN** a client in the document stage opens an old form and sends it, or taps an old button
+- **THEN** the message goes to the planner with the topic of its question before the chosen options, so the planner knows what was answered
+
 #### Scenario: Unknown option id
 - **WHEN** a reply holds an option id the question does not define
 - **THEN** that id is not stored, and when no known id is left the question is asked again

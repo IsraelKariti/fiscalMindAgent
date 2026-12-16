@@ -58,5 +58,5 @@
 - [x] 10.1 Update `docs/pipeline.md` (the new junction and its named functions) and `docs/agents.md`. Verify: every new step in the code is in the table
 - [x] 10.2 Run `npm run typecheck`, `npm test`, `npm run test:db`. Verify: all pass
 - [ ] 10.3 Owner: approve the new `annual_report_intro` (text of question 0, three buttons) in Twilio and give the SID; seed it. Verify: the local database holds the template
-- [ ] 10.4 Owner: create and publish the three forms in Meta and enter their ids. Verify: the admin tab shows all three as registered
+- [x] 10.4 Owner: create and publish the three forms in Meta and enter their ids. Verify: the admin tab shows all three as registered
 - [ ] 10.5 Live check on the dev stack with a test client, step by step with the owner: only taps; only free text; a mix with a question in the middle; a correction at the summary. Verify: the answers tab matches each conversation, and the agent asks for the right documents after "הכל נכון"

@@ -7,7 +7,8 @@ import { clientDueDate } from './prompt.js';
 /**
  * The collection window (openspec `collection-window`): the accountant wants
  * the chase to last a fixed number of days per agent
- * (agent_instances.collection_window_days, admin-set, default 14). At first
+ * (agent_instances.collection_window_days, admin-set; the default depends on
+ * the agent type: 14 for the capital declaration, 120 for the annual report). At first
  * contact — the agent's first delivered message — the client's collection due
  * date becomes the local delivery date plus the window, unless the accountant
  * already set a date by hand. From there the ordinary due-date machinery

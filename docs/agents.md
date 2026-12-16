@@ -1445,7 +1445,10 @@ three after `requireMondayUser`:
   date (`PUT /clients/:id/due-date`, the agent router), puts the agent
   back to work; manually paused clients are never overdue-stopped.
 - **Collection window** (openspec `collection-window`, migration 070):
-  `agent_instances.collection_window_days` (integer 1..365, default 14,
+  `agent_instances.collection_window_days` (integer 1..365; a new instance
+  gets its type's default from `DEFAULT_COLLECTION_WINDOW_DAYS` in
+  `src/db/queries/agentInstances.ts`: 14 for the capital declaration, 120 for
+  the annual report, whose older instances migration 101 moved from 14;
   admin-set on the agent page via `POST /api/admin/agent-collection-window`,
   shown as `collectionWindowDays` in the admin agents payload). When the
   agent's first message to a client is delivered — `sendMessageWorker` reads

@@ -67,6 +67,18 @@ describe('annual report agent (DB)', { skip: enabled ? false : 'run with `npm ru
     assert.equal(rows.length, 1);
   });
 
+  test('a new annual report instance has a 120-day window, a capital declaration one 14, and enabling again keeps a set window', async () => {
+    const window = async (id: string) => (await agentInstances.getById(id))!.collection_window_days;
+    assert.equal(await window(instanceId), 120);
+    const capital = await agentInstances.enableInstance(userId, 'declaration_of_capital');
+    assert.equal(capital.collection_window_days, 14);
+
+    await agentInstances.setCollectionWindowDays(instanceId, 60);
+    await agentInstances.disableInstance(userId, 'annual_report_assistant');
+    await agentInstances.enableInstance(userId, 'annual_report_assistant');
+    assert.equal(await window(instanceId), 60);
+  });
+
   test('a new client is seeded with the annual report types, all unresolved', async () => {
     const profile = profiles.profileFor('annual_report_assistant')!;
     for (const doc of catalog.catalogSeedRows(2025, profile.catalog)) {

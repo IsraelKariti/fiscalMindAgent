@@ -7,6 +7,17 @@ export const DEFAULT_INSTANCE_NAMES: Record<string, string> = {
   annual_report_assistant: 'דוח שנתי',
 };
 
+/**
+ * The collection window (days) an instance of this type is created with
+ * (openspec `collection-window`); the admin changes it per instance.
+ */
+const DEFAULT_COLLECTION_WINDOW_DAYS: Record<string, number> = {
+  declaration_of_capital: 14,
+  annual_report_assistant: 120,
+};
+/** The window of a type that is not in the map: the column's own default (070). */
+const FALLBACK_COLLECTION_WINDOW_DAYS = 14;
+
 export async function listForUser(userId: string): Promise<AgentInstanceRow[]> {
   const { rows } = await pool.query<AgentInstanceRow>(
     'SELECT * FROM agent_instances WHERE user_id = $1 AND enabled ORDER BY created_at ASC',
@@ -88,14 +99,19 @@ export async function listAllForUser(userId: string): Promise<AgentInstanceRow[]
   return rows;
 }
 
-/** Admin enablement: creates the instance on first enable, re-enables a disabled one. */
+/** Admin enablement: creates the instance on first enable (with its type's default window), re-enables a disabled one as it was. */
 export async function enableInstance(userId: string, agentType: string): Promise<AgentInstanceRow> {
   const { rows } = await pool.query<AgentInstanceRow>(
-    `INSERT INTO agent_instances (user_id, agent_type, name)
-     VALUES ($1, $2, $3)
+    `INSERT INTO agent_instances (user_id, agent_type, name, collection_window_days)
+     VALUES ($1, $2, $3, $4)
      ON CONFLICT (user_id, agent_type) DO UPDATE SET enabled = true, updated_at = now()
      RETURNING *`,
-    [userId, agentType, DEFAULT_INSTANCE_NAMES[agentType] ?? agentType],
+    [
+      userId,
+      agentType,
+      DEFAULT_INSTANCE_NAMES[agentType] ?? agentType,
+      DEFAULT_COLLECTION_WINDOW_DAYS[agentType] ?? FALLBACK_COLLECTION_WINDOW_DAYS,
+    ],
   );
   const row = rows[0];
   if (!row) throw new Error('enableInstance: no row returned');

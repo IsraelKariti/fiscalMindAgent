@@ -21,6 +21,10 @@ test('adds the window across a month end and a year end', () => {
   assert.equal(dueDateFromWindow(new Date('2026-11-03T10:00:00Z'), 21, TZ), '2026-11-24');
 });
 
+test('a 120-day window is not shifted by the daylight-saving change inside it', () => {
+  assert.equal(dueDateFromWindow(new Date('2027-01-03T10:00:00Z'), 120, TZ), '2027-05-03');
+});
+
 function client(fields: Record<string, unknown>): ClientRow {
   return { id: 'c1', agent_fields: fields } as unknown as ClientRow;
 }

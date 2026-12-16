@@ -7,6 +7,8 @@ import { notRequiredSource } from '../web/src/components/notRequiredSource.js';
 test('a questionnaire answer or an empty questionnaire question is the form', () => {
   assert.equal(notRequiredSource({ resolution_evidence: { source: 'form', question: 'קרן השתלמות?', quote: 'אין לי' } }), 'form');
   assert.equal(notRequiredSource({ resolution_evidence: { source: 'form_empty', question: 'קרן השתלמות?' } }), 'form');
+  // A type the fixed questionnaire has no question about (openspec `questionnaire-conversation`).
+  assert.equal(notRequiredSource({ resolution_evidence: { source: 'not_asked' } }), 'form');
 });
 
 test('a chat quote is the chat, with or without a message id', () => {

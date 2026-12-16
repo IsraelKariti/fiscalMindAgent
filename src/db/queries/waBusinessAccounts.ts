@@ -8,6 +8,15 @@ export async function getByUserId(userId: string): Promise<WaBusinessAccountRow 
   return rows[0] ?? null;
 }
 
+/** Every accountant's own WABA with the accountant's name (the admin's forms tab). */
+export async function listWithOwner(): Promise<(WaBusinessAccountRow & { owner_name: string })[]> {
+  const { rows } = await pool.query<WaBusinessAccountRow & { owner_name: string }>(
+    `SELECT a.*, COALESCE(NULLIF(u.name, ''), u.email) AS owner_name
+     FROM wa_business_accounts a JOIN users u ON u.id = a.user_id ORDER BY owner_name`,
+  );
+  return rows;
+}
+
 /** Connects (or replaces) the accountant's own WABA. */
 export async function upsertForUser(
   userId: string,

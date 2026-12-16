@@ -9,7 +9,10 @@ import { env } from '../../config/env.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
 import { FixedMessageError } from '../../orchestration/fixedMessageError.js';
 import { scheduleDraftMessage } from '../../orchestration/scheduleDraftMessage.js';
+import { windowCloseTime } from '../../orchestration/whatsappWindow.js';
+import type { MessageRow } from '../../db/types.js';
 import { logger } from '../../util/logger.js';
+import { scheduleQuestionnaireMessage } from '../annualReport/questionnaireSend.js';
 import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
 import { lastInboundMessageAt, nextBusinessMoment } from '../shared/sendAtGuard.js';
 import { capitalClientTaxYear } from '../shared/taxYear.js';
@@ -33,7 +36,7 @@ function newestFileResultAt(documents: readonly { verification: Record<string, u
 }
 
 /** load_reminder_state — what the conversation looks like now, as the junction reads it. */
-async function loadReminderState(ctx: AgentContext): Promise<ReminderState> {
+async function loadReminderState(ctx: AgentContext, profile: CollectorProfile): Promise<ReminderState> {
   const { client } = ctx;
   const [thread, questions, documents, ...waits] = await Promise.all([
     messages.listFullThreadForClient(client.id),
@@ -44,11 +47,17 @@ async function loadReminderState(ctx: AgentContext): Promise<ReminderState> {
     auditEvents.listForClientAction(client.id, 'wait'),
   ]);
   const history = thread.filter((m) => m.status === 'sent' || m.status === 'received');
-  const undelivered = thread.filter((m) => m.direction === 'outbound' && m.status !== 'sent' && m.plan_trigger !== 'weekly_reminder').map((m) => m.created_at.getTime());
+  const undelivered = thread.filter((m) => m.direction === 'outbound' && m.status !== 'sent' && m.plan_trigger !== 'weekly_reminder' && m.plan_trigger !== 'questionnaire').map((m) => m.created_at.getTime());
   const closedAt = questions.flatMap((q) => (q.closed_at ? [q.closed_at.getTime()] : []));
   const acceptedWaits = waits.flat().filter((w) => w.detail['applied'] === true).map((w) => w.occurred_at.getTime());
+  // A tap code stored is answered by code (openspec `questionnaire-conversation`); after the approval every message is the planner's.
+  const questionnaireOpen = profile.questions.length > 0 && client.questionnaire_approved_at === null;
+  const isTap = (m: MessageRow): boolean => questionnaireOpen && m.direction === 'inbound' && m.question_key !== null;
+  const closesAt = windowCloseTime(lastInboundMessageAt(history));
   return {
-    lastInboundAt: lastInboundMessageAt(history),
+    lastInboundAt: lastInboundMessageAt(history.filter((m) => !isTap(m))),
+    lastTapAt: lastInboundMessageAt(history.filter(isTap)),
+    questionDue: questionnaireOpen && closesAt !== null && closesAt > new Date(),
     lastDeliveredAt: lastDeliveredOutboundAt(history),
     lastWaitAt: acceptedWaits.length > 0 ? new Date(Math.max(...acceptedWaits)) : null,
     questionClosedAt: closedAt.length > 0 ? new Date(Math.max(...closedAt)) : null,
@@ -61,7 +70,7 @@ async function loadReminderState(ctx: AgentContext): Promise<ReminderState> {
 /**
  * plan_next_message — the next action of a client whose type has fixed
  * follow-ups: the planner (`answer`) when something waits for an answer,
- * otherwise the intro or the weekly reminder, with no model call.
+ * otherwise the next question, the intro or the weekly reminder, with no model call.
  */
 export async function planNextMessage(
   ctx: AgentContext,
@@ -70,9 +79,10 @@ export async function planNextMessage(
   answer: (ctx: AgentContext) => Promise<void>,
 ): Promise<void> {
   const trigger = ctx.hints?.trigger ?? null;
-  const state = await loadReminderState(ctx);
+  const state = await loadReminderState(ctx, profile);
   const step = nextStep(trigger, state);
   if (step === 'answer') return answer(ctx);
+  if (step === 'question') return void (await scheduleQuestionnaireMessage(ctx.client, profile));
   if (step === 'intro') return scheduleFixedMessage(ctx, profile, 'intro', nextBusinessMoment(new Date(), env.ACCOUNTANT_TIMEZONE));
   const from = [state.lastDeliveredAt, state.lastWaitAt].reduce<Date>((max, d) => (d && d > max ? d : max), new Date(0));
   await scheduleReminder(ctx, profile, { from, everyDays, writeNow: ctx.hints?.writeNow === true });

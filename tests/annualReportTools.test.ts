@@ -7,7 +7,7 @@ import { CAPITAL_PROFILE } from '../src/agents/declarationOfCapital/profile.js';
 import { DECISION_TOOLS, terminalToolNames, toolJsonSchemas, type ToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
 import { planStep } from '../src/agents/declarationOfCapital/standaloneStep.js';
 import { runToolLoop } from '../src/llm/toolLoop.js';
-import { add, answer, askOffice, attach, call, finish, linesOf, notRequired, play, remove, say, startTestRun, stayQuiet } from './annualRunHelper.js';
+import { add, ALL_ANSWERED, answer, askNext, askOffice, attach, call, finish, linesOf, notRequired, play, questionnaireOf, remove, say, startTestRun, stayQuiet } from './annualRunHelper.js';
 
 // openspec `annual-report-planner-tools`: every tool of the annual report
 // planner works alone, a call that ends the run stands alone in its step, and a
@@ -26,9 +26,9 @@ const INTEL_LINE = { id: 'doc-intel', type: 'ar_form_106', status: 'pending', na
 const only = async (client: Parameters<typeof startTestRun>[0], made: ToolCall): Promise<string> => (await play(startTestRun(client), [made]))[0]![0]!;
 
 describe('the tool list', () => {
-  it('is the seventeen names in order, each for its shared tool', () => {
+  it('is the eighteen names in order, each for its shared tool', () => {
     assert.deepEqual(ANNUAL_REPORT_TOOLS.map((t) => [t.name, t.sharedName]), Object.entries(ANNUAL_REPORT_TOOL_NAMES));
-    assert.equal(ANNUAL_REPORT_TOOLS.length, 17);
+    assert.equal(ANNUAL_REPORT_TOOLS.length, 18);
   });
 
   it('every name fits the 64-character limit, every parameter is required and flat', () => {
@@ -43,8 +43,8 @@ describe('the tool list', () => {
     }
   });
 
-  it('the first five end the run and say that they stand alone', () => {
-    assert.deepEqual(terminalToolNames(ANNUAL_REPORT_TOOLS), ANNUAL_REPORT_TOOLS.slice(0, 5).map((t) => t.name));
+  it('the first six end the run and say that they stand alone', () => {
+    assert.deepEqual(terminalToolNames(ANNUAL_REPORT_TOOLS), ANNUAL_REPORT_TOOLS.slice(0, 6).map((t) => t.name));
     for (const tool of ANNUAL_REPORT_TOOLS) {
       assert.equal(tool.endsRun, terminalToolNames(ANNUAL_REPORT_TOOLS).includes(tool.name), tool.name);
       assert.equal(tool.description.includes('the only call of its step'), tool.endsRun, tool.name);
@@ -209,7 +209,7 @@ describe('a step', () => {
   });
 
   it('runs answers, list, files, office, reminders, download, whatever the order the model wrote', () => {
-    const ctx = { windowOpen: true, templates: [], tools: ANNUAL_REPORT_TOOLS, documentFetch: [{ provider: 'israel_tax_authority', state: 'none', available: true, clientOnWhatsapp: true, documentKeys: ['form_106'] }], intake: { resolvable: [], typedRows: [], inboundTexts: new Map(), allSettled: false }, questions: [{ key: 'employment', text: 'x', answered: false }] };
+    const ctx = { windowOpen: true, templates: [], tools: ANNUAL_REPORT_TOOLS, documentFetch: [{ provider: 'israel_tax_authority', state: 'none', available: true, clientOnWhatsapp: true, documentKeys: ['form_106'] }], intake: { resolvable: [], typedRows: [], inboundTexts: new Map(), allSettled: false }, questionnaire: questionnaireOf({}, true) };
     const plan = planStep(
       [
         call('run_website_download_step', { action: 'client_agreed', provider: 'israel_tax_authority', document_keys: ['form_106'] }),
@@ -218,7 +218,7 @@ describe('a step', () => {
         attach('f1', 'd1'),
         leumi,
         intel,
-        answer('employment', WORKED),
+        answer('employee_or_pension', WORKED),
       ],
       ctx as never,
     );
@@ -280,7 +280,7 @@ describe('a call that ends the run stands alone in its step', () => {
 
 describe('a result names the next step', () => {
   const NO_BUSINESS = 'אין לי עסק';
-  const business = answer('self_employed', NO_BUSINESS);
+  const business = answer('own_business', NO_BUSINESS, ['no']);
 
   it('an answer names the open lines its question decides, and not the ones settled in the same step', async () => {
     const client = { messages: { m1: NO_BUSINESS } };
@@ -323,7 +323,7 @@ describe('a result names the next step', () => {
 
     it('not while a received file belongs to no line, a question is open, or the office was asked', async () => {
       assert.ok(!(await only({ ...last, files: [{ id: 'f1' }, { id: 'f2' }] }, attach('f1', 'doc-intel'))).includes('nothing is open'));
-      assert.ok(!(await only({ ...last, answered: ['employment'] }, attach('f1', 'doc-intel'))).includes('nothing is open'));
+      assert.ok(!(await only({ ...last, answered: { employee_or_pension: ['yes'] } }, attach('f1', 'doc-intel'))).includes('nothing is open'));
       const [results] = await play(startTestRun(last), [attach('f1', 'doc-intel'), askOffice]);
       assert.ok(!results!.join(' ').includes('nothing is open'));
       // A file that cannot be read, or that was cut into parts, does not wait for a line.
@@ -340,7 +340,7 @@ describe('refusals name only tools the type offers', () => {
     const run = startTestRun({ messages: { m1: WORKED }, lines: [INTEL_LINE], files: [{ id: 'f1' }] });
     const results = await play(
       run,
-      [answer('nope', WORKED), answer('employment', 'מומצא'), answer('employment', WORKED, ' '), add({ name: INTEL }), notRequired('doc-intel', WORKED), remove('doc-ar_study_fund', WORKED)],
+      [answer('nope', WORKED), answer('employee_or_pension', 'מומצא'), answer('employee_or_pension', WORKED, []), answer('self_employed_deposits', WORKED, ['both']), askNext(), add({ name: INTEL }), notRequired('doc-intel', WORKED), remove('doc-ar_study_fund', WORKED)],
       [attach('f1', 'doc-ar_study_fund'), call('mark_document_as_received_outside_whatsapp', { document_id: 'doc-ar_study_fund' })],
       [call('set_managing_company_of_document', { document_id: 'doc-intel', company: 'הראל', evidence_message_id: 'm1', evidence_quote: WORKED })],
       [call('run_website_download_step', { action: 'client_agreed', provider: 'x', document_keys: [] }), call('stop_weekly_reminders', { reason: 'x' }), call('remove_future_reminder', { reason: 'x' })],
@@ -362,11 +362,11 @@ describe('the step limit', () => {
     const { questions, catalog, maxSteps } = ANNUAL_REPORT_PROFILE;
     const needed = questions.length + catalog.length + 5;
     assert.ok(maxSteps >= needed, `maxSteps is ${maxSteps}, and ${questions.length} questions + ${catalog.length} document types + 5 = ${needed}`);
-    assert.equal(maxSteps, 50);
+    assert.equal(maxSteps, 60);
     assert.equal(CAPITAL_PROFILE.maxSteps, 12);
   });
 
-  it('the loop of fifty steps ends on the fiftieth, and fails without an ending', async () => {
+  it('the loop of sixty steps ends on the sixtieth, and fails without an ending', async () => {
     const usage = { inputTokens: 1, outputTokens: 1, thinkingTokens: 0, cachedTokens: 0 };
     const loop = (endsAt: number) =>
       runToolLoop(
@@ -374,18 +374,16 @@ describe('the step limit', () => {
         async (calls, turn) => ({ results: calls.map((c) => ({ name: c.name, output: 'done' })), ended: turn === endsAt }),
         { maxTurns: ANNUAL_REPORT_PROFILE.maxSteps, correctiveNote: 'x' },
       );
-    assert.deepEqual([(await loop(50)).turns, (await loop(50)).ended], [50, 'terminal']);
-    assert.equal((await loop(51)).ended, 'cap');
+    assert.deepEqual([(await loop(60)).turns, (await loop(60)).ended], [60, 'terminal']);
+    assert.equal((await loop(61)).ended, 'cap');
   });
 
   it('a client who answers everything at once: one call per step fits', async () => {
     const text = 'לא, אין לי שום דבר כזה';
-    const run = startTestRun({ messages: { m1: text } });
-    const calls = ANNUAL_REPORT_PROFILE.questions.flatMap((q) => [answer(q.key, text), ...q.decides.map((t) => notRequired(`doc-${t}`, text))]);
-    await play(run, ...calls.map((c) => [c]), [say()]);
-    const { refusals, answers, ending, documents } = run.outcome();
-    assert.deepEqual([refusals.length, answers.length, ending], [0, 17, 'message']);
-    assert.deepEqual(documents.filter((d) => d.status === 'unresolved').map((d) => d.type_key), ['ar_other']);
-    assert.ok(calls.length + 1 <= ANNUAL_REPORT_PROFILE.maxSteps);
+    const run = startTestRun({ messages: { m1: text }, approved: false });
+    const calls = Object.entries(ALL_ANSWERED).map(([key, options]) => answer(key, text, options as string[]));
+    await play(run, ...calls.map((c) => [c]), [askNext()]);
+    const { refusals, answers, ending, question } = run.outcome();
+    assert.deepEqual([refusals.length, answers.length, ending, question], [0, calls.length, 'question', { reply: '', key: 'summary' }]);
   });
 });

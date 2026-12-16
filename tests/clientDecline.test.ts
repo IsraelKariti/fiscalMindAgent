@@ -9,6 +9,7 @@ import {
   handleClientDeclineWith,
   isDeclineButton,
   missingDocumentNames,
+  QUESTIONNAIRE_DECLINE_ACK,
   type ClientDeclineDeps,
 } from '../src/agents/declarationOfCapital/clientDeclineRules.js';
 import type { AuditEvent } from '../src/audit/audit.js';
@@ -31,6 +32,12 @@ test('isDeclineButton: the tap payload, or the exact button text, on a new Whats
   assert.equal(isDeclineButton({ ...wa, buttonPayload: null }, null), false);
   assert.equal(isDeclineButton({ ...wa, isNewMessage: false, buttonPayload: 'decline' }, DECLINE_BUTTON_TEXT), false);
   assert.equal(isDeclineButton({ channel: 'email', isNewMessage: true, buttonPayload: null }, DECLINE_BUTTON_TEXT), false);
+});
+
+test('isDeclineButton: the annual report intro has its own button text, and each type knows only its own', () => {
+  assert.equal(isDeclineButton({ ...wa, buttonPayload: null }, 'אל תכינו לי דוח', 'אל תכינו לי דוח'), true);
+  assert.equal(isDeclineButton({ ...wa, buttonPayload: null }, 'אל תכינו לי דוח'), false);
+  assert.equal(isDeclineButton({ ...wa, buttonPayload: 'later' }, 'אחר כך', 'אל תכינו לי דוח'), false);
 });
 
 const ACCOUNTANT = { name: 'Arie Rotem', email: 'a@x.il', hebrew_name: 'אריה רותם' };
@@ -187,6 +194,16 @@ test('a decline pauses the client, drops the pending send, sends the ack once, e
   assert.deepEqual(actions, ['client.declined', 'send_decline_ack']);
   assert.equal(h.audits[0]!.detail?.['source'], 'button');
   assert.equal(h.audits[1]!.detail?.['draftId'], 'msg-ack');
+});
+
+test('a decline while the questionnaire is open: the ack names no document, and the rest of the routine is the same', async () => {
+  const h = harness({ advisor: true });
+  assert.deepEqual(await handleClientDeclineWith(h.ctx, 'button', { ...h.deps, openQuestionnaire: async () => true }), { handled: true, ackSent: true });
+  assert.deepEqual(h.texts, [QUESTIONNAIRE_DECLINE_ACK]);
+  assert.equal(h.emailsSent.length, 1);
+  const done = harness({ advisor: true });
+  await handleClientDeclineWith(done.ctx, 'button', { ...done.deps, openQuestionnaire: async () => false });
+  assert.ok(done.texts[0]!.includes('• אישור יתרה בנק'));
 });
 
 test('with a stored advisor the ack names the advisor and their email, not the accountant; the trace counts the missing items', async () => {

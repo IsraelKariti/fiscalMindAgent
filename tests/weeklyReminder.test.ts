@@ -72,6 +72,16 @@ describe('nextStep: the planner runs only when something waits for an answer', (
     assert.equal(nextStep('resume', state({ lastInboundAt: il('2027-01-12 09:00'), lastWaitAt: il('2027-01-12 09:05') })), 'reminder');
   });
 
+  // openspec `questionnaire-conversation`: a tap is answered by code, with the next question.
+  it('a tap with nothing sent after it brings the next question, while the window is open', () => {
+    const later = il('2027-01-12 09:00');
+    assert.equal(nextStep('resume', state({ lastTapAt: later, questionDue: true })), 'question');
+    assert.equal(nextStep('resume', state({ lastTapAt: later, questionDue: false })), 'reminder');
+    assert.equal(nextStep('resume', state({ lastTapAt: later, questionDue: true, lastInboundAt: later })), 'answer');
+    // The question left: the week starts.
+    assert.equal(nextStep('agent_message_sent', state({ lastTapAt: il('2027-01-11 10:00'), questionDue: true })), 'reminder');
+  });
+
   it('a client who wrote before the first message is answered', () => {
     assert.equal(nextStep('kickoff', state({ lastDeliveredAt: null })), 'answer');
   });

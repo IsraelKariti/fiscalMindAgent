@@ -13,13 +13,17 @@ import { renderTemplateBody } from './handoffNotice.js';
  * wiring is weeklyReminderSend.ts (kept apart so tests load no Redis or Postgres).
  */
 
-/** What comes next for a client: the planner answers, or code sends one of the two fixed messages. */
-export type NextStep = 'answer' | 'intro' | 'reminder';
+/** What comes next for a client: the planner answers, or code sends the questionnaire's next message or one of the two fixed messages. */
+export type NextStep = 'answer' | 'question' | 'intro' | 'reminder';
 
 /** What the conversation looks like now, as `nextStep` reads it. */
 export interface ReminderState {
-  /** The client's last message. */
+  /** The client's last message that the planner answers: not a tap code stored. */
   lastInboundAt: Date | null;
+  /** The client's last tap on an answer of the questionnaire (openspec `questionnaire-conversation`); absent = none. */
+  lastTapAt?: Date | null;
+  /** The questionnaire is open and its next message can be sent now (the 24h window is open); absent = no. */
+  questionDue?: boolean;
   /** The last message delivered to the client; null before first contact. */
   lastDeliveredAt: Date | null;
   /** The last run that ended with `wait`: the agent saw everything up to then and decided it needs no answer. */
@@ -52,6 +56,8 @@ export function nextStep(trigger: PlanTrigger | null, state: ReminderState): Nex
   const settledAt = latest(state.lastDeliveredAt, state.lastWaitAt);
   const waits = (at: Date | null): boolean => at !== null && (settledAt === null || at > settledAt);
   if (waits(state.lastInboundAt) || waits(state.questionClosedAt) || waits(state.fileResultAt)) return 'answer';
+  // A tap code stored, with nothing sent after it (a pause, a failed send): the next question is still due.
+  if (state.questionDue && waits(state.lastTapAt ?? null)) return 'question';
   // Before first contact the undelivered message is the fixed intro itself.
   if (state.lastDeliveredAt === null) return 'intro';
   return waits(state.undeliveredAnswerAt) ? 'answer' : 'reminder';

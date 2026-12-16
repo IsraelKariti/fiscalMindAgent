@@ -11,11 +11,13 @@ import * as users from '../../db/queries/users.js';
 import * as teamQuestions from '../../db/queries/teamQuestions.js';
 import * as clientAnswers from '../../db/queries/clientAnswers.js';
 import { profileOrCapital, type CollectorProfile } from '../shared/collectorProfile.js';
-import { renderQuestions } from '../annualReport/questions.js';
+import { approveQuestionnaire } from '../annualReport/questionnaireApproval.js';
+import { givenAnswersOf, openQuestions, SUMMARY_KEY, type QuestionnaireState } from '../annualReport/questionnaire.js';
+import { scheduleQuestionnaireMessage } from '../annualReport/questionnaireSend.js';
 import * as scheduledJobs from '../../db/queries/scheduledJobs.js';
 import { sendWhatsAppTextAndRecord } from '../../twilio/sendAndRecord.js';
 import { closingMessageDelivery } from './closingMessage.js';
-import { buildPrompt, clientDueDate, type IntakeQuestionPromptInput, type Prompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
+import { buildPrompt, clientDueDate, type QuestionnairePromptInput, type Prompt, type VerificationResultPromptInput, type WaChannelState } from './prompt.js';
 import { sendClaimedDocumentsEmail, sendGoalCompleteEmail, sendTeamQuestionEmail } from './notifyAccountant.js';
 import { teamQuestionAddressee } from './teamQuestions.js';
 import { applicableFilePairs, fileMatchesDocument, isQuarantined } from '../shared/fileEvidence.js';
@@ -52,6 +54,7 @@ import {
   documentFetchDetail,
   tieResultText,
   recordedAnswerText,
+  summaryApprovedText,
   toolHeader,
   toolResultText,
   reminderToolDetail,
@@ -67,7 +70,7 @@ import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { decide, type DecideResult } from './decide.js';
 import { calledName, describeCall, describeCalls, inExecutionOrder, isChecklistTool, isReminderTool, isTerminalTool, parseTurnCalls, type ParsedToolCall, type ToolCall } from './decisionTools.js';
 import { runStandaloneStep, type HostOutcome, type ReceivedCall, type StandaloneHost } from './standaloneStep.js';
-import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeRecordAnswer, judgeReminderTool, judgeTies, judgeWait, type LiveGoalState, type RecordedAnswer, type ReminderStep, type RunJudgeState } from './decisionJudge.js';
+import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeAskNext, questionnaireGoalState, judgeRecordAnswer, judgeReminderTool, judgeTies, judgeWait, type LiveGoalState, type RecordedAnswer, type ReminderStep, type RunJudgeState } from './decisionJudge.js';
 import {
   allowedDocumentFetchActions,
   type DecisionContext,
@@ -470,9 +473,10 @@ function standaloneHost(run: PlanRun): StandaloneHost {
     run: async (call, action) => {
       run.calls = [call];
       switch (action.kind) {
-        case 'record_answer':
-          await applyRecordedAnswer(run, action.answer, call);
-          return { refused: false, result: run.turnResults.get(call) ?? 'recorded', event: { kind: 'answer_recorded', questionKey: action.answer.questionKey } };
+        case 'record_answer': {
+          const what = await applyRecordedAnswer(run, action.answer, call);
+          return { refused: false, result: run.turnResults.get(call) ?? 'recorded', event: what === 'approved' ? { kind: 'summary_approved' } : { kind: 'answer_recorded', questionKey: action.answer.questionKey } };
+        }
         case 'change_list':
           return (await changeListAlone(run, call, action.changes)) ? done(call) : { refused: true, reason: `the list changed in the meantime, so ${calledName(call)} did nothing — nothing was lost; look at the line again before you repeat the call` };
         case 'ask_office':
@@ -683,10 +687,16 @@ async function loadAnswers(profile: CollectorProfile, clientId: string): Promise
   return profile.questions.length > 0 ? clientAnswers.listForClient(clientId) : [];
 }
 
-/** The keys of the type's intake questions the client has not answered yet. */
-function unansweredQuestions(run: Pick<PlanRun, 'profile' | 'answers'>): string[] {
-  const answered = new Set(run.answers.map((a) => a.question_key));
-  return run.profile.questions.filter((q) => !answered.has(q.key)).map((q) => q.key);
+/** The keys of the questions that are asked of this client and have no answer yet. */
+function unansweredQuestions(run: Pick<PlanRun, 'profile' | 'answers' | 'client'>): string[] {
+  const state = questionnaireStateOf(run);
+  return state ? openQuestions(state.questions, state.answers).map((q) => q.key) : [];
+}
+
+/** The questionnaire as it stands in this run, for the checks and the prompt; null for a type without questions. */
+function questionnaireStateOf(run: Pick<PlanRun, 'profile' | 'answers' | 'client'>): QuestionnaireState | null {
+  if (run.profile.questions.length === 0) return null;
+  return { questions: run.profile.questions, answers: givenAnswersOf(run.answers), approved: run.client.questionnaire_approved_at !== null };
 }
 
 /**
@@ -708,30 +718,64 @@ async function runRecordAnswers(run: PlanRun, ctx: DecisionContext): Promise<voi
   }
 }
 
-/** Stores one accepted answer: the row, the audit entry (with the answer it replaced) and the trace step. */
-async function applyRecordedAnswer(run: PlanRun, answer: RecordedAnswer, call: ParsedToolCall): Promise<void> {
+/**
+ * Stores one accepted answer: the row, the audit entry (with the answer it
+ * replaced) and the trace step. A correction takes back an earlier "something
+ * is wrong" about the summary, so a new summary follows. An approval of the
+ * summary in words opens the document stage, and the run goes on with it.
+ */
+async function applyRecordedAnswer(run: PlanRun, answer: RecordedAnswer, call: ParsedToolCall): Promise<'answer' | 'approved'> {
   const { client, clientId } = run;
-  const { row, previousAnswer } = await clientAnswers.upsert({ clientId, questionKey: answer.questionKey, answer: answer.answer, quote: answer.quote, messageId: answer.messageId });
+  if (answer.questionKey === SUMMARY_KEY && answer.optionIds.includes('all_correct')) return approveInWords(run, answer, call);
+  const { row, previousAnswer } = await clientAnswers.upsert({
+    clientId,
+    questionKey: answer.questionKey,
+    answer: answer.answer,
+    optionIds: answer.optionIds,
+    freeText: answer.text,
+    source: 'text',
+    quote: answer.quote,
+    messageId: answer.messageId,
+  });
   run.answers = [...run.answers.filter((a) => a.question_key !== row.question_key), row];
+  if (answer.questionKey !== SUMMARY_KEY && run.answers.some((a) => a.question_key === SUMMARY_KEY)) {
+    await clientAnswers.remove(clientId, SUMMARY_KEY);
+    run.answers = run.answers.filter((a) => a.question_key !== SUMMARY_KEY);
+  }
   run.state.changed = true;
   recordAudit({
     actorType: 'agent',
     action: 'client.answer_recorded',
     agentInstanceId: client.agent_instance_id,
     clientId,
-    detail: { questionKey: answer.questionKey, answer: answer.answer, previousAnswer, messageId: answer.messageId },
+    detail: { questionKey: answer.questionKey, answer: answer.answer, optionIds: answer.optionIds, previousAnswer, messageId: answer.messageId },
   });
-  recordToolStep(run, call, {
-    ...toolHeader(call),
-    question_key: answer.questionKey,
-    answer: answer.answer,
-    quote: answer.quote,
-    messageId: answer.messageId,
-    previousAnswer,
-    applied: true,
-  });
+  recordToolStep(run, call, answerStep(call, answer, previousAnswer));
   run.turnResults.set(call, recordedAnswerText(answer.questionKey, previousAnswer !== null, unansweredQuestions(run)));
   publishClientUpdated(clientId);
+  return 'answer';
+}
+
+const answerStep = (call: ParsedToolCall, answer: RecordedAnswer, previousAnswer: string | null): Record<string, unknown> => ({
+  ...toolHeader(call),
+  question_key: answer.questionKey,
+  option_ids: answer.optionIds,
+  answer: answer.answer,
+  quote: answer.quote,
+  messageId: answer.messageId,
+  previousAnswer,
+  applied: true,
+});
+
+/** The client approved the summary in words (openspec `questionnaire-conversation`): the same approval as a tap, then the run sees the settled list. */
+async function approveInWords(run: PlanRun, answer: RecordedAnswer, call: ParsedToolCall): Promise<'approved'> {
+  const approval = await approveQuestionnaire(run.client, run.profile);
+  run.client = (await clients.getById(run.clientId)) ?? run.client;
+  await reloadSnapshot(run);
+  run.state.changed = true;
+  recordToolStep(run, call, answerStep(call, answer, null));
+  run.turnResults.set(call, summaryApprovedText((approval?.settled ?? []).map((d) => d.name)));
+  return 'approved';
 }
 
 /** The `ask_team` call of the turn: once per run, before the message, never while a question is open (openspec `team-questions`). */
@@ -824,6 +868,8 @@ async function runTerminals(run: PlanRun, ctx: DecisionContext): Promise<void> {
       } catch (err) {
         refuseCall(run, call, messageOf(err));
       }
+    } else if (call.name === 'ask_next_questionnaire_question') {
+      await askNextQuestion(run, ctx, call);
     } else if (call.name === 'goal_complete') {
       await completeGoal(run, call);
     } else if (call.name === 'client_declined') {
@@ -832,6 +878,33 @@ async function runTerminals(run: PlanRun, ctx: DecisionContext): Promise<void> {
       await waitRun(run, call);
     }
   }
+}
+
+/**
+ * `ask_next_questionnaire_question` (openspec `annual-report-planner-tools`):
+ * the model's short reply and, in the same message, what the questionnaire
+ * needs next. Code picks and writes the question. Ends the run.
+ */
+async function askNextQuestion(run: PlanRun, ctx: DecisionContext, call: ParsedToolCall): Promise<void> {
+  const judged = judgeAskNext(call, ctx, judgeStateOf(run.state));
+  if (!judged.ok) {
+    refuseCall(run, call, judged.refusal);
+    return;
+  }
+  const { reply, reasoning } = judged.value;
+  const sent = await scheduleQuestionnaireMessage(run.client, run.profile, {
+    reply,
+    replyByModel: true,
+    reasoning,
+    planTrigger: run.ctx.hints?.trigger ?? null,
+    planRunId: run.ctx.hints?.planRunId ?? null,
+  });
+  if (!sent) {
+    refuseCall(run, call, `${calledName(call)}: nothing of the questionnaire is due any more`);
+    return;
+  }
+  run.state.ended = { kind: 'message', call, messageId: sent.messageId, sendAt: 'asap' };
+  recordToolStep(run, call, { ...toolHeader(call), reply_before_question: reply, question_key: sent.questionKey, reasoning, applied: true, reason: `asked ${sent.questionKey}`, result: `asked ${sent.questionKey}; the run ended` }, { type: 'email', id: sent.messageId });
 }
 
 /**
@@ -1158,7 +1231,7 @@ async function buildPlannerPrompt(run: PlanRun): Promise<Prompt> {
     {
       unresolvedCount: intake.resolvable.filter((r) => r.status === 'unresolved').length,
       allSettled: intake.allSettled,
-      ...(run.profile.questions.length > 0 ? { unansweredQuestions: unansweredQuestions(run).length } : {}),
+      ...(run.profile.questions.length > 0 ? { unansweredQuestions: unansweredQuestions(run).length, summaryOpen: run.client.questionnaire_approved_at === null } : {}),
     },
     verificationResultsForPrompt(run),
     // A run after a fetch-delivery batch (openspec `verification-reply`): the section renders even for an empty batch.
@@ -1170,15 +1243,17 @@ async function buildPlannerPrompt(run: PlanRun): Promise<Prompt> {
     // The fetch sites a company answer would unlock for each row that names
     // no company (openspec `item-company-clarification`).
     await sitesForUnnamedRows(client, documents, waState),
-    { profile: run.profile, questions: questionsForPrompt(run) },
+    { profile: run.profile, questionnaire: questionnaireForPrompt(run) },
   );
   return prompt;
 }
 
-/** The type's intake questions with the year rendered and the stored answer of each, for the prompt (openspec `intake-questions`). */
-function questionsForPrompt(run: Pick<PlanRun, 'profile' | 'answers' | 'taxYear'>): IntakeQuestionPromptInput[] {
-  const stored = new Map(run.answers.map((a) => [a.question_key, a.answer]));
-  return renderQuestions(run.profile.questions, run.taxYear).map((q) => ({ ...q, answer: stored.get(q.key) ?? null }));
+/** The questionnaire as the prompt shows it (openspec `intake-questions`): the state, and which question was asked last. */
+function questionnaireForPrompt(run: Pick<PlanRun, 'profile' | 'answers' | 'client' | 'history' | 'taxYear'>): QuestionnairePromptInput | undefined {
+  const state = questionnaireStateOf(run);
+  if (!state) return undefined;
+  const askedLast = run.history.filter((m) => m.direction === 'outbound' && m.question_key !== null).at(-1)?.question_key ?? null;
+  return { state, askedLast, taxYear: run.taxYear };
 }
 
 /** The document-fetch section of the prompt: per website, its state and the actions the model may pick. */
@@ -1218,6 +1293,7 @@ function verificationResultsForPrompt(run: PlanRun): VerificationResultPromptInp
 
 /** What the validate_message gate is allowed to accept in this cycle. */
 function buildDecisionContext(run: PlanRun): DecisionContext {
+  const questionnaire = questionnaireStateOf(run);
   return {
     windowOpen: run.waState.windowOpen,
     templates: run.waState.templates,
@@ -1232,7 +1308,7 @@ function buildDecisionContext(run: PlanRun): DecisionContext {
     intake: run.intake,
     tools: run.profile.tools,
     maxSteps: run.profile.maxSteps,
-    questions: questionsForPrompt(run).map((q) => ({ key: q.key, text: q.text, answered: q.answer !== null })),
+    ...(questionnaire ? { questionnaire } : {}),
     openTeamQuestion: openTeamQuestionOf(run.teamQuestions),
     // The token of this client's prompt: an outgoing text that repeats it is refused (openspec `planner-prompt-caching`).
     fenceToken: plannerFenceToken(run.client.id, env.SECRET_ENC_KEY),
@@ -1902,7 +1978,7 @@ function liveGoalStateOf(run: PlanRun): LiveGoalState {
     hasDocuments: documents.length > 0,
     allSettled: isListSettled(documents),
     unsettled: documents.filter((d) => !isSettledStatus(d.status)).map((d) => d.name),
-    unansweredQuestions: unansweredQuestions(run),
+    ...questionnaireGoalState(questionnaireStateOf(run) ?? undefined),
   };
 }
 

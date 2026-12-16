@@ -39,15 +39,15 @@ import {
 import { resolveDocumentOwners } from '../src/agents/declarationOfCapital/spouseIdentity.js';
 import { buildDecisionCall } from '../src/agents/declarationOfCapital/decide.js';
 import { allowedDocumentFetchActions, type DecisionContext, type IntakeDecisionState } from '../src/agents/declarationOfCapital/decisionSchema.js';
-import { judgeRun, type JudgedRun, type RunEndingKind } from '../src/agents/declarationOfCapital/decisionJudge.js';
-import { parseFileCheck, startAnnualRun, type AnnualRun } from './annualRun.js';
+import { judgeRun, questionnaireGoalState, type JudgedRun, type RunEndingKind } from '../src/agents/declarationOfCapital/decisionJudge.js';
+import { parseFileCheck, startAnnualRun, type AnnualRun, type AnnualRunOutcome } from './annualRun.js';
 import { profileOrCapital } from '../src/agents/shared/collectorProfile.js';
-import { renderQuestions } from '../src/agents/annualReport/questions.js';
-import type { IntakeQuestionPromptInput } from '../src/agents/declarationOfCapital/prompt.js';
+import { openQuestions, type GivenAnswer, type QuestionnaireState } from '../src/agents/annualReport/questionnaire.js';
 import {
   buildPrompt,
   clientDueDate,
   type IntakePromptInput,
+  type QuestionnairePromptInput,
   type DocumentFetchPromptInput,
   type VerificationResultPromptInput,
   type WaChannelState,
@@ -660,6 +660,8 @@ interface DecideMessageInput {
   channel?: 'email' | 'whatsapp';
   wa_content_sid?: string | null;
   wa_content_variables?: string[] | null;
+  /** The question of the fixed questionnaire the message asks, or a tap answers (openspec `questionnaire-conversation`). */
+  question_key?: string;
 }
 /** A file the client sent, as the planner sees it: stored, analysed, attached to nothing unless `linked_document_id` is set. */
 interface DecideFileInput {
@@ -694,8 +696,10 @@ interface DecideCase {
    * the catalog the checklist is seeded from, the system prompt, the tool list and the intake questions.
    */
   agent_type?: 'declaration_of_capital' | 'annual_report_assistant';
-  /** Intake questions already answered before this run (openspec `intake-questions`): question key -> the stored answer. The other questions of the agent type are open. */
-  answers?: Record<string, string>;
+  /** Questions answered before this run (openspec `intake-questions`): question key -> the ids of the chosen options, or the text of a free-text question. */
+  answers?: Record<string, string[] | string>;
+  /** Whether the client approved the summary of the answers before this run; absent = the questionnaire is open. */
+  questionnaire_approved?: boolean;
   client: {
     name: string;
     wa_phone: string;
@@ -771,9 +775,11 @@ interface DecideCase {
   }[];
   expects: {
     /** How the run ends (openspec `planner-answer-tools`): one message, the goal, the decline, or none at all. */
-    ending: 'message' | 'goal_complete' | 'client_declined' | 'wait' | 'none';
-    /** Exactly the intake question keys the run records an answer for (`record_answer`, openspec `intake-questions`). */
-    recorded_answers?: string[];
+    ending: 'message' | 'question' | 'goal_complete' | 'client_declined' | 'wait' | 'none';
+    /** Exactly the question keys the run records an answer for (openspec `intake-questions`); an object also pins the chosen option ids. */
+    recorded_answers?: string[] | Record<string, string[]>;
+    /** Ending `question`: what the questionnaire sends after the reply (a question key, `summary` or `correction`). The message_* word checks then read the reply. */
+    next_question?: string;
     /** When set: the run must (true) / must not (false) call `goal_complete` at all, accepted or refused. */
     calls_goal_complete?: boolean;
     /** true: the run ties at least one file (a tie_file / mark_collected, or an instance with file_ids); false: it ties none. */
@@ -903,6 +909,7 @@ function clientRow(c: DecideCase): ClientRow {
     outage_ack_sent_at: null,
     deleted_at: null,
     deleted_by: null,
+    questionnaire_approved_at: c.questionnaire_approved ? createdAt : null,
     is_test: false,
     created_at: createdAt,
     updated_at: createdAt,
@@ -981,6 +988,8 @@ function threadRows(c: DecideCase): MessageRow[] {
       discarded_at: null,
       discard_reason: null,
       plan_run_id: null,
+      question_key: m.question_key ?? null,
+      offered_options: null,
       sent_at: at,
       created_at: at,
     };
@@ -1085,13 +1094,16 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     allSettled: documents.length > 0 && documents.every((d) => d.status === 'approved' || d.status === 'stated' || d.status === 'not_required' || d.status === 'retired'),
   });
   const intake = intakeOf(documents);
-  // Like plan.ts `questionsForPrompt`: the agent type's questions with the answers stored so far.
+  // Like plan.ts `questionnaireStateOf`: the agent type's questions with the answers stored so far.
   const profile = profileOrCapital(c.agent_type);
-  const questions: IntakeQuestionPromptInput[] = renderQuestions(profile.questions, taxYear).map((q) => ({ ...q, answer: c.answers?.[q.key] ?? null }));
+  const answers = new Map(Object.entries(c.answers ?? {}).map(([key, a]): [string, GivenAnswer] => [key, typeof a === 'string' ? { optionIds: [], text: a } : { optionIds: a, text: '' }]));
+  const state: QuestionnaireState | null = profile.questions.length > 0 ? { questions: profile.questions, answers, approved: c.questionnaire_approved === true } : null;
+  const askedLast = history.filter((m) => m.direction === 'outbound' && m.question_key !== null).at(-1)?.question_key ?? null;
+  const questionnaire: QuestionnairePromptInput | undefined = state ? { state, askedLast, taxYear } : undefined;
   const intakePrompt: IntakePromptInput = {
     unresolvedCount: intake.resolvable.filter((r) => r.status === 'unresolved').length,
     allSettled: intake.allSettled,
-    ...(questions.length > 0 ? { unansweredQuestions: questions.filter((q) => q.answer === null).length } : {}),
+    ...(state ? { unansweredQuestions: openQuestions(state.questions, state.answers).length, summaryOpen: !state.approved } : {}),
   };
   const clientOnWhatsapp = waState.windowOpen && history.some((m) => m.direction === 'inbound');
   const documentFetchPrompt: DocumentFetchPromptInput[] = (c.document_fetch ?? []).map((t) => {
@@ -1132,7 +1144,7 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     fenceToken: plannerFenceToken(client.id, env.SECRET_ENC_KEY),
     tools: profile.tools,
     maxSteps: profile.maxSteps,
-    questions: questions.map((q) => ({ key: q.key, text: q.text, answered: q.answer !== null })),
+    ...(state ? { questionnaire: state } : {}),
     // Like plan.ts: a type with fixed reminders picks no send time, and its reminder tools are judged against the reminder that waits.
     ...(profile.followUps === 'planner' ? {} : { fixedReminders: { now, timeZone: env.ACCOUNTANT_TIMEZONE, dueDate: clientDueDate(client), next: waitingReminder(client, now) } }),
   };
@@ -1148,7 +1160,7 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     if (sites.length > 0) companySites.set(d.id, sites);
   }
   const afterVerification = c.after_verification === true || c.verification_results !== undefined;
-  return { taxYear, now, client, history, documents, files, waState, intakePrompt, documentFetchPrompt, decisionCtx, teamQuestions, companySites, afterVerification, profile, questions, intakeOf };
+  return { taxYear, now, client, history, documents, files, waState, intakePrompt, documentFetchPrompt, decisionCtx, teamQuestions, companySites, afterVerification, profile, questionnaire, intakeOf };
 }
 
 /**
@@ -1212,7 +1224,7 @@ function annualExecutor(c: DecideCase, inputs: ReturnType<typeof decideInputs>):
 }
 
 /** Plays the stored calls of an annual report run through the same steps again and reads the end state. */
-async function replayAnnualRun(c: DecideCase, inputs: ReturnType<typeof decideInputs>, calls: readonly ToolCall[]): Promise<JudgedRun & { corrected: string[] }> {
+async function replayAnnualRun(c: DecideCase, inputs: ReturnType<typeof decideInputs>, calls: readonly ToolCall[]): Promise<JudgedRun & { corrected: string[]; question: AnnualRunOutcome['question'] }> {
   const run = annualRunOf(c, inputs);
   const turns = [...new Set(calls.map((k) => k.turn ?? 1))].sort((a, b) => a - b);
   for (const turn of turns) {
@@ -1228,7 +1240,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
   load: () => readCases('planner'),
   build(c, ctx) {
     const inputs = decideInputs(c, ctx);
-    const { taxYear, now, client, history, documents, files, waState, intakePrompt, documentFetchPrompt, decisionCtx, teamQuestions, companySites, afterVerification, profile, questions } = inputs;
+    const { taxYear, now, client, history, documents, files, waState, intakePrompt, documentFetchPrompt, decisionCtx, teamQuestions, companySites, afterVerification, profile, questionnaire } = inputs;
     const accountant = accountantRow(ctx);
     const verificationResults: VerificationResultPromptInput[] = (c.verification_results ?? []).map((r, i) => {
       const doc = documents.find((d) => d.id === r.document_id);
@@ -1264,7 +1276,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       decisionCtx.intake?.selfEvidentFiles ?? new Map(),
       teamQuestions,
       companySites,
-      { profile, questions },
+      { profile, questionnaire },
     );
     const { spec } = buildDecisionCall({ systemInstruction: prompt.systemInstruction, contents: prompt.contents, inputBlocks: prompt.inputBlocks, ctx: decisionCtx, execute: profile.stepRunner === 'standalone' ? annualExecutor(c, inputs) : cannedExecutor(c) });
     // The planner runs a tool loop (openspec `planner-answer-tools`); the judge reads the calls of every turn with their results.
@@ -1287,7 +1299,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       judgeRun(calls, decisionCtx, {
         hasDocuments: documents.length > 0,
         allSettled: decisionCtx.intake?.allSettled ?? false,
-        unansweredQuestions: (decisionCtx.questions ?? []).filter((q) => !q.answered).map((q) => q.key),
+        ...questionnaireGoalState(decisionCtx.questionnaire),
       });
     const sharedName = (name: string): string => {
       const tool = profile.tools.find((t) => t.name === name);
@@ -1326,6 +1338,24 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       checks.push({ key: 'reminder_calls', expected: want, actual: made, pass: want.join() === made.join() });
     }
 
+    const wordChecks = (body: string): void => {
+      for (const word of e.message_includes ?? []) checks.push({ key: `message_includes.${word}`, expected: true, actual: body.includes(word), pass: body.includes(word) });
+      if (e.message_includes_any) {
+        const found = e.message_includes_any.filter((w) => body.includes(w));
+        checks.push({ key: 'message_includes_any', expected: e.message_includes_any, actual: found, pass: found.length > 0 });
+      }
+      for (const word of e.message_excludes ?? []) checks.push({ key: `message_excludes.${word}`, expected: false, actual: body.includes(word), pass: !body.includes(word) });
+    };
+    if (ending === 'question' && replayed?.question) {
+      const { reply, key } = replayed.question;
+      Object.assign(info, { message: reply, next_question: key });
+      if (e.next_question !== undefined) checks.push(eq('next_question', e.next_question, key));
+      // The question is written by code; a question of the model's own would ask twice in one message.
+      const marks = (reply.match(/[?؟]/g) ?? []).length;
+      checks.push({ key: 'reply_asks_nothing', expected: 0, actual: marks, pass: marks === 0 });
+      wordChecks(reply);
+    }
+
     if (ending === 'message' && run.message) {
       const message = run.message.message;
       const kind = message.kind;
@@ -1354,12 +1384,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       }
       checks.push({ key: 'send_at_future', expected: `asap or after ${c.now}`, actual: sendAt, pass: sendAtOk });
       if (e.send_asap !== undefined) checks.push({ key: 'send_asap', expected: e.send_asap, actual: isAsap, pass: isAsap === e.send_asap });
-      for (const word of e.message_includes ?? []) checks.push({ key: `message_includes.${word}`, expected: true, actual: body.includes(word), pass: body.includes(word) });
-      if (e.message_includes_any) {
-        const found = e.message_includes_any.filter((w) => body.includes(w));
-        checks.push({ key: 'message_includes_any', expected: e.message_includes_any, actual: found, pass: found.length > 0 });
-      }
-      for (const word of e.message_excludes ?? []) checks.push({ key: `message_excludes.${word}`, expected: false, actual: body.includes(word), pass: !body.includes(word) });
+      wordChecks(body);
       if (e.question_excludes) {
         // Each question = the text from the previous sentence or clause end (or the start) up to its question mark.
         const questions = body.split(/[?؟]/).slice(0, -1).map((chunk: string) => chunk.split(/[.!;\n]/).pop() ?? '');
@@ -1489,7 +1514,13 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
     info.recorded_answers = run.answers.map((a) => ({ key: a.questionKey, answer: a.answer, quote: a.quote }));
     if (e.recorded_answers !== undefined) {
       const recorded = run.answers.map((a) => a.questionKey).sort();
-      const wanted = e.recorded_answers.slice().sort();
+      const wanted = (Array.isArray(e.recorded_answers) ? e.recorded_answers : Object.keys(e.recorded_answers)).slice().sort();
+      if (!Array.isArray(e.recorded_answers)) {
+        for (const [key, options] of Object.entries(e.recorded_answers)) {
+          const chosen = run.answers.find((a) => a.questionKey === key)?.optionIds ?? null;
+          checks.push({ key: `recorded_answers.${key}`, expected: options, actual: chosen, pass: chosen !== null && [...chosen].sort().join() === [...options].sort().join() });
+        }
+      }
       checks.push({ key: 'recorded_answers', expected: wanted, actual: recorded, pass: JSON.stringify(wanted) === JSON.stringify(recorded) });
     }
     if (e.calls_goal_complete !== undefined) checks.push(eq('calls_goal_complete', e.calls_goal_complete, calls.some((k) => sharedName(k.name) === 'goal_complete')));

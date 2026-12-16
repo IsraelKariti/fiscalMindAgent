@@ -122,6 +122,16 @@ describe('weekly reminder (DB)', { skip: enabled ? false : 'run with `npm run te
     assert.equal(rows[0]!.n, 0);
   });
 
+  test('a question of the questionnaire is followed by the reminder a week later, as every message', async () => {
+    const asked = await newClient('נועה לוי', false);
+    const draft = await messages.insertDraft(asked, { channel: 'whatsapp', subject: '', body: 'עבדת כשכיר?', planTrigger: 'questionnaire', questionKey: 'employee_or_pension' });
+    await messages.markSent(draft.id, { providerMessageId: `test-${draft.id}`, sentAt: deliveredAt });
+    await setFutureMessage(asked, 'agent_message_sent');
+    assert.equal((await reminders(asked)).length, 1);
+    near(await plannedAt(asked), defaultTime(deliveredAt));
+    await removeFutureMessage(asked, 'client_message');
+  });
+
   test('a client message removes the reminder without a trace, and the analytics never count one', async () => {
     const before = await draftOutcomes.listForInstance(instanceId, new Date(stamp - DAY_MS), new Date(Date.now() + DAY_MS));
     assert.ok(before.every((d) => d.plan_trigger !== 'weekly_reminder'));

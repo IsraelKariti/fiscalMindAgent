@@ -29,7 +29,7 @@ export interface ClientDocumentCostRow {
   file_cost: number;
   /** Items whose file the verification pipeline approved. */
   items_file: number;
-  /** not_required rows the intake questionnaire settled (evidence source 'form' / 'form_empty'). */
+  /** not_required rows the intake questionnaire settled (evidence source 'form' / 'form_empty' / 'not_asked'). */
   items_form: number;
   /** Items settled by the client's words in the chat: stated, claimed, and not_required rows with any other evidence. */
   items_chat: number;
@@ -83,10 +83,10 @@ export async function listForInstance(agentInstanceId: string, clientKind: Clien
      LEFT JOIN LATERAL (
        SELECT COUNT(*) FILTER (WHERE d.status = 'approved')::float8 AS items_file,
               COUNT(*) FILTER (WHERE d.status = 'not_required'
-                                 AND d.resolution_evidence->>'source' IN ('form', 'form_empty'))::float8 AS items_form,
+                                 AND d.resolution_evidence->>'source' IN ('form', 'form_empty', 'not_asked'))::float8 AS items_form,
               COUNT(*) FILTER (WHERE d.status IN ('stated', 'claimed')
                                  OR (d.status = 'not_required' AND d.resolution_evidence IS NOT NULL
-                                     AND COALESCE(d.resolution_evidence->>'source', '') NOT IN ('form', 'form_empty')))::float8 AS items_chat,
+                                     AND COALESCE(d.resolution_evidence->>'source', '') NOT IN ('form', 'form_empty', 'not_asked')))::float8 AS items_chat,
               COUNT(*) FILTER (WHERE d.status = 'not_required' AND d.resolution_evidence IS NULL)::float8 AS items_accountant,
               COUNT(*) FILTER (WHERE d.status IN ('unresolved', 'pending', 'collected'))::float8 AS items_open
        FROM client_documents d WHERE d.client_id = c.id

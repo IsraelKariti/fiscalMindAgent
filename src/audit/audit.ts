@@ -142,6 +142,12 @@ export type AuditAction =
   // The fixed acknowledgement after the client declined the WhatsApp
   // collection (openspec `client-decline`): sent, or skipped with the reason.
   | 'send_decline_ack'
+  // The fixed questionnaire of the annual report agent (openspec
+  // `questionnaire-conversation`), all by code: an answer the client tapped,
+  // the next message, and the approval of the summary.
+  | 'record_tapped_answer'
+  | 'send_questionnaire_message'
+  | 'approve_questionnaire'
   // The client declined the WhatsApp collection (button or words): paused,
   // handed to the accountant. detail.source = 'button' | 'planner'.
   | 'client.declined'
@@ -151,6 +157,8 @@ export type AuditAction =
   | 'client.answer_recorded'
   // Migration 094 removed the first version's annual report history (openspec `annual-report-agent`).
   | 'admin.annual_report_history_purged'
+  // The id of a WhatsApp form was entered, changed or removed (openspec `whatsapp-question-forms`).
+  | 'admin.question_form_changed'
   // The kickoff did not start the client: no tax advisor with an email on the
   // row (openspec `client-tax-advisor`). detail.reason names which.
   | 'client.kickoff_refused'

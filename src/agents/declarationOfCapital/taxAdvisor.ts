@@ -13,6 +13,8 @@ export interface StoredTaxAdvisor {
   /** monday email; null when the users lookup was not possible (token without users:read). */
   email: string | null;
   monday_user_id: string;
+  /** The phone on the monday user, as written there; absent when monday holds none. */
+  phone?: string;
   match: TaxAdvisorMatch;
   /** The matched accountant_staff row (convenience only; may go stale when the row is removed). */
   staff_id?: string;
@@ -21,6 +23,7 @@ export interface StoredTaxAdvisor {
 export interface MondayPerson {
   name: string;
   email: string | null;
+  phone?: string | null;
   mondayUserId: string;
 }
 
@@ -31,7 +34,8 @@ export function matchTaxAdvisor(
   staffRow: { id: string; email: string } | null,
 ): StoredTaxAdvisor {
   const email = person.email?.trim() || null;
-  const base = { name: person.name, email, monday_user_id: person.mondayUserId };
+  const phone = person.phone?.trim();
+  const base = { name: person.name, email, monday_user_id: person.mondayUserId, ...(phone ? { phone } : {}) };
   if (!email) return { ...base, match: 'none' };
   const lower = email.toLowerCase();
   if (accountantEmail && accountantEmail.trim().toLowerCase() === lower) return { ...base, match: 'accountant' };
@@ -50,6 +54,7 @@ export function readTaxAdvisor(agentFields: Record<string, unknown>): StoredTaxA
     name: r['name'],
     email: typeof r['email'] === 'string' ? r['email'] : null,
     monday_user_id: r['monday_user_id'],
+    ...(typeof r['phone'] === 'string' && r['phone'].trim() !== '' ? { phone: r['phone'] } : {}),
     match,
     ...(typeof r['staff_id'] === 'string' ? { staff_id: r['staff_id'] } : {}),
   };

@@ -8,11 +8,12 @@ export const recordAnswer: StandaloneTool = {
   sharedName: 'record_answer',
   endsRun: false,
   description:
-    "Record the client's answer to one question of the INTAKE QUESTIONS AND ANSWERS section, on the client's own words. Works alone. One call per question; a later call for the same question replaces the stored answer (a correction). It does not change the list: settle the document types the question decides with add_required_document_to_client_list and mark_document_type_as_not_required. The result names the lines that are still open.",
+    "Record the client's answer to one question of the INTAKE QUESTIONS AND ANSWERS section, read from the client's own words. Works alone. One call per question, also for questions that were not asked yet when the client's message answers them; a later call for the same question replaces the stored answer (a correction). Never guess: when the words do not answer clearly, record nothing. An answer the client tapped is already stored by the system. The reply to the summary is recorded under the key summary: all_correct when the client approves it in words, needs_fix when something is wrong and the client did not say what. It does not change the document list.",
   params: z
     .object({
-      question_key: z.string().describe('The key of the question, from the INTAKE QUESTIONS AND ANSWERS section.'),
-      answer: z.string().describe("A short summary of the client's answer, in Hebrew."),
+      question_key: z.string().describe('The key of the question, from the INTAKE QUESTIONS AND ANSWERS section, or summary.'),
+      option_ids: z.array(z.string()).describe('The ids of the options the client means, from the same line of the section. Exactly one for a question of kind one, one or more for a question of kind several, [] for a question of kind text.'),
+      answer: z.string().describe('In Hebrew: the answer to a question of kind text, or what the client added beyond the options (an employer, a bank, a number). Empty string when nothing was added.'),
       quote: z.string().describe("Verbatim quote of the client's words, from one of the client's messages."),
     })
     .strict(),

@@ -1074,6 +1074,14 @@ export function Timeline({
                   {(message.body !== '' || attachments.length === 0) && (
                     <div className="bubble-body" dir="auto">{message.body}</div>
                   )}
+                  {/* The answers a question of the questionnaire offered (openspec `questionnaire-conversation`): what the client saw, not controls. A text without controls lists them itself. */}
+                  {outbound && message.wa_content_sid && message.offered_options && message.offered_options.length > 0 && (
+                    <ul className="bubble-offered">
+                      {message.offered_options.map((option) => (
+                        <li key={option.id} className="answer-chip">{option.label}</li>
+                      ))}
+                    </ul>
+                  )}
                   {message.blocked && (
                     <div className="bubble-blocked">
                       <span className="badge badge-danger" title={t.messageBlockedTitle}>{t.messageBlocked}</span>

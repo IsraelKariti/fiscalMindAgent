@@ -363,6 +363,11 @@ export function recordedAnswerText(questionKey: string, replaced: boolean, left:
   return `recorded: ${questionKey}${replaced ? ' (replaced the earlier answer)' : ''} — ${left.length > 0 ? `still unanswered: ${left.join(', ')}` : 'every intake question is answered'}`;
 }
 
+/** The result of an approval of the summary in words (openspec `questionnaire-conversation`): the model sees the list as the answers left it. */
+export function summaryApprovedText(notRequired: readonly string[]): string {
+  return `the summary is approved and a fixed thank-you message was sent · marked as not required from the answers: ${notRequired.length > 0 ? notRequired.join(', ') : 'none'}`;
+}
+
 /** The `ask_team` step (openspec `team-questions`): the question, the reason, the addressee and the stored question's id. */
 export function askTeamDetail(
   call: ParsedToolCall,

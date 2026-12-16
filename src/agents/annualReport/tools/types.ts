@@ -41,6 +41,8 @@ export type ToolAction =
   | { kind: 'reminder'; step: ReminderStep }
   | { kind: 'website_download'; decision: DocumentFetchDecision }
   | { kind: 'message'; message: JudgedMessage }
+  /** The next message of the questionnaire, with the model's short reply before it. */
+  | { kind: 'ask_question'; reply: string; reasoning: string }
   | { kind: 'finish'; reasoning: string }
   | { kind: 'declined'; reasoning: string }
   | { kind: 'no_message'; reason: string };

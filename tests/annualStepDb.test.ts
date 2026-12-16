@@ -48,7 +48,8 @@ describe('a step of the annual report planner (DB)', { skip: enabled ? false : '
     made += 1;
     const phone = `+9725${String(stamp + made).slice(-8)}`;
     const { id } = await clients.insert({ userId, agentInstanceId: instanceId, name: 'ישראל ישראלי', emailAddress: `step-${made}-${stamp}@test.invalid`, phone, agentFields: { tax_year: 2025 }, paused: true, isTest: true });
-    await pool.query('UPDATE clients SET wa_phone = $2, wa_enabled = true WHERE id = $1', [id, phone]);
+    // The document stage: the client approved the questionnaire's summary.
+    await pool.query('UPDATE clients SET wa_phone = $2, wa_enabled = true, questionnaire_approved_at = now() WHERE id = $1', [id, phone]);
     const message = (await messages.insertInboundIfNew(id, { channel: 'whatsapp', providerMessageId: `step-in-${made}-${stamp}`, subject: '', body: text, sentAt: new Date(Date.now() - 60_000) }))!;
     const documents = [];
     for (const l of lines) documents.push(await clientDocuments.insert({ clientId: id, name: l.name, typeKey: l.type, status: l.status }));

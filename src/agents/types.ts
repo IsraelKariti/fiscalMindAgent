@@ -72,12 +72,15 @@ export interface InboundEvent {
   /** False on duplicate provider redeliveries (the reaction then only matters if files were backfilled). */
   isNewMessage: boolean;
   newFileCount: number;
+  /** How many files the message carried, stored or not. */
+  mediaCount: number;
   /**
-   * The id of the quick-reply button the client tapped (WhatsApp: Twilio's
-   * `ButtonPayload`), null for a typed message or an email. The message body
-   * then holds the button's text.
+   * The id of the button or list row the client tapped (WhatsApp), null for a
+   * typed message or an email. The message body then holds its text.
    */
   buttonPayload: string | null;
+  /** The choices of a WhatsApp form the client sent (openspec `whatsapp-question-forms`), else null. */
+  formReply: import('../webhook/interactiveReply.js').FormReply | null;
 }
 
 /**

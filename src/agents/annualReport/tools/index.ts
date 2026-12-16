@@ -1,7 +1,7 @@
 import { addRequiredDocument } from './addRequiredDocument.js';
 import { askOffice } from './askOffice.js';
 import { attachReceivedFile } from './attachReceivedFile.js';
-import { endWithoutMessage, finishCollection, sendApprovedTemplate, sendFreeText, stopBecauseDeclined } from './endings.js';
+import { askNextQuestion, endWithoutMessage, finishCollection, sendApprovedTemplate, sendFreeText, stopBecauseDeclined } from './endings.js';
 import { markReceivedOutsideWhatsapp } from './markReceivedOutsideWhatsapp.js';
 import { markTypeNotRequired } from './markTypeNotRequired.js';
 import { recordAnswer } from './recordAnswer.js';
@@ -13,14 +13,15 @@ import type { StandaloneTool } from './types.js';
 
 /**
  * The annual report planner's fixed list (openspec
- * `annual-report-planner-tools`): seventeen tools in one order, the same on
+ * `annual-report-planner-tools`): eighteen tools in one order, the same on
  * every request of the type — the order of names.ts (a test compares the two).
- * Each tool holds its own check and works alone; the first five end the run.
+ * Each tool holds its own check and works alone; the first six end the run.
  * The capital declaration's tools are decisionTools.ts `DECISION_TOOLS`.
  */
 export const ANNUAL_REPORT_TOOLS: readonly StandaloneTool[] = [
   sendFreeText,
   sendApprovedTemplate,
+  askNextQuestion,
   finishCollection,
   stopBecauseDeclined,
   endWithoutMessage,

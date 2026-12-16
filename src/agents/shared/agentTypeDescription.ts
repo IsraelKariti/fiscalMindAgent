@@ -50,6 +50,8 @@ export interface AgentTypeDescription {
   /** How the document list is first settled: a questionnaire, or questions asked in the chat. */
   intake: 'form' | 'questions';
   questions: { key: string; textHe: string; decides: string[] }[];
+  /** Some questions are sent as a WhatsApp form, so the screen has the forms tab (openspec `whatsapp-question-forms`). */
+  hasQuestionForms: boolean;
   documentTypes: { key: string; name: string }[];
 }
 
@@ -180,6 +182,7 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
     tools: toolJsonSchemas(profile.tools).map((tool) => ({ ...tool, terminal: terminal.has(tool.name) })),
     intake: profile.intake,
     questions: profile.questions.map((q) => ({ key: q.key, textHe: q.textHe, decides: [...q.decides] })),
+    hasQuestionForms: profile.questions.some((q) => q.formKey),
     documentTypes: profile.catalog.map((type) => ({ key: type.key, name: type.shortNameHe })),
   };
 }

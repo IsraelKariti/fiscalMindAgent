@@ -410,6 +410,8 @@ export function DocumentsCard({ clientId, documents, files, onChanged, titleKey,
           <div className="doc-verification-note muted">
             {doc.resolution_evidence.source === 'form_empty'
               ? t.formEmptyNote
+              : doc.resolution_evidence.source === 'not_asked'
+              ? t.notAskedNote
               : doc.resolution_evidence.source === 'approved_file'
                 ? t.provenByApprovedFileNote +
                   (doc.resolution_evidence.fact === 'seller_builder' ? t.provenFactSellerBuilder : t.provenFactSellerPrivate)

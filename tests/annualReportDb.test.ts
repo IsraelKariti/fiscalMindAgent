@@ -91,36 +91,49 @@ describe('annual report agent (DB)', { skip: enabled ? false : 'run with `npm ru
     assert.equal(stored?.agent_fields['form_answers'], undefined);
   });
 
+  const given = (questionKey: string, optionIds: string[], answer: string, over: Partial<Parameters<typeof clientAnswers.upsert>[0]> = {}) =>
+    clientAnswers.upsert({ clientId, questionKey, answer, optionIds, freeText: '', source: 'tap', quote: answer, messageId: null, ...over });
+
   test('an answer is stored once per question; a second answer replaces it and returns the first', async () => {
-    const first = await clientAnswers.upsert({ clientId, questionKey: 'employment', answer: 'שכיר באינטל', quote: 'עבדתי באינטל', messageId: null });
+    const first = await given('employee_or_pension', ['no'], 'לא');
     assert.equal(first.previousAnswer, null);
-    assert.equal(first.row.answer, 'שכיר באינטל');
-    const second = await clientAnswers.upsert({ clientId, questionKey: 'employment', answer: 'שכיר באינטל ובגוגל', quote: 'וגם בגוגל', messageId: null });
-    assert.equal(second.previousAnswer, 'שכיר באינטל');
+    const second = await given('employee_or_pension', ['yes'], 'כן - אינטל', { freeText: 'אינטל', source: 'text', quote: 'בעצם עבדתי באינטל' });
+    assert.equal(second.previousAnswer, 'לא');
     assert.equal(second.row.id, first.row.id);
-    await clientAnswers.upsert({ clientId, questionKey: 'donations', answer: 'לא תרם', quote: 'לא תרמתי', messageId: null });
+    assert.deepEqual([second.row.option_ids, second.row.free_text, second.row.source], [['yes'], 'אינטל', 'text']);
+    await given('marital_status', ['single'], 'רווק/ה');
     const rows = await clientAnswers.listForClient(clientId);
-    assert.deepEqual(rows.map((r) => r.question_key), ['employment', 'donations']);
-    assert.equal(rows[0]!.answer, 'שכיר באינטל ובגוגל');
+    assert.deepEqual(rows.map((r) => r.question_key), ['employee_or_pension', 'marital_status']);
     assert.ok(rows[0]!.updated_at.getTime() >= rows[0]!.created_at.getTime());
   });
 
-  test('the answers tab view lists every question in order, answered or not', async () => {
+  test('"something is wrong" about the summary can be taken back', async () => {
+    await given('summary', ['needs_fix'], 'יש מה לתקן');
+    await clientAnswers.remove(clientId, 'summary');
+    assert.ok((await clientAnswers.listForClient(clientId)).every((r) => r.question_key !== 'summary'));
+  });
+
+  test('the answers view shows the questions this client is asked, answered or not', async () => {
     const profile = profiles.profileFor('annual_report_assistant')!;
-    const view = answersView(profile.questions, await clientAnswers.listForClient(clientId), 2025);
-    assert.equal(view.length, 7);
-    assert.equal(view.filter((v) => v.answer !== null).length, 2);
-    assert.deepEqual(
-      { key: view[0]!.key, answer: view[0]!.answer, quote: view[0]!.quote },
-      { key: 'employment', answer: 'שכיר באינטל ובגוגל', quote: 'וגם בגוגל' },
-    );
-    assert.ok(view[0]!.question.includes('2025'));
-    assert.deepEqual({ answer: view[1]!.answer, quote: view[1]!.quote, answeredAt: view[1]!.answeredAt }, { answer: null, quote: null, answeredAt: null });
+    const { answers, questionnaire } = answersView(profile.questions, await clientAnswers.listForClient(clientId), 2025, null);
+    assert.equal(questionnaire.status, 'in_progress');
+    assert.ok(answers.every((v) => !v.key.startsWith('spouse_')), 'a single client is not asked about a spouse');
+    const of = (key: string) => answers.find((v) => v.key === key)!;
+    assert.deepEqual([of('marital_status').options, of('marital_status').source, of('marital_status').quote], [['רווק/ה'], 'tap', null]);
+    assert.deepEqual([of('employee_or_pension').options, of('employee_or_pension').freeText, of('employee_or_pension').quote], [['כן'], 'אינטל', 'בעצם עבדתי באינטל']);
+    assert.deepEqual([of('rent_income').answer, of('rent_income').source, of('rent_income').answeredAt], [null, null, null]);
+  });
+
+  test('the approval is stamped once', async () => {
+    const approved = await clients.approveQuestionnaire(clientId);
+    assert.ok(approved?.questionnaire_approved_at instanceof Date);
+    assert.equal(await clients.approveQuestionnaire(clientId), null);
+    await pool.query('UPDATE clients SET questionnaire_approved_at = NULL WHERE id = $1', [clientId]);
   });
 
   test('the answers go with the client', async () => {
     const other = await clients.insert({ userId, agentInstanceId: instanceId, name: 'Gone', emailAddress: `gone-${stamp}@test.invalid`, paused: true });
-    await clientAnswers.upsert({ clientId: other.id, questionKey: 'employment', answer: 'א', quote: 'א', messageId: null });
+    await clientAnswers.upsert({ clientId: other.id, questionKey: 'marital_status', answer: 'א', optionIds: [], freeText: '', source: 'tap', quote: 'א', messageId: null });
     await pool.query('DELETE FROM clients WHERE id = $1', [other.id]);
     assert.deepEqual(await clientAnswers.listForClient(other.id), []);
   });

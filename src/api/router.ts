@@ -68,6 +68,7 @@ import {
   startImpersonation,
   stopImpersonation,
 } from './admin.js';
+import { adminGetQuestionForms, adminSetQuestionForm } from './questionFormsAdmin.js';
 import { adminGetFetchEvidence, adminServeFetchEvidence } from './fetchEvidenceAdmin.js';
 import {
   adminApproveReviewMessage,
@@ -234,6 +235,9 @@ apiRouter.get('/admin/agent-types/:agentType/models', wrap(requireAdmin), wrap(a
 apiRouter.put('/admin/agent-types/:agentType/models/purpose', wrap(requireAdmin), wrap(adminSetAgentTypePurposeModel));
 apiRouter.put('/admin/agent-types/:agentType/models/purpose/backup', wrap(requireAdmin), wrap(adminSetAgentTypePurposeBackupModel));
 apiRouter.put('/admin/agent-types/:agentType/models/cache-ttl', wrap(requireAdmin), wrap(adminSetAgentTypeCacheTtl));
+// The WhatsApp forms of the questions with several answers (openspec `whatsapp-question-forms`).
+apiRouter.get('/admin/agent-types/:agentType/question-forms', wrap(requireAdmin), wrap(adminGetQuestionForms));
+apiRouter.put('/admin/agent-types/:agentType/question-forms/:formKey', wrap(requireAdmin), wrap(adminSetQuestionForm));
 apiRouter.get('/admin/wa-senders', wrap(requireAdmin), wrap(adminListWaSenders));
 apiRouter.post('/admin/wa-senders', wrap(requireAdmin), wrap(adminUpsertWaSender));
 apiRouter.post('/admin/wa-senders/provision', wrap(requireAdmin), wrap(adminProvisionWaSender));

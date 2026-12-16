@@ -9,6 +9,7 @@ import { loadAgentContext } from '../agents/resolve.js';
 import { isKillSwitchOn } from '../agents/killSwitch.js';
 import { recordAudit } from '../audit/audit.js';
 import { detectInjectionHeuristics } from '../agents/shared/promptSafety.js';
+import { formReplyOf, tappedIdOf } from './interactiveReply.js';
 import { ingestWaMedia, type WaMediaItem } from './ingestWaMedia.js';
 import { withInboundInFlight } from '../orchestration/inboundTurn.js';
 import type { ClientRow } from '../db/types.js';
@@ -114,7 +115,9 @@ async function handleClientMessage(params: TwilioInboundParams, client: ClientRo
       messageRowId: messageRow?.id ?? null,
       isNewMessage: inserted !== null,
       newFileCount: newFiles,
-      buttonPayload: params.ButtonPayload?.trim() || null,
+      mediaCount: Number(params.NumMedia ?? '0') || 0,
+      buttonPayload: tappedIdOf(params),
+      formReply: formReplyOf(params),
     });
   }
 }

@@ -2,6 +2,7 @@ import { startAnnualRun, type AnnualRun, type AnnualRunInput } from '../evals/an
 import { ANNUAL_REPORT_TOOLS } from '../src/agents/annualReport/tools/index.js';
 import { ANNUAL_REPORT_QUESTIONS } from '../src/agents/annualReport/questions.js';
 import { ANNUAL_REPORT_DOCUMENT_CATALOG } from '../src/agents/annualReport/catalog.js';
+import type { QuestionnaireState } from '../src/agents/annualReport/questionnaire.js';
 import { getCatalogType } from '../src/agents/declarationOfCapital/catalog.js';
 import type { DecisionContext, IntakeDecisionState } from '../src/agents/declarationOfCapital/decisionSchema.js';
 import type { ToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
@@ -14,8 +15,10 @@ export interface TestClient {
   /** Lines that are not open: id (default `doc-<type>`) -> what differs. */
   lines?: { id?: string; type: string | null; status: string; name?: string }[];
   files?: Partial<ClientFileRow>[];
-  /** The questions that already have an answer; 'all' = every one. */
-  answered?: readonly string[] | 'all';
+  /** The answers stored before the run: question key -> option ids, or the text of a free-text question. 'all' = every question that is asked of a single employee. */
+  answered?: Record<string, readonly string[] | string> | 'all';
+  /** Whether the client approved the summary; default true, the stage where documents are collected. */
+  approved?: boolean;
   ctx?: Partial<DecisionContext>;
   intake?: Partial<IntakeDecisionState>;
   fileCheck?: AnnualRunInput['fileCheck'];
@@ -45,8 +48,22 @@ export const remove = (documentId: string, quote: string, message = 'm1'): ToolC
   call('remove_document_from_client_list', { document_id: documentId, evidence_message_id: message, evidence_quote: quote });
 export const attach = (fileId: string, documentId: string): ToolCall =>
   call('attach_received_file_to_required_document', { file_id: fileId, document_id: documentId, evidence_message_id: '', evidence_quote: '' });
-export const answer = (questionKey: string, quote: string, text = 'תשובה'): ToolCall =>
-  call('record_client_answer_to_intake_question', { question_key: questionKey, answer: text, quote });
+export const answer = (questionKey: string, quote: string, optionIds: readonly string[] = ['yes'], text = ''): ToolCall =>
+  call('record_client_answer_to_intake_question', { question_key: questionKey, option_ids: optionIds, answer: text, quote });
+export const askNext = (reply = ''): ToolCall => call('ask_next_questionnaire_question', { reply_before_question: reply, reasoning: 'r' });
+
+/** Every question a single employee with nothing else is asked, answered. */
+export const ALL_ANSWERED: Record<string, readonly string[] | string> = {
+  marital_status: ['single'],
+  employee_or_pension: ['yes'],
+  ...Object.fromEntries(['own_business', 'private_life_insurance', 'rent_income', 'securities_investments', 'income_abroad', 'asset_sale', 'other_income', 'note_to_advisor'].map((key) => [key, ['no']])),
+  ...Object.fromEntries(['ni_benefits', 'tax_credits', 'grants'].map((key) => [key, ['none']])),
+};
+export const questionnaireOf = (answered: Record<string, readonly string[] | string>, approved: boolean): QuestionnaireState => ({
+  questions: ANNUAL_REPORT_QUESTIONS,
+  answers: new Map(Object.entries(answered).map(([key, a]) => [key, typeof a === 'string' ? { optionIds: [], text: a } : { optionIds: [...a], text: '' }])),
+  approved,
+});
 export const say = (text = 'תודה, קיבלתי'): ToolCall => call('send_free_text_whatsapp_message_to_client', { text, reasoning: 'r' });
 export const finish: ToolCall = call('finish_collection_because_everything_is_settled', { reasoning: 'r' });
 export const stayQuiet: ToolCall = call('end_run_without_sending_a_message', { reason: 'הלקוח רק אמר תודה' });
@@ -78,13 +95,13 @@ function intakeStateOf(client: TestClient): (documents: ClientDocumentRow[]) => 
 export function startTestRun(client: TestClient = {}): AnnualRun {
   const documents = testDocuments(client);
   const intakeOf = intakeStateOf(client);
-  const answered = client.answered === 'all' ? ANNUAL_REPORT_QUESTIONS.map((q) => q.key) : (client.answered ?? []);
+  const answered = client.answered === 'all' ? ALL_ANSWERED : (client.answered ?? {});
   return startAnnualRun({
     ctx: {
       windowOpen: true,
       templates: [],
       tools: ANNUAL_REPORT_TOOLS,
-      questions: ANNUAL_REPORT_QUESTIONS.map((q) => ({ key: q.key, text: q.key, answered: answered.includes(q.key) })),
+      questionnaire: questionnaireOf(answered, client.approved ?? true),
       fixedReminders: { now: new Date('2027-01-18T09:00:00Z'), timeZone: 'Asia/Jerusalem', dueDate: '2027-04-30', next: null },
       intake: intakeOf(documents),
       ...client.ctx,

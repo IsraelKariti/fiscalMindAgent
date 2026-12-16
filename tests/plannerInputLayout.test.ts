@@ -31,7 +31,6 @@ const { buildPrompt } = prompt;
 const { DECISION_TOOLS, toolJsonSchemas } = await import('../src/agents/declarationOfCapital/decisionTools.js');
 const { plannerFenceToken } = await import('../src/agents/shared/promptSafety.js');
 const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
-const { renderQuestions } = await import('../src/agents/annualReport/questions.js');
 type MessageRow = import('../src/db/types.js').MessageRow;
 type ClientRow = import('../src/db/types.js').ClientRow;
 type ClientDocumentRow = import('../src/db/types.js').ClientDocumentRow;
@@ -104,7 +103,7 @@ interface BuildState {
 }
 
 function build(profile: CollectorProfile, state: BuildState = {}) {
-  const questions = renderQuestions(profile.questions, 2025).map((q) => ({ ...q, answer: null }));
+  const questionnaire = profile.questions.length > 0 ? { state: { questions: profile.questions, answers: new Map(), approved: false }, askedLast: 'marital_status', taxYear: 2025 } : undefined;
   return buildPrompt(
     client,
     null,
@@ -131,7 +130,7 @@ function build(profile: CollectorProfile, state: BuildState = {}) {
     new Map(),
     [question],
     state.companySites ?? new Map(),
-    { profile, questions },
+    { profile, questionnaire },
   );
 }
 

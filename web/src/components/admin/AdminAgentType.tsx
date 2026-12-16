@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
 import { SchemaBlock } from './AdminLlmStages';
+import { AgentTypeForms } from './AgentTypeForms';
 import { AgentTypeModels } from './AgentTypeModels';
 import { AGENT_TYPE_TABS, sectionHash, type AgentTypeTab } from './route';
 
@@ -445,9 +446,9 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
         {ui && <p className="muted">{t[ui.descriptionKey]}</p>}
       </section>
 
-      {/* The tabs: the prompt as it is sent, the variables of its fixed texts, and the models of this agent type. */}
+      {/* The tabs: the prompt as it is sent, the variables of its fixed texts, the models of this agent type, and the WhatsApp forms of its questions when it has any. */}
       <div className="client-tabs" role="tablist" aria-label={ui ? t[ui.nameKey] : agentType}>
-        {AGENT_TYPE_TABS.map((key) => (
+        {AGENT_TYPE_TABS.filter((key) => key !== 'forms' || details?.hasQuestionForms || tab === 'forms').map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={`client-tab ${tab === key ? 'active' : ''}`} onClick={() => onTab(key)}>
             {t.agentTypeTabs[key]}
           </button>
@@ -455,6 +456,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
       </div>
 
       {tab === 'models' && state === 'ready' && <AgentTypeModels agentType={agentType} />}
+      {tab === 'forms' && state === 'ready' && <AgentTypeForms agentType={agentType} />}
 
       {tab === 'prompt' && <p className="muted agent-type-intro">{t.agentTypeIntro}</p>}
       {tab === 'variables' && <p className="muted agent-type-intro">{t.agentTypeVariablesIntro}</p>}

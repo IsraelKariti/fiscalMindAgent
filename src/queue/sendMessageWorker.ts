@@ -1,6 +1,7 @@
 import { Worker, type Job } from 'bullmq';
 import { bullOpts } from './connection.js';
 import { SEND_MESSAGE_QUEUE_NAME } from './sendMessageQueue.js';
+import { sendQuestion } from './sendQuestion.js';
 import { withClientLock } from '../db/withClientLock.js';
 import * as clients from '../db/queries/clients.js';
 import * as messages from '../db/queries/messages.js';
@@ -8,6 +9,7 @@ import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as users from '../db/queries/users.js';
 import * as waSenders from '../db/queries/waSenders.js';
+import * as waQuestionForms from '../db/queries/waQuestionForms.js';
 import { formatFrom, resolveSenderMailbox } from '../agents/instanceEmail.js';
 import { sendEmail } from '../resend/send.js';
 import { sendWhatsAppTemplate, sendWhatsAppText } from '../twilio/send.js';
@@ -217,6 +219,9 @@ async function sendWhatsAppDraft(client: ClientRow, draft: MessageRow): Promise<
     return 'not_sent';
   }
 
+  // The controls of a question need no approval from Meta, so they are deliverable only inside the 24h window, like a free text.
+  if (draft.question_key) return sendQuestionDraft(client, sender.phone_number, client.wa_phone, draft);
+
   if (draft.wa_content_sid) {
     const { sid } = await sendWhatsAppTemplate({
       from: sender.phone_number,
@@ -255,6 +260,29 @@ async function sendWhatsAppDraft(client: ClientRow, draft: MessageRow): Promise<
     targetType: 'wa_message',
     targetId: draft.id,
     detail: { clientName: client.name, to: client.wa_phone },
+  });
+  return 'sent';
+}
+
+/** A message of the fixed questionnaire; the rules are in sendQuestion.ts. */
+async function sendQuestionDraft(client: ClientRow, from: string, to: string, draft: MessageRow): Promise<SendOutcome> {
+  const sid = await sendQuestion(client, from, to, draft, {
+    isWindowOpen: isWhatsAppWindowOpen,
+    sendTemplate: sendWhatsAppTemplate,
+    sendText: sendWhatsAppText,
+    formContentSid: async () => (await waQuestionForms.contentSids())['form'],
+    replaceControlWithText: messages.replaceControlWithText,
+  });
+  if (sid === null) return 'not_sent';
+  await messages.markSent(draft.id, { providerMessageId: sid, sentAt: new Date() });
+  recordAudit({
+    actorType: 'agent',
+    action: 'wa.text_sent',
+    agentInstanceId: client.agent_instance_id,
+    clientId: client.id,
+    targetType: 'wa_message',
+    targetId: draft.id,
+    detail: { clientName: client.name, to, questionKey: draft.question_key },
   });
   return 'sent';
 }

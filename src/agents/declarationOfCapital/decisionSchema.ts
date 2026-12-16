@@ -505,12 +505,12 @@ export interface DecisionContext {
   /** How many model steps a run of the client's agent type may take (its collector profile); absent = the default of the tool loop. */
   maxSteps?: number;
   /**
-   * The intake questions of the client's agent type with the answers stored
-   * so far (openspec `intake-questions`); absent or empty for a type without
-   * questions. `record_answer` is judged against it and `goal_complete` is
-   * refused while one is unanswered.
+   * The fixed questionnaire of the client's agent type with the answers
+   * stored so far (openspec `intake-questions`, `questionnaire-conversation`);
+   * absent for a type without questions. `record_answer` and the question tool
+   * are judged against it, and the document tools wait until it is approved.
    */
-  questions?: { key: string; text: string; answered: boolean }[];
+  questionnaire?: import('../annualReport/questionnaire.js').QuestionnaireState;
   /**
    * Set for a type with fixed reminders (openspec `weekly-reminder`): the
    * planner picks no send time, and the reminder tools are judged against it.

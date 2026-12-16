@@ -58,23 +58,28 @@ Spouse on file: none on file
 --- END CLIENT IDENTITY [50c65288] ---
 
 --- INTAKE QUESTIONS AND ANSWERS [50c65288] ---
-[key: family_change] מה המצב המשפחתי שלך (רווק/ה, נשוי/אה, גרוש/ה, אלמן/ה), האם יש ילדים, והאם היה בשנת 2025 שינוי במצב המשפחתי (נישואין, גירושין, פרידה, לידת ילד)? | decides: ar_family_status | NOT ANSWERED
-[key: employment] האם את/ה או בן/בת הזוג עבדתם כשכירים במהלך שנת 2025, ואצל אילו מעסיקים (גם לתקופה קצרה)? והאם מימשתם בשנה זו אופציות, מניות או RSU שקיבלתם ממעסיק? | decides: ar_form_106, ar_equity_compensation | NOT ANSWERED
-[key: retirement] האם את/ה או בן/בת הזוג סיימתם עבודה בשנת 2025 וקיבלתם פיצויים או מענק פרישה, או משכתם בשנה זו כספים מקופת גמל, מקרן פנסיה או מקרן השתלמות? | decides: ar_form_161, ar_fund_withdrawal | NOT ANSWERED
-[key: pension_income] האם את/ה או בן/בת הזוג קיבלתם בשנת 2025 קצבה או פנסיה חודשית, ומאילו גופים (מעסיק לשעבר, קרן פנסיה, חברת ביטוח)? | decides: ar_pension_106 | NOT ANSWERED
-[key: national_insurance] האם את/ה או בן/בת הזוג קיבלתם בשנת 2025 תשלום מביטוח לאומי - דמי לידה, דמי אבטלה, תגמולי מילואים ששולמו ישירות אליכם, דמי פגיעה בעבודה, או קצבה (זקנה, שאירים, נכות)? | decides: ar_ni_benefits | NOT ANSWERED
-[key: self_employed] האם היו לך או לבן/בת הזוג בשנת 2025 הכנסות מעסק או מעבודה כעצמאי/ת? אם כן - מי מנהל את הנהלת החשבונות של העסק (המשרד שלנו או גורם אחר), והאם לקוחות של העסק ניכו מס במקור מהתשלומים? | decides: ar_business_books, ar_withholding_857, ar_ni_payments | NOT ANSWERED
-[key: rental_income] האם היו לך או לבן/בת הזוג בשנת 2025 הכנסות משכר דירה (מגורים או מסחרי, בארץ או בחו"ל), ומכמה נכסים? | decides: ar_rental_contract | NOT ANSWERED
-[key: securities] האם היה לך או לבן/בת הזוג בשנת 2025 תיק ניירות ערך, פיקדון או תוכנית חיסכון - באילו בנקים ובתי השקעות? והאם יש חשבון מסחר אצל ברוקר בחו"ל? | decides: ar_form_867, ar_foreign_broker_report | NOT ANSWERED
-[key: asset_sales] האם את/ה או בן/בת הזוג מכרתם בשנת 2025 דירה או נכס מקרקעין אחר, מניות בחברה פרטית, מטבעות דיגיטליים (כולל המרה ממטבע למטבע) או נכס אחר? | decides: ar_betterment_tax, ar_asset_sale, ar_crypto_report | NOT ANSWERED
-[key: abroad] האם היו לך או לבן/בת הזוג בשנת 2025 הכנסות מחוץ לישראל (עבודה, עסק, ריבית, דיבידנד)? האם יש לכם נכסים בחו"ל ומה שוויים הכולל בערך, האם אתם מחזיקים בחברה זרה, והאם העברתם כספים לחו"ל במהלך השנה? | decides: ar_foreign_income | NOT ANSWERED
-[key: savings_deposits] האם את/ה או בן/בת הזוג הפקדתם בשנת 2025 בעצמכם - לא דרך המעסיק - לקרן פנסיה, לקופת גמל, לביטוח מנהלים או לקרן השתלמות, ובאילו חברות? (הפקדות שעברו דרך תלוש השכר כבר מופיעות בטופס 106 ואינן נכללות בשאלה.) | decides: ar_pension_provident, ar_study_fund | NOT ANSWERED
-[key: insurance_premiums] האם את/ה או בן/בת הזוג שילמתם בשנת 2025 באופן פרטי על ביטוח חיים (כולל ביטוח חיים למשכנתא) או על ביטוח אובדן כושר עבודה? | decides: ar_life_insurance | NOT ANSWERED
-[key: donations] האם את/ה או בן/בת הזוג תרמתם בשנת 2025 למוסדות מוכרים (סעיף 46)? | decides: ar_donation_receipts | NOT ANSWERED
-[key: credit_points] האם אחד מאלה נכון לגביך או לגבי בן/בת הזוג, נכון לשנת 2025: שחרור משירות סדיר או משירות לאומי בשלוש השנים האחרונות, סיום תואר אקדמי או לימודי מקצוע בשנים האחרונות, עלייה לישראל או חזרה אליה אחרי שנים בחו"ל, או מגורים ביישוב שמזכה בהנחה במס? | decides: ar_credit_points | NOT ANSWERED
-[key: disability_care] האם לך או לבן/בת הזוג יש נכות מוכרת, האם יש לכם ילד עם מוגבלות או עם לקות למידה חמורה, או האם שילמתם בשנת 2025 על החזקת קרוב משפחה (הורה, בן/בת זוג, ילד) במוסד? | decides: ar_disability_care | NOT ANSWERED
-[key: company_owner] האם את/ה או בן/בת הזוג בעלי מניות בחברה פרטית? אם כן - האם קיבלתם ממנה בשנת 2025 דיבידנד, או משכתם ממנה כספים שאינם משכורת? | decides: ar_company_owner | NOT ANSWERED
-[key: bank_account] האם חשבון הבנק שלך השתנה בשנת 2025 או אחריה (החשבון שאליו רשות המסים מעבירה החזרי מס)? | decides: ar_bank_account | NOT ANSWERED
+Questionnaire: OPEN — the next question is marital_status
+[key: marital_status] מה היה המצב המשפחתי שלך בסוף שנת המס 2025? | kind: one | options: married = נשוי/אה, single = רווק/ה, divorced = גרוש/ה, widowed = אלמן/ה | decides: none | ASKED LAST, WAITING FOR THE ANSWER
+[key: employee_or_pension] עבדת כשכיר/ה או קיבלת קצבת פנסיה? | kind: one | options: yes = כן, no = לא | decides: ar_form_106, ar_pension_106 | NOT ANSWERED
+[key: spouse_employee_or_pension] ובן/ת הזוג, עבד/ה כשכיר/ה או קיבל/ה פנסיה? | kind: one | options: yes = כן, no = לא | decides: ar_form_106, ar_pension_106 | NOT DUE (asked only when marital_status is married)
+[key: own_business] היה לך עסק עצמאי (עוסק פטור או מורשה) או חלק בשותפות? | kind: one | options: yes = כן, no = לא | decides: ar_business_books, ar_withholding_857, ar_ni_payments | NOT ANSWERED
+[key: self_employed_deposits] הפקדת *כעצמאי/ת* לקרן פנסיה או לקרן השתלמות, בגין שנת המס 2025? | kind: one | options: pension = קרן פנסיה, study_fund = קרן השתלמות, both = גם פנסיה וגם השתלמות, none = לא הפקדתי | decides: ar_pension_provident, ar_study_fund | NOT DUE (asked only when own_business is yes)
+[key: ni_benefits] קיבלת גמלה מביטוח לאומי? | kind: several | options: reserve_duty = מילואים, work_injury = פגיעה בעבודה, maternity = דמי לידה, unemployment = דמי אבטלה, none = לא קיבלתי | decides: ar_ni_benefits | NOT ANSWERED
+[key: spouse_ni_benefits] ובן/ת הזוג, קיבל/ה גמלה מביטוח לאומי? | kind: several | options: reserve_duty = מילואים, work_injury = פגיעה בעבודה, maternity = דמי לידה, unemployment = דמי אבטלה, none = לא קיבלתי | decides: ar_ni_benefits | NOT DUE (asked only when marital_status is married)
+[key: private_life_insurance] הפקדת באופן פרטי לביטוח חיים (כולל ביטוח חיים למשכנתא)? | kind: one | options: yes = כן, no = לא | decides: ar_life_insurance | NOT ANSWERED
+[key: rent_income] היו לך הכנסות משכר דירה? | kind: one | options: yes = כן, no = לא | decides: ar_rental_contract | NOT ANSWERED
+[key: rented_apartments] כמה דירות השכרת? | kind: one | options: one = 1, two = 2, three = 3, four_or_more = 4 ומעלה | decides: none | NOT DUE (asked only when rent_income is yes)
+[key: lives_in_rent] את/ה גר/ה בעצמך בשכירות במקביל? | kind: one | options: yes = כן, no = לא | decides: none | NOT DUE (asked only when rent_income is yes)
+[key: securities_investments] היו לך השקעות בניירות ערך? | kind: one | options: yes = כן, no = לא | decides: ar_form_867, ar_foreign_broker_report | NOT ANSWERED
+[key: income_abroad] היו לך הכנסות מחו"ל? למשל שכירות, רווח הון או LLC | kind: one | options: yes = כן, no = לא | decides: ar_foreign_broker_report, ar_foreign_income | NOT ANSWERED
+[key: asset_sale] מכרת דירה, מניות בחברה פרטית או נכס אחר? | kind: one | options: yes = כן, no = לא | decides: ar_betterment_tax, ar_asset_sale | NOT ANSWERED
+[key: tax_credits] יש לך זכאות לאחד מהזיכויים הבאים? | kind: several | options: donations = תרומות, single_parent = הורה יחיד, child_disability = ילד עם מוגבלות, child_birth = לידת ילד נוסף, alimony = משלם/ת מזונות, qualifying_settlement = ישוב מזכה, degree = סיום תואר, discharged_soldier = חייל/ת משוחרר/ת, disability_9_5 = נכות לפי סעיף 9(5), other = אחר, none = אין זכאות לאף אחד | decides: ar_donation_receipts, ar_family_status, ar_credit_points, ar_disability_care | NOT ANSWERED
+[key: tax_credits_other] לאיזה זיכוי אחר? ספר/י לי בקצרה. | kind: text | decides: none | NOT DUE (asked only when tax_credits is other)
+[key: grants] קיבלת מענק שאגת הארי או מענק סיוע לאנשי מילואים? | kind: several | options: roaring_lion = מענק שאגת הארי, reservists_aid = מענק סיוע לאנשי מילואים, none = לא קיבלתי | decides: none | NOT ANSWERED
+[key: other_income] היו לך עוד הכנסות שלא שאלנו עליהן? למשל ממטבעות דיגיטליים, דיבידנד מחברה פרטית, תמלוגים או זכייה | kind: one | options: yes = כן, no = לא | decides: ar_crypto_report, ar_company_owner | NOT ANSWERED
+[key: other_income_details] ספר/י לי בקצרה אילו הכנסות. | kind: text | decides: none | NOT DUE (asked only when other_income is yes)
+[key: note_to_advisor] יש עוד משהו שחשוב שיועצת המס שלך תדע? | kind: one | options: yes = כן, no = לא | decides: none | NOT ANSWERED
+[key: note_to_advisor_details] ספר/י לי בקצרה, ואעביר את זה ליועצת המס. | kind: text | decides: none | NOT DUE (asked only when note_to_advisor is yes)
 --- END INTAKE QUESTIONS AND ANSWERS [50c65288] ---
 
 --- REQUIRED DOCUMENTS [50c65288] ---

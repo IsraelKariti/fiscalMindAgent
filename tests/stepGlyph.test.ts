@@ -18,6 +18,7 @@ test('tool-call steps get the tool icon; checks the shield; code-only and legacy
   assert.equal(stepGlyph({ action: 'apply_collections', severity: 'info' }), '⚙️');
   assert.equal(stepGlyph({ action: 'send_reply', severity: 'info' }), '⚙️');
   assert.equal(stepGlyph({ action: 'withhold_reply', severity: 'info' }), '⚙️');
+  for (const step of ['record_tapped_answer', 'send_questionnaire_message', 'approve_questionnaire']) assert.equal(stepGlyph({ action: step, severity: 'info' }), '⚙️', step);
   assert.equal(isPlannerToolStep('apply_collections'), false);
 });
 

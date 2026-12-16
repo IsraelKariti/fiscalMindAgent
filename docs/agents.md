@@ -964,12 +964,12 @@ type ids alone live in the leaf `src/agents/collectorTypes.ts`
 | --- | --- | --- |
 | `catalog` | `CAPITAL_DOCUMENT_CATALOG` (17 types) | `ANNUAL_REPORT_DOCUMENT_CATALOG` (26 types, keys prefixed `ar_`; the source documents of Form 1301, from `docs/annual-report-documents.html`) |
 | `promptTemplate` | the files of `declarationOfCapital/prompt/` | the files of `annualReport/prompt/` |
-| `tools` | `DECISION_TOOLS` (15) | `ANNUAL_REPORT_TOOLS` (17, `annualReport/tools/`): long names, each with its own check; no cost or vehicle statement, plus the recorded answer and three reminder tools |
+| `tools` | `DECISION_TOOLS` (15) | `ANNUAL_REPORT_TOOLS` (18, `annualReport/tools/`): long names, each with its own check; no cost or vehicle statement, plus the recorded answer, the next question and three reminder tools |
 | `stepRunner` | `'grouped'` — `plan.ts` · `executeTurn` judges the checklist calls of a step as one unit | `'standalone'` — `standaloneStep.ts` judges every call alone |
-| `maxSteps` | 12 (`MAX_TOOL_TURNS`) | 50 |
+| `maxSteps` | 12 (`MAX_TOOL_TURNS`) | 60 |
 | `followUps` | `'planner'` — the planner writes every message and picks its time | `{ everyDays: 7 }` — the planner only answers; code sends the first message and the weekly reminder |
-| `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — seventeen predefined questions asked in the chat |
-| `questions` | none | `annualReport/questions.ts` (17 questions in the order of Form 1301; keys are stored, never rename one) |
+| `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — the office's fixed questionnaire, asked in the chat by code |
+| `questions` | none | `annualReport/questions.ts` (21 questions, some asked only after a certain answer; keys and option ids are stored, never rename one) |
 | `forWorkHe`, `yearContextHe`, `dateRuleHe` | the 31.12 valuation date wording | the tax-year wording; no date rule |
 | `features` | downloads, company clarification, chat-stated facts | downloads, company clarification |
 | `fetchTypeKey` | identity | the fund sites' `pension_provident` / `study_fund` map to `ar_pension_provident` / `ar_study_fund` |
@@ -989,8 +989,8 @@ state of that moment.
   before it left. A refused call changes nothing and stops nothing.
 - The files of one step are one group: one company split, one batch of checks,
   an own verdict for each call.
-- A call that ends the run (the two messages, finish, decline, end without a
-  message) must be the only call of its step. Beside another call it is
+- A call that ends the run (the two messages, the next question, finish,
+  decline, end without a message) must be the only call of its step. Beside another call it is
   refused and nothing is sent.
 - `nextStep.ts` adds a `NEXT STEP:` line to a result in four cases: an answer
   whose lines are still open, a rejected file, a question to the office, and
@@ -1061,13 +1061,23 @@ several Form 106 items ties each form to the item that names its employer or
 pension payer (`documentFetch/fetchedRows.ts` · `fetchedTargetRow`), else to
 the first matching item as before.
 
-**Intake questions** (`intake: 'questions'`): the answers live in
-`client_answers` (migration 093: one row per client and question — answer,
-the client's quote, the message it came from). The planner sees them in the
-INTAKE QUESTIONS AND ANSWERS section and stores one with `record_answer`; `goal_complete`
-is refused while a question is open. `GET /clients/:id/answers` serves every
-question in order with its answer (`annualReport/answersView.ts`); it answers
-404 for a type without questions. The web shows it as the "answers" tab
+**Intake questions** (`intake: 'questions'`): code sends the questions one
+by one with buttons, a list or a form, and stores an answer the client chose
+with no model call; the planner reads only what the client writes in their own
+words (`docs/pipeline.md`, part J). The answers live in `client_answers`
+(migrations 093 and 104: one row per client and question — the readable
+answer, the chosen option ids, the free text, `tap` or `text`, the quote, the
+message it came from). The planner sees them in the INTAKE QUESTIONS AND
+ANSWERS section and stores one with `record_answer`. After the last question
+the client gets a summary; the approval (`clients.questionnaire_approved_at`)
+marks the types the answers rule out as not required, and only then the
+documents are collected. The forms of the questions with several answers are
+made by hand in WhatsApp Manager and registered per WhatsApp Business Account
+on `#/agents/annual_report_assistant/forms` (`wa_question_forms`); without a
+form the answers are numbered in the text. `GET /clients/:id/answers` serves
+every question asked of this client with its answer and the state of the
+questionnaire (`annualReport/answersView.ts`); it answers 404 for a type
+without questions. The web shows it as the "answers" tab
 (`components/AnswersCard.tsx`), which replaces the admin-only questionnaire
 tab for this type.
 

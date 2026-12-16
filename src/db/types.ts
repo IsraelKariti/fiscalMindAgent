@@ -134,6 +134,8 @@ export interface ClientRow {
   draft_failed_at: Date | null;
   /** Why that attempt failed, in Hebrew, when code knows it (102, openspec `weekly-reminder`): a fixed message that cannot be sent. Null = the planner failed, or nothing failed. */
   draft_failed_reason: string | null;
+  /** When the client approved the summary of the fixed questionnaire (104, openspec `questionnaire-conversation`); null = it is open, or the agent type has none. */
+  questionnaire_approved_at: Date | null;
   /** Set when the last planner run ended on the `wait` tool (087, openspec `wait-for-team-answer`): no message, nothing scheduled. Cleared when the next planner attempt starts. */
   waiting_since: Date | null;
   /** The agent's own reason for that wait, shown in the workspace; null when not waiting. */
@@ -193,6 +195,8 @@ export type ResolutionEvidence =
   | { source: 'form'; question: string; quote: string }
   // A questionnaire question the client left empty — "I don't have this".
   | { source: 'form_empty'; question: string }
+  // A document type the annual report questionnaire does not ask about (104): settled at the approval of the summary.
+  | { source: 'not_asked' }
   // A row the per-company / per-employer split made for a file tied to an
   // item (openspec `unlisted-files`): the file, the issuer printed on it as
   // the classifier reported it (audit only — never used as a name) and, for
@@ -366,7 +370,9 @@ export type PlanTrigger =
   | 'goal_reopened'
   | 'channel_changed'
   /** A fixed reminder written by code (102, openspec `weekly-reminder`): in no planning cycle, never counted by the draft analytics. */
-  | 'weekly_reminder';
+  | 'weekly_reminder'
+  /** A message of the fixed questionnaire written by code (104, openspec `questionnaire-conversation`): like `weekly_reminder`, in no planning cycle. */
+  | 'questionnaire';
 
 /**
  * Why a pending draft was cancelled without being sent (076). Every
@@ -423,8 +429,18 @@ export interface MessageRow {
   discard_reason: DiscardReason | null;
   /** Outbound drafts (076): the planning cycle id shared with the cycle's llm_calls rows; NULL before 076. */
   plan_run_id: string | null;
+  /** The question of the fixed questionnaire this message asks (outbound) or answers with a tap (inbound) (104); NULL on every other message. */
+  question_key: string | null;
+  /** Outbound questions (104): the answers the client was offered. */
+  offered_options: OfferedOption[] | null;
   sent_at: Date | null;
   created_at: Date;
+}
+
+/** One answer a questionnaire message offered (104): the option's id and its text on the button, the row or the checkbox. */
+export interface OfferedOption {
+  id: string;
+  label: string;
 }
 
 export interface ScheduledJobRow {
@@ -491,6 +507,9 @@ export interface TeamQuestionRow {
   created_at: Date;
 }
 
+/** How a questionnaire answer was given (104). */
+export type AnswerSource = 'tap' | 'text';
+
 /**
  * One answer of a client to a predefined intake question of its agent type
  * (openspec `intake-questions`, migration 093).
@@ -500,9 +519,15 @@ export interface ClientAnswerRow {
   client_id: string;
   /** The question's key in the agent type's code (annualReport/questions.ts). */
   question_key: string;
-  /** The agent's short summary of the client's answer. */
+  /** The whole answer in readable Hebrew: the chosen options, then the free text. */
   answer: string;
-  /** The client's own words, verbatim from the message. */
+  /** The chosen options' ids (104); empty for a free-text question and for rows stored before 104. */
+  option_ids: string[];
+  /** The free-text answer, or what the client added beyond the options (104); '' = nothing. */
+  free_text: string;
+  /** 'tap' = an offered answer was chosen, 'text' = read from the client's words by the planner (104); NULL on older rows. */
+  source: AnswerSource | null;
+  /** The client's own words, verbatim from the message; for a tap, the chosen text. */
   quote: string;
   /** The inbound message (messages.id) the quote was found in; null once that message is gone. */
   message_id: string | null;

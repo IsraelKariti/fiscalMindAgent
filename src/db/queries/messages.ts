@@ -1,6 +1,6 @@
 import { COLLECTOR_AGENT_TYPES } from '../../agents/collectorTypes.js';
 import { pool } from '../pool.js';
-import type { DiscardReason, MessageRow, InjectionBlock, MessageChannel, PlanTrigger } from '../types.js';
+import type { DiscardReason, MessageRow, InjectionBlock, MessageChannel, OfferedOption, PlanTrigger } from '../types.js';
 
 /** Chronological history usable for LLM prompt context: sent outbound mail + received inbound mail only. */
 export async function listForClient(clientId: string): Promise<MessageRow[]> {
@@ -55,12 +55,15 @@ export async function insertDraft(
     planTrigger?: PlanTrigger | null;
     scheduledFor?: Date | null;
     planRunId?: string | null;
+    /** The question of the fixed questionnaire this message asks, with the offered answers (104). */
+    questionKey?: string | null;
+    offeredOptions?: readonly OfferedOption[] | null;
   },
 ): Promise<MessageRow> {
   const { rows } = await pool.query<MessageRow>(
     `INSERT INTO messages (client_id, direction, status, channel, subject, body, reasoning, wa_content_sid, wa_content_variables,
-                         plan_trigger, scheduled_for, plan_run_id)
-     VALUES ($1, 'outbound', 'draft', $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+                         plan_trigger, scheduled_for, plan_run_id, question_key, offered_options)
+     VALUES ($1, 'outbound', 'draft', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
     [
       clientId,
       args.channel,
@@ -72,6 +75,8 @@ export async function insertDraft(
       args.planTrigger ?? null,
       args.scheduledFor ?? null,
       args.planRunId ?? null,
+      args.questionKey ?? null,
+      args.offeredOptions == null ? null : JSON.stringify(args.offeredOptions),
     ],
   );
   const row = rows[0];
@@ -228,14 +233,14 @@ export async function markDiscarded(messageId: string, reason: DiscardReason): P
 }
 
 /**
- * Deletes the client's fixed reminder that was not sent (openspec
- * `weekly-reminder`): it cost no model call and its text is known, so a
+ * Deletes the client's fixed message that was not sent — a reminder (openspec
+ * `weekly-reminder`) or a question of the questionnaire: it cost no model call and its text is known, so a
  * cancelled one leaves no row and no discarded bubble. A sent one stays.
  */
 export async function deleteUnsentReminder(clientId: string): Promise<void> {
   await pool.query(
     `DELETE FROM messages
-     WHERE client_id = $1 AND direction = 'outbound' AND status IN ('draft', 'held') AND plan_trigger = 'weekly_reminder'`,
+     WHERE client_id = $1 AND direction = 'outbound' AND status IN ('draft', 'held') AND plan_trigger IN ('weekly_reminder', 'questionnaire')`,
     [clientId],
   );
 }
@@ -308,4 +313,30 @@ export async function lastInboundWhatsAppAt(clientId: string): Promise<Date | nu
     [clientId],
   );
   return rows[0]?.last_at ?? null;
+}
+
+/** The questionnaire question an inbound message answers with a tap (104). */
+export async function setQuestionKey(id: string, questionKey: string): Promise<void> {
+  await pool.query('UPDATE messages SET question_key = $2 WHERE id = $1', [id, questionKey]);
+}
+
+/** The last message the client got, when it is one of the questionnaire, else null: what a typed "yes" answers (openspec `questionnaire-conversation`). */
+export async function lastSentQuestion(clientId: string): Promise<MessageRow | null> {
+  const { rows } = await pool.query<MessageRow>(
+    `SELECT * FROM messages
+     WHERE client_id = $1 AND direction = 'outbound' AND status = 'sent'
+     ORDER BY sent_at DESC LIMIT 1`,
+    [clientId],
+  );
+  return rows[0]?.question_key ? rows[0] : null;
+}
+
+/** A draft of fixed text only (openspec `admin-message-review`): approved from the start, so review mode does not hold it. */
+export async function markFixedTextApproved(id: string): Promise<void> {
+  await pool.query(`UPDATE messages SET review_status = 'approved' WHERE id = $1 AND status = 'draft' AND review_status IS NULL`, [id]);
+}
+
+/** Turns a questionnaire draft whose form WhatsApp refused into the plain numbered text that is sent instead. */
+export async function replaceControlWithText(id: string, body: string): Promise<void> {
+  await pool.query('UPDATE messages SET body = $2, wa_content_sid = NULL, wa_content_variables = NULL WHERE id = $1', [id, body]);
 }

@@ -1,7 +1,7 @@
 import type { ClientDocumentRow, ClientFileRow } from '../src/db/types.js';
 import type { DecisionContext, DocumentResolution, IntakeDecisionState, NormalizedChanges, ResolvedInstance } from '../src/agents/declarationOfCapital/decisionSchema.js';
 import { emptyChanges } from '../src/agents/declarationOfCapital/decisionSchema.js';
-import { freshRunState, type JudgedRun, type RunJudgeState } from '../src/agents/declarationOfCapital/decisionJudge.js';
+import { freshRunState, questionnaireGoalState, type JudgedRun, type RunJudgeState } from '../src/agents/declarationOfCapital/decisionJudge.js';
 import { calledName, isTerminalTool, type ParsedToolCall, type ToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
 import { isListSettled, isSettledStatus } from '../src/agents/declarationOfCapital/goalCompletion.js';
 import { getCatalogType } from '../src/agents/declarationOfCapital/catalog.js';
@@ -15,11 +15,13 @@ import {
   resolveDocumentDetail,
   retireDocumentDetail,
   setCompanyDetail,
+  summaryApprovedText,
   tieResultText,
   toolResultText,
   type TieVerdict,
 } from '../src/agents/declarationOfCapital/toolStepDetails.js';
 import type { ToolAction, ToolView } from '../src/agents/annualReport/tools/types.js';
+import { CORRECTION_KEY, ruledOutTypes, stepOf, SUMMARY_KEY, type QuestionnaireState } from '../src/agents/annualReport/questionnaire.js';
 import { localMinuteLabel } from '../src/agents/shared/sendAtGuard.js';
 
 /**
@@ -49,6 +51,8 @@ export interface AnnualRunInput {
 /** How the run stands after its steps: the judged run (its `changes` are the end state, its `refusals` only the ones never corrected) and the counts of the report. */
 export interface AnnualRunOutcome extends JudgedRun {
   correctedRefusals: { call: ToolCall; reason: string }[];
+  /** The ending `question`: the model's reply, and what the questionnaire sends after it. */
+  question: { reply: string; key: string } | null;
   documents: ClientDocumentRow[];
 }
 
@@ -73,7 +77,10 @@ export function parseFileCheck(text: string | undefined): TieVerdict {
 export function startAnnualRun(input: AnnualRunInput): AnnualRun {
   const documents: ClientDocumentRow[] = input.documents.map((d) => ({ ...d }));
   const files: ClientFileRow[] = input.files.map((f) => ({ ...f }));
-  const answered = new Set((input.ctx.questions ?? []).filter((q) => q.answered).map((q) => q.key));
+  const given = new Map(input.ctx.questionnaire?.answers ?? []);
+  let approved = input.ctx.questionnaire?.approved ?? false;
+  let question: AnnualRunOutcome['question'] = null;
+  const questionnaire = (): QuestionnaireState | undefined => (input.ctx.questionnaire ? { questions: input.ctx.questionnaire.questions, answers: given, approved } : undefined);
   const state: RunJudgeState = freshRunState();
   const changes = emptyChanges();
   const accepted: ParsedToolCall[] = [];
@@ -100,7 +107,7 @@ export function startAnnualRun(input: AnnualRunInput): AnnualRun {
     ctx: {
       ...input.ctx,
       intake: input.intakeOf(documents),
-      questions: (input.ctx.questions ?? []).map((q) => ({ ...q, answered: answered.has(q.key) })),
+      ...(input.ctx.questionnaire ? { questionnaire: questionnaire()! } : {}),
       ...(input.ctx.fixedReminders ? { fixedReminders: { ...input.ctx.fixedReminders, next: run.futureReminder } } : {}),
       openTeamQuestion: run.teamQuestion ? { id: 'asked-now', question: run.teamQuestion.question, askedAt: input.ctx.fixedReminders?.now ?? new Date() } : (input.ctx.openTeamQuestion ?? null),
     },
@@ -111,7 +118,7 @@ export function startAnnualRun(input: AnnualRunInput): AnnualRun {
       hasDocuments: documents.length > 0,
       allSettled: isListSettled(documents),
       unsettled: documents.filter((d) => !isSettledStatus(d.status)).map((d) => d.name),
-      unansweredQuestions: (input.ctx.questions ?? []).filter((q) => !answered.has(q.key)).map((q) => q.key),
+      ...questionnaireGoalState(questionnaire()),
     },
     trigger: input.trigger ?? null,
   });
@@ -195,17 +202,32 @@ export function startAnnualRun(input: AnnualRunInput): AnnualRun {
     return { refused: false, result: `${result}; the run ended` };
   };
 
+  /** The approval in words (plan.ts `approveInWords`): the types the answers rule out are settled. */
+  const approve = (): HostOutcome => {
+    approved = true;
+    const names: string[] = [];
+    for (const { typeKey } of ruledOutTypes(input.ctx.questionnaire!.questions, given)) {
+      for (const line of documents.filter((d) => d.type_key === typeKey && d.status === 'unresolved')) {
+        line.status = 'not_required';
+        names.push(line.name);
+      }
+    }
+    return { refused: false, result: summaryApprovedText(names), event: { kind: 'summary_approved' } };
+  };
+
   const host: StandaloneHost = {
     view,
     run: async (call, action): Promise<HostOutcome> => {
       const ok = (result: string): HostOutcome => ({ refused: false, result });
       switch (action.kind) {
         case 'record_answer': {
-          const { questionKey } = action.answer;
-          const replaced = answered.has(questionKey);
-          answered.add(questionKey);
+          const { questionKey, optionIds, text } = action.answer;
           answers.set(questionKey, action.answer);
           state.changesBefore = true;
+          if (questionKey === SUMMARY_KEY && optionIds.includes('all_correct')) return approve();
+          const replaced = given.has(questionKey);
+          given.set(questionKey, { optionIds, text });
+          if (questionKey !== SUMMARY_KEY) given.delete(SUMMARY_KEY);
           return { refused: false, result: recordedAnswerText(questionKey, replaced, view().live.unansweredQuestions ?? []), event: { kind: 'answer_recorded', questionKey } };
         }
         case 'change_list':
@@ -224,6 +246,11 @@ export function startAnnualRun(input: AnnualRunInput): AnnualRun {
           run.documentFetch = action.decision;
           state.fetchSet = true;
           return ok(`noted: ${action.decision.action} on ${action.decision.provider} — applied together with this run's message`);
+        case 'ask_question': {
+          const step = stepOf(questionnaire()!);
+          question = { reply: action.reply, key: step.kind === 'ask' ? step.question.key : step.kind === 'summary' ? SUMMARY_KEY : CORRECTION_KEY };
+          return end(call, 'question', action.reasoning, `asked ${question.key}`);
+        }
         case 'message':
           run.message = action.message;
           return end(call, 'message', action.message.reasoning, `scheduled ${action.message.sendAt}`);
@@ -297,6 +324,7 @@ export function startAnnualRun(input: AnnualRunInput): AnnualRun {
         changes,
         answers: [...answers.values()],
         ...run,
+        question,
         documents,
       };
     },

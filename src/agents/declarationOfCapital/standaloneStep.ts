@@ -1,6 +1,6 @@
 import { nextStepHints, type CallEvent, type CallOutcome } from './nextStep.js';
 import type { DecisionContext } from './decisionSchema.js';
-import { calledName, isTerminalTool, parseTurnCalls, type DecisionToolName, type ParsedToolCall, type ShapeFault, type ToolCall } from './decisionTools.js';
+import { calledName, isTerminalTool, offeredName, parseTurnCalls, type DecisionToolName, type ParsedToolCall, type ShapeFault, type ToolCall } from './decisionTools.js';
 import type { StandaloneTool, ToolAction, ToolView } from '../annualReport/tools/types.js';
 
 /**
@@ -32,6 +32,7 @@ const GROUP: Record<DecisionToolName, 'answers' | 'list' | 'files' | 'office' | 
   document_fetch: 'download',
   send_whatsapp_text: 'ending',
   send_whatsapp_template: 'ending',
+  ask_next_questionnaire_question: 'ending',
   goal_complete: 'ending',
   client_declined: 'ending',
   wait: 'ending',
@@ -124,6 +125,8 @@ export async function runStandaloneStep(rawCalls: readonly ToolCall[], host: Sta
 
   const received: ReceivedCall[] = [];
   const runOne = async (call: ParsedToolCall): Promise<void> => {
+    const early = questionnaireGate(call, host.view().ctx);
+    if (early) return settle(call, { refused: true, reason: early });
     const judged = judge(call);
     if (!judged.ok) return settle(call, { refused: true, reason: judged.refusal });
     if (judged.value.kind === 'receive') return void received.push({ call, action: judged.value });
@@ -149,6 +152,16 @@ export async function runStandaloneStep(rawCalls: readonly ToolCall[], host: Sta
     faults: plan.faults,
     results: outcomes.map(({ call, refused, result }) => ({ call, refused, result: hints.has(call) ? `${result} · ${hints.get(call)!}` : result })),
   };
+}
+
+/**
+ * The document tools wait for the approved summary (openspec
+ * `annual-report-planner-tools`): the answers decide the list, so nothing of
+ * it moves before the client approved them. Null when the call may go on.
+ */
+export function questionnaireGate(call: ParsedToolCall, ctx: DecisionContext): string | null {
+  if (!ctx.questionnaire || ctx.questionnaire.approved || !['list', 'files', 'download'].includes(GROUP[call.name])) return null;
+  return `${calledName(call)} refused: the client has not approved the summary of the answers yet, so the document list waits — nothing was lost, a file the client sent is kept. Go on with the questionnaire: end the run with ${offeredName('ask_next_questionnaire_question', ctx.tools)}`;
 }
 
 const namesFiles = (action: Extract<ToolAction, { kind: 'change_list' }>): boolean =>

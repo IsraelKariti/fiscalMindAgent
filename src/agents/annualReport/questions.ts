@@ -1,121 +1,284 @@
-import type { IntakeQuestion } from '../shared/collectorProfileTypes.js';
+import type { IntakeOption, IntakeQuestion } from '../shared/collectorProfileTypes.js';
 
 /**
- * The intake questions of the annual report agent (openspec
- * `intake-questions`): the agent asks them in the chat and records each
- * answer with `record_client_answer_to_intake_question`. The list follows the structure of Form 1301
- * (research: docs/annual-report-documents.html, tax year 2025). Keys are
- * persisted (client_answers.question_key) — frozen once shipped.
- *
- * `decides` names the catalog types (annualReport/catalog.ts) the answer
- * settles, and nextStep.ts names the ones still open once the answer is recorded.
- * Every type except `ar_other` is decided by exactly one question
- * (tests/collectorProfile.test.ts), so a "no" settles all its types at once.
- *
- * Every question covers the client and the spouse. No text holds a money
- * threshold: thresholds change every year and the accountant applies them.
+ * The questionnaire of the annual report agent (openspec `intake-questions`):
+ * the office's fixed list, in its wording and its order. Code sends one
+ * question per message (openspec `questionnaire-conversation`); the rules that
+ * read the list are in questionnaire.ts. Keys and option ids are persisted
+ * (client_answers.question_key / option_ids) and travel inside every tap —
+ * frozen once shipped. The keys of the list before 2026-12-16 are in
+ * RETIRED_QUESTION_KEYS and must never be used again.
  */
-export const ANNUAL_REPORT_QUESTIONS: readonly IntakeQuestion[] = [
+
+const YES_NO: readonly IntakeOption[] = [
+  { id: 'yes', labelHe: 'כן' },
+  { id: 'no', labelHe: 'לא' },
+];
+
+const NI_BENEFITS: readonly IntakeOption[] = [
+  { id: 'reserve_duty', labelHe: 'מילואים' },
+  { id: 'work_injury', labelHe: 'פגיעה בעבודה' },
+  { id: 'maternity', labelHe: 'דמי לידה' },
+  { id: 'unemployment', labelHe: 'דמי אבטלה' },
+  { id: 'none', labelHe: 'לא קיבלתי', none: true },
+];
+
+const MARRIED = { key: 'marital_status', options: ['married'] };
+const yesTo = (key: string) => ({ key, options: ['yes'] });
+
+/**
+ * Which answers call for a document type (openspec `intake-questions`,
+ * "Documents are decided from the answers"): question key -> the options that
+ * may mean such a document. When none of them was chosen, code marks the type
+ * as not required at the approval of the summary.
+ */
+export const TYPE_WANTED_BY: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  ar_form_106: { employee_or_pension: ['yes'], spouse_employee_or_pension: ['yes'] },
+  ar_pension_106: { employee_or_pension: ['yes'], spouse_employee_or_pension: ['yes'] },
+  ar_business_books: { own_business: ['yes'] },
+  ar_withholding_857: { own_business: ['yes'] },
+  ar_ni_payments: { own_business: ['yes'] },
+  ar_pension_provident: { self_employed_deposits: ['pension', 'both'] },
+  ar_study_fund: { self_employed_deposits: ['study_fund', 'both'] },
+  ar_ni_benefits: {
+    ni_benefits: ['reserve_duty', 'work_injury', 'maternity', 'unemployment'],
+    spouse_ni_benefits: ['reserve_duty', 'work_injury', 'maternity', 'unemployment'],
+  },
+  ar_life_insurance: { private_life_insurance: ['yes'] },
+  ar_rental_contract: { rent_income: ['yes'] },
+  ar_form_867: { securities_investments: ['yes'] },
+  ar_foreign_broker_report: { securities_investments: ['yes'], income_abroad: ['yes'] },
+  ar_foreign_income: { income_abroad: ['yes'] },
+  ar_betterment_tax: { asset_sale: ['yes'] },
+  ar_asset_sale: { asset_sale: ['yes'] },
+  ar_donation_receipts: { tax_credits: ['donations'] },
+  ar_family_status: { tax_credits: ['child_birth', 'alimony'] },
+  ar_credit_points: { tax_credits: ['single_parent', 'qualifying_settlement', 'degree', 'discharged_soldier', 'other'] },
+  ar_disability_care: { tax_credits: ['child_disability', 'disability_9_5'] },
+  ar_crypto_report: { other_income: ['yes'] },
+  ar_company_owner: { other_income: ['yes'] },
+};
+
+/** The types the office's list does not ask about (owner's decision, 2026-12-16): not required, unless the client mentions such a case. */
+export const TYPES_NOT_ASKED: readonly string[] = ['ar_form_161', 'ar_fund_withdrawal', 'ar_equity_compensation', 'ar_bank_account'];
+
+const LIST: readonly Omit<IntakeQuestion, 'decides'>[] = [
   {
-    key: 'family_change',
-    textHe:
-      'מה המצב המשפחתי שלך (רווק/ה, נשוי/אה, גרוש/ה, אלמן/ה), האם יש ילדים, והאם היה בשנת {{tax_year}} שינוי במצב המשפחתי (נישואין, גירושין, פרידה, לידת ילד)?',
-    decides: ['ar_family_status'],
+    key: 'marital_status',
+    textHe: 'מה היה המצב המשפחתי שלך בסוף שנת המס {{tax_year}}?',
+    topicHe: 'מצב משפחתי',
+    kind: 'one',
+    options: [
+      { id: 'married', labelHe: 'נשוי/אה' },
+      { id: 'single', labelHe: 'רווק/ה' },
+      { id: 'divorced', labelHe: 'גרוש/ה' },
+      { id: 'widowed', labelHe: 'אלמן/ה' },
+    ],
   },
   {
-    key: 'employment',
-    textHe:
-      'האם את/ה או בן/בת הזוג עבדתם כשכירים במהלך שנת {{tax_year}}, ואצל אילו מעסיקים (גם לתקופה קצרה)? והאם מימשתם בשנה זו אופציות, מניות או RSU שקיבלתם ממעסיק?',
-    decides: ['ar_form_106', 'ar_equity_compensation'],
+    key: 'employee_or_pension',
+    textHe: 'עבדת כשכיר/ה או קיבלת קצבת פנסיה?',
+    topicHe: 'עבודה כשכיר/ה או פנסיה',
+    kind: 'one',
+    options: YES_NO,
   },
   {
-    key: 'retirement',
-    textHe:
-      'האם את/ה או בן/בת הזוג סיימתם עבודה בשנת {{tax_year}} וקיבלתם פיצויים או מענק פרישה, או משכתם בשנה זו כספים מקופת גמל, מקרן פנסיה או מקרן השתלמות?',
-    decides: ['ar_form_161', 'ar_fund_withdrawal'],
+    key: 'spouse_employee_or_pension',
+    textHe: 'ובן/ת הזוג, עבד/ה כשכיר/ה או קיבל/ה פנסיה?',
+    topicHe: 'עבודה כשכיר/ה או פנסיה של בן/ת הזוג',
+    kind: 'one',
+    options: YES_NO,
+    dueWhen: MARRIED,
   },
   {
-    key: 'pension_income',
-    textHe: 'האם את/ה או בן/בת הזוג קיבלתם בשנת {{tax_year}} קצבה או פנסיה חודשית, ומאילו גופים (מעסיק לשעבר, קרן פנסיה, חברת ביטוח)?',
-    decides: ['ar_pension_106'],
+    key: 'own_business',
+    textHe: 'היה לך או לבן/ת הזוג עסק עצמאי (עוסק פטור או מורשה) או חלק בשותפות?',
+    textAloneHe: 'היה לך עסק עצמאי (עוסק פטור או מורשה) או חלק בשותפות?',
+    topicHe: 'עסק עצמאי או שותפות',
+    kind: 'one',
+    options: YES_NO,
   },
   {
-    key: 'national_insurance',
-    textHe:
-      'האם את/ה או בן/בת הזוג קיבלתם בשנת {{tax_year}} תשלום מביטוח לאומי - דמי לידה, דמי אבטלה, תגמולי מילואים ששולמו ישירות אליכם, דמי פגיעה בעבודה, או קצבה (זקנה, שאירים, נכות)?',
-    decides: ['ar_ni_benefits'],
+    key: 'self_employed_deposits',
+    textHe: 'הפקדת *כעצמאי/ת* לקרן פנסיה או לקרן השתלמות, בגין שנת המס {{tax_year}}?',
+    topicHe: 'הפקדות כעצמאי/ת',
+    kind: 'one',
+    options: [
+      { id: 'pension', labelHe: 'קרן פנסיה' },
+      { id: 'study_fund', labelHe: 'קרן השתלמות' },
+      { id: 'both', labelHe: 'גם פנסיה וגם השתלמות' },
+      { id: 'none', labelHe: 'לא הפקדתי', none: true },
+    ],
+    dueWhen: yesTo('own_business'),
   },
   {
-    key: 'self_employed',
-    textHe:
-      'האם היו לך או לבן/בת הזוג בשנת {{tax_year}} הכנסות מעסק או מעבודה כעצמאי/ת? אם כן - מי מנהל את הנהלת החשבונות של העסק (המשרד שלנו או גורם אחר), והאם לקוחות של העסק ניכו מס במקור מהתשלומים?',
-    decides: ['ar_business_books', 'ar_withholding_857', 'ar_ni_payments'],
+    key: 'ni_benefits',
+    textHe: 'קיבלת גמלה מביטוח לאומי?',
+    topicHe: 'גמלאות מביטוח לאומי',
+    kind: 'several',
+    options: NI_BENEFITS,
+    formKey: 'ni_benefits',
   },
   {
-    key: 'rental_income',
-    textHe: 'האם היו לך או לבן/בת הזוג בשנת {{tax_year}} הכנסות משכר דירה (מגורים או מסחרי, בארץ או בחו"ל), ומכמה נכסים?',
-    decides: ['ar_rental_contract'],
+    key: 'spouse_ni_benefits',
+    textHe: 'ובן/ת הזוג, קיבל/ה גמלה מביטוח לאומי?',
+    topicHe: 'גמלאות מביטוח לאומי של בן/ת הזוג',
+    kind: 'several',
+    options: NI_BENEFITS,
+    dueWhen: MARRIED,
+    formKey: 'ni_benefits',
   },
   {
-    key: 'securities',
-    textHe:
-      'האם היה לך או לבן/בת הזוג בשנת {{tax_year}} תיק ניירות ערך, פיקדון או תוכנית חיסכון - באילו בנקים ובתי השקעות? והאם יש חשבון מסחר אצל ברוקר בחו"ל?',
-    decides: ['ar_form_867', 'ar_foreign_broker_report'],
+    key: 'private_life_insurance',
+    textHe: 'הפקדת באופן פרטי לביטוח חיים (כולל ביטוח חיים למשכנתא)?',
+    topicHe: 'ביטוח חיים פרטי',
+    kind: 'one',
+    options: YES_NO,
   },
   {
-    key: 'asset_sales',
-    textHe:
-      'האם את/ה או בן/בת הזוג מכרתם בשנת {{tax_year}} דירה או נכס מקרקעין אחר, מניות בחברה פרטית, מטבעות דיגיטליים (כולל המרה ממטבע למטבע) או נכס אחר?',
-    decides: ['ar_betterment_tax', 'ar_asset_sale', 'ar_crypto_report'],
+    key: 'rent_income',
+    textHe: 'היו לך הכנסות משכר דירה?',
+    topicHe: 'הכנסות משכר דירה',
+    kind: 'one',
+    options: YES_NO,
   },
   {
-    key: 'abroad',
-    textHe:
-      'האם היו לך או לבן/בת הזוג בשנת {{tax_year}} הכנסות מחוץ לישראל (עבודה, עסק, ריבית, דיבידנד)? האם יש לכם נכסים בחו"ל ומה שוויים הכולל בערך, האם אתם מחזיקים בחברה זרה, והאם העברתם כספים לחו"ל במהלך השנה?',
-    decides: ['ar_foreign_income'],
+    key: 'rented_apartments',
+    textHe: 'כמה דירות השכרת?',
+    topicHe: 'מספר הדירות שהושכרו',
+    kind: 'one',
+    options: [
+      { id: 'one', labelHe: '1' },
+      { id: 'two', labelHe: '2' },
+      { id: 'three', labelHe: '3' },
+      { id: 'four_or_more', labelHe: '4 ומעלה' },
+    ],
+    dueWhen: yesTo('rent_income'),
   },
   {
-    key: 'savings_deposits',
-    textHe:
-      'האם את/ה או בן/בת הזוג הפקדתם בשנת {{tax_year}} בעצמכם - לא דרך המעסיק - לקרן פנסיה, לקופת גמל, לביטוח מנהלים או לקרן השתלמות, ובאילו חברות? (הפקדות שעברו דרך תלוש השכר כבר מופיעות בטופס 106 ואינן נכללות בשאלה.)',
-    decides: ['ar_pension_provident', 'ar_study_fund'],
+    key: 'lives_in_rent',
+    textHe: 'את/ה גר/ה בעצמך בשכירות במקביל?',
+    topicHe: 'מגורים בשכירות במקביל',
+    kind: 'one',
+    options: YES_NO,
+    dueWhen: yesTo('rent_income'),
   },
   {
-    key: 'insurance_premiums',
-    textHe: 'האם את/ה או בן/בת הזוג שילמתם בשנת {{tax_year}} באופן פרטי על ביטוח חיים (כולל ביטוח חיים למשכנתא) או על ביטוח אובדן כושר עבודה?',
-    decides: ['ar_life_insurance'],
+    key: 'securities_investments',
+    textHe: 'היו לך השקעות בניירות ערך?',
+    topicHe: 'השקעות בניירות ערך',
+    kind: 'one',
+    options: YES_NO,
   },
   {
-    key: 'donations',
-    textHe: 'האם את/ה או בן/בת הזוג תרמתם בשנת {{tax_year}} למוסדות מוכרים (סעיף 46)?',
-    decides: ['ar_donation_receipts'],
+    key: 'income_abroad',
+    textHe: 'היו לך הכנסות מחו"ל? למשל שכירות, רווח הון או LLC',
+    topicHe: 'הכנסות מחו"ל',
+    kind: 'one',
+    options: YES_NO,
   },
   {
-    key: 'credit_points',
-    textHe:
-      'האם אחד מאלה נכון לגביך או לגבי בן/בת הזוג, נכון לשנת {{tax_year}}: שחרור משירות סדיר או משירות לאומי בשלוש השנים האחרונות, סיום תואר אקדמי או לימודי מקצוע בשנים האחרונות, עלייה לישראל או חזרה אליה אחרי שנים בחו"ל, או מגורים ביישוב שמזכה בהנחה במס?',
-    decides: ['ar_credit_points'],
+    key: 'asset_sale',
+    textHe: 'מכרת דירה, מניות בחברה פרטית או נכס אחר?',
+    topicHe: 'מכירת דירה, מניות או נכס אחר',
+    kind: 'one',
+    options: YES_NO,
   },
   {
-    key: 'disability_care',
-    textHe:
-      'האם לך או לבן/בת הזוג יש נכות מוכרת, האם יש לכם ילד עם מוגבלות או עם לקות למידה חמורה, או האם שילמתם בשנת {{tax_year}} על החזקת קרוב משפחה (הורה, בן/בת זוג, ילד) במוסד?',
-    decides: ['ar_disability_care'],
+    key: 'tax_credits',
+    textHe: 'יש לך או לבן/ת הזוג זכאות לאחד מהזיכויים הבאים?',
+    textAloneHe: 'יש לך זכאות לאחד מהזיכויים הבאים?',
+    topicHe: 'זיכויים',
+    kind: 'several',
+    options: [
+      { id: 'donations', labelHe: 'תרומות' },
+      { id: 'single_parent', labelHe: 'הורה יחיד' },
+      { id: 'child_disability', labelHe: 'ילד עם מוגבלות' },
+      { id: 'child_birth', labelHe: 'לידת ילד נוסף' },
+      { id: 'alimony', labelHe: 'משלם/ת מזונות' },
+      { id: 'qualifying_settlement', labelHe: 'ישוב מזכה' },
+      { id: 'degree', labelHe: 'סיום תואר' },
+      { id: 'discharged_soldier', labelHe: 'חייל/ת משוחרר/ת' },
+      { id: 'disability_9_5', labelHe: 'נכות לפי סעיף 9(5)' },
+      { id: 'other', labelHe: 'אחר' },
+      { id: 'none', labelHe: 'אין זכאות לאף אחד', none: true },
+    ],
+    formKey: 'tax_credits',
   },
   {
-    key: 'company_owner',
-    textHe: 'האם את/ה או בן/בת הזוג בעלי מניות בחברה פרטית? אם כן - האם קיבלתם ממנה בשנת {{tax_year}} דיבידנד, או משכתם ממנה כספים שאינם משכורת?',
-    decides: ['ar_company_owner'],
+    key: 'tax_credits_other',
+    textHe: 'לאיזה זיכוי אחר? ספר/י לי בקצרה.',
+    topicHe: 'זיכוי אחר',
+    kind: 'text',
+    options: [],
+    dueWhen: { key: 'tax_credits', options: ['other'] },
   },
   {
-    key: 'bank_account',
-    textHe: 'האם חשבון הבנק שלך השתנה בשנת {{tax_year}} או אחריה (החשבון שאליו רשות המסים מעבירה החזרי מס)?',
-    decides: ['ar_bank_account'],
+    key: 'grants',
+    textHe: 'קיבלת מענק שאגת הארי או מענק סיוע לאנשי מילואים?',
+    topicHe: 'מענקים',
+    kind: 'several',
+    options: [
+      { id: 'roaring_lion', labelHe: 'מענק שאגת הארי' },
+      { id: 'reservists_aid', labelHe: 'מענק סיוע לאנשי מילואים' },
+      { id: 'none', labelHe: 'לא קיבלתי', none: true },
+    ],
+    formKey: 'grants',
+  },
+  {
+    key: 'other_income',
+    textHe: 'היו לך עוד הכנסות שלא שאלנו עליהן? למשל ממטבעות דיגיטליים, דיבידנד מחברה פרטית, תמלוגים או זכייה',
+    topicHe: 'הכנסות נוספות',
+    kind: 'one',
+    options: YES_NO,
+  },
+  {
+    key: 'other_income_details',
+    textHe: 'ספר/י לי בקצרה אילו הכנסות.',
+    topicHe: 'פירוט ההכנסות הנוספות',
+    kind: 'text',
+    options: [],
+    dueWhen: yesTo('other_income'),
+  },
+  {
+    key: 'note_to_advisor',
+    textHe: 'יש עוד משהו שחשוב שיועצת המס שלך תדע?',
+    topicHe: 'הערה ליועצת המס',
+    kind: 'one',
+    options: YES_NO,
+  },
+  {
+    key: 'note_to_advisor_details',
+    textHe: 'ספר/י לי בקצרה, ואעביר את זה ליועצת המס.',
+    topicHe: 'תוכן ההערה',
+    kind: 'text',
+    options: [],
+    dueWhen: yesTo('note_to_advisor'),
   },
 ];
 
-/** The questions with {{tax_year}} rendered — what the client is asked and what the answers tab shows. */
-export function renderQuestions(questions: readonly IntakeQuestion[], taxYear: number): { key: string; text: string; decides: readonly string[] }[] {
-  const year = String(taxYear);
-  return questions.map((q) => ({ key: q.key, text: q.textHe.replaceAll('{{tax_year}}', year), decides: q.decides }));
-}
+export const ANNUAL_REPORT_QUESTIONS: readonly IntakeQuestion[] = LIST.map((q) => ({
+  ...q,
+  decides: Object.entries(TYPE_WANTED_BY).flatMap(([type, wantedBy]) => (q.key in wantedBy ? [type] : [])),
+}));
+
+/** The question keys of the list before 2026-12-16. Their answers are still stored, as free text with no options: never use one again. */
+export const RETIRED_QUESTION_KEYS: readonly string[] = [
+  'family_change',
+  'employment',
+  'retirement',
+  'pension_income',
+  'national_insurance',
+  'self_employed',
+  'rental_income',
+  'securities',
+  'asset_sales',
+  'abroad',
+  'savings_deposits',
+  'insurance_premiums',
+  'donations',
+  'credit_points',
+  'disability_care',
+  'company_owner',
+  'bank_account',
+];

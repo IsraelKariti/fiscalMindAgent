@@ -18,6 +18,12 @@ test('the models tab has its own address, and a refresh lands on it', () => {
 
 // openspec `admin-agent-type-page`, "Every section has its own address".
 
+test('the forms tab has its own address (openspec `whatsapp-question-forms`)', () => {
+  const hash = routeHash({ screen: 'agentType', agentType: 'annual_report_assistant', tab: 'forms' });
+  assert.equal(hash, '#/agents/annual_report_assistant/forms');
+  assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'annual_report_assistant', tab: 'forms' });
+});
+
 test('a section of the system instructions has its own address on the prompt tab', () => {
   const hash = sectionHash('declaration_of_capital', 'goal');
   assert.equal(hash, '#/agents/declaration_of_capital/prompt/goal');

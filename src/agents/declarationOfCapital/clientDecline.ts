@@ -1,4 +1,4 @@
-import { forWorkHeOfClient } from '../shared/clientWork.js';
+import { forWorkHeOfClient, profileOfClient } from '../shared/clientWork.js';
 import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as messages from '../../db/queries/messages.js';
@@ -45,6 +45,7 @@ export function handleClientDecline(ctx: AgentContext, source: DeclineSource): P
     listDocuments: clientDocuments.listForClient,
     sendDeclinedEmail,
     forWorkHe: (client) => forWorkHeOfClient(client),
+    openQuestionnaire: async (client) => (await profileOfClient(client)).questions.length > 0 && client.questionnaire_approved_at === null,
     recordAudit,
     publishClientUpdated,
     now: () => new Date(),

@@ -8,7 +8,7 @@ import { publishClientUpdated } from '../events/clientEvents.js';
 import { recordAudit } from '../audit/audit.js';
 import { sendMessageQueue } from '../queue/sendMessageQueue.js';
 import { logger } from '../util/logger.js';
-import type { MessageChannel, PlanTrigger } from '../db/types.js';
+import type { MessageChannel, OfferedOption, PlanTrigger } from '../db/types.js';
 
 /**
  * Stores the drafted message (email or WhatsApp) and schedules its send.
@@ -40,6 +40,11 @@ export async function scheduleDraftMessage(
      */
     planTrigger?: PlanTrigger | null;
     planRunId?: string | null;
+    /** A message of the fixed questionnaire (openspec `questionnaire-conversation`): the question it asks and the answers it offers. */
+    questionKey?: string | null;
+    offeredOptions?: readonly OfferedOption[] | null;
+    /** Every word is written by code: review mode does not hold it (openspec `admin-message-review`). */
+    fixedText?: boolean;
   },
 ): Promise<{ messageId: string; jobId: string }> {
   const scheduledFor = new Date(Date.now() + args.delayMs);
@@ -53,13 +58,17 @@ export async function scheduleDraftMessage(
     planTrigger: args.planTrigger ?? null,
     scheduledFor,
     planRunId: args.planRunId ?? null,
+    questionKey: args.questionKey ?? null,
+    offeredOptions: args.offeredOptions ?? null,
   });
   // Admin review (048): flag the draft BEFORE the job is enqueued, so even a
   // near-zero delay can't race the worker into sending it unreviewed. The
   // send-time gate in the worker only lets 'approved' drafts through.
   const client = await clients.getById(clientId);
   const instance = client?.agent_instance_id ? await agentInstances.getById(client.agent_instance_id) : null;
-  if (client && isSupervisedInstance(instance) && instance.review_mode) {
+  if (args.fixedText) {
+    await messages.markFixedTextApproved(draft.id);
+  } else if (client && isSupervisedInstance(instance) && instance.review_mode) {
     const pending = await messages.markReviewPending(draft.id);
     if (pending) {
       recordAudit({

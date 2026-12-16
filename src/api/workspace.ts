@@ -327,7 +327,7 @@ workspaceRouter.get(
         body: draft?.body ?? null,
         reasoning: draft?.reasoning ?? null,
         // A fixed text (openspec `weekly-reminder`): there is nothing to redraft.
-        fixedReminder: draft?.plan_trigger === 'weekly_reminder',
+        fixedReminder: draft?.plan_trigger === 'weekly_reminder' || draft?.plan_trigger === 'questionnaire',
       };
     }
 

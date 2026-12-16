@@ -27,12 +27,13 @@ function normalizeButtonText(text: string): string {
  * Whether a stored inbound message is the decline button: the tap's payload,
  * or a body that is exactly the button's text (Twilio sends the text as the
  * Body; a client may also type it). Only a new WhatsApp message counts —
- * never a redelivery, never an email. Pure.
+ * never a redelivery, never an email. `buttonText` = the button of the
+ * client's agent type; the declaration of capital's by default. Pure.
  */
-export function isDeclineButton(evt: Pick<InboundEvent, 'channel' | 'isNewMessage' | 'buttonPayload'>, body: string | null): boolean {
+export function isDeclineButton(evt: Pick<InboundEvent, 'channel' | 'isNewMessage' | 'buttonPayload'>, body: string | null, buttonText: string = DECLINE_BUTTON_TEXT): boolean {
   if (evt.channel !== 'whatsapp' || !evt.isNewMessage) return false;
   if (evt.buttonPayload === DECLINE_BUTTON_ID) return true;
-  return body != null && normalizeButtonText(body) === normalizeButtonText(DECLINE_BUTTON_TEXT);
+  return body != null && normalizeButtonText(body) === normalizeButtonText(buttonText);
 }
 
 /** The person the acknowledgement sends the client to, and where. */
@@ -59,6 +60,9 @@ export function declineContact(
   if (advisor) return { name: advisor.name, email: advisor.email?.trim() || accountantEmail };
   return { name: accountantDisplayName(accountant), email: accountantEmail };
 }
+
+/** The acknowledgement of a client who declines before the questionnaire is done: no document list, nobody knows it yet. */
+export const QUESTIONNAIRE_DECLINE_ACK = 'הבנתי, תודה. לא אשלח עוד הודעות מכאן, והמשרד יבדוק את הנושא.';
 
 /** Twilio caps a free-form WhatsApp body at 1600 characters. */
 export const WHATSAPP_BODY_MAX = 1600;
@@ -131,12 +135,14 @@ export function declineAckDelivery(
   missing: string[],
   /** "for the <work>" of the client's agent type (shared/clientWork.ts); the declaration of capital's by default. */
   forWorkHe: string = 'להצהרת ההון',
+  /** The whole acknowledgement as a fixed text, when the list of missing documents is not known yet. */
+  fixedBody: string | null = null,
 ): { send: true; from: string; to: string; bodies: string[] } | { send: false; reason: string } {
   if (!wa.allowed) return { send: false, reason: 'whatsapp not available for this client' };
   if (!wa.windowOpen) return { send: false, reason: '24h window closed' };
   if (!sender) return { send: false, reason: 'no whatsapp sender on the instance' };
   if (!client.wa_phone) return { send: false, reason: 'client has no whatsapp number' };
-  return { send: true, from: sender.phone_number, to: client.wa_phone, bodies: declineAckBodies(client, accountant, missing, forWorkHe) };
+  return { send: true, from: sender.phone_number, to: client.wa_phone, bodies: fixedBody ? [fixedBody] : declineAckBodies(client, accountant, missing, forWorkHe) };
 }
 
 /** Names of the documents the accountant still has to get from the client: pending and never-resolved rows. */
@@ -158,6 +164,8 @@ export interface ClientDeclineDeps {
   sendDeclinedEmail: (client: ClientRow, missing: string[]) => Promise<void>;
   /** "for the <work>" of the client's agent type (shared/clientWork.ts); absent = the declaration of capital's wording. */
   forWorkHe?: (client: ClientRow) => Promise<string>;
+  /** Whether the client's fixed questionnaire is still open (openspec `questionnaire-conversation`): nobody knows yet which documents are needed. Absent = the type has none. */
+  openQuestionnaire?: (client: ClientRow) => Promise<boolean>;
   recordAudit: typeof recordAudit;
   publishClientUpdated: (clientId: string) => void;
   now: () => Date;
@@ -209,7 +217,7 @@ export async function handleClientDeclineWith(ctx: AgentContext, source: Decline
       deps.channelState(claimed, deps.now()),
       client.agent_instance_id ? deps.getSender(client.agent_instance_id) : null,
     ]);
-    const delivery = declineAckDelivery(claimed, ctx.accountant, wa, sender, missing ?? [], deps.forWorkHe ? await deps.forWorkHe(claimed) : undefined);
+    const delivery = declineAckDelivery(claimed, ctx.accountant, wa, sender, missing ?? [], deps.forWorkHe ? await deps.forWorkHe(claimed) : undefined, deps.openQuestionnaire && (await deps.openQuestionnaire(claimed)) ? QUESTIONNAIRE_DECLINE_ACK : null);
     if (delivery.send) {
       const ids: string[] = [];
       for (const body of delivery.bodies) {

@@ -2670,6 +2670,52 @@ textarea {
   opacity: 0.75;
 }
 
+/* One chosen answer, and one offered answer under a question in the conversation. */
+.answer-chips,
+.bubble-offered {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bubble-offered {
+  margin-top: 8px;
+}
+
+.answer-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.answer-chips + .questionnaire-answer {
+  margin-top: 6px;
+}
+
+/* The follow-up questions stand inside the card of their main question. */
+.answer-follow-ups {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.answers-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .questionnaire-empty p {
   margin: 0 0 6px;
 }
@@ -6947,6 +6993,34 @@ div.llm-query-item > .llm-query-item-text {
   display: inline-flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+/* The forms tab (openspec `whatsapp-question-forms`): one box per business account inside the card of a form. */
+.question-form-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+.question-form-account {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.question-form-account label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.question-form-id {
+  display: flex;
+  gap: 8px;
+}
+.question-form-id input {
+  flex: 1;
+  min-width: 0;
 }
 /* The prompt tab shows three levels, each with its own look:
    1. a part of the request (tools, system instructions, input): a title bar

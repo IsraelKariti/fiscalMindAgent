@@ -24,13 +24,14 @@ process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
 const { profileFor, profileOrCapital, isCollectorType, COLLECTOR_AGENT_TYPES } = await import('../src/agents/shared/collectorProfile.js');
 const { ALL_DOCUMENT_CATALOGS, catalogSeedRows, getCatalogType, isEmployerBound, isInstitutionBound } = await import('../src/agents/declarationOfCapital/catalog.js');
 const { ANNUAL_REPORT_TOOLS } = await import('../src/agents/annualReport/tools/index.js');
-const { finish, play, answer: answerCall, startTestRun } = await import('./annualRunHelper.js');
+const { ALL_ANSWERED, finish, play, answer: answerCall, questionnaireOf, startTestRun } = await import('./annualRunHelper.js');
 const { DECISION_TOOLS, parseTurnCalls, toolJsonSchemas } = await import('../src/agents/declarationOfCapital/decisionTools.js');
 const { freshRunState, judgeGoalComplete, judgeRecordAnswer } = await import('../src/agents/declarationOfCapital/decisionJudge.js');
 const { buildIntakeQuestionsSection, buildIntakeSection, buildSystemPrompt, buildTypeRequirementsSection, INTAKE_QUESTIONS_SECTION } = await import(
   '../src/agents/declarationOfCapital/prompt.js'
 );
-const { renderQuestions } = await import('../src/agents/annualReport/questions.js');
+const { questionText } = await import('../src/agents/annualReport/questionnaire.js');
+const { TYPES_NOT_ASKED } = await import('../src/agents/annualReport/questions.js');
 type DecisionContext = import('../src/agents/declarationOfCapital/decisionSchema.js').DecisionContext;
 type ParsedToolCall = import('../src/agents/declarationOfCapital/decisionTools.js').ParsedToolCall;
 
@@ -101,14 +102,14 @@ describe('collector profiles', () => {
 
 describe('the annual report tool list', () => {
   const NAMES = [
-    'send_free_text_whatsapp_message_to_client', 'send_approved_whatsapp_template_to_client', 'finish_collection_because_everything_is_settled',
+    'send_free_text_whatsapp_message_to_client', 'send_approved_whatsapp_template_to_client', 'ask_next_questionnaire_question', 'finish_collection_because_everything_is_settled',
     'stop_collection_because_client_declined', 'end_run_without_sending_a_message', 'ask_office_team_a_question',
     'create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders', 'mark_document_as_received_outside_whatsapp',
     'attach_received_file_to_required_document', 'add_required_document_to_client_list', 'mark_document_type_as_not_required',
     'remove_document_from_client_list', 'set_managing_company_of_document', 'run_website_download_step', 'record_client_answer_to_intake_question',
   ];
 
-  it('is the seventeen tools in the fixed order, without the chat-stated facts', () => {
+  it('is the eighteen tools in the fixed order, without the chat-stated facts', () => {
     assert.deepEqual(ANNUAL.tools.map((t) => t.name), NAMES);
     assert.equal(ANNUAL.tools, ANNUAL_REPORT_TOOLS);
     assert.deepEqual(toolJsonSchemas(ANNUAL.tools).map((t) => t.name), NAMES);
@@ -186,54 +187,43 @@ describe('the annual report prompt', () => {
 });
 
 describe('intake questions', () => {
-  const questions = renderQuestions(ANNUAL.questions, 2025);
+  const questions = ANNUAL.questions;
+  const without = (...keys: string[]) => Object.fromEntries(Object.entries(ALL_ANSWERED).filter(([key]) => !keys.includes(key)));
 
-  it('are seventeen, in the fixed order, with the year rendered and no money amount', () => {
-    assert.deepEqual(
-      questions.map((q) => q.key),
-      [
-        'family_change', 'employment', 'retirement', 'pension_income', 'national_insurance', 'self_employed', 'rental_income', 'securities', 'asset_sales',
-        'abroad', 'savings_deposits', 'insurance_premiums', 'donations', 'credit_points', 'disability_care', 'company_owner', 'bank_account',
-      ],
-    );
-    assert.ok(questions.every((q) => q.text.includes('2025') && !q.text.includes('{{')));
-    assert.deepEqual(questions[1]!.decides, ['ar_form_106', 'ar_equity_compensation']);
-    assert.deepEqual(questions[10]!.decides, ['ar_pension_provident', 'ar_study_fund']);
-    // The keys stored before the real list (client_answers.question_key) are all still there.
-    for (const key of ['employment', 'self_employed', 'rental_income', 'securities', 'savings_deposits', 'donations', 'family_change']) assert.ok(questions.some((q) => q.key === key), key);
-    // No money threshold in a question: the only digits are the tax year and the form numbers.
-    for (const q of questions) assert.equal(/\d/.test(q.text.replaceAll('2025', '').replace(/טופס 106|סעיף 46/g, '')), false, q.key);
-    // The savings question is about private deposits only.
-    assert.match(questions[10]!.text, /לא דרך המעסיק/);
-    // Every decided type is a type of the catalog.
-    for (const q of questions) for (const key of q.decides) assert.ok(ANNUAL.catalog.some((t) => t.key === key), key);
-  });
-
-  it('every document type except the catch-all is decided by exactly one question', () => {
-    const deciders = new Map<string, string[]>();
-    for (const q of questions) for (const key of q.decides) deciders.set(key, [...(deciders.get(key) ?? []), q.key]);
+  it('every decided type is a type of the catalog, and every type is decided, not asked or the catch-all', () => {
+    const decided = new Set(questions.flatMap((q) => q.decides));
+    for (const key of decided) assert.ok(ANNUAL.catalog.some((t) => t.key === key), key);
     for (const type of ANNUAL.catalog) {
-      const by = deciders.get(type.key) ?? [];
-      assert.equal(by.length, type.key === 'ar_other' ? 0 : 1, `${type.key}: ${by.join(', ') || 'no question'}`);
+      const ways = [decided.has(type.key), TYPES_NOT_ASKED.includes(type.key), type.key === 'ar_other'].filter(Boolean).length;
+      assert.equal(ways, 1, type.key);
     }
-    assert.ok(questions.every((q) => q.decides.length > 0 && new Set(q.decides).size === q.decides.length));
     assert.equal(ANNUAL.catalog.length, 26);
-    assert.equal(ANNUAL.catalog.at(-1)!.key, 'ar_other');
-    assert.equal(new Set(questions.map((q) => q.key)).size, 17);
   });
 
-  it('the section shows each question with its key, what it decides and its answer state', () => {
-    const answered = new Map([['employment', 'שכיר באינטל'], ['donations', 'לא תרם'], ['family_change', 'אין שינוי']]);
-    const section = buildIntakeQuestionsSection('tok', questions.map((q) => ({ ...q, answer: answered.get(q.key) ?? null })));
-    const lines = section.split('\n').filter((l) => l.startsWith('[key: '));
-    assert.equal(lines.length, 17);
-    assert.equal(lines.filter((l) => l.includes('| ANSWERED: ')).length, 3);
-    assert.equal(lines.filter((l) => l.endsWith('| NOT ANSWERED')).length, 14);
-    assert.ok(lines[0]!.startsWith('[key: family_change] '));
-    assert.ok(lines[0]!.includes('| decides: ar_family_status | ANSWERED: אין שינוי'));
-    assert.ok(lines[1]!.includes('| ANSWERED: שכיר באינטל'));
-    assert.ok(lines[2]!.endsWith('| NOT ANSWERED'));
-    assert.equal(buildIntakeQuestionsSection('tok', []), '');
+  const section = (answered: Parameters<typeof questionnaireOf>[0], approved = false, askedLast: string | null = null): string[] =>
+    buildIntakeQuestionsSection('tok', { state: questionnaireOf(answered, approved), askedLast, taxYear: 2025 }).split('\n');
+  const lineOf = (lines: string[], key: string): string => lines.find((l) => l.startsWith(`[key: ${key}] `))!;
+
+  it('the section shows each question with its kind, options, document types and state', () => {
+    const lines = section({ marital_status: ['single'], employee_or_pension: ['yes'] }, false, 'own_business');
+    assert.equal(lines.filter((l) => l.startsWith('[key: ')).length, questions.length);
+    assert.ok(lineOf(lines, 'marital_status').endsWith('| kind: one | options: married = נשוי/אה, single = רווק/ה, divorced = גרוש/ה, widowed = אלמן/ה | decides: none | ANSWERED: single'));
+    assert.ok(lineOf(lines, 'employee_or_pension').endsWith('| decides: ar_form_106, ar_pension_106 | ANSWERED: yes'));
+    assert.ok(lineOf(lines, 'spouse_employee_or_pension').endsWith('| NOT DUE (asked only when marital_status is married)'));
+    assert.ok(lineOf(lines, 'own_business').endsWith('| ASKED LAST, WAITING FOR THE ANSWER'));
+    assert.ok(lineOf(lines, 'rent_income').endsWith('| NOT ANSWERED'));
+    assert.ok(!lineOf(lines, 'tax_credits_other').includes('options:'));
+    assert.ok(lineOf(lines, 'marital_status').includes('2025'));
+    assert.equal(buildIntakeQuestionsSection('tok', undefined), '');
+  });
+
+  it('the section says where the questionnaire stands', () => {
+    const status = (...args: Parameters<typeof section>) => section(...args).find((l) => l.startsWith('Questionnaire: '))!;
+    assert.match(status({}), /OPEN — the next question is marital_status/);
+    assert.match(status(ALL_ANSWERED), /the summary is sent next/);
+    assert.match(status(ALL_ANSWERED, false, 'summary'), /the summary was sent and waits for the client \(key: summary \| options: all_correct, needs_fix\)/);
+    assert.match(status({ ...ALL_ANSWERED, summary: ['needs_fix'] }), /has not said what/);
+    assert.match(status(ALL_ANSWERED, true), /APPROVED/);
   });
 
   it('the intake status says how many questions are open, only for a type with questions', () => {
@@ -247,7 +237,7 @@ describe('intake questions', () => {
     windowOpen: true,
     templates: [],
     tools: ANNUAL.tools,
-    questions: questions.map((q) => ({ key: q.key, text: q.text, answered: false })),
+    questionnaire: questionnaireOf({ marital_status: ['single'] }, false),
     intake: {
       resolvable: [],
       typedRows: [],
@@ -261,56 +251,74 @@ describe('intake questions', () => {
     },
     ...over,
   });
-  const call = (question_key: string, answer: string, quote: string): ParsedToolCall => ({ name: 'record_answer', args: { question_key, answer, quote }, index: 0 });
-
-  it('judgeRecordAnswer accepts a known question with a real quote and names the message', () => {
-    const judged = judgeRecordAnswer(call('employment', 'שכיר באינטל ובצ׳ק פוינט', 'עבדתי השנה באינטל'), ctx(), freshRunState());
-    assert.deepEqual(judged, { ok: true, value: { questionKey: 'employment', answer: 'שכיר באינטל ובצ׳ק פוינט', quote: 'עבדתי השנה באינטל', messageId: 'msg-1' } });
-  });
-
-  it('judgeRecordAnswer refuses an invented quote', () => {
-    const judged = judgeRecordAnswer(call('employment', 'שכיר', 'עבדתי במיקרוסופט'), ctx(), freshRunState());
+  const WORKED = 'עבדתי השנה באינטל';
+  const call = (question_key: string, option_ids: unknown, quote = WORKED, answer = ''): ParsedToolCall => ({ name: 'record_answer', args: { question_key, option_ids, answer, quote }, index: 0 });
+  const refusal = (made: ParsedToolCall, over: Partial<DecisionContext> = {}, seen?: Set<string>): string => {
+    const judged = judgeRecordAnswer(made, ctx(over), freshRunState(), seen);
     assert.equal(judged.ok, false);
-    assert.match((judged as { refusal: string }).refusal, /not contained verbatim in any message of the client/);
+    return (judged as { refusal: string }).refusal;
+  };
+
+  it('judgeRecordAnswer accepts options of the question with a real quote, and names the message', () => {
+    assert.deepEqual(judgeRecordAnswer(call('employee_or_pension', ['yes'], WORKED, 'אינטל וצ׳ק פוינט'), ctx(), freshRunState()), {
+      ok: true,
+      value: { questionKey: 'employee_or_pension', optionIds: ['yes'], text: 'אינטל וצ׳ק פוינט', answer: 'כן - אינטל וצ׳ק פוינט', quote: WORKED, messageId: 'msg-1' },
+    });
   });
 
-  it('judgeRecordAnswer refuses an unknown key and lists the keys', () => {
-    const judged = judgeRecordAnswer(call('salary', 'שכיר', 'עבדתי השנה באינטל'), ctx(), freshRunState());
-    assert.match((judged as { refusal: string }).refusal, /"salary" is not a question key — the keys are: family_change, employment, /);
+  it('judgeRecordAnswer refuses options that cannot be the answer', () => {
+    assert.match(refusal(call('employee_or_pension', [])), /no option was given — the options are: yes, no/);
+    assert.match(refusal(call('employee_or_pension', ['maybe'])), /does not belong to this question/);
+    assert.match(refusal(call('employee_or_pension', ['yes', 'no'])), /exactly one option/);
+    assert.match(refusal(call('tax_credits', ['donations', 'none'])), /cannot stand together/);
+    const other = { questionnaire: questionnaireOf({ tax_credits: ['other'] }, false) };
+    assert.match(refusal(call('tax_credits_other', []), other), /the answer is empty/);
+    assert.match(refusal(call('tax_credits_other', ['yes'], WORKED, 'x'), other), /has no options/);
   });
 
-  it('judgeRecordAnswer refuses a quote that is only in a withheld message', () => {
-    const judged = judgeRecordAnswer(call('employment', 'שכיר בגוגל', 'עבדתי בגוגל'), ctx(), freshRunState());
-    assert.equal(judged.ok, false);
+  it('judgeRecordAnswer refuses a question that is not asked of this client, an unknown key and a type without questions', () => {
+    assert.match(refusal(call('spouse_employee_or_pension', ['yes'])), /asked only when marital_status is answered with married/);
+    assert.match(refusal(call('salary', ['yes'])), /"salary" is not a question key — the keys are: marital_status, employee_or_pension, /);
+    assert.match(refusal(call('employee_or_pension', ['yes']), { questionnaire: undefined }), /no intake questions/);
   });
 
-  it('judgeRecordAnswer refuses an empty answer, a second call for one question, and a type without questions', () => {
-    assert.match((judgeRecordAnswer(call('employment', ' ', 'עבדתי השנה באינטל'), ctx(), freshRunState()) as { refusal: string }).refusal, /the answer is empty/);
-    assert.match(
-      (judgeRecordAnswer(call('employment', 'שכיר', 'עבדתי השנה באינטל'), ctx(), freshRunState(), new Set(['employment'])) as { refusal: string }).refusal,
-      /twice in this turn/,
-    );
-    assert.match((judgeRecordAnswer(call('employment', 'שכיר', 'עבדתי השנה באינטל'), ctx({ questions: [] }), freshRunState()) as { refusal: string }).refusal, /no intake questions/);
+  it('judgeRecordAnswer refuses an invented quote, a withheld message and a second call for one question', () => {
+    assert.match(refusal(call('employee_or_pension', ['yes'], 'עבדתי במיקרוסופט')), /not contained verbatim in any message of the client/);
+    refusal(call('employee_or_pension', ['yes'], 'עבדתי בגוגל'));
+    assert.match(refusal(call('employee_or_pension', ['yes']), {}, new Set(['employee_or_pension'])), /twice in this turn/);
   });
 
-  it('goal_complete is refused while a question is open, and names it', () => {
+  it('the reply to the summary is recorded only when the summary is due', () => {
+    assert.match(refusal(call('summary', ['all_correct'])), /the summary was not sent yet — employee_or_pension is still unanswered/);
+    assert.match(refusal(call('summary', ['all_correct']), { questionnaire: questionnaireOf(ALL_ANSWERED, true) }), /already approved/);
+    assert.equal(judgeRecordAnswer(call('summary', ['all_correct']), ctx({ questionnaire: questionnaireOf(ALL_ANSWERED, false) }), freshRunState()).ok, true);
+  });
+
+  it('goal_complete is refused while a question is open or the summary is not approved', () => {
     const complete: ParsedToolCall = { name: 'goal_complete', args: { reasoning: 'done' }, index: 0 };
-    const open = judgeGoalComplete(complete, { hasDocuments: true, allSettled: true, unansweredQuestions: ['donations'] }, freshRunState());
+    const open = judgeGoalComplete(complete, { hasDocuments: true, allSettled: true, unansweredQuestions: ['tax_credits'] }, freshRunState());
     assert.equal(open.ok, false);
-    assert.match((open as { refusal: string }).refusal, /intake questions are still unanswered: donations/);
-    assert.equal(judgeGoalComplete(complete, { hasDocuments: true, allSettled: true, unansweredQuestions: [] }, freshRunState()).ok, true);
+    assert.match((open as { refusal: string }).refusal, /intake questions are still unanswered: tax_credits/);
+    const waiting = judgeGoalComplete(complete, { hasDocuments: true, allSettled: true, unansweredQuestions: [], summaryApproved: false }, freshRunState());
+    assert.match((waiting as { refusal: string }).refusal, /has not approved the summary/);
+    assert.equal(judgeGoalComplete(complete, { hasDocuments: true, allSettled: true, unansweredQuestions: [], summaryApproved: true }, freshRunState()).ok, true);
     // The capital declaration gives no questions: judged on the list alone, as before.
     assert.equal(judgeGoalComplete(complete, { hasDocuments: true, allSettled: true }, freshRunState()).ok, true);
   });
 
-  it('a whole run: the last answer lets the goal complete in the next step, and not before it', async () => {
-    const client = { messages: { 'msg-2': 'לא תרמתי השנה' }, lines: [], openLines: false, answered: questions.map((q) => q.key).filter((k) => k !== 'donations') };
-    const run = startTestRun(client);
-    await play(run, [finish], [answerCall('donations', 'לא תרמתי השנה', 'לא תרם')], [finish]);
-    const { answers, ending, correctedRefusals } = run.outcome();
-    assert.deepEqual(answers, [{ questionKey: 'donations', answer: 'לא תרם', quote: 'לא תרמתי השנה', messageId: 'msg-2' }]);
+  it('a whole run: the approval in words settles the list, and only then the collection can finish', async () => {
+    const run = startTestRun({ messages: { 'msg-2': 'לא קיבלתי מענק. הכל נכון' }, lines: [], openLines: false, answered: without('grants'), approved: false });
+    const results = await play(run, [finish], [answerCall('grants', 'לא קיבלתי מענק', ['none'])], [finish], [answerCall('summary', 'הכל נכון', ['all_correct'])], [finish]);
+    assert.match(results[0]![0]!, /still unanswered: grants/);
+    assert.match(results[2]![0]!, /has not approved the summary/);
+    assert.match(results[3]![0]!, /the summary is approved/);
+    const { answers, ending } = run.outcome();
+    assert.deepEqual(answers.map((a) => [a.questionKey, a.optionIds]), [['grants', ['none']], ['summary', ['all_correct']]]);
     assert.equal(ending, 'goal_complete');
-    assert.match(correctedRefusals[0]!.reason, /still unanswered: donations/);
+  });
+
+  it('the questions carry the tax year', () => {
+    for (const q of questions) assert.equal(questionText(q, new Map(), 2025).includes('{{'), false, q.key);
   });
 });
 

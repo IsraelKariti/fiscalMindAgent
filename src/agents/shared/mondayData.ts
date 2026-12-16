@@ -154,23 +154,27 @@ export interface MondayUser {
   id: string;
   name: string;
   email: string;
+  /** The mobile number of the user's monday profile, else its phone; '' when neither is filled. */
+  phone: string;
 }
 
 /**
- * Account users by id (name + email) — resolves a people cell to the person
+ * Account users by id (name, email, phone) — resolves a people cell to the person
  * behind it. Requires the users:read scope: a token granted before that scope
  * was requested makes monday answer with a GraphQL error, which surfaces as
  * MondayApiError (the caller degrades to the cell's display text).
  */
 export async function fetchUsers(accessToken: string, ids: string[]): Promise<MondayUser[]> {
   if (ids.length === 0) return [];
-  const data = await mondayGraphQL<{ users: ({ id: string; name: string | null; email: string | null } | null)[] | null }>(
+  const data = await mondayGraphQL<{
+    users: ({ id: string; name: string | null; email: string | null; phone: string | null; mobile_phone: string | null } | null)[] | null;
+  }>(
     accessToken,
-    `query ($ids: [ID!]) { users (ids: $ids) { id name email } }`,
+    `query ($ids: [ID!]) { users (ids: $ids) { id name email phone mobile_phone } }`,
     { ids },
   );
   return (data.users ?? []).flatMap((u) =>
-    u ? [{ id: String(u.id), name: (u.name ?? '').trim(), email: (u.email ?? '').trim() }] : [],
+    u ? [{ id: String(u.id), name: (u.name ?? '').trim(), email: (u.email ?? '').trim(), phone: (u.mobile_phone ?? '').trim() || (u.phone ?? '').trim() }] : [],
   );
 }
 

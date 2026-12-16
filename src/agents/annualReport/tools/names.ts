@@ -8,6 +8,7 @@
 export const ANNUAL_REPORT_TOOL_NAMES = {
   send_free_text_whatsapp_message_to_client: 'send_whatsapp_text',
   send_approved_whatsapp_template_to_client: 'send_whatsapp_template',
+  ask_next_questionnaire_question: 'ask_next_questionnaire_question',
   finish_collection_because_everything_is_settled: 'goal_complete',
   stop_collection_because_client_declined: 'client_declined',
   end_run_without_sending_a_message: 'wait',

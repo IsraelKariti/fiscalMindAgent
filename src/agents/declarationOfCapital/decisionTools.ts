@@ -56,7 +56,9 @@ const REASONING_PARAM = { reasoning: z.string().describe('Short reasoning for ho
 
 /** The five tools whose accepted call ends the run. */
 export const TERMINAL_TOOL_NAMES = ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait'] as const;
-export type TerminalToolName = (typeof TERMINAL_TOOL_NAMES)[number];
+/** The sixth ending, of a type with a fixed questionnaire (openspec `questionnaire-conversation`): never offered to the capital declaration. */
+export const QUESTION_TOOL_NAME = 'ask_next_questionnaire_question';
+export type TerminalToolName = (typeof TERMINAL_TOOL_NAMES)[number] | typeof QUESTION_TOOL_NAME;
 
 const TERMINAL_TOOLS: DecisionTool[] = [
   {
@@ -262,13 +264,13 @@ export const DECISION_TOOL_NAMES = [
 /** The tools of a type with fixed reminders (openspec `weekly-reminder`): none of them ends the run. */
 export const REMINDER_TOOL_NAMES = ['create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders'] as const;
 export type ReminderToolName = (typeof REMINDER_TOOL_NAMES)[number];
-export const ALL_TOOL_NAMES = [...DECISION_TOOL_NAMES, 'record_answer', ...REMINDER_TOOL_NAMES] as const;
+export const ALL_TOOL_NAMES = [...DECISION_TOOL_NAMES, 'record_answer', ...REMINDER_TOOL_NAMES, QUESTION_TOOL_NAME] as const;
 export type DecisionToolName = (typeof ALL_TOOL_NAMES)[number];
 /** Every name a planner of any agent type is offered a tool under: the shared names, and the annual report's own (openspec `annual-report-planner-tools`). */
 export type PlannerToolName = DecisionToolName | AnnualReportToolName;
 
 export function isTerminalTool(name: string): name is TerminalToolName {
-  return (TERMINAL_TOOL_NAMES as readonly string[]).includes(name);
+  return name === QUESTION_TOOL_NAME || (TERMINAL_TOOL_NAMES as readonly string[]).includes(name);
 }
 
 export function isReminderTool(name: string): name is ReminderToolName {
@@ -449,6 +451,7 @@ const EXECUTION_ORDER: Record<DecisionToolName, number> = {
   document_fetch: 11,
   send_whatsapp_text: 12,
   send_whatsapp_template: 12,
+  ask_next_questionnaire_question: 12,
   goal_complete: 12,
   client_declined: 12,
   wait: 12,

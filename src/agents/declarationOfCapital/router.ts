@@ -225,7 +225,7 @@ export function buildRouter(): Router {
         res.status(404).json({ error: 'Client not found.' });
         return;
       }
-      res.json({ answers: answersView(profile.questions, await clientAnswers.listForClient(client.id), capitalClientTaxYear(client, new Date())) });
+      res.json(answersView(profile.questions, await clientAnswers.listForClient(client.id), capitalClientTaxYear(client, new Date()), client.questionnaire_approved_at));
     }),
   );
 

@@ -2,17 +2,38 @@ import type { CatalogDocumentType } from '../declarationOfCapital/catalog.js';
 import type { DecisionTool } from '../declarationOfCapital/decisionTools.js';
 import type { PromptSection } from './promptFile.js';
 
+/** One answer a question offers: the text on the button, the list row or the checkbox. */
+export interface IntakeOption {
+  /** Stable id, persisted in client_answers.option_ids and carried by a tap. */
+  id: string;
+  labelHe: string;
+  /** "None of these": never together with another option. */
+  none?: boolean;
+}
+
 /**
  * One predefined intake question of an agent type (openspec `intake-questions`):
- * the agent asks it in the chat and records the client's answer with the
- * `record_answer` tool. Keys are persisted (client_answers.question_key) —
- * treat them as frozen once shipped.
+ * code sends it in its fixed wording (openspec `questionnaire-conversation`),
+ * and the answer is stored from a tap, or by the planner from the client's own
+ * words. Keys and option ids are persisted — treat them as frozen once shipped.
  */
 export interface IntakeQuestion {
   /** Stable id, persisted in client_answers.question_key. */
   key: string;
   /** The question as the client is asked it; {{tax_year}} is rendered per client. */
   textHe: string;
+  /** The wording for a client who is not married, where `textHe` speaks of the spouse. */
+  textAloneHe?: string;
+  /** The topic in a few words, for the summary the client approves. */
+  topicHe: string;
+  /** One answer out of the options, several of them, or the client's own text. */
+  kind: 'one' | 'several' | 'text';
+  /** Empty for a text question. */
+  options: readonly IntakeOption[];
+  /** Asked only when the answer to `key` holds one of the `options`; absent = always asked. */
+  dueWhen?: { key: string; options: readonly string[] };
+  /** The WhatsApp form of a question with several answers (openspec `whatsapp-question-forms`). */
+  formKey?: string;
   /** The catalog type keys this question's answer decides (possibly none). */
   decides: readonly string[];
 }

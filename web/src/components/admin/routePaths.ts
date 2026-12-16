@@ -12,6 +12,7 @@
  *   #/agents/:agentType                  one agent type, prompt tab: its prompt, input sections and tools
  *   #/agents/:agentType/variables        one agent type, variables tab: the {{name}} variables of its prompt
  *   #/agents/:agentType/models           one agent type, models tab: the model of each stage
+ *   #/agents/:agentType/forms            one agent type, forms tab: the WhatsApp forms of its questions
  *   #/agents/:agentType/prompt/:section  one agent type, prompt tab, opened on one section of the system instructions
  *                                        (or on the RUN CONTEXT block of the input: section `run_context`)
  *   #/usage                              LLM spend analytics
@@ -45,7 +46,7 @@ export type AdminRoute =
   | { screen: 'settings' };
 
 /** The tabs of the agent type screen, in the order the screen shows them (openspec `admin-agent-type-page`, "The screen has tabs"); no tab in the address = the prompt tab. */
-export const AGENT_TYPE_TABS = ['prompt', 'variables', 'models'] as const;
+export const AGENT_TYPE_TABS = ['prompt', 'variables', 'models', 'forms'] as const;
 export type AgentTypeTab = (typeof AGENT_TYPE_TABS)[number];
 
 /**
@@ -120,7 +121,7 @@ export function parseHash(hash: string): AdminRoute {
   if (parts[0] === 'llm-stages') return { screen: 'llmStages' };
   if (parts[0] === 'agents') {
     if (!parts[1]) return { screen: 'agents' };
-    if (parts[2] === 'models' || parts[2] === 'variables') return { screen: 'agentType', agentType: parts[1], tab: parts[2] };
+    if (parts[2] === 'models' || parts[2] === 'variables' || parts[2] === 'forms') return { screen: 'agentType', agentType: parts[1], tab: parts[2] };
     if (parts[2] === 'prompt' && parts[3]) return { screen: 'agentType', agentType: parts[1], section: parts[3] };
     return { screen: 'agentType', agentType: parts[1] };
   }

@@ -33,6 +33,9 @@ import {
   type ParsedToolCall,
   type ToolCall,
 } from './decisionTools.js';
+import { answerTextHe, checkChoice, isDue, openQuestions, questionOf, replyMax, stepOf, SUMMARY_KEY, type QuestionnaireState } from '../annualReport/questionnaire.js';
+import { fenceTokenFault } from '../shared/promptSafety.js';
+import type { IntakeQuestion } from '../shared/collectorProfileTypes.js';
 
 /**
  * The pure judging of planner calls (openspec `planner-answer-tools`, "Each
@@ -255,40 +258,96 @@ export function judgeWait(call: ParsedToolCall, state: RunJudgeState, trigger: s
   return { ok: true, value: { reason } };
 }
 
-/** One accepted `record_answer` call: the question, the summary, the client's words and the message they were found in. */
+/** One accepted `record_answer` call: the question, what was chosen and said, the client's words and the message they were found in. */
 export interface RecordedAnswer {
   questionKey: string;
+  optionIds: string[];
+  /** The free-text answer, or what the client added beyond the options; '' = nothing. */
+  text: string;
+  /** The whole answer in readable Hebrew. */
   answer: string;
   quote: string;
   messageId: string;
 }
 
 /**
- * `record_answer` (openspec `intake-questions`): the key must be a question of
- * the client's agent type, the answer must not be empty, and the quote must
- * appear verbatim in an inbound message the model was shown (a message the
- * injection screen withheld does not count). Returns the newest message that
- * holds the quote. `seen` holds the keys already recorded in this turn.
+ * `record_answer` (openspec `intake-questions`): a question that is asked of
+ * this client, options the question has, and a quote that appears verbatim in
+ * an inbound message the model was shown (a message the injection screen
+ * withheld never counts). The reply to the summary is recorded the same way,
+ * under its own key. `seen` = the questions already answered in this turn.
  */
 export function judgeRecordAnswer(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState, seen: ReadonlySet<string> = new Set()): Judged<RecordedAnswer> {
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — nothing runs after the ending`);
   const tool = calledName(call);
-  const questions = ctx.questions ?? [];
-  if (questions.length === 0) return refused(`${tool}: this agent has no intake questions`);
+  const { questionnaire } = ctx;
+  if (!questionnaire) return refused(`${tool}: this agent has no intake questions`);
+  const { questions, answers } = questionnaire;
   const questionKey = String(call.args.question_key ?? '').trim();
-  if (!questions.some((q) => q.key === questionKey)) {
-    return refused(`${tool}: "${questionKey}" is not a question key — the keys are: ${questions.map((q) => q.key).join(', ')}`);
-  }
+  const question = questionOf(questions, questionKey);
+  if (!question) return refused(`${tool}: "${questionKey}" is not a question key — the keys are: ${questions.map((q) => q.key).join(', ')}`);
+  const notNow = questionKey === SUMMARY_KEY ? summaryNotWaiting(questionnaire) : isDue(questions, question, answers) ? null : `it is asked only when ${question.dueWhen!.key} is answered with ${question.dueWhen!.options.join(' / ')}`;
+  if (notNow) return refused(`${tool} for ${questionKey}: ${notNow}`);
   if (seen.has(questionKey)) return refused(`${tool} targets question ${questionKey} twice in this turn — one call per question`);
-  const answer = String(call.args.answer ?? '').trim();
-  if (answer === '') return refused(`${tool} for ${questionKey}: the answer is empty — summarise what the client said`);
+  const optionIds = [...new Set(Array.isArray(call.args.option_ids) ? call.args.option_ids.map((id) => String(id).trim()) : [])];
+  const text = String(call.args.answer ?? '').trim().slice(0, 1000);
+  const fault = choiceFault(question, optionIds, text);
+  if (fault) return refused(`${tool} for ${questionKey}: ${fault}`);
   const quote = String(call.args.quote ?? '').trim();
   if (quote === '') return refused(`${tool} for ${questionKey}: the quote is empty — quote the client's own words from one of the client's messages`);
   const withheld = ctx.intake?.withheldMessageIds ?? new Set<string>();
   const messages = [...(ctx.intake?.inboundTexts ?? new Map<string, string>())].filter(([id]) => !withheld.has(id)).reverse();
-  const found = messages.find(([, text]) => quoteAppearsIn(quote, text));
+  const found = messages.find(([, body]) => quoteAppearsIn(quote, body));
   if (!found) return refused(`${tool} for ${questionKey}: the quote is not contained verbatim in any message of the client — quote the client's exact words`);
-  return { ok: true, value: { questionKey, answer: answer.slice(0, 1000), quote: quote.slice(0, 1000), messageId: found[0] } };
+  return { ok: true, value: { questionKey, optionIds, text, answer: answerTextHe(question, { optionIds, text }), quote: quote.slice(0, 1000), messageId: found[0] } };
+}
+
+/** Why the summary cannot be answered now, or null when it waits for the client. */
+function summaryNotWaiting(questionnaire: QuestionnaireState): string | null {
+  const step = stepOf(questionnaire);
+  if (step.kind === 'approved') return 'the client already approved the summary — record a correction under the question it belongs to';
+  return step.kind === 'ask' ? `the summary was not sent yet — ${step.question.key} is still unanswered` : null;
+}
+
+/** Why the chosen options and the text cannot be an answer to the question, or null. */
+function choiceFault(question: IntakeQuestion, optionIds: readonly string[], text: string): string | null {
+  if (question.kind === 'text') {
+    if (optionIds.length > 0) return 'this question has no options — pass an empty option_ids and put the answer in the text';
+    return text === '' ? 'the answer is empty — give what the client said in a short Hebrew text' : null;
+  }
+  const ids = question.options.map((o) => o.id).join(', ');
+  switch (checkChoice(question, optionIds)) {
+    case 'ok':
+      return null;
+    case 'empty':
+      return `no option was given — the options are: ${ids}. When the client's words fit none of them, record nothing and ask again`;
+    case 'unknown':
+      return `an option of option_ids does not belong to this question — the options are: ${ids}`;
+    case 'too_many':
+      return `this question takes exactly one option — the options are: ${ids}`;
+    case 'none_with_others':
+      return 'the "none" option cannot stand together with another one — record what the client has, or only "none"';
+  }
+}
+
+/**
+ * The question tool (openspec `annual-report-planner-tools`, "One tool replies
+ * and asks the next question"): code picks and writes the question, the model
+ * only a short reply before it. Refused once the summary is approved and
+ * outside the 24h window, where no question can be sent.
+ */
+export function judgeAskNext(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<{ reply: string; reasoning: string }> {
+  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
+  const tool = calledName(call);
+  if (!ctx.questionnaire) return refused(`${tool}: this agent has no questionnaire`);
+  if (ctx.questionnaire.approved) return refused(`${tool} refused: the client already approved the summary — write the message with ${offeredName('send_whatsapp_text', ctx.tools)}`);
+  if (!ctx.windowOpen) return refused(`${tool} refused: the 24h window is closed — only ${offeredName('send_whatsapp_template', ctx.tools)} can reach the client`);
+  const reply = String(call.args.reply_before_question ?? '').trim();
+  const max = replyMax(ctx.questionnaire);
+  if (reply.length > max) return refused(`${tool}: reply_before_question has ${reply.length} characters — at most ${max} fit before the message that is due`);
+  const fault = fenceTokenFault(reply, ctx.fenceToken, 'reply_before_question');
+  if (fault) return refused(fault);
+  return { ok: true, value: { reply, reasoning: String(call.args.reasoning ?? '') } };
 }
 
 /** The goal state `goal_complete` is judged on: the live checklist the caller supplies. */
@@ -300,6 +359,14 @@ export interface LiveGoalState {
   unsettled?: readonly string[];
   /** The keys of the intake questions still without an answer (openspec `intake-questions`); absent or empty = none open. */
   unansweredQuestions?: readonly string[];
+  /** False while the client has not approved the questionnaire's summary; absent for a type without questions. */
+  summaryApproved?: boolean;
+}
+
+/** What completion needs from the questionnaire: the due questions still open, and the approval. Empty for a type without questions. */
+export function questionnaireGoalState(questionnaire: QuestionnaireState | undefined): Pick<LiveGoalState, 'unansweredQuestions' | 'summaryApproved'> {
+  if (!questionnaire) return {};
+  return { unansweredQuestions: openQuestions(questionnaire.questions, questionnaire.answers).map((q) => q.key), summaryApproved: questionnaire.approved };
 }
 
 /**
@@ -314,6 +381,7 @@ export function judgeGoalComplete(call: ParsedToolCall, live: LiveGoalState, sta
   if (open.length > 0) {
     return refused(`${tool} refused: intake questions are still unanswered: ${open.join(', ')} — ask the client and record each answer with ${offeredName('record_answer', tools)}`);
   }
+  if (live.summaryApproved === false) return refused(`${tool} refused: the client has not approved the summary of the answers yet — end the run with ${offeredName('ask_next_questionnaire_question', tools)}`);
   if (live.hasDocuments && !live.allSettled) {
     const names = (live.unsettled ?? []).slice(0, 5);
     const which = names.length > 0 ? `: ${names.join(', ')}${(live.unsettled?.length ?? 0) > names.length ? ', …' : ''}` : '';
@@ -326,7 +394,7 @@ export function judgeGoalComplete(call: ParsedToolCall, live: LiveGoalState, sta
 // A whole run at once (the evals harness, the tests)
 
 /** How a judged run ended. */
-export type RunEndingKind = 'message' | 'goal_complete' | 'client_declined' | 'wait' | 'none';
+export type RunEndingKind = 'message' | 'question' | 'goal_complete' | 'client_declined' | 'wait' | 'none';
 
 export interface JudgedRun {
   /** Every call that passed the shape check, in execution order. */
@@ -362,7 +430,7 @@ export interface JudgedRun {
 export function judgeRun(
   calls: readonly ToolCall[],
   ctx: DecisionContext,
-  live: LiveGoalState = { hasDocuments: true, allSettled: ctx.intake?.allSettled ?? false, unansweredQuestions: (ctx.questions ?? []).filter((q) => !q.answered).map((q) => q.key) },
+  live: LiveGoalState = { hasDocuments: true, allSettled: ctx.intake?.allSettled ?? false, ...questionnaireGoalState(ctx.questionnaire) },
   trigger: string | null = null,
 ): JudgedRun {
   const { accepted, faults } = parseTurnCalls(calls, ctx);

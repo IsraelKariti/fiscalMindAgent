@@ -53,6 +53,7 @@ export const PLANNER_TOOL_STEPS: ReadonlySet<string> = new Set([
   'create_future_reminder', // the annual report agent's reminder tools (openspec `weekly-reminder`)
   'remove_future_reminder',
   'stop_weekly_reminders',
+  'ask_next_questionnaire_question', // the annual report agent ends a run with the questionnaire's next question (openspec `questionnaire-conversation`)
   ...ANNUAL_REPORT_TOOL_STEPS,
   'record_answer', // the annual report agent stores the client's answer to an intake question (openspec `intake-questions`)
 ]);
@@ -70,7 +71,7 @@ export const PLANNER_TOOL_STEP_LABELS: Record<string, string> = {
 };
 
 /** Code-only steps that change state (not a check, not a tool call). */
-const CODE_ACTION_STEPS: ReadonlySet<string> = new Set(['send_reply', 'withhold_reply', 'send_closing', 'send_decline_ack', 'planner.rerun_after_verification', 'repair.tied_rows_checked', 'goal.completed']);
+const CODE_ACTION_STEPS: ReadonlySet<string> = new Set(['send_reply', 'withhold_reply', 'send_closing', 'send_decline_ack', 'record_tapped_answer', 'send_questionnaire_message', 'approve_questionnaire', 'planner.rerun_after_verification', 'repair.tied_rows_checked', 'goal.completed']);
 
 export function isPlannerToolStep(action: string): boolean {
   return PLANNER_TOOL_STEPS.has(action);

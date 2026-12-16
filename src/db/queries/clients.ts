@@ -766,3 +766,12 @@ export async function setDeclarationEngagement(
 export async function updateName(id: string, name: string): Promise<void> {
   await pool.query('UPDATE clients SET name = $2, updated_at = now() WHERE id = $1', [id, name]);
 }
+
+/** Stamps the client's approval of the questionnaire's summary (104), once: null when it was already approved or the client is gone. */
+export async function approveQuestionnaire(id: string): Promise<ClientRow | null> {
+  const { rows } = await pool.query<ClientRow>(
+    'UPDATE clients SET questionnaire_approved_at = now(), updated_at = now() WHERE id = $1 AND deleted_at IS NULL AND questionnaire_approved_at IS NULL RETURNING *',
+    [id],
+  );
+  return rows[0] ?? null;
+}

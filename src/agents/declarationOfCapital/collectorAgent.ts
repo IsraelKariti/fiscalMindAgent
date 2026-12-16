@@ -9,6 +9,7 @@ import { catalogSeedRows } from './catalog.js';
 import { maybeHandleOtpInbound } from './documentFetch/inboundOtp.js';
 import { startCollectionWindow } from './collectionWindow.js';
 import { handleClientDecline, inboundMessageBody, isDeclineButton } from './clientDecline.js';
+import { handleQuestionnaireInbound } from '../annualReport/questionnaireInbound.js';
 import { withClientLock } from '../../db/withClientLock.js';
 import type { AgentTypeDefinition } from '../types.js';
 import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
@@ -60,6 +61,10 @@ export function collectorAgentDefinition(profile: CollectorProfile): AgentTypeDe
       // A WhatsApp reply carrying the tax-authority OTP is time-critical: route it
       // straight to the worker without an LLM round-trip or a re-plan.
       if (await maybeHandleOtpInbound(ctx, evt)) return;
+      // A type with a fixed questionnaire (openspec `questionnaire-conversation`): a button of the
+      // intro, or an answer the client chose, is handled by code. It carries one of our own ids or
+      // texts, so it needs no screening; a free text goes on below.
+      if (await handleQuestionnaireInbound(ctx, evt, profile)) return;
       // The three injection layers on the message text, before any planning: a
       // hit withholds the text from the planner and answers with a fixed reply.
       await screenInboundMessage(ctx, evt);

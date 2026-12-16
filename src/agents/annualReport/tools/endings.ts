@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { judgeDecline, judgeGoalComplete, judgeMessage, judgeWait } from '../../declarationOfCapital/decisionJudge.js';
+import { judgeAskNext, judgeDecline, judgeGoalComplete, judgeMessage, judgeWait } from '../../declarationOfCapital/decisionJudge.js';
 import { ENDS_ALONE, toAction, type StandaloneTool } from './types.js';
 
 /**
- * The five tools that end the run. Each is accepted only as the only call of
+ * The six tools that end the run. Each is accepted only as the only call of
  * its step (openspec `annual-report-planner-tools`, "A call that ends the run
  * stands alone in its step"): that rule is of the step, not of the call, so it
  * lives in standaloneStep.ts (`planStep`).
@@ -36,11 +36,25 @@ export const sendApprovedTemplate: StandaloneTool = {
   check: checkMessage,
 };
 
+export const askNextQuestion: StandaloneTool = {
+  name: 'ask_next_questionnaire_question',
+  sharedName: 'ask_next_questionnaire_question',
+  endsRun: true,
+  description: `While the questionnaire is open: send your short reply and, in the same message, what the questionnaire sends next, and END the run. The system picks and writes the question with its buttons (the next open question, the same question again when it was not answered clearly, the question what to correct, or the summary). Never write or repeat the question yourself. First record every answer the client's message holds. ${ENDS_ALONE}`,
+  params: z
+    .object({
+      reply_before_question: z.string().describe('At most 300 characters, in Hebrew: the answer to what the client asked, or what was not clear. Empty string when there is nothing to say — do not thank or confirm every answer.'),
+      ...REASONING,
+    })
+    .strict(),
+  check: (call, view) => toAction(judgeAskNext(call, view.ctx, view.state), ({ reply, reasoning }) => ({ kind: 'ask_question', reply, reasoning })),
+};
+
 export const finishCollection: StandaloneTool = {
   name: 'finish_collection_because_everything_is_settled',
   sharedName: 'goal_complete',
   endsRun: true,
-  description: `END the run with the collection complete: every question is answered and every line of the list is approved or not required. No confirmation from the client is needed and none is asked for. The system sends the fixed closing message; send no message of your own. ${ENDS_ALONE}`,
+  description: `END the run with the collection complete: the client approved the summary, every question is answered and every line of the list is approved or not required. No confirmation from the client is needed and none is asked for. The system sends the fixed closing message; send no message of your own. ${ENDS_ALONE}`,
   params: z.object({ ...REASONING }).strict(),
   check: (call, view) => toAction(judgeGoalComplete(call, view.live, view.state, view.ctx.tools), ({ reasoning }) => ({ kind: 'finish', reasoning })),
 };

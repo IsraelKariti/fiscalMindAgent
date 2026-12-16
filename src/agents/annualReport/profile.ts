@@ -26,8 +26,8 @@ export const ANNUAL_REPORT_PROFILE: CollectorProfile = {
   ownBlocks: ANNUAL_REPORT_OWN_BLOCKS,
   tools: ANNUAL_REPORT_TOOLS,
   stepRunner: 'standalone',
-  // One call per step is normal, so a run needs room for every question (17), every document type (26) and some steps for files, corrections and the message (tests/annualReportTools.test.ts).
-  maxSteps: 50,
+  // One call per step is normal, so a run needs room for every question (21), every document type (26) and some steps for files, corrections and the message (tests/annualReportTools.test.ts).
+  maxSteps: 60,
   intake: 'questions',
   followUps: { everyDays: 7 },
   questions: ANNUAL_REPORT_QUESTIONS,

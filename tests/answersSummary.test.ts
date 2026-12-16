@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { answersSummary, isAnswered } from '../web/src/components/answersSummary.js';
+import { answersSummary, groupAnswers, isAnswered } from '../web/src/components/answersSummary.js';
 
 // The answers tab (openspec `client-answers-tab`): the header says how many of
 // the agent's intake questions the client has answered.
@@ -18,4 +18,16 @@ test('nothing answered yet, and an empty list', () => {
 test('a question is answered once an answer is stored, even an empty-looking one', () => {
   assert.equal(isAnswered({ answer: null }), false);
   assert.equal(isAnswered({ answer: 'לא יודע' }), true);
+});
+
+test('a follow-up question stands under its main question, also the follow-up of a follow-up', () => {
+  const answers = [
+    { key: 'a', parentKey: null },
+    { key: 'a1', parentKey: 'a' },
+    { key: 'a2', parentKey: 'a1' },
+    { key: 'b', parentKey: null },
+    { key: 'c', parentKey: 'gone' },
+  ];
+  assert.deepEqual(groupAnswers(answers).map((g) => [g.main.key, g.followUps.map((f) => f.key)]), [['a', ['a1', 'a2']], ['b', []], ['c', []]]);
+  assert.deepEqual(groupAnswers([]), []);
 });

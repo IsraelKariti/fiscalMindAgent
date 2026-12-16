@@ -81,13 +81,27 @@ export interface Client {
 export interface ClientAnswer {
   key: string;
   question: string;
-  /** The agent's summary of the client's answer; null while unanswered. */
+  /** The main question this one follows up on; null for a main question. */
+  parentKey: string | null;
+  /** The whole stored answer in readable Hebrew; null while unanswered. */
   answer: string | null;
-  /** The client's own words. */
+  /** The texts of the options the client chose. */
+  options: string[];
+  /** What the client wrote beyond the options, or the whole answer of an open question; '' = nothing. */
+  freeText: string;
+  /** 'tap' = the client chose an offered answer; 'text' = the agent read it from the client's words; null while unanswered. */
+  source: 'tap' | 'text' | null;
+  /** The client's own words; null when unanswered or tapped. */
   quote: string | null;
   /** The message the quote was found in; null when unanswered or the message is gone. */
   messageId: string | null;
   answeredAt: string | null;
+}
+
+/** Where the fixed questionnaire of the agent stands (openspec `client-answers-tab`). */
+export interface QuestionnaireState {
+  status: 'not_started' | 'in_progress' | 'waiting_approval' | 'approved';
+  approvedAt: string | null;
 }
 
 export interface TeamQuestion {
@@ -160,7 +174,7 @@ export interface ClientDocument {
   resolution_evidence: {
     message_id?: string;
     /** 'approved_file': an approved property paper whose proven seller kind retired this row; 'self_evident_file': a file in the client's name that created this row; 'fetched_file': a document the platform fetched from the client's own login (issuer = the site) that created this row; 'chat': a cost the client stated in the conversation. */
-    source?: 'form' | 'form_empty' | 'file' | 'approved_file' | 'self_evident_file' | 'fetched_file' | 'chat' | 'chat_vehicle';
+    source?: 'form' | 'form_empty' | 'not_asked' | 'file' | 'approved_file' | 'self_evident_file' | 'fetched_file' | 'chat' | 'chat_vehicle';
     /** 'self_evident_file' only: whom the printed holders matched. */
     matched?: 'client' | 'spouse';
     question?: string;
@@ -239,6 +253,12 @@ export interface Message {
   body: string;
   /** LLM's internal explanation for the follow-up decision (send time etc.); outbound only. */
   reasoning: string | null;
+  /** The question of the fixed questionnaire this message asks or answers (openspec `questionnaire-conversation`). */
+  question_key?: string | null;
+  /** Outbound only: the Twilio content (a template, or the control of a question); null for a plain text. */
+  wa_content_sid?: string | null;
+  /** Outbound only: the answers the client could choose from. */
+  offered_options?: { id: string; label: string }[] | null;
   /** Inbound only: the injection screen withheld this message from the agent. */
   blocked?: InjectionBlock | null;
   sent_at: string | null;
@@ -257,7 +277,7 @@ export interface NextScheduled {
   subject: string | null;
   body: string | null;
   reasoning: string | null;
-  /** The fixed weekly reminder (openspec `weekly-reminder`): code wrote it, so it has no redraft control. */
+  /** A fixed text (the weekly reminder, a question of the questionnaire): code wrote it, so it has no redraft control. */
   fixedReminder?: boolean;
 }
 
@@ -1219,7 +1239,21 @@ export interface AgentTypeDetails {
   tools: (LlmStageTool & { terminal: boolean })[];
   intake: 'form' | 'questions';
   questions: { key: string; textHe: string; decides: string[] }[];
+  /** Some questions are sent as a WhatsApp form: the screen has the forms tab. */
+  hasQuestionForms: boolean;
   documentTypes: { key: string; name: string }[];
+}
+
+/** One WhatsApp form of an agent type's questions (GET /admin/agent-types/:agentType/question-forms, openspec `whatsapp-question-forms`). */
+export interface QuestionForm {
+  formKey: string;
+  /** The questions that open this form. */
+  questions: string[];
+  options: string[];
+  /** The definition to paste in WhatsApp Manager. */
+  definition: string;
+  /** Per WhatsApp Business Account in use: its owner (null = the platform's), the registered form id, and whether that form still offers these options. */
+  accounts: { wabaId: string; owner: string | null; flowId: string | null; upToDate: boolean }[];
 }
 
 /** The LLM spend cap (GET/PUT /admin/llm-budget): daily USD ceilings (0 = unlimited) and today's priced spend. */
@@ -1606,7 +1640,7 @@ function makeWorkspaceApi(prefix: string) {
         opts,
       ),
     /** The agent's intake questions with the client's answers (openspec `client-answers-tab`); 404 for an agent without questions. */
-    getClientAnswers: (clientId: string) => request<{ answers: ClientAnswer[] }>(`${prefix}/clients/${clientId}/answers`),
+    getClientAnswers: (clientId: string) => request<{ answers: ClientAnswer[]; questionnaire: QuestionnaireState }>(`${prefix}/clients/${clientId}/answers`),
     addDocument: (clientId: string, args: { name: string; description?: string | null }) =>
       request<{ document: ClientDocument }>(`${prefix}/clients/${clientId}/documents`, {
         method: 'POST',
@@ -1911,6 +1945,10 @@ export const api = {
   adminGetModel: () => request<GeminiModelState>('/admin/model'),
   adminSetModel: (model: string) =>
     request<GeminiModelState>('/admin/model', { method: 'PUT', body: JSON.stringify({ model }) }),
+  adminGetQuestionForms: (agentType: string) => request<{ forms: QuestionForm[] }>(`/admin/agent-types/${encodeURIComponent(agentType)}/question-forms`),
+  /** Enters or changes the id of a form under one business account; null removes it. */
+  adminSetQuestionForm: (agentType: string, formKey: string, wabaId: string, flowId: string | null) =>
+    request<{ forms: QuestionForm[] }>(`/admin/agent-types/${encodeURIComponent(agentType)}/question-forms/${encodeURIComponent(formKey)}`, { method: 'PUT', body: JSON.stringify({ wabaId, flowId }) }),
   adminGetAgentTypeModels: (agentType: string) => request<AgentTypeModelsState>(`/admin/agent-types/${encodeURIComponent(agentType)}/models`),
   adminSetAgentTypePurposeModel: (agentType: string, purpose: LlmCallPurpose, model: string | null) =>
     request<AgentTypeModelsState>(`/admin/agent-types/${encodeURIComponent(agentType)}/models/purpose`, { method: 'PUT', body: JSON.stringify({ purpose, model }) }),

@@ -81,7 +81,7 @@ export function taxAdvisorAuditDetail(advisor: StoredTaxAdvisor | null | undefin
 
 /**
  * The tax advisor named on the row (openspec `client-tax-advisor`): the first
- * person of the mapped people column, resolved to name + email through the
+ * person of the mapped people column, resolved to name, email and phone through the
  * account's users and matched to the accountant or to a row of the
  * accountant's staff list. undefined = no column mapped (leave what is
  * stored); null = cell empty (clear). Never throws: a users lookup that fails
@@ -106,10 +106,10 @@ export async function resolveTaxAdvisor(
   const mondayUserId = cell.personIds[0]!;
   // The cell text is "name, name" for several people — the first is ours.
   const cellName = cell.text.split(',')[0]?.trim() || '';
-  let person = { name: cellName, email: null as string | null, mondayUserId };
+  let person = { name: cellName, email: null as string | null, phone: null as string | null, mondayUserId };
   try {
     const found = (await lookup(accessToken, [mondayUserId]))[0];
-    if (found) person = { name: found.name || cellName, email: found.email || null, mondayUserId };
+    if (found) person = { name: found.name || cellName, email: found.email || null, phone: found.phone || null, mondayUserId };
     else logger.warn('declaration kickoff: advisor user not found in the monday account', { ...log, mondayUserId });
   } catch (err) {
     logger.warn('declaration kickoff: advisor email unavailable (reconnect monday for users:read)', {

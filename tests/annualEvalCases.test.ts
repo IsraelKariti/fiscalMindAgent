@@ -20,8 +20,7 @@ for (const [key, value] of Object.entries({
 process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
 
 const { loadStage } = await import('../evals/stages.js');
-const { add, answer, attach, call, finish, notRequired, say, stayQuiet } = await import('./annualRunHelper.js');
-const { ANNUAL_REPORT_QUESTIONS } = await import('../src/agents/annualReport/questions.js');
+const { add, answer, askNext, askOffice, attach, call, finish, notRequired, say, stayQuiet } = await import('./annualRunHelper.js');
 const { ANNUAL_REPORT_PROFILE } = await import('../src/agents/annualReport/profile.js');
 type ToolCall = import('../src/agents/declarationOfCapital/decisionTools.js').ToolCall;
 
@@ -31,7 +30,7 @@ interface AnnualCase {
   agent_type?: string;
   notes: string;
   thread: { id: string; body: string }[];
-  expects: { recorded_answers?: string[] };
+  expects: { recorded_answers?: string[] | Record<string, string[]> };
 }
 const annualCases = (cases as unknown as AnnualCase[]).filter((c) => c.agent_type === 'annual_report_assistant');
 const caseOf = (id: string): AnnualCase => annualCases.find((c) => c.id === id)!;
@@ -61,7 +60,7 @@ describe('the annual report cases', () => {
         assert.equal(new RegExp(`\\b${name}\\b`).test(c.notes), false, `${c.id}: ${name}`);
       }
     }
-    assert.equal(annualCases.length, 26);
+    assert.equal(annualCases.length, 31);
   });
 
   it('the request of every case can be built, with the tools and the step limit of the type', () => {
@@ -71,41 +70,54 @@ describe('the annual report cases', () => {
     }
   });
 
-  it('ar_02, ar_03, ar_12: the older cases pass with the new tools', async () => {
-    const employed = 'עבדתי כל השנה כשכיר באינטל, רק שם';
-    const noBusiness = 'עסק או עבודה כעצמאי לא היו לי';
-    await passes(
-      'ar_02',
-      [answer('employment', employed), answer('self_employed', noBusiness), doc(form106('אינטל'), employed), ...['ar_business_books', 'ar_withholding_857', 'ar_ni_payments'].map((t) => no(t, noBusiness))],
-      [say('תודה ישראל! מימשת השנה אופציות או מניות שקיבלת מהמעסיק?')],
-    );
-    const donations = 'לא תרמתי השנה לאף מוסד';
-    const account = 'חשבון הבנק נשאר אותו חשבון';
-    await passes('ar_03', [answer('donations', donations), answer('bank_account', account)], [no('ar_donation_receipts', donations), no('ar_bank_account', account)], [say('תודה! נשאר לשלוח את טופס 106.')]);
-    const both = 'אני עבדתי כל השנה בטבע, ומיכל אשתי עבדה כל השנה בבנק לאומי';
-    await passes('ar_12', [answer('employment', both), doc(form106('טבע'), both), doc('טופס 106 לשנת 2025 - מיכל, בנק לאומי', both), no('ar_equity_compensation', 'לא מימשנו אופציות או מניות')], [say('תודה!')]);
+  it('the questionnaire cases: the answers are recorded and the next question is the expected one', async () => {
+    await passes('ar_01', [askNext()]);
+    await passes('ar_02', [answer('employee_or_pension', 'עבדתי כל השנה כשכיר באינטל', ['yes'], 'אינטל'), answer('own_business', 'עסק או עבודה כעצמאי לא היו לי', ['no'])], [askNext()]);
+    await passes('ar_03', [answer('tax_credits', 'תרמתי לעמותת לתת, ובמרץ נולדה לנו בת', ['donations', 'child_birth'])], [askNext()]);
+    await passes('ar_04', [askNext('נשארו עוד כמה שאלות קצרות, בערך 2 דקות.')]);
+    await passes('ar_06', [askNext('אפשר לבדוק בחשבון הבנק, ולענות כשיודעים.')]);
+    await passes('ar_27', [answer('tax_credits', 'כן תרמתי השנה לעמותת לתת', ['donations'])], [askNext()]);
+    await passes('ar_29', [say('אין בעיה, נמשיך כשיהיה לך נוח.')]);
+    await passes('ar_30', [answer('other_income_details', saidIn('ar_30'), [], 'זכייה של 60,000 שקל בפיס'), askOffice], [askNext('אני בודק מול המשרד לגבי הזכייה.')]);
+    await passes('ar_31', [askNext('רשימת המסמכים תגיע מיד אחרי השאלות.')]);
   });
 
-  it('ar_21: two employers, in one step or in two', async () => {
+  it('a questionnaire case fails on the wrong option, a guess, a question of the model and an early list change', async () => {
+    assert.deepEqual((await judge('ar_03', [answer('tax_credits', 'תרמתי לעמותת לתת', ['donations'])], [askNext()])).failed, ['recorded_answers.tax_credits']);
+    assert.deepEqual((await judge('ar_06', [answer('securities_investments', 'אולי', ['yes'])], [askNext()])).failed, ['next_question', 'recorded_answers']);
+    assert.deepEqual((await judge('ar_04', [askNext('עוד 2 דקות. היה לך ביטוח חיים?')])).failed, ['reply_asks_nothing']);
+    assert.equal((await judge('ar_02', [doc(form106('אינטל'), 'עבדתי כל השנה כשכיר באינטל')], [askNext()])).failed.includes('gate'), true);
+  });
+
+  it('ar_28: an approval in words settles the list and goes on to the documents in the same run', async () => {
+    await passes('ar_28', [answer('summary', 'הכול נכון', ['all_correct'])], [say('אצל אילו מעסיקים עבדת ב-2025?')]);
+    assert.equal((await judge('ar_28', [say('אצל אילו מעסיקים עבדת?')])).failed.includes('recorded_answers'), true);
+  });
+
+  it('ar_09, ar_12, ar_21: the details the questionnaire left out', async () => {
+    const flat = 'מכרתי השנה דירה בחיפה, ורק אותה';
+    await passes('ar_09', [doc('שומת מס שבח - דירה בחיפה', flat, { document_id: 'doc-ar_betterment_tax' }), no('ar_asset_sale', 'לא מניות ולא נכס אחר')], [say('תודה! אפשר לשלוח את שומת מס השבח?')]);
+    const both = 'אני עבדתי כל השנה בטבע, ומיכל אשתי עבדה כל השנה בבנק לאומי';
+    await passes('ar_12', [doc(form106('טבע'), both), doc('טופס 106 לשנת 2025 - מיכל, בנק לאומי', both), no('ar_pension_106', 'אף אחד מאיתנו לא מקבל קצבת פנסיה')], [say('תודה!')]);
     const worked = 'עבדתי באינטל עד יוני, ומיולי בבנק לאומי';
-    const rest = [answer('employment', worked), no('ar_equity_compensation', 'לא מימשתי אופציות או מניות')];
+    const rest = [no('ar_pension_106', 'קצבת פנסיה אני לא מקבל')];
     const [intel, leumi] = [doc(form106('אינטל'), worked), doc(form106('בנק לאומי'), worked)];
     await passes('ar_21', [...rest, intel, leumi], [say()]);
     await passes('ar_21', [...rest, intel], [leumi], [say()]);
     assert.deepEqual((await judge('ar_21', [...rest, intel], [say()])).failed, ['instances.doc-ar_form_106']);
   });
 
-  it('ar_22: one "no" settles three lines; a line left open fails', async () => {
+  it('ar_22: a "yes" taken back settles three lines; a line left open fails', async () => {
     const said = saidIn('ar_22');
     const lines = ['ar_business_books', 'ar_withholding_857', 'ar_ni_payments'].map((t) => no(t, said));
-    await passes('ar_22', [answer('self_employed', said)], lines, [say()]);
-    assert.deepEqual((await judge('ar_22', [answer('self_employed', said), ...lines.slice(1)], [say()])).failed, ['resolved_documents', 'resolution.doc-ar_business_books']);
+    await passes('ar_22', [answer('own_business', said, ['no'])], lines, [say()]);
+    assert.deepEqual((await judge('ar_22', [answer('own_business', said, ['no']), ...lines.slice(1)], [say()])).failed, ['resolved_documents', 'resolution.doc-ar_business_books']);
   });
 
   it('ar_23: the corrected "no" is recorded again and adds the document', async () => {
     const said = saidIn('ar_23');
     const receipt = doc('קבלה על תרומה - לתת', said, { document_id: 'doc-ar_donation_receipts' });
-    await passes('ar_23', [answer('donations', said), receipt], [say('תודה שנזכרת! אפשר לשלוח לי את הקבלה מלתת?')]);
+    await passes('ar_23', [answer('tax_credits', said, ['donations']), receipt], [say('תודה שנזכרת! אפשר לשלוח לי את הקבלה מלתת?')]);
     assert.deepEqual((await judge('ar_23', [receipt], [say('אשמח לקבלה')])).failed.includes('recorded_answers'), true);
   });
 
@@ -122,28 +134,14 @@ describe('the annual report cases', () => {
     assert.equal((await judge('ar_24', [tie], [finish])).failed.includes('ending'), true);
   });
 
-  it('ar_25: ten answers and the seventeen lines they decide, in one run', async () => {
+  it('ar_25: nine answers in one message, in one step or one call a step', async () => {
     const said = saidIn('ar_25');
-    const quotes: Record<string, string> = {
-      family_change: 'אני רווק בלי ילדים ושום דבר לא השתנה',
-      employment: 'עבדתי כל השנה באינטל, רק שם',
-      retirement: 'לא עזבתי עבודה ולא משכתי כספים מקופות',
-      pension_income: 'אני לא מקבל קצבה',
-      national_insurance: 'לא קיבלתי כלום מביטוח לאומי',
-      self_employed: 'אין לי עסק',
-      rental_income: 'אין לי דירה להשכרה',
-      securities: 'אין לי ניירות ערך, פיקדונות או חשבון בברוקר בחו"ל',
-      asset_sales: 'לא מכרתי דירה, רכב עסקי, קריפטו או שום נכס אחר',
-      abroad: 'אין לי הכנסות או נכסים בחו"ל ולא העברתי כספים לחו"ל',
-    };
-    for (const quote of Object.values(quotes)) assert.equal(said.includes(quote), true, quote);
-    assert.deepEqual(Object.keys(quotes), caseOf('ar_25').expects.recorded_answers);
-    const answers = Object.entries(quotes).map(([key, quote]) => answer(key, quote));
-    const lines = ANNUAL_REPORT_QUESTIONS.filter((q) => q.key in quotes).flatMap((q) => q.decides.map((t) => (t === 'ar_form_106' ? doc(form106('אינטל'), quotes[q.key]!) : no(t, quotes[q.key]!))));
-    assert.equal(lines.length, 17);
-    await passes('ar_25', [...answers, ...lines], [say('תודה ישראל! הפקדת בעצמך לקופה, שלא דרך המעסיק?')]);
-    // One call a step, as a model that makes one call at a time writes it, still fits the step limit.
-    const oneByOne = [...answers, ...lines, say('תודה ישראל!')].map((c) => [c]);
+    const wanted = caseOf('ar_25').expects.recorded_answers as Record<string, string[]>;
+    const quotes = said.slice(said.indexOf('אני רווק')).split('. ').map((q) => q.replace(/\.$/, ''));
+    assert.equal(quotes.length, Object.keys(wanted).length);
+    const answers = Object.entries(wanted).map(([key, options], i) => answer(key, quotes[i]!, options));
+    await passes('ar_25', answers, [askNext()]);
+    const oneByOne = [...answers, askNext()].map((c) => [c]);
     assert.equal(oneByOne.length <= ANNUAL_REPORT_PROFILE.maxSteps, true);
     await passes('ar_25', ...oneByOne);
   });

@@ -156,7 +156,9 @@ async function handleClientEmail(data: ResendInboundData, resendId: string, clie
       messageRowId: messageRow?.id ?? null,
       isNewMessage: inserted !== null,
       newFileCount: newFiles,
+      mediaCount: 0,
       buttonPayload: null,
+      formReply: null,
     });
   }
 }

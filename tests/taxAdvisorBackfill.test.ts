@@ -43,7 +43,7 @@ test('memoisedUsersLookup: the same ids are fetched once per run', async () => {
   let calls = 0;
   const lookup = memoisedUsersLookup(async (_token, ids) => {
     calls += 1;
-    return ids.map((id) => ({ id, name: 'n', email: 'e' }));
+    return ids.map((id) => ({ id, name: 'n', email: 'e', phone: '' }));
   });
   await lookup('t', ['1']);
   await lookup('t', ['1']);

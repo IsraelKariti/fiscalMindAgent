@@ -71,6 +71,9 @@ export interface TurnAnswer {
 export type TurnSender = (transcript: readonly TranscriptItem[], turn: number) => Promise<TurnAnswer>;
 export type TurnExecutor = (calls: LoggedToolCall[], turn: number) => Promise<ExecuteOutcome>;
 
+/** Model turns one tool loop may take in all, the first included, when the call sets no limit of its own (`LlmCallSpec.maxTurns`). */
+export const MAX_TOOL_TURNS = 12;
+
 export interface ToolLoopOptions {
   /** Model turns in all, the first included. */
   maxTurns: number;

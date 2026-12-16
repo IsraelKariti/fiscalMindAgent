@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { CAPITAL_DOCUMENT_PAPER_VALUES } from './catalog.js';
 import type { DecisionContext, DecisionResponse } from './decisionSchema.js';
+import type { AnnualReportToolName } from '../annualReport/tools/names.js';
 
 /**
  * The planner's tools (openspec `planner-answer-tools`).
@@ -30,7 +31,7 @@ import type { DecisionContext, DecisionResponse } from './decisionSchema.js';
 /** The closed paper list an instance may name, plus '' for a type without papers (openspec `document-papers`). */
 const PAPER_KEY_VALUES = ['', ...CAPITAL_DOCUMENT_PAPER_VALUES] as [string, ...string[]];
 
-const EVIDENCE_PARAMS = {
+export const EVIDENCE_PARAMS = {
   evidence_message_id: z.string().describe("Id of the client's inbound message this rests on; '' when none."),
   evidence_quote: z.string().describe("Verbatim quote from that message; '' when none."),
 };
@@ -39,7 +40,14 @@ export const DOCUMENT_FETCH_ACTIONS = ['client_agreed', 'start_login', 'cancel']
 
 /** One planner tool: its name, the one-line description the model reads, and its flat parameter schema. */
 export interface DecisionTool {
-  name: DecisionToolName;
+  name: PlannerToolName;
+  /**
+   * The shared tool this one stands for, when the type gives it a name of its
+   * own (openspec `annual-report-planner-tools`): the engine decides what to
+   * run by the shared name, and answers the model and names the step with
+   * `name`. Absent = the tool carries its shared name.
+   */
+  sharedName?: DecisionToolName;
   description: string;
   params: z.ZodObject<z.ZodRawShape>;
 }
@@ -232,24 +240,6 @@ const DOCUMENT_FETCH_TOOL: DecisionTool = {
     .strict(),
 };
 
-/**
- * The annual report agent's own tool (openspec `intake-questions`): the
- * client's answer to one predefined intake question, with the client's words.
- * Not a tool of the capital declaration list.
- */
-const RECORD_ANSWER_TOOL: DecisionTool = {
-  name: 'record_answer',
-  description:
-    "Record the client's answer to one intake question of the INTAKE QUESTIONS AND ANSWERS section, on the client's own words. One call per question; a later call for the same question replaces the stored answer (a correction). In the same turn, settle the document types the question decides (set_required, add_instance).",
-  params: z
-    .object({
-      question_key: z.string().describe('The key of the question, from the INTAKE QUESTIONS AND ANSWERS section.'),
-      answer: z.string().describe("A short summary of the client's answer, in Hebrew."),
-      quote: z.string().describe("Verbatim quote of the client's words, from one of the client's messages."),
-    })
-    .strict(),
-};
-
 /** The names of the capital declaration list (DECISION_TOOLS). */
 export const DECISION_TOOL_NAMES = [
   'send_whatsapp_text',
@@ -274,6 +264,8 @@ export const REMINDER_TOOL_NAMES = ['create_future_reminder', 'remove_future_rem
 export type ReminderToolName = (typeof REMINDER_TOOL_NAMES)[number];
 export const ALL_TOOL_NAMES = [...DECISION_TOOL_NAMES, 'record_answer', ...REMINDER_TOOL_NAMES] as const;
 export type DecisionToolName = (typeof ALL_TOOL_NAMES)[number];
+/** Every name a planner of any agent type is offered a tool under: the shared names, and the annual report's own (openspec `annual-report-planner-tools`). */
+export type PlannerToolName = DecisionToolName | AnnualReportToolName;
 
 export function isTerminalTool(name: string): name is TerminalToolName {
   return (TERMINAL_TOOL_NAMES as readonly string[]).includes(name);
@@ -293,105 +285,6 @@ export function isReminderTool(name: string): name is ReminderToolName {
  */
 export const DECISION_TOOLS: readonly DecisionTool[] = [...ALWAYS_TOOLS, ...INTAKE_TOOLS, DOCUMENT_FETCH_TOOL];
 
-const toolNamed = (name: DecisionToolName): DecisionTool => {
-  const tool = DECISION_TOOLS.find((t) => t.name === name);
-  if (!tool) throw new Error(`decisionTools: no tool named ${name}`);
-  return tool;
-};
-
-/**
- * The definitions of a type whose planner only answers (openspec
- * `weekly-reminder`): no send time — code picks it.
- */
-const ANSWER_ONLY_TOOLS: Partial<Record<DecisionToolName, DecisionTool>> = {
-  send_whatsapp_text: {
-    name: 'send_whatsapp_text',
-    description:
-      'Send the one free-form WhatsApp message of this run (only while the 24h window is open) and END the run. The system sends it at once. Call it after the results of your other calls (a tie returns its verification verdict).',
-    params: z.object({ text: z.string().describe('The message text, plain text.'), ...REASONING_PARAM }).strict(),
-  },
-  send_whatsapp_template: {
-    name: 'send_whatsapp_template',
-    description:
-      'Send the one approved WhatsApp template message of this run (the only option outside the 24h window) and END the run. The system picks the time: the next moment inside working hours.',
-    params: z
-      .object({
-        template_id: z.string().describe('The template id from the WHATSAPP TEMPLATES section.'),
-        variables: z.array(z.string()).describe('The {{n}} variable values, exactly as many as the template needs.'),
-        ...REASONING_PARAM,
-      })
-      .strict(),
-  },
-  wait: {
-    name: 'wait',
-    description:
-      "END the run with NO message: what the client wrote needs no answer (for example \"ok\" or \"thanks\"). It does not stop the reminders. Not in a run that asked the team, tied a file or changed the checklist: the client hears that first. Never when the client asked or sent something.",
-    params: z.object({ reason: z.string().describe('One short sentence in Hebrew: why no answer is needed. The accountant may see it.') }).strict(),
-  },
-  ask_team: {
-    name: 'ask_team',
-    description:
-      "Ask the client's team member at the office one question you cannot settle yourself (office practice, an unusual document, a tax judgement). Before this run's message, which tells the client you will check with the office; never while a question is still open (see QUESTIONS TO THE TEAM).",
-    params: toolNamed('ask_team').params,
-  },
-};
-
-/**
- * The reminder tools (openspec `weekly-reminder`), judged by the rules of
- * weeklyReminder.ts. Code writes every reminder: the agent gives a time and an
- * internal reason, never a text. None of them ends the run.
- */
-const REMINDER_TOOLS: readonly DecisionTool[] = [
-  {
-    name: 'create_future_reminder',
-    description:
-      'Create the one future reminder of this client: the system sends its fixed, general reminder text at that time if the collection is still open. Only for a specific reason from the conversation: the client asked to be reminded at a time, or said when a document will be ready. It replaces the future reminder that waits now, and no weekly reminder goes out until it is sent. It does not end the run: call it before the message, which confirms the date to a client who asked.',
-    params: z
-      .object({
-        when: z
-          .string()
-          .describe('"YYYY-MM-DD" copied from the calendar, or "YYYY-MM-DD HH:MM" in the accountant\'s timezone only when the client named an hour. Not later than the collection due date.'),
-        reason: z.string().describe('One short sentence in Hebrew: why at that time. Internal: the client never sees it; you see it in later runs.'),
-      })
-      .strict(),
-  },
-  {
-    name: 'remove_future_reminder',
-    description:
-      'Remove the future reminder shown in the FUTURE REMINDER section, when it is no longer relevant: what it was for is settled, or the client no longer wants it. The weekly reminder applies again. To change its time, call create_future_reminder instead. It does not end the run.',
-    params: z.object({ reason: z.string().describe('One short sentence in Hebrew: why it is no longer relevant.') }).strict(),
-  },
-  {
-    name: 'stop_weekly_reminders',
-    description:
-      'Stop the weekly reminders while a question to the office is open (one asked in this run included) and it is the ONLY thing left in the collection: nothing waits for the client. They start again by themselves at your next run or when the question is closed, so call it again in a later run while this is still true. It does not end the run and does not touch a future reminder.',
-    params: z.object({ reason: z.string().describe('One short sentence in Hebrew: what you are waiting for. The accountant sees it.') }).strict(),
-  },
-];
-
-/**
- * The annual report agent's fixed list (openspec `annual-report-agent`, "Each
- * agent type has its own fixed planner tool list"): the shared tools — the same
- * definitions the capital declaration list sends — without the chat-stated
- * facts (`state_cost`, `state_vehicle`), and `record_answer` last. The type has
- * fixed weekly reminders (openspec `weekly-reminder`), so the messages, `wait`
- * and `ask_team` are its own definitions (ANSWER_ONLY_TOOLS) and the reminder
- * tools follow them. The same list in the same order on every request of the type.
- */
-export const ANNUAL_REPORT_TOOLS: readonly DecisionTool[] = [
-  ...TERMINAL_TOOLS.map((t) => ANSWER_ONLY_TOOLS[t.name] ?? t),
-  ANSWER_ONLY_TOOLS.ask_team!,
-  ...REMINDER_TOOLS,
-  toolNamed('mark_collected'),
-  toolNamed('tie_file'),
-  toolNamed('set_required'),
-  toolNamed('add_instance'),
-  toolNamed('retire_document'),
-  toolNamed('set_company'),
-  DOCUMENT_FETCH_TOOL,
-  RECORD_ANSWER_TOOL,
-];
-
 const INTAKE_TOOL_NAMES: ReadonlySet<string> = new Set(INTAKE_TOOLS.map((t) => t.name));
 
 /**
@@ -399,12 +292,12 @@ const INTAKE_TOOL_NAMES: ReadonlySet<string> = new Set(INTAKE_TOOLS.map((t) => t
  * when it applies: `document_fetch` needs a website download offered to the
  * client; the checklist tools need the client's questionnaire.
  */
-export function toolUnavailableReason(name: DecisionToolName, ctx: DecisionContext): string | null {
+export function toolUnavailableReason(name: DecisionToolName, ctx: DecisionContext, called: string = name): string | null {
   if (name === 'document_fetch' && (ctx.documentFetch ?? []).length === 0) {
-    return 'tool "document_fetch" does not apply now: no website download is offered to this client (the input has no WEBSITE DOWNLOADS section)';
+    return `tool "${called}" does not apply now: no website download is offered to this client (the input has no WEBSITE DOWNLOADS section)`;
   }
   if (INTAKE_TOOL_NAMES.has(name) && !ctx.intake) {
-    return `tool "${name}" does not apply: the checklist tools need the client's questionnaire, and this client has none`;
+    return `tool "${called}" does not apply: the checklist tools need the client's questionnaire, and this client has none`;
   }
   return null;
 }
@@ -452,7 +345,10 @@ export interface ToolCall {
 
 /** A call whose arguments passed its tool's schema. */
 export interface ParsedToolCall {
+  /** The shared name: what the engine runs by. */
   name: DecisionToolName;
+  /** The name the model called, when the type gives the tool a name of its own; read it with `calledName`. */
+  calledAs?: PlannerToolName;
   args: Record<string, unknown>;
   id?: string;
   turn?: number;
@@ -460,12 +356,30 @@ export interface ParsedToolCall {
   index?: number;
 }
 
+/** The name the model called the tool by: what its step and its result are named after. */
+export const calledName = (call: Pick<ParsedToolCall, 'name' | 'calledAs'>): PlannerToolName => call.calledAs ?? call.name;
+
+/** The shared name of an offered tool: the engine's switches read it. */
+export const sharedNameOf = (tool: Pick<DecisionTool, 'name' | 'sharedName'>): DecisionToolName => tool.sharedName ?? (tool.name as DecisionToolName);
+
+/** The name a type offers a shared tool under; the shared name itself when its list renames nothing or lacks the tool. */
+export function offeredName(shared: DecisionToolName, tools: readonly DecisionTool[] = DECISION_TOOLS): string {
+  return tools.find((t) => sharedNameOf(t) === shared)?.name ?? shared;
+}
+
+/** The offered tools whose accepted call ends the run, by the names the type offers them under. */
+export function terminalToolNames(tools: readonly DecisionTool[] = DECISION_TOOLS): string[] {
+  return tools.filter((t) => isTerminalTool(sharedNameOf(t))).map((t) => t.name);
+}
+
 /** A call the `tool_calls` check refused: not an offered tool, or arguments that do not match the tool's schema. */
 export interface ShapeFault {
   index: number;
   call: ToolCall;
-  /** The tool's name when the tool exists (a step can be recorded under it); null for an unknown tool. */
+  /** The tool's shared name when the tool exists (a step can be recorded for it); null for an unknown tool. */
   tool: DecisionToolName | null;
+  /** The name the model called, when the type gives the tool a name of its own. */
+  calledAs?: PlannerToolName;
   reason: string;
 }
 
@@ -488,23 +402,25 @@ export function parseTurnCalls(
   calls.forEach((call, index) => {
     const tool = byName.get(call.name);
     if (!tool) {
-      const hint = call.name === 'conclude' ? ` — there is no conclude: the run ends on a terminal tool (${TERMINAL_TOOL_NAMES.join(', ')})` : '';
+      const hint = call.name === 'conclude' ? ` — there is no conclude: the run ends on a terminal tool (${terminalToolNames(tools).join(', ')})` : '';
       faults.push({ index, call, tool: null, reason: `tool "${call.name}" is not offered in this request${hint} — the tools are: ${tools.map((t) => t.name).join(', ')}` });
       return;
     }
-    const unavailable = toolUnavailableReason(tool.name, ctx);
+    const shared = sharedNameOf(tool);
+    const own = tool.sharedName !== undefined ? { calledAs: tool.name } : {};
+    const unavailable = toolUnavailableReason(shared, ctx, tool.name);
     if (unavailable !== null) {
-      faults.push({ index, call, tool: tool.name, reason: unavailable });
+      faults.push({ index, call, tool: shared, ...own, reason: unavailable });
       return;
     }
     const result = tool.params.safeParse(call.args ?? {});
     if (!result.success) {
       const issue = result.error.issues[0];
       const where = issue && issue.path.length > 0 ? ` at ${issue.path.join('.')}` : '';
-      faults.push({ index, call, tool: tool.name, reason: `tool "${call.name}"${where}: ${issue?.message ?? 'invalid arguments'}` });
+      faults.push({ index, call, tool: shared, ...own, reason: `tool "${call.name}"${where}: ${issue?.message ?? 'invalid arguments'}` });
       return;
     }
-    accepted.push({ name: tool.name, args: result.data as Record<string, unknown>, index, ...(call.id !== undefined ? { id: call.id } : {}), ...(call.turn !== undefined ? { turn: call.turn } : {}) });
+    accepted.push({ name: shared, ...own, args: result.data as Record<string, unknown>, index, ...(call.id !== undefined ? { id: call.id } : {}), ...(call.turn !== undefined ? { turn: call.turn } : {}) });
   });
   return { accepted, faults };
 }
@@ -764,7 +680,7 @@ export function describeCall(call: ParsedToolCall, nameOf: (id: string) => strin
     parts.push(`${key}: ${v}${name ? ` (${name})` : ''}`);
   }
   if (typeof call.args.text === 'string') parts.push(`text: ${call.args.text.length} chars`);
-  return `${call.name}${parts.length > 0 ? ` — ${parts.join(', ')}` : ''}`.slice(0, 500);
+  return `${calledName(call)}${parts.length > 0 ? ` — ${parts.join(', ')}` : ''}`.slice(0, 500);
 }
 
 /**
@@ -774,11 +690,12 @@ export function describeCall(call: ParsedToolCall, nameOf: (id: string) => strin
  */
 export function endingCorrectionNote(tools: readonly DecisionTool[] = DECISION_TOOLS): string {
   if (!tools.some((t) => 'send_at' in t.params.shape)) {
-    // A type with fixed reminders (openspec `weekly-reminder`): its planner only answers and picks no send time.
+    // A type with fixed reminders (openspec `weekly-reminder`): its planner only answers, picks no send time, and ends the run in a step of its own (openspec `annual-report-planner-tools`).
+    const name = (shared: DecisionToolName) => offeredName(shared, tools);
     return [
       'SYSTEM NOTE: your last turn made no tool call, and this run has no ending yet. Your text is NOT sent to the client — only a tool call acts.',
-      'End the run with exactly one terminal tool: send_whatsapp_text (inside the 24h window) or send_whatsapp_template, with the full message; goal_complete only when every document is settled; client_declined only when the client refused the WhatsApp collection in words; wait (with its reason) when what the client wrote needs no answer.',
-      'Make the calls now.',
+      `End the run with exactly one ending tool, as the only call of its step: ${name('send_whatsapp_text')} (inside the 24h window) or ${name('send_whatsapp_template')}, with the full message; ${name('goal_complete')} only when every document is settled; ${name('client_declined')} only when the client refused the WhatsApp collection in words; ${name('wait')} (with its reason) when what the client wrote needs no answer.`,
+      'If something else is still to be done, make those calls first and end the run in a later step. Make the calls now.',
     ].join('\n');
   }
   return [

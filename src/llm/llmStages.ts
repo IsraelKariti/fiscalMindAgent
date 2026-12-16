@@ -12,9 +12,9 @@ import { ANALYSIS_PROMPT, YEAR_CONTEXT } from '../agents/declarationOfCapital/an
 import { CapitalFileAnalysisSchema } from '../agents/declarationOfCapital/analyzeFileRules.js';
 import { FILE_SPLIT_PROMPT, FILE_SPLIT_TEMPERATURE } from '../agents/declarationOfCapital/splitFile.js';
 import { FileSplitSchema } from '../agents/declarationOfCapital/splitFileRules.js';
-import { TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson } from '../agents/declarationOfCapital/decisionTools.js';
+import { TERMINAL_TOOL_NAMES, terminalToolNames, toolJsonSchemas, type DecisionToolJson } from '../agents/declarationOfCapital/decisionTools.js';
 import { buildUntrustedDataDoctrine } from '../agents/shared/promptSafety.js';
-import { MAX_TOOL_TURNS } from './llmCall.js';
+import { MAX_TOOL_TURNS } from './toolLoop.js';
 import type { ToolContinuation } from './requestLog.js';
 
 /**
@@ -30,6 +30,9 @@ export interface LlmStagePrompt {
   systemPrompt: string;
   /** The answer schema of this variant, when it has one of its own (the extraction stage: one per document type). */
   schema?: Record<string, unknown>;
+  /** The tools and the loop rule of this variant, when they are not those of the stage (the planner: the annual report agent has its own names and step limit). */
+  tools?: DecisionToolJson[];
+  continuation?: ToolContinuation;
 }
 
 export interface LlmStageQueryPart {
@@ -156,11 +159,13 @@ const STAGES: StageStatic[] = [
         systemPrompt: `${PROMPT_TEMPLATE}\n\n${buildUntrustedDataDoctrine(Object.values(PLATFORM_SECTIONS))}`,
       },
       // The annual report agent runs the same stage with its own prompt and tool list (openspec `annual-report-agent`):
-      // its tools are the shared ones without state_cost / state_vehicle, plus record_answer (decisionTools.ts · ANNUAL_REPORT_TOOLS).
+      // its own tools, each working alone (src/agents/annualReport/tools/), run by standaloneStep.ts with its own step limit.
       // It only answers: the first message and the weekly reminder are fixed templates sent by code (openspec `weekly-reminder`).
       {
-        variant: 'annual report agent: answers only — the first message and the weekly reminder are sent by code (weeklyReminder.ts); template + its own ending contract + untrusted-data doctrine + calendar of the coming 42 days; tools: ' + ANNUAL_REPORT_PROFILE.tools.map((t) => t.name).join(', '),
+        variant: 'annual report agent: answers only — the first message and the weekly reminder are sent by code (weeklyReminder.ts); template + its own ending contract + untrusted-data doctrine + calendar of the coming 42 days',
         systemPrompt: ANNUAL_REPORT_PROFILE.promptTemplate + '\n\n' + buildUntrustedDataDoctrine(platformSectionNames(ANNUAL_REPORT_PROFILE)),
+        tools: toolJsonSchemas(ANNUAL_REPORT_PROFILE.tools),
+        continuation: { terminalTools: terminalToolNames(ANNUAL_REPORT_PROFILE.tools), maxTurns: ANNUAL_REPORT_PROFILE.maxSteps },
       },
     ],
     query: [

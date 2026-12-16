@@ -3,12 +3,12 @@ import type { IntakeQuestion } from '../shared/collectorProfileTypes.js';
 /**
  * The intake questions of the annual report agent (openspec
  * `intake-questions`): the agent asks them in the chat and records each
- * answer with `record_answer`. The list follows the structure of Form 1301
+ * answer with `record_client_answer_to_intake_question`. The list follows the structure of Form 1301
  * (research: docs/annual-report-documents.html, tax year 2025). Keys are
  * persisted (client_answers.question_key) — frozen once shipped.
  *
  * `decides` names the catalog types (annualReport/catalog.ts) the answer
- * settles: the agent then calls `set_required` / `add_instance` for them.
+ * settles, and nextStep.ts names the ones still open once the answer is recorded.
  * Every type except `ar_other` is decided by exactly one question
  * (tests/collectorProfile.test.ts), so a "no" settles all its types at once.
  *

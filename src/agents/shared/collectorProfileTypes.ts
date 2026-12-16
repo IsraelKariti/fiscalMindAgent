@@ -43,6 +43,16 @@ export interface CollectorProfile {
   /** The planner's tools: the same list in the same order on every request of this type. */
   tools: readonly DecisionTool[];
   /**
+   * How the calls of one model step run: `grouped` = calls that belong together
+   * are rebuilt into one answer and judged as a unit (declaration of capital);
+   * `standalone` = every tool works alone and checks itself, and a call that
+   * ends the run must be the only call of its step (openspec
+   * `annual-report-planner-tools`, standaloneStep.ts).
+   */
+  stepRunner: 'grouped' | 'standalone';
+  /** How many model steps one planner run may take; reached without an ending, the run fails. */
+  maxSteps: number;
+  /**
    * How the document list is first settled: `form` = a questionnaire the client
    * filled before the conversation pre-resolves it (declaration of capital);
    * `questions` = the agent asks the type's intake questions in the chat.

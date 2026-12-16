@@ -28,6 +28,7 @@ process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
 
 const prompt = await import('../src/agents/declarationOfCapital/prompt.js');
 const { buildPrompt } = prompt;
+const { DECISION_TOOLS, toolJsonSchemas } = await import('../src/agents/declarationOfCapital/decisionTools.js');
 const { plannerFenceToken } = await import('../src/agents/shared/promptSafety.js');
 const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
 const { renderQuestions } = await import('../src/agents/annualReport/questions.js');
@@ -93,34 +94,43 @@ const fetchProvider = {
 };
 const verification = { documentId: 'doc-1', documentName: 'אישור יתרה', fileId: 'f1', fileName: 'f1.pdf', outcome: 'approved' as const, reasons: [] };
 
-function build(profile: CollectorProfile) {
+/** The parts of the client's state a test changes: they choose which sentences the input holds. */
+interface BuildState {
+  windowOpen?: boolean;
+  settled?: boolean;
+  documents?: ClientDocumentRow[];
+  companySites?: ReadonlyMap<string, string[]>;
+  fetchState?: string;
+}
+
+function build(profile: CollectorProfile, state: BuildState = {}) {
   const questions = renderQuestions(profile.questions, 2025).map((q) => ({ ...q, answer: null }));
   return buildPrompt(
     client,
     null,
     history,
-    [document],
+    state.documents ?? [document],
     [],
     NOW,
     // An enabled channel with a closed window, so both WhatsApp sections are in the input.
     {
       allowed: true,
       unavailableReason: null,
-      windowOpen: false,
-      windowClosesAt: null,
+      windowOpen: state.windowOpen ?? false,
+      windowClosesAt: state.windowOpen ? new Date('2026-11-22T08:00:00.000Z') : null,
       templates: [{ content_sid: 'HX456', name: 'capital_update', purpose: 'reopen', body: 'שלום {{1}}, נמשיך?', variable_count: 1 }],
       hiddenTemplates: [{ template: { content_sid: 'HX123', name: 'capital_intro', purpose: 'intro', body: 'שלום {{1}}', variable_count: 1 }, reason: 'intro template, already delivered' }],
     } as unknown as Parameters<typeof buildPrompt>[6],
-    [fetchProvider],
+    [{ ...fetchProvider, state: state.fetchState ?? fetchProvider.state }],
     2025,
-    { unresolvedCount: 1, allSettled: false },
+    state.settled ? { unresolvedCount: 0, allSettled: true } : { unresolvedCount: 1, allSettled: false },
     [verification],
     false,
     null,
     new Map(),
     new Map(),
     [question],
-    new Map(),
+    state.companySites ?? new Map(),
     { profile, questions },
   );
 }
@@ -140,6 +150,44 @@ describe('the planner request of a client that fills every section is unchanged'
       assert.equal(blocks, pinned(`${key}-blocks.json`, blocks));
     });
   }
+});
+
+// openspec `annual-report-planner-tools`: the type offers its tools under its own names, so the model never reads a name it cannot call.
+describe('the request of the annual report names only tools this type offers', () => {
+  const profile = profileFor('annual_report_assistant')!;
+  const offered = new Set(profile.tools.map((t) => t.name));
+  const shared = DECISION_TOOLS.map((t) => t.name).filter((name) => !offered.has(name) && name !== 'wait');
+  // `wait` is also an English word: only the tool form of it counts.
+  const notOffered = new RegExp(`\\b(?:${[...shared, 'set_required', 'anchor_document_id', 'document_fetch_\\w+'].join('|')})\\b|\`wait\`|ב-wait\\b|או wait\\b`, 'g');
+  const fund = { id: 'doc-2', name: 'דוח שנתי קרן השתלמות', description: null, status: 'pending', type_key: 'ar_study_fund', resolution_evidence: null } as unknown as ClientDocumentRow;
+  const states: Record<string, BuildState> = {
+    'closed window, open list': {},
+    'open window, settled list': { windowOpen: true, settled: true },
+    'a fund with no company': { documents: [fund], companySites: new Map([['doc-2', ['הראל']]]) },
+    'agreed to a download': { fetchState: 'agreed' },
+    'a failed download': { fetchState: 'failed' },
+  };
+  for (const [name, state] of Object.entries(states)) {
+    it(name, () => {
+      const { systemInstruction, contents } = build(profile, state);
+      assert.deepEqual(systemInstruction.match(notOffered) ?? [], []);
+      assert.deepEqual(contents.match(notOffered) ?? [], []);
+    });
+  }
+
+  it('the states really hold the sentences that name a tool', () => {
+    const has = (state: BuildState, text: string) => assert.equal(build(profile, state).contents.includes(text), true, text);
+    has({}, 'send_approved_whatsapp_template_to_client');
+    has({}, 'run_website_download_step');
+    has({}, 'remove_future_reminder');
+    has(states['open window, settled list']!, 'send_free_text_whatsapp_message_to_client');
+    has(states['open window, settled list']!, 'מצב הרשימה');
+    has(states['a fund with no company']!, 'set_managing_company_of_document');
+  });
+
+  it('the tool descriptions hold no name that is not offered', () => {
+    assert.deepEqual(JSON.stringify(toolJsonSchemas(profile.tools)).match(notOffered) ?? [], []);
+  });
 });
 
 const { PLANNER_INPUT_LAYOUT, plannerInputSectionsFor, systemPromptBlocks, buildSystemPrompt, SYSTEM_BLOCK_KEYS } = prompt;

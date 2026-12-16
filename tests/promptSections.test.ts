@@ -157,7 +157,7 @@ test('every block the system instructions name in capital letters is a block of 
   const { PLANNER_INPUT_LAYOUT } = await import('../src/agents/declarationOfCapital/prompt.js');
   const { SHARED_PROMPT_TEXT } = await import('../src/agents/shared/prompt/index.js');
   const blocks = PLANNER_INPUT_LAYOUT.map((section) => section.name.split(' (')[0]!);
-  const QUOTED_VALUES = ['HANDED TO THE OFFICE', 'NOT VERIFIED YET', 'NOT LEGIBLE', 'NOT CHECKED YET', 'NOT ANSWERED', 'HANDLED DIRECTLY', 'DD HH'];
+  const QUOTED_VALUES = ['HANDED TO THE OFFICE', 'NOT VERIFIED YET', 'NOT LEGIBLE', 'NOT CHECKED YET', 'NOT ANSWERED', 'HANDLED DIRECTLY', 'NEXT STEP', 'DD HH'];
   // "MESSAGE THREAD" alone names the two thread blocks together.
   const isBlock = (phrase: string) => blocks.includes(phrase) || blocks.some((name) => name.startsWith(`${phrase} - `));
   const namesIn = (text: string) => [...text.matchAll(/[A-Z][A-Z0-9]*(?:(?: - | )[A-Z][A-Z0-9]*)+/g)].map((m) => m[0]);

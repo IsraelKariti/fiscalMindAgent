@@ -16,7 +16,7 @@ import {
   type RetryOptions,
 } from './generate.js';
 import { sentBodiesOf, sentBodyOfError, toolCallsOf, type LoggedToolCall } from './requestLog.js';
-import { runToolLoop, type LoopEnding, type TranscriptCall, type TranscriptItem, type TurnAnswer, type TurnExecutor } from './toolLoop.js';
+import { MAX_TOOL_TURNS, runToolLoop, type LoopEnding, type TranscriptCall, type TranscriptItem, type TurnAnswer, type TurnExecutor } from './toolLoop.js';
 import { callsFromGeminiParts, toolRequestConfig, type LlmToolSpec } from './toolTransport.js';
 import { fallbackLogOf, fallbackStepOf, traceStepsEnabled, translationOf, type InputBlocks } from './wireRequest.js';
 import { getHolds, isAccountantKeysHeld, openHold, ProviderHeldError } from './providerOutage.js';
@@ -42,7 +42,7 @@ export type { LlmToolSpec, TurnExecutor };
  * the tools or answer in text; with `execute` the stage runs a tool loop
  * (toolLoop.ts) — every turn's calls are judged and executed by `execute`,
  * answered with their real results, and the model answers again until an
- * accepted terminal call ends the run, at most MAX_TOOL_TURNS turns. Exactly
+ * accepted terminal call ends the run, at most `maxTurns` turns. Exactly
  * one of the two answer kinds is set.
  *
  * Builders take plain data (rows, bytes, sanitized text) and import nothing
@@ -67,11 +67,10 @@ export interface LlmCallSpec {
   terminalTools?: string[];
   /** The user turn sent after a turn without calls while the run has no ending yet. Only with `execute`. */
   correctiveNote?: string;
+  /** Model turns the loop may take in all, the first included; reached without an ending, the run fails. Absent = MAX_TOOL_TURNS. Only with `execute`. */
+  maxTurns?: number;
   temperature: number;
 }
-
-/** Model turns one tool loop may take in all, the first included; reached without an ending, the run fails. */
-export const MAX_TOOL_TURNS = 12;
 
 export interface RunLlmCallOptions {
   /** Per-call llm_calls attribution (or a file sink for the evals harness). */
@@ -171,7 +170,7 @@ export async function runLlmCall(spec: LlmCallSpec, opts: RunLlmCallOptions = {}
     contents: spec.contents,
     ...(spec.inputBlocks ? { inputBlocks: spec.inputBlocks } : {}),
     config: requestConfigOf(spec),
-    ...(spec.execute ? { continuation: { terminalTools: spec.terminalTools ?? [], maxTurns: MAX_TOOL_TURNS, correctiveNote: spec.correctiveNote ?? DEFAULT_CORRECTIVE_NOTE } } : {}),
+    ...(spec.execute ? { continuation: { terminalTools: spec.terminalTools ?? [], maxTurns: spec.maxTurns ?? MAX_TOOL_TURNS, correctiveNote: spec.correctiveNote ?? DEFAULT_CORRECTIVE_NOTE } } : {}),
     // The admin's cache lifetime (openspec `llm-model-settings`), read once
     // per call; a pinned model (the evals harness, the probe) runs without the
     // settings table and takes the default.
@@ -311,7 +310,7 @@ async function runToolCallLoop(
   };
   let loop: Awaited<ReturnType<typeof runToolLoop>>;
   try {
-    loop = await runToolLoop(send, spec.execute!, { maxTurns: MAX_TOOL_TURNS, correctiveNote: spec.correctiveNote ?? DEFAULT_CORRECTIVE_NOTE });
+    loop = await runToolLoop(send, spec.execute!, { maxTurns: spec.maxTurns ?? MAX_TOOL_TURNS, correctiveNote: spec.correctiveNote ?? DEFAULT_CORRECTIVE_NOTE });
   } catch (err) {
     await recordRow({ error: err });
     throw opts.probe || opts.outsideHolds ? err : await holdAfterFailure(spec.purpose, failures, err);

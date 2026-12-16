@@ -42,7 +42,7 @@ for (const row of run.results) {
   const { stage, ctx, cases } = stages.get(row.stage)!;
   const c = cases.find((x) => x.id === row.caseId);
   if (!c) continue;
-  const { checks, info } = stage.judge(c, row.output, ctx);
+  const { checks, info } = await stage.judge(c, row.output, ctx);
   const pass = checks.every((x) => x.pass);
   if (pass !== row.pass) changed += 1;
   Object.assign(row, { checks, info, pass, notes: c.notes ?? null });

@@ -22,6 +22,15 @@ import { emailDeliveryStatus, isBlockedSendId } from '../resend/deliveryStatus.j
 import { logger } from '../util/logger.js';
 import { resolveCallFile, resolveStepFile } from './stepFile.js';
 
+/** The steps that scheduled a draft: the message tools of both planner tool lists, and `send_reply` of the trails before the per-tool steps. */
+const MESSAGE_STEP_ACTIONS: ReadonlySet<string> = new Set([
+  'send_reply',
+  'send_whatsapp_text',
+  'send_whatsapp_template',
+  'send_free_text_whatsapp_message_to_client',
+  'send_approved_whatsapp_template_to_client',
+]);
+
 /**
  * Admin-only LLM observability surface (049): the per-call log browser (the
  * exact input each call sent) and the conversation viewer. Everything mounts
@@ -123,8 +132,8 @@ export const adminGetClientConversation: RequestHandler = async (req, res) => {
     .map((c) => ({ id: c.id, startedAt: c.created_at.getTime() - (c.duration_ms ?? 0) }))
     .sort((a, b) => a.startedAt - b.startedAt);
   for (const s of steps) {
-    // The step that scheduled the draft: send_whatsapp_text / send_whatsapp_template since the per-tool steps, send_reply on older trails.
-    if (s.action !== 'send_reply' && s.action !== 'send_whatsapp_text' && s.action !== 'send_whatsapp_template') continue;
+    // Only the step that scheduled the draft.
+    if (!MESSAGE_STEP_ACTIONS.has(s.action)) continue;
     // The key is `draftId`; a step stored before the rename carries it as `emailId`.
     const stored = s.detail['draftId'] ?? s.detail['emailId'];
     const messageId = typeof stored === 'string' ? stored : null;

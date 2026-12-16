@@ -20,6 +20,7 @@ process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
 const { describeAgentType } = await import('../src/agents/shared/agentTypeDescription.js');
 const { buildSystemPrompt } = await import('../src/agents/declarationOfCapital/prompt.js');
 const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
+const { ANNUAL_REPORT_TOOL_NAMES } = await import('../src/agents/annualReport/tools/names.js');
 const { COLLECTOR_AGENT_TYPES } = await import('../src/agents/shared/collectorProfile.js');
 
 const NOW = new Date('2026-03-01T10:00:00Z');
@@ -152,7 +153,7 @@ describe('describeAgentType', () => {
     assert.equal(capital.systemBlocks[0]!.sections.find((s) => s.id === 'send_at')!.title, 'קביעת `send_at`');
     assert.ok(!annual.systemBlocks[0]!.sections.some((s) => s.id === 'send_at'));
     assert.equal(capital.systemBlocks[0]!.sections.find((s) => s.id === 'action_1_clarify')!.title, 'פעולה 1: בירור (הכלי `set_required`)');
-    assert.equal(annual.systemBlocks[0]!.sections.find((s) => s.id === 'intake_questions')!.title, 'שאלות הבירור הקבועות (מקטע INTAKE QUESTIONS AND ANSWERS, הכלי `record_answer`)');
+    assert.equal(annual.systemBlocks[0]!.sections.find((s) => s.id === 'intake_questions')!.title, 'שאלות הבירור הקבועות (מקטע INTAKE QUESTIONS AND ANSWERS, הכלי `record_client_answer_to_intake_question`)');
   });
 
   it('the input-safety block of the annual report names INTAKE QUESTIONS AND ANSWERS; the capital one does not', () => {
@@ -200,16 +201,13 @@ describe('describeAgentType', () => {
   });
 
   it('the tools differ per agent type, and the five ending tools are marked', () => {
-    const toolNames = (d: typeof capital) => d.tools.map((t) => t.name);
-    assert.ok(toolNames(annual).includes('record_answer'));
-    assert.ok(!toolNames(annual).includes('state_cost') && !toolNames(annual).includes('state_vehicle'));
-    assert.ok(toolNames(capital).includes('state_cost') && !toolNames(capital).includes('record_answer'));
-    for (const d of [capital, annual]) {
-      assert.deepEqual(
-        d.tools.filter((t) => t.terminal).map((t) => t.name).sort(),
-        ['client_declined', 'goal_complete', 'send_whatsapp_template', 'send_whatsapp_text', 'wait'],
-      );
-    }
+    const toolNames = (d: typeof capital) => d.tools.map((t) => t.name as string);
+    assert.deepEqual(toolNames(annual), Object.keys(ANNUAL_REPORT_TOOL_NAMES));
+    assert.equal(toolNames(capital).includes('state_cost'), true);
+    assert.equal(toolNames(capital).some((name) => name in ANNUAL_REPORT_TOOL_NAMES), false);
+    const ending = (d: typeof capital) => d.tools.filter((t) => t.terminal).map((t) => t.name).sort();
+    assert.deepEqual(ending(capital), ['client_declined', 'goal_complete', 'send_whatsapp_template', 'send_whatsapp_text', 'wait']);
+    assert.deepEqual(ending(annual), Object.keys(ANNUAL_REPORT_TOOL_NAMES).slice(0, 5).sort());
   });
 
   it('the capital declaration settles its list from the questionnaire; the annual report asks questions', () => {

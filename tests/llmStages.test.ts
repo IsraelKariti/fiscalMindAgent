@@ -42,6 +42,19 @@ test('the planner stage lists its tools, the terminal tools first, and the loop 
   assert.equal(planner.tools.at(-1)!.name, 'document_fetch');
   // The loop rule every provider follows (openspec `planner-answer-tools`), shown on the stages page.
   assert.deepEqual(planner.continuation, { terminalTools: ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait'], maxTurns: 12 });
+  // The annual report agent shows its own names, ending tools and step limit (openspec `annual-report-planner-tools`).
+  const annual = planner.prompts[1]!;
+  assert.deepEqual(annual.continuation, {
+    terminalTools: [
+      'send_free_text_whatsapp_message_to_client',
+      'send_approved_whatsapp_template_to_client',
+      'finish_collection_because_everything_is_settled',
+      'stop_collection_because_client_declined',
+      'end_run_without_sending_a_message',
+    ],
+    maxTurns: 50,
+  });
+  assert.equal(annual.tools!.length, 17);
 });
 
 test('the planner prompt carries the untrusted-data doctrine (token named by position, never embedded), names the platform sections as trusted, and asks for no injection verdict', () => {

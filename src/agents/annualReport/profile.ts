@@ -1,6 +1,6 @@
 import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
 import { joinPromptSections } from '../shared/promptFile.js';
-import { ANNUAL_REPORT_TOOLS } from '../declarationOfCapital/decisionTools.js';
+import { ANNUAL_REPORT_TOOLS } from './tools/index.js';
 import { ANNUAL_REPORT } from './agentType.js';
 import { ANNUAL_REPORT_DOCUMENT_CATALOG } from './catalog.js';
 import { ANNUAL_REPORT_OWN_BLOCKS, ANNUAL_REPORT_PROMPT_SECTIONS } from './prompt/index.js';
@@ -25,6 +25,9 @@ export const ANNUAL_REPORT_PROFILE: CollectorProfile = {
   promptTemplate: joinPromptSections(ANNUAL_REPORT_PROMPT_SECTIONS),
   ownBlocks: ANNUAL_REPORT_OWN_BLOCKS,
   tools: ANNUAL_REPORT_TOOLS,
+  stepRunner: 'standalone',
+  // One call per step is normal, so a run needs room for every question (17), every document type (26) and some steps for files, corrections and the message (tests/annualReportTools.test.ts).
+  maxSteps: 50,
   intake: 'questions',
   followUps: { everyDays: 7 },
   questions: ANNUAL_REPORT_QUESTIONS,

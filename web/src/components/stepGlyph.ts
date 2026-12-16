@@ -7,6 +7,28 @@
  * keep their own marks. Shared by the workspace timeline and the admin viewer.
  */
 
+/**
+ * The annual report agent's own tool names (openspec `annual-report-planner-tools`), each also the name of its step.
+ * The three reminder tools keep their shared names and are in the list below. tests/stepGlyph.test.ts compares this
+ * list with src/agents/annualReport/tools/names.ts.
+ */
+export const ANNUAL_REPORT_TOOL_STEPS = [
+  'send_free_text_whatsapp_message_to_client',
+  'send_approved_whatsapp_template_to_client',
+  'finish_collection_because_everything_is_settled',
+  'stop_collection_because_client_declined',
+  'end_run_without_sending_a_message',
+  'ask_office_team_a_question',
+  'mark_document_as_received_outside_whatsapp',
+  'attach_received_file_to_required_document',
+  'add_required_document_to_client_list',
+  'mark_document_type_as_not_required',
+  'remove_document_from_client_list',
+  'set_managing_company_of_document',
+  'run_website_download_step',
+  'record_client_answer_to_intake_question',
+] as const;
+
 /** The planner's tools, each also the name of its execution step. */
 export const PLANNER_TOOL_STEPS: ReadonlySet<string> = new Set([
   'set_required',
@@ -31,8 +53,21 @@ export const PLANNER_TOOL_STEPS: ReadonlySet<string> = new Set([
   'create_future_reminder', // the annual report agent's reminder tools (openspec `weekly-reminder`)
   'remove_future_reminder',
   'stop_weekly_reminders',
+  ...ANNUAL_REPORT_TOOL_STEPS,
   'record_answer', // the annual report agent stores the client's answer to an intake question (openspec `intake-questions`)
 ]);
+
+/**
+ * The label of every tool step: the tool's own name. Four shared names were always shown as words
+ * (the fallback of a step with no label), and stay so.
+ */
+export const PLANNER_TOOL_STEP_LABELS: Record<string, string> = {
+  ...Object.fromEntries([...PLANNER_TOOL_STEPS].map((name) => [name, name])),
+  goal_complete: 'Goal Complete',
+  client_declined: 'Client Declined',
+  wait: 'Wait',
+  ask_team: 'Ask Team',
+};
 
 /** Code-only steps that change state (not a check, not a tool call). */
 const CODE_ACTION_STEPS: ReadonlySet<string> = new Set(['send_reply', 'withhold_reply', 'send_closing', 'send_decline_ack', 'planner.rerun_after_verification', 'repair.tied_rows_checked', 'goal.completed']);

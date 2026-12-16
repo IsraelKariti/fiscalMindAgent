@@ -1,8 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { freshRunState, judgeReminderTool, judgeRun } from '../src/agents/declarationOfCapital/decisionJudge.js';
+import { freshRunState, judgeReminderTool, judgeRun, type JudgedRun } from '../src/agents/declarationOfCapital/decisionJudge.js';
 import type { DecisionContext } from '../src/agents/declarationOfCapital/decisionSchema.js';
-import { ANNUAL_REPORT_TOOLS, endingCorrectionNote, type ToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
+import { endingCorrectionNote, type ToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
+import { ANNUAL_REPORT_TOOLS } from '../src/agents/annualReport/tools/index.js';
+import { play, startTestRun } from './annualRunHelper.js';
 import {
   answerSendAt,
   fixedMessage,
@@ -174,54 +176,61 @@ describe('a run of a type with fixed reminders', () => {
   const ctx: DecisionContext = { windowOpen: true, templates: [], tools: ANNUAL_REPORT_TOOLS, fixedReminders: rules };
   const next = { at: il('2027-02-01 11:00'), reason: 'הלקוח ביקש' };
   const waiting: DecisionContext = { ...ctx, fixedReminders: { ...rules, next } };
-  const text = (over: Record<string, unknown> = {}): ToolCall => ({ name: 'send_whatsapp_text', args: { text: 'תודה, קיבלתי', reasoning: 'r', ...over } });
-  const wait: ToolCall = { name: 'wait', args: { reason: 'הלקוח רק אמר תודה' } };
-  const ask: ToolCall = { name: 'ask_team', args: { question: 'האם צריך אישור?', why: 'מקרה חריג', evidence_message_id: '' } };
+  const text = (over: Record<string, unknown> = {}): ToolCall => ({ name: 'send_free_text_whatsapp_message_to_client', args: { text: 'תודה, קיבלתי', reasoning: 'r', ...over } });
+  const wait: ToolCall = { name: 'end_run_without_sending_a_message', args: { reason: 'הלקוח רק אמר תודה' } };
+  const ask: ToolCall = { name: 'ask_office_team_a_question', args: { question: 'האם צריך אישור?', why: 'מקרה חריג', evidence_message_id: '' } };
   const create = (when: string): ToolCall => ({ name: 'create_future_reminder', args: { when, reason: 'הלקוח ביקש תזכורת בעוד שבועיים' } });
   const remove: ToolCall = { name: 'remove_future_reminder', args: { reason: 'המסמך הגיע' } };
   const stop: ToolCall = { name: 'stop_weekly_reminders', args: { reason: 'ממתין לתשובת המשרד' } };
 
-  it('a reminder is created beside the answer, which leaves at once', () => {
-    const run = judgeRun([text(), create('2027-01-25')], ctx);
-    assert.deepEqual(run.refusals, []);
+  /** Plays the steps of a run; `failed` = every refusal, corrected or not. */
+  const runOf = async (over: DecisionContext, ...steps: ToolCall[][]): Promise<JudgedRun & { failed: string[] }> => {
+    const run = startTestRun({ ctx: over });
+    const results = await play(run, ...steps);
+    return { ...run.outcome(), failed: results.flat().filter((r) => r.startsWith('refused: ')) };
+  };
+
+  it('a reminder is created in the step before the answer, which leaves at once', async () => {
+    const run = await runOf(ctx, [create('2027-01-25')], [text()]);
+    assert.deepEqual(run.failed, []);
     assert.equal(run.ending, 'message');
     assert.equal(run.message?.sendAt, 'asap');
     assert.deepEqual(run.futureReminder, { at: il('2027-01-25 11:00'), reason: 'הלקוח ביקש תזכורת בעוד שבועיים' });
     assert.equal(run.weeklyStopped, null);
   });
 
-  it('the endings take no send time and no reminder field', () => {
+  it('the endings take no send time and no reminder field', async () => {
     for (const extra of [{ send_at: 'asap' }, { next_reminder: '' }, { only_office_question_left: false }]) {
-      assert.equal(judgeRun([text(extra)], ctx).refusals.length, 1, JSON.stringify(extra));
+      assert.equal((await runOf(ctx, [text(extra)])).failed.length, 1, JSON.stringify(extra));
     }
   });
 
-  it('a waiting reminder stays with no call, is replaced by a new one, and is removed once', () => {
-    assert.deepEqual(judgeRun([wait], waiting).futureReminder, next);
-    assert.deepEqual(judgeRun([create('2027-01-25'), text()], waiting).futureReminder?.at, il('2027-01-25 11:00'));
-    const removed = judgeRun([remove, remove, text()], waiting);
+  it('a waiting reminder stays with no call, is replaced by a new one, and is removed once', async () => {
+    assert.deepEqual((await runOf(waiting, [wait])).futureReminder, next);
+    assert.deepEqual((await runOf(waiting, [create('2027-01-25')], [text()])).futureReminder?.at, il('2027-01-25 11:00'));
+    const removed = await runOf(waiting, [remove, remove], [text()]);
     assert.equal(removed.futureReminder, null);
     assert.equal(removed.ending, 'message');
-    assert.match(removed.refusals[0]!.reason, /no future reminder waits/);
+    assert.match(removed.failed[0]!, /no future reminder waits/);
   });
 
-  it('no reminder tool stands in the way of wait', () => {
-    const run = judgeRun([create('2027-01-25'), wait], ctx);
-    assert.deepEqual(run.refusals, []);
+  it('no reminder tool stands in the way of a run with no message', async () => {
+    const run = await runOf(ctx, [create('2027-01-25')], [wait]);
+    assert.deepEqual(run.failed, []);
     assert.equal(run.ending, 'wait');
   });
 
-  it('the stop: accepted in the run that asked and while a question is open; refused otherwise, and the run goes on', () => {
-    assert.equal(judgeRun([stop, text(), ask], ctx).weeklyStopped, 'ממתין לתשובת המשרד');
+  it('the stop: accepted in the run that asked and while a question is open; refused otherwise, and the run goes on', async () => {
+    assert.equal((await runOf(ctx, [stop, ask], [text()])).weeklyStopped, 'ממתין לתשובת המשרד');
     const open = { ...waiting, openTeamQuestion: { askedAt: MONDAY, question: 'x' } as never };
-    const stopped = judgeRun([stop, wait], open);
+    const stopped = await runOf(open, [stop], [wait]);
     assert.equal(stopped.weeklyStopped, 'ממתין לתשובת המשרד');
     // A stop leaves the future reminder alone.
     assert.deepEqual(stopped.futureReminder, next);
-    const refused = judgeRun([stop, text()], ctx);
+    const refused = await runOf(ctx, [stop], [text()]);
     assert.equal(refused.weeklyStopped, null);
     assert.equal(refused.ending, 'message');
-    assert.match(refused.refusals[0]!.reason, /no question to the office is open/);
+    assert.match(refused.failed[0]!, /no question to the office is open/);
   });
 
   it('nothing runs after the ending, and a type without fixed reminders has no such tool', () => {

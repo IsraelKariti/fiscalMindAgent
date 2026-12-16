@@ -264,7 +264,7 @@ async function runCase(loaded: ReturnType<typeof loadStage>, { stageName, model,
     row.costUsd = pricing ? computeCost(pricing, res.usage) : null;
     const output = built.parse(res);
     row.output = output;
-    const { checks, info } = loaded.stage.judge(c, output, loaded.ctx);
+    const { checks, info } = await loaded.stage.judge(c, output, loaded.ctx);
     row.checks = checks;
     row.info = info;
     row.pass = checks.every((x) => x.pass);

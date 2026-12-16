@@ -1146,15 +1146,20 @@ export interface LlmStage {
   models: { agentType: string; model: string; provider: string; backupModel: string | null; backupProvider: string | null }[];
   temperature: number;
   placeholders: string[];
-  /** `schema` is set when the variant has an answer schema of its own (the extraction stage: one per document type). */
-  prompts: { variant: string; systemPrompt: string; schema?: Record<string, unknown> }[];
+  /** `schema` is set when the variant has an answer schema of its own (the extraction stage: one per document type); `tools` and `continuation` when its tools differ from the stage's (the annual report planner). */
+  prompts: { variant: string; systemPrompt: string; schema?: Record<string, unknown>; tools?: LlmStageTool[]; continuation?: LlmStageContinuation }[];
   query: { variant: string; parts: { kind: 'text' | 'binary'; body: string }[] }[];
   /** The answer schema of a stage that answers with one JSON object. */
   schema?: Record<string, unknown>;
   /** The tools of a stage that answers with tool calls (the planner): name, description, flat parameter schema. */
   tools?: LlmStageTool[];
   /** The loop rule of a tool-call stage: the tools whose accepted call ends the run and the cap on turns. */
-  continuation?: { terminalTools: string[]; maxTurns: number };
+  continuation?: LlmStageContinuation;
+}
+
+export interface LlmStageContinuation {
+  terminalTools: string[];
+  maxTurns: number;
 }
 
 export interface LlmStageTool {

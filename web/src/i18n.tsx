@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ClientDotState } from './format';
+import { PLANNER_TOOL_STEP_LABELS } from './components/stepGlyph';
 
 /** The app is Hebrew-only; this is the entire message catalog. */
 const he = {
@@ -1622,25 +1623,7 @@ const he = {
   // English like codeGateLabels. Unknown actions fall back to humanizePurpose().
   stepActionLabels: {
     // The planner's tool calls, one step each, named after the tool (openspec `conversation-trace`).
-    set_required: 'set_required',
-    resolve_document: 'resolve_document', // rows recorded before the rename (2026-11-25)
-    add_instance: 'add_instance',
-    retire_document: 'retire_document',
-    set_company: 'set_company',
-    record_answer: 'record_answer',
-    create_future_reminder: 'create_future_reminder',
-    remove_future_reminder: 'remove_future_reminder',
-    stop_weekly_reminders: 'stop_weekly_reminders',
-    state_cost: 'state_cost',
-    state_vehicle: 'state_vehicle',
-    attestation: 'attestation', // old rows only: the tool was removed (openspec declaration-completion)
-    tie_file: 'tie_file',
-    mark_collected: 'mark_collected',
-    send_whatsapp_text: 'send_whatsapp_text',
-    send_whatsapp_template: 'send_whatsapp_template',
-    document_fetch: 'document_fetch',
-    tax_fetch: 'tax_fetch', // rows recorded before the rename (2026-11-25)
-    conclude: 'conclude',
+    ...PLANNER_TOOL_STEP_LABELS,
     // Legacy apply phase (rows written before the per-tool steps).
     apply_resolutions: 'Apply Resolutions',
     apply_additions: 'Apply Additions',

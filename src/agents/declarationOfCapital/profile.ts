@@ -3,6 +3,7 @@ import { joinPromptSections } from '../shared/promptFile.js';
 import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { CAPITAL_DOCUMENT_CATALOG } from './catalog.js';
 import { DECISION_TOOLS } from './decisionTools.js';
+import { MAX_TOOL_TURNS } from '../../llm/toolLoop.js';
 import { CAPITAL_PROMPT_SECTIONS } from './prompt/index.js';
 import { CAPITAL_DATE_RULE, YEAR_CONTEXT } from './yearContext.js';
 
@@ -17,6 +18,8 @@ export const CAPITAL_PROFILE: CollectorProfile = {
   promptSections: CAPITAL_PROMPT_SECTIONS,
   promptTemplate: joinPromptSections(CAPITAL_PROMPT_SECTIONS),
   tools: DECISION_TOOLS,
+  stepRunner: 'grouped',
+  maxSteps: MAX_TOOL_TURNS,
   intake: 'form',
   followUps: 'planner',
   questions: [],

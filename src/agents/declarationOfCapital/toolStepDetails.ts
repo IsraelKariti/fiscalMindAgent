@@ -1,5 +1,5 @@
 import { evidenceQuote, type ApprovedFileEvidence, type EvidenceRef } from './decisionSchema.js';
-import type { ParsedToolCall } from './decisionTools.js';
+import { calledName, type ParsedToolCall } from './decisionTools.js';
 import type { RetirementReplacement } from '../../db/types.js';
 import type { RefusedTie } from './fileTies.js';
 import { applicableFilePairs, isQuarantined } from '../shared/fileEvidence.js';
@@ -52,7 +52,7 @@ export function evidenceDetail(evidence: EvidenceRef): { quote: string; provenBy
 
 /** The header every tool step carries: the tool and, for a continued answer, the turn that made the call. */
 export function toolHeader(call: ParsedToolCall): { tool: string; turn?: number } {
-  return { tool: call.name, ...(call.turn !== undefined ? { turn: call.turn } : {}) };
+  return { tool: calledName(call), ...(call.turn !== undefined ? { turn: call.turn } : {}) };
 }
 
 export function resolveDocumentDetail(
@@ -61,7 +61,8 @@ export function resolveDocumentDetail(
   outcome: { applied: boolean; evidence: EvidenceRef | null; createdNames: string[]; createdIds?: string[] },
 ) {
   const id = str(call.args.document_id);
-  const resolution = str(call.args.resolution);
+  // A tool that only ever marks a line as not required has no such parameter (openspec `annual-report-planner-tools`).
+  const resolution = str(call.args.resolution) || 'not_required';
   const created = outcome.createdNames;
   const createdIds = outcome.createdIds ?? [];
   return {
@@ -77,6 +78,9 @@ export function resolveDocumentDetail(
   };
 }
 
+/** The line an addition names: `anchor_document_id`, or `document_id` for a type whose tool calls it so. */
+export const anchorIdOf = (call: ParsedToolCall): string => str(call.args.anchor_document_id) || str(call.args.document_id);
+
 export function addInstanceDetail(
   call: ParsedToolCall,
   docName: NameLookup,
@@ -88,7 +92,7 @@ export function addInstanceDetail(
     refused: readonly RefusedTie[];
   },
 ) {
-  const anchorId = str(call.args.anchor_document_id);
+  const anchorId = anchorIdOf(call);
   const instanceName = str(call.args.name);
   const namedFiles = strs(call.args.file_ids);
   const row = outcome.row;
@@ -354,6 +358,11 @@ export function sendMessageDetail(
   };
 }
 
+/** The result of a recorded intake answer (openspec `intake-questions`): what was stored, and the questions still open. */
+export function recordedAnswerText(questionKey: string, replaced: boolean, left: readonly string[]): string {
+  return `recorded: ${questionKey}${replaced ? ' (replaced the earlier answer)' : ''} — ${left.length > 0 ? `still unanswered: ${left.join(', ')}` : 'every intake question is answered'}`;
+}
+
 /** The `ask_team` step (openspec `team-questions`): the question, the reason, the addressee and the stored question's id. */
 export function askTeamDetail(
   call: ParsedToolCall,
@@ -495,15 +504,20 @@ export interface TieVerdict {
  * verdict — approved with the facts read, rejected with every reason, claimed,
  * or received and not yet checked.
  */
-export function tieResultText(detail: Record<string, unknown>, verdict: TieVerdict | null): string {
-  const outcome = str(detail.reason) || 'done';
+export function tieResultText(
+  detail: Record<string, unknown>,
+  verdict: TieVerdict | null,
+  /** `outcome` = the line before the verdict, when it says more than the step's reason; `advice: false` = the next step is added apart (nextStep.ts). */
+  opts: { outcome?: string; advice?: boolean } = {},
+): string {
+  const outcome = opts.outcome ?? (str(detail.reason) || 'done');
   if (!verdict || verdict.outcome === 'none') return outcome;
   const reasons = verdict.reasons.filter((r) => r.trim() !== '').join('; ');
   switch (verdict.outcome) {
     case 'approved':
       return `${outcome} · verification: APPROVED — the document is closed${verdict.facts.length > 0 ? ` (${verdict.facts.join(' | ')})` : ''}`;
     case 'reopened':
-      return `${outcome} · verification: REJECTED${reasons ? `: ${reasons}` : ''} — the row is pending again; this file does NOT count as received: tell the client what was wrong and ask for a corrected document`;
+      return `${outcome} · verification: REJECTED${reasons ? `: ${reasons}` : ''} — the row is pending again; this file does NOT count as received${opts.advice === false ? '' : ': tell the client what was wrong and ask for a corrected document'}`;
     case 'stalled':
       return `${outcome} · verification: HANDED TO THE OFFICE${reasons ? `: ${reasons}` : ''} — the automatic check could not approve it; the office will check it, do not ask for it again`;
     case 'claimed':

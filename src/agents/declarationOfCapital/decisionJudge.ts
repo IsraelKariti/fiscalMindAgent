@@ -21,12 +21,14 @@ import {
 } from './decisionSchema.js';
 import {
   assembleCalls,
+  calledName,
   checklistUnits,
   evidenceOf,
   inExecutionOrder,
   isChecklistTool,
   isReminderTool,
   isTerminalTool,
+  offeredName,
   parseTurnCalls,
   type ParsedToolCall,
   type ToolCall,
@@ -123,8 +125,8 @@ export function judgeChecklistUnits(
 }
 
 /** One `set_company` call, judged from its own parameters (openspec `item-company-clarification`). Throws the refusal, like the rules of the other units. */
-function judgeSetCompany(call: ParsedToolCall, ctx: DecisionContext, checks: GateCheck[]): CompanySetting {
-  return validateSetCompany({ documentId: String(call.args.document_id ?? ''), company: String(call.args.company ?? ''), evidence: evidenceOf(call.args) }, ctx, checks);
+export function judgeSetCompany(call: ParsedToolCall, ctx: DecisionContext, checks: GateCheck[]): CompanySetting {
+  return validateSetCompany({ documentId: String(call.args.document_id ?? ''), company: String(call.args.company ?? ''), evidence: evidenceOf(call.args), tool: calledName(call) }, ctx, checks);
 }
 
 /** The `tie_file` / `mark_collected` calls of a turn: the pairs with validated evidence and the collected ids (never refused as a group). */
@@ -135,11 +137,12 @@ export function judgeTies(calls: readonly ParsedToolCall[], ctx: DecisionContext
 
 /** One `ask_team` call: once per run, before the ending, and the question rules (openspec `team-questions`). */
 export function judgeAskTeam(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<TeamQuestionDecision> {
-  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — ask_team comes before the message`);
-  if (state.asked) return refused('ask_team was already called in this run — one question per run');
+  const tool = calledName(call);
+  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — ${tool} comes before the message`);
+  if (state.asked) return refused(`${tool} was already called in this run — one question per run`);
   try {
     const { question, why, evidence_message_id } = call.args;
-    return { ok: true, value: validateTeamQuestion({ question: String(question ?? ''), why: String(why ?? ''), evidenceMessageId: String(evidence_message_id ?? '') }, ctx) };
+    return { ok: true, value: validateTeamQuestion({ question: String(question ?? ''), why: String(why ?? ''), evidenceMessageId: String(evidence_message_id ?? '') }, ctx, tool) };
   } catch (err) {
     return refused(messageOf(err));
   }
@@ -148,12 +151,12 @@ export function judgeAskTeam(call: ParsedToolCall, ctx: DecisionContext, state: 
 /** One `document_fetch` call: once per run, a valid action for the provider's state (applied with the run's message). */
 export function judgeDocumentFetch(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<DocumentFetchDecision> {
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — nothing runs after the ending`);
-  if (state.fetchSet) return refused('document_fetch was already set in this run — one fetch step per run');
+  if (state.fetchSet) return refused(`${calledName(call)} was already set in this run — one fetch step per run`);
   try {
     const { action, provider, document_keys } = call.args;
     // The action is one of the enum's values: the shape check (parseTurnCalls) already ran.
     const request = { action: action as DocumentFetchAction, provider: String(provider ?? ''), documentKeys: Array.isArray(document_keys) ? document_keys.map(String) : [] };
-    return { ok: true, value: validateDocumentFetch(request, ctx) };
+    return { ok: true, value: validateDocumentFetch(request, ctx, call.calledAs ? { action: 'action', provider: 'provider', documentKeys: 'document_keys' } : undefined) };
   } catch (err) {
     return refused(messageOf(err));
   }
@@ -210,6 +213,9 @@ export function judgeMessage(call: ParsedToolCall, ctx: DecisionContext, state: 
   }
 }
 
+/** How a refusal names the website download step this run set: by the shared tool, or in words for a type with its own tool names. */
+const fetchStepWords = (call: ParsedToolCall): string => (call.calledAs ? 'a website download step' : 'a document_fetch step');
+
 /** `client_declined` is the whole run (openspec `client-decline`): refused when the run already did anything else. */
 export function judgeDecline(call: ParsedToolCall, state: RunJudgeState): Judged<{ reasoning: string }> {
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
@@ -217,9 +223,9 @@ export function judgeDecline(call: ParsedToolCall, state: RunJudgeState): Judged
     ...(state.tied ? ['a file tie'] : []),
     ...(state.changesBefore ? ['a checklist change'] : []),
     ...(state.asked ? ['a team question'] : []),
-    ...(state.fetchSet ? ['a document_fetch step'] : []),
+    ...(state.fetchSet ? [fetchStepWords(call)] : []),
   ];
-  if (done.length > 0) return refused(`client_declined is the whole run — this run already made ${done.join(', ')}; end it with a message instead`);
+  if (done.length > 0) return refused(`${calledName(call)} is the whole run — this run already made ${done.join(', ')}; end it with a message instead`);
   return { ok: true, value: { reasoning: String(call.args.reasoning ?? '') } };
 }
 
@@ -235,16 +241,17 @@ export function judgeDecline(call: ParsedToolCall, state: RunJudgeState): Judged
  */
 export function judgeWait(call: ParsedToolCall, state: RunJudgeState, trigger: string | null = null): Judged<{ reason: string }> {
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
+  const tool = calledName(call);
   const reason = String(call.args.reason ?? '').trim();
-  if (reason === '') return refused('wait: the reason is empty — say in one short sentence what you are waiting for');
-  if (state.asked) return refused('wait refused: this run asked the team — first tell the client that the office is being consulted; you may wait in a later run');
+  if (reason === '') return refused(`${tool}: the reason is empty — say in one short sentence ${call.calledAs ? 'why no message is needed' : 'what you are waiting for'}`);
+  if (state.asked) return refused(`${tool} refused: this run asked the team — first tell the client that the office is being consulted; you may ${call.calledAs ? 'end without a message' : 'wait'} in a later run`);
   const done = [
     ...(state.tied ? ['a file tie'] : []),
     ...(state.changesBefore ? ['a checklist change'] : []),
-    ...(state.fetchSet ? ['a document_fetch step'] : []),
+    ...(state.fetchSet ? [fetchStepWords(call)] : []),
   ];
-  if (done.length > 0) return refused(`wait refused: this run already made ${done.join(', ')} — the client must be told the result; end the run with a message`);
-  if (trigger === 'admin_redraft') return refused('wait refused: the accountant asked for a message now — end the run with a message');
+  if (done.length > 0) return refused(`${tool} refused: this run already made ${done.join(', ')} — the client must be told the result; end the run with a message`);
+  if (trigger === 'admin_redraft') return refused(`${tool} refused: the accountant asked for a message now — end the run with a message`);
   return { ok: true, value: { reason } };
 }
 
@@ -265,21 +272,22 @@ export interface RecordedAnswer {
  */
 export function judgeRecordAnswer(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState, seen: ReadonlySet<string> = new Set()): Judged<RecordedAnswer> {
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — nothing runs after the ending`);
+  const tool = calledName(call);
   const questions = ctx.questions ?? [];
-  if (questions.length === 0) return refused('record_answer: this agent has no intake questions');
+  if (questions.length === 0) return refused(`${tool}: this agent has no intake questions`);
   const questionKey = String(call.args.question_key ?? '').trim();
   if (!questions.some((q) => q.key === questionKey)) {
-    return refused(`record_answer: "${questionKey}" is not a question key — the keys are: ${questions.map((q) => q.key).join(', ')}`);
+    return refused(`${tool}: "${questionKey}" is not a question key — the keys are: ${questions.map((q) => q.key).join(', ')}`);
   }
-  if (seen.has(questionKey)) return refused(`record_answer targets question ${questionKey} twice in this turn — one call per question`);
+  if (seen.has(questionKey)) return refused(`${tool} targets question ${questionKey} twice in this turn — one call per question`);
   const answer = String(call.args.answer ?? '').trim();
-  if (answer === '') return refused(`record_answer for ${questionKey}: the answer is empty — summarise what the client said`);
+  if (answer === '') return refused(`${tool} for ${questionKey}: the answer is empty — summarise what the client said`);
   const quote = String(call.args.quote ?? '').trim();
-  if (quote === '') return refused(`record_answer for ${questionKey}: the quote is empty — quote the client's own words from one of the client's messages`);
+  if (quote === '') return refused(`${tool} for ${questionKey}: the quote is empty — quote the client's own words from one of the client's messages`);
   const withheld = ctx.intake?.withheldMessageIds ?? new Set<string>();
   const messages = [...(ctx.intake?.inboundTexts ?? new Map<string, string>())].filter(([id]) => !withheld.has(id)).reverse();
   const found = messages.find(([, text]) => quoteAppearsIn(quote, text));
-  if (!found) return refused(`record_answer for ${questionKey}: the quote is not contained verbatim in any message of the client — quote the client's exact words`);
+  if (!found) return refused(`${tool} for ${questionKey}: the quote is not contained verbatim in any message of the client — quote the client's exact words`);
   return { ok: true, value: { questionKey, answer: answer.slice(0, 1000), quote: quote.slice(0, 1000), messageId: found[0] } };
 }
 
@@ -299,16 +307,17 @@ export interface LiveGoalState {
  * is settled, with no confirmation from the client; refused otherwise, naming
  * the rows that are still open. Clients with no documents trust the call.
  */
-export function judgeGoalComplete(call: ParsedToolCall, live: LiveGoalState, state: RunJudgeState): Judged<{ reasoning: string }> {
+export function judgeGoalComplete(call: ParsedToolCall, live: LiveGoalState, state: RunJudgeState, tools?: DecisionContext['tools']): Judged<{ reasoning: string }> {
+  const tool = calledName(call);
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
   const open = live.unansweredQuestions ?? [];
   if (open.length > 0) {
-    return refused(`goal_complete refused: intake questions are still unanswered: ${open.join(', ')} — ask the client and record each answer with record_answer`);
+    return refused(`${tool} refused: intake questions are still unanswered: ${open.join(', ')} — ask the client and record each answer with ${offeredName('record_answer', tools)}`);
   }
   if (live.hasDocuments && !live.allSettled) {
     const names = (live.unsettled ?? []).slice(0, 5);
     const which = names.length > 0 ? `: ${names.join(', ')}${(live.unsettled?.length ?? 0) > names.length ? ', …' : ''}` : '';
-    return refused(`goal_complete refused: documents are still unsettled (pending, collected or claimed rows remain)${which}`);
+    return refused(`${tool} refused: documents are still unsettled (pending, collected or claimed rows remain)${which}`);
   }
   return { ok: true, value: { reasoning: String(call.args.reasoning ?? '') } };
 }

@@ -502,6 +502,8 @@ export interface DecisionContext {
    * openspec `annual-report-agent`); absent = the capital declaration's list.
    */
   tools?: readonly import('./decisionTools.js').DecisionTool[];
+  /** How many model steps a run of the client's agent type may take (its collector profile); absent = the default of the tool loop. */
+  maxSteps?: number;
   /**
    * The intake questions of the client's agent type with the answers stored
    * so far (openspec `intake-questions`); absent or empty for a type without
@@ -637,21 +639,29 @@ export interface DocumentFetchRequest {
   documentKeys: string[];
 }
 
+/** How the refusals name the three parameters; a type whose tool has a name of its own says them as its tool does. */
+export interface DocumentFetchParamNames {
+  action: string;
+  provider: string;
+  documentKeys: string;
+}
+const DOCUMENT_FETCH_PARAM_NAMES: DocumentFetchParamNames = { action: 'document_fetch_action', provider: 'document_fetch_provider', documentKeys: 'document_fetch_document_keys' };
+
 /** The `document_fetch` rules: resolves and validates the (provider, action) pair; rejects an action invalid for that provider's state. */
-export function validateDocumentFetch(request: DocumentFetchRequest, ctx: DecisionContext): DocumentFetchDecision {
+export function validateDocumentFetch(request: DocumentFetchRequest, ctx: DecisionContext, names: DocumentFetchParamNames = DOCUMENT_FETCH_PARAM_NAMES): DocumentFetchDecision {
   const { action, provider: providerId, documentKeys: requested } = request;
   if (!providerId) {
-    throw new Error(`document_fetch_action "${action}" set without a document_fetch_provider`);
+    throw new Error(`${names.action} "${action}" set without a ${names.provider}`);
   }
   const entry = ctx.documentFetch?.find((t) => t.provider === providerId);
   if (!entry) {
     const known = ctx.documentFetch?.map((t) => t.provider).join(', ') || 'none';
-    throw new Error(`document_fetch_provider "${providerId}" is not offered to this client (offered: ${known})`);
+    throw new Error(`${names.provider} "${providerId}" is not offered to this client (offered: ${known})`);
   }
   const allowed = allowedDocumentFetchActions(entry.state, entry.available, entry.clientOnWhatsapp);
   if (!allowed.includes(action)) {
     throw new Error(
-      `document_fetch_action "${action}" not allowed for provider "${providerId}" in state "${entry.state}" (allowed: ${allowed.join(', ') || 'none'})`,
+      `${names.action} "${action}" not allowed for provider "${providerId}" in state "${entry.state}" (allowed: ${allowed.join(', ') || 'none'})`,
     );
   }
   // Per-document consent: keep only keys that are actually pending for this
@@ -659,7 +669,7 @@ export function validateDocumentFetch(request: DocumentFetchRequest, ctx: Decisi
   const unknown = requested.filter((k) => !entry.documentKeys.includes(k));
   if (unknown.length > 0) {
     throw new Error(
-      `document_fetch_document_keys ${JSON.stringify(unknown)} are not pending for provider "${providerId}" (pending: ${entry.documentKeys.join(', ') || 'none'})`,
+      `${names.documentKeys} ${JSON.stringify(unknown)} are not pending for provider "${providerId}" (pending: ${entry.documentKeys.join(', ') || 'none'})`,
     );
   }
   const documentKeys = requested.length > 0 ? requested : entry.documentKeys;
@@ -677,7 +687,7 @@ export function quoteAppearsIn(quote: string, text: string): boolean {
 }
 
 /** Validates one evidence ref against the stored inbound messages; returns it normalized. */
-function validateEvidence(
+export function validateEvidence(
   evidence: { message_id: string; quote: string } | null,
   inboundTexts: Map<string, string>,
   what: string,
@@ -705,7 +715,7 @@ const PAPERS_RETIRED_BY_PRIVATE_SELLER = new Set(['payments_appendix', 'builder_
  * report), a builder seller adds the payments appendix. Everything else is
  * rejected by name; a file never settles anything beyond this.
  */
-function validateProvenByFile(
+export function validateProvenByFile(
   fileId: string,
   change:
     | { kind: 'retire'; row: TypedRow }
@@ -770,7 +780,7 @@ function validateProvenByFile(
  * whether or not the planner listed it. Instances on any other evidence are
  * returned as they are.
  */
-function instancesOnSelfEvidentFile(instances: ResolvedInstance[], evidence: EvidenceRef, intake: IntakeDecisionState): ResolvedInstance[] {
+export function instancesOnSelfEvidentFile(instances: ResolvedInstance[], evidence: EvidenceRef, intake: IntakeDecisionState): ResolvedInstance[] {
   if (!('source' in evidence) || evidence.source !== 'self_evident_file') return instances;
   const proof = intake.selfEvidentFiles?.get(evidence.file_id);
   if (!proof) return instances;
@@ -934,14 +944,14 @@ function statedCostTargetFault(row: TypedRow | undefined, documentId: string): s
 }
 
 /** A row that may take a company, or the reason it may not (openspec `item-company-clarification`). */
-function setCompanyTargetFault(row: TypedRow | undefined, documentId: string): string | null {
+function setCompanyTargetFault(row: TypedRow | undefined, documentId: string, tool: string): string | null {
   if (!row) return `document ${documentId} is not an already-resolved catalog row of this client`;
   if (row.status !== 'pending') return `document ${documentId} is ${row.status} — only a pending row can take a company`;
   if (!isInstitutionBound(row.typeKey)) {
     return `document ${documentId} is a ${row.typeKey ?? 'ad-hoc'} row — only a bank, fund or policy row (an institution-bound type) names a company`;
   }
   if (!rowCompanyUnknown({ name: row.name ?? '', type_key: row.typeKey, status: row.status })) {
-    return `document ${documentId} already names a company ("${row.name ?? ''}") — set_company only fills a row whose line says the company is unknown`;
+    return `document ${documentId} already names a company ("${row.name ?? ''}") — ${tool} only fills a row whose line says the company is unknown`;
   }
   return null;
 }
@@ -952,6 +962,8 @@ export interface SetCompanyRequest {
   /** The company as the client named it. */
   company: string;
   evidence: { message_id: string; quote: string } | null;
+  /** The name the model called the tool by; `set_company` when absent. */
+  tool?: string;
 }
 
 /**
@@ -968,10 +980,11 @@ export interface SetCompanyRequest {
  */
 export function validateSetCompany(request: SetCompanyRequest, ctx: DecisionContext, checks: GateCheck[]): CompanySetting {
   const intake = ctx.intake;
-  if (!intake) throw new Error('set_company is not applicable to this agent');
-  const what = `set_company of ${request.documentId}`;
+  const tool = request.tool ?? 'set_company';
+  if (!intake) throw new Error(`${tool} is not applicable to this agent`);
+  const what = `${tool} of ${request.documentId}`;
   const row = intake.typedRows.find((r) => r.id === request.documentId);
-  const fault = setCompanyTargetFault(row, request.documentId);
+  const fault = setCompanyTargetFault(row, request.documentId, tool);
   checks.push(
     check('set_company_row_allows', fault === null, fault && `${what}: ${fault}`, {
       observed: row ? `"${row.name ?? ''}", status ${row.status}` : 'unknown document',
@@ -1381,18 +1394,18 @@ export interface TeamQuestionRequest {
  * inbound of this thread. The run rules (once per run, before the message)
  * live in decisionJudge.ts (`judgeAskTeam`).
  */
-export function validateTeamQuestion(ask: TeamQuestionRequest, ctx: DecisionContext): TeamQuestionDecision {
+export function validateTeamQuestion(ask: TeamQuestionRequest, ctx: DecisionContext, tool = 'ask_team'): TeamQuestionDecision {
   const question = ask.question.trim();
-  if (question === '') throw new Error('ask_team: the question is empty — write the question for the team member, or drop the call');
+  if (question === '') throw new Error(`${tool}: the question is empty — write the question for the team member, or drop the call`);
   if (ctx.openTeamQuestion) {
     throw new Error(
-      `ask_team: a question for the team is already open since ${ctx.openTeamQuestion.askedAt.toISOString().slice(0, 16).replace('T', ' ')} ("${ctx.openTeamQuestion.question.slice(0, 120)}") — do not ask again; tell the client the office is still checking if they ask, and continue with the rest`,
+      `${tool}: a question for the team is already open since ${ctx.openTeamQuestion.askedAt.toISOString().slice(0, 16).replace('T', ' ')} ("${ctx.openTeamQuestion.question.slice(0, 120)}") — do not ask again; tell the client the office is still checking if they ask, and continue with the rest`,
     );
   }
-  assertNoFenceToken(`${ask.question} ${ask.why}`, ctx, 'ask_team: the question');
+  assertNoFenceToken(`${ask.question} ${ask.why}`, ctx, `${tool}: the question`);
   const cited = ask.evidenceMessageId.trim();
   if (cited !== '' && ctx.intake && !ctx.intake.inboundTexts.has(cited)) {
-    throw new Error(`ask_team: evidence_message_id "${cited}" is not an inbound message of this thread — cite a real message id or ''`);
+    throw new Error(`${tool}: evidence_message_id "${cited}" is not an inbound message of this thread — cite a real message id or ''`);
   }
   return { question, reason: ask.why.trim(), evidenceMessageId: cited === '' ? null : cited };
 }

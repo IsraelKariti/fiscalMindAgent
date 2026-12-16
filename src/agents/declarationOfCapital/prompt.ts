@@ -27,6 +27,7 @@ import type { InputBlocks } from '../../llm/wireRequest.js';
 import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
 import { waitingReminder } from './weeklyReminder.js';
 import { CAPITAL_PROFILE } from './profile.js';
+import { DECISION_TOOLS, offeredName, type DecisionTool } from './decisionTools.js';
 
 /**
  * The fenced sections the platform itself writes. The input-safety rule names
@@ -174,8 +175,8 @@ const NO_SPOUSE_TEXT = 'none on file';
 /** The state of the list as INTAKE STATUS says it: one of three sentences. */
 const LIST_STATE_TEXT = {
   questionsOpen: (count: string | number): string => `שאלות קבועות שטרם נענו (מקטע ${INTAKE_QUESTIONS_SECTION}): ${count} — עדיין אין להשלים את היעד.`,
-  settled:
-    'מצב הרשימה: כל המסמכים הוסדרו — סיים את הריצה בקריאה ל-goal_complete. אין לשלוח הודעת סיכום ואין לבקש מהלקוח אישור. חריג יחיד: קובץ שהתקבל, אינו תואם לאף פריט ברשימה ועדיין לא בורר עם הלקוח - שאל עליו קודם, בהודעה רגילה.',
+  settled: (finishTool: string): string =>
+    `מצב הרשימה: כל המסמכים הוסדרו — סיים את הריצה בקריאה ל-${finishTool}. אין לשלוח הודעת סיכום ואין לבקש מהלקוח אישור. חריג יחיד: קובץ שהתקבל, אינו תואם לאף פריט ברשימה ועדיין לא בורר עם הלקוח - שאל עליו קודם, בהודעה רגילה.`,
   open: 'מצב הרשימה: יש מסמכים שטרם הוסדרו — עדיין אין להשלים את היעד.',
 } as const;
 
@@ -185,6 +186,9 @@ const DUE_DISTANCE_TEXT = {
   today: 'TODAY',
   overdue: (days: string | number): string => `${days} day(s) OVERDUE`,
 } as const;
+
+/** The three sentences LIST_STATE can be, with the finish tool as the type names it; the variables tab lists them. */
+export const listStateValues = (tools: readonly DecisionTool[] = DECISION_TOOLS): string[] => [LIST_STATE_TEXT.questionsOpen(N), LIST_STATE_TEXT.settled(offeredName('goal_complete', tools)), LIST_STATE_TEXT.open];
 
 /**
  * What each variable of the input-block texts stands for and when its value
@@ -220,7 +224,7 @@ export const INPUT_TEXT_VARIABLE_INFO: Record<InputTextVariable, { meaning: stri
   list_state: {
     meaning: 'מצב רשימת המסמכים, במשפט אחד: האם אפשר להשלים את היעד. אחד משלושה משפטים קבועים.',
     changes: 'שונה מלקוח ללקוח. משתנה כשהרשימה מתקדמת.',
-    values: [LIST_STATE_TEXT.questionsOpen(N), LIST_STATE_TEXT.settled, LIST_STATE_TEXT.open],
+    values: listStateValues(),
   },
   due_date: {
     meaning: 'התאריך שעד אליו צריך לאסוף את כל המסמכים, בכתיב YYYY-MM-DD.',
@@ -401,16 +405,18 @@ export function buildWhatsAppSection(
   wa: WaChannelState,
   /** The planner picks `send_at`; false for a type with fixed reminders, whose answers code sends (openspec `weekly-reminder`). */
   picksSendTime = true,
+  /** The tools the type offers: the lines name them as the model knows them. */
+  tools: readonly DecisionTool[] = DECISION_TOOLS,
 ): string {
   if (!wa.allowed) {
     // Dead in practice: plan.ts refuses to run the planner without a usable channel (loadWaChannelOrThrow).
     return `${fence(token, PLATFORM_SECTIONS.whatsapp)}\nstatus: UNAVAILABLE (${wa.unavailableReason ?? 'unavailable'}) — no message can be sent\n${endFence(token, PLATFORM_SECTIONS.whatsapp)}`;
   }
   const windowLine = wa.windowOpen
-    ? `24h window: OPEN — free-form messages (send_whatsapp_text) allowed until ${
+    ? `24h window: OPEN — free-form messages (${offeredName('send_whatsapp_text', tools)}) allowed until ${
         wa.windowClosesAt ? formatLocalDateTime(wa.windowClosesAt, env.ACCOUNTANT_TIMEZONE) : 'unknown'
       } local time${picksSendTime ? '; an explicit send_at must be before that (send_at "asap" always is)' : ''}.`
-    : `24h window: CLOSED — the client has not written on WhatsApp in the last 24h; only the approved templates of the ${PLATFORM_SECTIONS.whatsappTemplates} section may be sent (send_whatsapp_template).`;
+    : `24h window: CLOSED — the client has not written on WhatsApp in the last 24h; only the approved templates of the ${PLATFORM_SECTIONS.whatsappTemplates} section may be sent (${offeredName('send_whatsapp_template', tools)}).`;
   return `${fence(token, PLATFORM_SECTIONS.whatsapp)}\nstatus: ENABLED — the client agreed to receive WhatsApp messages\n${windowLine}\n${endFence(token, PLATFORM_SECTIONS.whatsapp)}`;
 }
 
@@ -419,10 +425,15 @@ export function buildWhatsAppSection(
  * its reason (openspec `weekly-reminder`): it stays through a client message,
  * so the run only acts to change or remove it. Empty when none waits.
  */
-export function buildFutureReminderSection(token: string, client: Pick<ClientRow, 'next_reminder_at' | 'next_reminder_reason'>, now: Date): string {
+export function buildFutureReminderSection(
+  token: string,
+  client: Pick<ClientRow, 'next_reminder_at' | 'next_reminder_reason'>,
+  now: Date,
+  tools: readonly DecisionTool[] = DECISION_TOOLS,
+): string {
   const next = waitingReminder(client, now);
   if (!next) return '';
-  const line = `You created a reminder for ${formatLocalDateTime(next.at, env.ACCOUNTANT_TIMEZONE)}. Reason: ${sanitizeInline(next.reason, 300)}. It stays as it is without any call. No longer relevant: remove_future_reminder. Another time: create_future_reminder.`;
+  const line = `You created a reminder for ${formatLocalDateTime(next.at, env.ACCOUNTANT_TIMEZONE)}. Reason: ${sanitizeInline(next.reason, 300)}. It stays as it is without any call. No longer relevant: ${offeredName('remove_future_reminder', tools)}. Another time: ${offeredName('create_future_reminder', tools)}.`;
   return `${fence(token, FUTURE_REMINDER_SECTION)}\n${line}\n${endFence(token, FUTURE_REMINDER_SECTION)}`;
 }
 
@@ -491,7 +502,8 @@ export function fetchItemLine(doc: { id: string; name: string; description: stri
  * clients this never applies to. `state` and `allowedActions` are derived by the
  * caller (loadDocumentFetchContexts) so the LLM only ever sees actions valid right now.
  */
-export function buildDocumentFetchSection(token: string, providers: DocumentFetchPromptInput[]): string {
+export function buildDocumentFetchSection(token: string, providers: DocumentFetchPromptInput[], tools: readonly DecisionTool[] = DECISION_TOOLS): string {
+  const fetchTool = offeredName('document_fetch', tools);
   const active = providers.filter((p) => p.available || p.state !== 'none');
   if (active.length === 0) return '';
 
@@ -514,7 +526,7 @@ export function buildDocumentFetchSection(token: string, providers: DocumentFetc
       ? `היקף המשיכה: המשיכה מ${p.siteNameHe} מביאה תמיד את כל המסמכים השנתיים שיש באתר לשנת המס (כל הסוגים שלמעלה), גם אם רק חלקם ברשימה — ההסכמה היא למשיכה עצמה, לא לכל מסמך בנפרד; אל תבקש מהלקוח לבחור ואל תקבע document_keys עבור מקור זה. מסמך שנמצא באתר ולא היה ברשימה מתווסף אליה אוטומטית אחרי המשיכה, והלקוח מקבל על כך הודעה.`
       : null;
     return [
-      `— מקור: ${p.siteNameHe} (document_fetch_provider: ${p.provider})`,
+      `— מקור: ${p.siteNameHe} (${fetchTool === 'document_fetch' ? 'document_fetch_provider' : 'provider'}: ${p.provider})`,
       'מסמכים במקור זה:',
       ...docLines,
       ...(p.documentTypes.some((d) => d.pending) ? [OWN_ACCOUNTS_ONLY_LINE] : []),
@@ -522,7 +534,7 @@ export function buildDocumentFetchSection(token: string, providers: DocumentFetc
       `status: ${p.state}`,
       otpLine,
       documentFetchStateGuidance(p.state, p),
-      `פעולות document_fetch (action) מותרות כעת עבור מקור זה: ${actions}.`,
+      `פעולות ${fetchTool} (action) מותרות כעת עבור מקור זה: ${actions}.`,
     ].join('\n');
   });
 
@@ -530,7 +542,7 @@ export function buildDocumentFetchSection(token: string, providers: DocumentFetc
     fence(token, PLATFORM_SECTIONS.documentFetch),
     blocks.join('\n\n'),
     '',
-    'פעולת משיכה נמסרת בקריאה אחת לכלי document_fetch (action, provider, document_keys). בכל מצב אחר, או כשאין פעולה לבצע, אל תקרא ל-document_fetch כלל.',
+    `פעולת משיכה נמסרת בקריאה אחת לכלי ${fetchTool} (action, provider, document_keys). בכל מצב אחר, או כשאין פעולה לבצע, אל תקרא ל-${fetchTool} כלל.`,
     endFence(token, PLATFORM_SECTIONS.documentFetch),
   ].join('\n');
 }
@@ -588,14 +600,19 @@ export function statedVehicleLine(doc: Pick<ClientDocumentRow, 'status' | 'resol
  * company manages it, and the sites that would then become fetchable (only
  * the ones this client can use now — computed by the caller) are named.
  */
-export function companyUnknownLine(doc: Pick<ClientDocumentRow, 'id' | 'name' | 'type_key' | 'status'>, sites: ReadonlyMap<string, string[]>): string | null {
+export function companyUnknownLine(
+  doc: Pick<ClientDocumentRow, 'id' | 'name' | 'type_key' | 'status'>,
+  sites: ReadonlyMap<string, string[]>,
+  tools: readonly DecisionTool[] = DECISION_TOOLS,
+): string | null {
   if (!rowCompanyUnknown(doc)) return null;
+  const companyTool = offeredName('set_company', tools);
   const names = sites.get(doc.id) ?? [];
   const fetchable =
     names.length > 0
-      ? ` אם הלקוח נוקב באחת מהחברות האלה - ${names.map((n) => sanitizeInline(n, 60)).join(', ')} - אז יחד עם \`set_company\`, באותה תשובה, אמור לו שאפשר למשוך את המסמך מאתר החברה עבורו (קוד חד-פעמי לנייד / למייל שלו) ושאל אם להמשיך כך, ואל תבקש ממנו להעלות אותו.`
+      ? ` אם הלקוח נוקב באחת מהחברות האלה - ${names.map((n) => sanitizeInline(n, 60)).join(', ')} - אז יחד עם \`${companyTool}\`, באותה תשובה, אמור לו שאפשר למשוך את המסמך מאתר החברה עבורו (קוד חד-פעמי לנייד / למייל שלו) ושאל אם להמשיך כך, ואל תבקש ממנו להעלות אותו.`
       : '';
-  return `חברה: לא ידועה — שאל את הלקוח באיזו חברה / גוף מנוהל הנכס (יחד עם בקשת המסמך, שאלה אחת), ורשום את תשובתו ב-\`set_company\` עם ציטוט.${fetchable}`;
+  return `חברה: לא ידועה — שאל את הלקוח באיזו חברה / גוף מנוהל הנכס (יחד עם בקשת המסמך, שאלה אחת), ורשום את תשובתו ב-\`${companyTool}\` עם ציטוט.${fetchable}`;
 }
 
 /** The section that holds each document type's requirements paragraph once (openspec `planner-static-type-requirements`). Not a platform section: like REQUIRED DOCUMENTS, where the paragraphs sat before. */
@@ -652,6 +669,7 @@ export function buildDocumentsSection(
   taxYear?: number,
   /** By row id, the fetch sites a company answer would unlock (openspec `item-company-clarification`). */
   companySites: ReadonlyMap<string, string[]> = new Map(),
+  tools: readonly DecisionTool[] = DECISION_TOOLS,
 ): string {
   // Retired rows (capital declaration: replaced by other documents via the
   // requirements ladder) are settled history — hidden from the model so they
@@ -700,7 +718,7 @@ export function buildDocumentsSection(
     // A pending fund/account/policy row that names no company (openspec
     // `item-company-clarification`): ask the client, and say which sites a
     // company answer would make fetchable.
-    const companyUnknown = companyUnknownLine(doc, companySites);
+    const companyUnknown = companyUnknownLine(doc, companySites, tools);
     if (companyUnknown) extras.push(companyUnknown);
     // A cost declaration the client stated in the chat (openspec
     // `chat-stated-cost`): settled with no file; the model never asks for it again.
@@ -820,12 +838,12 @@ export function buildIntakeQuestionsSection(token: string, questions: readonly I
  * Lives in `contents`: where the intake stands right now. The wording is the INTAKE STATUS
  * text file (shared/prompt/intake_status.md); this function computes the values and fills its variables.
  */
-export function buildIntakeSection(token: string, intake?: IntakePromptInput): string {
+export function buildIntakeSection(token: string, intake?: IntakePromptInput, tools: readonly DecisionTool[] = DECISION_TOOLS): string {
   if (!intake) return '';
   const questionsOpen = (intake.unansweredQuestions ?? 0) > 0;
   const values: Record<IntakeStatusVariable, string> = {
     unresolved_count: String(intake.unresolvedCount),
-    list_state: questionsOpen ? LIST_STATE_TEXT.questionsOpen(intake.unansweredQuestions ?? 0) : intake.allSettled ? LIST_STATE_TEXT.settled : LIST_STATE_TEXT.open,
+    list_state: questionsOpen ? LIST_STATE_TEXT.questionsOpen(intake.unansweredQuestions ?? 0) : intake.allSettled ? LIST_STATE_TEXT.settled(offeredName('goal_complete', tools)) : LIST_STATE_TEXT.open,
   };
   return [fence(token, PLATFORM_SECTIONS.intake), renderTemplate(INPUT_BLOCK_TEXTS.intake_status, values), endFence(token, PLATFORM_SECTIONS.intake)].join('\n');
 }
@@ -1431,15 +1449,15 @@ export function buildPrompt(
     [TYPE_REQUIREMENTS_SECTION, buildTypeRequirementsSection(token, taxYear, profile.catalog)],
     [PLATFORM_SECTIONS.whatsappTemplates, buildWhatsAppTemplatesSection(token, waState)],
     [PLATFORM_SECTIONS.identity, buildClientIdentitySection(token, client, clientIdOnFile)],
-    [PLATFORM_SECTIONS.intake, buildIntakeSection(token, intake)],
+    [PLATFORM_SECTIONS.intake, buildIntakeSection(token, intake, profile.tools)],
     [PLATFORM_SECTIONS.teamQuestions, buildTeamQuestionsSection(token, teamQuestions)],
-    [DOCUMENTS_SECTION, buildDocumentsSection(token, documents, taxYear, companySites)],
+    [DOCUMENTS_SECTION, buildDocumentsSection(token, documents, taxYear, companySites, profile.tools)],
     [INTAKE_QUESTIONS_SECTION, buildIntakeQuestionsSection(token, collector.questions ?? [])],
-    [PLATFORM_SECTIONS.documentFetch, buildDocumentFetchSection(token, documentFetch)],
+    [PLATFORM_SECTIONS.documentFetch, buildDocumentFetchSection(token, documentFetch, profile.tools)],
     [PLATFORM_SECTIONS.deadline, buildDeadlineSection(token, client, now)],
     [PLATFORM_SECTIONS.verification, buildVerificationResultsSection(token, verificationResults, afterVerification)],
-    [PLATFORM_SECTIONS.whatsapp, buildWhatsAppSection(token, waState, profile.followUps === 'planner')],
-    [FUTURE_REMINDER_SECTION, profile.followUps === 'planner' ? '' : buildFutureReminderSection(token, client, now)],
+    [PLATFORM_SECTIONS.whatsapp, buildWhatsAppSection(token, waState, profile.followUps === 'planner', profile.tools)],
+    [FUTURE_REMINDER_SECTION, profile.followUps === 'planner' ? '' : buildFutureReminderSection(token, client, now, profile.tools)],
     [PLATFORM_SECTIONS.runContext, buildRunContextSection(token, client, accountant, history, now)],
   ]);
   const stableSections = sectionsInLayoutOrder('stable', built);

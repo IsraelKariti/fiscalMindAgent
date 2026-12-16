@@ -1,6 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { isPlannerToolStep, stepGlyph } from '../web/src/components/stepGlyph.js';
+import { ANNUAL_REPORT_TOOL_STEPS, isPlannerToolStep, PLANNER_TOOL_STEP_LABELS, stepGlyph } from '../web/src/components/stepGlyph.js';
+import { stepSummaryOf } from '../web/src/components/stepSummary.js';
+import { ANNUAL_REPORT_TOOL_NAMES } from '../src/agents/annualReport/tools/names.js';
+import { ALL_TOOL_NAMES } from '../src/agents/declarationOfCapital/decisionTools.js';
+import type { AuditAction } from '../src/audit/audit.js';
 
 // openspec `conversation-trace`: a tool-call step shows a tool, a check a shield, a code-only step a gear.
 test('tool-call steps get the tool icon; checks the shield; code-only and legacy apply rows the gear', () => {
@@ -20,4 +24,18 @@ test('tool-call steps get the tool icon; checks the shield; code-only and legacy
 test('a critical row and an accountant email keep their own marks', () => {
   assert.equal(stepGlyph({ action: 'tie_file', severity: 'critical' }), '⛔');
   assert.equal(stepGlyph({ action: 'email.accountant_sent', severity: 'info' }, true), '✉️');
+});
+
+// openspec `annual-report-planner-tools`: the annual report agent writes its steps under its own tool names; the old rows keep the shared ones.
+test('every tool name of both agent types has an action type, a label, the tool icon and a summary', () => {
+  const ownNames = Object.keys(ANNUAL_REPORT_TOOL_NAMES) as (keyof typeof ANNUAL_REPORT_TOOL_NAMES)[];
+  // Typed as AuditAction: a tool name the trace does not know fails the type check.
+  const names: AuditAction[] = [...ALL_TOOL_NAMES, ...ownNames];
+  for (const name of names) {
+    assert.equal(typeof PLANNER_TOOL_STEP_LABELS[name], 'string', name);
+    assert.equal(stepGlyph({ action: name, severity: 'info' }), '🛠️', name);
+    assert.deepEqual(stepSummaryOf(name, { tool: name, applied: true }).map((row) => row.key), ['applied'], name);
+  }
+  const shared = new Set<string>(ALL_TOOL_NAMES);
+  assert.deepEqual([...ANNUAL_REPORT_TOOL_STEPS].sort(), ownNames.filter((name) => !shared.has(name)).sort());
 });

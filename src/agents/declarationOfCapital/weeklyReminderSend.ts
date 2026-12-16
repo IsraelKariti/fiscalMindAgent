@@ -35,20 +35,22 @@ function newestFileResultAt(documents: readonly { verification: Record<string, u
 /** load_reminder_state — what the conversation looks like now, as the junction reads it. */
 async function loadReminderState(ctx: AgentContext): Promise<ReminderState> {
   const { client } = ctx;
-  const [thread, questions, documents, waits] = await Promise.all([
+  const [thread, questions, documents, ...waits] = await Promise.all([
     messages.listFullThreadForClient(client.id),
     teamQuestions.listForClient(client.id),
     clientDocuments.listForClient(client.id),
+    // The step of the tool that ends a run with no message: under its own name, and under the shared name on rows from before 2026-12-16.
+    auditEvents.listForClientAction(client.id, 'end_run_without_sending_a_message'),
     auditEvents.listForClientAction(client.id, 'wait'),
   ]);
   const history = thread.filter((m) => m.status === 'sent' || m.status === 'received');
   const undelivered = thread.filter((m) => m.direction === 'outbound' && m.status !== 'sent' && m.plan_trigger !== 'weekly_reminder').map((m) => m.created_at.getTime());
   const closedAt = questions.flatMap((q) => (q.closed_at ? [q.closed_at.getTime()] : []));
-  const acceptedWaits = waits.filter((w) => w.detail['applied'] === true);
+  const acceptedWaits = waits.flat().filter((w) => w.detail['applied'] === true).map((w) => w.occurred_at.getTime());
   return {
     lastInboundAt: lastInboundMessageAt(history),
     lastDeliveredAt: lastDeliveredOutboundAt(history),
-    lastWaitAt: acceptedWaits.at(-1)?.occurred_at ?? null,
+    lastWaitAt: acceptedWaits.length > 0 ? new Date(Math.max(...acceptedWaits)) : null,
     questionClosedAt: closedAt.length > 0 ? new Date(Math.max(...closedAt)) : null,
     fileResultAt: newestFileResultAt(documents),
     undeliveredAnswerAt: undelivered.length > 0 ? new Date(Math.max(...undelivered)) : null,

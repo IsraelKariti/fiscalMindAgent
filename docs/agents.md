@@ -56,7 +56,9 @@ activation is not email-gated and no mailbox is required — the instance's
   (`notReady: 'no_wa_sender'`), and sources without a mapped phone column
   refuse to enroll (`'no_phone_column'`).
 - The planner is a tool loop over flat tool calls, not one JSON form (openspec
-  `planner-answer-tools`, 2026-10-14; the loop since 2026-11-27):
+  `planner-answer-tools`, 2026-10-14; the loop since 2026-11-27). This
+  paragraph is the capital declaration; the annual report has its own tools and
+  step runner, see "The annual report's tools" below.
   `decisionTools.ts` offers the same 15 tools in the same order on every
   request (`DECISION_TOOLS`, openspec `planner-static-tool-list` — the tools
   are the first part of the provider's cache prefix, so they never change): the
@@ -962,13 +964,42 @@ type ids alone live in the leaf `src/agents/collectorTypes.ts`
 | --- | --- | --- |
 | `catalog` | `CAPITAL_DOCUMENT_CATALOG` (17 types) | `ANNUAL_REPORT_DOCUMENT_CATALOG` (26 types, keys prefixed `ar_`; the source documents of Form 1301, from `docs/annual-report-documents.html`) |
 | `promptTemplate` | the files of `declarationOfCapital/prompt/` | the files of `annualReport/prompt/` |
-| `tools` | `DECISION_TOOLS` | `ANNUAL_REPORT_TOOLS`: no `state_cost` / `state_vehicle`, plus `record_answer` and three reminder tools; its own messages, `wait` and `ask_team` |
+| `tools` | `DECISION_TOOLS` (15) | `ANNUAL_REPORT_TOOLS` (17, `annualReport/tools/`): long names, each with its own check; no cost or vehicle statement, plus the recorded answer and three reminder tools |
+| `stepRunner` | `'grouped'` — `plan.ts` · `executeTurn` judges the checklist calls of a step as one unit | `'standalone'` — `standaloneStep.ts` judges every call alone |
+| `maxSteps` | 12 (`MAX_TOOL_TURNS`) | 50 |
 | `followUps` | `'planner'` — the planner writes every message and picks its time | `{ everyDays: 7 }` — the planner only answers; code sends the first message and the weekly reminder |
 | `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — seventeen predefined questions asked in the chat |
 | `questions` | none | `annualReport/questions.ts` (17 questions in the order of Form 1301; keys are stored, never rename one) |
 | `forWorkHe`, `yearContextHe`, `dateRuleHe` | the 31.12 valuation date wording | the tax-year wording; no date rule |
 | `features` | downloads, company clarification, chat-stated facts | downloads, company clarification |
 | `fetchTypeKey` | identity | the fund sites' `pension_provident` / `study_fund` map to `ar_pension_provident` / `ar_study_fund` |
+
+**The annual report's tools** (openspec `annual-report-planner-tools`). Each
+tool is one file part in `annualReport/tools/`: its name, description,
+parameters and `check`, which looks only at the call's own parameters and the
+state of that moment.
+
+- A document is added with `add_required_document_to_client_list` (one call
+  per document; on an open line the line becomes that document), a type is
+  closed with `mark_document_type_as_not_required`. Neither needs the other.
+  A second document with the same type and name is refused, with the id of the
+  one on the list.
+- `standaloneStep.ts` runs one step: answers, list, files, office question,
+  reminders, download, then the ending. Each call is judged on what the calls
+  before it left. A refused call changes nothing and stops nothing.
+- The files of one step are one group: one company split, one batch of checks,
+  an own verdict for each call.
+- A call that ends the run (the two messages, finish, decline, end without a
+  message) must be the only call of its step. Beside another call it is
+  refused and nothing is sent.
+- `nextStep.ts` adds a `NEXT STEP:` line to a result in four cases: an answer
+  whose lines are still open, a rejected file, a question to the office, and
+  nothing left open. It is advice; the checks hold without it.
+- The engine works with the shared name of a tool (`sharedNameOf`); the model,
+  the trace and the audit row carry the long name (`calledName`,
+  `annualReport/tools/names.ts`). The long names are stored, never rename one.
+- `evals/annualRun.ts` is the same step runner with the client in memory, so
+  the AI tests judge with the live checks.
 
 **Fixed messages of the annual report** (openspec `weekly-reminder`). The
 planner runs only when something waits for an answer. Everything else is code:

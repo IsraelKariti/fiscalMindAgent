@@ -4,7 +4,7 @@ import { runLlmCall, type LlmCallSpec, type TurnExecutor } from '../../llm/llmCa
 import type { LoopEnding } from '../../llm/toolLoop.js';
 import type { InputBlocks } from '../../llm/wireRequest.js';
 import type { DecisionContext } from './decisionSchema.js';
-import { endingCorrectionNote, TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson, type ToolCall } from './decisionTools.js';
+import { endingCorrectionNote, terminalToolNames, toolJsonSchemas, type DecisionToolJson, type ToolCall } from './decisionTools.js';
 
 /**
  * The planner's tools (openspec `planner-answer-tools`,
@@ -12,7 +12,8 @@ import { endingCorrectionNote, TERMINAL_TOOL_NAMES, toolJsonSchemas, type Decisi
  * every provider (decisionTools.ts · DECISION_TOOLS). The planner runs a
  * tool loop (llm/toolLoop.ts): the calls of every turn are judged and
  * executed by the caller's `execute` and answered with their results, until
- * an accepted terminal call ends the run, at most MAX_TOOL_TURNS turns.
+ * an accepted terminal call ends the run, at most `maxSteps` turns of the
+ * client's agent type (its collector profile).
  */
 
 export type { GeminiUsage };
@@ -56,7 +57,8 @@ export function buildDecisionCall({ systemInstruction, contents, inputBlocks, ct
       ...(inputBlocks ? { inputBlocks } : {}),
       tools,
       execute,
-      terminalTools: [...TERMINAL_TOOL_NAMES],
+      terminalTools: terminalToolNames(ctx.tools),
+      ...(ctx.maxSteps !== undefined ? { maxTurns: ctx.maxSteps } : {}),
       correctiveNote: endingCorrectionNote(ctx.tools),
       temperature: 0.3,
     },

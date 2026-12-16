@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 // openspec `annual-report-agent` + `intake-questions`: two collector agent
 // types share one engine. Each has a profile (catalog, prompt, tools,
 // questions); the annual report agent asks predefined questions in the chat
-// and records each answer with `record_answer`.
+// and records each answer; its tools each work alone (tests/annualReportTools.test.ts).
 
 for (const [key, value] of Object.entries({
   DATABASE_URL: 'postgres://test',
@@ -23,8 +23,10 @@ process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
 
 const { profileFor, profileOrCapital, isCollectorType, COLLECTOR_AGENT_TYPES } = await import('../src/agents/shared/collectorProfile.js');
 const { ALL_DOCUMENT_CATALOGS, catalogSeedRows, getCatalogType, isEmployerBound, isInstitutionBound } = await import('../src/agents/declarationOfCapital/catalog.js');
-const { DECISION_TOOLS, ANNUAL_REPORT_TOOLS, parseTurnCalls, toolJsonSchemas } = await import('../src/agents/declarationOfCapital/decisionTools.js');
-const { freshRunState, judgeGoalComplete, judgeRecordAnswer, judgeRun } = await import('../src/agents/declarationOfCapital/decisionJudge.js');
+const { ANNUAL_REPORT_TOOLS } = await import('../src/agents/annualReport/tools/index.js');
+const { finish, play, answer: answerCall, startTestRun } = await import('./annualRunHelper.js');
+const { DECISION_TOOLS, parseTurnCalls, toolJsonSchemas } = await import('../src/agents/declarationOfCapital/decisionTools.js');
+const { freshRunState, judgeGoalComplete, judgeRecordAnswer } = await import('../src/agents/declarationOfCapital/decisionJudge.js');
 const { buildIntakeQuestionsSection, buildIntakeSection, buildSystemPrompt, buildTypeRequirementsSection, INTAKE_QUESTIONS_SECTION } = await import(
   '../src/agents/declarationOfCapital/prompt.js'
 );
@@ -99,9 +101,11 @@ describe('collector profiles', () => {
 
 describe('the annual report tool list', () => {
   const NAMES = [
-    'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'ask_team',
-    'create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders', 'mark_collected', 'tie_file',
-    'set_required', 'add_instance', 'retire_document', 'set_company', 'document_fetch', 'record_answer',
+    'send_free_text_whatsapp_message_to_client', 'send_approved_whatsapp_template_to_client', 'finish_collection_because_everything_is_settled',
+    'stop_collection_because_client_declined', 'end_run_without_sending_a_message', 'ask_office_team_a_question',
+    'create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders', 'mark_document_as_received_outside_whatsapp',
+    'attach_received_file_to_required_document', 'add_required_document_to_client_list', 'mark_document_type_as_not_required',
+    'remove_document_from_client_list', 'set_managing_company_of_document', 'run_website_download_step', 'record_client_answer_to_intake_question',
   ];
 
   it('is the seventeen tools in the fixed order, without the chat-stated facts', () => {
@@ -112,16 +116,13 @@ describe('the annual report tool list', () => {
     assert.equal(toolJsonSchemas(ANNUAL.tools), toolJsonSchemas(ANNUAL.tools));
   });
 
-  // openspec `weekly-reminder`: the planner of this type only answers, so its messages, `wait` and `ask_team` are its own definitions, and it has three reminder tools.
-  const OWN = new Set(['send_whatsapp_text', 'send_whatsapp_template', 'wait', 'ask_team', 'record_answer', 'create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders']);
-
   it('the endings carry no send time and nothing about reminders; the reminder tools are the annual report\'s alone', () => {
     const tools = toolJsonSchemas(ANNUAL.tools);
     assert.ok(!JSON.stringify(tools).includes('send_at'));
     const params = (name: string) => Object.keys((tools.find((t) => t.name === name)!.parameters as { properties: Record<string, unknown> }).properties);
-    assert.deepEqual(params('send_whatsapp_text'), ['text', 'reasoning']);
-    assert.deepEqual(params('send_whatsapp_template'), ['template_id', 'variables', 'reasoning']);
-    assert.deepEqual(params('wait'), ['reason']);
+    assert.deepEqual(params('send_free_text_whatsapp_message_to_client'), ['text', 'reasoning']);
+    assert.deepEqual(params('send_approved_whatsapp_template_to_client'), ['template_id', 'variables', 'reasoning']);
+    assert.deepEqual(params('end_run_without_sending_a_message'), ['reason']);
     assert.deepEqual(params('create_future_reminder'), ['when', 'reason']);
     assert.deepEqual(params('remove_future_reminder'), ['reason']);
     assert.deepEqual(params('stop_weekly_reminders'), ['reason']);
@@ -133,12 +134,11 @@ describe('the annual report tool list', () => {
     assert.deepEqual(ANNUAL.followUps, { everyDays: 7 });
   });
 
-  it('the other shared tools are the very definitions the capital list sends', () => {
-    const capital = new Map(toolJsonSchemas().map((t) => [t.name, JSON.stringify(t)]));
-    for (const tool of toolJsonSchemas(ANNUAL.tools)) {
-      if (!OWN.has(tool.name)) assert.equal(JSON.stringify(tool), capital.get(tool.name), tool.name);
-    }
-    assert.equal(capital.has('record_answer'), false);
+  it('the two lists share no definition: each type has its own', () => {
+    assert.equal(CAPITAL.stepRunner, 'grouped');
+    assert.equal(ANNUAL.stepRunner, 'standalone');
+    const capital = new Set(toolJsonSchemas().map((t) => t.name as string));
+    for (const tool of toolJsonSchemas(ANNUAL.tools)) assert.equal(capital.has(tool.name), false, tool.name);
   });
 
   it('a tool outside the list of the type is refused as not offered', () => {
@@ -148,7 +148,7 @@ describe('the annual report tool list', () => {
     assert.match(stated.faults[0]!.reason, /tool "state_cost" is not offered in this request/);
     // A website download is accepted for the type when one is offered to the client.
     const withFetch: DecisionContext = { ...annual, documentFetch: [{ provider: 'israel_tax_authority', state: 'none', available: true, clientOnWhatsapp: true, documentKeys: ['form_106'] }] };
-    const fetch = { name: 'document_fetch', args: { provider: 'israel_tax_authority', action: 'client_agreed', document_keys: ['form_106'] } };
+    const fetch = { name: 'run_website_download_step', args: { provider: 'israel_tax_authority', action: 'client_agreed', document_keys: ['form_106'] } };
     assert.equal(parseTurnCalls([fetch], withFetch).faults.length, 0);
     assert.match(parseTurnCalls([fetch], annual).faults[0]!.reason, /no website download is offered/);
     const capital: DecisionContext = { windowOpen: true, templates: [] };
@@ -161,7 +161,7 @@ describe('the annual report prompt', () => {
   it('names the questions section in the doctrine and never the capital declaration', () => {
     const prompt = buildSystemPrompt(2025, NOW, ANNUAL);
     assert.ok(prompt.includes(INTAKE_QUESTIONS_SECTION));
-    assert.ok(prompt.includes('record_answer'));
+    assert.ok(prompt.includes('record_client_answer_to_intake_question'));
     assert.ok(prompt.includes('2025'));
     assert.equal(prompt.includes('{{'), false);
     assert.equal(/הצהרת ה?הון/.test(prompt), false);
@@ -303,24 +303,14 @@ describe('intake questions', () => {
     assert.equal(judgeGoalComplete(complete, { hasDocuments: true, allSettled: true }, freshRunState()).ok, true);
   });
 
-  it('a whole run: the answers are judged first, and the last answer lets the goal complete', () => {
-    const oneOpen = ctx({
-      questions: questions.map((q) => ({ key: q.key, text: q.text, answered: q.key !== 'donations' })),
-      intake: { ...ctx().intake!, allSettled: true },
-    });
-    const run = judgeRun(
-      [
-        { name: 'goal_complete', args: { reasoning: 'הכול הוסדר' } },
-        { name: 'record_answer', args: { question_key: 'donations', answer: 'לא תרם', quote: 'לא תרמתי השנה' } },
-      ],
-      oneOpen,
-    );
-    assert.deepEqual(run.answers, [{ questionKey: 'donations', answer: 'לא תרם', quote: 'לא תרמתי השנה', messageId: 'msg-2' }]);
-    assert.equal(run.ending, 'goal_complete');
-    assert.deepEqual(run.refusals, []);
-    const refused = judgeRun([{ name: 'goal_complete', args: { reasoning: 'הכול הוסדר' } }], oneOpen);
-    assert.equal(refused.ending, 'none');
-    assert.match(refused.refusals[0]!.reason, /still unanswered: donations/);
+  it('a whole run: the last answer lets the goal complete in the next step, and not before it', async () => {
+    const client = { messages: { 'msg-2': 'לא תרמתי השנה' }, lines: [], openLines: false, answered: questions.map((q) => q.key).filter((k) => k !== 'donations') };
+    const run = startTestRun(client);
+    await play(run, [finish], [answerCall('donations', 'לא תרמתי השנה', 'לא תרם')], [finish]);
+    const { answers, ending, correctedRefusals } = run.outcome();
+    assert.deepEqual(answers, [{ questionKey: 'donations', answer: 'לא תרם', quote: 'לא תרמתי השנה', messageId: 'msg-2' }]);
+    assert.equal(ending, 'goal_complete');
+    assert.match(correctedRefusals[0]!.reason, /still unanswered: donations/);
   });
 });
 

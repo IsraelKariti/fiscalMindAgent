@@ -209,6 +209,8 @@ function PromptVariant({ prompt, many }: { prompt: LlmStage['prompts'][number]; 
           {/* Prompt files are markdown: rendered, with the {{placeholders}} still highlighted. */}
           <MarkdownPane tone="system" text={prompt.systemPrompt} highlightPlaceholders />
           {prompt.schema && <SchemaBlock schema={prompt.schema} variant={prompt.variant} />}
+          {/* The annual report planner: its own tool names, ending tools and step limit. */}
+          {prompt.tools && <ToolsBlock tools={prompt.tools} continuation={prompt.continuation} />}
         </>
       )}
     </div>

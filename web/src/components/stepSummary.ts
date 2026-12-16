@@ -11,6 +11,8 @@
  * header / checks section, never here.
  */
 
+import { ANNUAL_REPORT_TOOL_STEPS } from './stepGlyph.js';
+
 export type SummaryRow = { key: string; value: string } | { key: string; items: string[] };
 
 type Detail = Record<string, unknown>;
@@ -329,7 +331,7 @@ const toolStepRows: Mapping = (d) => ({
   rows: (['applied', 'rolled', 'alreadyProvided', 'refused', 'beforeVerdict'] as const).filter((k) => typeof d[k] === 'boolean').map((k) => yesNo(k, d[k])),
   consumed: ['tool', 'applied', 'rolled', 'alreadyProvided', 'refused', 'beforeVerdict'],
 });
-for (const tool of ['set_required', 'resolve_document' /* pre-rename rows */, 'add_instance', 'retire_document', 'set_company', 'record_answer', 'state_cost', 'state_vehicle', 'attestation', 'tie_file', 'mark_collected', 'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'document_fetch', 'tax_fetch' /* pre-rename rows */, 'conclude', 'ask_team', 'create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders']) {
+for (const tool of ['set_required', 'resolve_document' /* pre-rename rows */, 'add_instance', 'retire_document', 'set_company', 'record_answer', 'state_cost', 'state_vehicle', 'attestation', 'tie_file', 'mark_collected', 'send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'document_fetch', 'tax_fetch' /* pre-rename rows */, 'conclude', 'ask_team', 'create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders', ...ANNUAL_REPORT_TOOL_STEPS]) {
   MAPPINGS[tool] = toolStepRows;
 }
 

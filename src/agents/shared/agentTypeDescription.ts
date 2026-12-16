@@ -1,10 +1,11 @@
-import { TERMINAL_TOOL_NAMES, toolJsonSchemas, type DecisionToolJson } from '../declarationOfCapital/decisionTools.js';
+import { terminalToolNames, toolJsonSchemas, type DecisionTool, type DecisionToolJson } from '../declarationOfCapital/decisionTools.js';
 import {
   INTAKE_QUESTIONS_SECTION,
   PLANNER_CACHE_BOUNDARY_GROUPS,
   PROMPT_PLACEHOLDER_CHANGES,
   PROMPT_PLACEHOLDER_MEANINGS,
   INPUT_TEXT_VARIABLE_INFO,
+  listStateValues,
   SYSTEM_BLOCK_SEPARATOR,
   plannerInputSectionsFor,
   systemPromptBlocks,
@@ -111,8 +112,9 @@ function systemVariables(sections: SystemBlockSection[]): AgentTypeVariable[] {
 /**
  * The variables of the input blocks whose wording is a text file: in the order of the blocks in the
  * request and, inside a block, in the order its text writes them. A name two texts hold is one variable.
+ * The list state names the finish tool as the type offers it.
  */
-function inputVariables(sections: readonly PlannerInputSection[]): AgentTypeVariable[] {
+function inputVariables(sections: readonly PlannerInputSection[], tools: readonly DecisionTool[]): AgentTypeVariable[] {
   const info: Record<string, { meaning: string; changes: string; values?: readonly string[] }> = INPUT_TEXT_VARIABLE_INFO;
   const byName = new Map<string, AgentTypeVariable>();
   for (const { textId } of sections) {
@@ -121,7 +123,7 @@ function inputVariables(sections: readonly PlannerInputSection[]): AgentTypeVari
       const known = byName.get(name);
       if (known) known.places.push(textId);
       else {
-        const values = info[name]?.values;
+        const values = name === 'list_state' ? listStateValues(tools) : info[name]?.values;
         byName.set(name, { name, meaning: info[name]?.meaning ?? '', changes: info[name]?.changes ?? '', group: 'input', places: [textId], ...(values ? { values: [...values] } : {}) });
       }
     }
@@ -138,7 +140,7 @@ function inputVariables(sections: readonly PlannerInputSection[]): AgentTypeVari
 export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheTtl): AgentTypeDescription | undefined {
   const profile = profileFor(agentType);
   if (!profile) return undefined;
-  const terminal = new Set<string>(TERMINAL_TOOL_NAMES);
+  const terminal = new Set<string>(terminalToolNames(profile.tools));
   const blocks = systemPromptBlocks(undefined, now, profile);
   const ownBlocks: Partial<Record<SystemBlockKey, string>> = { scheduling_contract: profile.ownBlocks?.scheduling_contract?.id, calendar: profile.ownBlocks?.calendar?.id };
   // The instructions carry one mark, at their end.
@@ -163,7 +165,7 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
     agentType: profile.agentType,
     systemBlocks,
     systemBlockSeparator: SYSTEM_BLOCK_SEPARATOR,
-    variables: [...systemVariables(systemBlocks.flatMap((block) => block.sections)), ...inputVariables(sections)],
+    variables: [...systemVariables(systemBlocks.flatMap((block) => block.sections)), ...inputVariables(sections, profile.tools)],
     inputBlocks: sections.map(({ name, group, holds, presentWhen, oneBlockPer, textId }) => ({
       name,
       group,

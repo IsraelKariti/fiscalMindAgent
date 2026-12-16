@@ -38,6 +38,7 @@ import { lostFilesByMessage } from './lostFiles.js';
 import { isListSettled, isSettledStatus } from './goalCompletion.js';
 import {
   addInstanceDetail,
+  anchorIdOf,
   askTeamDetail,
   attributeCollectionOutcome,
   concludeDetail,
@@ -50,6 +51,8 @@ import {
   stateVehicleDetail,
   documentFetchDetail,
   tieResultText,
+  recordedAnswerText,
+  toolHeader,
   toolResultText,
   reminderToolDetail,
   waitDetail,
@@ -62,8 +65,9 @@ import type { ExecuteOutcome } from '../../llm/toolLoop.js';
 import { vehicleFactsLine } from './vehicleDeclaration.js';
 import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { decide, type DecideResult } from './decide.js';
-import { describeCall, describeCalls, inExecutionOrder, isChecklistTool, isReminderTool, isTerminalTool, parseTurnCalls, type ParsedToolCall, type ToolCall } from './decisionTools.js';
-import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeRecordAnswer, judgeReminderTool, judgeTies, judgeWait, type RecordedAnswer, type RunJudgeState } from './decisionJudge.js';
+import { calledName, describeCall, describeCalls, inExecutionOrder, isChecklistTool, isReminderTool, isTerminalTool, parseTurnCalls, type ParsedToolCall, type ToolCall } from './decisionTools.js';
+import { runStandaloneStep, type HostOutcome, type ReceivedCall, type StandaloneHost } from './standaloneStep.js';
+import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeRecordAnswer, judgeReminderTool, judgeTies, judgeWait, type LiveGoalState, type RecordedAnswer, type ReminderStep, type RunJudgeState } from './decisionJudge.js';
 import {
   allowedDocumentFetchActions,
   type DecisionContext,
@@ -173,7 +177,7 @@ function judgeStateOf(state: RunState): RunJudgeState {
     asked: state.asked,
     fetchSet: state.pendingFetch !== null,
     tied: state.tied,
-    endedBy: state.ended?.call.name ?? null,
+    endedBy: state.ended ? calledName(state.ended.call) : null,
   };
 }
 
@@ -226,6 +230,13 @@ interface PlanRun {
   /** While set, tool steps are buffered (PendingStep) instead of written — flushed with the verdicts after verification. */
   deferSteps: boolean;
   pendingSteps: PendingStep[];
+  /**
+   * Set while a step of a `standalone` type runs (standaloneStep.ts): the tool steps wait here, one per call,
+   * and are written when the whole step is done, with the final result text (the next step included).
+   */
+  heldSteps: Map<ParsedToolCall, PendingStep> | null;
+  /** Checks the files of a step; the database tests put a fixed verdict here instead of the model call. */
+  verify: typeof verifyBatch;
 }
 
 /** A row this turn created, with the `add_instance` call it came from (anchor + instance name) so its step can be written once the files are assigned. */
@@ -234,6 +245,8 @@ interface CreatedRow extends NewRowFiles {
   row: ClientDocumentRow;
   anchorId: string;
   instanceName: string;
+  /** The call that made the row, when the step ran it on its own (standaloneStep.ts): it is found without the names. */
+  call?: ParsedToolCall;
 }
 
 /** What the apply steps changed on the checklist in one turn. */
@@ -328,6 +341,7 @@ function runEndingOf(ended: RunEnded, turns: number): RunEnding {
  * with the refusal and the turn goes on. One `validate_message` row per turn.
  */
 async function executeTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: number): Promise<ExecuteOutcome> {
+  if (run.profile.stepRunner === 'standalone') return executeStandaloneTurn(run, rawCalls, turn);
   const ctx = buildDecisionContext(run);
   const { accepted, faults } = parseTurnCalls(rawCalls, ctx);
   const results = new Map<number, string>();
@@ -345,7 +359,7 @@ async function executeTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: nu
     if (f.tool) recordRefusedStep(run, { name: f.tool, args: asRecord(f.call.args), index: f.index, turn }, f.reason);
   }
   if (run.state.ended) {
-    for (const call of run.calls) refuseCall(run, call, `the run already ended with ${run.state.ended.call.name} — nothing runs after the ending`);
+    for (const call of run.calls) refuseCall(run, call, `the run already ended with ${calledName(run.state.ended.call)} — nothing runs after the ending`);
   } else {
     await runRecordAnswers(run, ctx);
     await runChecklistUnits(run, ctx, checks);
@@ -371,6 +385,165 @@ async function executeTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: nu
     results: rawCalls.map((c, i) => ({ ...(c.id !== undefined ? { id: c.id } : {}), name: c.name, output: results.get(i) ?? 'done' })),
     ended,
   };
+}
+
+/**
+ * One step of a type whose tools each work alone (openspec
+ * `annual-report-planner-tools`): standaloneStep.ts decides — the order, the
+ * check of every call, the ending call that must be alone, the next step — and
+ * the host below does the work with the same executors as `executeTurn`. The
+ * trace steps are written at the end, so each carries the text the model got.
+ * The drafting stamp is renewed, so a long run is not shown as stuck.
+ */
+async function executeStandaloneTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: number): Promise<ExecuteOutcome> {
+  run.turnResults = new Map();
+  run.turnDetails = new Map();
+  run.turnChanges = emptyChecklistChanges();
+  run.turnHadTies = false;
+  run.heldSteps = new Map();
+  const decides = new Map(run.profile.questions.map((q) => [q.key, q.decides]));
+  try {
+    const { faults, results } = await runStandaloneStep(rawCalls, standaloneHost(run), (key) => decides.get(key) ?? []);
+    for (const { call, refused, result } of results) {
+      if (refused) refuseCall(run, call, result.slice('refused: '.length));
+      const held = run.heldSteps.get(call);
+      if (held) held.detail = { ...held.detail, result };
+    }
+    for (const f of faults) {
+      // A known tool with bad arguments still gets its step; an unknown tool has no step name.
+      if (f.tool) recordRefusedStep(run, { name: f.tool, ...(f.calledAs ? { calledAs: f.calledAs } : {}), args: asRecord(f.call.args), index: f.index, turn }, f.reason);
+    }
+    const nameOf = (id: string) => docName(run, id) ?? fileName(run, id);
+    const outputs = new Map<number, string>([...faults.map((f) => [f.index, `refused: ${f.reason}`] as const), ...results.map((r) => [r.call.index ?? -1, r.result] as const)]);
+    const ended = run.state.ended;
+    recordGateRow(run, turn, faults.length === 0 && results.every((r) => !r.refused), [
+      check('tool_calls', faults.length === 0, faults.length > 0 ? faults.map((f) => f.reason).join(' · ').slice(0, 500) : null, { observed: describeCalls(rawCalls) }),
+      ...results.map((r) => check('business_rules', !r.refused, r.refused ? r.result.slice('refused: '.length) : null, { observed: describeCall(r.call, nameOf) })),
+      ...(ended ? [check('ending', true, null, { observed: calledName(ended.call) })] : []),
+    ]);
+    if (!ended) await clients.markDraftingStarted(run.clientId);
+    // The trace shows the calls in the order they were decided; a step that waited for this one (the website download) comes before them.
+    const held = run.heldSteps;
+    const decided = new Set(results.map((r) => r.call));
+    const inOrder = [...[...held.values()].filter((s) => !decided.has(s.call)), ...results.flatMap((r) => held.get(r.call) ?? [])];
+    run.heldSteps = new Map(inOrder.map((s) => [s.call, s]));
+    return {
+      results: rawCalls.map((c, i) => ({ ...(c.id !== undefined ? { id: c.id } : {}), name: c.name, output: outputs.get(i) ?? 'done' })),
+      ended: ended !== null,
+    };
+  } finally {
+    const held = run.heldSteps;
+    run.heldSteps = null;
+    for (const step of held.values()) writeStep(run, step.call, step.detail, step.target);
+    // One email for all the documents of the step the client says the office already holds.
+    if (run.turnChanges.claimedAtCreation.length > 0) notifyClaimed(run, run.turnChanges.claimedAtCreation);
+  }
+}
+
+/**
+ * A run whose steps the caller writes itself, with no model call: the database
+ * tests of the standalone step (tests/annualStepDb.test.ts). `verify` stands in
+ * for the file check, which is a model call.
+ */
+export async function startRunWithoutModel(ctx: AgentContext, verify: typeof verifyBatch): Promise<(calls: readonly ToolCall[]) => Promise<ExecuteOutcome>> {
+  const run = await loadPlanningContext(ctx);
+  run.verify = verify;
+  let turn = 0;
+  return (calls) => executeTurn(run, calls, ++turn);
+}
+
+/** The database side of one standalone step: every accepted call through the executors both types share. */
+function standaloneHost(run: PlanRun): StandaloneHost {
+  const done = (call: ParsedToolCall): HostOutcome => {
+    const result = run.turnResults.get(call) ?? 'done';
+    return result.startsWith('refused: ') ? { refused: true, reason: result.slice('refused: '.length) } : { refused: false, result };
+  };
+  return {
+    view: () => ({
+      ctx: buildDecisionContext(run),
+      lines: run.documents.map((d) => ({ id: d.id, name: d.name, status: d.status, typeKey: d.type_key, multiInstance: (d.type_key ? getCatalogType(d.type_key)?.multiInstance : undefined) ?? false })),
+      files: run.files,
+      state: judgeStateOf(run.state),
+      live: liveGoalStateOf(run),
+      trigger: run.ctx.hints?.trigger ?? null,
+    }),
+    run: async (call, action) => {
+      run.calls = [call];
+      switch (action.kind) {
+        case 'record_answer':
+          await applyRecordedAnswer(run, action.answer, call);
+          return { refused: false, result: run.turnResults.get(call) ?? 'recorded', event: { kind: 'answer_recorded', questionKey: action.answer.questionKey } };
+        case 'change_list':
+          return (await changeListAlone(run, call, action.changes)) ? done(call) : { refused: true, reason: `the list changed in the meantime, so ${calledName(call)} did nothing — nothing was lost; look at the line again before you repeat the call` };
+        case 'ask_office':
+          await applyAskTeam(run, action.question, call);
+          return { refused: false, result: run.turnResults.get(call) ?? 'done', ...(run.state.asked ? { event: { kind: 'office_asked' as const } } : {}) };
+        case 'reminder': {
+          const refusal = await applyReminder(run, action.step, call);
+          return refusal === null ? done(call) : { refused: true, reason: refusal };
+        }
+        case 'website_download':
+          noteDocumentFetch(run, action.decision, call);
+          return done(call);
+        default:
+          // An ending: the same executors, which end the run or answer with the refusal.
+          await runTerminals(run, buildDecisionContext(run));
+          return done(call);
+      }
+    },
+    receive: async (received) => {
+      const verdicts = await receiveTogether(run, received);
+      return new Map(received.map(({ call }) => [call, verdicts.has(call) ? { ...done(call), ...(verdicts.get(call) === 'reopened' ? { event: { kind: 'file_rejected' as const } } : {}) } : done(call)]));
+    },
+  };
+}
+
+/**
+ * One list call of a standalone step: the write, the list read again, and the
+ * step. A document added with files gets its step with the files
+ * (`receiveTogether`). False when the line changed between the check and the
+ * write: nothing was written.
+ */
+async function changeListAlone(run: PlanRun, call: ParsedToolCall, decision: NormalizedChanges): Promise<boolean> {
+  const own = emptyChecklistChanges();
+  await applyResolutions(run, decision, own);
+  await applyCompanies(run, decision, own);
+  await applyAdditions(run, decision, own);
+  await applyRetirements(run, decision, own);
+  if (own.applied === 0) return false;
+  run.state.changed = true;
+  run.turnChanges.claimedAtCreation.push(...own.claimedAtCreation);
+  own.claimedAtCreation = [];
+  await settleChecklistChanges(run, own);
+  await reloadSnapshot(run);
+  const created = own.createdWithFiles[0];
+  if (created) {
+    created.call = call;
+    run.turnChanges.createdWithFiles.push(created);
+    if (created.fileIds.length === 0) recordAddInstanceSteps(run, own, { pairs: [], refused: [] });
+  }
+  return true;
+}
+
+/** The files of a standalone step as one group: one split, one batch of checks. Returns the verdict of each call that has one. */
+async function receiveTogether(run: PlanRun, received: readonly ReceivedCall[]): Promise<Map<ParsedToolCall, TieVerdict['outcome']>> {
+  run.calls = received.map((r) => r.call);
+  const own = new Set(run.calls);
+  const actions = received.flatMap((r) => (r.action.kind === 'receive' ? [r.action] : []));
+  await collectAndVerify(
+    run,
+    {
+      matched_files: actions.flatMap((a) => (a.file ? [a.file] : [])),
+      collected_document_ids: [...new Set(actions.flatMap((a) => (a.outsideDocumentId ? [a.outsideDocumentId] : [])))],
+    },
+    { ...emptyChecklistChanges(), createdWithFiles: run.turnChanges.createdWithFiles.filter((c) => c.call !== undefined && own.has(c.call)) },
+  );
+  const verdicts = new Map<ParsedToolCall, TieVerdict['outcome']>();
+  for (const call of run.calls) {
+    const verdict = run.turnDetails.get(call)?.['verdict'];
+    if (typeof verdict === 'string') verdicts.set(call, verdict as TieVerdict['outcome']);
+  }
+  return verdicts;
 }
 
 function asRecord(v: unknown): Record<string, unknown> {
@@ -433,16 +606,20 @@ async function runChecklistUnits(run: PlanRun, ctx: DecisionContext, checks: Gat
  * result. The snapshot (documents, files, intake) is reloaded for the next turn.
  */
 async function runTies(run: PlanRun, ctx: DecisionContext): Promise<void> {
-  const { client, clientId } = run;
   const tieCalls = run.calls.filter((c) => c.name === 'tie_file' || c.name === 'mark_collected');
   const createdWithFiles = run.turnChanges.createdWithFiles.some((c) => c.fileIds.length > 0);
   if (tieCalls.length === 0 && !createdWithFiles) return;
-  const changes = judgeTies(tieCalls, ctx);
+  await collectAndVerify(run, judgeTies(tieCalls, ctx), run.turnChanges);
+}
+
+/** The collect step and the checks of a group of files (`runTies`, and the files of a standalone step), with the verdict on each call's step and result. */
+async function collectAndVerify(run: PlanRun, changes: Pick<NormalizedChanges, 'matched_files' | 'collected_document_ids'>, checklist: ChecklistChanges): Promise<void> {
+  const { client, clientId } = run;
   run.deferSteps = true;
   run.pendingSteps = [];
   let outcome: CollectionOutcome;
   try {
-    outcome = await collectFiles(run, changes, run.turnChanges);
+    outcome = await collectFiles(run, changes, checklist);
   } finally {
     run.deferSteps = false;
   }
@@ -453,7 +630,7 @@ async function runTies(run: PlanRun, ctx: DecisionContext): Promise<void> {
   let results: VerificationResult[] = [];
   if (targets.length > 0) {
     logger.info('verifying the documents tied in this turn', { clientId, targets });
-    results = await verifyBatch(client, run.ctx.instance, targets);
+    results = await run.verify(client, run.ctx.instance, targets);
     // Back from "processing" to "drafting" for the model's next turn (openspec `turn-activity-states`).
     await clients.markDraftingStarted(clientId);
   }
@@ -481,7 +658,8 @@ async function runTies(run: PlanRun, ctx: DecisionContext): Promise<void> {
   for (const step of run.pendingSteps) {
     const documentId = typeof step.detail.endedUnderId === 'string' ? step.detail.endedUnderId : typeof step.detail.documentId === 'string' ? step.detail.documentId : undefined;
     const verdict = verdictOf(documentId);
-    const result = tieResultText(step.detail, verdict);
+    // A standalone step names the next step itself (nextStep.ts), and a document it added by its id.
+    const result = tieResultText(step.detail, verdict, run.heldSteps ? { outcome: toolResultText(step.call, step.detail), advice: false } : {});
     const detail = { ...step.detail, ...(verdict && verdict.outcome !== 'none' ? { verdict: verdict.outcome, ...(verdict.reasons.length > 0 ? { verdictReasons: verdict.reasons } : {}) } : {}), result };
     run.turnResults.set(step.call, result);
     run.turnDetails.set(step.call, detail);
@@ -544,8 +722,7 @@ async function applyRecordedAnswer(run: PlanRun, answer: RecordedAnswer, call: P
     detail: { questionKey: answer.questionKey, answer: answer.answer, previousAnswer, messageId: answer.messageId },
   });
   recordToolStep(run, call, {
-    tool: call.name,
-    ...(call.turn !== undefined ? { turn: call.turn } : {}),
+    ...toolHeader(call),
     question_key: answer.questionKey,
     answer: answer.answer,
     quote: answer.quote,
@@ -553,8 +730,7 @@ async function applyRecordedAnswer(run: PlanRun, answer: RecordedAnswer, call: P
     previousAnswer,
     applied: true,
   });
-  const left = unansweredQuestions(run);
-  run.turnResults.set(call, `recorded: ${answer.questionKey}${previousAnswer !== null ? ' (replaced the earlier answer)' : ''} — ${left.length > 0 ? `still unanswered: ${left.join(', ')}` : 'every intake question is answered'}`);
+  run.turnResults.set(call, recordedAnswerText(answer.questionKey, previousAnswer !== null, unansweredQuestions(run)));
   publishClientUpdated(clientId);
 }
 
@@ -583,18 +759,23 @@ async function runReminderTools(run: PlanRun): Promise<void> {
       refuseCall(run, call, judged.refusal);
       continue;
     }
-    const step = judged.value;
-    if (step.kind === 'stop') {
-      if (!(await teamQuestions.setWeeklyStopped(run.clientId, step.reason))) {
-        refuseCall(run, call, 'stop_weekly_reminders: the question to the office was closed in the meantime — the weekly reminders go on');
-        continue;
-      }
-    } else {
-      await setFutureReminder(run, step.kind === 'create' ? step.next : null);
-    }
-    recordToolStep(run, call, reminderToolDetail(call, step, step.kind === 'create' ? localMinuteLabel(step.next.at, env.ACCOUNTANT_TIMEZONE) : null));
-    publishClientUpdated(run.clientId);
+    const refusal = await applyReminder(run, judged.value, call);
+    if (refusal !== null) refuseCall(run, call, refusal);
   }
+}
+
+/** Applies one accepted reminder call and records its step; returns the refusal when the question closed in the meantime. */
+async function applyReminder(run: PlanRun, step: ReminderStep, call: ParsedToolCall): Promise<string | null> {
+  if (step.kind === 'stop') {
+    if (!(await teamQuestions.setWeeklyStopped(run.clientId, step.reason))) {
+      return 'stop_weekly_reminders: the question to the office was closed in the meantime — the weekly reminders go on';
+    }
+  } else {
+    await setFutureReminder(run, step.kind === 'create' ? step.next : null);
+  }
+  recordToolStep(run, call, reminderToolDetail(call, step, step.kind === 'create' ? localMinuteLabel(step.next.at, env.ACCOUNTANT_TIMEZONE) : null));
+  publishClientUpdated(run.clientId);
+  return null;
 }
 
 /** Stores or clears the client's future reminder, on the row and on this run's copy of it. */
@@ -612,9 +793,13 @@ function runDocumentFetch(run: PlanRun, ctx: DecisionContext): void {
       refuseCall(run, call, judged.refusal);
       continue;
     }
-    run.state.pendingFetch = { call, decision: judged.value };
-    run.turnResults.set(call, `noted: ${judged.value.action} on ${judged.value.provider} — applied together with this run's message`);
+    noteDocumentFetch(run, judged.value, call);
   }
+}
+
+function noteDocumentFetch(run: PlanRun, decision: DocumentFetchDecision, call: ParsedToolCall): void {
+  run.state.pendingFetch = { call, decision };
+  run.turnResults.set(call, `noted: ${decision.action} on ${decision.provider} — applied together with this run's message`);
 }
 
 /**
@@ -662,7 +847,7 @@ async function declineRun(run: PlanRun, call: ParsedToolCall): Promise<void> {
     return;
   }
   run.state.ended = { kind: 'client_declined', call };
-  recordToolStep(run, call, { tool: call.name, ...(call.turn !== undefined ? { turn: call.turn } : {}), reasoning: judged.value.reasoning, applied: true, reason: 'the client declined: the decline routine answers and pauses' });
+  recordToolStep(run, call, { ...toolHeader(call), reasoning: judged.value.reasoning, applied: true, reason: 'the client declined: the decline routine answers and pauses' });
   await handleClientDecline(run.ctx, 'planner');
 }
 
@@ -764,9 +949,13 @@ function recordToolStep(run: PlanRun, call: ParsedToolCall, detail: Record<strin
 }
 
 function writeStep(run: PlanRun, call: ParsedToolCall, detail: Record<string, unknown>, target?: { type: string; id: string }): void {
+  if (run.heldSteps) {
+    run.heldSteps.set(call, { call, detail, ...(target ? { target } : {}) });
+    return;
+  }
   recordAudit({
     actorType: 'system',
-    action: call.name,
+    action: calledName(call),
     agentInstanceId: run.client.agent_instance_id,
     clientId: run.clientId,
     targetType: target?.type ?? null,
@@ -841,6 +1030,8 @@ async function loadPlanningContext(ctx: AgentContext): Promise<PlanRun> {
     turnHadTies: false,
     deferSteps: false,
     pendingSteps: [],
+    heldSteps: null,
+    verify: verifyBatch,
   };
 }
 
@@ -1040,6 +1231,7 @@ function buildDecisionContext(run: PlanRun): DecisionContext {
     })),
     intake: run.intake,
     tools: run.profile.tools,
+    maxSteps: run.profile.maxSteps,
     questions: questionsForPrompt(run).map((q) => ({ key: q.key, text: q.text, answered: q.answer !== null })),
     openTeamQuestion: openTeamQuestionOf(run.teamQuestions),
     // The token of this client's prompt: an outgoing text that repeats it is refused (openspec `planner-prompt-caching`).
@@ -1423,17 +1615,18 @@ async function applyVehicleDeclarations(run: PlanRun, decision: NormalizedChange
  * claim-marks.
  */
 async function settleChecklistChanges(run: PlanRun, changes: ChecklistChanges): Promise<void> {
-  const { client, clientId } = run;
+  const { clientId } = run;
   if (changes.applied > 0) {
     run.documents = await clientDocuments.listForClient(clientId);
     publishClientUpdated(clientId);
     logger.info('intake changes applied', { clientId, count: changes.applied });
   }
-  if (changes.claimedAtCreation.length > 0) {
-    sendClaimedDocumentsEmail(client, changes.claimedAtCreation).catch((err) =>
-      logger.error('claimed-documents notification failed', err, { clientId }),
-    );
-  }
+  if (changes.claimedAtCreation.length > 0) notifyClaimed(run, changes.claimedAtCreation);
+}
+
+/** Tells the accountant about documents the client says the office already holds. Fire-and-forget. */
+function notifyClaimed(run: PlanRun, names: string[]): void {
+  sendClaimedDocumentsEmail(run.client, names).catch((err) => logger.error('claimed-documents notification failed', err, { clientId: run.clientId }));
 }
 
 /**
@@ -1506,7 +1699,7 @@ function recordAddInstanceSteps(run: PlanRun, changes: ChecklistChanges, newRowF
   for (const call of run.calls) {
     if (call.name !== 'add_instance') continue;
     const created = changes.createdWithFiles.find(
-      (c) => !used.has(c.row.id) && c.anchorId === call.args.anchor_document_id && c.instanceName === call.args.name,
+      (c) => !used.has(c.row.id) && (c.call ? c.call === call : c.anchorId === anchorIdOf(call) && c.instanceName === call.args.name),
     );
     if (created) used.add(created.row.id);
     recordToolStep(
@@ -1702,6 +1895,17 @@ function pickVerificationTargets(run: PlanRun, o: CollectionOutcome): { document
   });
 }
 
+/** What completion is judged on: the live list and the stored answers. */
+function liveGoalStateOf(run: PlanRun): LiveGoalState {
+  const { documents } = run;
+  return {
+    hasDocuments: documents.length > 0,
+    allSettled: isListSettled(documents),
+    unsettled: documents.filter((d) => !isSettledStatus(d.status)).map((d) => d.name),
+    unansweredQuestions: unansweredQuestions(run),
+  };
+}
+
 /**
  * goal.completed — the `goal_complete` terminal call (openspec
  * `planner-answer-tools`, `declaration-completion`): accepted only when every
@@ -1713,16 +1917,7 @@ function pickVerificationTargets(run: PlanRun, o: CollectionOutcome): { document
  */
 async function completeGoal(run: PlanRun, call: ParsedToolCall): Promise<void> {
   const { client, clientId, documents, agentType, taxYear } = run;
-  const judged = judgeGoalComplete(
-    call,
-    {
-      hasDocuments: documents.length > 0,
-      allSettled: isListSettled(documents),
-      unsettled: documents.filter((d) => !isSettledStatus(d.status)).map((d) => d.name),
-      unansweredQuestions: unansweredQuestions(run),
-    },
-    judgeStateOf(run.state),
-  );
+  const judged = judgeGoalComplete(call, liveGoalStateOf(run), judgeStateOf(run.state), run.profile.tools);
   if (!judged.ok) {
     refuseCall(run, call, judged.refusal);
     return;
@@ -1734,7 +1929,7 @@ async function completeGoal(run: PlanRun, call: ParsedToolCall): Promise<void> {
   const fetch = documentFetchDecisionOf(run);
   await applyDocumentFetchAction(client, fetch.action, fetch.targetCtx, fetch.keys, taxYear, { messageId: null, delayMs: 0 });
   recordDocumentFetchStep(run, fetch, null);
-  recordToolStep(run, call, { tool: call.name, ...(call.turn !== undefined ? { turn: call.turn } : {}), reasoning: String(call.args.reasoning ?? ''), applied: true, reason: 'goal completed (every row settled)' });
+  recordToolStep(run, call, { ...toolHeader(call), reasoning: String(call.args.reasoning ?? ''), applied: true, reason: 'goal completed (every row settled)' });
   await clients.updateGoalStatus(clientId, 'complete');
   // Report the finished collection back to the board row's documents status column.
   void syncMondayDocumentsStatus(clientId);

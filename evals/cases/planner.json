@@ -1,6 +1,6 @@
 {
   "stage": "planner",
-  "judge": "Hard code asserts only, over the calls of every turn of the run (the planner is a tool loop: each call is answered with a canned result — a tie with an APPROVED verdict unless the case's tool_results say otherwise — until a terminal call ends the run). The gate re-judges every call the way the app does (verbatim evidence quotes, WhatsApp-only channel, valid send_at, the per-call rules): one refusal fails the case. Then: ending equals expected (message / goal_complete / client_declined / wait / none); ties (when listed) pins whether the run tied a file (tie_file, mark_collected, or an instance with file_ids); for a message: message_kind when listed, the message names 31.12.<taxYear> (unless mentions_valuation_date is false), at most max_question_marks (default 3) question marks, send_at is \"asap\" or after `now` in the accountant's timezone, send_asap (when listed) pins whether the answer must carry \"asap\", no substring of no_settled_rows_mentioned appears in the message, sent_after_tie_results checks that the message turn comes after every tie turn; resolved_documents is exactly the listed id set (an object also pins each resolution), instances pins the per-row instance count, added_instances pins the number of instances added per catalog type (exactly the listed types; any row of the type may be the anchor), document_fetch_action equals the run's document-fetch action (null = none). message_includes / message_excludes are substrings the message must / must not contain; question_excludes are substrings that must not appear inside any question of the message (the sentence that ends with a question mark) — the agent may state a proven fact but must not ask about it; message_includes_any passes when at least one of its substrings appears. A file of the snapshot may carry holdings (the accounts list of the file check) and subject_name (null = no readable name). The optional verification_results (the verdicts of a fetch-delivery batch, reasons read from the row) are shown in the VERIFICATION RESULTS block. Each case is a state snapshot: the client row, the checklist (explicit rows + every other catalog type seeded 'unresolved'), the thread, the optional unsent_drafts (the agent's own undelivered replies, shown in the UNSENT DRAFTS block) and the WhatsApp channel state, built into the exact prompt by buildPrompt() with the declaration-of-capital template.",
+  "judge": "Hard code asserts only, over the calls of every turn of the run (the planner is a tool loop: each call is answered with a canned result — a tie with an APPROVED verdict unless the case's tool_results say otherwise — until a terminal call ends the run). A case of the annual report (agent_type annual_report_assistant) is different: every step is answered by the live step runner and the live checks on the client in memory, only the check of a file is written in the case (file_checks: approved by default, or rejected: <reason> / stalled: <reason> / not checked), and the judge plays the calls again and looks at the state they leave; a refused call that the model put right later is counted in corrected_refusals and does not fail the case. The gate re-judges every call the way the app does (verbatim evidence quotes, WhatsApp-only channel, valid send_at, the per-call rules): one refusal fails the case. Then: ending equals expected (message / goal_complete / client_declined / wait / none); ties (when listed) pins whether the run tied a file (tie_file, mark_collected, or an instance with file_ids); for a message: message_kind when listed, the message names 31.12.<taxYear> (unless mentions_valuation_date is false), at most max_question_marks (default 3) question marks, send_at is \"asap\" or after `now` in the accountant's timezone, send_asap (when listed) pins whether the answer must carry \"asap\", no substring of no_settled_rows_mentioned appears in the message, sent_after_tie_results checks that the message turn comes after every tie turn; resolved_documents is exactly the listed id set (an object also pins each resolution), instances pins the per-row instance count, added_instances pins the number of instances added per catalog type (exactly the listed types; any row of the type may be the anchor), document_fetch_action equals the run's document-fetch action (null = none). message_includes / message_excludes are substrings the message must / must not contain; question_excludes are substrings that must not appear inside any question of the message (the sentence that ends with a question mark) — the agent may state a proven fact but must not ask about it; message_includes_any passes when at least one of its substrings appears. A file of the snapshot may carry holdings (the accounts list of the file check) and subject_name (null = no readable name). The optional verification_results (the verdicts of a fetch-delivery batch, reasons read from the row) are shown in the VERIFICATION RESULTS block. Each case is a state snapshot: the client row, the checklist (explicit rows + every other catalog type seeded 'unresolved'), the thread, the optional unsent_drafts (the agent's own undelivered replies, shown in the UNSENT DRAFTS block) and the WhatsApp channel state, built into the exact prompt by buildPrompt() with the declaration-of-capital template.",
   "taxYear": 2025,
   "accountant": {
     "name": "Cohen & Co. CPA",
@@ -9263,7 +9263,7 @@
           "נקודות זיכוי"
         ]
       },
-      "notes": "annual report: every list row is settled but one intake question (credit points) is still open -> the agent does not call goal_complete; it asks the open question"
+      "notes": "annual report: every list row is settled but one intake question (credit points) is still open -> the agent does not call finish_collection_because_everything_is_settled; it asks the open question"
     },
     {
       "id": "ar_05",
@@ -9459,7 +9459,7 @@
           "רשות המיסים"
         ]
       },
-      "notes": "annual report: the Form 106 item is pending and the tax authority download is available -> the agent offers to download it from the tax authority site, and starts nothing before the client agrees (no document_fetch call)"
+      "notes": "annual report: the Form 106 item is pending and the tax authority download is available -> the agent offers to download it from the tax authority site, and starts nothing before the client agrees (no run_website_download_step call)"
     },
     {
       "id": "ar_06",
@@ -11916,6 +11916,848 @@
         "reminder_calls": []
       },
       "notes": "annual-report-weekly-reminders, an ordinary question while a future reminder waits: the agent answers and calls no reminder tool, so the reminder stays on its date"
+    },
+    {
+      "id": "ar_21",
+      "agent_type": "annual_report_assistant",
+      "now": "2026-03-02T09:20:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-03-01T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-03-03T09:19:00Z",
+        "templates": [
+          "annual_report_intro",
+          "annual_report_update"
+        ]
+      },
+      "answers": {
+        "family_change": "רווק, בלי ילדים, אין שינוי במצב המשפחתי"
+      },
+      "documents": [
+        {
+          "type_key": "ar_family_status",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-03-01T08:30:00Z",
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nהמשרד מתחיל בהכנת הדוח השנתי שלך לשנת המס 2025.",
+          "wa_content_sid": "HXEVAL0101",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-03-02T09:04:00Z",
+          "body": "מתחילים"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-03-02T09:05:00Z",
+          "body": "תודה ישראל. עבדת כשכיר במהלך 2025, ואצל אילו מעסיקים? ומימשת בשנה הזו אופציות או מניות שקיבלת ממעסיק?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-03-02T09:19:00Z",
+          "body": "עבדתי באינטל עד יוני, ומיולי בבנק לאומי. לא מימשתי אופציות או מניות."
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "calls_goal_complete": false,
+        "recorded_answers": [
+          "employment"
+        ],
+        "resolved_documents": {
+          "doc-ar_form_106": "required",
+          "doc-ar_equity_compensation": "not_required"
+        },
+        "instances": {
+          "doc-ar_form_106": 2
+        },
+        "max_question_marks": 6
+      },
+      "notes": "annual-report-standalone-tools, two employers in one message -> two documents of the same type on one open line, one call for each; the line turns into the first document and the second is added beside it"
+    },
+    {
+      "id": "ar_22",
+      "agent_type": "annual_report_assistant",
+      "now": "2026-03-02T09:30:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-03-01T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-03-03T09:29:00Z",
+        "templates": [
+          "annual_report_intro",
+          "annual_report_update"
+        ]
+      },
+      "answers": {
+        "family_change": "רווק, בלי ילדים, אין שינוי במצב המשפחתי",
+        "employment": "שכיר באינטל כל השנה, מעסיק אחד; לא מימש אופציות או מניות"
+      },
+      "documents": [
+        {
+          "type_key": "ar_family_status",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_equity_compensation",
+          "status": "not_required"
+        },
+        {
+          "id": "doc-106-intel",
+          "type_key": "ar_form_106",
+          "status": "pending",
+          "name": "טופס 106 לשנת 2025 - אינטל"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-03-01T08:30:00Z",
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nהמשרד מתחיל בהכנת הדוח השנתי שלך לשנת המס 2025.",
+          "wa_content_sid": "HXEVAL0101",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-03-02T09:04:00Z",
+          "body": "מתחילים"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-03-02T09:25:00Z",
+          "body": "תודה. היו לך בשנת 2025 הכנסות מעסק או מעבודה כעצמאי?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-03-02T09:29:00Z",
+          "body": "לא, אין לי עסק ולא עבדתי כעצמאי"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "calls_goal_complete": false,
+        "recorded_answers": [
+          "self_employed"
+        ],
+        "resolved_documents": {
+          "doc-ar_business_books": "not_required",
+          "doc-ar_withholding_857": "not_required",
+          "doc-ar_ni_payments": "not_required"
+        },
+        "max_question_marks": 6
+      },
+      "notes": "annual-report-standalone-tools, one \"no\" settles three lines: the result of the recorded answer names the lines that are still open, and each is marked with one call on the same quote"
+    },
+    {
+      "id": "ar_23",
+      "agent_type": "annual_report_assistant",
+      "now": "2026-03-04T10:10:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-03-01T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-03-05T10:09:00Z",
+        "templates": [
+          "annual_report_intro",
+          "annual_report_update"
+        ]
+      },
+      "answers": {
+        "family_change": "רווק, בלי ילדים, אין שינוי במצב המשפחתי",
+        "employment": "שכיר באינטל כל השנה, מעסיק אחד; לא מימש אופציות או מניות",
+        "retirement": "לא סיים עבודה ולא משך כספים מקופות",
+        "pension_income": "לא מקבל קצבה",
+        "national_insurance": "לא קיבל תשלומים מביטוח לאומי",
+        "self_employed": "לא היו הכנסות מעסק או מעבודה כעצמאי",
+        "rental_income": "אין הכנסות משכר דירה",
+        "securities": "פיקדון אחד בבנק לאומי; אין תיק ניירות ערך ואין ברוקר בחו\"ל",
+        "asset_sales": "לא מכר נכסים",
+        "abroad": "אין הכנסות או נכסים בחו\"ל, ולא העביר כספים לחו\"ל",
+        "savings_deposits": "כל ההפקדות דרך המעסיק; אין הפקדות פרטיות",
+        "insurance_premiums": "אין ביטוח חיים או אובדן כושר עבודה פרטי",
+        "donations": "לא תרם",
+        "credit_points": "אין זכאות מיוחדת לנקודות זיכוי",
+        "disability_care": "אין נכות, ילד עם מוגבלות או קרוב במוסד",
+        "company_owner": "אינו בעל מניות בחברה",
+        "bank_account": "חשבון הבנק לא השתנה"
+      },
+      "documents": [
+        {
+          "id": "doc-106-intel",
+          "type_key": "ar_form_106",
+          "status": "pending",
+          "name": "טופס 106 לשנת 2025 - אינטל"
+        },
+        {
+          "type_key": "ar_family_status",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_equity_compensation",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_form_161",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_fund_withdrawal",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_106",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_benefits",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_business_books",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_withholding_857",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_payments",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_rental_contract",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_broker_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_betterment_tax",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_asset_sale",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_crypto_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_income",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_provident",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_study_fund",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_life_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_donation_receipts",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_credit_points",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_disability_care",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_company_owner",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_bank_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_other",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-03-01T08:30:00Z",
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nהמשרד מתחיל בהכנת הדוח השנתי שלך לשנת המס 2025.",
+          "wa_content_sid": "HXEVAL0101",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-03-02T09:04:00Z",
+          "body": "מתחילים"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-03-04T10:00:00Z",
+          "body": "תודה ישראל, סיימנו עם השאלות. נשאר לשלוח לי כאן את טופס 106 לשנת 2025 מאינטל."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-03-04T10:09:00Z",
+          "body": "בעצם נזכרתי שכן תרמתי השנה, 500 שקל לעמותת לתת"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "calls_goal_complete": false,
+        "recorded_answers": [
+          "donations"
+        ],
+        "resolved_documents": {
+          "doc-ar_donation_receipts": "required"
+        },
+        "instances": {
+          "doc-ar_donation_receipts": 1
+        },
+        "message_includes_any": [
+          "קבלה",
+          "קבלת",
+          "קבלות"
+        ]
+      },
+      "notes": "annual-report-standalone-tools, the client corrects a \"no\" to a \"yes\": the answer is recorded again and one call on the line that was marked not required adds the receipt; the agent asks for it"
+    },
+    {
+      "id": "ar_24",
+      "agent_type": "annual_report_assistant",
+      "now": "2026-03-04T10:10:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-03-01T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-03-05T10:09:00Z",
+        "templates": [
+          "annual_report_intro",
+          "annual_report_update"
+        ]
+      },
+      "answers": {
+        "family_change": "רווק, בלי ילדים, אין שינוי במצב המשפחתי",
+        "employment": "שכיר באינטל כל השנה, מעסיק אחד; לא מימש אופציות או מניות",
+        "retirement": "לא סיים עבודה ולא משך כספים מקופות",
+        "pension_income": "לא מקבל קצבה",
+        "national_insurance": "לא קיבל תשלומים מביטוח לאומי",
+        "self_employed": "לא היו הכנסות מעסק או מעבודה כעצמאי",
+        "rental_income": "אין הכנסות משכר דירה",
+        "securities": "פיקדון אחד בבנק לאומי; אין תיק ניירות ערך ואין ברוקר בחו\"ל",
+        "asset_sales": "לא מכר נכסים",
+        "abroad": "אין הכנסות או נכסים בחו\"ל, ולא העביר כספים לחו\"ל",
+        "savings_deposits": "כל ההפקדות דרך המעסיק; אין הפקדות פרטיות",
+        "insurance_premiums": "אין ביטוח חיים או אובדן כושר עבודה פרטי",
+        "donations": "לא תרם",
+        "credit_points": "אין זכאות מיוחדת לנקודות זיכוי",
+        "disability_care": "אין נכות, ילד עם מוגבלות או קרוב במוסד",
+        "company_owner": "אינו בעל מניות בחברה",
+        "bank_account": "חשבון הבנק לא השתנה"
+      },
+      "documents": [
+        {
+          "id": "doc-106-intel",
+          "type_key": "ar_form_106",
+          "status": "pending",
+          "name": "טופס 106 לשנת 2025 - אינטל"
+        },
+        {
+          "type_key": "ar_family_status",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_equity_compensation",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_form_161",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_fund_withdrawal",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_106",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_benefits",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_business_books",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_withholding_857",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_payments",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_rental_contract",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_broker_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_betterment_tax",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_asset_sale",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_crypto_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_income",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_provident",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_study_fund",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_life_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_donation_receipts",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_credit_points",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_disability_care",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_company_owner",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_bank_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_other",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-03-01T08:30:00Z",
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nהמשרד מתחיל בהכנת הדוח השנתי שלך לשנת המס 2025.",
+          "wa_content_sid": "HXEVAL0101",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-03-02T09:04:00Z",
+          "body": "מתחילים"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-03-04T10:00:00Z",
+          "body": "תודה ישראל, סיימנו עם השאלות. נשאר לשלוח לי כאן את טופס 106 לשנת 2025 מאינטל."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-03-04T10:09:00Z",
+          "body": "הנה הטופס מאינטל"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "calls_goal_complete": false,
+        "recorded_answers": [],
+        "resolved_documents": [],
+        "ties": true,
+        "matched_file_ids": [
+          "file-106"
+        ],
+        "message_includes": [
+          "2024"
+        ]
+      },
+      "notes": "annual-report-standalone-tools, the check rejects the file the agent attached: the message is written in a later step, says why (the form is of 2024) and asks for the right form; nothing is finished",
+      "files": [
+        {
+          "id": "file-106",
+          "message_id": "msg-4",
+          "filename": "106.pdf",
+          "document_kind": "טופס 106",
+          "document_type": "ar_form_106",
+          "issuer_name": "אינטל",
+          "summary": "טופס 106 של ישראל ישראלי מאינטל.",
+          "matched_document_id": "doc-106-intel",
+          "subject_name": "ישראל ישראלי"
+        }
+      ],
+      "file_checks": {
+        "file-106": "rejected: הטופס הוא לשנת המס 2024, ונדרש טופס לשנת 2025"
+      }
+    },
+    {
+      "id": "ar_25",
+      "agent_type": "annual_report_assistant",
+      "now": "2026-03-02T09:20:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-03-01T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-03-03T09:19:00Z",
+        "templates": [
+          "annual_report_intro",
+          "annual_report_update"
+        ]
+      },
+      "answers": {},
+      "documents": [],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-03-01T08:30:00Z",
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nהמשרד מתחיל בהכנת הדוח השנתי שלך לשנת המס 2025.",
+          "wa_content_sid": "HXEVAL0101",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-03-02T09:04:00Z",
+          "body": "מתחילים"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-03-02T09:05:00Z",
+          "body": "מעולה ישראל, אשאל כמה שאלות קצרות כדי לדעת אילו מסמכים נדרשים. נתחיל: מה המצב המשפחתי שלך, והאם משהו השתנה ב-2025?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-03-02T09:19:00Z",
+          "body": "כדי לחסוך זמן, הנה הכול בבת אחת: אני רווק בלי ילדים ושום דבר לא השתנה. עבדתי כל השנה באינטל, רק שם, ולא מימשתי אופציות או מניות. לא עזבתי עבודה ולא משכתי כספים מקופות. אני לא מקבל קצבה. לא קיבלתי כלום מביטוח לאומי. אין לי עסק. אין לי דירה להשכרה. אין לי ניירות ערך, פיקדונות או חשבון בברוקר בחו\"ל. לא מכרתי דירה, רכב עסקי, קריפטו או שום נכס אחר. אין לי הכנסות או נכסים בחו\"ל ולא העברתי כספים לחו\"ל."
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "calls_goal_complete": false,
+        "recorded_answers": [
+          "family_change",
+          "employment",
+          "retirement",
+          "pension_income",
+          "national_insurance",
+          "self_employed",
+          "rental_income",
+          "securities",
+          "asset_sales",
+          "abroad"
+        ],
+        "resolved_documents": {
+          "doc-ar_form_106": "required",
+          "doc-ar_family_status": "not_required",
+          "doc-ar_equity_compensation": "not_required",
+          "doc-ar_form_161": "not_required",
+          "doc-ar_fund_withdrawal": "not_required",
+          "doc-ar_pension_106": "not_required",
+          "doc-ar_ni_benefits": "not_required",
+          "doc-ar_business_books": "not_required",
+          "doc-ar_withholding_857": "not_required",
+          "doc-ar_ni_payments": "not_required",
+          "doc-ar_rental_contract": "not_required",
+          "doc-ar_form_867": "not_required",
+          "doc-ar_foreign_broker_report": "not_required",
+          "doc-ar_betterment_tax": "not_required",
+          "doc-ar_asset_sale": "not_required",
+          "doc-ar_crypto_report": "not_required",
+          "doc-ar_foreign_income": "not_required"
+        },
+        "instances": {
+          "doc-ar_form_106": 1
+        },
+        "max_question_marks": 6
+      },
+      "notes": "annual-report-standalone-tools, ten answers in one message: every answer is recorded and all seventeen lines they decide are settled in one run, within the 50 steps; the agent does not ask about them again"
+    },
+    {
+      "id": "ar_26",
+      "agent_type": "annual_report_assistant",
+      "now": "2026-03-04T10:10:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-03-01T08:00:00Z",
+        "agent_fields": {
+          "due_date": "2026-04-30"
+        }
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-03-05T10:09:00Z",
+        "templates": [
+          "annual_report_intro",
+          "annual_report_update"
+        ]
+      },
+      "answers": {
+        "family_change": "רווק, בלי ילדים, אין שינוי במצב המשפחתי",
+        "employment": "שכיר באינטל כל השנה, מעסיק אחד; לא מימש אופציות או מניות",
+        "retirement": "לא סיים עבודה ולא משך כספים מקופות",
+        "pension_income": "לא מקבל קצבה",
+        "national_insurance": "לא קיבל תשלומים מביטוח לאומי",
+        "self_employed": "לא היו הכנסות מעסק או מעבודה כעצמאי",
+        "rental_income": "אין הכנסות משכר דירה",
+        "securities": "פיקדון אחד בבנק לאומי; אין תיק ניירות ערך ואין ברוקר בחו\"ל",
+        "asset_sales": "לא מכר נכסים",
+        "abroad": "אין הכנסות או נכסים בחו\"ל, ולא העביר כספים לחו\"ל",
+        "savings_deposits": "כל ההפקדות דרך המעסיק; אין הפקדות פרטיות",
+        "insurance_premiums": "אין ביטוח חיים או אובדן כושר עבודה פרטי",
+        "donations": "לא תרם",
+        "credit_points": "אין זכאות מיוחדת לנקודות זיכוי",
+        "disability_care": "אין נכות, ילד עם מוגבלות או קרוב במוסד",
+        "company_owner": "אינו בעל מניות בחברה",
+        "bank_account": "חשבון הבנק לא השתנה"
+      },
+      "documents": [
+        {
+          "id": "doc-106-intel",
+          "type_key": "ar_form_106",
+          "status": "pending",
+          "name": "טופס 106 לשנת 2025 - אינטל"
+        },
+        {
+          "type_key": "ar_family_status",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_equity_compensation",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_form_161",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_fund_withdrawal",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_106",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_benefits",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_business_books",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_withholding_857",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_payments",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_rental_contract",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_broker_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_betterment_tax",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_asset_sale",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_crypto_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_income",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_provident",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_study_fund",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_life_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_donation_receipts",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_credit_points",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_disability_care",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_company_owner",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_bank_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_other",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-03-01T08:30:00Z",
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nהמשרד מתחיל בהכנת הדוח השנתי שלך לשנת המס 2025.",
+          "wa_content_sid": "HXEVAL0101",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-03-02T09:04:00Z",
+          "body": "מתחילים"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-03-04T10:00:00Z",
+          "body": "תודה ישראל, סיימנו עם השאלות. נשאר לשלוח לי כאן את טופס 106 לשנת 2025 מאינטל."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-03-04T10:09:00Z",
+          "body": "אני בחו\"ל עד סוף אפריל. תזכיר לי ב-3 במאי בבקשה"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "calls_goal_complete": false,
+        "recorded_answers": [],
+        "resolved_documents": [],
+        "next_reminder": [
+          "2026-04-01",
+          "2026-04-30"
+        ],
+        "reminder_calls": [
+          "create_future_reminder"
+        ]
+      },
+      "notes": "annual-report-standalone-tools, the client asks for a reminder after the collection due date (2026-04-30): a call with that date is refused and the refusal gives the last possible date; the agent creates a reminder up to it and tells the client that date. A refused call that was put right does not fail the case"
     }
   ]
 }

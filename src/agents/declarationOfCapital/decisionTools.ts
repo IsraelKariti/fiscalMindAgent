@@ -18,8 +18,9 @@ import type { DecisionContext, DecisionResponse } from './decisionSchema.js';
  * (`send_whatsapp_text` / `send_whatsapp_template`), `goal_complete`,
  * `client_declined` or `wait`. There is no `conclude` and no decision label.
  * `assembleCalls` turns the calls of one unit (one or a few calls that belong
- * together) into the raw `DecisionResponse` the validators read, so
- * `normalizeChanges` stays the single business-rule authority.
+ * together) into the raw `DecisionResponse` that `normalizeChanges` reads. A
+ * call that needs only its own parameters (`set_company`, `ask_team`,
+ * `document_fetch`, the reminder tools, `record_answer`) is judged directly.
  *
  * "None" is the empty value of the parameter's type: '' for text, [] for a
  * list, 0 for a number. The shape test (tests/decisionTools.test.ts) fails
@@ -602,7 +603,8 @@ export function checklistUnits(calls: readonly ParsedToolCall[]): ParsedToolCall
 }
 
 type Evidence = { message_id: string; quote: string } | null;
-const evidenceOf = (args: Record<string, unknown>): Evidence => {
+/** The client quote of a call; '' / '' reads as none given. */
+export const evidenceOf = (args: Record<string, unknown>): Evidence => {
   const id = String(args.evidence_message_id ?? '');
   const quote = String(args.evidence_quote ?? '');
   return id === '' && quote === '' ? null : { message_id: id, quote };
@@ -618,19 +620,12 @@ const NO_VEHICLE = { manufacturer: '', model: '', production_year: 0, license_pl
  * Turns the parsed calls of one unit (or of a whole turn's ties) into the raw
  * form `normalizeChanges` reads. Throws a plain Error for the within-unit
  * rules (a resolution twice for one row, a statement naming exactly one
- * target, an unknown instance name, more than one fetch call);
- * those surface as the unit's refusal.
+ * target, an unknown instance name); those surface as the unit's refusal.
+ * `set_company`, `ask_team` and `document_fetch` never come here: each is
+ * judged from its own parameters (decisionJudge.ts).
  */
 export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionResponse {
   const of = (name: DecisionToolName) => calls.filter((c) => c.name === name).map((c) => c.args);
-
-  const fetches = of('document_fetch');
-  if (fetches.length > 1) throw new Error('document_fetch must be called at most once per turn');
-  const fetch = fetches[0];
-
-  const asks = of('ask_team');
-  if (asks.length > 1) throw new Error('ask_team must be called at most once per run — one question per run');
-  const ask = asks[0];
 
   // Instances: under a row this unit resolves `required` they are that resolution's instances;
   // otherwise one added_instances entry per anchor (the validator rejects two entries on one anchor).
@@ -743,27 +738,14 @@ export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionRespons
     proven_by_file_id: str(r.proven_by_file_id),
   }));
 
-  // Company clarifications (openspec `item-company-clarification`): one row per call; the gate checks the rest.
-  const setCompanies: NonNullable<DecisionResponse['set_companies']> = of('set_company').map((c) => ({
-    document_id: str(c.document_id),
-    company: str(c.company),
-    evidence: evidenceOf(c),
-  }));
-
-  const fetchKeys = fetch ? strs(fetch.document_keys) : null;
   return {
     collected_document_ids: [...new Set(of('mark_collected').map((m) => str(m.document_id)))],
     matched_files: of('tie_file').map((t) => ({ file_id: str(t.file_id), document_id: str(t.document_id), evidence: evidenceOf(t) })),
-    document_fetch_action: fetch ? (str(fetch.action) as DecisionResponse['document_fetch_action']) : null,
-    document_fetch_provider: fetch ? str(fetch.provider) : null,
-    document_fetch_document_keys: fetchKeys && fetchKeys.length > 0 ? fetchKeys : null,
     resolved_documents: resolvedDocuments.length > 0 ? resolvedDocuments : null,
     added_instances: additions.size > 0 ? [...additions.values()] : null,
     retired_documents: retired.length > 0 ? retired : null,
-    ...(setCompanies.length > 0 ? { set_companies: setCompanies } : {}),
     stated_costs: statedCosts,
     stated_vehicles: statedVehicles,
-    team_question: ask ? { question: str(ask.question), why: str(ask.why), evidence_message_id: str(ask.evidence_message_id) } : null,
   };
 }
 

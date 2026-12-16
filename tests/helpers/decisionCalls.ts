@@ -15,6 +15,12 @@ export interface TestAnswer extends DecisionResponse {
   whatsapp_text?: string | null;
   whatsapp_template?: { template_id: string; variables: string[] } | null;
   send_at?: string | null;
+  /** The calls judged from their own parameters, not part of the assembled form: `document_fetch`, `set_company`, `ask_team`. */
+  document_fetch_action?: 'client_agreed' | 'start_login' | 'cancel' | null;
+  document_fetch_provider?: string | null;
+  document_fetch_document_keys?: string[] | null;
+  set_companies?: { document_id: string; company: string; evidence: { message_id: string; quote: string } | null }[];
+  team_question?: { question: string; why: string; evidence_message_id: string } | null;
 }
 
 export function callsOf(raw: TestAnswer): ToolCall[] {

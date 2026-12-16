@@ -129,10 +129,10 @@ describe('the fence token of the planner', () => {
   });
 
   it('the gate refuses a team question that contains the token', () => {
-    const raw = { team_question: { question: 'מה זה [a1b2c3d4]?', why: '', evidence_message_id: '' } } as never;
+    const raw = { question: 'מה זה [a1b2c3d4]?', why: '', evidenceMessageId: '' };
     assert.throws(() => validateTeamQuestion(raw, ctx), /internal section code/);
-    const fine = { team_question: { question: 'האם יש שכר טרחה נוסף?', why: 'הלקוח שאל', evidence_message_id: '' } } as never;
-    assert.equal(validateTeamQuestion(fine, ctx)?.question, 'האם יש שכר טרחה נוסף?');
+    const fine = { question: 'האם יש שכר טרחה נוסף?', why: 'הלקוח שאל', evidenceMessageId: '' };
+    assert.equal(validateTeamQuestion(fine, ctx).question, 'האם יש שכר טרחה נוסף?');
   });
 });
 

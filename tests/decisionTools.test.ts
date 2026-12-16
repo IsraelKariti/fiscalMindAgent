@@ -272,18 +272,16 @@ describe('assembleCalls (one unit into the raw form)', () => {
     );
   });
 
-  it('document_fetch and ask_team map onto the form fields', () => {
+  it('a call judged from its own parameters adds nothing to the form', () => {
     const raw = parsed(
       [
         { name: 'document_fetch', args: { action: 'client_agreed', provider: 'israel_tax_authority', document_keys: [] } },
         { name: 'ask_team', args: { question: 'ש', why: 'כי', evidence_message_id: 'msg-1' } },
+        { name: 'set_company', args: { document_id: 'doc-bank', company: 'מגדל', ...evidence } },
       ],
       CAPITAL_WITH_FETCH,
     );
-    assert.equal(raw.document_fetch_action, 'client_agreed');
-    assert.equal(raw.document_fetch_provider, 'israel_tax_authority');
-    assert.equal(raw.document_fetch_document_keys, null, '[] means all pending documents');
-    assert.deepEqual(raw.team_question, { question: 'ש', why: 'כי', evidence_message_id: 'msg-1' });
+    assert.deepEqual(raw, { collected_document_ids: [], matched_files: [], resolved_documents: null, added_instances: null, retired_documents: null, stated_costs: [], stated_vehicles: [] });
   });
 });
 

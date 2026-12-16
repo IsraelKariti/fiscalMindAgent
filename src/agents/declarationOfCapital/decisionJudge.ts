@@ -2,14 +2,18 @@ import type { GateCheck } from '../shared/gateChecks.js';
 import { answerSendAt, judgeCreateReminder, judgeRemoveReminder, judgeStopReminders, type FutureReminder } from './weeklyReminder.js';
 import {
   changeCount,
+  emptyChanges,
   mergeChanges,
   normalizeChanges,
   normalizeFollowUpMessage,
   normalizeSendAt,
   quoteAppearsIn,
   validateDocumentFetch,
+  validateSetCompany,
   validateTeamQuestion,
+  type CompanySetting,
   type DecisionContext,
+  type DocumentFetchAction,
   type DocumentFetchDecision,
   type FollowUpMessage,
   type NormalizedChanges,
@@ -18,6 +22,7 @@ import {
 import {
   assembleCalls,
   checklistUnits,
+  evidenceOf,
   inExecutionOrder,
   isChecklistTool,
   isReminderTool,
@@ -72,8 +77,10 @@ export interface JudgedUnits {
 
 /**
  * The checklist calls of a turn as units (decisionTools.ts `checklistUnits`),
- * each assembled and judged by `normalizeChanges` against the context. A unit
- * the rules refuse answers every call of it with the refusal.
+ * each judged against the context: a `set_company` call by its own rule
+ * (`judgeSetCompany`), any other unit assembled and judged by
+ * `normalizeChanges`. A unit the rules refuse answers every call of it with
+ * the refusal.
  */
 export function judgeChecklistUnits(
   calls: readonly ParsedToolCall[],
@@ -101,7 +108,10 @@ export function judgeChecklistUnits(
       targets.add(key);
     }
     try {
-      const changes = normalizeChanges(assembleCalls(unit), ctx, { changesBefore }, checks);
+      const changes =
+        head.name === 'set_company'
+          ? { ...emptyChanges(), setCompanies: [judgeSetCompany(head, ctx, checks)] }
+          : normalizeChanges(assembleCalls(unit), ctx, { changesBefore }, checks);
       accepted.push({ calls: unit, changes });
       if (changeCount(changes) > 0) changesBefore = true;
     } catch (err) {
@@ -110,6 +120,11 @@ export function judgeChecklistUnits(
     }
   }
   return { accepted, refused: refusedCalls, merged: mergeChanges(accepted.map((a) => a.changes)) };
+}
+
+/** One `set_company` call, judged from its own parameters (openspec `item-company-clarification`). Throws the refusal, like the rules of the other units. */
+function judgeSetCompany(call: ParsedToolCall, ctx: DecisionContext, checks: GateCheck[]): CompanySetting {
+  return validateSetCompany({ documentId: String(call.args.document_id ?? ''), company: String(call.args.company ?? ''), evidence: evidenceOf(call.args) }, ctx, checks);
 }
 
 /** The `tie_file` / `mark_collected` calls of a turn: the pairs with validated evidence and the collected ids (never refused as a group). */
@@ -123,9 +138,8 @@ export function judgeAskTeam(call: ParsedToolCall, ctx: DecisionContext, state: 
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — ask_team comes before the message`);
   if (state.asked) return refused('ask_team was already called in this run — one question per run');
   try {
-    const question = validateTeamQuestion(assembleCalls([call]), ctx);
-    if (!question) return refused('ask_team: the question is empty — write the question for the team member, or drop the call');
-    return { ok: true, value: question };
+    const { question, why, evidence_message_id } = call.args;
+    return { ok: true, value: validateTeamQuestion({ question: String(question ?? ''), why: String(why ?? ''), evidenceMessageId: String(evidence_message_id ?? '') }, ctx) };
   } catch (err) {
     return refused(messageOf(err));
   }
@@ -136,9 +150,10 @@ export function judgeDocumentFetch(call: ParsedToolCall, ctx: DecisionContext, s
   if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — nothing runs after the ending`);
   if (state.fetchSet) return refused('document_fetch was already set in this run — one fetch step per run');
   try {
-    const decision = validateDocumentFetch(assembleCalls([call]), ctx);
-    if (!decision) return refused('document_fetch: no action given');
-    return { ok: true, value: decision };
+    const { action, provider, document_keys } = call.args;
+    // The action is one of the enum's values: the shape check (parseTurnCalls) already ran.
+    const request = { action: action as DocumentFetchAction, provider: String(provider ?? ''), documentKeys: Array.isArray(document_keys) ? document_keys.map(String) : [] };
+    return { ok: true, value: validateDocumentFetch(request, ctx) };
   } catch (err) {
     return refused(messageOf(err));
   }
@@ -425,5 +440,5 @@ export function judgeRun(
       }
     }
   }
-  return { accepted: ordered, refusals, checks, answers, changes: { ...changes, document_fetch: documentFetch, teamQuestion }, teamQuestion, documentFetch, ending, message, futureReminder, weeklyStopped, reasoning };
+  return { accepted: ordered, refusals, checks, answers, changes, teamQuestion, documentFetch, ending, message, futureReminder, weeklyStopped, reasoning };
 }

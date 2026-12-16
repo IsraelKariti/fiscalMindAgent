@@ -72,26 +72,6 @@ export const DecisionResponseSchema = z.object({
     }),
   ),
   /**
-   * Document-fetch step, or null. Which values are valid depends on the current
-   * fetch state for the targeted provider (see the prompt's WEBSITE DOWNLOADS
-   * sections and allowedDocumentFetchActions below). Offering is not an action:
-   * offers live in message text only; the machine first hears about a fetch
-   * when the client agrees (client_agreed) or a login starts.
-   */
-  document_fetch_action: z.enum(['client_agreed', 'start_login', 'cancel']).nullable(),
-  /**
-   * Which provider document_fetch_action targets (a provider id from a WEBSITE DOWNLOADS
-   * section, e.g. 'israel_tax_authority' / 'altshuler_shaham'). Required whenever
-   * document_fetch_action is set; null otherwise.
-   */
-  document_fetch_provider: z.string().nullable(),
-  /**
-   * Which of the provider's document types the action covers — the subset the
-   * client agreed to (per-document consent), by document-type key. Empty/null
-   * means "all of that provider's pending documents".
-   */
-  document_fetch_document_keys: z.array(z.string()).nullable(),
-  /**
    * Capital-declaration intake resolutions (null/empty for other agents): each
    * entry settles one catalog row based on an explicit client statement.
    * Every entry requires evidence (a verbatim quote from a stored inbound
@@ -197,22 +177,6 @@ export const DecisionResponseSchema = z.object({
     )
     .nullable(),
   /**
-   * Capital-declaration company clarification (openspec
-   * `item-company-clarification`, the `set_company` tool): the company the
-   * client named for a pending institution-bound row that names none. Code
-   * renames the row "<name> — <company>" on the quote. Optional: [] / absent = none.
-   */
-  set_companies: z
-    .array(
-      z.object({
-        document_id: z.string(),
-        /** The company as the client named it. */
-        company: z.string(),
-        evidence: z.object({ message_id: z.string(), quote: z.string() }).nullable(),
-      }),
-    )
-    .optional(),
-  /**
    * Capital-declaration stated costs (openspec `chat-stated-cost`): a purchase
    * cost the client stated in the conversation for an EXISTING pending
    * cost-declaration item (a property's הצהרת עלות, a vehicle's הצהרת עלות).
@@ -248,12 +212,6 @@ export const DecisionResponseSchema = z.object({
       evidence: z.object({ message_id: z.string(), quote: z.string() }),
     }),
   ),
-  /**
-   * A question for the client's team member (openspec `team-questions`, the
-   * `ask_team` tool): valid only on a follow_up whose message tells the client
-   * the office is being consulted, and never while a question is open.
-   */
-  team_question: z.object({ question: z.string(), why: z.string(), evidence_message_id: z.string() }).nullable().optional(),
 });
 
 export type DecisionResponse = z.infer<typeof DecisionResponseSchema>;
@@ -261,9 +219,12 @@ export type DecisionResponse = z.infer<typeof DecisionResponseSchema>;
 /**
  * The request never carries this form (openspec `planner-answer-tools`): the
  * model answers with flat tool calls (decisionTools.ts) and `assembleCalls`
- * rebuilds this shape for one unit of calls, so every validator below still
- * reads the full `DecisionResponse`. Which tools a context is offered replaces
- * the former field-group pruning.
+ * rebuilds this shape for one unit of calls that are judged together (the
+ * checklist units, the ties). A call that needs only its own parameters and the
+ * context — `set_company`, `ask_team`, `document_fetch`, like the reminder
+ * tools and `record_answer` — is not part of it: its validator takes the
+ * call's parameters directly. Which tools a context is offered replaces the
+ * former field-group pruning.
  */
 
 export interface MatchedFile {
@@ -404,7 +365,6 @@ export interface TeamQuestionDecision {
 export interface NormalizedChanges {
   collected_document_ids: string[];
   matched_files: MatchedFile[];
-  document_fetch: DocumentFetchDecision | null;
   resolutions: DocumentResolution[];
   addedInstances: InstanceAddition[];
   retired: DocumentRetirement[];
@@ -414,8 +374,6 @@ export interface NormalizedChanges {
   statedCosts: StatedCostDecision[];
   /** Vehicle facts stated in the chat for existing items (openspec `vehicle-declaration`); facts on new instances travel on the instances. */
   statedVehicles: StatedVehicleDecision[];
-  /** A question for the team (openspec `team-questions`). */
-  teamQuestion: TeamQuestionDecision | null;
 }
 
 /** Empty changes: the shape a unit that changed nothing merges into. */
@@ -423,14 +381,12 @@ export function emptyChanges(): NormalizedChanges {
   return {
     collected_document_ids: [],
     matched_files: [],
-    document_fetch: null,
     resolutions: [],
     addedInstances: [],
     retired: [],
     setCompanies: [],
     statedCosts: [],
     statedVehicles: [],
-    teamQuestion: null,
   };
 }
 
@@ -440,14 +396,12 @@ export function mergeChanges(units: readonly NormalizedChanges[]): NormalizedCha
   for (const u of units) {
     out.collected_document_ids.push(...u.collected_document_ids);
     out.matched_files.push(...u.matched_files);
-    out.document_fetch = u.document_fetch ?? out.document_fetch;
     out.resolutions.push(...u.resolutions);
     out.addedInstances.push(...u.addedInstances);
     out.retired.push(...u.retired);
     out.setCompanies.push(...u.setCompanies);
     out.statedCosts.push(...u.statedCosts);
     out.statedVehicles.push(...u.statedVehicles);
-    out.teamQuestion = u.teamQuestion ?? out.teamQuestion;
   }
   return out;
 }
@@ -676,11 +630,16 @@ export function normalizeFollowUpMessage(raw: FollowUpMessageInput, ctx: Decisio
   );
 }
 
-/** Resolves and validates the (provider, action) pair; rejects an action invalid for that provider's state. */
-export function validateDocumentFetch(raw: DecisionResponse, ctx: DecisionContext): DocumentFetchDecision | null {
-  const action = raw.document_fetch_action;
-  if (!action) return null;
-  const providerId = raw.document_fetch_provider;
+/** The parameters of one `document_fetch` call; `documentKeys` empty = all of the provider's pending documents. */
+export interface DocumentFetchRequest {
+  action: DocumentFetchAction;
+  provider: string;
+  documentKeys: string[];
+}
+
+/** The `document_fetch` rules: resolves and validates the (provider, action) pair; rejects an action invalid for that provider's state. */
+export function validateDocumentFetch(request: DocumentFetchRequest, ctx: DecisionContext): DocumentFetchDecision {
+  const { action, provider: providerId, documentKeys: requested } = request;
   if (!providerId) {
     throw new Error(`document_fetch_action "${action}" set without a document_fetch_provider`);
   }
@@ -696,8 +655,7 @@ export function validateDocumentFetch(raw: DecisionResponse, ctx: DecisionContex
     );
   }
   // Per-document consent: keep only keys that are actually pending for this
-  // provider. Empty/absent means "all pending documents".
-  const requested = raw.document_fetch_document_keys ?? [];
+  // provider. Empty means "all pending documents".
   const unknown = requested.filter((k) => !entry.documentKeys.includes(k));
   if (unknown.length > 0) {
     throw new Error(
@@ -975,15 +933,6 @@ function statedCostTargetFault(row: TypedRow | undefined, documentId: string): s
   return null;
 }
 
-/**
- * Validates the costs the client stated in the chat (openspec
- * `chat-stated-cost`): on existing items (`stated_costs`) and on the instances
- * this answer creates (`stated_cost`). Three checks per cost, reported into
- * `checks`: the target is a pending cost-declaration item (or a new
- * cost-declaration instance); the quote is verbatim in a stored inbound message
- * (the existing evidence rule — its failure is the gate's business_rules); the
- * amount is written in the quote. The first failure rejects the whole answer.
- */
 /** A row that may take a company, or the reason it may not (openspec `item-company-clarification`). */
 function setCompanyTargetFault(row: TypedRow | undefined, documentId: string): string | null {
   if (!row) return `document ${documentId} is not an already-resolved catalog row of this client`;
@@ -997,56 +946,64 @@ function setCompanyTargetFault(row: TypedRow | undefined, documentId: string): s
   return null;
 }
 
+/** The parameters of one `set_company` call; `evidence` null when the call gave none. */
+export interface SetCompanyRequest {
+  documentId: string;
+  /** The company as the client named it. */
+  company: string;
+  evidence: { message_id: string; quote: string } | null;
+}
+
 /**
- * Validates the company clarifications (openspec `item-company-clarification`,
- * the `set_company` tool). Checks per call, reported into `checks`: the target
- * is a pending institution-bound row that names no company
+ * The `set_company` rules (openspec `item-company-clarification`), from the
+ * call's own parameters and the context. Checks, reported into `checks`: the
+ * target is a pending institution-bound row that names no company
  * (`set_company_row_allows`); the quote is verbatim in a stored inbound
  * message (the evidence rule — its failure is business_rules); the company
  * text is written in the quote (`set_company_in_quote`); whether the table
  * knows the company (`set_company_recognised`, informational). The first
- * failure rejects the whole answer. The new name is built here, the way the
- * per-company split names items, so the apply step only writes it.
+ * failure refuses the call. One call per row per turn is the judge's rule
+ * (decisionJudge.ts). The new name is built here, the way the per-company
+ * split names items, so the apply step only writes it.
  */
-function validateSetCompanies(raw: DecisionResponse, ctx: DecisionContext, checks: GateCheck[]): CompanySetting[] {
-  const entries = raw.set_companies ?? [];
-  if (entries.length === 0) return [];
+export function validateSetCompany(request: SetCompanyRequest, ctx: DecisionContext, checks: GateCheck[]): CompanySetting {
   const intake = ctx.intake;
   if (!intake) throw new Error('set_company is not applicable to this agent');
-  const byId = new Map(intake.typedRows.map((r) => [r.id, r]));
-  const seen = new Set<string>();
-  const result: CompanySetting[] = [];
-  for (const entry of entries) {
-    const what = `set_company of ${entry.document_id}`;
-    if (seen.has(entry.document_id)) throw new Error(`set_company targets document ${entry.document_id} twice — one company per row; a further company is an add_instance`);
-    seen.add(entry.document_id);
-    const row = byId.get(entry.document_id);
-    const fault = setCompanyTargetFault(row, entry.document_id);
-    checks.push(
-      check('set_company_row_allows', fault === null, fault && `${what}: ${fault}`, {
-        observed: row ? `"${row.name ?? ''}", status ${row.status}` : 'unknown document',
-        expected: 'a pending institution-bound row that names no company',
-      }),
-    );
-    if (fault) throw new Error(`${what}: ${fault}`);
-    const evidence = validateEvidence(entry.evidence, intake.inboundTexts, what);
-    const company = entry.company.trim();
-    const inQuote = companyAppearsInQuote(company, evidence.quote);
-    const note = inQuote
-      ? null
-      : company === ''
-        ? `${what}: the company is empty — give the company as the client named it`
-        : `${what}: the company "${company}" is not written in the quote — quote the client's words that name it`;
-    checks.push(check('set_company_in_quote', inQuote, note, { observed: evidence.quote, expected: company }));
-    if (!inQuote) throw new Error(note!);
-    const oldName = row!.name ?? '';
-    const { companyKey, newName } = companyRename(oldName, company);
-    checks.push(check('set_company_recognised', true, null, { observed: companyKey ?? 'not in table', expected: null }));
-    result.push({ documentId: entry.document_id, oldName, companyText: company, companyKey, newName, evidence });
-  }
-  return result;
+  const what = `set_company of ${request.documentId}`;
+  const row = intake.typedRows.find((r) => r.id === request.documentId);
+  const fault = setCompanyTargetFault(row, request.documentId);
+  checks.push(
+    check('set_company_row_allows', fault === null, fault && `${what}: ${fault}`, {
+      observed: row ? `"${row.name ?? ''}", status ${row.status}` : 'unknown document',
+      expected: 'a pending institution-bound row that names no company',
+    }),
+  );
+  if (fault) throw new Error(`${what}: ${fault}`);
+  const evidence = validateEvidence(request.evidence, intake.inboundTexts, what);
+  const company = request.company.trim();
+  const inQuote = companyAppearsInQuote(company, evidence.quote);
+  const note = inQuote
+    ? null
+    : company === ''
+      ? `${what}: the company is empty — give the company as the client named it`
+      : `${what}: the company "${company}" is not written in the quote — quote the client's words that name it`;
+  checks.push(check('set_company_in_quote', inQuote, note, { observed: evidence.quote, expected: company }));
+  if (!inQuote) throw new Error(note!);
+  const oldName = row!.name ?? '';
+  const { companyKey, newName } = companyRename(oldName, company);
+  checks.push(check('set_company_recognised', true, null, { observed: companyKey ?? 'not in table', expected: null }));
+  return { documentId: request.documentId, oldName, companyText: company, companyKey, newName, evidence };
 }
 
+/**
+ * Validates the costs the client stated in the chat (openspec
+ * `chat-stated-cost`): on existing items (`stated_costs`) and on the instances
+ * this answer creates (`stated_cost`). Three checks per cost, reported into
+ * `checks`: the target is a pending cost-declaration item (or a new
+ * cost-declaration instance); the quote is verbatim in a stored inbound message
+ * (the existing evidence rule — its failure is the gate's business_rules); the
+ * amount is written in the quote. The first failure rejects the whole answer.
+ */
 function validateStatedCosts(
   raw: DecisionResponse,
   ctx: DecisionContext,
@@ -1387,44 +1344,44 @@ export interface RunChangeState {
 /**
  * Judges one unit of calls (openspec `planner-answer-tools`, "Each call is
  * judged and executed on its own"): the intake resolutions, additions,
- * retirements, company sets, stated costs and vehicle facts,
- * the file ties, the fetch action and the team question of the unit, each by
- * the rule that applies to it alone, against the live context. Throws a plain
+ * retirements, stated costs and vehicle facts, and the file ties of the unit,
+ * each by the rule that applies to it alone, against the live context. Throws a plain
  * Error with the refusal the model is answered with; the checks the validators
  * report on their own land in `checks`.
  */
 export function normalizeChanges(raw: DecisionResponse, ctx: DecisionContext, state: RunChangeState, checks: GateCheck[] = []): NormalizedChanges {
-  const documentFetch = validateDocumentFetch(raw, ctx);
   const resolutions = validateResolutions(raw, ctx);
   const addedInstances = validateAddedInstances(raw, ctx);
   const retired = validateRetirements(raw, ctx);
-  const setCompanies = validateSetCompanies(raw, ctx, checks);
   const statedCosts = validateStatedCosts(raw, ctx, resolutions, addedInstances, checks);
   const statedVehicles = validateStatedVehicles(raw, ctx, resolutions, addedInstances, checks);
   const matchedFiles = validateMatchedFiles(raw, ctx);
   return {
     collected_document_ids: raw.collected_document_ids,
     matched_files: matchedFiles,
-    document_fetch: documentFetch,
     resolutions,
     addedInstances,
     retired,
-    setCompanies,
+    setCompanies: [],
     statedCosts,
     statedVehicles,
-    teamQuestion: validateTeamQuestion(raw, ctx),
   };
+}
+
+/** The parameters of one `ask_team` call; `evidenceMessageId` '' when no message was cited. */
+export interface TeamQuestionRequest {
+  question: string;
+  why: string;
+  evidenceMessageId: string;
 }
 
 /**
  * The `ask_team` rules (openspec `team-questions`): a non-blank question,
  * never while a question is still open, and a cited message must be a real
  * inbound of this thread. The run rules (once per run, before the message)
- * live in plan.ts.
+ * live in decisionJudge.ts (`judgeAskTeam`).
  */
-export function validateTeamQuestion(raw: DecisionResponse, ctx: DecisionContext): TeamQuestionDecision | null {
-  const ask = raw.team_question;
-  if (!ask) return null;
+export function validateTeamQuestion(ask: TeamQuestionRequest, ctx: DecisionContext): TeamQuestionDecision {
   const question = ask.question.trim();
   if (question === '') throw new Error('ask_team: the question is empty — write the question for the team member, or drop the call');
   if (ctx.openTeamQuestion) {
@@ -1433,7 +1390,7 @@ export function validateTeamQuestion(raw: DecisionResponse, ctx: DecisionContext
     );
   }
   assertNoFenceToken(`${ask.question} ${ask.why}`, ctx, 'ask_team: the question');
-  const cited = ask.evidence_message_id.trim();
+  const cited = ask.evidenceMessageId.trim();
   if (cited !== '' && ctx.intake && !ctx.intake.inboundTexts.has(cited)) {
     throw new Error(`ask_team: evidence_message_id "${cited}" is not an inbound message of this thread — cite a real message id or ''`);
   }

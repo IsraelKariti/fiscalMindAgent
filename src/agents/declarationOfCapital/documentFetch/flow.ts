@@ -176,7 +176,7 @@ function primaryDocumentId(keys: string[], ctx: DocumentFetchContext): string | 
 }
 
 /**
- * Acts on the LLM's document_fetch_action for one provider after the normal document
+ * Acts on an accepted `document_fetch` call for one provider after the normal document
  * handling. `agreedKeys` is the per-document consent subset (which of the
  * provider's document types the client agreed to fetch). `message` is the
  * accompanying drafted row + its send delay: start_login is enqueued to run

@@ -196,6 +196,14 @@ describe('wait (openspec wait-for-team-answer)', () => {
 });
 
 describe('ask_team and document_fetch in the run (openspec team-questions)', () => {
+  it('document_fetch is judged from its own parameters: [] is every pending document, an unknown one is refused', () => {
+    const withFetch: DecisionContext = { ...ctx, documentFetch: [{ provider: 'israel_tax_authority', state: 'none', available: true, clientOnWhatsapp: true, documentKeys: ['form_106', 'form_867'] }] };
+    const fetch = (document_keys: string[]): ToolCall => ({ name: 'document_fetch', args: { action: 'client_agreed', provider: 'israel_tax_authority', document_keys } });
+    assert.deepEqual(judgeRun([fetch([])], withFetch).documentFetch, { action: 'client_agreed', provider: 'israel_tax_authority', documentKeys: ['form_106', 'form_867'] });
+    assert.deepEqual(judgeRun([fetch(['form_867'])], withFetch).documentFetch?.documentKeys, ['form_867']);
+    assert.match(judgeRun([fetch(['other'])], withFetch).refusals[0]!.reason, /are not pending for provider "israel_tax_authority"/);
+  });
+
   const ask = (question = 'האם המשרד מחזיק בהצהרה הקודמת?'): ToolCall => ({ name: 'ask_team', args: { question, why: 'נוהג משרד', evidence_message_id: 'msg-1' } });
 
   it('one question before the message is accepted; a second is refused; after the message it is refused', () => {

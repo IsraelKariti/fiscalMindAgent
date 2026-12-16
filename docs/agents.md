@@ -70,7 +70,9 @@ activation is not email-gated and no mailbox is required — the instance's
   the reason `toolUnavailableReason` gives. Every turn's calls are judged and executed at
   once by `plan.ts` · `executeTurn` (the pure judges live in
   `decisionJudge.ts`; `assembleCalls` rebuilds the `DecisionResponse` shape of
-  one unit that `normalizeChanges` reads) and answered with their real result
+  one unit that `normalizeChanges` reads; a call that needs only its own
+  parameters — `set_company`, `ask_team`, `document_fetch`, the reminder
+  tools, `record_answer` — is judged from them directly) and answered with their real result
   — a tie with its verification verdict — through `llm/toolLoop.ts`; the run
   ends on the first accepted terminal call, at most `MAX_TOOL_TURNS` (12). No
   `conclude`, no decision label: the code-written `conclude` step records how
@@ -1538,8 +1540,8 @@ capability** — there is no accountant button.
 - **State machine**: `document_fetch_sessions` (migration 025) tracks one attempt
   consent→delivery; the LLM sees every mechanically-possible action in the
   current state (`allowedDocumentFetchActions` in `decisionSchema.ts`, shown in the
-  prompt's `buildDocumentFetchSection` and re-validated in `normalizeDecision` via
-  the `document_fetch_action` decision field). Offering is NOT a state or an action
+  prompt's `buildDocumentFetchSection` and re-validated on the `document_fetch`
+  call by `validateDocumentFetch`). Offering is NOT a state or an action
   (the `offered` status was retired in migration 045): the model offers in
   message text and reads the thread to know it already did; the session first
   exists when the client agrees — `client_agreed` creates it directly at

@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { toAnthropicSchema, restoreOmittedNulls } from '../src/llm/anthropicSchema.js';
 import { DecisionResponseSchema } from '../src/agents/declarationOfCapital/decisionSchema.js';
@@ -9,7 +10,13 @@ import { DecisionResponseSchema } from '../src/agents/declarationOfCapital/decis
 // must send a schema with ZERO null-unions and reconstruct the omitted nulls
 // on the way back.
 
-const decisionJsonSchema = zodToJsonSchema(DecisionResponseSchema) as Record<string, unknown>;
+// The decision form plus three null-unions it no longer has (a text, an enum, an object): the adapter must handle each kind.
+const TestSchema = DecisionResponseSchema.extend({
+  document_fetch_action: z.enum(['client_agreed', 'start_login', 'cancel']).nullable(),
+  document_fetch_provider: z.string().nullable(),
+  team_question: z.object({ question: z.string(), why: z.string(), evidence_message_id: z.string() }).nullable().optional(),
+});
+const decisionJsonSchema = zodToJsonSchema(TestSchema) as Record<string, unknown>;
 
 /** Counts schema nodes Anthropic treats as union-typed (anyOf / type arrays). */
 function countUnions(node: unknown): number {
@@ -83,7 +90,7 @@ describe('restoreOmittedNulls', () => {
       stated_vehicles: [],
     };
     const restored = restoreOmittedNulls(decisionJsonSchema, answer);
-    const parsed = DecisionResponseSchema.parse(restored);
+    const parsed = TestSchema.parse(restored);
     assert.equal(parsed.document_fetch_action, null);
     assert.equal(parsed.document_fetch_provider, null);
     assert.equal(parsed.resolved_documents, null);
@@ -104,7 +111,7 @@ describe('restoreOmittedNulls', () => {
         },
       ],
     };
-    const parsed = DecisionResponseSchema.parse(restoreOmittedNulls(decisionJsonSchema, answer));
+    const parsed = TestSchema.parse(restoreOmittedNulls(decisionJsonSchema, answer));
     const entry = parsed.resolved_documents?.[0];
     assert.equal(entry?.evidence, null);
     assert.equal(entry?.instances?.[0]!.description, null);
@@ -120,7 +127,6 @@ describe('restoreOmittedNulls', () => {
       stated_vehicles: [],
       document_fetch_action: null,
       document_fetch_provider: null,
-      document_fetch_document_keys: null,
       resolved_documents: null,
       added_instances: null,
       retired_documents: null,
@@ -133,6 +139,6 @@ describe('restoreOmittedNulls', () => {
     const answer = { stated_costs: [] };
     const restored = restoreOmittedNulls(decisionJsonSchema, answer) as Record<string, unknown>;
     assert.equal('collected_document_ids' in restored, false);
-    assert.throws(() => DecisionResponseSchema.parse(restored));
+    assert.throws(() => TestSchema.parse(restored));
   });
 });

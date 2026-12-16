@@ -1436,7 +1436,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       checks.push({ key: 'recorded_answers', expected: wanted, actual: recorded, pass: JSON.stringify(wanted) === JSON.stringify(recorded) });
     }
     if (e.calls_goal_complete !== undefined) checks.push(eq('calls_goal_complete', e.calls_goal_complete, calls.some((k) => k.name === 'goal_complete')));
-    if (e.document_fetch_action !== undefined) checks.push(eq('document_fetch_action', e.document_fetch_action, decision.document_fetch?.action ?? null));
+    if (e.document_fetch_action !== undefined) checks.push(eq('document_fetch_action', e.document_fetch_action, run.documentFetch?.action ?? null));
     // openspec `team-questions`: did the answer ask the team, and what.
     const asked = run.teamQuestion;
     if (e.team_question !== undefined) checks.push(eq('team_question', e.team_question, asked !== null));
@@ -1445,7 +1445,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       checks.push({ key: `team_question_includes.${word}`, expected: true, actual: has, pass: has });
     }
     info.team_question = asked;
-    info.document_fetch = decision.document_fetch ?? null;
+    info.document_fetch = run.documentFetch;
     info.collected_document_ids = decision.collected_document_ids;
     info.addedInstances = decision.addedInstances.length;
     info.retired = decision.retired.length;

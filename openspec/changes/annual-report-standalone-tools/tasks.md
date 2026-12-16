@@ -33,7 +33,7 @@
 - [x] 5.1 Write the executor for annual report cases in `evals/stages.ts` on the real checks, with the list changes held in memory and the file check answered by the case; verify with a unit test that a refused call stays refused, that an added document is seen by the next step, and that the results hold the same next-step lines as the live system.
 - [x] 5.2 Judge annual report cases on the end state, count corrected refusals, and move the cases `ar_01` to `ar_20` to the new names; verify by judging hand-written call lists, without a model call.
 - [x] 5.3 Add cases: two employers in one message; a "no" that settles three lines; a correction from "no" to "yes"; a rejected file; a client who answers ten questions in one message; a reminder for a date that is refused first.
-- [ ] 5.4 Ask the user before running the paid AI tests of the annual report planner with the configured model; done when the user agreed and the result was reported, or the user decided to skip it.
+- [x] 5.4 Ask the user before running the paid AI tests of the annual report planner with the configured model; done when the user agreed and the result was reported, or the user decided to skip it. (2026-12-16: the user decided to skip it.)
 
 ## 6. Documents and final checks
 

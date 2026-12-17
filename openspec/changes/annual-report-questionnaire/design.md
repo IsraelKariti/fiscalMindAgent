@@ -115,7 +115,7 @@ Each household question has the office's text and a second text without the spou
 ## Migration Plan
 
 1. Create the three contents with the script; put their SIDs in the migration.
-2. Submit the new `annual_report_intro` with three buttons in Twilio. The text names the tax year twice, and the second place is its own variable (`{{4}}`): nothing in the docs of Meta or Twilio says that one variable may appear twice. Its SID goes to the template seed that is still open from `annual-report-weekly-reminders` (no intro for this agent is seeded yet).
+2. Submit the new `annual_report_intro` with three buttons in Twilio. The owner rewrote the text after the first approval (2026-12-17), so `annual_report_intro_v3` replaces it. Its SID goes to the template seed that is still open from `annual-report-weekly-reminders` (no intro for this agent is seeded yet).
 3. Deploy. Forms are not registered, so questions with several answers go out as numbered texts.
 4. Create the three forms in Meta from the admin page's definitions, publish them, enter their ids.
 

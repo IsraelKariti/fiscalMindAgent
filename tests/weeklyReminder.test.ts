@@ -270,24 +270,24 @@ describe('the fixed messages', () => {
     assert.equal(fixedMessageTemplate([untyped], 'annual_report_assistant', 'reminder'), null);
   });
 
-  it('fills the first name and the office; the intro adds the tax year, twice', () => {
+  it('fills the first name and the office; the intro adds the tax year', () => {
     assert.deepEqual(fixedMessage('reminder', client, accountant, sender, template({}), 2025), {
       send: true,
       contentSid: 'HX1',
       variables: ['ישראל', 'אריה רותם'],
       renderedBody: 'שלום ישראל, כאן המשרד של אריה רותם.',
     });
-    const intro = fixedMessage('intro', client, accountant, sender, template({ purpose: 'intro', variable_count: 4, body: '{{1}} {{2}} {{3}} {{4}}' }), 2025);
-    assert.deepEqual(intro.send && intro.variables, ['ישראל', 'אריה רותם', '2025', '2025']);
+    const intro = fixedMessage('intro', client, accountant, sender, template({ purpose: 'intro', variable_count: 3, body: '{{1}} {{2}} {{3}}' }), 2025);
+    assert.deepEqual(intro.send && intro.variables, ['ישראל', 'אריה רותם', '2025']);
   });
 
   it('the seeded intro template takes exactly the values the code fills', () => {
-    const sql = readFileSync(new URL('../migrations/105_seed_annual_report_intro_template.sql', import.meta.url), 'utf8');
+    const sql = readFileSync(new URL('../migrations/108_annual_report_intro_v3.sql', import.meta.url), 'utf8');
     const [, body, count] = sql.match(/\$txt\$([\s\S]*?)\$txt\$,\s*(\d+),/)!;
     const intro = fixedMessage('intro', client, accountant, sender, template({ purpose: 'intro', variable_count: Number(count), body: body! }), 2025);
     assert.ok(intro.send);
-    assert.match(intro.renderedBody, /^שלום ישראל, כאן הסוכן הדיגיטלי של משרד אריה רותם\. .*לשנת 2025\.\n/);
-    assert.match(intro.renderedBody, /לשנת המס 2025\./);
+    assert.match(intro.renderedBody, /^שלום ישראל 👋\r?\nכאן העוזר הדיגיטלי של משרד אריה רותם\.\r?\n/u);
+    assert.match(intro.renderedBody, /לשנת 2025, /);
     assert.doesNotMatch(intro.renderedBody, /\{\{/);
   });
 

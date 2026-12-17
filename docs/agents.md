@@ -1008,7 +1008,7 @@ planner runs only when something waits for an answer. Everything else is code:
   reminder), `reminderTime`, `answerSendAt`, `judgeCreateReminder`,
   `judgeRemoveReminder`, `judgeStopReminders`, `fixedMessage`. `weeklyReminderSend.ts` is the database wiring.
 - The two texts are approved templates of the type: purpose `intro`
-  (`annual_report_intro`) and purpose `reopen` (`annual_report_update`). With
+  (`annual_report_intro_v3`) and purpose `reopen` (`annual_report_update_v2`). With
   one missing, nothing is sent and the client shows the failed state with the
   reason (`clients.draft_failed_reason`) and a retry.
 - A silent client is reminded 7 days after the last delivered message, in

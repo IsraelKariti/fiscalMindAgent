@@ -215,8 +215,7 @@ export function fixedMessage(
   if (!template) return cannot(`תבנית ה-WhatsApp ${kind === 'intro' ? 'annual_report_intro' : 'annual_report_update'} לא רשומה במערכת`);
   const first = clientFirstName(client);
   const office = accountantDisplayName(accountant);
-  // The intro names the tax year in two places, and each place is its own variable.
-  const variables = kind === 'intro' ? [first, office, String(taxYear), String(taxYear)] : [first, office];
+  const variables = kind === 'intro' ? [first, office, String(taxYear)] : [first, office];
   if (!first) return cannot('חסר שם הלקוח');
   if (template.variable_count !== variables.length) return cannot(`התבנית הרשומה מצפה ל-${template.variable_count} ערכים ולא ל-${variables.length}`);
   return { send: true, contentSid: template.content_sid, variables, renderedBody: renderTemplateBody(template.body, variables) };

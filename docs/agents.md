@@ -1081,6 +1081,17 @@ without questions. The web shows it as the "answers" tab
 (`components/AnswersCard.tsx`), which replaces the admin-only questionnaire
 tab for this type.
 
+`GET /clients/:id/answers.pdf` serves the same answers as a designed PDF file,
+from the button "הורדת PDF" of that tab (openspec `questionnaire-pdf`). The
+access rule is the one of the answers route. The file is made at every
+download and stored nowhere, without an AI call.
+`annualReport/answersPdf.ts` holds the texts (`answersPdfContent`) and the
+drawing (`buildAnswersPdf`, plain data in and bytes out); the topics it groups
+the questions under are `QUESTION_TOPICS` in `annualReport/questions.ts`.
+`src/pdf/rtlText.ts` puts Hebrew, English, numbers and brackets of a line in
+their order, because a PDF has no reading direction of its own. The fonts are
+in `src/pdf/fonts/`; `npm run build` copies them beside the compiled code.
+
 **Agent prompts are plain Markdown files**, not inline strings, and **every
 section of the system instructions is its own file** (openspec
 `admin-agent-type-page`). The template of an agent type is the folder

@@ -1,11 +1,13 @@
-import { Router, type RequestHandler } from 'express';
+import { Router, type Request, type RequestHandler } from 'express';
 import { z } from 'zod';
 import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import * as clientAnswers from '../../db/queries/clientAnswers.js';
+import * as users from '../../db/queries/users.js';
 import { profileOrCapital } from '../shared/collectorProfile.js';
 import { capitalClientTaxYear } from '../shared/taxYear.js';
 import { answersView } from '../annualReport/answersView.js';
+import { answersPdfName, buildAnswersPdf } from '../annualReport/answersPdf.js';
 import { withClientLock } from '../../db/withClientLock.js';
 import { recordAudit } from '../../audit/audit.js';
 import { clientScope, isViewingAs } from '../../api/viewAs.js';
@@ -17,6 +19,7 @@ import { DueDateSchema } from '../../api/schemas.js';
 import { toWorkspaceClient } from '../../api/workspaceSerialize.js';
 import { registerClientSourceRoutes } from '../shared/clientSourcesRoutes.js';
 import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
+import { accountantDisplayName } from './closingMessage.js';
 import { sendGoalCompleteEmail } from './notifyAccountant.js';
 import { sendClosingMessage } from './plan.js';
 import { goalTransitionAfterChange } from './goalCompletion.js';
@@ -24,12 +27,25 @@ import { InstanceSettingsSchema, parseSettings } from './settings.js';
 import { createTestClient } from './testClient.js';
 import { backfillTaxAdvisors } from './taxAdvisorBackfill.js';
 import { TestClientSchema } from './testClientSchema.js';
+import { normalizeIdNumber } from './verifyChecks.js';
 import { logger } from '../../util/logger.js';
-import type { DocumentStatus } from '../../db/types.js';
+import type { ClientRow, DocumentStatus } from '../../db/types.js';
 
 /** Express 4 does not catch rejected async handlers; route errors through next() so they 500 instead of hanging. */
 function wrap(handler: RequestHandler): RequestHandler {
   return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+}
+
+/** The client and its intake answers for the two read routes of the answers tab, or the reason there is nothing to read. */
+async function readAnswers(req: Request): Promise<{ client: ClientRow; taxYear: number; view: ReturnType<typeof answersView> } | { error: string }> {
+  const { questions } = profileOrCapital(req.agentInstance!.agent_type);
+  if (questions.length === 0) return { error: 'This agent has no intake questions.' };
+  const id = uuidParam(req.params.id);
+  // An admin viewing as also sees a deleted client's answers (openspec `soft-delete-clients`).
+  const client = id ? await clients.getByIdForInstance(id, req.agentInstance!.id, { includeDeleted: isViewingAs(req), ...clientScope(req) }) : null;
+  if (!client) return { error: 'Client not found.' };
+  const taxYear = capitalClientTaxYear(client, new Date());
+  return { client, taxYear, view: answersView(questions, await clientAnswers.listForClient(client.id), taxYear, client.questionnaire_approved_at) };
 }
 
 const DocumentCreateSchema = z
@@ -213,19 +229,43 @@ export function buildRouter(): Router {
   router.get(
     '/clients/:id/answers',
     wrap(async (req, res) => {
-      const profile = profileOrCapital(req.agentInstance!.agent_type);
-      if (profile.questions.length === 0) {
-        res.status(404).json({ error: 'This agent has no intake questions.' });
+      const read = await readAnswers(req);
+      if ('error' in read) {
+        res.status(404).json({ error: read.error });
         return;
       }
-      const id = uuidParam(req.params.id);
-      // Read route: an admin viewing as also sees a deleted client's answers (openspec `soft-delete-clients`).
-      const client = id ? await clients.getByIdForInstance(id, req.agentInstance!.id, { includeDeleted: isViewingAs(req), ...clientScope(req) }) : null;
-      if (!client) {
-        res.status(404).json({ error: 'Client not found.' });
+      res.json(read.view);
+    }),
+  );
+
+  // The same answers as a PDF file (openspec `questionnaire-pdf`). Made from
+  // the stored answers at every download and kept nowhere; built whole before
+  // the first header, so a failure is an error answer and not a broken file.
+  router.get(
+    '/clients/:id/answers.pdf',
+    wrap(async (req, res) => {
+      const read = await readAnswers(req);
+      if ('error' in read) {
+        res.status(404).json({ error: read.error });
         return;
       }
-      res.json(answersView(profile.questions, await clientAnswers.listForClient(client.id), capitalClientTaxYear(client, new Date()), client.questionnaire_approved_at));
+      const { client, taxYear, view } = read;
+      const idNumber = client.agent_fields['id_number'];
+      const file = await buildAnswersPdf({
+        office: accountantDisplayName(await users.getById(req.agentInstance!.user_id)),
+        clientName: client.name,
+        idNumber: typeof idNumber === 'string' ? normalizeIdNumber(idNumber) || null : null,
+        phone: client.wa_phone,
+        taxYear,
+        approvedAt: client.questionnaire_approved_at,
+        madeAt: new Date(),
+        answers: view.answers,
+      });
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(answersPdfName(client.name, taxYear))}`);
+      res.end(Buffer.from(file));
     }),
   );
 

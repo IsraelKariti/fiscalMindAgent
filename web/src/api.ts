@@ -1641,6 +1641,8 @@ function makeWorkspaceApi(prefix: string) {
       ),
     /** The agent's intake questions with the client's answers (openspec `client-answers-tab`); 404 for an agent without questions. */
     getClientAnswers: (clientId: string) => request<{ answers: ClientAnswer[]; questionnaire: QuestionnaireState }>(`${prefix}/clients/${clientId}/answers`),
+    /** The same answers as a PDF file (openspec `questionnaire-pdf`). */
+    answersPdfUrl: (clientId: string) => tokenizedUrl(`${prefix}/clients/${clientId}/answers.pdf`),
     addDocument: (clientId: string, args: { name: string; description?: string | null }) =>
       request<{ document: ClientDocument }>(`${prefix}/clients/${clientId}/documents`, {
         method: 'POST',

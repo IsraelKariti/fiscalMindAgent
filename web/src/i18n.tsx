@@ -483,6 +483,8 @@ const he = {
   answersStatus: { not_started: 'טרם התחיל', in_progress: 'בתהליך', waiting_approval: 'ממתין לאישור הלקוח', approved: 'הלקוח אישר' },
   answersApprovedAt: (date: string) => `הלקוח אישר ב-${date}`,
   answersLoadFailed: 'טעינת התשובות נכשלה.',
+  answersDownloadPdf: 'הורדת PDF',
+  answersDownloadPdfTitle: 'הורדת השאלון עם תשובות הלקוח כקובץ PDF',
   questionnaireTitle: 'השאלון שהלקוח מילא',
   questionnaireCount: (n: number) => (n === 1 ? 'שאלה אחת' : `${n} שאלות`),
   questionnaireEmpty: 'לא שמור שאלון ללקוח הזה.',

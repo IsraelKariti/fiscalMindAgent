@@ -12,6 +12,8 @@ export interface ClientAnswerView {
   answer: string | null;
   /** The texts of the chosen options. */
   options: string[];
+  /** Whether every chosen option says "no" or "none of these"; false without a chosen option. */
+  negative: boolean;
   /** The free-text answer, or what the client added beyond the options; '' = nothing. */
   freeText: string;
   /** How the answer was given; null when unanswered. */
@@ -49,12 +51,14 @@ export function answersView(
   const given = givenAnswersOf(rows);
   const answers = dueQuestions(questions, given).map((q): ClientAnswerView => {
     const row = stored.get(q.key);
+    const chosen = row ? chosenOptions(q, row.option_ids) : [];
     return {
       key: q.key,
       question: withoutBold(questionText(q, given, taxYear)),
       parentKey: parentKeyOf(q),
       answer: row?.answer ?? null,
-      options: row ? chosenOptions(q, row.option_ids).map((o) => o.labelHe) : [],
+      options: chosen.map((o) => o.labelHe),
+      negative: chosen.length > 0 && chosen.every((o) => o.none === true || o.id === 'no'),
       freeText: row?.free_text ?? '',
       source: row?.source ?? null,
       quote: row && row.source !== 'tap' ? row.quote : null,

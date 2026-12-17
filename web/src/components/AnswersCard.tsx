@@ -11,7 +11,8 @@ import { answersSummary, groupAnswers, isAnswered } from './answersSummary';
  * in the agent's fixed order, its follow-up questions inside it. Each shows the
  * chosen answers, what the client added, the client's own words when the agent
  * read the answer from them, and how and when it was given — or "not answered
- * yet". The header counts the answers and says where the questionnaire stands.
+ * yet". The header counts the answers, says where the questionnaire stands and,
+ * from the first answer on, offers the questionnaire as a PDF file.
  * Read only, text only: answers and quotes come from client-typed text, so
  * they render as escaped text with their line breaks (no markdown, no link
  * detection). The list is read again whenever the conversation changes, so a
@@ -58,6 +59,21 @@ export function AnswersCard({ clientId, messages, focusMessage }: { clientId: st
               {questionnaire.approvedAt ? t.answersApprovedAt(formatTimestamp(questionnaire.approvedAt)) : t.answersStatus[questionnaire.status]}
             </span>
             <span className="badge badge-neutral">{t.answersCount(summary.answered, summary.total)}</span>
+            {summary.answered > 0 && (
+              <button
+                className="btn btn-ghost btn-small"
+                type="button"
+                title={t.answersDownloadPdfTitle}
+                onClick={async () => window.location.assign(await api.answersPdfUrl(clientId))}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>{' '}
+                {t.answersDownloadPdf}
+              </button>
+            )}
           </div>
         )}
       </div>

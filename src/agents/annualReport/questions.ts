@@ -262,6 +262,21 @@ export const ANNUAL_REPORT_QUESTIONS: readonly IntakeQuestion[] = LIST.map((q) =
   decides: Object.entries(TYPE_WANTED_BY).flatMap(([type, wantedBy]) => (q.key in wantedBy ? [type] : [])),
 }));
 
+/**
+ * The topics the answers PDF groups the questions under (openspec
+ * `questionnaire-pdf`). Every question has exactly one, and the topics keep the
+ * order of the list, so the file reads in the order the client was asked.
+ */
+export const QUESTION_TOPICS: readonly { titleHe: string; keys: readonly string[] }[] = [
+  { titleHe: 'מצב משפחתי ועבודה', keys: ['marital_status', 'employee_or_pension', 'spouse_employee_or_pension'] },
+  { titleHe: 'עסק עצמאי', keys: ['own_business', 'self_employed_deposits'] },
+  { titleHe: 'ביטוח לאומי וביטוח חיים', keys: ['ni_benefits', 'spouse_ni_benefits', 'private_life_insurance'] },
+  { titleHe: 'שכר דירה', keys: ['rent_income', 'rented_apartments', 'lives_in_rent'] },
+  { titleHe: 'השקעות, חו"ל ומכירת נכסים', keys: ['securities_investments', 'income_abroad', 'asset_sale'] },
+  { titleHe: 'זיכויים ומענקים', keys: ['tax_credits', 'tax_credits_other', 'grants'] },
+  { titleHe: 'הכנסות נוספות והערות', keys: ['other_income', 'other_income_details', 'note_to_advisor', 'note_to_advisor_details'] },
+];
+
 /** The question keys of the list before 2026-12-16. Their answers are still stored, as free text with no options: never use one again. */
 export const RETIRED_QUESTION_KEYS: readonly string[] = [
   'family_change',

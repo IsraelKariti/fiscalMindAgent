@@ -15,6 +15,8 @@ if (enabled) {
   const url = new URL(process.env['REDIS_URL']!);
   url.pathname = '/15';
   process.env['REDIS_URL'] = url.toString();
+  // A business account with no forms: the forms registered in this database must not change the result.
+  process.env['TWILIO_WABA_ID'] = '1';
   // Every send to a real address is dropped and logged (src/util/outboundGuard.ts).
   process.env['OUTBOUND_ALLOWLIST'] = 'nobody@test.invalid';
 }

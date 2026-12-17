@@ -103,7 +103,7 @@ describe('weekly reminder (DB)', { skip: enabled ? false : 'run with `npm run te
       templateIds.push((await waTemplates.insert({ contentSid: `HXtest-update-${stamp}`, name: 'annual_report_update', body: 'שלום {{1}}, המשרד של {{2}}', variableCount: 2, agentType: 'annual_report_assistant', purpose: 'reopen' })).id);
     }
     if (!own.some((t) => t.purpose === 'intro')) {
-      templateIds.push((await waTemplates.insert({ contentSid: `HXtest-intro-${stamp}`, name: 'annual_report_intro', body: 'שלום {{1}}, {{2}}, {{3}}', variableCount: 3, agentType: 'annual_report_assistant', purpose: 'intro' })).id);
+      templateIds.push((await waTemplates.insert({ contentSid: `HXtest-intro-${stamp}`, name: 'annual_report_intro', body: 'שלום {{1}}, {{2}}, {{3}}, {{4}}', variableCount: 4, agentType: 'annual_report_assistant', purpose: 'intro' })).id);
     }
     assert.equal(await scheduledJobs.getForClient(clientId), null);
   });

@@ -147,21 +147,26 @@ export function answerTextHe(question: IntakeQuestion, answer: GivenAnswer): str
 const isNegative = (question: IntakeQuestion, answer: GivenAnswer): boolean =>
   answer.optionIds.length > 0 && chosenOptions(question, answer.optionIds).every((o) => o.none === true || o.id === 'no') && question.dueWhen?.key !== 'rent_income';
 
-/** A long free text is cut in the summary only; the stored answer keeps it whole. */
+/** The text of a free-text question is cut in the summary only; the stored answer keeps it whole. */
 export const SUMMARY_TEXT_MAX = 80;
 const shorten = (text: string): string => {
   const line = text.replace(/\s+/g, ' ').trim();
   return line.length <= SUMMARY_TEXT_MAX ? line : `${line.slice(0, SUMMARY_TEXT_MAX - 1).trimEnd()}…`;
 };
 
-/** The summary the client approves: the family status and everything answered "yes". */
+/**
+ * The summary the client approves: the family status and everything answered
+ * "yes". A question with offered answers shows its chosen options only; what
+ * was added to such an answer stays in the stored answer and out of the summary
+ * (openspec `questionnaire-conversation`, "The client approves a summary").
+ */
 export function summaryText(questions: readonly IntakeQuestion[], answers: GivenAnswers): string {
   const lines = dueQuestions(questions, answers).flatMap((q) => {
     const answer = answers.get(q.key);
     if (!answer || isNegative(q, answer)) return [];
     // A "yes" that a follow-up text explains is shown by that text.
     if (questions.some((f) => f.kind === 'text' && f.dueWhen?.key === q.key && q.kind === 'one' && answers.has(f.key))) return [];
-    const said = answerTextHe(q, { optionIds: answer.optionIds, text: shorten(answer.text) });
+    const said = answerTextHe(q, { optionIds: answer.optionIds, text: q.kind === 'text' ? shorten(answer.text) : '' });
     const parent = q.kind === 'text' ? questions.find((p) => p.key === q.dueWhen?.key && p.kind === 'one') : undefined;
     return [`- ${(parent ?? q).topicHe}: ${said}`];
   });

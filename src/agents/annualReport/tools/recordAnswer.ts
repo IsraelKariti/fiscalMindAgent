@@ -13,7 +13,7 @@ export const recordAnswer: StandaloneTool = {
     .object({
       question_key: z.string().describe('The key of the question, from the INTAKE QUESTIONS AND ANSWERS section, or summary.'),
       option_ids: z.array(z.string()).describe('The ids of the options the client means, from the same line of the section. Exactly one for a question of kind one, one or more for a question of kind several, [] for a question of kind text.'),
-      answer: z.string().describe('In Hebrew: the answer to a question of kind text, or what the client added beyond the options (an employer, a bank, a number). Empty string when nothing was added.'),
+      answer: z.string().describe("In Hebrew: the answer to a question of kind text, or what the client added beyond the options (an employer, a bank, a number). Empty string when nothing was added: words that only repeat the chosen options are not an addition. Short and in the client's own words, never a sentence about the client."),
       quote: z.string().describe("Verbatim quote of the client's words, from one of the client's messages."),
     })
     .strict(),

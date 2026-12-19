@@ -1069,7 +1069,10 @@ words (`docs/pipeline.md`, part J). The answers live in `client_answers`
 answer, the chosen option ids, the free text, `tap` or `text`, the quote, the
 message it came from). The planner sees them in the INTAKE QUESTIONS AND
 ANSWERS section and stores one with `record_answer`. After the last question
-the client gets a summary; the approval (`clients.questionnaire_approved_at`)
+the client gets a summary (`summaryText`: a question with offered answers
+shows its chosen options only — what was added to the answer stays in the
+stored answer, the answers tab and the PDF; a question with no options shows
+its text, cut at 80 characters); the approval (`clients.questionnaire_approved_at`)
 marks the types the answers rule out as not required, and only then the
 documents are collected. The forms of the questions with several answers are
 made by hand in WhatsApp Manager and registered per WhatsApp Business Account

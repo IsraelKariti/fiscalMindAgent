@@ -17,6 +17,7 @@ import {
   summaryText,
   SUMMARY_KEY,
   SUMMARY_QUESTION,
+  SUMMARY_TEXT_MAX,
   tapId,
   type GivenAnswer,
 } from '../src/agents/annualReport/questionnaire.js';
@@ -192,6 +193,25 @@ describe('the summary', () => {
       given({ ...NOTHING, rent_income: 'yes', rented_apartments: 'two', lives_in_rent: 'no', tax_credits: ['alimony', 'degree'], other_income: 'yes', other_income_details: { text: 'זכיתי בפיס' } }),
     );
     for (const line of ['- מספר הדירות שהושכרו: 2', '- מגורים בשכירות במקביל: לא', '- זיכויים: משלם/ת מזונות, סיום תואר', '- הכנסות נוספות: זכיתי בפיס']) assert.ok(text.includes(line), line);
+  });
+
+  // openspec `questionnaire-conversation`, "The client approves a summary": what
+  // was added to an answer with options stays out of the summary.
+  it('leaves out what was added to an answer with options, and keeps the stored answer', () => {
+    const answers = given({ ...NOTHING, employee_or_pension: 'yes', tax_credits: ['degree', 'donations'], other_income: 'yes', other_income_details: { text: 'זכיתי בפיס' } });
+    answers.set('employee_or_pension', { optionIds: ['yes'], text: 'אינטל, טבע' });
+    answers.set('tax_credits', { optionIds: ['degree', 'donations'], text: 'הלקוח סיים תואר ותרם לעמותה.' });
+    const lines = summaryText(QUESTIONS, answers).split('\n').filter((l) => l.startsWith('- '));
+    assert.deepEqual(lines, ['- מצב משפחתי: רווק/ה', '- עבודה כשכיר/ה או פנסיה: כן', '- זיכויים: תרומות, סיום תואר', '- הכנסות נוספות: זכיתי בפיס']);
+    assert.equal(answers.get('employee_or_pension')!.text, 'אינטל, טבע');
+    assert.equal(answerTextHe(q('employee_or_pension'), answers.get('employee_or_pension')!), 'כן - אינטל, טבע');
+  });
+
+  it('a long text of a free-text question is shortened, not left out', () => {
+    const answers = given({ ...NOTHING, other_income: 'yes', other_income_details: { text: 'מילה '.repeat(40) } });
+    const line = summaryText(QUESTIONS, answers).split('\n').find((l) => l.startsWith('- הכנסות נוספות: '))!;
+    assert.ok(line.endsWith('…'), line);
+    assert.equal(line.length, '- הכנסות נוספות: '.length + SUMMARY_TEXT_MAX);
   });
 
   it('the longest one fits a message with buttons (1,024 characters)', () => {

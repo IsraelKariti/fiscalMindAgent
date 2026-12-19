@@ -321,6 +321,11 @@ The text inside a diagram must be easy to read without zooming.
   example "Message timing") live under the root page → **Features**. Never
   as a loose child of the root. The Features page is a hub: one card per
   feature (rule 1), and the root page has one "Features" card.
+- **The annual report agent** has its own hub under the root page →
+  **Annual report agent** (2026-12-18), with one child page per topic:
+  questionnaire, documents, messages, planner tools. Every page title starts
+  with "Annual report". A new topic of that agent is a new child page there
+  and a new card on the hub, never a page under Features or Accounting.
 - **An LLM call page describes the call only**: what the model reads, the
   input, the output, the schema, and the fields per type. It does not list
   the checks or what happens after the gate. It links to the gate with one

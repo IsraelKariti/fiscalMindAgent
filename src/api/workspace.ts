@@ -744,7 +744,9 @@ workspaceRouter.post(
       res.status(404).json({ error: 'Client not found.' });
       return;
     }
-    const result = await withClientLock(client.id, () => sendFutureMessageNow(client.id));
+    // Read before the lock: the click means the message scheduled now, not one that takes its place while the request waits.
+    const seen = await scheduledJobs.getForClient(client.id);
+    const result = await withClientLock(client.id, () => sendFutureMessageNow(client.id, seen?.bullmq_job_id ?? null));
     if (result === 'none_scheduled') {
       res.status(409).json({ error: 'There is no scheduled message to send.' });
       return;

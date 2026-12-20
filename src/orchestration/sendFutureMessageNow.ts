@@ -2,6 +2,7 @@ import * as messages from '../db/queries/messages.js';
 import * as scheduledJobs from '../db/queries/scheduledJobs.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
 import { awaitsAdminReview } from './reviewWait.js';
+import { sendNowTarget } from './sendNowTarget.js';
 import { sendMessageQueue } from '../queue/sendMessageQueue.js';
 import { logger } from '../util/logger.js';
 
@@ -27,9 +28,22 @@ export async function enqueuePreservedSendNow(clientId: string, bullmqJobId: str
  * Promotes the client's pending "send_email" job to run immediately; the worker
  * picks it up and sends within seconds. Call under withClientLock so it can't
  * race a redraft swapping the job out.
+ *
+ * `seenJobId` = the scheduled job read BEFORE the lock was taken (null = none).
+ * While the request waited for the lock the send worker may have sent that
+ * message and scheduled the next one: the click meant the message that left,
+ * so nothing is promoted (`sendNowTarget`).
  */
-export async function sendFutureMessageNow(clientId: string): Promise<SendNowResult> {
+export async function sendFutureMessageNow(clientId: string, seenJobId?: string | null): Promise<SendNowResult> {
   const row = await scheduledJobs.getForClient(clientId);
+  if (seenJobId !== undefined) {
+    const target = sendNowTarget(seenJobId, row?.bullmq_job_id ?? null);
+    if (target === 'none') return 'none_scheduled';
+    if (target === 'left') {
+      logger.info('send now: the message it meant already left, nothing promoted', { clientId, seenJobId, currentJobId: row?.bullmq_job_id ?? null });
+      return 'already_sending';
+    }
+  }
   if (!row) return 'none_scheduled';
   // A failed send has its own recovery path (retryFailedSend); the UI disables
   // Send now, so this only catches stale tabs.

@@ -1,6 +1,7 @@
 import type { Download, Page } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { logger } from '../util/logger.js';
+import { isDetailedReportName } from './reportNames.js';
 import {
   NoDocumentsOnSiteError,
   OtpRejectedError,
@@ -46,7 +47,7 @@ const DOWNLOAD_TIMEOUT_MS = 60_000;
 export interface PhoenixRow {
   /** Column תאריך — the publication date, NOT the report year; never used for selection. */
   dateText: string;
-  /** Column שם הדוח, e.g. "דוח שנתי מלא 2024". */
+  /** Column שם הדוח, e.g. "דוח שנתי מקוצר ואישור מס 2024". */
   name: string;
   /** Column תחום, e.g. "גמל והשתלמות" / "חיים/פנסיה". */
   sector: string;
@@ -67,24 +68,44 @@ export function phoenixKindOfSector(sector: string): SelectedPhoenixRow['kind'] 
 }
 
 /**
- * The owner's selection rule (openspec `phoenix-fetch`): a row is taken when
- * its sector maps to a kind the client agreed to, its NAME contains the tax
- * year as a four-digit string (the date column is the publication date and is
- * ignored), and the name is not a quarterly report. Rows are kept in page
- * order and never deduplicated — a client with several policies gets several
- * rows with the same name, and each is a distinct document.
+ * The annual rows of the tax year, whatever their length: the sector maps to a
+ * kind the client agreed to, the NAME contains the tax year as a four-digit
+ * string (the date column is the publication date and is ignored), and the
+ * name is not a quarterly report. Page order, never deduplicated.
  */
-export function selectPhoenixRows(rows: PhoenixRow[], taxYear: number, documentKeys: string[]): SelectedPhoenixRow[] {
+function phoenixAnnualRows(rows: PhoenixRow[], taxYear: number, documentKeys: string[]): SelectedPhoenixRow[] {
   const year = String(taxYear);
   const wanted = new Set(documentKeys);
-  const selected: SelectedPhoenixRow[] = [];
+  const annual: SelectedPhoenixRow[] = [];
   rows.forEach((row, index) => {
     const kind = phoenixKindOfSector(row.sector);
     if (!kind || !wanted.has(kind)) return;
     if (!row.name.includes(year) || row.name.includes(QUARTERLY_WORD)) return;
-    selected.push({ ...row, index, kind });
+    annual.push({ ...row, index, kind });
   });
-  return selected;
+  return annual;
+}
+
+/**
+ * The owner's selection rule (openspec `phoenix-fetch`): a row is taken when
+ * its sector maps to a kind the client agreed to, its NAME contains the tax
+ * year as a four-digit string (the date column is the publication date and is
+ * ignored), the name is not a quarterly report, and the name is not a detailed
+ * report ("דוח מפורט לשנת <year>", "דוח שנתי מלא <year>" — never downloaded,
+ * openspec `document-fetch`). Rows are kept in page order and never
+ * deduplicated — a client with several policies gets several rows with the
+ * same name, and each is a distinct document.
+ */
+export function selectPhoenixRows(rows: PhoenixRow[], taxYear: number, documentKeys: string[]): SelectedPhoenixRow[] {
+  return phoenixAnnualRows(rows, taxYear, documentKeys).filter((row) => !isDetailedReportName(row.name));
+}
+
+/**
+ * The detailed reports of the tax year among the rows — the rows the selection
+ * leaves out on purpose. Pure; only the log line reads it.
+ */
+export function skippedDetailedPhoenixRows(rows: PhoenixRow[], taxYear: number, documentKeys: string[]): SelectedPhoenixRow[] {
+  return phoenixAnnualRows(rows, taxYear, documentKeys).filter((row) => isDetailedReportName(row.name));
 }
 
 /**
@@ -204,6 +225,15 @@ export const phoenixProvider: DocumentFetchProvider = {
       }
       previousRows = rows;
 
+      const skippedDetailed = skippedDetailedPhoenixRows(rows, taxYear, documentKeys);
+      if (skippedDetailed.length > 0) {
+        logger.info('phoenix fetch: detailed report skipped, never downloaded', {
+          taxYear,
+          page: pager.current,
+          names: skippedDetailed.map((r) => `${r.name} (${r.sector})`),
+        });
+      }
+
       // Download on the page the rows were read from — the row handles go
       // stale after a page flip.
       for (const row of selectPhoenixRows(rows, taxYear, documentKeys)) {
@@ -234,7 +264,7 @@ export const phoenixProvider: DocumentFetchProvider = {
 
     if (docs.length === 0) {
       throw new NoDocumentsOnSiteError(
-        `the site lists no ${documentKeys.join('/')} document whose name carries ${taxYear} (every page walked)`,
+        `the site lists no ${documentKeys.join('/')} document whose name carries ${taxYear}, other than detailed reports (every page walked)`,
       );
     }
     return docs;

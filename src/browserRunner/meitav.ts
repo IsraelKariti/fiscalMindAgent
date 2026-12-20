@@ -2,6 +2,7 @@ import type { Page } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { captureNextPdf } from './pdfCapture.js';
 import { logger } from '../util/logger.js';
+import { isDetailedReportName } from './reportNames.js';
 import {
   NoDocumentsOnSiteError,
   OtpRejectedError,
@@ -100,10 +101,19 @@ export function normalizeMeitavTitle(text: string): string {
 }
 
 /**
- * Pure selection (openspec `meitav-fetch`): the annual reports of the tax
- * year — "דוח שנתי מפורט דצמבר <year>" and "דוח שנתי מקוצר דצמבר <year>" —
- * tagged with the card's kind. Quarterly reports ("דוח רבעוני …") and a
- * title without the year are skipped; the same title within a kind is
+ * Whether a row is an annual report of the tax year, whatever its length:
+ * titled "דוח שנתי …", not quarterly ("דוח רבעוני …"), and carrying the year.
+ */
+function isMeitavAnnualRow(title: string, year: string): boolean {
+  return /דוח שנתי/.test(title) && !/רבעוני/.test(title) && title.includes(year);
+}
+
+/**
+ * Pure selection (openspec `meitav-fetch`): the short annual report of the
+ * tax year — "דוח שנתי מקוצר דצמבר <year>" — tagged with the card's kind. The
+ * detailed report ("דוח שנתי מפורט דצמבר <year>") is never taken (openspec
+ * `document-fetch`: it is of no use), nor are quarterly reports ("דוח רבעוני
+ * …") or a title without the year; the same title within a kind is
  * downloaded once (`seen` is shared across cards by the caller).
  */
 export function selectMeitavRows(
@@ -116,7 +126,7 @@ export function selectMeitavRows(
   const selected: SelectedMeitavRow[] = [];
   for (const row of rows) {
     const title = normalizeMeitavTitle(row.title);
-    if (!/דוח שנתי/.test(title) || /רבעוני/.test(title) || !title.includes(year)) continue;
+    if (!isMeitavAnnualRow(title, year) || isDetailedReportName(title)) continue;
     const key = `${kind}|${title}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -126,7 +136,17 @@ export function selectMeitavRows(
 }
 
 /**
- * Meitav (מיטב) — customer portal, gemel/pension/study-fund annual reports.
+ * The detailed annual reports of the tax year among a card's rows — the rows
+ * the selection leaves out on purpose. Pure; only the log line reads it.
+ */
+export function skippedDetailedMeitavTitles(rows: MeitavRow[], taxYear: number): string[] {
+  const year = String(taxYear);
+  return rows.map((row) => normalizeMeitavTitle(row.title)).filter((title) => isMeitavAnnualRow(title, year) && isDetailedReportName(title));
+}
+
+/**
+ * Meitav (מיטב) — customer portal, gemel/pension/study-fund short annual
+ * reports.
  *
  * Login (reference project `meitav-vm-browser-login`, re-seen live
  * 2026-11-24): /v2/login/loginAmit is an AngularJS form (`form[name=loginAmit]`,
@@ -158,7 +178,8 @@ export function selectMeitavRows(
  * (header = KupaName, "פנסיה" observed, then "מספר חשבון 18-…"), rows
  * div.reportsList > ul > li (img icon + span title, React onClick on the li).
  * Titles / SugDoch: 0 "דוח רבעוני <month> <year>" (quarters 1–3), 1 "דוח שנתי
- * מקוצר דצמבר <year>", 2 "דוח שנתי מפורט דצמבר <year>". A study-fund card was
+ * מקוצר דצמבר <year>" (the one row taken), 2 "דוח שנתי מפורט דצמבר <year>"
+ * (never taken). A study-fund card was
  * not observed (the owner holds none); its header is assumed to contain
  * "השתלמות".
  *
@@ -308,6 +329,10 @@ export const meitavProvider: DocumentFetchProvider = {
       // list here keeps the runner correct should that ever change.
       if (!wanted.has(kind)) continue;
       const selected = selectMeitavRows(card.rows, taxYear, kind, seen);
+      const skippedDetailed = skippedDetailedMeitavTitles(card.rows, taxYear);
+      if (skippedDetailed.length > 0) {
+        logger.info('meitav fetch: detailed report skipped, never downloaded', { year, header: card.header, titles: skippedDetailed });
+      }
       for (const row of selected) {
         await humanPause(page, 3_000, 8_000); // human cadence between downloads
         const { buffer } = await captureNextPdf(
@@ -331,7 +356,7 @@ export const meitavProvider: DocumentFetchProvider = {
     }
 
     if (docs.length === 0) {
-      throw new NoDocumentsOnSiteError(`the account lists no annual report for ${year} under any pension, gemel or study-fund card`);
+      throw new NoDocumentsOnSiteError(`the account lists no short annual report for ${year} under any pension, gemel or study-fund card`);
     }
     return docs;
   },

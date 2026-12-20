@@ -489,14 +489,16 @@ class MockDocumentFetchClient implements DocumentFetchClient {
           accountNumber: d.accountNumber,
         }));
     }
-    // Phoenix: the list walk takes every annual row for the year, and a client
-    // usually has two per product (full report + short report with the tax
-    // certificate) — return both per agreed key, titled like the site names
-    // them, so plural labels and texts are exercised.
+    // Phoenix: the list walk takes every annual row for the year except the
+    // detailed reports ("דוח מפורט …" / "דוח שנתי מלא …", never downloaded —
+    // openspec `document-fetch`). The pension sector lists a short report and
+    // a short tax certificate, the study fund one short report with the
+    // certificate — titled like the site names them, so plural labels and
+    // texts are exercised.
     if (provider === 'phoenix') {
       const titlesByKey: Record<string, string[]> = {
-        pension_annual: [`דוח מפורט לשנת ${opts.taxYear}`, `דוח מקוצר לשנת ${opts.taxYear}`],
-        study_fund_annual: [`דוח שנתי מלא ${opts.taxYear}`, `דוח שנתי מקוצר ואישור מס ${opts.taxYear}`],
+        pension_annual: [`דוח מקוצר לשנת ${opts.taxYear}`, `אישור מס ביטוח חיים מקוצר לשנת ${opts.taxYear}`],
+        study_fund_annual: [`דוח שנתי מקוצר ואישור מס ${opts.taxYear}`],
       };
       return opts.documentKeys
         .filter((key) => key in titlesByKey)
@@ -531,11 +533,11 @@ class MockDocumentFetchClient implements DocumentFetchClient {
         }));
     }
     // Meitav's periodic-reports page (openspec `meitav-fetch`) lists per
-    // product the detailed and the short annual report of the year, both of
-    // the product's kind; the titles are the site's real ones (the same for
+    // product the detailed and the short annual report of the year; only the
+    // short one is downloaded. The title is the site's real one (the same for
     // every product).
     if (provider === 'meitav') {
-      const titles = [`דוח שנתי מפורט דצמבר ${opts.taxYear}`, `דוח שנתי מקוצר דצמבר ${opts.taxYear}`];
+      const titles = [`דוח שנתי מקוצר דצמבר ${opts.taxYear}`];
       return opts.documentKeys
         .filter((key) => key === 'pension_annual' || key === 'study_fund_annual')
         .flatMap((key) => titles.map((title) => ({ key, title })))
@@ -548,20 +550,14 @@ class MockDocumentFetchClient implements DocumentFetchClient {
           kind: d.key,
         }));
     }
-    // Migdal's four rounds (openspec `migdal-fetch`) yield the full and the
-    // short annual report per product, both of the product's kind, titled the
-    // way the site names its rows (the pension titles are the owner's real
-    // ones; the study-fund titles are invented for the mock).
+    // Migdal's two rounds (openspec `migdal-fetch`) yield the short annual
+    // report per product (the full report is never searched), titled the way
+    // the site names its rows (the pension title is the owner's real one; the
+    // study-fund title is invented for the mock).
     if (provider === 'migdal') {
       const titlesByKey: Record<string, string[]> = {
-        pension_annual: [
-          `דוח שנתי לעמית- מקפת אישית - לשנת ${opts.taxYear}`,
-          `דוח שנתי מקוצר לעמית -מקפת אישית - לשנת ${opts.taxYear}`,
-        ],
-        study_fund_annual: [
-          `דוח שנתי לעמית - קרן השתלמות - לשנת ${opts.taxYear}`,
-          `דוח שנתי מקוצר לעמית - קרן השתלמות - לשנת ${opts.taxYear}`,
-        ],
+        pension_annual: [`דוח שנתי מקוצר לעמית -מקפת אישית - לשנת ${opts.taxYear}`],
+        study_fund_annual: [`דוח שנתי מקוצר לעמית - קרן השתלמות - לשנת ${opts.taxYear}`],
       };
       return opts.documentKeys
         .filter((key) => key in titlesByKey)

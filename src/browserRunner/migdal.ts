@@ -52,14 +52,15 @@ export interface MigdalRound {
 }
 
 /**
- * The owner's rule (openspec `migdal-fetch`): both report types for both
- * products, in this order. Health reports (product "בריאות") are never asked
- * for. Kind comes from the round, never from the row title — study-fund titles
- * were not observed live.
+ * The owner's rule (openspec `migdal-fetch`): the short annual report for both
+ * products, in this order. The report type "דוח שנתי" (the full annual report)
+ * is never searched: the full report is of no use (openspec `document-fetch`),
+ * and its title carries no word that tells it from the short one, so the
+ * site's own report-type filter is what keeps it out. Health reports (product
+ * "בריאות") are never asked for. Kind comes from the round, never from the row
+ * title — study-fund titles were not observed live.
  */
 export const MIGDAL_ROUNDS: readonly MigdalRound[] = [
-  { typeLabel: 'דוח שנתי', productLabel: 'פנסיה', kind: 'pension_annual' },
-  { typeLabel: 'דוח שנתי', productLabel: 'השתלמות', kind: 'study_fund_annual' },
   { typeLabel: 'דוח שנתי מקוצר', productLabel: 'פנסיה', kind: 'pension_annual' },
   { typeLabel: 'דוח שנתי מקוצר', productLabel: 'השתלמות', kind: 'study_fund_annual' },
 ];
@@ -128,8 +129,7 @@ export function titleCarriesYear(title: string, taxYear: number): boolean {
  * title belongs to the tax year (see titleCarriesYear) is taken, tagged with
  * the search's kind; any other title is skipped (never another year's
  * document); the same title within a kind is downloaded once across searches
- * (`seen` is shared by the caller; the full and the short report have
- * different titles, so both stay).
+ * (`seen` is shared by the caller).
  */
 export function selectMigdalRows(
   rows: MigdalRow[],
@@ -150,10 +150,10 @@ export function selectMigdalRows(
 }
 
 /**
- * Migdal (מגדל) — "מגדל שלי" personal area, pension and study-fund annual
- * reports (full + short). Flow mapped LIVE 2026-11-24 in the owner's own
- * account (the owner typed the id and the code; everything below is what the
- * pages showed):
+ * Migdal (מגדל) — "מגדל שלי" personal area, pension and study-fund short
+ * annual reports (the full report is never taken). Flow mapped LIVE
+ * 2026-11-24 in the owner's own account (the owner typed the id and the code;
+ * everything below is what the pages showed):
  *
  * 1. Login: /mymigdal/process/login (Angular SPA, no iframe). form
  *    .mymigdal-login-form with input#username (type=number, the 9-digit id),
@@ -166,7 +166,8 @@ export function selectMigdalRows(
  *    The wrong-code markup was NOT observed — rejection is inferred from the
  *    boxes still being up after the wait (same inference as Phoenix).
  * 2. Reports: /mymigdal/info/approvals. select#selectApprovalType (39 "דוח
- *    שנתי", 40 "דוח שנתי מקוצר", …), select#selectApprovalProducts (loaded per
+ *    שנתי" — the full report, never selected; 40 "דוח שנתי מקוצר" — the one
+ *    type searched; …), select#selectApprovalProducts (loaded per
  *    type from the server; per account — seen: כל המוצרים / פנסיה / בריאות /
  *    השתלמות), select#selectYear ("כל השנים" then 2026 … 2019 — the site's
  *    range, not the account's; a "כל השנים" search also lists older years,
@@ -278,7 +279,7 @@ export const migdalProvider: DocumentFetchProvider = {
         throw new Error('no round could run: no report type offered a pension or study-fund product');
       }
       throw new NoDocumentsOnSiteError(
-        `the site lists no annual report for ${taxYear} under pension or study fund (every search answered empty)`,
+        `the site lists no short annual report for ${taxYear} under pension or study fund (every search answered empty)`,
       );
     }
     return docs;

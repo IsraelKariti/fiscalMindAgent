@@ -42,15 +42,15 @@ describe('meitav provider spec', () => {
 
   it('labels files by their on-site title and lists them in the email', () => {
     const docs: FetchedDocument[] = [
-      { buffer: Buffer.from(''), filename: 'a.pdf', contentType: 'application/pdf', title: 'דוח שנתי מפורט דצמבר 2023', kind: 'pension_annual' },
+      { buffer: Buffer.from(''), filename: 'a.pdf', contentType: 'application/pdf', title: 'דוח שנתי מקוצר דצמבר 2023', kind: 'pension_annual' },
       { buffer: Buffer.from(''), filename: 'b.pdf', contentType: 'application/pdf', title: 'דוח שנתי מקוצר דצמבר 2023', kind: 'study_fund_annual' },
     ];
-    assert.equal(spec.delivery.fileLabel(docs[0]!, 2023), 'דוח שנתי מפורט דצמבר 2023 — מיטב 2023');
+    assert.equal(spec.delivery.fileLabel(docs[0]!, 2023), 'דוח שנתי מקוצר דצמבר 2023 — מיטב 2023');
     assert.match(spec.delivery.waConfirmation(docs, true), /2 דוחות שנתיים של הפנסיה וקרן ההשתלמות שלך ממיטב/);
     assert.match(spec.delivery.waConfirmation(docs, false, ['study_fund_annual']), /מצאתי שם גם את קרן ההשתלמות שלך/);
     assert.equal(spec.delivery.emailSubject(docs, 2023), 'דוחות שנתיים (פנסיה וקרן השתלמות) - מיטב - 2023');
     const body = spec.delivery.emailBodyLines(docs, 2023);
-    assert.ok(body.some((l) => l.includes('דוח שנתי מפורט דצמבר 2023 — הפנסיה')));
+    assert.ok(body.some((l) => l.includes('דוח שנתי מקוצר דצמבר 2023 — הפנסיה')));
     assert.ok(body.some((l) => l.includes('דוח שנתי מקוצר דצמבר 2023 — קרן ההשתלמות')));
   });
 });

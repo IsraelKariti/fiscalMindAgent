@@ -1772,9 +1772,12 @@ capability** — there is no accountant button.
   one SMS-OTP login, openspec `harel-fetch`: two filter rounds on the
   reports app, תחום גמל והשתלמות then פנסיה — options picked by label via
   the pure `resolveHarelSectors`, tested in `tests/harelSectors.test.ts` —
-  each round downloads every row for the year across all result pages and
-  tags it with its kind; a round answered with an empty table is a kind the
-  client lacks, only both empty is "no documents"; Harel is a
+  each round downloads every row for the year across all result pages,
+  except the account's full annual report (report type "דוחות תקופתיים",
+  the pure `isHarelFullReport` — never downloaded, openspec
+  `document-fetch`), and tags it with its kind; a round that delivers
+  nothing is a kind with no document, only both delivering nothing is "no
+  documents"; Harel is a
   `takesAllDocuments` provider like Phoenix below, rows named " — הראל"; the
   group גמל והשתלמות holds provident funds too and the table names no product
   per row, so the Harel study-fund type is flagged `productReadFromFile`:
@@ -1793,7 +1796,11 @@ capability** — there is no accountant button.
   `phoenix-fetch`: walks every page of my.fnx.co.il/mails/reports with the
   page-bar buttons only — never the site's filters — and takes rows whose
   תחום contains פנסיה / השתלמות and whose NAME carries the tax year, skipping
-  names with רבעון; the date column is the publication date and is ignored;
+  names with רבעון and the detailed reports (a name holding the word מפורט
+  or מלא — the shared pure `isDetailedReportName` in
+  `browserRunner/reportNames.ts`, tested in
+  `tests/detailedReportName.test.ts`; never downloaded, openspec
+  `document-fetch`); the date column is the publication date and is ignored;
   identical names are several policies and are all downloaded; selection is
   the pure `selectPhoenixRows` in `browserRunner/phoenix.ts`, tested in
   `tests/phoenixSelect.test.ts`; a worker-side spec in `documentFetch/providers.ts`
@@ -1810,14 +1817,15 @@ capability** — there is no accountant button.
   … added to the list" sentence per created kind. Tested in
   `tests/fetchedRows.test.ts`. `migdal` (pension + study fund in one SMS-OTP
   login with the national id only — the site sends the code to the mobile
-  number it holds for that id; openspec `migdal-fetch`): four filter rounds on
+  number it holds for that id; openspec `migdal-fetch`): two filter rounds on
   my.migdal.co.il/mymigdal/info/approvals using the page's own dropdowns —
-  report type "דוח שנתי" then "דוח שנתי מקוצר", each for product פנסיה then
-  השתלמות, year by label (a year the dropdown lacks fails loudly; a product
+  report type "דוח שנתי מקוצר" for product פנסיה then השתלמות (the full
+  report type "דוח שנתי" is never searched: the detailed report is of no
+  use, openspec `document-fetch`), year by label (a year the dropdown lacks fails loudly; a product
   the account lacks ends its round quietly; "לא מצאנו נתונים לתצוגה" is an
   empty round) — every row of an answered round whose title carries the year
   is downloaded through the browser download event and tagged with the
-  round's kind, so the full and the short report of a product land on the same
+  round's kind, so every short report of a product lands on the same
   checklist row; health reports are never requested. The pure
   `selectMigdalRows` in `browserRunner/migdal.ts` is tested in
   `tests/migdalSelect.test.ts`; Migdal is a `takesAllDocuments` provider like
@@ -1833,8 +1841,9 @@ capability** — there is no accountant button.
   (it lists only the years with reports, so a missing year is "no documents",
   not a failure), then reads every product card — the kind comes from the
   card header (השתלמות → study fund, פנסיה/גמל → pension, anything else
-  skipped) — and downloads the card's "דוח שנתי מפורט דצמבר <year>" and
-  "דוח שנתי מקוצר דצמבר <year>" rows (quarterly rows never) through
+  skipped) — and downloads the card's "דוח שנתי מקוצר דצמבר <year>" row
+  (the detailed "דוח שנתי מפורט דצמבר <year>" row and quarterly rows never)
+  through
   `captureNextPdf`: the row click opens the download URL in a popup that
   saves the PDF and closes itself. The pure `selectMeitavRows` /
   `meitavKindOf` / `splitMeitavPhone` in `browserRunner/meitav.ts` are tested

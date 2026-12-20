@@ -16,30 +16,32 @@ import { getProviderSpec } from '../src/agents/declarationOfCapital/documentFetc
 // Migdal row selection (openspec `migdal-fetch`): the kind comes from the
 // round, the title must carry the year, duplicates within a kind are taken
 // once. Titles below are the owner's real rows as seen live 2026-11-24
-// (note the site's double space in "מקפת  אישית").
+// (note the site's double space in "מקפת  אישית"). The selection itself does
+// not look at the report type: the full report ("דוח שנתי …") is kept out by
+// the rounds, which search the short report type only.
 const row = (index: number, title: string): MigdalRow => ({ index, title });
 
 describe('migdal rounds', () => {
-  it('runs both report types for pension and study fund, never health', () => {
+  it('runs the short report type only, for pension then study fund, never health', () => {
     assert.deepEqual(
       MIGDAL_ROUNDS.map((r) => [r.typeLabel, r.productLabel, r.kind]),
       [
-        ['דוח שנתי', 'פנסיה', 'pension_annual'],
-        ['דוח שנתי', 'השתלמות', 'study_fund_annual'],
         ['דוח שנתי מקוצר', 'פנסיה', 'pension_annual'],
         ['דוח שנתי מקוצר', 'השתלמות', 'study_fund_annual'],
       ],
     );
     assert.ok(MIGDAL_ROUNDS.every((r) => r.productLabel !== 'בריאות'));
   });
+
+  it('never searches the full report type or the tax certificate type', () => {
+    assert.ok(MIGDAL_ROUNDS.every((r) => r.typeLabel !== 'דוח שנתי'));
+    assert.ok(MIGDAL_ROUNDS.every((r) => r.typeLabel !== 'אישור מס'));
+  });
 });
 
 describe('migdal row selection', () => {
-  it('keeps the full and the short pension report of the year, tagged by the round', () => {
-    const seen = new Set<string>();
-    const full = selectMigdalRows([row(0, 'דוח שנתי לעמית- מקפת  אישית - לשנת 2024')], 2024, 'pension_annual', seen);
-    const short = selectMigdalRows([row(0, 'דוח שנתי מקוצר לעמית -מקפת אישית - לשנת 2024')], 2024, 'pension_annual', seen);
-    assert.deepEqual(full, [{ index: 0, title: 'דוח שנתי לעמית- מקפת אישית - לשנת 2024', kind: 'pension_annual' }]);
+  it('keeps the short pension report of the year, tagged by the round', () => {
+    const short = selectMigdalRows([row(0, 'דוח שנתי מקוצר לעמית -מקפת  אישית - לשנת 2024')], 2024, 'pension_annual', new Set());
     assert.deepEqual(short, [{ index: 0, title: 'דוח שנתי מקוצר לעמית -מקפת אישית - לשנת 2024', kind: 'pension_annual' }]);
   });
 
@@ -90,15 +92,15 @@ describe('migdal provider spec', () => {
 
   it('labels and wording carry the on-site title and the products', () => {
     const docs = [
-      { buffer: Buffer.alloc(0), filename: 'a.pdf', contentType: 'application/pdf', title: 'דוח שנתי לעמית- מקפת אישית - לשנת 2024', kind: 'pension_annual' },
+      { buffer: Buffer.alloc(0), filename: 'a.pdf', contentType: 'application/pdf', title: 'דוח שנתי מקוצר לעמית -מקפת משלימה - לשנת 2024', kind: 'pension_annual' },
       { buffer: Buffer.alloc(0), filename: 'b.pdf', contentType: 'application/pdf', title: 'דוח שנתי מקוצר לעמית -מקפת אישית - לשנת 2024', kind: 'pension_annual' },
     ];
-    assert.equal(spec.delivery.fileLabel(docs[0]!, 2024), 'דוח שנתי לעמית- מקפת אישית - לשנת 2024 — מגדל 2024');
+    assert.equal(spec.delivery.fileLabel(docs[0]!, 2024), 'דוח שנתי מקוצר לעמית -מקפת משלימה - לשנת 2024 — מגדל 2024');
     assert.match(spec.delivery.waConfirmation(docs, true), /2 דוחות שנתיים של הפנסיה שלך ממגדל/);
     assert.match(spec.delivery.emailSubject(docs, 2024), /פנסיה.*מגדל.*2024/);
     const body = spec.delivery.emailBodyLines(docs, 2024);
     assert.ok(body.some((l) => l.includes('דוח שנתי מקוצר לעמית -מקפת אישית - לשנת 2024')));
-    const mixed = [docs[0]!, { ...docs[1]!, title: 'דוח שנתי לעמית - קרן השתלמות - לשנת 2024', kind: 'study_fund_annual' }];
+    const mixed = [docs[0]!, { ...docs[1]!, title: 'דוח שנתי מקוצר לעמית - קרן השתלמות - לשנת 2024', kind: 'study_fund_annual' }];
     assert.match(spec.delivery.waConfirmation(mixed, false, ['study_fund_annual']), /הפנסיה וקרן ההשתלמות/);
     assert.match(spec.delivery.waConfirmation(mixed, false, ['study_fund_annual']), /מצאתי שם גם את קרן ההשתלמות שלך/);
   });
@@ -187,24 +189,26 @@ describe('migdal year rule', () => {
 });
 
 // The tax certificate is a part of the short annual report, never a file of
-// its own (openspec `migdal-fetch`): the fetch is the four annual rounds only
-// and the wording always says annual reports.
+// its own (openspec `migdal-fetch`): the fetch is the two short-report rounds
+// only and the wording always says annual reports.
 describe('migdal delivery wording', () => {
-  it('describes both document types without a tax certificate', () => {
+  it('describes both document types as the short report, without the full report or a tax certificate', () => {
     for (const doc of getProviderSpec('migdal').documents) {
-      assert.match(doc.documentDescriptionHe, /^דוח שנתי מלא ודוח שנתי מקוצר — /);
+      assert.match(doc.documentDescriptionHe, /^דוח שנתי מקוצר — /);
+      assert.doesNotMatch(doc.documentDescriptionHe, /מלא/);
       assert.doesNotMatch(doc.documentDescriptionHe, /אישור מס/);
     }
   });
 
   it('always calls the files annual reports', () => {
     const spec = getProviderSpec('migdal');
-    const full = { buffer: Buffer.alloc(0), filename: 'a.pdf', contentType: 'application/pdf', title: 'דוח שנתי לעמית- מקפת אישית - לשנת 2024', kind: 'pension_annual' };
-    const short = { ...full, filename: 'b.pdf', title: 'דוח שנתי מקוצר לעמית -מקפת אישית - לשנת 2024' };
-    assert.match(spec.delivery.waConfirmation([full, short], true), /2 דוחות שנתיים של הפנסיה שלך ממגדל/);
-    assert.match(spec.delivery.emailSubject([full, short], 2024), /^דוחות שנתיים \(פנסיה\) - מגדל - 2024$/);
-    assert.ok(spec.delivery.emailBodyLines([full, short], 2024)[0]!.includes('2 הדוחות השנתיים של הפנסיה'));
-    assert.match(spec.delivery.waConfirmation([full], true), /את הדוח השנתי של הפנסיה שלך ממגדל/);
-    assert.match(spec.delivery.emailSubject([full], 2024), /^דוח שנתי \(פנסיה\)/);
+    // Two pension accounts, one short report each.
+    const first = { buffer: Buffer.alloc(0), filename: 'a.pdf', contentType: 'application/pdf', title: 'דוח שנתי מקוצר לעמית -מקפת משלימה - לשנת 2024', kind: 'pension_annual' };
+    const second = { ...first, filename: 'b.pdf', title: 'דוח שנתי מקוצר לעמית -מקפת אישית - לשנת 2024' };
+    assert.match(spec.delivery.waConfirmation([first, second], true), /2 דוחות שנתיים של הפנסיה שלך ממגדל/);
+    assert.match(spec.delivery.emailSubject([first, second], 2024), /^דוחות שנתיים \(פנסיה\) - מגדל - 2024$/);
+    assert.ok(spec.delivery.emailBodyLines([first, second], 2024)[0]!.includes('2 הדוחות השנתיים של הפנסיה'));
+    assert.match(spec.delivery.waConfirmation([first], true), /את הדוח השנתי של הפנסיה שלך ממגדל/);
+    assert.match(spec.delivery.emailSubject([first], 2024), /^דוח שנתי \(פנסיה\)/);
   });
 });

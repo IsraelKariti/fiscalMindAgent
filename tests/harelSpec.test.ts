@@ -39,7 +39,8 @@ describe('harel provider spec', () => {
       kind: 'pension_annual',
       accountNumber: '167211295',
     });
-    const docs = [doc('דוחות תקופתיים — חשבון 167211295'), doc('אישור מס דוח שנתי מקוצר — חשבון 167211295'), doc('דוח תקופתי מקוצר — חשבון 167211295')];
+    // The account's full report ("דוחות תקופתיים") is never downloaded, so two files arrive.
+    const docs = [doc('אישור מס דוח שנתי מקוצר — חשבון 167211295'), doc('דוח תקופתי מקוצר — חשבון 167211295')];
     const texts = [
       spec.delivery.waConfirmation(docs, true),
       spec.delivery.waConfirmation(docs, false),
@@ -47,6 +48,6 @@ describe('harel provider spec', () => {
       ...spec.delivery.emailBodyLines(docs, 2025),
     ];
     for (const text of texts) assert.doesNotMatch(text, /השתלמות/);
-    assert.match(texts[0]!, /3 דוחות שנתיים של הפנסיה שלך מהראל/);
+    assert.match(texts[0]!, /2 דוחות שנתיים של הפנסיה שלך מהראל/);
   });
 });

@@ -5,6 +5,7 @@ import {
   meitavKindOf,
   normalizeMeitavTitle,
   selectMeitavRows,
+  skippedDetailedMeitavTitles,
   splitMeitavPhone,
   type MeitavRow,
 } from '../src/browserRunner/meitav.js';
@@ -46,12 +47,19 @@ describe('meitav card kinds', () => {
 });
 
 describe('meitav row selection', () => {
-  it('keeps the detailed and the short annual report of the year, tagged by the card', () => {
+  it('keeps only the short annual report of the year, tagged by the card', () => {
     const rows = [row(0, 'דוח שנתי מפורט דצמבר 2023'), row(1, 'דוח שנתי מקוצר דצמבר 2023')];
     assert.deepEqual(selectMeitavRows(rows, 2023, 'pension_annual'), [
-      { index: 0, title: 'דוח שנתי מפורט דצמבר 2023', kind: 'pension_annual' },
       { index: 1, title: 'דוח שנתי מקוצר דצמבר 2023', kind: 'pension_annual' },
     ]);
+  });
+
+  it('never takes the detailed report, also when it is the only annual report of the year', () => {
+    const rows = [row(0, ' דוח שנתי  מפורט דצמבר 2023 '), row(1, 'דוח רבעוני ספטמבר 2023'), row(2, 'דוח שנתי מפורט דצמבר 2022')];
+    assert.deepEqual(selectMeitavRows(rows, 2023, 'pension_annual'), []);
+    // What the log line names: the detailed report of the tax year only.
+    assert.deepEqual(skippedDetailedMeitavTitles(rows, 2023), ['דוח שנתי מפורט דצמבר 2023']);
+    assert.deepEqual(skippedDetailedMeitavTitles([row(0, 'דוח שנתי מקוצר דצמבר 2023')], 2023), []);
   });
 
   it('skips quarterly reports and a title that does not carry the tax year', () => {
@@ -65,7 +73,7 @@ describe('meitav row selection', () => {
 
   it('downloads the same title once within a kind, but keeps it for the other kind', () => {
     const seen = new Set<string>();
-    const rows = [row(0, 'דוח שנתי מפורט דצמבר 2023'), row(3, 'דוח שנתי מפורט דצמבר 2023')];
+    const rows = [row(0, 'דוח שנתי מקוצר דצמבר 2023'), row(3, 'דוח שנתי מקוצר דצמבר 2023')];
     assert.equal(selectMeitavRows(rows, 2023, 'pension_annual', seen).length, 1);
     assert.equal(selectMeitavRows(rows, 2023, 'pension_annual', seen).length, 0);
     assert.equal(selectMeitavRows(rows, 2023, 'study_fund_annual', seen).length, 1);

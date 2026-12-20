@@ -18,10 +18,12 @@ const pdf = (kind: string, title: string): FetchedDocument => ({
   title,
   kind,
 });
+// Two study funds (the same short report name, one row per fund) and one
+// pension; detailed reports are never downloaded (openspec `document-fetch`).
 const DOCS: FetchedDocument[] = [
-  pdf('study_fund_annual', 'דוח שנתי מלא 2024'),
   pdf('study_fund_annual', 'דוח שנתי מקוצר ואישור מס 2024'),
-  pdf('pension_annual', 'דוח מפורט לשנת 2024'),
+  pdf('study_fund_annual', 'דוח שנתי מקוצר ואישור מס 2024'),
+  pdf('pension_annual', 'דוח מקוצר לשנת 2024'),
 ];
 
 let seq = 0;
@@ -181,12 +183,13 @@ describe('harel fetched rows and wording', () => {
 
 // The group "גמל והשתלמות" of Harel holds provident funds too: the product of
 // each account is read from its files before the rows are planned (openspec
-// `harel-provident-fund-kind`). The production case of 2026-12-15: three files
-// of one provident fund account, a list with a Harel provident fund item.
+// `harel-provident-fund-kind`). The production case of 2026-12-15: one
+// provident fund account, a list with a Harel provident fund item. Its full
+// report ("דוחות תקופתיים") is no longer downloaded, so two files arrive.
 describe('harel provident fund account filed under the provident fund item', () => {
   const harel = getProviderSpec('harel');
   const account = (title: string): FetchedDocument => ({ ...pdf('study_fund_annual', title), accountNumber: '167211295' });
-  const GROUP_DOCS: FetchedDocument[] = [account('דוחות תקופתיים'), account('אישור מס דוח שנתי מקוצר'), account('דוח תקופתי מקוצר')];
+  const GROUP_DOCS: FetchedDocument[] = [account('אישור מס דוח שנתי מקוצר'), account('דוח תקופתי מקוצר')];
   const readsAsProvidentFund = async (): Promise<string> => 'pension_provident';
 
   it('the list holds a Harel provident fund item: the files go to it and no row is planned', async () => {
@@ -219,6 +222,6 @@ describe('harel provident fund account filed under the provident fund item', () 
     assert.deepEqual(plans.map((p) => [p.kind, p.action, p.targetRowId, p.name]), [
       ['pension_annual', 'resolve', pensionOpen.id, 'אישור יתרות קופות גמל ופנסיה ליום 31.12.2025 — הראל'],
     ]);
-    assert.deepEqual(plans[0]!.docIndexes, [0, 1, 2]);
+    assert.deepEqual(plans[0]!.docIndexes, [0, 1]);
   });
 });

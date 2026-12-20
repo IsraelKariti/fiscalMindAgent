@@ -1,6 +1,7 @@
 import type { FrameLocator, Page } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { logger } from '../util/logger.js';
+import { isDetailedReportName } from './reportNames.js';
 import {
   NoDocumentsOnSiteError,
   OtpRejectedError,
@@ -61,6 +62,27 @@ export function resolveHarelSectors(
   });
 }
 
+/**
+ * The סוג דוח (report type) cell of the full annual report of an account
+ * (verified live 2026-07-27; the owner confirmed 2026-12-20 that this row is
+ * the detailed report). The other types seen — "דוח תקופתי מקוצר" and "אישור
+ * מס דוח שנתי מקוצר" — are the ones wanted.
+ */
+const FULL_REPORT_TYPE = 'דוחות תקופתיים';
+
+/**
+ * Whether a row's report type is the full annual report — the one row a Harel
+ * download never takes (openspec `harel-fetch`, `document-fetch`): exactly
+ * "דוחות תקופתיים" once whitespace is collapsed, or a type that names a
+ * detailed report ("מפורט" / "מלא"). Pure, unit-tested
+ * (tests/harelSectors.test.ts). Any other wording is NOT the full report, so a
+ * type the site adds is still downloaded.
+ */
+export function isHarelFullReport(docType: string): boolean {
+  const type = docType.replace(/\s+/g, ' ').trim();
+  return type === FULL_REPORT_TYPE || isDetailedReportName(type);
+}
+
 /** Hard cap on result pages walked, against a pager that never disables. */
 const MAX_RESULT_PAGES = 30;
 
@@ -119,11 +141,13 @@ interface ReportRow {
  *    class "disable" on the last page. 10 rows per page.
  *
  * A client can hold several funds and Harel names report documents freely
- * (דוח תקופתי מקוצר / דוחות תקופתיים / אישור מס…), so EVERY row the filters
- * produce is downloaded — nothing is matched by document name. Each row's kind
- * is the round that produced it; a round whose filter is answered with an
- * empty table is a kind the client does not hold (the other kind still
- * arrives), and only both rounds empty is "no documents on the site".
+ * (דוח תקופתי מקוצר / דוחות תקופתיים / אישור מס…), so every row the filters
+ * produce is downloaded EXCEPT the full annual report (`isHarelFullReport`:
+ * the type "דוחות תקופתיים", never downloaded) — nothing else is matched by
+ * document name. Each row's kind is the round that produced it; a round that
+ * delivers nothing (an empty table, or only full reports) is a kind with no
+ * document (the other kind still arrives), and only both rounds delivering
+ * nothing is "no documents on the site".
  */
 export const harelProvider: DocumentFetchProvider = {
   id: 'harel',
@@ -272,7 +296,7 @@ export const harelProvider: DocumentFetchProvider = {
 
     if (docs.length === 0) {
       throw new NoDocumentsOnSiteError(
-        `the site lists no documents under ${rounds.map((r) => r.label).join(' / ')} for ${ANNUAL_PERIOD_LABEL}/${year} — every filter was answered and its table stayed empty`,
+        `the site lists no documents under ${rounds.map((r) => r.label).join(' / ')} for ${ANNUAL_PERIOD_LABEL}/${year} — every filter was answered and its table stayed empty or held only full annual reports (never downloaded)`,
       );
     }
     if (emptyKinds.length > 0) logger.info('harel fetch: kinds with no documents for the year', { year, emptyKinds });
@@ -310,7 +334,8 @@ async function waitForReportsApp(page: Page, reports: FrameLocator): Promise<voi
  * year (all by visible label — a missing year option fails loudly instead of
  * downloading another year), triggers the search, waits for the table to settle
  * on that sector + year, then walks every result page downloading every row
- * not yet seen. Appends to `docs`; an answered-but-empty table appends nothing.
+ * not yet seen, except the full annual report (`isHarelFullReport`). Appends
+ * to `docs`; an answered-but-empty table appends nothing.
  */
 async function fetchSectorRound(
   page: Page,
@@ -357,8 +382,9 @@ async function fetchSectorRound(
     return;
   }
 
-  // Walk every result page, downloading every row; docId dedups across pages
-  // (and across rounds, should the site list a document under both sectors).
+  // Walk every result page, downloading every row but the full annual report;
+  // docId dedups across pages (and across rounds, should the site list a
+  // document under both sectors).
   for (let resultPage = 1; resultPage <= MAX_RESULT_PAGES; resultPage++) {
     const rows = await readRows(reports);
     logger.info('harel fetch: result page scanned', { year, kind, resultPage, rows: rows.length });
@@ -366,6 +392,18 @@ async function fetchSectorRound(
     for (const row of rows) {
       if (seenDocIds.has(row.docId)) continue;
       seenDocIds.add(row.docId);
+
+      // The full annual report is of no use: skipped before the file is asked for.
+      if (isHarelFullReport(row.docType)) {
+        logger.info('harel fetch: full annual report skipped, never downloaded', {
+          year,
+          kind,
+          docId: row.docId,
+          docType: row.docType,
+          accountNumber: row.accountNumber,
+        });
+        continue;
+      }
 
       // The site names every download dimutWeb.PDF, so the filename is
       // synthesized from the row: document type + account + year.

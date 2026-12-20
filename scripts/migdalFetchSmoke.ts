@@ -9,8 +9,8 @@
  *
  * No phone is passed: the site sends the code to its registered number.
  * `keys` is a comma list of pension_annual,study_fund_annual (default: both).
- * It opens Chrome, logs in, waits for you to type the SMS code, runs the four
- * filter rounds (full + short report × pension + study fund) and writes the
+ * It opens Chrome, logs in, waits for you to type the SMS code, runs the two
+ * filter rounds (short report × pension + study fund) and writes the
  * PDFs to <temp dir>/migdal-smoke/ (never into the repo — they are personal
  * documents).
  */

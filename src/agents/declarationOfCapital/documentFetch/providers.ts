@@ -320,7 +320,8 @@ function harelDocName(doc: FetchedDocument): string {
  * `harel-fetch`). A client can hold several funds/accounts and Harel names
  * the report documents freely (דוח תקופתי מקוצר / דוחות תקופתיים / אישור מס דוח
  * שנתי מקוצר…, verified live 2026-07-27), so the runner downloads each whole
- * filtered list and each file carries its on-site row title (doc type +
+ * filtered list except the full annual report (the type "דוחות תקופתיים",
+ * never downloaded) and each file carries its on-site row title (doc type +
  * account), never a hardcoded document name. Like Phoenix, the fetch brings
  * everything it finds: a kind the list lacks gets its own row at delivery.
  * The גמל והשתלמות group holds provident funds too, so the delivery reads the
@@ -438,7 +439,8 @@ function phoenixProducts(docs: FetchedDocument[]): string {
  * for the client's pension (rows under תחום חיים/פנסיה) and/or study fund
  * (rows under גמל והשתלמות) — whichever the client agreed to. The runner walks
  * every page of the personal area's reports list and takes the rows whose
- * NAME carries the tax year and is not a quarterly report (openspec
+ * NAME carries the tax year and is neither a quarterly nor a detailed report
+ * ("דוח מפורט …" / "דוח שנתי מלא …" are never downloaded; openspec
  * `phoenix-fetch`); a client can hold several policies with the same report
  * name, so each file carries its on-site row title.
  */
@@ -546,12 +548,13 @@ function migdalProducts(docs: FetchedDocument[]): string {
 /**
  * Migdal (מגדל). One SMS-OTP login with the client's national id only — the
  * site sends the code to the mobile number it holds for that id, so no phone
- * is sent. The runner runs four filter rounds on "הדוחות והאישורים שלי": the
- * full annual report ("דוח שנתי") and the short one ("דוח שנתי מקוצר"), each
- * for פנסיה and for השתלמות, and nothing else (openspec `migdal-fetch`): the
- * tax certificate is a part of the short report, never a file of its own.
- * Every file of a product carries the same kind and attaches to the same
- * checklist row, titled by its on-site row title.
+ * is sent. The runner runs two filter rounds on "הדוחות והאישורים שלי": the
+ * short annual report ("דוח שנתי מקוצר") for פנסיה and for השתלמות, and
+ * nothing else (openspec `migdal-fetch`): the full annual report ("דוח שנתי")
+ * is never downloaded (openspec `document-fetch`), and the tax certificate is
+ * a part of the short report, never a file of its own. Every file of a product
+ * carries the same kind and attaches to the same checklist row, titled by its
+ * on-site row title.
  */
 const migdalSpec: FetchProviderSpec = {
   id: 'migdal',
@@ -564,13 +567,13 @@ const migdalSpec: FetchProviderSpec = {
   documents: [
     {
       key: 'pension_annual',
-      documentDescriptionHe: 'דוח שנתי מלא ודוח שנתי מקוצר — פנסיה / קופת גמל (מגדל מקפת)',
+      documentDescriptionHe: 'דוח שנתי מקוצר — פנסיה / קופת גמל (מגדל מקפת)',
       matchesRequiredDocument: (doc) => MIGDAL_NAME.test(doc.name) && /פנסיה|גמל|מקפת/.test(doc.name) && !/השתלמות/.test(doc.name),
       catalogTypeKey: 'pension_provident',
     },
     {
       key: 'study_fund_annual',
-      documentDescriptionHe: 'דוח שנתי מלא ודוח שנתי מקוצר — קרן השתלמות (מגדל)',
+      documentDescriptionHe: 'דוח שנתי מקוצר — קרן השתלמות (מגדל)',
       matchesRequiredDocument: (doc) => MIGDAL_NAME.test(doc.name) && /השתלמות/.test(doc.name),
       catalogTypeKey: 'study_fund',
     },
@@ -662,10 +665,10 @@ function meitavProducts(docs: FetchedDocument[]): string {
  * Meitav (מיטב). One SMS-OTP login with the client's national id and WhatsApp
  * number (the site takes the phone as a mobile prefix plus seven digits). The
  * runner opens the personal area's "דוחות תקופתיים" page, sets the tax year in
- * its year picker and takes, from every product card, the detailed and the
- * short annual report ("דוח שנתי מפורט/מקוצר דצמבר <year>"; openspec
- * `meitav-fetch`); both reports of a product carry the same kind and attach to
- * the same checklist row, titled by their on-site row title.
+ * its year picker and takes, from every product card, the short annual report
+ * ("דוח שנתי מקוצר דצמבר <year>"; openspec `meitav-fetch`). The detailed
+ * report ("דוח שנתי מפורט …") is never downloaded (openspec `document-fetch`).
+ * Each file carries its card's kind and its on-site row title.
  */
 const meitavSpec: FetchProviderSpec = {
   id: 'meitav',
@@ -678,14 +681,14 @@ const meitavSpec: FetchProviderSpec = {
   documents: [
     {
       key: 'pension_annual',
-      documentDescriptionHe: 'דוח שנתי מפורט ומקוצר — פנסיה / קופת גמל (מיטב)',
+      documentDescriptionHe: 'דוח שנתי מקוצר — פנסיה / קופת גמל (מיטב)',
       matchesRequiredDocument: (doc) =>
         MEITAV_NAME.test(doc.name) && !MEITAV_TRADE.test(doc.name) && /פנסיה|גמל/.test(doc.name) && !/השתלמות/.test(doc.name),
       catalogTypeKey: 'pension_provident',
     },
     {
       key: 'study_fund_annual',
-      documentDescriptionHe: 'דוח שנתי מפורט ומקוצר — קרן השתלמות (מיטב)',
+      documentDescriptionHe: 'דוח שנתי מקוצר — קרן השתלמות (מיטב)',
       matchesRequiredDocument: (doc) => MEITAV_NAME.test(doc.name) && !MEITAV_TRADE.test(doc.name) && /השתלמות/.test(doc.name),
       catalogTypeKey: 'study_fund',
     },

@@ -1235,7 +1235,14 @@ a block border and a mark looks back at most 20 blocks, which is why the
 earlier conversation is one block per message, why its closing fence is in
 the block after it, and why the stable block ends exactly where its last
 section ends. OpenAI and Gemini cache by prefix on their
-own and need no mark. Because one call can write with both lifetimes,
+own and need no mark. On OpenAI a later turn of the tool loop continues the
+previous response (`previous_response_id`): the server keeps the input and
+the model's answers, but not the instructions, so `openAiBodyOf`
+(llm/openai.ts) sends the same instructions again on every turn (openspec
+`openai-loop-resend-instructions`). Without them the model works without its
+rules from turn 2 on, and the start of turn 2 (tools, then input) differs
+from the start of turn 1 (tools, instructions, input), so nothing after the
+tools is read from the cache. Because one call can write with both lifetimes,
 `llm_calls` keeps the cache-write tokens and their rate per lifetime
 (migration 086: `cache_write_5m_*`, `cache_write_1h_*`; `cache_write_tokens`
 stays the total and `cache_ttl` the lifetime asked for on the instructions).

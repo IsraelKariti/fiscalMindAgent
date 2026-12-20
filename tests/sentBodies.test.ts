@@ -166,6 +166,31 @@ describe('OpenAI adapter reports the body it sends', () => {
     const later = await sendOpenAi({ ...plannerRequest, model: 'gpt-test', transcript });
     assert.deepEqual(roundTrip(later.reported), later.wire);
     assert.equal(later.wire.previous_response_id, 'resp_1');
+    // openspec `openai-loop-resend-instructions`: the provider does not keep the
+    // instructions between responses, so a later turn carries them again.
+    assert.equal(later.wire.instructions, first.wire.instructions);
+    assert.deepEqual(later.wire.input, [{ type: 'function_call_output', call_id: 'call_1', output: 'done' }]);
+    assert.equal((later.wire.tools as unknown[]).length, 1);
+  });
+
+  it('tool stage, the corrective turn carries the instructions too', async () => {
+    const corrective: Transcript = [
+      { kind: 'model', turn: 1, calls: [], text: 'I will answer in text.', responseId: 'resp_1' },
+      { kind: 'user', turn: 1, text: 'NOTE: end the run' },
+    ];
+    const { reported, wire } = await sendOpenAi({ ...plannerRequest, model: 'gpt-test', transcript: corrective });
+    assert.deepEqual(roundTrip(reported), wire);
+    assert.equal(wire.previous_response_id, 'resp_1');
+    assert.equal(wire.instructions, 'You are the planner.');
+    assert.deepEqual(wire.input, [{ role: 'user', content: [{ type: 'input_text', text: 'NOTE: end the run' }] }]);
+  });
+
+  it('tool stage with no system instructions: a later turn has no instructions key', async () => {
+    const { systemInstruction: _dropped, ...config } = plannerRequest.config;
+    void _dropped;
+    const { wire } = await sendOpenAi({ ...plannerRequest, model: 'gpt-test', config, transcript });
+    assert.equal(wire.previous_response_id, 'resp_1');
+    assert.equal('instructions' in wire, false);
   });
 
   it('the key travels in the header only', async () => {

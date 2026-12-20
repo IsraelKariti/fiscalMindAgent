@@ -64,6 +64,11 @@ describe('payloadSummaryOf', () => {
   it('OpenAI: no marks; a continuing turn carries no query', () => {
     assert.deepEqual(payloadSummaryOf('openai', { model: 'gpt', input: 'the query', instructions: 's' }), { blocks: 1, marks: [] });
     assert.deepEqual(payloadSummaryOf('openai', { model: 'gpt', previous_response_id: 'r1', input: [{ type: 'function_call_output' }] }), { blocks: null, marks: [] });
+    // openspec `openai-loop-resend-instructions`: a continuing turn carries the instructions again; it still carries no query.
+    assert.deepEqual(
+      payloadSummaryOf('openai', { model: 'gpt', previous_response_id: 'r1', instructions: 's', input: [{ type: 'function_call_output' }] }),
+      { blocks: null, marks: [] },
+    );
   });
 
   it('Gemini: the parts of the first content', () => {

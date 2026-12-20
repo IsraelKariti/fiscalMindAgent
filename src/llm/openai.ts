@@ -169,9 +169,12 @@ export function openAiBodyOf(request: GeminiRequest): Record<string, unknown> {
   let body: Record<string, unknown>;
   if (previousResponseId !== null) {
     // A later turn of the tool loop (toolLoop.ts): the request names the previous
-    // response, so the server keeps the prompt, the tools and the model's
+    // response, so the server keeps the input, the model's answers and its
     // reasoning items; the input is the results of the last turn's calls (and a
-    // corrective note when the turn made no call).
+    // corrective note when the turn made no call). The server does NOT keep the
+    // instructions from one response to the next, so every turn sends them
+    // again (openspec `openai-loop-resend-instructions`): the same string as the
+    // first turn, which also keeps the start of the request equal to turn 1.
     body = {
       model: request.model,
       previous_response_id: previousResponseId,
@@ -180,6 +183,7 @@ export function openAiBodyOf(request: GeminiRequest): Record<string, unknown> {
       tool_choice: 'auto',
       parallel_tool_calls: true,
     };
+    if (systemInstruction) body.instructions = systemInstruction;
   } else {
     body = {
       model: request.model,

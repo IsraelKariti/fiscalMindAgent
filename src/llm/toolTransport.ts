@@ -183,8 +183,9 @@ export function callsFromOpenAiOutput(output: unknown): TranscriptCall[] {
  * The input items of an OpenAI continuation turn: everything after the last
  * model turn — the results as `function_call_output` (the real result text),
  * a corrective note as a user message. The request itself names the previous
- * response (`previous_response_id`), so the server keeps the prompt, the tools
- * and the model's reasoning items.
+ * response (`previous_response_id`), so the server keeps the input, the
+ * model's answers and its reasoning items. It does not keep the instructions:
+ * openAiBodyOf sends them on every turn.
  */
 export function openAiContinuationInput(transcript: readonly TranscriptItem[]): Record<string, unknown>[] {
   const lastModel = transcript.map((t) => t.kind).lastIndexOf('model');

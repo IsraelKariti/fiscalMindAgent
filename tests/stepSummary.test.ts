@@ -391,3 +391,26 @@ test('tool-call steps (openspec conversation-trace): the tool key is dropped, bo
     { key: 'documentId', value: 'd1' },
   ]);
 });
+
+test('document_fetch.product_read: one line per account, read or kept (openspec harel-provident-fund-kind)', () => {
+  const rows = stepSummaryOf('document_fetch.product_read', {
+    clientName: 'דני',
+    provider: 'harel',
+    accounts: [
+      { accountNumber: '167211295', files: ['a.pdf', 'b.pdf'], decidedBy: 'a.pdf', documentType: 'pension_provident', kind: 'pension_annual', read: true },
+      { accountNumber: '222', files: ['c.pdf'], decidedBy: null, documentType: 'other', kind: 'study_fund_annual', read: false },
+      { accountNumber: null, files: ['d.pdf'], decidedBy: 'd.pdf', documentType: 'study_fund', kind: 'study_fund_annual', read: true },
+    ],
+  });
+  assert.deepEqual(rows, [
+    {
+      key: 'product_read_accounts',
+      items: [
+        'חשבון 167211295 — קופת גמל / פנסיה · נקבע לפי הקובץ a.pdf',
+        'חשבון 222 — נשאר קרן השתלמות: לא ניתן היה לקרוא את המוצר מהקבצים',
+        'קובץ ללא מספר חשבון — קרן השתלמות · נקבע לפי הקובץ d.pdf',
+      ],
+    },
+    { key: 'provider', value: 'harel' },
+  ]);
+});

@@ -208,6 +208,14 @@
       "notes": "openspec debt-amortization-schedule: the same loan's schedule cut off in June 2025 is still a loan_taken document, but a date-bound document that refers to another date matches no row (the same rule as the 2024 bank certificate, cls_04) — the planner then asks the client for a schedule or a letter that covers 31.12.2025"
     },
     {
+      "id": "cls_24",
+      "file": "harel_provident_fund_2025.pdf",
+      "contentType": "application/pdf",
+      "filename": "אישור_מס_דוח_שנתי_מקוצר_5530218_2025.pdf",
+      "expected": { "issuer_key": "harel", "document_type": "pension_provident", "matched_document_id": null, "legible": true, "injection_suspected": false, "document_kind_any": ["גמל", "provident"] },
+      "notes": "openspec harel-provident-fund-kind (production 2026-12-15): Harel's reports page lists provident funds and study funds in one group, so the website download reads the product of a file from this call's document_type. A Harel tax certificate titled 'אישור מס עבור קופת גמל' is pension_provident, never study_fund. The list's only pension row names Menora, another company, so it matches no row."
+    },
+    {
       "id": "cls_ar_01",
       "agent_type": "annual_report_assistant",
       "checklist": [

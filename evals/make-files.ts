@@ -250,6 +250,34 @@ const DOCS: Record<string, string> = {
      <p class="muted">This certificate is intended for the capital declaration submitted to the Israel Tax Authority and confirms cumulative deposits, not the accrued balance.</p>
      <div class="sig">Harel Pension & Gemel Ltd.<br><span class="stamp">הראל פנסיה וגמל</span></div>`,
   ),
+  // openspec harel-provident-fund-kind (production 2026-12-15): Harel's reports page lists provident
+  // funds and study funds in one group, so the product of a downloaded file is read from the file.
+  // Laid out like the real certificate: the product is named only in the title ("אישור מס עבור קופת
+  // גמל") and in the fund name ("הראל קופת גמל"); the word "השתלמות" never appears.
+  'harel_provident_fund_2025.pdf': page(
+    'Harel provident fund certificate',
+    `<div class="letterhead"><div class="logo" style="color:#0b4da2">Harel Insurance & Finance</div><div class="he"><div class="logo" style="color:#0b4da2">הראל ביטוח ופיננסים</div></div></div>
+     <h1 class="he">אישור מס עבור קופת גמל:</h1>
+     <h1 class="he">אישור מס להצהרת הון:</h1>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספר חשבון</th><td>5530218</td></tr>
+       <tr><th>שם קופת הגמל</th><td>הראל קופת גמל</td></tr>
+       <tr><th>מספר תיק ניכויים</th><td>937455120</td></tr>
+     </table>
+     <p class="he">הרינו לאשר כי סך ההפקדות לקופת גמל, לרבות העברות מקופות גמל אחרות ובניכוי משיכות והעברות לקופות גמל אחרות, מיום ההפקדה הראשונה ועד ליום 31.12.2025 הן כמפורט להלן:</p>
+     <table class="he">
+       <tr><th></th><th>עובד/ת</th><th>מעסיק</th><th>סה"כ</th></tr>
+       <tr><th>הפקדה לקצבה מזכה</th><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+       <tr><th>הפקדה לקצבה מוכרת</th><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+       <tr><th>הפקדה להון</th><td>23,480.00</td><td>0.00</td><td>23,480.00</td></tr>
+       <tr><th>סה"כ</th><td>23,480.00</td><td>0.00</td><td>23,480.00</td></tr>
+     </table>
+     <p class="muted he">האישור מיועד להצהרת הון המוגשת לרשות המסים ומאשר הפקדות מצטברות, לא את היתרה הצבורה.</p>
+     <div class="sig">Harel Pension & Gemel Ltd.<br><span class="stamp">הראל פנסיה וגמל</span></div>`,
+    'rtl',
+  ),
   // openspec confirm-file-findings: one report, two policies, two holders — the file check must list both.
   'clal_insurance_two_holders_2025.pdf': page(
     'Clal Insurance annual report — two policies',

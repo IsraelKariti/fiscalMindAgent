@@ -343,6 +343,23 @@ MAPPINGS['team_question.closed'] = (d) => ({
   consumed: ['how'],
 });
 
+// The product read of a website download (openspec `harel-provident-fund-kind`):
+// one line per account of a site group that holds two products — the product
+// decided and the file that decided it, or that the product could not be read.
+const FETCH_KIND_HE: Record<string, string> = { pension_annual: 'קופת גמל / פנסיה', study_fund_annual: 'קרן השתלמות' };
+MAPPINGS['document_fetch.product_read'] = (d) => {
+  const accounts = Array.isArray(d['accounts']) ? d['accounts'].filter(isRecord) : [];
+  const items = accounts.map((a) => {
+    const number = str(a['accountNumber']);
+    const account = number ? `חשבון ${number}` : 'קובץ ללא מספר חשבון';
+    const kind = str(a['kind']);
+    const product = (kind && FETCH_KIND_HE[kind]) ?? kind ?? '?';
+    if (a['read'] !== true) return `${account} — נשאר ${product}: לא ניתן היה לקרוא את המוצר מהקבצים`;
+    return `${account} — ${product} · נקבע לפי הקובץ ${str(a['decidedBy']) ?? '?'}`;
+  });
+  return { rows: list('product_read_accounts', items), consumed: ['accounts'] };
+};
+
 /** The labelled rows of one step's detail, mapped keys first, then everything else in recorded order. */
 export function stepSummaryOf(action: string, detail: Detail): SummaryRow[] {
   const mapping = MAPPINGS[action];

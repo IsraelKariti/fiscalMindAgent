@@ -24,6 +24,8 @@ export type AuditAction =
   | 'document_fetch.document_delivered'
   // A checklist row created at delivery for a fetched kind the list lacked (openspec `phoenix-fetch`).
   | 'document_fetch.document_created'
+  // The product of each account of a shared site group, read from its files before the delivery files them (openspec `harel-provident-fund-kind`).
+  | 'document_fetch.product_read'
   | 'document_fetch.failed'
   | 'document.collected'
   | 'document.claimed'

@@ -73,7 +73,7 @@ test('a failed login leaves its step items, listable and fetchable by the worker
   try {
     const health = (await (await fetch(`${base}/healthz`)).json()) as { protocolVersion: number };
     assert.equal(health.protocolVersion, RUNNER_PROTOCOL_VERSION);
-    assert.equal(RUNNER_PROTOCOL_VERSION, 6);
+    assert.equal(RUNNER_PROTOCOL_VERSION, 7);
 
     const login = await fetch(`${base}/sessions`, {
       method: 'POST',

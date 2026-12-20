@@ -22,6 +22,8 @@ import { logger } from '../../../util/logger.js';
 import type { AgentInstanceRow, ClientRow, ClientFileRow } from '../../../db/types.js';
 import { verifyBatchAndReplan } from '../../declarationOfCapital/verifyDocument.js';
 import type { VerificationTarget } from '../../declarationOfCapital/verifyBatchRules.js';
+import { productReadDetail, resolveFetchedKinds } from './fetchedKinds.js';
+import { fetchedProductReader } from './fetchedProductReader.js';
 import { fetchedTargetRow, planFetchedRows } from './fetchedRows.js';
 import { getProviderSpec, typeOwnsFetched } from './providers.js';
 import { sanitizeFilename, type FetchedDocument } from './types.js';
@@ -43,8 +45,8 @@ import type { DocumentFetchSessionRow } from '../../../db/queries/documentFetchS
  * ride the independent email channel while only the confirmation text goes
  * to the WhatsApp conversation the fetch ran in.
  */
-export async function deliver(session: DocumentFetchSessionRow, client: ClientRow, docs: FetchedDocument[]): Promise<void> {
-  if (docs.length === 0) throw new Error(`document fetch: nothing to deliver for session ${session.id}`);
+export async function deliver(session: DocumentFetchSessionRow, client: ClientRow, fetched: FetchedDocument[]): Promise<void> {
+  if (fetched.length === 0) throw new Error(`document fetch: nothing to deliver for session ${session.id}`);
   const sender = client.agent_instance_id ? await waSenders.getByInstanceId(client.agent_instance_id) : null;
   if (!sender || !client.wa_phone) {
     throw new Error('cannot deliver tax documents: client is not WhatsApp-reachable');
@@ -62,13 +64,39 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   }
 
   const spec = getProviderSpec(session.provider);
+  const clientDocs = await clientDocuments.listForClient(client.id);
+  const profile = await profileOfClient(client);
+
+  // The product read (openspec `harel-provident-fund-kind`): a site group that
+  // holds two products (Harel's גמל והשתלמות) does not say which one a file
+  // is, so the product of each of its accounts is read from the files and the
+  // kinds corrected here — before any list item is chosen and before the
+  // confirmation names the products. A read that fails keeps the runner's kind.
+  const productRead = await resolveFetchedKinds(
+    spec,
+    fetched,
+    fetchedProductReader(client, session.tax_year, clientDocs, profile),
+    profile.fetchTypeKey,
+  );
+  const docs = productRead.docs;
+  const productReadStep = productReadDetail(spec.id, client.name, productRead.accounts);
+  if (productReadStep) {
+    recordAudit({
+      actorType: 'system',
+      action: 'document_fetch.product_read',
+      agentInstanceId: client.agent_instance_id,
+      clientId: client.id,
+      targetType: 'document_fetch_session',
+      targetId: session.id,
+      detail: productReadStep,
+    });
+  }
   const single = docs.length === 1;
 
   // A provider that takes everything it finds (openspec `phoenix-fetch`) may
   // have fetched a kind the list lacks: those get their own row below, and the
   // confirmation tells the client after the fact — so the plan comes first.
-  const clientDocs = await clientDocuments.listForClient(client.id);
-  const rowPlans = planFetchedRows(spec, docs, clientDocs, session.tax_year, (await profileOfClient(client)).fetchTypeKey);
+  const rowPlans = planFetchedRows(spec, docs, clientDocs, session.tax_year, profile.fetchTypeKey);
   const plannedDocIndexes = new Set(rowPlans.flatMap((p) => p.docIndexes));
 
   // Confirmation text first, so a timeline row exists to hang the files off of

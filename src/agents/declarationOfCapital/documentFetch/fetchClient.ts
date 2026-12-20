@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
 import { env } from '../../../config/env.js';
 import { RUNNER_PROTOCOL_VERSION, type FetchRoute } from '../../../browserRunner/protocol.js';
@@ -42,6 +44,7 @@ const MAX_FAILURE_SHOT_BYTES = 8 * 1024 * 1024;
 const MAX_DOCUMENTS_PER_FETCH = 20;
 const MAX_EMPLOYER_NAME_CHARS = 200;
 const MAX_TITLE_CHARS = 200;
+const MAX_ACCOUNT_NUMBER_CHARS = 60;
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf']);
 
 // Step evidence (openspec `fetch-step-evidence`): the runner's list answer.
@@ -103,6 +106,8 @@ const DownloadResponse = z.object({
         // boundary, so only shape is enforced here — meaning is the delivery
         // spec's problem (an unknown kind just gets default handling).
         kind: z.string().min(1).max(50).nullish(),
+        // The site's account / policy number of the row; grouping key only.
+        accountNumber: z.string().max(MAX_ACCOUNT_NUMBER_CHARS).nullish(),
       }),
     )
     .min(1)
@@ -292,7 +297,7 @@ export class HttpDocumentFetchClient implements DocumentFetchClient {
 
     const parsed = DownloadResponse.safeParse(await res.json().catch(() => null));
     if (!parsed.success) throw new Error('browser runner returned a malformed download response');
-    return parsed.data.documents.map(({ filename, contentType, dataBase64, employerName, title, kind }) => {
+    return parsed.data.documents.map(({ filename, contentType, dataBase64, employerName, title, kind, accountNumber }) => {
       if (!ALLOWED_CONTENT_TYPES.has(contentType)) {
         throw new Error(`browser runner returned a disallowed content type: ${contentType}`);
       }
@@ -314,6 +319,7 @@ export class HttpDocumentFetchClient implements DocumentFetchClient {
         employerName: oneLine(employerName),
         title: oneLine(title),
         kind: kind ?? null,
+        accountNumber: oneLine(accountNumber),
       };
     });
   }
@@ -410,6 +416,19 @@ const MOCK_PDF = Buffer.from(
 );
 
 /**
+ * The mock's provident fund certificate: the synthetic eval document
+ * (evals/make-files.ts), read from the repo when the process runs there —
+ * local dev only. Anywhere else the blank mock PDF stands in.
+ */
+function mockProvidentFundPdf(): Buffer {
+  try {
+    return readFileSync(path.resolve(process.cwd(), 'evals/files/harel_provident_fund_2025.pdf'));
+  } catch {
+    return MOCK_PDF;
+  }
+}
+
+/**
  * No-browser, no-runner stand-in for iterating on the whole flow without
  * emailing a real citizen an OTP. Enabled by DOCUMENT_FETCH_MOCK=true. Accepts any 6-digit
  * OTP; anything else is rejected like a wrong code so the retry path can be
@@ -441,21 +460,33 @@ class MockDocumentFetchClient implements DocumentFetchClient {
     // by their on-site titles — return two study-fund files and one pension
     // file per agreed key so the multi-fund delivery path (labels, plural
     // texts, row creation for a kind the list lacks) is exercised without the site.
+    //
+    // The study-fund round is Harel's "גמל והשתלמות" group, which holds
+    // provident funds too (openspec `harel-provident-fund-kind`): its third
+    // file is a provident fund tax certificate of another account, tagged as a
+    // study fund like the real round tags it, so the product read is exercised.
+    // Its content is the synthetic eval PDF when the repo's evals folder is
+    // there; the blank mock PDF otherwise (the read then decides nothing).
     if (provider === 'harel') {
-      const titlesByKey: Record<string, string[]> = {
-        study_fund_annual: ['דוח שנתי קרן השתלמות מסלול כללי', 'דוח שנתי קרן השתלמות מסלול מניות'],
-        pension_annual: ['דוח שנתי קרן פנסיה מקיפה — חשבון 12345'],
+      const rowsByKey: Record<string, Array<{ title: string; accountNumber: string; buffer?: Buffer }>> = {
+        study_fund_annual: [
+          { title: 'דוח שנתי קרן השתלמות מסלול כללי', accountNumber: '111' },
+          { title: 'דוח שנתי קרן השתלמות מסלול מניות', accountNumber: '222' },
+          { title: 'אישור מס דוח שנתי מקוצר — חשבון 5530218', accountNumber: '5530218', buffer: mockProvidentFundPdf() },
+        ],
+        pension_annual: [{ title: 'דוח שנתי קרן פנסיה מקיפה — חשבון 12345', accountNumber: '12345' }],
       };
       return opts.documentKeys
-        .filter((key) => key in titlesByKey)
-        .flatMap((key) => titlesByKey[key]!.map((title) => ({ key, title })))
+        .filter((key) => key in rowsByKey)
+        .flatMap((key) => rowsByKey[key]!.map((row) => ({ key, ...row })))
         .map((d, i) => ({
-          buffer: MOCK_PDF,
+          buffer: d.buffer ?? MOCK_PDF,
           filename: `mock_harel_${d.key}_${opts.taxYear}_${i + 1}.pdf`,
           contentType: 'application/pdf',
           employerName: null,
           title: d.title,
           kind: d.key,
+          accountNumber: d.accountNumber,
         }));
     }
     // Phoenix: the list walk takes every annual row for the year, and a client

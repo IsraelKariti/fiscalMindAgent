@@ -325,6 +325,7 @@ export function createRunnerApp(deps: RunnerAppDeps = {}): Express {
           employerName: doc.employerName ?? null,
           title: doc.title ?? null,
           kind: doc.kind ?? null,
+          accountNumber: doc.accountNumber ?? null,
         })),
       });
     } catch (err) {

@@ -378,6 +378,8 @@ async function fetchSectorRound(
         contentType: 'application/pdf',
         title: [row.docType, row.accountNumber ? `חשבון ${row.accountNumber}` : null].filter(Boolean).join(' — ') || null,
         kind,
+        // The row's פוליסה/חשבון cell: the worker groups the files of one account by it.
+        accountNumber: row.accountNumber || null,
       });
       logger.info('harel fetch: document captured', {
         year,

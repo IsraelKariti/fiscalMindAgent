@@ -1687,6 +1687,8 @@ const he = {
     'client.spouse_inferred': 'Spouse Adopted From Document',
     'client.spouse_updated': 'Spouse Updated From monday',
     'planner.rerun_after_verification': 'Planner Rerun After Verification',
+    // The product of each account of a shared site group, read from its files (openspec `harel-provident-fund-kind`).
+    'document_fetch.product_read': 'Document Fetch: Product Read From File',
     // The admin's repair (openspec `tied-rows-repair`): no planner run follows it.
     'repair.tied_rows_checked': 'Repair: Attached Files Checked',
     'goal.completed': 'Goal Completed',
@@ -1743,6 +1745,8 @@ const he = {
     hold_scope: 'היקף ההשהיה',
     resolved_documents: 'הכרעות שיושמו',
     added_instances: 'מופעים שנוספו (מסמך עוגן: מופעים)',
+    // document_fetch.product_read: the product of each account, read from its files (openspec `harel-provident-fund-kind`).
+    product_read_accounts: 'המוצר שנקבע לכל חשבון',
     retired_documents: 'מסמכים שהוצאו מהרשימה',
     // validate_message counts what the decision proposed.
     decision: 'החלטה',

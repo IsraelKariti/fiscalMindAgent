@@ -1775,7 +1775,20 @@ capability** — there is no accountant button.
   each round downloads every row for the year across all result pages and
   tags it with its kind; a round answered with an empty table is a kind the
   client lacks, only both empty is "no documents"; Harel is a
-  `takesAllDocuments` provider like Phoenix below, rows named " — הראל") and
+  `takesAllDocuments` provider like Phoenix below, rows named " — הראל"; the
+  group גמל והשתלמות holds provident funds too and the table names no product
+  per row, so the Harel study-fund type is flagged `productReadFromFile`:
+  at the start of `deliver`, `resolveFetchedKinds` in
+  `documentFetch/fetchedKinds.ts` reads the product of each account from its
+  files — one `file_classification` call per account, file by file until an
+  answer is a provident fund / pension or a study fund
+  (`documentFetch/fetchedProductReader.ts`), grouped by the `accountNumber`
+  the runner returns per document — and corrects the kind before any list
+  item is chosen, so a provident fund is filed as `pension_annual`; an
+  account nothing could be read for keeps the round's kind; the step
+  `document_fetch.product_read` lists every account with the product and the
+  deciding file; openspec `harel-provident-fund-kind`, tested in
+  `tests/fetchedKinds.test.ts`) and
   `phoenix` (pension + study fund in one SMS-OTP login, openspec
   `phoenix-fetch`: walks every page of my.fnx.co.il/mails/reports with the
   page-bar buttons only — never the site's filters — and takes rows whose

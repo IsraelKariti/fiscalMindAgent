@@ -248,6 +248,7 @@ the rejection, never the rejected file again.
 | Step | File · function |
 | --- | --- |
 | Inside a planner run: verify the turn's ties, answer each with its verdict, continue the loop | `DOC/plan.ts` · `runTies` |
+| Which product is a downloaded file of a site group that holds two products (Harel's גמל והשתלמות: provident fund or study fund)? Read from the files, once per account, before any list item is chosen; nothing readable keeps the group's kind; step `document_fetch.product_read` | `DOC/documentFetch/deliver.ts` · `deliver` → `DOC/documentFetch/fetchedKinds.ts` · `resolveFetchedKinds` (`accountsNeedingRead`, `kindOfReadType`, `productReadDetail`); the read itself: `DOC/documentFetch/fetchedProductReader.ts` · `fetchedProductReader` → `DOC/analyzeFile.ts` · `analyzeFile` |
 | Which list item a downloaded file is tied to (several Form 106 items: the one naming the file's employer / pension payer) | `DOC/documentFetch/fetchedRows.ts` · `fetchedTargetRow` |
 | After a website fetch delivered documents: verify, then one cycle | `DOC/documentFetch/deliver.ts` · `deliver` → `DOC/verifyDocument.ts` · `verifyBatchAndReplan` |
 | The run after a fetch-delivery batch is an ordinary run: it may tie other files, each verified inside the run | `DOC/plan.ts` · `runTies` |

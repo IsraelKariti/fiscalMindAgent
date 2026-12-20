@@ -22,9 +22,12 @@
  * the start-login body carries the required `route` ('proxy' | 'direct',
  * openspec `admin-fetch-proxy-toggle`, 2026-12-04) — the worker decides the
  * route from the admin's choice, so an older runner would ignore it and pick
- * the route from its own environment.
+ * the route from its own environment; 7 = a downloaded document may carry
+ * `accountNumber` (openspec `harel-provident-fund-kind`, 2026-12-20) — the
+ * worker decides the product of a Harel account once per account, so an older
+ * runner would make it read every file on its own.
  */
-export const RUNNER_PROTOCOL_VERSION = 6;
+export const RUNNER_PROTOCOL_VERSION = 7;
 
 /** The outbound route of one fetch session (openspec `admin-fetch-proxy-toggle`). */
 export type FetchRoute = 'proxy' | 'direct';

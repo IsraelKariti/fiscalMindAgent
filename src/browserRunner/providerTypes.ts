@@ -18,6 +18,12 @@ export interface FetchedDocument {
    * interprets it; the runner treats it as opaque.
    */
   kind?: string | null;
+  /**
+   * The account / policy number the site shows for the document's row, when it
+   * shows one. Files of one account are one product, so the delivery decides
+   * the product once per account (openspec `harel-provident-fund-kind`).
+   */
+  accountNumber?: string | null;
 }
 
 /**

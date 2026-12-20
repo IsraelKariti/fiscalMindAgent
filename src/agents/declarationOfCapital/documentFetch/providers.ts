@@ -27,6 +27,14 @@ export interface FetchDocumentType {
    * the provider creates its own row at delivery (openspec `phoenix-fetch`).
    */
   catalogTypeKey?: string;
+  /**
+   * True when the site lists this kind in a group it shares with another
+   * product, so the group does not say which product a file is: the delivery
+   * reads the product from the file itself and corrects the kind before it
+   * chooses the list item (fetchedKinds.ts · resolveFetchedKinds, openspec
+   * `harel-provident-fund-kind`). Default false: the kind the runner gave stands.
+   */
+  productReadFromFile?: boolean;
 }
 
 /**
@@ -315,6 +323,9 @@ function harelDocName(doc: FetchedDocument): string {
  * filtered list and each file carries its on-site row title (doc type +
  * account), never a hardcoded document name. Like Phoenix, the fetch brings
  * everything it finds: a kind the list lacks gets its own row at delivery.
+ * The גמל והשתלמות group holds provident funds too, so the delivery reads the
+ * product of each of its accounts from the files before it files them
+ * (`productReadFromFile`, openspec `harel-provident-fund-kind`).
  */
 const harelSpec: FetchProviderSpec = {
   id: 'harel',
@@ -337,6 +348,10 @@ const harelSpec: FetchProviderSpec = {
       documentDescriptionHe: 'דוח שנתי ואישורי מס — קרן השתלמות (כל הדוחות אם יש כמה קרנות)',
       matchesRequiredDocument: (doc) => HAREL_NAME.test(doc.name) && /השתלמות/.test(doc.name),
       catalogTypeKey: 'study_fund',
+      // Harel's reports page lists provident funds and study funds in one
+      // group ("גמל והשתלמות") with no product per row, so a file of this
+      // round may be a provident fund (openspec `harel-provident-fund-kind`).
+      productReadFromFile: true,
     },
   ],
 

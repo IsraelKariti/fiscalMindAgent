@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { effectiveFetchKeys, planFetchedRows } from '../src/agents/declarationOfCapital/documentFetch/fetchedRows.js';
+import { effectiveFetchKeys, fetchedTargetRow, owningType, planFetchedRows } from '../src/agents/declarationOfCapital/documentFetch/fetchedRows.js';
+import { resolveFetchedKinds } from '../src/agents/declarationOfCapital/documentFetch/fetchedKinds.js';
 import { getProviderSpec } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
 import type { FetchedDocument } from '../src/agents/declarationOfCapital/documentFetch/types.js';
 import type { ClientDocumentRow, DocumentStatus } from '../src/db/types.js';
@@ -175,5 +176,49 @@ describe('harel fetched rows and wording', () => {
     assert.doesNotMatch(harel.delivery.waConfirmation(studyOnly, false), /מצאתי שם גם/);
     assert.equal(harel.delivery.emailSubject(HAREL_DOCS, 2025), 'דוחות שנתיים קרן ההשתלמות והפנסיה - הראל - 2025');
     assert.equal(harel.delivery.fileLabel(HAREL_DOCS[2]!, 2025), 'דוח שנתי — חשבון 333 — הראל 2025');
+  });
+});
+
+// The group "גמל והשתלמות" of Harel holds provident funds too: the product of
+// each account is read from its files before the rows are planned (openspec
+// `harel-provident-fund-kind`). The production case of 2026-12-15: three files
+// of one provident fund account, a list with a Harel provident fund item.
+describe('harel provident fund account filed under the provident fund item', () => {
+  const harel = getProviderSpec('harel');
+  const account = (title: string): FetchedDocument => ({ ...pdf('study_fund_annual', title), accountNumber: '167211295' });
+  const GROUP_DOCS: FetchedDocument[] = [account('דוחות תקופתיים'), account('אישור מס דוח שנתי מקוצר'), account('דוח תקופתי מקוצר')];
+  const readsAsProvidentFund = async (): Promise<string> => 'pension_provident';
+
+  it('the list holds a Harel provident fund item: the files go to it and no row is planned', async () => {
+    const gemel = row('הראל קופת גמל (…1295)', 'pension_provident', 'pending');
+    const studyNotNeeded = row('אישור יתרת קרן השתלמות ליום 31.12.2025', 'study_fund', 'not_required');
+    const list = [gemel, studyNotNeeded];
+    const { docs } = await resolveFetchedKinds(harel, GROUP_DOCS, readsAsProvidentFund);
+
+    // No row is created, so the "not needed" study fund item is left alone.
+    assert.deepEqual(planFetchedRows(harel, docs, list, 2025), []);
+    for (const doc of docs) {
+      const type = owningType(harel, doc)!;
+      assert.equal(type.key, 'pension_annual');
+      assert.equal(fetchedTargetRow(type, doc, list)?.id, gemel.id);
+    }
+  });
+
+  it('without the read the same files would reopen the study fund item (the bug)', () => {
+    const gemel = row('הראל קופת גמל (…1295)', 'pension_provident', 'pending');
+    const studyNotNeeded = row('אישור יתרת קרן השתלמות ליום 31.12.2025', 'study_fund', 'not_required');
+    const plans = planFetchedRows(harel, GROUP_DOCS, [gemel, studyNotNeeded], 2025);
+    assert.deepEqual(plans.map((p) => [p.kind, p.action, p.targetRowId]), [['study_fund_annual', 'resolve', studyNotNeeded.id]]);
+  });
+
+  it('the list holds no Harel provident fund item: one is settled as needed, named "— הראל"', async () => {
+    const pensionOpen = row('אישור יתרות קופות גמל ופנסיה ליום 31.12.2025', 'pension_provident', 'unresolved');
+    const studyNotNeeded = row('אישור יתרת קרן השתלמות ליום 31.12.2025', 'study_fund', 'not_required');
+    const { docs } = await resolveFetchedKinds(harel, GROUP_DOCS, readsAsProvidentFund);
+    const plans = planFetchedRows(harel, docs, [pensionOpen, studyNotNeeded], 2025);
+    assert.deepEqual(plans.map((p) => [p.kind, p.action, p.targetRowId, p.name]), [
+      ['pension_annual', 'resolve', pensionOpen.id, 'אישור יתרות קופות גמל ופנסיה ליום 31.12.2025 — הראל'],
+    ]);
+    assert.deepEqual(plans[0]!.docIndexes, [0, 1, 2]);
   });
 });

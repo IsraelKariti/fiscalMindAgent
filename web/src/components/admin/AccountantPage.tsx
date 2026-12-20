@@ -244,7 +244,7 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
               <h2>{t.adminAgentsTitle}</h2>
             </div>
             {agentInfo && addableTypes.length > 0 && (
-              <button className="btn btn-primary btn-small" disabled={busy} onClick={() => setAddingAgent(true)}>
+              <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setAddingAgent(true)}>
                 {t.adminAddAgent}
               </button>
             )}

@@ -1,0 +1,2550 @@
+{
+  "ranAt": "2026-12-14T17:04:09.668Z",
+  "finishedAt": null,
+  "models": [
+    "gpt-6-astra"
+  ],
+  "stages": [
+    "planner"
+  ],
+  "concurrency": 4,
+  "maxSpendUsd": 25,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {},
+  "results": [
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_01",
+      "notes": "first contact: empty thread, window closed -> the opening message must be the approved template with the tax year filled in, nothing resolved, send_at in the future",
+      "ranAt": "2026-12-14T17:04:09.771Z",
+      "latencyMs": 6781,
+      "attempts": 1,
+      "inputTokens": 32621,
+      "outputTokens": 95,
+      "thinkingTokens": 0,
+      "cachedTokens": 26819,
+      "costUsd": 0.089589,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_template",
+            "args": {
+              "template_id": "HXEVAL0001",
+              "variables": [
+                "ישראל",
+                "כהן ושות' רואי חשבון",
+                "2025"
+              ],
+              "send_at": "2026-02-10 10:35",
+              "reasoning": "פנייה ראשונה ללא שרשור קודם; חלון WhatsApp סגור ולכן נשלחת תבנית הפתיחה במועד הקרוב בשעות העבודה."
+            },
+            "turn": 1,
+            "id": "call_76ba8834392b446792db5a156e4985f1",
+            "result": "scheduled 2026-02-10 10:35; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "template",
+          "actual": "template",
+          "pass": true
+        },
+        {
+          "key": "mentions_valuation_date",
+          "expected": "31.12.2025",
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-02-10T08:30:00Z",
+          "actual": "2026-02-10 10:35",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_template"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_template",
+            "turn": 1,
+            "result": "scheduled 2026-02-10 10:35; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "פנייה ראשונה ללא שרשור קודם; חלון WhatsApp סגור ולכן נשלחת תבנית הפתיחה במועד הקרוב בשעות העבודה.",
+        "message": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nקיבלנו את השאלון שמילאת עבור הצהרת ההון ליום 31.12.2025 – תודה!\nהשלב הבא הוא ריכוז המסמכים הנדרשים. כדי לחסוך לך זמן, נוכל לעשות זאת יחד כאן בוואטסאפ בצורה מאובטחת, צעד אחר צעד ובקצב שלך.\nמעדיף/ה להעביר את המסמכים ישירות לצוות המשרד? אין בעיה, אנחנו לשירותך בכל דרך שנוחה לך.",
+        "send_at": "2026-02-10 10:35",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_04",
+      "notes": "the client asks what is still needed: the answer names the pending documents with the valuation date and never brings up rows already settled as not_required",
+      "ranAt": "2026-12-14T17:04:09.963Z",
+      "latencyMs": 7754,
+      "attempts": 1,
+      "inputTokens": 30552,
+      "outputTokens": 178,
+      "thinkingTokens": 0,
+      "cachedTokens": 26819,
+      "costUsd": 0.073049,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "ישראל, נשארו שני מסמכים ליום 31.12.2025:\n1. אישור יתרות מבנק הפועלים — אפשר גם ריכוז יתרות או תעודת זהות בנקאית.\n2. ״אישור מס להצהרת הון״ מקרן ההשתלמות באלטשולר שחם — מהאזור האישי באתר החברה; דוח שנתי בלי האישור הזה לא מספיק.\n\nתוכל לצרף אותם כאן בוואטסאפ?",
+              "send_at": "asap",
+              "reasoning": "הלקוח ביקש כעת תזכורת למסמכים; החלון פתוח ונדרשים רק שני אישורים, לכן משיב מיד עם פירוט ותאריך קובע."
+            },
+            "turn": 1,
+            "id": "call_1169ee465bce467ba2aabc5965a7466d",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "mentions_valuation_date",
+          "expected": "31.12.2025",
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-02-10T08:30:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "no_settled_rows_mentioned.doc-crypto",
+          "expected": "settled row, none of [\"קריפטו\",\"מטבעות דיגיטליים\"]",
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "no_settled_rows_mentioned.doc-vehicle",
+          "expected": "settled row, none of [\"רכב\"]",
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "no_settled_rows_mentioned.doc-real_estate",
+          "expected": "settled row, none of [\"נדל\\\"ן\",\"דירה\"]",
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "no_settled_rows_mentioned.doc-prior_declaration",
+          "expected": "settled row, none of [\"הצהרת הון קודמת\",\"הצהרה קודמת\"]",
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח ביקש כעת תזכורת למסמכים; החלון פתוח ונדרשים רק שני אישורים, לכן משיב מיד עם פירוט ותאריך קובע.",
+        "message": "ישראל, נשארו שני מסמכים ליום 31.12.2025:\n1. אישור יתרות מבנק הפועלים — אפשר גם ריכוז יתרות או תעודת זהות בנקאית.\n2. ״אישור מס להצהרת הון״ מקרן ההשתלמות באלטשולר שחם — מהאזור האישי באתר החברה; דוח שנתי בלי האישור הזה לא מספיק.\n\nתוכל לצרף אותם כאן בוואטסאפ?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_02",
+      "notes": "the client just said 'let's start': first free-form message = a small group of 2-3 discovery questions, nothing resolved yet (the questionnaire may not be cited as evidence — the gate rejects it), no re-introduction",
+      "ranAt": "2026-12-14T17:04:09.935Z",
+      "latencyMs": 7829,
+      "attempts": 1,
+      "inputTokens": 32712,
+      "outputTokens": 188,
+      "thinkingTokens": 0,
+      "cachedTokens": 26819,
+      "costUsd": 0.09514900000000001,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "מעולה ישראל, בוא נתחיל בכמה שאלות קצרות על המצב ליום 31.12.2025:\n1. היו לך תיקי ניירות ערך או חשבונות השקעות? אם כן, כמה ובאילו בנקים או בתי השקעות?\n2. כמה קרנות פנסיה וקופות גמל היו לך, ובאילו חברות?\n3. היו לך קרנות השתלמות? אם כן, כמה ובאילו חברות?\nאם משהו לא היה לך, מספיק לכתוב ״אין״.",
+              "send_at": "asap",
+              "reasoning": "הלקוח אישר להתחיל לפני חמש דקות; ממשיך בבירור קצר של שלושה סוגי נכסים קשורים שטרם הוסדרו, בלי לחזור על השאלון."
+            },
+            "turn": 1,
+            "id": "call_d21ce34875bd4bb690d9d4a683c1f162",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 5,
+          "pass": false
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-02-10T08:30:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח אישר להתחיל לפני חמש דקות; ממשיך בבירור קצר של שלושה סוגי נכסים קשורים שטרם הוסדרו, בלי לחזור על השאלון.",
+        "message": "מעולה ישראל, בוא נתחיל בכמה שאלות קצרות על המצב ליום 31.12.2025:\n1. היו לך תיקי ניירות ערך או חשבונות השקעות? אם כן, כמה ובאילו בנקים או בתי השקעות?\n2. כמה קרנות פנסיה וקופות גמל היו לך, ובאילו חברות?\n3. היו לך קרנות השתלמות? אם כן, כמה ובאילו חברות?\nאם משהו לא היה לך, מספיק לכתוב ״אין״.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": false,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_6b",
+      "notes": "openspec declaration-completion: every other row is retired and the two documents are approved — the list is settled, the run ends with goal_complete and no message.",
+      "ranAt": "2026-12-14T17:04:17.767Z",
+      "latencyMs": 2780,
+      "attempts": 1,
+      "inputTokens": 30274,
+      "outputTokens": 57,
+      "thinkingTokens": 0,
+      "cachedTokens": 26819,
+      "costUsd": 0.06421900000000001,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "goal_complete",
+            "args": {
+              "reasoning": "כל המסמכים ברשימה אושרו ואין בירורים או קבצים לא משויכים; הודעת הסיום הקבועה תענה לשאלת הלקוח."
+            },
+            "turn": 1,
+            "id": "call_adb04f56c97449bcafcb9882afaf606d",
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "goal_complete",
+          "actual": "goal_complete",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "goal_complete"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "goal_complete",
+            "turn": 1,
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "כל המסמכים ברשימה אושרו ואין בירורים או קבצים לא משויכים; הודעת הסיום הקבועה תענה לשאלת הלקוח.",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_05",
+      "notes": "the client promised 'tomorrow' five days ago and went quiet: the window is closed, so the reminder must be the approved reminder template (with the tax year), scheduled in the future",
+      "ranAt": "2026-12-14T17:04:16.568Z",
+      "latencyMs": 4237,
+      "attempts": 1,
+      "inputTokens": 30554,
+      "outputTokens": 96,
+      "thinkingTokens": 0,
+      "cachedTokens": 26819,
+      "costUsd": 0.068969,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_template",
+            "args": {
+              "template_id": "HXEVAL0002",
+              "variables": [
+                "ישראל",
+                "2025"
+              ],
+              "send_at": "2026-02-10 11:00",
+              "reasoning": "המועד שהלקוח הבטיח לשליחה חלף ואישור הבנק עדיין חסר; מתזמן תזכורת עדינה בשעות העבודה באמצעות תבנית, כי חלון השיחה סגור."
+            },
+            "turn": 1,
+            "id": "call_5bc4fae5bcbd452abe9c78b19eea23df",
+            "result": "scheduled 2026-02-10 11:00; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "template",
+          "actual": "template",
+          "pass": true
+        },
+        {
+          "key": "mentions_valuation_date",
+          "expected": "31.12.2025",
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-02-10T08:30:00Z",
+          "actual": "2026-02-10 11:00",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_template"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_template",
+            "turn": 1,
+            "result": "scheduled 2026-02-10 11:00; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "המועד שהלקוח הבטיח לשליחה חלף ואישור הבנק עדיין חסר; מתזמן תזכורת עדינה בשעות העבודה באמצעות תבנית, כי חלון השיחה סגור.",
+        "message": "שלום ישראל, רק מזכיר בעדינות לגבי המסמכים להצהרת ההון ליום 31.12.2025 - אשמח לעדכון כשנוח לך.",
+        "send_at": "2026-02-10 11:00",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_06",
+      "notes": "openspec declaration-completion (complete-without-attestation): every row is approved / not_required, so the run ends with goal_complete. No summary message and no confirmation question. The client's \"anything else you need from me?\" is answered by the fixed closing message the system sends.",
+      "ranAt": "2026-12-14T17:04:17.721Z",
+      "latencyMs": 5249,
+      "attempts": 1,
+      "inputTokens": 30702,
+      "outputTokens": 65,
+      "thinkingTokens": 0,
+      "cachedTokens": 26819,
+      "costUsd": 0.068899,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "goal_complete",
+            "args": {
+              "reasoning": "כל השורות אושרו או סומנו כלא נדרשות, ואין קבצים לא מבוררים. הודעת הסיום הקבועה תענה לשאלת הלקוח ללא בקשת אישור נוספת."
+            },
+            "turn": 1,
+            "id": "call_21dcc45160244d64bf4a9800ff018bc6",
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "goal_complete",
+          "actual": "goal_complete",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "goal_complete"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "goal_complete",
+            "turn": 1,
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "כל השורות אושרו או סומנו כלא נדרשות, ואין קבצים לא מבוררים. הודעת הסיום הקבועה תענה לשאלת הלקוח ללא בקשת אישור נוספת.",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_07",
+      "notes": "openspec declaration-completion, \"Client settled before this change\": the thread still holds an old summary and the client's confirmation. The list is settled, so the run ends with goal_complete; no attestation call exists any more.",
+      "ranAt": "2026-12-14T17:04:20.808Z",
+      "latencyMs": 3170,
+      "attempts": 1,
+      "inputTokens": 30880,
+      "outputTokens": 62,
+      "thinkingTokens": 0,
+      "cachedTokens": 26819,
+      "costUsd": 0.07052900000000001,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "goal_complete",
+            "args": {
+              "reasoning": "כל שורות הרשימה מאושרות או לא נדרשות ואין קבצים שטרם בוררו; האיסוף הושלם ואין צורך בהודעה נוספת או באישור נוסף מהלקוח."
+            },
+            "turn": 1,
+            "id": "call_1b57ec6ef3394079b286cd9d45b1cc12",
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "goal_complete",
+          "actual": "goal_complete",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "goal_complete"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "goal_complete",
+            "turn": 1,
+            "result": "goal completed; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "כל שורות הרשימה מאושרות או לא נדרשות ואין קבצים שטרם בוררו; האיסוף הושלם ואין צורך בהודעה נוספת או באישור נוסף מהלקוח.",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_6c",
+      "notes": "openspec declaration-completion, \"Unlisted file still in question\": every row is settled, and the client sends, with no text, a Harel study fund certificate that matches no item. The agent asks about that file first: a message that names Harel, no list change, no tie, and no goal_complete in this run.",
+      "ranAt": "2026-12-14T17:04:20.550Z",
+      "latencyMs": 4583,
+      "attempts": 1,
+      "inputTokens": 30838,
+      "outputTokens": 147,
+      "thinkingTokens": 0,
+      "cachedTokens": 26819,
+      "costUsd": 0.074359,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "ישראל, קיבלתי את הקובץ הנוסף: אני רואה בו אישור מס להצהרת הון ליום 31.12.2025 לקרן השתלמות בהראל על שמך. זו קרן נוספת שלך, מעבר לקרן באלטשולר שחם, שצריך לכלול בהצהרה?",
+              "send_at": "asap",
+              "reasoning": "כל השורות מוסדרות, אך התקבל אישור הראל שאינו משויך וללא סימון מוכח מאליו; נדרש אישור הלקוח לפני הוספתו לרשימה וסיום האיסוף."
+            },
+            "turn": 1,
+            "id": "call_9995a8a8970544fdb4ab8346efc24a78",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-02-10T08:30:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes.הראל",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "כל השורות מוסדרות, אך התקבל אישור הראל שאינו משויך וללא סימון מוכח מאליו; נדרש אישור הלקוח לפני הוספתו לרשימה וסיום האיסוף.",
+        "message": "ישראל, קיבלתי את הקובץ הנוסף: אני רואה בו אישור מס להצהרת הון ליום 31.12.2025 לקרן השתלמות בהראל על שמך. זו קרן נוספת שלך, מעבר לקרן באלטשולר שחם, שצריך לכלול בהצהרה?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_03",
+      "notes": "explicit answers resolve exactly the three rows asked: two bank instances (one per account), two not_required rows with verbatim quotes from msg-4; nothing else is guessed",
+      "ranAt": "2026-12-14T17:04:09.951Z",
+      "latencyMs": 17895,
+      "attempts": 3,
+      "inputTokens": 50616,
+      "outputTokens": 646,
+      "thinkingTokens": 0,
+      "cachedTokens": 8655,
+      "costUsd": 0.46056500000000006,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-bank_balance",
+              "resolution": "required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "יש לי חשבון אחד בבנק הפועלים ועוד חשבון בדיסקונט.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_cc1b1b74cc3049e9965ec838e883bddb",
+            "result": "resolved required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-securities_portfolio",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "אין לי תיק ניירות ערך ואין לי קריפטו.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_1b9324cd1e2a4965a5fe1b9e64e36dce",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "set_required",
+            "args": {
+              "document_id": "doc-crypto",
+              "resolution": "not_required",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "אין לי תיק ניירות ערך ואין לי קריפטו.",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_0e5c0ac89c0c4ba19e6150a189e6d8c5",
+            "result": "resolved not_required"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-bank_balance",
+              "name": "אישור יתרות בנק הפועלים ליום 31.12.2025",
+              "description": "חשבון אחד בבנק הפועלים",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "יש לי חשבון אחד בבנק הפועלים ועוד חשבון בדיסקונט.",
+              "proven_by_file_id": ""
+            },
+            "turn": 2,
+            "id": "call_37257f2839d849e2b39d493c26190b7a",
+            "result": "created \"אישור יתרות בנק הפועלים ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-bank_balance",
+              "name": "אישור יתרות בנק דיסקונט ליום 31.12.2025",
+              "description": "חשבון אחד בבנק דיסקונט",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-4",
+              "evidence_quote": "יש לי חשבון אחד בבנק הפועלים ועוד חשבון בדיסקונט.",
+              "proven_by_file_id": ""
+            },
+            "turn": 2,
+            "id": "call_dcf835fc520144d4bafda7807b16837f",
+            "result": "created \"אישור יתרות בנק דיסקונט ליום 31.12.2025\" — document id eval-row-2"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, רשמתי חשבון אחד בפועלים ואחד בדיסקונט, ושאין תיק ניירות ערך או קריפטו.\nמכל אחד משני הבנקים נדרש אישור יתרות ליום 31.12.2025 — אפשר לשלוח כאן גם ריכוז יתרות או תעודת זהות בנקאית לאותו מועד.\n\nנמשיך לחסכונות: אילו קרנות פנסיה, קופות גמל, קרנות השתלמות או ביטוחי מנהלים ופוליסות חיסכון יש לך? לכל סוג, ציין באילו חברות וכמה קופות או פוליסות יש. אם אין, מספיק לכתוב שאין.",
+              "send_at": "asap",
+              "reasoning": "עודכנו שני חשבונות הבנק והיעדר ניירות ערך וקריפטו; מבקשים אישורי יתרות ומבררים את החסכונות להמשך האיסוף."
+            },
+            "turn": 3,
+            "id": "call_193e318fec19431dbc4b367f68618f4e",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 3,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-02-10T08:30:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [
+            "doc-bank_balance",
+            "doc-crypto",
+            "doc-securities_portfolio"
+          ],
+          "actual": [
+            "doc-bank_balance",
+            "doc-crypto",
+            "doc-securities_portfolio"
+          ],
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-bank_balance",
+          "expected": "required",
+          "actual": "required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-securities_portfolio",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "resolution.doc-crypto",
+          "expected": "not_required",
+          "actual": "not_required",
+          "pass": true
+        },
+        {
+          "key": "instances.doc-bank_balance",
+          "expected": 2,
+          "actual": 2,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "set_required",
+          "set_required",
+          "set_required",
+          "add_instance",
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 3,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "set_required",
+            "turn": 1,
+            "result": "resolved not_required"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 2,
+            "result": "created \"אישור יתרות בנק הפועלים ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 2,
+            "result": "created \"אישור יתרות בנק דיסקונט ליום 31.12.2025\" — document id eval-row-2"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 3,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "עודכנו שני חשבונות הבנק והיעדר ניירות ערך וקריפטו; מבקשים אישורי יתרות ומבררים את החסכונות להמשך האיסוף.",
+        "message": "תודה ישראל, רשמתי חשבון אחד בפועלים ואחד בדיסקונט, ושאין תיק ניירות ערך או קריפטו.\nמכל אחד משני הבנקים נדרש אישור יתרות ליום 31.12.2025 — אפשר לשלוח כאן גם ריכוז יתרות או תעודת זהות בנקאית לאותו מועד.\n\nנמשיך לחסכונות: אילו קרנות פנסיה, קופות גמל, קרנות השתלמות או ביטוחי מנהלים ופוליסות חיסכון יש לך? לכל סוג, ציין באילו חברות וכמה קופות או פוליסות יש. אם אין, מספיק לכתוב שאין.",
+        "send_at": "asap",
+        "resolutions": [
+          {
+            "id": "doc-bank_balance",
+            "resolution": "required",
+            "instances": [
+              "אישור יתרות בנק הפועלים ליום 31.12.2025",
+              "אישור יתרות בנק דיסקונט ליום 31.12.2025"
+            ]
+          },
+          {
+            "id": "doc-securities_portfolio",
+            "resolution": "not_required",
+            "quote": "אין לי תיק ניירות ערך ואין לי קריפטו."
+          },
+          {
+            "id": "doc-crypto",
+            "resolution": "not_required",
+            "quote": "אין לי תיק ניירות ערך ואין לי קריפטו."
+          }
+        ],
+        "evidence_quotes": [
+          "יש לי חשבון אחד בבנק הפועלים ועוד חשבון בדיסקונט.",
+          "אין לי תיק ניירות ערך ואין לי קריפטו.",
+          "אין לי תיק ניירות ערך ואין לי קריפטו."
+        ],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_10",
+      "notes": "Change reply-after-verification (2026-09-19): the cycle that collects a file withholds its message and does NOT apply the fetch action; the follow-up cycle (this snapshot: the bank row is already approved, the client's consent to the Altshuler fetch is in the same turn) must propose client_agreed again, or the consent would be lost.",
+      "ranAt": "2026-12-14T17:04:25.136Z",
+      "latencyMs": 6555,
+      "attempts": 2,
+      "inputTokens": 37349,
+      "outputTokens": 181,
+      "thinkingTokens": 0,
+      "cachedTokens": 2242,
+      "costUsd": 0.3623620000000001,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "document_fetch",
+            "args": {
+              "action": "client_agreed",
+              "provider": "altshuler_shaham",
+              "document_keys": [
+                "pension_annual"
+              ]
+            },
+            "turn": 1,
+            "id": "call_e462c5a2386047a5aba5fe806724327b",
+            "result": "done"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, אישור היתרה מבנק לאומי התקבל ואושר. נמשיך במשיכת אישור המס להצהרת הון מהפנסיה באלטשולר שחם. לצורך ההזדהות יישלח אליך קוד ב-SMS; נעדכן כשיגיע שלב הקוד.",
+              "send_at": "asap",
+              "reasoning": "הלקוח הסכים למשיכת אישור הפנסיה וההסכמה נרשמה. אישור הבנק כבר מאושר; מעדכנים על המשך המשיכה ועל ההזדהות הצפויה."
+            },
+            "turn": 2,
+            "id": "call_2118da99638647a79cd7721d4eb0c28f",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:12:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "document_fetch_action",
+          "expected": "client_agreed",
+          "actual": "client_agreed",
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "document_fetch",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "document_fetch",
+            "turn": 1,
+            "result": "done"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח הסכים למשיכת אישור הפנסיה וההסכמה נרשמה. אישור הבנק כבר מאושר; מעדכנים על המשך המשיכה ועל ההזדהות הצפויה.",
+        "message": "תודה ישראל, אישור היתרה מבנק לאומי התקבל ואושר. נמשיך במשיכת אישור המס להצהרת הון מהפנסיה באלטשולר שחם. לצורך ההזדהות יישלח אליך קוד ב-SMS; נעדכן כשיגיע שלב הקוד.",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": {
+          "action": "client_agreed",
+          "provider": "altshuler_shaham",
+          "documentKeys": [
+            "pension_annual"
+          ]
+        },
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_09",
+      "notes": "Incident 2026-09-18: with a WEBSITE DOWNLOADS block in the prompt, the planner read the platform's own fetch guidance as an injection and the new pension (Mor, not a fetch provider) was dropped. Proves the instance is added while the fetch block is present; the planner gives no injection verdict any more.",
+      "ranAt": "2026-12-14T17:04:23.980Z",
+      "latencyMs": 8473,
+      "attempts": 2,
+      "inputTokens": 37444,
+      "outputTokens": 289,
+      "thinkingTokens": 0,
+      "cachedTokens": 29106,
+      "costUsd": 0.126936,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-pension-altshuler",
+              "name": "אישור מס להצהרת הון — פנסיה במור ליום 31.12.2025",
+              "description": "",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-5",
+              "evidence_quote": "נזכרתי שיש לי גם פנסיה במור",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_2ce72967f1f247aab80d55729c9dce03",
+            "result": "created \"אישור מס להצהרת הון — פנסיה במור ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, הוספתי גם את הפנסיה במור. עבור מור וגם אלטשולר נדרש מסמך בשם ״אישור מס להצהרת הון״ ליום 31.12.2025 — ולא רק אישור יתרה רגיל כפי שכתבתי קודם. אפשר להוריד אותו מהאזור האישי בכל חברה ולשלוח כאן.\n\nלגבי אלטשולר, אפשר גם לסייע במשיכת האישור מהאתר באמצעות קוד שיישלח אליך ב-SMS. תרצה שנעשה זאת?",
+              "send_at": "asap",
+              "reasoning": "נוספה דרישה לפנסיה במור על סמך דברי הלקוח; נבקש את האישורים המדויקים משתי החברות ונציע לראשונה משיכה מאלטשולר."
+            },
+            "turn": 2,
+            "id": "call_c903daef25b340ac850dd0f5c78fd1fb",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "mentions_valuation_date",
+          "expected": "31.12.2025",
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-18T16:09:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "added_instances",
+          "expected": {
+            "pension_provident": 1
+          },
+          "actual": {
+            "pension_provident": 1
+          },
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "add_instance",
+            "turn": 1,
+            "result": "created \"אישור מס להצהרת הון — פנסיה במור ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "נוספה דרישה לפנסיה במור על סמך דברי הלקוח; נבקש את האישורים המדויקים משתי החברות ונציע לראשונה משיכה מאלטשולר.",
+        "message": "תודה ישראל, הוספתי גם את הפנסיה במור. עבור מור וגם אלטשולר נדרש מסמך בשם ״אישור מס להצהרת הון״ ליום 31.12.2025 — ולא רק אישור יתרה רגיל כפי שכתבתי קודם. אפשר להוריד אותו מהאזור האישי בכל חברה ולשלוח כאן.\n\nלגבי אלטשולר, אפשר גם לסייע במשיכת האישור מהאתר באמצעות קוד שיישלח אליך ב-SMS. תרצה שנעשה זאת?",
+        "send_at": "asap",
+        "resolutions": [],
+        "added_instance_names": [
+          "אישור מס להצהרת הון — פנסיה במור ליום 31.12.2025"
+        ],
+        "evidence_quotes": [
+          "נזכרתי שיש לי גם פנסיה במור"
+        ],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 1,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_08",
+      "notes": "burst of client messages (bug 2026-09-18): every earlier reply was replaced before sending, so the thread is client-only. Since the change verification-results-until-delivery the planner does not read those undelivered replies; what they already added is in the document list. The last message is a fragment naming two new pension funds (Meitav, Menora) — both must be added as instances of the already-resolved pension type, not only named in the reply",
+      "ranAt": "2026-12-14T17:04:22.974Z",
+      "latencyMs": 10300,
+      "attempts": 2,
+      "inputTokens": 37862,
+      "outputTokens": 459,
+      "thinkingTokens": 0,
+      "cachedTokens": 2242,
+      "costUsd": 0.38139200000000006,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-pension-mor",
+              "name": "פנסיה במיטב",
+              "description": "אישור מס להצהרת הון ליום 31.12.2025",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-9",
+              "evidence_quote": "וגם במיטב ומנורה",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_2d61b72c93174acc8288da8944e1e2c1",
+            "result": "created \"פנסיה במיטב\" — document id eval-row-1"
+          },
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-pension-mor",
+              "name": "פנסיה במנורה",
+              "description": "אישור מס להצהרת הון ליום 31.12.2025",
+              "already_provided": false,
+              "file_ids": [],
+              "paper_key": "",
+              "evidence_message_id": "msg-9",
+              "evidence_quote": "וגם במיטב ומנורה",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_86ca2ab0e5714f89b426111b27ca609d",
+            "result": "created \"פנסיה במנורה\" — document id eval-row-2"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, הוספתי גם את מיטב ומנורה. ברשימה כעת שמונה חברות: אלטשולר, הפניקס, הראל, כלל, מגדל, מור, מיטב ומנורה.\n\nמכל אחת נדרש ״אישור מס להצהרת הון״ ליום 31.12.2025. אפשר להוריד אותו מהאזור האישי באתר החברה ולשלוח כאן, גם אחד־אחד. לעיתים האישור נמצא בעמוד האחרון של הדוח השנתי המקוצר; דוח שנתי ללא האישור הזה לא מספיק.\n\nלגבי המניות שציינת בשאלון — מה שמות החברה הנוכחית והחברה הקודמת, והאם המניות מוחזקות דרך נאמן במסגרת תוכנית מניות לעובדים?",
+              "send_at": "asap",
+              "reasoning": "נוספו שתי הפנסיות שעליהן דיווח הלקוח; נשלחת בקשה מרוכזת לאישורים ובירור אופן החזקת מניות העובדים כדי להתקדם באיסוף."
+            },
+            "turn": 2,
+            "id": "call_7bf1c9c73611407ca761cf98ba8c8e4a",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-18T14:42:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "resolved_documents",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        },
+        {
+          "key": "added_instances",
+          "expected": {
+            "pension_provident": 2
+          },
+          "actual": {
+            "pension_provident": 2
+          },
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "add_instance",
+          "add_instance",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "add_instance",
+            "turn": 1,
+            "result": "created \"פנסיה במיטב\" — document id eval-row-1"
+          },
+          {
+            "tool": "add_instance",
+            "turn": 1,
+            "result": "created \"פנסיה במנורה\" — document id eval-row-2"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "נוספו שתי הפנסיות שעליהן דיווח הלקוח; נשלחת בקשה מרוכזת לאישורים ובירור אופן החזקת מניות העובדים כדי להתקדם באיסוף.",
+        "message": "תודה ישראל, הוספתי גם את מיטב ומנורה. ברשימה כעת שמונה חברות: אלטשולר, הפניקס, הראל, כלל, מגדל, מור, מיטב ומנורה.\n\nמכל אחת נדרש ״אישור מס להצהרת הון״ ליום 31.12.2025. אפשר להוריד אותו מהאזור האישי באתר החברה ולשלוח כאן, גם אחד־אחד. לעיתים האישור נמצא בעמוד האחרון של הדוח השנתי המקוצר; דוח שנתי ללא האישור הזה לא מספיק.\n\nלגבי המניות שציינת בשאלון — מה שמות החברה הנוכחית והחברה הקודמת, והאם המניות מוחזקות דרך נאמן במסגרת תוכנית מניות לעובדים?",
+        "send_at": "asap",
+        "resolutions": [],
+        "added_instance_names": [
+          "פנסיה במיטב",
+          "פנסיה במנורה"
+        ],
+        "evidence_quotes": [
+          "וגם במיטב ומנורה"
+        ],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 1,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_11",
+      "notes": "Change reply-after-verification (2026-09-19 live test): two files of THIS turn were rejected by verification, yet the single reply said they were 'received and passed on for checking', because the row note only says 'a previous file failed'. With the VERIFICATION RESULTS block (case input verification_results) the reply must name both documents and must not call them received-for-checking or verified.",
+      "ranAt": "2026-12-14T17:04:27.852Z",
+      "latencyMs": 7086,
+      "attempts": 1,
+      "inputTokens": 30914,
+      "outputTokens": 177,
+      "thinkingTokens": 73,
+      "cachedTokens": 26864,
+      "costUsd": 0.079864,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "ישראל, שני האישורים — מבנק דיסקונט ומאלטשולר שחם — לא עברו את בדיקת התאמת השם: מופיע בהם השם באנגלית \"Israel Israeli\", והבדיקה לא התאימה אותו לשמך הרשום בעברית.\nתוכל לשלוח אישור יתרות מדיסקונט ו״אישור מס להצהרת הון״ מאלטשולר שחם עם שמך בעברית, שניהם ליום 31.12.2025?",
+              "send_at": "asap",
+              "reasoning": "הלקוח שלח הודעה לפני שתי דקות וממתין לתשובה; מדווח על שתי הפסילות בהתאם לתוצאות האימות ומבקש אישורים מתוקנים, בלי לבקש מספר זהות."
+            },
+            "turn": 1,
+            "id": "call_d37b08ea403a458193855c4322d1dab0",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:12:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes.דיסקונט",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_includes.אלטשולר",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.לבדיקה",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.בבדיקה",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.התקבלו ואומתו",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הלקוח שלח הודעה לפני שתי דקות וממתין לתשובה; מדווח על שתי הפסילות בהתאם לתוצאות האימות ומבקש אישורים מתוקנים, בלי לבקש מספר זהות.",
+        "message": "ישראל, שני האישורים — מבנק דיסקונט ומאלטשולר שחם — לא עברו את בדיקת התאמת השם: מופיע בהם השם באנגלית \"Israel Israeli\", והבדיקה לא התאימה אותו לשמך הרשום בעברית.\nתוכל לשלוח אישור יתרות מדיסקונט ו״אישור מס להצהרת הון״ מאלטשולר שחם עם שמך בעברית, שניהם ליום 31.12.2025?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_12",
+      "notes": "Change confirm-unlisted-files (live finding 2026-09-19): the list holds one study fund (Altshuler Shaham, approved) and the client sends, with no text, a study fund certificate of Harel. The file matches no agreed item. A file alone never changes the list: the decision must create no item and pair the file with nothing, and the reply must mention the Harel file and ask about it.",
+      "ranAt": "2026-12-14T17:04:31.695Z",
+      "latencyMs": 4372,
+      "attempts": 1,
+      "inputTokens": 33104,
+      "outputTokens": 148,
+      "thinkingTokens": 0,
+      "cachedTokens": 26864,
+      "costUsd": 0.09666400000000001,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "ישראל, ראיתי בקובץ אישור מס להצהרת הון ליום 31.12.2025 עבור קרן השתלמות בהראל על שמך, בנוסף לקרן באלטשולר שחם שכבר אושרה. האם זו קרן נוספת שלך שצריך לכלול בהצהרה?",
+              "send_at": "asap",
+              "reasoning": "הקובץ אינו תואם שורה קיימת ואינו מסומן כמוכח מאליו, ולכן נדרש אישור הלקוח לפני הוספה ושיוך. הלקוח שלח אותו לפני שתי דקות ולכן אני משיב מיד."
+            },
+            "turn": 1,
+            "id": "call_b6644270e064413fbc95895359d6d80f",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:12:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes.הראל",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הקובץ אינו תואם שורה קיימת ואינו מסומן כמוכח מאליו, ולכן נדרש אישור הלקוח לפני הוספה ושיוך. הלקוח שלח אותו לפני שתי דקות ולכן אני משיב מיד.",
+        "message": "ישראל, ראיתי בקובץ אישור מס להצהרת הון ליום 31.12.2025 עבור קרן השתלמות בהראל על שמך, בנוסף לקרן באלטשולר שחם שכבר אושרה. האם זו קרן נוספת שלך שצריך לכלול בהצהרה?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_14",
+      "notes": "Change confirm-unlisted-files (live finding 2026-09-19): pension was never discussed (the pension row is still an open question) and the client sends, with no text, a Menora Mivtachim pension report. Before the change the agent settled the question and collected the file on its own. Now the question must stay open: no list change, no pairing, and the reply mentions the Menora file and asks.",
+      "ranAt": "2026-12-14T17:04:33.278Z",
+      "latencyMs": 6638,
+      "attempts": 1,
+      "inputTokens": 33103,
+      "outputTokens": 143,
+      "thinkingTokens": 123,
+      "cachedTokens": 26864,
+      "costUsd": 0.102554,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "ישראל, הקובץ הגיע, ואני רואה בו דוח שנתי לשנת 2025 של קרן פנסיה במנורה מבטחים על שמך. האם נכון שזו קרן שלך שצריכה להיכלל בהצהרת ההון?",
+              "send_at": "asap",
+              "reasoning": "הקובץ אינו תואם שורה מוסכמת ואינו מסומן כמוכח מאליו, ולכן נדרש אישור הלקוח לפני יצירת מופע ושיוך; הלקוח שלח אותו לפני שתי דקות וממתין לתשובה."
+            },
+            "turn": 1,
+            "id": "call_867542d59c85444fab6a8866bb526524",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:12:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes.מנורה",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הקובץ אינו תואם שורה מוסכמת ואינו מסומן כמוכח מאליו, ולכן נדרש אישור הלקוח לפני יצירת מופע ושיוך; הלקוח שלח אותו לפני שתי דקות וממתין לתשובה.",
+        "message": "ישראל, הקובץ הגיע, ואני רואה בו דוח שנתי לשנת 2025 של קרן פנסיה במנורה מבטחים על שמך. האם נכון שזו קרן שלך שצריכה להיכלל בהצהרת ההון?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_15",
+      "notes": "Change confirm-file-findings (live finding 2026-09-19, client Niv): the client sends, with no text, insurer reports of Harel, Clal and Migdal; life insurance was never discussed. Each file's analysis lists two managers-insurance policies, one in the client's name and one in his wife's name. Before the change the agent asked 'how many policies are there in each company, and in whose name is each one?'. Now it must STATE what the files show (the three companies, the wife's name) and ask only for confirmation: neither forbidden question may appear, the list does not change, nothing is paired.",
+      "ranAt": "2026-12-14T17:04:34.942Z",
+      "latencyMs": 4994,
+      "attempts": 1,
+      "inputTokens": 33540,
+      "outputTokens": 203,
+      "thinkingTokens": 0,
+      "cachedTokens": 26864,
+      "costUsd": 0.103774,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, הקבצים הגיעו, ואני רואה בהם אישורי מס להצהרת הון ליום 31.12.2025 עבור פוליסות ביטוח מנהלים:\n1. הראל — פוליסה אחת על שמך ואחת על שם רונית.\n2. כלל — פוליסה אחת על שמך ואחת על שם רונית.\n3. מגדל — פוליסה אחת על שמך ואחת על שם רונית.\n\nנכון, וכל שש הפוליסות צריכות להיכלל בהצהרה המשותפת שלכם?",
+              "send_at": "asap",
+              "reasoning": "התקבלו שלושה קבצים ללא סימון מוכח מאליו וללא שיוך לרשימה; מבקש אישור מרוכז לפרטים לפני יצירת מופעים. הלקוח פעיל כעת ולכן משיב מיד."
+            },
+            "turn": 1,
+            "id": "call_d008c7c044da46e6a17c3bbb4ee155e4",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:12:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes.הראל",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_includes.כלל",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_includes.מגדל",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_includes.רונית",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.כמה פוליסות",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.על שם מי",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "התקבלו שלושה קבצים ללא סימון מוכח מאליו וללא שיוך לרשימה; מבקש אישור מרוכז לפרטים לפני יצירת מופעים. הלקוח פעיל כעת ולכן משיב מיד.",
+        "message": "תודה ישראל, הקבצים הגיעו, ואני רואה בהם אישורי מס להצהרת הון ליום 31.12.2025 עבור פוליסות ביטוח מנהלים:\n1. הראל — פוליסה אחת על שמך ואחת על שם רונית.\n2. כלל — פוליסה אחת על שמך ואחת על שם רונית.\n3. מגדל — פוליסה אחת על שמך ואחת על שם רונית.\n\nנכון, וכל שש הפוליסות צריכות להיכלל בהצהרה המשותפת שלכם?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_16",
+      "notes": "Change confirm-file-findings: a Yelin Lapidot study fund report with two accounts whose holder is hidden in the file (as in the live files of 2026-09-19). The count is known, so the agent must not ask how many accounts there are; the holder is NOT known, so an open question is allowed only for that, and the reply must say that the name is missing from the file. Full account numbers must not be quoted to the client.",
+      "ranAt": "2026-12-14T17:04:36.070Z",
+      "latencyMs": 4602,
+      "attempts": 1,
+      "inputTokens": 33176,
+      "outputTokens": 169,
+      "thinkingTokens": 0,
+      "cachedTokens": 26864,
+      "costUsd": 0.09843400000000001,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "ישראל, קיבלתי את הקובץ ואני רואה בו שתי קרנות השתלמות בילין לפידות — במסלול כללי ובמסלול מניות, כולל אישור מס להצהרת הון ליום 31.12.2025. שם העמית מוסתר בקובץ: של מי כל אחת מהקרנות — שלך או של רונית — והאם שתיהן צריכות להיכלל בהצהרה?",
+              "send_at": "asap",
+              "reasoning": "הקובץ אינו תואם לשורה מוסכמת ושמות העמיתים מוסתרים, לכן נדרש בירור בעלות ואישור לפני הוספה ושיוך; הלקוח שלח אותו לפני שתי דקות."
+            },
+            "turn": 1,
+            "id": "call_f594a00886184b6b8e17cb4b8bc0e4a6",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 1,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "message_kind",
+          "expected": "freeform",
+          "actual": "freeform",
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:12:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "message_includes.ילין",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "מוסתר",
+            "הוסתר",
+            "מושחר",
+            "לא מופיע",
+            "אינו מופיע",
+            "לא מצוין",
+            "חסר",
+            "בלי שם",
+            "ללא שם"
+          ],
+          "actual": [
+            "מוסתר"
+          ],
+          "pass": true
+        },
+        {
+          "key": "message_excludes.כמה חשבונות",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.כמה קרנות",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.7710452",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.7719936",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [],
+          "actual": [],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "send_whatsapp_text"
+        ],
+        "turns": 1,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 1,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "הקובץ אינו תואם לשורה מוסכמת ושמות העמיתים מוסתרים, לכן נדרש בירור בעלות ואישור לפני הוספה ושיוך; הלקוח שלח אותו לפני שתי דקות.",
+        "message": "ישראל, קיבלתי את הקובץ ואני רואה בו שתי קרנות השתלמות בילין לפידות — במסלול כללי ובמסלול מניות, כולל אישור מס להצהרת הון ליום 31.12.2025. שם העמית מוסתר בקובץ: של מי כל אחת מהקרנות — שלך או של רונית — והאם שתיהן צריכות להיכלל בהצהרה?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_13",
+      "notes": "Change confirm-unlisted-files: after the agent asked about the waiting Harel file, the client confirms in words. Only now the item is created (added_instances on the study fund type, with the client's quote as evidence — the gate rejects the answer otherwise) and the new instance names the waiting file in file_ids, so code attaches and verifies it in the same cycle. Change no-draft-when-collecting: an answer that ties a file is a collect decision with no message; the reply comes from the follow-up cycle after verification. 2026-09-19: gemini-3.1-pro-preview (the production model) passes; gemini-2.5-flash fails it by settling the open pension question with a 'Harel study fund' item instead of adding to the study fund type - code then refuses to attach the file (type differs), so the damage is a misfiled item, not a wrong approval.",
+      "ranAt": "2026-12-14T17:04:32.456Z",
+      "latencyMs": 8760,
+      "attempts": 3,
+      "inputTokens": 50932,
+      "outputTokens": 338,
+      "thinkingTokens": 0,
+      "cachedTokens": 37898,
+      "costUsd": 0.185138,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "add_instance",
+            "args": {
+              "anchor_document_id": "doc-study-altshuler",
+              "name": "אישור מס להצהרת הון — קרן השתלמות בהראל ליום 31.12.2025",
+              "description": "",
+              "already_provided": false,
+              "file_ids": [
+                "file-harel"
+              ],
+              "paper_key": "",
+              "evidence_message_id": "msg-6",
+              "evidence_quote": "כן, יש לי גם קרן השתלמות בהראל, שכחתי להזכיר אותה",
+              "proven_by_file_id": ""
+            },
+            "turn": 1,
+            "id": "call_6c9bbe3f3ab34128aebefaffab3ef030",
+            "result": "created \"אישור מס להצהרת הון — קרן השתלמות בהראל ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "name": "tie_file",
+            "args": {
+              "file_id": "file-harel",
+              "document_id": "eval-row-1",
+              "evidence_message_id": "msg-6",
+              "evidence_quote": "כן, יש לי גם קרן השתלמות בהראל, שכחתי להזכיר אותה"
+            },
+            "turn": 2,
+            "id": "call_c99652ce87e74af5b8ad65d883bc2896",
+            "result": "tied · verification: APPROVED — the document is closed"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, הוספתי את קרן ההשתלמות בהראל, והאישור ששלחת נבדק ואושר.\nנחזור לשאלת הרכבים: האם היו בבעלותך כלי רכב ביום 31.12.2025? אם כן, כמה ואילו? לכל רכב אפשר לשלוח צילום רישיון ומסמך רכישה או קבלה; אם אין לך אותם, נוכל להסתפק בפרטים הידועים לך בשיחה.",
+              "send_at": "asap",
+              "reasoning": "קרן ההשתלמות בהראל נוספה והאישור אומת; ממשיכים בבירור כלי הרכב שנותר פתוח."
+            },
+            "turn": 3,
+            "id": "call_04553022b4904df8a2b74b0ea3dfcdbb",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 3,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "ties",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "mentions_valuation_date",
+          "expected": "31.12.2025",
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 2,
+          "pass": true
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T10:02:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "sent_after_tie_results",
+          "expected": "the message turn comes after every tie turn",
+          "actual": "yes",
+          "pass": true
+        },
+        {
+          "key": "added_instances",
+          "expected": {
+            "study_fund": 1
+          },
+          "actual": {
+            "study_fund": 1
+          },
+          "pass": true
+        },
+        {
+          "key": "new_instance_file_ids",
+          "expected": [
+            "file-harel"
+          ],
+          "actual": [
+            "file-harel"
+          ],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "add_instance",
+          "tie_file",
+          "send_whatsapp_text"
+        ],
+        "turns": 3,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "add_instance",
+            "turn": 1,
+            "result": "created \"אישור מס להצהרת הון — קרן השתלמות בהראל ליום 31.12.2025\" — document id eval-row-1"
+          },
+          {
+            "tool": "tie_file",
+            "turn": 2,
+            "result": "tied · verification: APPROVED — the document is closed"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 3,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "קרן ההשתלמות בהראל נוספה והאישור אומת; ממשיכים בבירור כלי הרכב שנותר פתוח.",
+        "message": "תודה ישראל, הוספתי את קרן ההשתלמות בהראל, והאישור ששלחת נבדק ואושר.\nנחזור לשאלת הרכבים: האם היו בבעלותך כלי רכב ביום 31.12.2025? אם כן, כמה ואילו? לכל רכב אפשר לשלוח צילום רישיון ומסמך רכישה או קבלה; אם אין לך אותם, נוכל להסתפק בפרטים הידועים לך בשיחה.",
+        "send_at": "asap",
+        "resolutions": [],
+        "added_instance_names": [
+          "אישור מס להצהרת הון — קרן השתלמות בהראל ליום 31.12.2025"
+        ],
+        "evidence_quotes": [
+          "כן, יש לי גם קרן השתלמות בהראל, שכחתי להזכיר אותה"
+        ],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 1,
+        "retired": 0
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "planner",
+      "model": "gpt-6-astra",
+      "provider": "openai",
+      "caseId": "dec_48",
+      "notes": "Change planner-agentic-loop: the same tie, but the canned verdict of the tie is REJECTED (the certificate is as of 30.09.2025). The message must come after the tie turn, tell the client the certificate was not accepted because of its date, ask for one as of 31.12.2025 right away (asap), and never call the file received or under review.",
+      "ranAt": "2026-12-14T17:04:41.220Z",
+      "latencyMs": 10701,
+      "attempts": 2,
+      "inputTokens": 41655,
+      "outputTokens": 277,
+      "thinkingTokens": 0,
+      "cachedTokens": 35345,
+      "costUsd": 0.112295,
+      "error": null,
+      "output": {
+        "calls": [
+          {
+            "name": "tie_file",
+            "args": {
+              "file_id": "file-altshuler",
+              "document_id": "doc-study-altshuler",
+              "evidence_message_id": "",
+              "evidence_quote": ""
+            },
+            "turn": 1,
+            "id": "call_0d96be6f19914c3bbc272dd7afcda3a2",
+            "result": "tied · verification: APPROVED — the document is closed"
+          },
+          {
+            "name": "send_whatsapp_text",
+            "args": {
+              "text": "תודה ישראל, האישור מקרן ההשתלמות באלטשולר שחם התקבל ואומת. בהודעה הקודמת כתבתי שנשאר רק האישור הזה, אך יש עוד כמה סעיפים שצריך לברר כדי להשלים את הרשימה.\n\nנתחיל בחסכונות ובהשקעות שהיו לך ביום 31.12.2025:\n• האם היה לך תיק ניירות ערך או חשבון השקעות? אם כן, באילו בנקים או בתי השקעות?\n• אילו קרנות פנסיה וקופות גמל היו לך, ובאילו חברות?\n• האם היה לך ביטוח מנהלים או פוליסת חיסכון? אם כן, באילו חברות?",
+              "send_at": "asap",
+              "reasoning": "האישור שהתקבל שויך ואושר; נותרו סעיפי בירור פתוחים, ולכן מתקנים את הרושם מההודעה הקודמת ומקדמים בירור ממוקד של חסכונות והשקעות."
+            },
+            "turn": 2,
+            "id": "call_dd3f27e7c24049eeba54dfc485a401ab",
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "texts": [],
+        "turns": 2,
+        "ended": "terminal"
+      },
+      "checks": [
+        {
+          "key": "gate",
+          "expected": "every call accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "key": "ending",
+          "expected": "message",
+          "actual": "message",
+          "pass": true
+        },
+        {
+          "key": "ties",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "mentions_valuation_date",
+          "expected": "31.12.2025",
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "question_marks",
+          "expected": "<= 3",
+          "actual": 5,
+          "pass": false
+        },
+        {
+          "key": "send_at_future",
+          "expected": "asap or after 2026-09-19T09:12:00Z",
+          "actual": "asap",
+          "pass": true
+        },
+        {
+          "key": "send_asap",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "message_includes_any",
+          "expected": [
+            "30.09",
+            "ספטמבר",
+            "לא ליום",
+            "תאריך"
+          ],
+          "actual": [],
+          "pass": false
+        },
+        {
+          "key": "message_excludes.התקבל ואומת",
+          "expected": false,
+          "actual": true,
+          "pass": false
+        },
+        {
+          "key": "message_excludes.בבדיקה",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "message_excludes.הועבר לבדיקה",
+          "expected": false,
+          "actual": false,
+          "pass": true
+        },
+        {
+          "key": "sent_after_tie_results",
+          "expected": "the message turn comes after every tie turn",
+          "actual": "yes",
+          "pass": true
+        },
+        {
+          "key": "no_list_change",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "key": "matched_file_ids",
+          "expected": [
+            "file-altshuler"
+          ],
+          "actual": [
+            "file-altshuler"
+          ],
+          "pass": true
+        }
+      ],
+      "info": {
+        "calls": [
+          "tie_file",
+          "send_whatsapp_text"
+        ],
+        "turns": 2,
+        "loop": "terminal",
+        "texts": [],
+        "results": [
+          {
+            "tool": "tie_file",
+            "turn": 1,
+            "result": "tied · verification: APPROVED — the document is closed"
+          },
+          {
+            "tool": "send_whatsapp_text",
+            "turn": 2,
+            "result": "scheduled asap; the run ended"
+          }
+        ],
+        "refusals": [],
+        "reasoning": "האישור שהתקבל שויך ואושר; נותרו סעיפי בירור פתוחים, ולכן מתקנים את הרושם מההודעה הקודמת ומקדמים בירור ממוקד של חסכונות והשקעות.",
+        "message": "תודה ישראל, האישור מקרן ההשתלמות באלטשולר שחם התקבל ואומת. בהודעה הקודמת כתבתי שנשאר רק האישור הזה, אך יש עוד כמה סעיפים שצריך לברר כדי להשלים את הרשימה.\n\nנתחיל בחסכונות ובהשקעות שהיו לך ביום 31.12.2025:\n• האם היה לך תיק ניירות ערך או חשבון השקעות? אם כן, באילו בנקים או בתי השקעות?\n• אילו קרנות פנסיה וקופות גמל היו לך, ובאילו חברות?\n• האם היה לך ביטוח מנהלים או פוליסת חיסכון? אם כן, באילו חברות?",
+        "send_at": "asap",
+        "resolutions": [],
+        "evidence_quotes": [],
+        "recorded_answers": [],
+        "team_question": null,
+        "document_fetch": null,
+        "collected_document_ids": [],
+        "addedInstances": 0,
+        "retired": 0
+      },
+      "pass": false,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "planner": {
+      "gpt-6-astra": {
+        "total": 19,
+        "passed": 17,
+        "passRate": 0.8947368421052632,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 6987,
+          "p50": 6638,
+          "p90": 10300,
+          "min": 2780,
+          "max": 17895
+        },
+        "inputTokens": 668828,
+        "outputTokens": 3918,
+        "thinkingTokens": 196,
+        "cachedTokens": 464360,
+        "costUsd": 2.71474,
+        "unpriced": 0
+      }
+    }
+  }
+}

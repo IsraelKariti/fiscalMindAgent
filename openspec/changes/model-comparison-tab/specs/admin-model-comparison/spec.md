@@ -90,11 +90,15 @@ A rerun SHALL only read the stored call and ask the model. The tool calls of the
 - **THEN** the client's cost and the usage screen show the same figures as before
 
 ### Requirement: The new answer is shown beside the original
-While a rerun is in progress the run button SHALL be disabled and the right side SHALL show a "running" text that says the call can take a few minutes. When the answer arrives the right side SHALL show, under the picker: the model that answered, the answer in the same form as the left side (tool calls with their arguments and names beside ids, and any text), the token counts, the cost at the chosen model's prices at the time of the run, how long the call took, and when it ran. Choosing another model in the picker SHALL NOT clear the shown result. A failed rerun (the provider refused, timed out or returned an error) SHALL show the provider's error text on the right side, in the screen and not in a browser dialog, and the admin SHALL be able to run again.
+While a rerun is in progress the run button SHALL be disabled and the right side SHALL show a "running" text that says the call can take a few minutes. When the answer arrives the right side SHALL show, under the picker: the model that answered, the answer in the same form as the left side (tool calls with their arguments and names beside ids, and any text), the token counts, the cost at the chosen model's prices at the time of the run, how long the call took, and when it ran. Choosing another model in the picker SHALL NOT clear the shown result. A failed rerun (the provider refused, timed out or returned an error) SHALL show the provider's error text on the right side, in the screen and not in a browser dialog, and the admin SHALL be able to run again. The two answers SHALL start on the same line of the screen, and so SHALL the two rows of token counts, whatever the heights of the parts above them; each answer SHALL be shown whole, with no scrolling inside its box.
 
 #### Scenario: Successful rerun
 - **WHEN** the admin reruns a `claude-sonnet-5-5` call on `claude-opus-5-5` and the model answers with `tie_file` and `wait`
 - **THEN** the right side names `claude-opus-5-5` and lists the two tool calls with their arguments, its tokens, cost and duration, next to the original's answer on the left
+
+#### Scenario: The two answers are lined up
+- **WHEN** a saved run is shown and the right side holds the picker, the saved-run buttons and the run's date above its answer
+- **THEN** the right answer starts at the same height as the left answer, and the two rows of token counts start at the same height under the longer answer
 
 #### Scenario: Provider error
 - **WHEN** the provider answers the rerun with an error

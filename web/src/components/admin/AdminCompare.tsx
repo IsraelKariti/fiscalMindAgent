@@ -216,93 +216,125 @@ function LoadedCall({
       {/* Fixed left-to-right: the original is on the physical left and the rerun on the physical right, whatever the app's reading direction. */}
       <div className="compare-halves" dir="ltr">
         <section className="card compare-half compare-original" dir="rtl">
-          <div className="compare-half-head">
-            <h3>{t.adminCompareOriginal}</h3>
-            <span className="badge badge-neutral mono" dir="ltr">
-              {modelLabel(call.model)}
-            </span>
+          <div className="compare-part compare-top">
+            <div className="compare-half-head">
+              <h3>{t.adminCompareOriginal}</h3>
+              <span className="badge badge-neutral mono" dir="ltr">
+                {modelLabel(call.model)}
+              </span>
+            </div>
+            <div className="compare-meta muted">
+              <span>{formatTimestamp(call.createdAt)}</span>
+              {call.clientName && <span>{displayClientName(call.clientName)}</span>}
+              <button className="btn btn-ghost btn-small" type="button" onClick={onOpenModal}>
+                {t.adminCompareOpenCall}
+              </button>
+            </div>
           </div>
-          <div className="compare-meta muted">
-            <span>{formatTimestamp(call.createdAt)}</span>
-            {call.clientName && <span>{displayClientName(call.clientName)}</span>}
-            <button className="btn btn-ghost btn-small" type="button" onClick={onOpenModal}>
-              {t.adminCompareOpenCall}
-            </button>
+          <div className="compare-part compare-body">
+            <Answer answer={original} names={call.names} emptyText={t.adminLlmCallNoResponse} />
           </div>
-          <Answer answer={original} names={call.names} emptyText={t.adminLlmCallNoResponse} />
-          {turnUsage ? (
-            <TokenTiles counts={turnUsage} prices={call} cost={turnCost(turnUsage, call)} costLabel={t.adminLlmCallTurnCost} small />
-          ) : (
-            <TokenTiles counts={call} prices={call} cost={call.cost} costLabel={t.totalCost} small />
-          )}
+          <div className="compare-part compare-foot">
+            {turnUsage ? (
+              <TokenTiles counts={turnUsage} prices={call} cost={turnCost(turnUsage, call)} costLabel={t.adminLlmCallTurnCost} small />
+            ) : (
+              <TokenTiles counts={call} prices={call} cost={call.cost} costLabel={t.totalCost} small />
+            )}
+          </div>
         </section>
 
         <section className="card compare-half compare-rerun" dir="rtl">
-          <div className="compare-half-head">
-            <h3>{t.adminCompareNew}</h3>
-            {shown && (
-              <span className="badge badge-neutral mono" dir="ltr">
-                {modelLabel(shown.model)}
-              </span>
+          <div className="compare-part compare-top">
+            <div className="compare-half-head">
+              <h3>{t.adminCompareNew}</h3>
+              {shown && (
+                <span className="badge badge-neutral mono" dir="ltr">
+                  {modelLabel(shown.model)}
+                </span>
+              )}
+            </div>
+            {!options.rerunnable ? (
+              <p className="muted">{t.adminCompareRefusal[options.reason]}</p>
+            ) : (
+              <>
+                <div className="compare-run-row">
+                  <Dropdown
+                    value={model}
+                    placeholder={t.adminComparePickModel}
+                    title={t.adminComparePickModel}
+                    listMinWidth={260}
+                    options={options.models.map((m) => ({ value: m, label: m === call.model ? `${modelLabel(m)} ${t.adminCompareOriginalMark}` : modelLabel(m) }))}
+                    onChange={onPickModel}
+                  />
+                  <button className="btn btn-primary" type="button" disabled={!model || running} onClick={onRun}>
+                    {t.adminCompareRun}
+                  </button>
+                  <span className="muted compare-paid-note">{t.adminComparePaidNote}</span>
+                </div>
+                {running && <p className="compare-running">{t.adminCompareRunning}</p>}
+                {runError && (
+                  <div className="error-banner compare-run-error">
+                    <span>{t.adminCompareRunFailed}</span>
+                    <pre dir="ltr">{runError}</pre>
+                  </div>
+                )}
+                {runsOfTurn.length > 0 && (
+                  <div className="compare-saved-runs" role="group" aria-label={t.adminCompareSavedRuns}>
+                    <span className="stat-label">{t.adminCompareSavedRuns}</span>
+                    <div className="compare-run-chips">
+                      {runsOfTurn.map((r) => (
+                        <button
+                          key={r.id}
+                          type="button"
+                          className={`chip compare-run-chip ${shown?.id === r.id ? 'chip-selected' : ''}`}
+                          aria-pressed={shown?.id === r.id}
+                          onClick={() => onShowRun(r.id)}
+                        >
+                          <span dir="ltr">{modelLabel(r.model)}</span>
+                          <span className="muted">{formatTimestamp(r.createdAt)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {shown && <RunMeta run={shown} />}
+              </>
             )}
           </div>
-          {!options.rerunnable ? (
-            <p className="muted">{t.adminCompareRefusal[options.reason]}</p>
-          ) : (
-            <>
-              <div className="compare-run-row">
-                <Dropdown
-                  value={model}
-                  placeholder={t.adminComparePickModel}
-                  title={t.adminComparePickModel}
-                  listMinWidth={260}
-                  options={options.models.map((m) => ({ value: m, label: m === call.model ? `${modelLabel(m)} ${t.adminCompareOriginalMark}` : modelLabel(m) }))}
-                  onChange={onPickModel}
-                />
-                <button className="btn btn-primary" type="button" disabled={!model || running} onClick={onRun}>
-                  {t.adminCompareRun}
-                </button>
-                <span className="muted compare-paid-note">{t.adminComparePaidNote}</span>
-              </div>
-              {running && <p className="compare-running">{t.adminCompareRunning}</p>}
-              {runError && (
-                <div className="error-banner compare-run-error">
-                  <span>{t.adminCompareRunFailed}</span>
-                  <pre dir="ltr">{runError}</pre>
-                </div>
-              )}
-              {runsOfTurn.length > 0 && (
-                <div className="compare-saved-runs" role="group" aria-label={t.adminCompareSavedRuns}>
-                  <span className="stat-label">{t.adminCompareSavedRuns}</span>
-                  <div className="compare-run-chips">
-                    {runsOfTurn.map((r) => (
-                      <button
-                        key={r.id}
-                        type="button"
-                        className={`chip compare-run-chip ${shown?.id === r.id ? 'chip-selected' : ''}`}
-                        aria-pressed={shown?.id === r.id}
-                        onClick={() => onShowRun(r.id)}
-                      >
-                        <span dir="ltr">{modelLabel(r.model)}</span>
-                        <span className="muted">{formatTimestamp(r.createdAt)}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {shown && <RunView run={shown} names={call.names} />}
-            </>
-          )}
+          {/* The same three parts as the left side, so the two answers start on one line and the two token rows on one line. */}
+          <div className="compare-part compare-body">{shown && <RunAnswer run={shown} names={call.names} />}</div>
+          <div className="compare-part compare-foot">{shown && <RunTiles run={shown} />}</div>
         </section>
       </div>
     </>
   );
 }
 
-/** One saved run: when it ran and how long it took, the answer, then its tokens and cost. */
-function RunView({ run, names }: { run: LlmCallRerun; names: LlmCallDetail['names'] }) {
+/** A saved run, top part: when it ran and how long it took. */
+function RunMeta({ run }: { run: LlmCallRerun }) {
+  const { t } = useT();
+  return (
+    <div className="compare-meta muted">
+      <span>
+        {t.adminCompareRanAt} {formatTimestamp(run.createdAt)}
+      </span>
+      <span>
+        {t.adminCompareDuration} <span dir="ltr">{seconds(run.durationMs)}</span>
+      </span>
+    </div>
+  );
+}
+
+/** A saved run, middle part: the answer the model gave. */
+function RunAnswer({ run, names }: { run: LlmCallRerun; names: LlmCallDetail['names'] }) {
   const { t } = useT();
   const items = useMemo(() => answerItemsOf(run.response, { textOnly: true }), [run.response]);
+  return <Answer answer={items ? { kind: 'items', items, turnCount: 1 } : { kind: 'none' }} names={names} emptyText={t.adminCompareNoAnswer} />;
+}
+
+/** A saved run, bottom part: its tokens and cost, at the prices of the run's time. */
+function RunTiles({ run }: { run: LlmCallRerun }) {
+  const { t } = useT();
   const prices: TilePrices = {
     inputPricePerToken: run.inputPricePerToken,
     outputPricePerToken: run.outputPricePerToken,
@@ -316,15 +348,6 @@ function RunView({ run, names }: { run: LlmCallRerun; names: LlmCallDetail['name
   };
   return (
     <>
-      <div className="compare-meta muted">
-        <span>
-          {t.adminCompareRanAt} {formatTimestamp(run.createdAt)}
-        </span>
-        <span>
-          {t.adminCompareDuration} <span dir="ltr">{seconds(run.durationMs)}</span>
-        </span>
-      </div>
-      <Answer answer={items ? { kind: 'items', items, turnCount: 1 } : { kind: 'none' }} names={names} emptyText={t.adminCompareNoAnswer} />
       <TokenTiles counts={run} prices={prices} cost={run.cost} costLabel={t.totalCost} costNote={t.adminLlmCallPricesTitle} small />
       {run.cost === null && <p className="muted compare-cost-unknown">{t.adminCompareCostUnknown}</p>}
     </>

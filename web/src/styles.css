@@ -7706,18 +7706,32 @@ div.llm-query-item > .llm-query-item-text {
   margin: 0;
   font-size: 13px;
 }
-/* Two equal halves; the row keeps left-to-right order in the RTL app. */
+/* Two equal halves; the row keeps left-to-right order in the RTL app. Each
+   half has three parts (top, answer, tokens) laid on the three shared rows of
+   this grid, so the two answers start on one line and so do the two token rows. */
 .compare-halves {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+  grid-template-rows: auto auto auto;
+  column-gap: 16px;
 }
 .compare-half {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  row-gap: 12px;
+  min-width: 0;
+}
+.compare-part {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+}
+/* Both answers are shown whole: an answer that scrolls inside its box cannot be read against the other one. */
+.compare-answer .llm-pane {
+  max-height: none;
+  overflow: visible;
 }
 .compare-half-head {
   display: flex;
@@ -7844,5 +7858,7 @@ div.llm-query-item > .llm-query-item-text {
 @media (max-width: 900px) {
   .compare-halves {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    row-gap: 16px;
   }
 }

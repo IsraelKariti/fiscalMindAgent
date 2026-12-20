@@ -1,14 +1,18 @@
 import type { ClientRow, OfferedOption } from '../../db/types.js';
 import { readTaxAdvisor } from '../declarationOfCapital/taxAdvisor.js';
 import type { IntakeQuestion } from '../shared/collectorProfileTypes.js';
-import { CORRECTION_KEY, CORRECTION_TEXT, questionText, stepOf, summaryText, SUMMARY_QUESTION, tapId, type QuestionnaireState } from './questionnaire.js';
+import { CONTROL_BODY_MAX, CORRECTION_KEY, CORRECTION_TEXT, numberedText, questionText, stepOf, summaryText, SUMMARY_QUESTION, tapId, type QuestionnaireState } from './questionnaire.js';
+
+export { numberedText };
 
 /**
  * What the questionnaire sends next, as a WhatsApp message (openspec
  * `questionnaire-conversation`, "Each question carries the fitting answer
  * control"), pure: two options are buttons, four are a list, several answers
  * are a form, a question for the client's own words is a plain text. Where a
- * control cannot be used the options are numbered in the text.
+ * control cannot be used the options are numbered in the text: its content is
+ * missing, or the whole text is longer than WhatsApp allows with a control (a
+ * long summary).
  */
 
 export type QuestionContentKind = 'two_buttons' | 'list_of_four' | 'form';
@@ -28,12 +32,6 @@ export interface QuestionMessage {
 
 /** The text of the button that opens a list. */
 const LIST_BUTTON = 'בחירת תשובה';
-
-/** The question with its options numbered: what is sent when no form or control can be used. */
-export function numberedText(body: string, offered: readonly OfferedOption[], several: boolean): string {
-  const hint = several ? 'אפשר לענות במספרים, למשל: 1, 3 - או במילים.' : 'אפשר לענות במספר או במילים.';
-  return `${body}\n\n${offered.map((o, i) => `${i + 1}. ${o.label}`).join('\n')}\n\n${hint}`;
-}
 
 /** The message that is due now; null once the summary is approved. `forms` = the form ids that may be used, by form key. */
 export function questionMessage(
@@ -65,7 +63,7 @@ function askWith(question: IntakeQuestion, body: string, opts: { contents: Quest
     return contentSid ? { kind, contentSid, variables } : null;
   };
   const flowId = question.formKey ? opts.forms.get(question.formKey) : undefined;
-  const chosen = several
+  const fitting = several
     ? flowId
       ? control('form', [body, flowId, tapId(key)])
       : null
@@ -74,6 +72,8 @@ function askWith(question: IntakeQuestion, body: string, opts: { contents: Quest
       : offered.length === 4
         ? control('list_of_four', [body, LIST_BUTTON, ...options])
         : null;
+  // A text too long for a control (a long summary) goes out as the numbered text.
+  const chosen = body.length <= CONTROL_BODY_MAX ? fitting : null;
   return { questionKey: key, body: chosen ? body : numberedText(body, offered, several), offered, control: chosen };
 }
 

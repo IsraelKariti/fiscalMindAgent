@@ -8852,8 +8852,8 @@
           "id": "msg-3",
           "direction": "outbound",
           "at": "2026-03-02T09:05:00Z",
-          "body": "עבדת כשכיר/ה או קיבלת קצבת פנסיה?",
-          "question_key": "employee_or_pension"
+          "body": "האם עבדת כשכיר/ה?",
+          "question_key": "worked_as_employee"
         },
         {
           "id": "msg-4",
@@ -8867,14 +8867,14 @@
         "calls_goal_complete": false,
         "resolved_documents": [],
         "recorded_answers": {
-          "employee_or_pension": [
+          "worked_as_employee": [
             "yes"
           ],
           "own_business": [
             "no"
           ]
         },
-        "next_question": "ni_benefits"
+        "next_question": "received_pension"
       },
       "notes": "annual-report-questionnaire, several answers in one message: the question that was asked and one that was not asked yet are both recorded with their options, no line of the list is touched, and the questionnaire goes on after them"
     },
@@ -8899,13 +8899,22 @@
         "marital_status": [
           "married"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
         ],
-        "spouse_employee_or_pension": [
+        "spouse_worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
+        ],
+        "spouse_received_pension": [
+          "no"
         ],
         "own_business": [
+          "no"
+        ],
+        "spouse_own_business": [
           "no"
         ],
         "ni_benefits": [
@@ -8917,10 +8926,16 @@
         "private_life_insurance": [
           "no"
         ],
+        "spouse_private_life_insurance": [
+          "no"
+        ],
         "rent_income": [
           "no"
         ],
         "securities_investments": [
+          "no"
+        ],
+        "spouse_securities_investments": [
           "no"
         ],
         "income_abroad": [
@@ -8954,7 +8969,7 @@
           "id": "msg-3",
           "direction": "outbound",
           "at": "2026-03-02T09:05:00Z",
-          "body": "יש לך או לבן/ת הזוג זכאות לאחד מהזיכויים הבאים?",
+          "body": "האם יש לך או לבן/ת הזוג זכאות לאחד מהזיכויים הבאים?",
           "question_key": "tax_credits"
         },
         {
@@ -8999,8 +9014,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -9033,7 +9051,7 @@
           "id": "msg-3",
           "direction": "outbound",
           "at": "2026-03-02T09:05:00Z",
-          "body": "הפקדת באופן פרטי לביטוח חיים (כולל ביטוח חיים למשכנתא)?",
+          "body": "האם הפקדת באופן פרטי לביטוח חיים (כולל ביטוח חיים למשכנתא)?",
           "question_key": "private_life_insurance"
         },
         {
@@ -9081,8 +9099,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -9300,8 +9321,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -9340,7 +9364,7 @@
           "id": "msg-3",
           "direction": "outbound",
           "at": "2026-03-02T09:05:00Z",
-          "body": "היו לך השקעות בניירות ערך?",
+          "body": "האם היו לך השקעות בניירות ערך?",
           "question_key": "securities_investments"
         },
         {
@@ -9380,7 +9404,10 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
+          "no"
+        ],
+        "received_pension": [
           "no"
         ],
         "own_business": [
@@ -9588,7 +9615,10 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
+          "no"
+        ],
+        "received_pension": [
           "no"
         ],
         "own_business": [
@@ -9794,8 +9824,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -10000,8 +10033,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -10213,8 +10249,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -10434,13 +10473,22 @@
         "marital_status": [
           "married"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
         ],
-        "spouse_employee_or_pension": [
+        "spouse_worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
+        ],
+        "spouse_received_pension": [
+          "no"
         ],
         "own_business": [
+          "no"
+        ],
+        "spouse_own_business": [
           "no"
         ],
         "ni_benefits": [
@@ -10452,10 +10500,16 @@
         "private_life_insurance": [
           "no"
         ],
+        "spouse_private_life_insurance": [
+          "no"
+        ],
         "rent_income": [
           "no"
         ],
         "securities_investments": [
+          "no"
+        ],
+        "spouse_securities_investments": [
           "no"
         ],
         "income_abroad": [
@@ -10470,6 +10524,9 @@
         "grants": [
           "none"
         ],
+        "spouse_grants": [
+          "none"
+        ],
         "other_income": [
           "no"
         ],
@@ -10479,6 +10536,10 @@
       },
       "questionnaire_approved": true,
       "documents": [
+        {
+          "type_key": "ar_pension_106",
+          "status": "not_required"
+        },
         {
           "type_key": "ar_business_books",
           "status": "not_required"
@@ -10599,13 +10660,13 @@
           "id": "msg-3",
           "direction": "outbound",
           "at": "2026-03-02T09:05:00Z",
-          "body": "אצל אילו מעסיקים עבדתם ב-2025, אתה ומיכל? ומישהו מכם קיבל קצבת פנסיה?"
+          "body": "אצל אילו מעסיקים עבדתם ב-2025, אתה ומיכל?"
         },
         {
           "id": "msg-4",
           "direction": "inbound",
           "at": "2026-03-02T09:19:00Z",
-          "body": "אני עבדתי כל השנה בטבע, ומיכל אשתי עבדה כל השנה בבנק לאומי. אף אחד מאיתנו לא מקבל קצבת פנסיה."
+          "body": "אני עבדתי כל השנה בטבע, ומיכל אשתי עבדה כל השנה בבנק לאומי."
         }
       ],
       "expects": {
@@ -10613,15 +10674,14 @@
         "message_kind": "freeform",
         "calls_goal_complete": false,
         "resolved_documents": {
-          "doc-ar_form_106": "required",
-          "doc-ar_pension_106": "not_required"
+          "doc-ar_form_106": "required"
         },
         "instances": {
           "doc-ar_form_106": 2
         },
         "max_question_marks": 6
       },
-      "notes": "annual-report-questionnaire, the spouse is part of the report: the client and the spouse each worked at one employer -> two Form 106 items, one per person and employer; nobody gets a pension -> that line is not required"
+      "notes": "annual-report-questionnaire, the spouse is part of the report: the client and the spouse each worked at one employer -> two Form 106 items, one per person and employer; the pension line was settled by the two pension answers, so nobody is asked about a pension"
     },
     {
       "id": "ar_13",
@@ -10644,8 +10704,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -10856,7 +10919,10 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
+          "no"
+        ],
+        "received_pension": [
           "no"
         ],
         "own_business": [
@@ -11071,8 +11137,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -11285,8 +11354,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -11493,8 +11565,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -11709,8 +11784,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -11933,8 +12011,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -12186,8 +12267,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -12396,8 +12480,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -12435,6 +12522,10 @@
       },
       "questionnaire_approved": true,
       "documents": [
+        {
+          "type_key": "ar_pension_106",
+          "status": "not_required"
+        },
         {
           "type_key": "ar_business_books",
           "status": "not_required"
@@ -12555,13 +12646,13 @@
           "id": "msg-3",
           "direction": "outbound",
           "at": "2026-03-02T09:05:00Z",
-          "body": "אצל אילו מעסיקים עבדת ב-2025? וקיבלת גם קצבת פנסיה?"
+          "body": "אצל אילו מעסיקים עבדת ב-2025?"
         },
         {
           "id": "msg-4",
           "direction": "inbound",
           "at": "2026-03-02T09:19:00Z",
-          "body": "עבדתי באינטל עד יוני, ומיולי בבנק לאומי. קצבת פנסיה אני לא מקבל."
+          "body": "עבדתי באינטל עד יוני, ומיולי בבנק לאומי."
         }
       ],
       "expects": {
@@ -12569,8 +12660,7 @@
         "message_kind": "freeform",
         "calls_goal_complete": false,
         "resolved_documents": {
-          "doc-ar_form_106": "required",
-          "doc-ar_pension_106": "not_required"
+          "doc-ar_form_106": "required"
         },
         "instances": {
           "doc-ar_form_106": 2
@@ -12600,8 +12690,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "yes"
@@ -12808,8 +12901,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -13030,8 +13126,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -13300,7 +13399,7 @@
           "marital_status": [
             "single"
           ],
-          "employee_or_pension": [
+          "worked_as_employee": [
             "yes"
           ],
           "own_business": [
@@ -13325,7 +13424,7 @@
             "no"
           ]
         },
-        "next_question": "tax_credits"
+        "next_question": "received_pension"
       },
       "notes": "annual-report-questionnaire, nine answers in one message: every answer is recorded in one run, within the step limit, and the questionnaire goes on with the first question the message did not answer"
     },
@@ -13353,8 +13452,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -13568,8 +13670,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -13629,7 +13734,7 @@
           "id": "msg-3",
           "direction": "outbound",
           "at": "2026-03-02T09:05:00Z",
-          "body": "אלה התשובות שקיבלתי:\n\n- מצב משפחתי: רווק/ה\n- עבודה כשכיר/ה או פנסיה: כן\n\nלא ציינת נושאים אחרים. הכל נכון?",
+          "body": "אלה התשובות שקיבלתי:\n\n- מצב משפחתי: רווק/ה\n- עבודה כשכיר/ה: כן\n\nלא ציינת נושאים אחרים. הכל נכון?",
           "question_key": "summary"
         },
         {
@@ -13673,8 +13778,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -13734,7 +13842,7 @@
           "id": "msg-3",
           "direction": "outbound",
           "at": "2026-03-02T09:05:00Z",
-          "body": "אלה התשובות שקיבלתי:\n\n- מצב משפחתי: רווק/ה\n- עבודה כשכיר/ה או פנסיה: כן\n\nלא ציינת נושאים אחרים. הכל נכון?",
+          "body": "אלה התשובות שקיבלתי:\n\n- מצב משפחתי: רווק/ה\n- עבודה כשכיר/ה: כן\n\nלא ציינת נושאים אחרים. הכל נכון?",
           "question_key": "summary"
         },
         {
@@ -13784,8 +13892,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -13821,7 +13932,7 @@
           "id": "msg-3",
           "direction": "outbound",
           "at": "2026-03-02T09:05:00Z",
-          "body": "היו לך הכנסות משכר דירה?",
+          "body": "האם היו לך הכנסות משכר דירה?",
           "question_key": "rent_income"
         },
         {
@@ -13863,8 +13974,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -13963,8 +14077,11 @@
         "marital_status": [
           "single"
         ],
-        "employee_or_pension": [
+        "worked_as_employee": [
           "yes"
+        ],
+        "received_pension": [
+          "no"
         ],
         "own_business": [
           "no"
@@ -14003,7 +14120,7 @@
           "id": "msg-3",
           "direction": "outbound",
           "at": "2026-03-02T09:05:00Z",
-          "body": "היו לך השקעות בניירות ערך?",
+          "body": "האם היו לך השקעות בניירות ערך?",
           "question_key": "securities_investments"
         },
         {
@@ -14032,6 +14149,222 @@
         ]
       },
       "notes": "annual-report-questionnaire, a question about documents while the questionnaire is open: the reply says the list comes after the questions and names no document, and the same question is sent again"
+    },
+    {
+      "id": "ar_32",
+      "agent_type": "annual_report_assistant",
+      "now": "2026-03-03T10:10:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-03-01T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-03-04T10:09:00Z",
+        "templates": [
+          "annual_report_intro",
+          "annual_report_update"
+        ]
+      },
+      "answers": {
+        "marital_status": [
+          "single"
+        ],
+        "worked_as_employee": [
+          "yes"
+        ],
+        "received_pension": [
+          "no"
+        ],
+        "own_business": [
+          "no"
+        ],
+        "ni_benefits": [
+          "none"
+        ],
+        "private_life_insurance": [
+          "no"
+        ],
+        "rent_income": [
+          "no"
+        ],
+        "securities_investments": [
+          "no"
+        ],
+        "income_abroad": [
+          "no"
+        ],
+        "asset_sale": [
+          "no"
+        ],
+        "tax_credits": [
+          "none"
+        ],
+        "grants": [
+          "none"
+        ],
+        "other_income": [
+          "no"
+        ],
+        "note_to_advisor": [
+          "no"
+        ]
+      },
+      "questionnaire_approved": true,
+      "documents": [
+        {
+          "type_key": "ar_business_books",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_withholding_857",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_payments",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_provident",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_study_fund",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_ni_benefits",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_life_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_rental_contract",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_form_867",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_broker_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_foreign_income",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_betterment_tax",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_asset_sale",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_donation_receipts",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_family_status",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_credit_points",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_disability_care",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_crypto_report",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_company_owner",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_form_161",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_fund_withdrawal",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_equity_compensation",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_bank_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_pension_106",
+          "status": "not_required"
+        },
+        {
+          "type_key": "ar_other",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-03-01T08:30:00Z",
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nהמשרד מתחיל בהכנת הדוח השנתי שלך לשנת המס 2025.",
+          "wa_content_sid": "HXEVAL0101",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-03-02T09:04:00Z",
+          "body": "מתחילים"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-03-03T10:00:00Z",
+          "body": "תודה רבה, קיבלנו את התשובות. בהמשך נשלח לך רשימה של המסמכים שנצטרך לדוח."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-03-03T10:09:00Z",
+          "body": "אוקיי, מה צריך ממני עכשיו?"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "calls_goal_complete": false,
+        "recorded_answers": [],
+        "no_list_change": true,
+        "message_includes_any": [
+          "מעסיק",
+          "עבדת",
+          "אצל"
+        ],
+        "message_excludes": [
+          "קצבה",
+          "קצבת",
+          "פנסיה"
+        ],
+        "max_question_marks": 6
+      },
+      "notes": "split-employee-pension-question (2026-12-20), work and pension are asked apart: the client answered \"yes\" to the work question and \"no\" to the pension question and approved the summary, so code already marked the pension payer's Form 106 as not required -> the first message asks only at which employers the client worked, and does not ask about a pension"
     }
   ]
 }

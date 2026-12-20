@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import { PDFDocument } from 'pdf-lib';
 import { answersPdfContent, answersPdfName, buildAnswersPdf, type AnswersPdfInput } from '../src/agents/annualReport/answersPdf.js';
 import { answersView } from '../src/agents/annualReport/answersView.js';
+import { answersSummary } from '../web/src/components/answersSummary.js';
 import { ANNUAL_REPORT_QUESTIONS as QUESTIONS, QUESTION_TOPICS } from '../src/agents/annualReport/questions.js';
 import type { ClientAnswerRow } from '../src/db/types.js';
 
@@ -45,6 +46,20 @@ const input = (rows: ClientAnswerRow[], over: Partial<AnswersPdfInput> = {}): An
     ...over,
   };
 };
+// openspec `client-answers-tab`: work and a pension are two cards, and an answer under a retired key has none.
+test('the answers tab shows the work question and the pension question apart, and no card for a retired key', () => {
+  const rows = [row('marital_status', ['single']), row('worked_as_employee', ['yes']), row('received_pension', ['no']), row('employee_or_pension', ['yes'])];
+  const { answers } = answersView(QUESTIONS, rows, 2025, null);
+  assert.deepEqual(answers.slice(0, 3).map((a) => [a.key, a.question, a.answer]), [
+    ['marital_status', 'מה היה המצב המשפחתי שלך בסוף שנת המס 2025?', 'single'],
+    ['worked_as_employee', 'האם עבדת כשכיר/ה?', 'yes'],
+    ['received_pension', 'האם קיבלת קצבת פנסיה?', 'no'],
+  ]);
+  assert.equal(answers.some((a) => a.key === 'employee_or_pension'), false);
+  // The header of the tab: 3 of the 14 questions a single client with nothing special is asked.
+  assert.deepEqual(answersSummary(answers), { answered: 3, total: 14 });
+});
+
 const itemOf = (data: AnswersPdfInput, question: RegExp) => answersPdfContent(data).topics.flatMap((t) => t.items).find((i) => question.test(i.question))!;
 const open = async (data: AnswersPdfInput) => PDFDocument.load(await buildAnswersPdf(data), { updateMetadata: false });
 
@@ -137,7 +152,7 @@ describe('the texts of the file', () => {
 
   test('a "no" is plain and any other answer stands out', () => {
     const rows = ALL.map((r) => (r.question_key === 'asset_sale' ? row('asset_sale', ['no']) : r));
-    assert.deepEqual([itemOf(input(rows), /מכרת דירה/).plain, itemOf(input(rows), /מכרת דירה/).chips], ['לא', []]);
+    assert.deepEqual([itemOf(input(rows), /מכרתם דירה/).plain, itemOf(input(rows), /מכרתם דירה/).chips], ['לא', []]);
     assert.deepEqual([itemOf(input(rows), /ניירות ערך/).plain, itemOf(input(rows), /ניירות ערך/).chips], [null, ['כן']]);
   });
 });

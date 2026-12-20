@@ -95,15 +95,15 @@ describe('annual report agent (DB)', { skip: enabled ? false : 'run with `npm ru
     clientAnswers.upsert({ clientId, questionKey, answer, optionIds, freeText: '', source: 'tap', quote: answer, messageId: null, ...over });
 
   test('an answer is stored once per question; a second answer replaces it and returns the first', async () => {
-    const first = await given('employee_or_pension', ['no'], 'לא');
+    const first = await given('worked_as_employee', ['no'], 'לא');
     assert.equal(first.previousAnswer, null);
-    const second = await given('employee_or_pension', ['yes'], 'כן - אינטל', { freeText: 'אינטל', source: 'text', quote: 'בעצם עבדתי באינטל' });
+    const second = await given('worked_as_employee', ['yes'], 'כן - אינטל', { freeText: 'אינטל', source: 'text', quote: 'בעצם עבדתי באינטל' });
     assert.equal(second.previousAnswer, 'לא');
     assert.equal(second.row.id, first.row.id);
     assert.deepEqual([second.row.option_ids, second.row.free_text, second.row.source], [['yes'], 'אינטל', 'text']);
     await given('marital_status', ['single'], 'רווק/ה');
     const rows = await clientAnswers.listForClient(clientId);
-    assert.deepEqual(rows.map((r) => r.question_key), ['employee_or_pension', 'marital_status']);
+    assert.deepEqual(rows.map((r) => r.question_key), ['worked_as_employee', 'marital_status']);
     assert.ok(rows[0]!.updated_at.getTime() >= rows[0]!.created_at.getTime());
   });
 
@@ -120,7 +120,7 @@ describe('annual report agent (DB)', { skip: enabled ? false : 'run with `npm ru
     assert.ok(answers.every((v) => !v.key.startsWith('spouse_')), 'a single client is not asked about a spouse');
     const of = (key: string) => answers.find((v) => v.key === key)!;
     assert.deepEqual([of('marital_status').options, of('marital_status').source, of('marital_status').quote], [['רווק/ה'], 'tap', null]);
-    assert.deepEqual([of('employee_or_pension').options, of('employee_or_pension').freeText, of('employee_or_pension').quote], [['כן'], 'אינטל', 'בעצם עבדתי באינטל']);
+    assert.deepEqual([of('worked_as_employee').options, of('worked_as_employee').freeText, of('worked_as_employee').quote], [['כן'], 'אינטל', 'בעצם עבדתי באינטל']);
     assert.deepEqual([of('rent_income').answer, of('rent_income').source, of('rent_income').answeredAt], [null, null, null]);
   });
 

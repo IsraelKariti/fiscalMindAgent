@@ -60,25 +60,32 @@ Spouse on file: none on file
 --- INTAKE QUESTIONS AND ANSWERS [50c65288] ---
 Questionnaire: OPEN — the next question is marital_status
 [key: marital_status] מה היה המצב המשפחתי שלך בסוף שנת המס 2025? | kind: one | options: married = נשוי/אה, single = רווק/ה, divorced = גרוש/ה, widowed = אלמן/ה | decides: none | ASKED LAST, WAITING FOR THE ANSWER
-[key: employee_or_pension] עבדת כשכיר/ה או קיבלת קצבת פנסיה? | kind: one | options: yes = כן, no = לא | decides: ar_form_106, ar_pension_106 | NOT ANSWERED
-[key: spouse_employee_or_pension] ובן/ת הזוג, עבד/ה כשכיר/ה או קיבל/ה פנסיה? | kind: one | options: yes = כן, no = לא | decides: ar_form_106, ar_pension_106 | NOT DUE (asked only when marital_status is married)
-[key: own_business] היה לך עסק עצמאי (עוסק פטור או מורשה) או חלק בשותפות? | kind: one | options: yes = כן, no = לא | decides: ar_business_books, ar_withholding_857, ar_ni_payments | NOT ANSWERED
-[key: self_employed_deposits] הפקדת *כעצמאי/ת* לקרן פנסיה או לקרן השתלמות, בגין שנת המס 2025? | kind: one | options: pension = קרן פנסיה, study_fund = קרן השתלמות, both = גם פנסיה וגם השתלמות, none = לא הפקדתי | decides: ar_pension_provident, ar_study_fund | NOT DUE (asked only when own_business is yes)
-[key: ni_benefits] קיבלת גמלה מביטוח לאומי? | kind: several | options: reserve_duty = מילואים, work_injury = פגיעה בעבודה, maternity = דמי לידה, unemployment = דמי אבטלה, none = לא קיבלתי | decides: ar_ni_benefits | NOT ANSWERED
-[key: spouse_ni_benefits] ובן/ת הזוג, קיבל/ה גמלה מביטוח לאומי? | kind: several | options: reserve_duty = מילואים, work_injury = פגיעה בעבודה, maternity = דמי לידה, unemployment = דמי אבטלה, none = לא קיבלתי | decides: ar_ni_benefits | NOT DUE (asked only when marital_status is married)
-[key: private_life_insurance] הפקדת באופן פרטי לביטוח חיים (כולל ביטוח חיים למשכנתא)? | kind: one | options: yes = כן, no = לא | decides: ar_life_insurance | NOT ANSWERED
-[key: rent_income] היו לך הכנסות משכר דירה? | kind: one | options: yes = כן, no = לא | decides: ar_rental_contract | NOT ANSWERED
+[key: worked_as_employee] האם עבדת כשכיר/ה? | kind: one | options: yes = כן, no = לא | decides: ar_form_106 | NOT ANSWERED
+[key: spouse_worked_as_employee] האם בן/ת הזוג עבד/ה כשכיר/ה? | kind: one | options: yes = כן, no = לא | decides: ar_form_106 | NOT DUE (asked only when marital_status is married)
+[key: received_pension] האם קיבלת קצבת פנסיה? | kind: one | options: yes = כן, no = לא | decides: ar_pension_106 | NOT ANSWERED
+[key: spouse_received_pension] האם בן/ת הזוג קיבל/ה קצבת פנסיה? | kind: one | options: yes = כן, no = לא | decides: ar_pension_106 | NOT DUE (asked only when marital_status is married)
+[key: own_business] האם היה לך עסק עצמאי (עוסק פטור או מורשה) או חלק בשותפות? | kind: one | options: yes = כן, no = לא | decides: ar_business_books, ar_withholding_857, ar_ni_payments | NOT ANSWERED
+[key: spouse_own_business] האם לבן/ת הזוג היה עסק עצמאי (עוסק פטור או מורשה) או חלק בשותפות? | kind: one | options: yes = כן, no = לא | decides: ar_business_books, ar_withholding_857, ar_ni_payments | NOT DUE (asked only when marital_status is married)
+[key: self_employed_deposits] האם הפקדת *כעצמאי/ת* לקרן פנסיה או לקרן השתלמות, בגין שנת המס 2025? | kind: one | options: pension = קרן פנסיה, study_fund = קרן השתלמות, both = גם פנסיה וגם השתלמות, none = לא הפקדתי | decides: ar_pension_provident, ar_study_fund | NOT DUE (asked only when own_business is yes)
+[key: spouse_self_employed_deposits] האם בן/ת הזוג הפקיד/ה *כעצמאי/ת* לקרן פנסיה או לקרן השתלמות, בגין שנת המס 2025? | kind: one | options: pension = קרן פנסיה, study_fund = קרן השתלמות, both = גם פנסיה וגם השתלמות, none = לא הפקיד/ה | decides: ar_pension_provident, ar_study_fund | NOT DUE (asked only when spouse_own_business is yes)
+[key: ni_benefits] האם קיבלת גמלה מביטוח לאומי? | kind: several | options: reserve_duty = מילואים, work_injury = פגיעה בעבודה, maternity = דמי לידה, unemployment = דמי אבטלה, none = לא קיבלתי | decides: ar_ni_benefits | NOT ANSWERED
+[key: spouse_ni_benefits] האם בן/ת הזוג קיבל/ה גמלה מביטוח לאומי? | kind: several | options: reserve_duty = מילואים, work_injury = פגיעה בעבודה, maternity = דמי לידה, unemployment = דמי אבטלה, none = לא קיבלתי | decides: ar_ni_benefits | NOT DUE (asked only when marital_status is married)
+[key: private_life_insurance] האם הפקדת באופן פרטי לביטוח חיים (כולל ביטוח חיים למשכנתא)? | kind: one | options: yes = כן, no = לא | decides: ar_life_insurance | NOT ANSWERED
+[key: spouse_private_life_insurance] האם בן/ת הזוג הפקיד/ה באופן פרטי לביטוח חיים (כולל ביטוח חיים למשכנתא)? | kind: one | options: yes = כן, no = לא | decides: ar_life_insurance | NOT DUE (asked only when marital_status is married)
+[key: rent_income] האם היו לך הכנסות משכר דירה? | kind: one | options: yes = כן, no = לא | decides: ar_rental_contract | NOT ANSWERED
 [key: rented_apartments] כמה דירות השכרת? | kind: one | options: one = 1, two = 2, three = 3, four_or_more = 4 ומעלה | decides: none | NOT DUE (asked only when rent_income is yes)
-[key: lives_in_rent] את/ה גר/ה בעצמך בשכירות במקביל? | kind: one | options: yes = כן, no = לא | decides: none | NOT DUE (asked only when rent_income is yes)
-[key: securities_investments] היו לך השקעות בניירות ערך? | kind: one | options: yes = כן, no = לא | decides: ar_form_867, ar_foreign_broker_report | NOT ANSWERED
-[key: income_abroad] היו לך הכנסות מחו"ל? למשל שכירות, רווח הון או LLC | kind: one | options: yes = כן, no = לא | decides: ar_foreign_broker_report, ar_foreign_income | NOT ANSWERED
-[key: asset_sale] מכרת דירה, מניות בחברה פרטית או נכס אחר? | kind: one | options: yes = כן, no = לא | decides: ar_betterment_tax, ar_asset_sale | NOT ANSWERED
-[key: tax_credits] יש לך זכאות לאחד מהזיכויים הבאים? | kind: several | options: donations = תרומות, single_parent = הורה יחיד, child_disability = ילד עם מוגבלות, child_birth = לידת ילד נוסף, alimony = משלם/ת מזונות, qualifying_settlement = ישוב מזכה, degree = סיום תואר, discharged_soldier = חייל/ת משוחרר/ת, disability_9_5 = נכות לפי סעיף 9(5), other = אחר, none = אין זכאות לאף אחד | decides: ar_donation_receipts, ar_family_status, ar_credit_points, ar_disability_care | NOT ANSWERED
+[key: lives_in_rent] האם את/ה גר/ה בעצמך בשכירות במקביל? | kind: one | options: yes = כן, no = לא | decides: none | NOT DUE (asked only when rent_income is yes)
+[key: securities_investments] האם היו לך השקעות בניירות ערך? | kind: one | options: yes = כן, no = לא | decides: ar_form_867, ar_foreign_broker_report | NOT ANSWERED
+[key: spouse_securities_investments] האם לבן/ת הזוג היו השקעות בניירות ערך? | kind: one | options: yes = כן, no = לא | decides: ar_form_867, ar_foreign_broker_report | NOT DUE (asked only when marital_status is married)
+[key: income_abroad] האם היו לך הכנסות מחו"ל? למשל שכירות, רווח הון או LLC | kind: one | options: yes = כן, no = לא | decides: ar_foreign_broker_report, ar_foreign_income | NOT ANSWERED
+[key: asset_sale] האם מכרת דירה, מניות בחברה פרטית או נכס אחר? | kind: one | options: yes = כן, no = לא | decides: ar_betterment_tax, ar_asset_sale | NOT ANSWERED
+[key: tax_credits] האם יש לך זכאות לאחד מהזיכויים הבאים? | kind: several | options: donations = תרומות, single_parent = הורה יחיד, child_disability = ילד עם מוגבלות, child_birth = לידת ילד נוסף, alimony = משלם/ת מזונות, qualifying_settlement = ישוב מזכה, degree = סיום תואר, discharged_soldier = חייל/ת משוחרר/ת, disability_9_5 = נכות לפי סעיף 9(5), other = אחר, none = אין זכאות לאף אחד | decides: ar_donation_receipts, ar_family_status, ar_credit_points, ar_disability_care | NOT ANSWERED
 [key: tax_credits_other] לאיזה זיכוי אחר? ספר/י לי בקצרה. | kind: text | decides: none | NOT DUE (asked only when tax_credits is other)
-[key: grants] קיבלת מענק שאגת הארי או מענק סיוע לאנשי מילואים? | kind: several | options: roaring_lion = מענק שאגת הארי, reservists_aid = מענק סיוע לאנשי מילואים, none = לא קיבלתי | decides: none | NOT ANSWERED
-[key: other_income] היו לך עוד הכנסות שלא שאלנו עליהן? למשל ממטבעות דיגיטליים, דיבידנד מחברה פרטית, תמלוגים או זכייה | kind: one | options: yes = כן, no = לא | decides: ar_crypto_report, ar_company_owner | NOT ANSWERED
+[key: grants] האם קיבלת מענק שאגת הארי או מענק סיוע לאנשי מילואים? | kind: several | options: roaring_lion = מענק שאגת הארי, reservists_aid = מענק סיוע לאנשי מילואים, none = לא קיבלתי | decides: none | NOT ANSWERED
+[key: spouse_grants] האם בן/ת הזוג קיבל/ה מענק שאגת הארי או מענק סיוע לאנשי מילואים? | kind: several | options: roaring_lion = מענק שאגת הארי, reservists_aid = מענק סיוע לאנשי מילואים, none = לא קיבלתי | decides: none | NOT DUE (asked only when marital_status is married)
+[key: other_income] האם היו לך עוד הכנסות שלא שאלנו עליהן? למשל ממטבעות דיגיטליים, דיבידנד מחברה פרטית, תמלוגים או זכייה | kind: one | options: yes = כן, no = לא | decides: ar_crypto_report, ar_company_owner | NOT ANSWERED
 [key: other_income_details] ספר/י לי בקצרה אילו הכנסות. | kind: text | decides: none | NOT DUE (asked only when other_income is yes)
-[key: note_to_advisor] יש עוד משהו שחשוב שיועצת המס שלך תדע? | kind: one | options: yes = כן, no = לא | decides: none | NOT ANSWERED
+[key: note_to_advisor] האם יש עוד משהו שחשוב שיועצת המס שלך תדע? | kind: one | options: yes = כן, no = לא | decides: none | NOT ANSWERED
 [key: note_to_advisor_details] ספר/י לי בקצרה, ואעביר את זה ליועצת המס. | kind: text | decides: none | NOT DUE (asked only when note_to_advisor is yes)
 --- END INTAKE QUESTIONS AND ANSWERS [50c65288] ---
 

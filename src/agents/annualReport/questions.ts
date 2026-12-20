@@ -6,8 +6,16 @@ import type { IntakeOption, IntakeQuestion } from '../shared/collectorProfileTyp
  * question per message (openspec `questionnaire-conversation`); the rules that
  * read the list are in questionnaire.ts. Keys and option ids are persisted
  * (client_answers.question_key / option_ids) and travel inside every tap —
- * frozen once shipped. The keys of the list before 2026-12-16 are in
- * RETIRED_QUESTION_KEYS and must never be used again.
+ * frozen once shipped. The retired keys are in RETIRED_QUESTION_KEYS and must
+ * never be used again.
+ *
+ * Where the list differs from the office's (owner, 2026-12-20): work, a
+ * pension, a business, deposits as self-employed, life insurance, securities
+ * and grants are each asked about the client and then, of a married client,
+ * about the spouse, directly after; rent, income from abroad, a sale of an
+ * asset, tax credits and other income are one question for both, with a second
+ * text for a client who is not married; and a yes-or-no question opens with
+ * "האם".
  */
 
 const YES_NO: readonly IntakeOption[] = [
@@ -23,6 +31,20 @@ const NI_BENEFITS: readonly IntakeOption[] = [
   { id: 'none', labelHe: 'לא קיבלתי', none: true },
 ];
 
+const GRANTS: readonly IntakeOption[] = [
+  { id: 'roaring_lion', labelHe: 'מענק שאגת הארי' },
+  { id: 'reservists_aid', labelHe: 'מענק סיוע לאנשי מילואים' },
+  { id: 'none', labelHe: 'לא קיבלתי', none: true },
+];
+
+/** The deposits options; `noneHe` = the "nothing" option, worded for the person asked about. */
+const depositsOptions = (noneHe: string): readonly IntakeOption[] => [
+  { id: 'pension', labelHe: 'קרן פנסיה' },
+  { id: 'study_fund', labelHe: 'קרן השתלמות' },
+  { id: 'both', labelHe: 'גם פנסיה וגם השתלמות' },
+  { id: 'none', labelHe: noneHe, none: true },
+];
+
 const MARRIED = { key: 'marital_status', options: ['married'] };
 const yesTo = (key: string) => ({ key, options: ['yes'] });
 
@@ -33,21 +55,21 @@ const yesTo = (key: string) => ({ key, options: ['yes'] });
  * as not required at the approval of the summary.
  */
 export const TYPE_WANTED_BY: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
-  ar_form_106: { employee_or_pension: ['yes'], spouse_employee_or_pension: ['yes'] },
-  ar_pension_106: { employee_or_pension: ['yes'], spouse_employee_or_pension: ['yes'] },
-  ar_business_books: { own_business: ['yes'] },
-  ar_withholding_857: { own_business: ['yes'] },
-  ar_ni_payments: { own_business: ['yes'] },
-  ar_pension_provident: { self_employed_deposits: ['pension', 'both'] },
-  ar_study_fund: { self_employed_deposits: ['study_fund', 'both'] },
+  ar_form_106: { worked_as_employee: ['yes'], spouse_worked_as_employee: ['yes'] },
+  ar_pension_106: { received_pension: ['yes'], spouse_received_pension: ['yes'] },
+  ar_business_books: { own_business: ['yes'], spouse_own_business: ['yes'] },
+  ar_withholding_857: { own_business: ['yes'], spouse_own_business: ['yes'] },
+  ar_ni_payments: { own_business: ['yes'], spouse_own_business: ['yes'] },
+  ar_pension_provident: { self_employed_deposits: ['pension', 'both'], spouse_self_employed_deposits: ['pension', 'both'] },
+  ar_study_fund: { self_employed_deposits: ['study_fund', 'both'], spouse_self_employed_deposits: ['study_fund', 'both'] },
   ar_ni_benefits: {
     ni_benefits: ['reserve_duty', 'work_injury', 'maternity', 'unemployment'],
     spouse_ni_benefits: ['reserve_duty', 'work_injury', 'maternity', 'unemployment'],
   },
-  ar_life_insurance: { private_life_insurance: ['yes'] },
+  ar_life_insurance: { private_life_insurance: ['yes'], spouse_private_life_insurance: ['yes'] },
   ar_rental_contract: { rent_income: ['yes'] },
-  ar_form_867: { securities_investments: ['yes'] },
-  ar_foreign_broker_report: { securities_investments: ['yes'], income_abroad: ['yes'] },
+  ar_form_867: { securities_investments: ['yes'], spouse_securities_investments: ['yes'] },
+  ar_foreign_broker_report: { securities_investments: ['yes'], spouse_securities_investments: ['yes'], income_abroad: ['yes'] },
   ar_foreign_income: { income_abroad: ['yes'] },
   ar_betterment_tax: { asset_sale: ['yes'] },
   ar_asset_sale: { asset_sale: ['yes'] },
@@ -76,44 +98,69 @@ const LIST: readonly Omit<IntakeQuestion, 'decides'>[] = [
     ],
   },
   {
-    key: 'employee_or_pension',
-    textHe: 'עבדת כשכיר/ה או קיבלת קצבת פנסיה?',
-    topicHe: 'עבודה כשכיר/ה או פנסיה',
+    key: 'worked_as_employee',
+    textHe: 'האם עבדת כשכיר/ה?',
+    topicHe: 'עבודה כשכיר/ה',
     kind: 'one',
     options: YES_NO,
   },
   {
-    key: 'spouse_employee_or_pension',
-    textHe: 'ובן/ת הזוג, עבד/ה כשכיר/ה או קיבל/ה פנסיה?',
-    topicHe: 'עבודה כשכיר/ה או פנסיה של בן/ת הזוג',
+    key: 'spouse_worked_as_employee',
+    textHe: 'האם בן/ת הזוג עבד/ה כשכיר/ה?',
+    topicHe: 'עבודה כשכיר/ה של בן/ת הזוג',
+    kind: 'one',
+    options: YES_NO,
+    dueWhen: MARRIED,
+  },
+  {
+    key: 'received_pension',
+    textHe: 'האם קיבלת קצבת פנסיה?',
+    topicHe: 'קצבת פנסיה',
+    kind: 'one',
+    options: YES_NO,
+  },
+  {
+    key: 'spouse_received_pension',
+    textHe: 'האם בן/ת הזוג קיבל/ה קצבת פנסיה?',
+    topicHe: 'קצבת פנסיה של בן/ת הזוג',
     kind: 'one',
     options: YES_NO,
     dueWhen: MARRIED,
   },
   {
     key: 'own_business',
-    textHe: 'היה לך או לבן/ת הזוג עסק עצמאי (עוסק פטור או מורשה) או חלק בשותפות?',
-    textAloneHe: 'היה לך עסק עצמאי (עוסק פטור או מורשה) או חלק בשותפות?',
+    textHe: 'האם היה לך עסק עצמאי (עוסק פטור או מורשה) או חלק בשותפות?',
     topicHe: 'עסק עצמאי או שותפות',
     kind: 'one',
     options: YES_NO,
   },
   {
+    key: 'spouse_own_business',
+    textHe: 'האם לבן/ת הזוג היה עסק עצמאי (עוסק פטור או מורשה) או חלק בשותפות?',
+    topicHe: 'עסק עצמאי או שותפות של בן/ת הזוג',
+    kind: 'one',
+    options: YES_NO,
+    dueWhen: MARRIED,
+  },
+  {
     key: 'self_employed_deposits',
-    textHe: 'הפקדת *כעצמאי/ת* לקרן פנסיה או לקרן השתלמות, בגין שנת המס {{tax_year}}?',
+    textHe: 'האם הפקדת *כעצמאי/ת* לקרן פנסיה או לקרן השתלמות, בגין שנת המס {{tax_year}}?',
     topicHe: 'הפקדות כעצמאי/ת',
     kind: 'one',
-    options: [
-      { id: 'pension', labelHe: 'קרן פנסיה' },
-      { id: 'study_fund', labelHe: 'קרן השתלמות' },
-      { id: 'both', labelHe: 'גם פנסיה וגם השתלמות' },
-      { id: 'none', labelHe: 'לא הפקדתי', none: true },
-    ],
+    options: depositsOptions('לא הפקדתי'),
     dueWhen: yesTo('own_business'),
   },
   {
+    key: 'spouse_self_employed_deposits',
+    textHe: 'האם בן/ת הזוג הפקיד/ה *כעצמאי/ת* לקרן פנסיה או לקרן השתלמות, בגין שנת המס {{tax_year}}?',
+    topicHe: 'הפקדות כעצמאי/ת של בן/ת הזוג',
+    kind: 'one',
+    options: depositsOptions('לא הפקיד/ה'),
+    dueWhen: yesTo('spouse_own_business'),
+  },
+  {
     key: 'ni_benefits',
-    textHe: 'קיבלת גמלה מביטוח לאומי?',
+    textHe: 'האם קיבלת גמלה מביטוח לאומי?',
     topicHe: 'גמלאות מביטוח לאומי',
     kind: 'several',
     options: NI_BENEFITS,
@@ -121,7 +168,7 @@ const LIST: readonly Omit<IntakeQuestion, 'decides'>[] = [
   },
   {
     key: 'spouse_ni_benefits',
-    textHe: 'ובן/ת הזוג, קיבל/ה גמלה מביטוח לאומי?',
+    textHe: 'האם בן/ת הזוג קיבל/ה גמלה מביטוח לאומי?',
     topicHe: 'גמלאות מביטוח לאומי של בן/ת הזוג',
     kind: 'several',
     options: NI_BENEFITS,
@@ -130,21 +177,31 @@ const LIST: readonly Omit<IntakeQuestion, 'decides'>[] = [
   },
   {
     key: 'private_life_insurance',
-    textHe: 'הפקדת באופן פרטי לביטוח חיים (כולל ביטוח חיים למשכנתא)?',
+    textHe: 'האם הפקדת באופן פרטי לביטוח חיים (כולל ביטוח חיים למשכנתא)?',
     topicHe: 'ביטוח חיים פרטי',
     kind: 'one',
     options: YES_NO,
   },
   {
+    key: 'spouse_private_life_insurance',
+    textHe: 'האם בן/ת הזוג הפקיד/ה באופן פרטי לביטוח חיים (כולל ביטוח חיים למשכנתא)?',
+    topicHe: 'ביטוח חיים פרטי של בן/ת הזוג',
+    kind: 'one',
+    options: YES_NO,
+    dueWhen: MARRIED,
+  },
+  {
     key: 'rent_income',
-    textHe: 'היו לך הכנסות משכר דירה?',
+    textHe: 'האם היו לך או לבן/ת הזוג הכנסות משכר דירה?',
+    textAloneHe: 'האם היו לך הכנסות משכר דירה?',
     topicHe: 'הכנסות משכר דירה',
     kind: 'one',
     options: YES_NO,
   },
   {
     key: 'rented_apartments',
-    textHe: 'כמה דירות השכרת?',
+    textHe: 'כמה דירות השכרתם?',
+    textAloneHe: 'כמה דירות השכרת?',
     topicHe: 'מספר הדירות שהושכרו',
     kind: 'one',
     options: [
@@ -157,7 +214,8 @@ const LIST: readonly Omit<IntakeQuestion, 'decides'>[] = [
   },
   {
     key: 'lives_in_rent',
-    textHe: 'את/ה גר/ה בעצמך בשכירות במקביל?',
+    textHe: 'האם אתם גרים בעצמכם בשכירות במקביל?',
+    textAloneHe: 'האם את/ה גר/ה בעצמך בשכירות במקביל?',
     topicHe: 'מגורים בשכירות במקביל',
     kind: 'one',
     options: YES_NO,
@@ -165,29 +223,39 @@ const LIST: readonly Omit<IntakeQuestion, 'decides'>[] = [
   },
   {
     key: 'securities_investments',
-    textHe: 'היו לך השקעות בניירות ערך?',
+    textHe: 'האם היו לך השקעות בניירות ערך?',
     topicHe: 'השקעות בניירות ערך',
     kind: 'one',
     options: YES_NO,
   },
   {
+    key: 'spouse_securities_investments',
+    textHe: 'האם לבן/ת הזוג היו השקעות בניירות ערך?',
+    topicHe: 'השקעות בניירות ערך של בן/ת הזוג',
+    kind: 'one',
+    options: YES_NO,
+    dueWhen: MARRIED,
+  },
+  {
     key: 'income_abroad',
-    textHe: 'היו לך הכנסות מחו"ל? למשל שכירות, רווח הון או LLC',
+    textHe: 'האם היו לך או לבן/ת הזוג הכנסות מחו"ל? למשל שכירות, רווח הון או LLC',
+    textAloneHe: 'האם היו לך הכנסות מחו"ל? למשל שכירות, רווח הון או LLC',
     topicHe: 'הכנסות מחו"ל',
     kind: 'one',
     options: YES_NO,
   },
   {
     key: 'asset_sale',
-    textHe: 'מכרת דירה, מניות בחברה פרטית או נכס אחר?',
+    textHe: 'האם את/ה או בן/ת הזוג מכרתם דירה, מניות בחברה פרטית או נכס אחר?',
+    textAloneHe: 'האם מכרת דירה, מניות בחברה פרטית או נכס אחר?',
     topicHe: 'מכירת דירה, מניות או נכס אחר',
     kind: 'one',
     options: YES_NO,
   },
   {
     key: 'tax_credits',
-    textHe: 'יש לך או לבן/ת הזוג זכאות לאחד מהזיכויים הבאים?',
-    textAloneHe: 'יש לך זכאות לאחד מהזיכויים הבאים?',
+    textHe: 'האם יש לך או לבן/ת הזוג זכאות לאחד מהזיכויים הבאים?',
+    textAloneHe: 'האם יש לך זכאות לאחד מהזיכויים הבאים?',
     topicHe: 'זיכויים',
     kind: 'several',
     options: [
@@ -215,19 +283,26 @@ const LIST: readonly Omit<IntakeQuestion, 'decides'>[] = [
   },
   {
     key: 'grants',
-    textHe: 'קיבלת מענק שאגת הארי או מענק סיוע לאנשי מילואים?',
+    textHe: 'האם קיבלת מענק שאגת הארי או מענק סיוע לאנשי מילואים?',
     topicHe: 'מענקים',
     kind: 'several',
-    options: [
-      { id: 'roaring_lion', labelHe: 'מענק שאגת הארי' },
-      { id: 'reservists_aid', labelHe: 'מענק סיוע לאנשי מילואים' },
-      { id: 'none', labelHe: 'לא קיבלתי', none: true },
-    ],
+    options: GRANTS,
+    formKey: 'grants',
+  },
+  {
+    // The same options and the same form as the client's question, so no second form is registered.
+    key: 'spouse_grants',
+    textHe: 'האם בן/ת הזוג קיבל/ה מענק שאגת הארי או מענק סיוע לאנשי מילואים?',
+    topicHe: 'מענקים של בן/ת הזוג',
+    kind: 'several',
+    options: GRANTS,
+    dueWhen: MARRIED,
     formKey: 'grants',
   },
   {
     key: 'other_income',
-    textHe: 'היו לך עוד הכנסות שלא שאלנו עליהן? למשל ממטבעות דיגיטליים, דיבידנד מחברה פרטית, תמלוגים או זכייה',
+    textHe: 'האם היו לך או לבן/ת הזוג עוד הכנסות שלא שאלנו עליהן? למשל ממטבעות דיגיטליים, דיבידנד מחברה פרטית, תמלוגים או זכייה',
+    textAloneHe: 'האם היו לך עוד הכנסות שלא שאלנו עליהן? למשל ממטבעות דיגיטליים, דיבידנד מחברה פרטית, תמלוגים או זכייה',
     topicHe: 'הכנסות נוספות',
     kind: 'one',
     options: YES_NO,
@@ -242,7 +317,7 @@ const LIST: readonly Omit<IntakeQuestion, 'decides'>[] = [
   },
   {
     key: 'note_to_advisor',
-    textHe: 'יש עוד משהו שחשוב שיועצת המס שלך תדע?',
+    textHe: 'האם יש עוד משהו שחשוב שיועצת המס שלך תדע?',
     topicHe: 'הערה ליועצת המס',
     kind: 'one',
     options: YES_NO,
@@ -268,16 +343,20 @@ export const ANNUAL_REPORT_QUESTIONS: readonly IntakeQuestion[] = LIST.map((q) =
  * order of the list, so the file reads in the order the client was asked.
  */
 export const QUESTION_TOPICS: readonly { titleHe: string; keys: readonly string[] }[] = [
-  { titleHe: 'מצב משפחתי ועבודה', keys: ['marital_status', 'employee_or_pension', 'spouse_employee_or_pension'] },
-  { titleHe: 'עסק עצמאי', keys: ['own_business', 'self_employed_deposits'] },
-  { titleHe: 'ביטוח לאומי וביטוח חיים', keys: ['ni_benefits', 'spouse_ni_benefits', 'private_life_insurance'] },
+  { titleHe: 'מצב משפחתי, עבודה ופנסיה', keys: ['marital_status', 'worked_as_employee', 'spouse_worked_as_employee', 'received_pension', 'spouse_received_pension'] },
+  { titleHe: 'עסק עצמאי', keys: ['own_business', 'spouse_own_business', 'self_employed_deposits', 'spouse_self_employed_deposits'] },
+  { titleHe: 'ביטוח לאומי וביטוח חיים', keys: ['ni_benefits', 'spouse_ni_benefits', 'private_life_insurance', 'spouse_private_life_insurance'] },
   { titleHe: 'שכר דירה', keys: ['rent_income', 'rented_apartments', 'lives_in_rent'] },
-  { titleHe: 'השקעות, חו"ל ומכירת נכסים', keys: ['securities_investments', 'income_abroad', 'asset_sale'] },
-  { titleHe: 'זיכויים ומענקים', keys: ['tax_credits', 'tax_credits_other', 'grants'] },
+  { titleHe: 'השקעות, חו"ל ומכירת נכסים', keys: ['securities_investments', 'spouse_securities_investments', 'income_abroad', 'asset_sale'] },
+  { titleHe: 'זיכויים ומענקים', keys: ['tax_credits', 'tax_credits_other', 'grants', 'spouse_grants'] },
   { titleHe: 'הכנסות נוספות והערות', keys: ['other_income', 'other_income_details', 'note_to_advisor', 'note_to_advisor_details'] },
 ];
 
-/** The question keys of the list before 2026-12-16. Their answers are still stored, as free text with no options: never use one again. */
+/**
+ * The question keys that left the list: the list before 2026-12-16, and the two
+ * combined work-or-pension questions that were split on 2026-12-20. Their
+ * answers are still stored and count nowhere: never use one again.
+ */
 export const RETIRED_QUESTION_KEYS: readonly string[] = [
   'family_change',
   'employment',
@@ -296,4 +375,6 @@ export const RETIRED_QUESTION_KEYS: readonly string[] = [
   'disability_care',
   'company_owner',
   'bank_account',
+  'employee_or_pension',
+  'spouse_employee_or_pension',
 ];

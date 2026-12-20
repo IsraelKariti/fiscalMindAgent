@@ -249,7 +249,14 @@ The text inside a diagram must be easy to read without zooming.
   or the accountant, in plain words ("The document is approved", "The
   accountant takes over").
 - **One process per chart**, 6 to 12 boxes. A chart with more steps is two
-  charts.
+  charts. Exception (2026-12-20): the chart of a fixed list of messages
+  that the code sends in order ("Questionnaire flow") is one single flow,
+  never split into parts, however long it is.
+- **A box that sends a fixed message shows the exact Hebrew text** the
+  client gets, word for word, read from the code (2026-12-20). Wrap a long
+  text over several lines; never shorten it to a topic name. When the text
+  differs by a condition (married or not), the box shows both texts with a
+  small label over each.
 - **Under the chart, one line per box**, starting with the box text, with
   the detail and the links to the pages.
 - **Every step line under the chart names the function that runs it**, as

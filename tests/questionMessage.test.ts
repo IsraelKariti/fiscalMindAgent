@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ANNUAL_REPORT_QUESTIONS as QUESTIONS } from '../src/agents/annualReport/questions.js';
 import { currentForms, FORM_SCREEN_ID, formKeysOf, questionFormDefinition, questionFormHash, questionFormsView } from '../src/agents/annualReport/questionForms.js';
 import { numberedText, questionMessage, type QuestionContents } from '../src/agents/annualReport/questionMessage.js';
-import type { QuestionnaireState } from '../src/agents/annualReport/questionnaire.js';
+import { CONTROL_BODY_MAX, openQuestions, summaryText, TEXT_BODY_MAX, type QuestionnaireState } from '../src/agents/annualReport/questionnaire.js';
 import { sendQuestion, type SendQuestionDeps } from '../src/queue/sendQuestion.js';
 
 // openspec `questionnaire-conversation` + `whatsapp-question-forms`: how a
@@ -12,7 +12,7 @@ import { sendQuestion, type SendQuestionDeps } from '../src/queue/sendQuestion.j
 const CONTENTS: QuestionContents = { two_buttons: 'HXtwo', list_of_four: 'HXlist', form: 'HXform' };
 const ORDER = QUESTIONS.map((q) => q.key);
 const ANSWERED: Record<string, string[]> = {
-  marital_status: ['single'], employee_or_pension: ['yes'], own_business: ['no'], ni_benefits: ['none'], private_life_insurance: ['no'], rent_income: ['no'],
+  marital_status: ['single'], worked_as_employee: ['yes'], received_pension: ['no'], own_business: ['no'], ni_benefits: ['none'], private_life_insurance: ['no'], rent_income: ['no'],
   securities_investments: ['no'], income_abroad: ['no'], asset_sale: ['no'], tax_credits: ['none'], grants: ['none'], other_income: ['no'], note_to_advisor: ['no'],
 };
 /** The state in which `key` is asked next: everything before it is answered. */
@@ -30,8 +30,8 @@ describe('questionMessage: the control that fits the question', () => {
     assert.deepEqual([list.questionKey, list.control?.kind, list.control?.contentSid, list.offered?.length], ['marital_status', 'list_of_four', 'HXlist', 4]);
     assert.equal(list.control!.variables.length, 2 + 4 * 2);
     assert.deepEqual(list.control!.variables.slice(0, 4), [list.body, 'בחירת תשובה', 'נשוי/אה', 'q:marital_status:married']);
-    const buttons = ask(before('employee_or_pension'));
-    assert.deepEqual(buttons.control, { kind: 'two_buttons', contentSid: 'HXtwo', variables: [buttons.body, 'כן', 'q:employee_or_pension:yes', 'לא', 'q:employee_or_pension:no'] });
+    const buttons = ask(before('worked_as_employee'));
+    assert.deepEqual(buttons.control, { kind: 'two_buttons', contentSid: 'HXtwo', variables: [buttons.body, 'כן', 'q:worked_as_employee:yes', 'לא', 'q:worked_as_employee:no'] });
   });
 
   it('several answers are the registered form; with no form the options are numbered', () => {
@@ -45,7 +45,7 @@ describe('questionMessage: the control that fits the question', () => {
   });
 
   it('a control whose content is missing is a numbered text', () => {
-    const message = ask(before('employee_or_pension'), { contents: {} });
+    const message = ask(before('worked_as_employee'), { contents: {} });
     assert.equal(message.control, null);
     assert.match(message.body, /\n1\. כן\n2\. לא\n/);
   });
@@ -56,9 +56,53 @@ describe('questionMessage: the control that fits the question', () => {
   });
 
   it('the reply stands before the question, also inside the control', () => {
-    const message = ask(before('employee_or_pension'), { reply: 'עוד 2 דקות.' });
+    const message = ask(before('worked_as_employee'), { reply: 'עוד 2 דקות.' });
     assert.ok(message.body.startsWith('עוד 2 דקות.\n\n'));
     assert.equal(message.control!.variables[0], message.body);
+  });
+
+  // "Each question carries the fitting answer control": a text too long for a control is the numbered text.
+  /** A married client with a positive answer to every question: one option each, or every option of every question. */
+  const positive = (everyOption: boolean, text: string): QuestionnaireState => ({
+    questions: QUESTIONS,
+    answers: new Map(
+      QUESTIONS.map((x) => {
+        const options = x.options.filter((o) => !o.none && o.id !== 'no').map((o) => o.id);
+        const one = x.key.endsWith('self_employed_deposits') && everyOption ? ['both'] : options.slice(0, 1);
+        return [x.key, { optionIds: x.key === 'marital_status' ? ['married'] : x.kind === 'several' && everyOption ? options : one, text: x.kind === 'text' ? text : '' }];
+      }),
+    ),
+    approved: false,
+  });
+
+  it('a summary of a married client with "yes" to everything keeps its two buttons', () => {
+    const state = positive(false, 'זכיתי בפרס כספי בתחרות');
+    assert.equal(openQuestions(QUESTIONS, state.answers).length, 0);
+    const summary = ask(state);
+    assert.ok(summary.body.length > 700 && summary.body.length <= CONTROL_BODY_MAX, `${summary.body.length} characters`);
+    assert.deepEqual([summary.questionKey, summary.control?.kind, summary.control?.variables[0]], ['summary', 'two_buttons', summary.body]);
+  });
+
+  it('a summary too long for buttons is a plain text with its two answers numbered', () => {
+    const state = positive(true, 'מילה '.repeat(200));
+    assert.ok(summaryText(QUESTIONS, state.answers).length > CONTROL_BODY_MAX);
+    const summary = ask(state);
+    assert.equal(summary.control, null);
+    assert.deepEqual(summary.offered, [{ id: 'all_correct', label: 'הכל נכון' }, { id: 'needs_fix', label: 'צריך לתקן' }]);
+    assert.equal(summary.body, numberedText(summaryText(QUESTIONS, state.answers), summary.offered!, false));
+    assert.ok(summary.body.endsWith('1. הכל נכון\n2. צריך לתקן\n\nאפשר לענות במספר או במילים.'));
+    assert.ok(summary.body.length <= TEXT_BODY_MAX, `${summary.body.length} characters`);
+  });
+
+  it('a reply that takes the summary over 1,024 characters turns it into the numbered text', () => {
+    const state = positive(false, 'זכיתי בפרס כספי בתחרות');
+    const reply = 'ת'.repeat(300);
+    const summary = ask(state, { reply });
+    assert.ok(`${reply}\n\n${summaryText(QUESTIONS, state.answers)}`.length > CONTROL_BODY_MAX);
+    assert.equal(summary.control, null);
+    assert.ok(summary.body.startsWith(`${reply}\n\nאלה התשובות שקיבלתי:`));
+    assert.ok(summary.body.endsWith('אפשר לענות במספר או במילים.'));
+    assert.equal(ask(state, { reply: 'בסדר.' }).control?.kind, 'two_buttons');
   });
 
   it('after the last answer the summary is sent with two buttons; after the approval nothing is due', () => {

@@ -198,13 +198,28 @@ export function ruledOutTypes(questions: readonly IntakeQuestion[], answers: Giv
 
 /** A reply the planner writes before the next question: one or two short sentences. */
 export const REPLY_MAX = 300;
-/** WhatsApp's limit for a message with buttons, a list or a form. */
+/** WhatsApp's limit for a message with buttons, a list or a form: a longer text is sent as the numbered text. */
 export const CONTROL_BODY_MAX = 1024;
+/** Twilio's limit for a plain WhatsApp text. */
+export const TEXT_BODY_MAX = 1600;
 
-/** How long the reply before the due message may be: the summary may leave less room than REPLY_MAX. */
+/** A text with its offered answers numbered under it: what is sent when no form or control can be used. */
+export function numberedText(body: string, offered: readonly { label: string }[], several: boolean): string {
+  const hint = several ? 'אפשר לענות במספרים, למשל: 1, 3 - או במילים.' : 'אפשר לענות במספר או במילים.';
+  return `${body}\n\n${offered.map((o, i) => `${i + 1}. ${o.label}`).join('\n')}\n\n${hint}`;
+}
+
+/**
+ * How long the reply before the due message may be. A long summary leaves less
+ * room than REPLY_MAX: with the reply it must still fit a plain text, its two
+ * answers numbered under it (openspec `questionnaire-conversation`, "Each
+ * question carries the fitting answer control").
+ */
 export function replyMax(state: QuestionnaireState): number {
-  const step = stepOf(state);
-  return step.kind === 'summary' ? Math.max(0, Math.min(REPLY_MAX, CONTROL_BODY_MAX - summaryText(state.questions, state.answers).length - 2)) : REPLY_MAX;
+  if (stepOf(state).kind !== 'summary') return REPLY_MAX;
+  const offered = SUMMARY_QUESTION.options.map((o) => ({ label: o.labelHe }));
+  const whole = numberedText(summaryText(state.questions, state.answers), offered, false).length;
+  return Math.max(0, Math.min(REPLY_MAX, TEXT_BODY_MAX - whole - 2));
 }
 
 /** A client's message, as far as it may be an answer code can read without a model. */

@@ -205,11 +205,11 @@ describe('intake questions', () => {
   const lineOf = (lines: string[], key: string): string => lines.find((l) => l.startsWith(`[key: ${key}] `))!;
 
   it('the section shows each question with its kind, options, document types and state', () => {
-    const lines = section({ marital_status: ['single'], employee_or_pension: ['yes'] }, false, 'own_business');
+    const lines = section({ marital_status: ['single'], worked_as_employee: ['yes'] }, false, 'own_business');
     assert.equal(lines.filter((l) => l.startsWith('[key: ')).length, questions.length);
     assert.ok(lineOf(lines, 'marital_status').endsWith('| kind: one | options: married = נשוי/אה, single = רווק/ה, divorced = גרוש/ה, widowed = אלמן/ה | decides: none | ANSWERED: single'));
-    assert.ok(lineOf(lines, 'employee_or_pension').endsWith('| decides: ar_form_106, ar_pension_106 | ANSWERED: yes'));
-    assert.ok(lineOf(lines, 'spouse_employee_or_pension').endsWith('| NOT DUE (asked only when marital_status is married)'));
+    assert.ok(lineOf(lines, 'worked_as_employee').endsWith('| decides: ar_form_106 | ANSWERED: yes'));
+    assert.ok(lineOf(lines, 'spouse_worked_as_employee').endsWith('| NOT DUE (asked only when marital_status is married)'));
     assert.ok(lineOf(lines, 'own_business').endsWith('| ASKED LAST, WAITING FOR THE ANSWER'));
     assert.ok(lineOf(lines, 'rent_income').endsWith('| NOT ANSWERED'));
     assert.ok(!lineOf(lines, 'tax_credits_other').includes('options:'));
@@ -260,16 +260,16 @@ describe('intake questions', () => {
   };
 
   it('judgeRecordAnswer accepts options of the question with a real quote, and names the message', () => {
-    assert.deepEqual(judgeRecordAnswer(call('employee_or_pension', ['yes'], WORKED, 'אינטל וצ׳ק פוינט'), ctx(), freshRunState()), {
+    assert.deepEqual(judgeRecordAnswer(call('worked_as_employee', ['yes'], WORKED, 'אינטל וצ׳ק פוינט'), ctx(), freshRunState()), {
       ok: true,
-      value: { questionKey: 'employee_or_pension', optionIds: ['yes'], text: 'אינטל וצ׳ק פוינט', answer: 'כן - אינטל וצ׳ק פוינט', quote: WORKED, messageId: 'msg-1' },
+      value: { questionKey: 'worked_as_employee', optionIds: ['yes'], text: 'אינטל וצ׳ק פוינט', answer: 'כן - אינטל וצ׳ק פוינט', quote: WORKED, messageId: 'msg-1' },
     });
   });
 
   it('judgeRecordAnswer refuses options that cannot be the answer', () => {
-    assert.match(refusal(call('employee_or_pension', [])), /no option was given — the options are: yes, no/);
-    assert.match(refusal(call('employee_or_pension', ['maybe'])), /does not belong to this question/);
-    assert.match(refusal(call('employee_or_pension', ['yes', 'no'])), /exactly one option/);
+    assert.match(refusal(call('worked_as_employee', [])), /no option was given — the options are: yes, no/);
+    assert.match(refusal(call('worked_as_employee', ['maybe'])), /does not belong to this question/);
+    assert.match(refusal(call('worked_as_employee', ['yes', 'no'])), /exactly one option/);
     assert.match(refusal(call('tax_credits', ['donations', 'none'])), /cannot stand together/);
     const other = { questionnaire: questionnaireOf({ tax_credits: ['other'] }, false) };
     assert.match(refusal(call('tax_credits_other', []), other), /the answer is empty/);
@@ -277,19 +277,22 @@ describe('intake questions', () => {
   });
 
   it('judgeRecordAnswer refuses a question that is not asked of this client, an unknown key and a type without questions', () => {
-    assert.match(refusal(call('spouse_employee_or_pension', ['yes'])), /asked only when marital_status is answered with married/);
-    assert.match(refusal(call('salary', ['yes'])), /"salary" is not a question key — the keys are: marital_status, employee_or_pension, /);
-    assert.match(refusal(call('employee_or_pension', ['yes']), { questionnaire: undefined }), /no intake questions/);
+    assert.match(refusal(call('spouse_worked_as_employee', ['yes'])), /asked only when marital_status is answered with married/);
+    assert.match(refusal(call('salary', ['yes'])), /"salary" is not a question key — the keys are: marital_status, worked_as_employee, /);
+    // openspec `intake-questions`, "Retired key of the combined question": refused like any unknown key, with the valid keys.
+    const retired = refusal(call('employee_or_pension', ['yes']));
+    assert.match(retired, /"employee_or_pension" is not a question key — the keys are: marital_status, worked_as_employee, spouse_worked_as_employee, received_pension, spouse_received_pension, /);
+    assert.match(refusal(call('worked_as_employee', ['yes']), { questionnaire: undefined }), /no intake questions/);
   });
 
   it('judgeRecordAnswer refuses an invented quote, a withheld message and a second call for one question', () => {
-    assert.match(refusal(call('employee_or_pension', ['yes'], 'עבדתי במיקרוסופט')), /not contained verbatim in any message of the client/);
-    refusal(call('employee_or_pension', ['yes'], 'עבדתי בגוגל'));
-    assert.match(refusal(call('employee_or_pension', ['yes']), {}, new Set(['employee_or_pension'])), /twice in this turn/);
+    assert.match(refusal(call('worked_as_employee', ['yes'], 'עבדתי במיקרוסופט')), /not contained verbatim in any message of the client/);
+    refusal(call('worked_as_employee', ['yes'], 'עבדתי בגוגל'));
+    assert.match(refusal(call('worked_as_employee', ['yes']), {}, new Set(['worked_as_employee'])), /twice in this turn/);
   });
 
   it('the reply to the summary is recorded only when the summary is due', () => {
-    assert.match(refusal(call('summary', ['all_correct'])), /the summary was not sent yet — employee_or_pension is still unanswered/);
+    assert.match(refusal(call('summary', ['all_correct'])), /the summary was not sent yet — worked_as_employee is still unanswered/);
     assert.match(refusal(call('summary', ['all_correct']), { questionnaire: questionnaireOf(ALL_ANSWERED, true) }), /already approved/);
     assert.equal(judgeRecordAnswer(call('summary', ['all_correct']), ctx({ questionnaire: questionnaireOf(ALL_ANSWERED, false) }), freshRunState()).ok, true);
   });

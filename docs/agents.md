@@ -969,7 +969,7 @@ type ids alone live in the leaf `src/agents/collectorTypes.ts`
 | `maxSteps` | 12 (`MAX_TOOL_TURNS`) | 60 |
 | `followUps` | `'planner'` — the planner writes every message and picks its time | `{ everyDays: 7 }` — the planner only answers; code sends the first message and the weekly reminder |
 | `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — the office's fixed questionnaire, asked in the chat by code |
-| `questions` | none | `annualReport/questions.ts` (21 questions, some asked only after a certain answer; keys and option ids are stored, never rename one) |
+| `questions` | none | `annualReport/questions.ts` (28 questions, some asked only after a certain answer or only of a married client; keys and option ids are stored, never rename one) |
 | `forWorkHe`, `yearContextHe`, `dateRuleHe` | the 31.12 valuation date wording | the tax-year wording; no date rule |
 | `features` | downloads, company clarification, chat-stated facts | downloads, company clarification |
 | `fetchTypeKey` | identity | the fund sites' `pension_provident` / `study_fund` map to `ar_pension_provident` / `ar_study_fund` |
@@ -1064,7 +1064,20 @@ the first matching item as before.
 **Intake questions** (`intake: 'questions'`): code sends the questions one
 by one with buttons, a list or a form, and stores an answer the client chose
 with no model call; the planner reads only what the client writes in their own
-words (`docs/pipeline.md`, part J). The answers live in `client_answers`
+words (`docs/pipeline.md`, part J). The list holds 28 questions (openspec
+`split-employee-pension-question`, 2026-12-20). Seven subjects are asked about
+one person at a time: work as an employee, a pension, a business, deposits as
+self-employed, private life insurance, securities and grants each have a
+question about the client and, for a married client, a question about the
+spouse directly after it (keys `spouse_...`). So each document type is decided
+by the answers about it, for both persons (`TYPE_WANTED_BY`): a "yes" to the
+work question keeps only the employer's Form 106 open, and a "yes" to the
+pension question only the pension payer's. Seven other questions (the three
+about rent, income from abroad, a sale of an asset, tax credits, other income)
+are one question for both, with a second text for a client who is not married
+(`textAloneHe`). A yes-or-no question opens with "האם". The two combined
+work-or-pension keys are retired (`RETIRED_QUESTION_KEYS`): an answer stored
+under one counts nowhere. The answers live in `client_answers`
 (migrations 093 and 104: one row per client and question — the readable
 answer, the chosen option ids, the free text, `tap` or `text`, the quote, the
 message it came from). The planner sees them in the INTAKE QUESTIONS AND
@@ -1077,7 +1090,13 @@ marks the types the answers rule out as not required, and only then the
 documents are collected. The forms of the questions with several answers are
 made by hand in WhatsApp Manager and registered per WhatsApp Business Account
 on `#/agents/annual_report_assistant/forms` (`wa_question_forms`); without a
-form the answers are numbered in the text. `GET /clients/:id/answers` serves
+form the answers are numbered in the text. The same numbered text is sent when
+the whole text is longer than WhatsApp allows with a control (1,024
+characters, `CONTROL_BODY_MAX`): with 28 questions the longest summary has
+1,280, so it goes out as a plain text that ends with "1. הכל נכון" and
+"2. צריך לתקן", and the client answers with the number or in words
+(`askWith`; `replyMax` keeps the planner's reply before it short enough for
+a plain message of 1,600). `GET /clients/:id/answers` serves
 every question asked of this client with its answer and the state of the
 questionnaire (`annualReport/answersView.ts`); it answers 404 for a type
 without questions. The web shows it as the "answers" tab

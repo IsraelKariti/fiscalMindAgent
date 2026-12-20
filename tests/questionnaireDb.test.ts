@@ -82,7 +82,7 @@ describe('questionnaire taps (DB)', { skip: enabled ? false : 'run with `npm run
   });
 
   const ANSWERED: Record<string, string[]> = {
-    marital_status: ['single'], employee_or_pension: ['yes'], own_business: ['no'], ni_benefits: ['none'], private_life_insurance: ['no'], rent_income: ['no'],
+    marital_status: ['single'], worked_as_employee: ['yes'], received_pension: ['no'], own_business: ['no'], ni_benefits: ['none'], private_life_insurance: ['no'], rent_income: ['no'],
     securities_investments: ['no'], income_abroad: ['no'], asset_sale: ['no'], tax_credits: ['none'], grants: ['none'], other_income: ['no'], note_to_advisor: ['no'],
   };
   const store = async (answers: Record<string, string[]>): Promise<void> => {
@@ -121,7 +121,7 @@ describe('questionnaire taps (DB)', { skip: enabled ? false : 'run with `npm run
     assert.ok(first!.wa_content_sid);
     await deliver();
     assert.equal(await receive('רווק/ה', { tapped: 'q:marital_status:single' }), true);
-    assert.equal(await due(), 'employee_or_pension');
+    assert.equal(await due(), 'worked_as_employee');
     assert.deepEqual(await answers(), { marital_status: ['single'] });
     const [stored] = await clientAnswers.listForClient(clientId);
     assert.deepEqual([stored!.source, stored!.answer], ['tap', 'רווק/ה']);
@@ -130,11 +130,11 @@ describe('questionnaire taps (DB)', { skip: enabled ? false : 'run with `npm run
   });
 
   test('a typed answer that equals an offered one is a tap; other words go to the planner', async () => {
-    await store({ marital_status: ['single'] });
+    await store({ marital_status: ['single'], received_pension: ['no'] });
     await receive('בוא נתחיל', { tapped: 'start' });
     await deliver();
     assert.equal(await receive('כן.'), true);
-    assert.deepEqual((await answers())['employee_or_pension'], ['yes']);
+    assert.deepEqual((await answers())['worked_as_employee'], ['yes']);
     await deliver();
     assert.equal(await receive('לא היה לי עסק, אבל עזרתי לאח שלי'), false);
     assert.equal((await answers())['own_business'], undefined);
@@ -166,7 +166,7 @@ describe('questionnaire taps (DB)', { skip: enabled ? false : 'run with `npm run
   });
 
   test('with no registered form the options are numbered, and numbers are read by code', async () => {
-    await store({ marital_status: ['single'], employee_or_pension: ['yes'] });
+    await store({ marital_status: ['single'], worked_as_employee: ['yes'], received_pension: ['no'] });
     await receive('לא', { tapped: 'q:own_business:no' });
     const [question] = await drafts();
     assert.equal(question!.question_key, 'ni_benefits');
@@ -179,7 +179,7 @@ describe('questionnaire taps (DB)', { skip: enabled ? false : 'run with `npm run
   });
 
   test('a form: the choices are stored and shown in Hebrew; "none" with another option is asked again', async () => {
-    await store({ marital_status: ['single'], employee_or_pension: ['yes'], own_business: ['no'] });
+    await store({ marital_status: ['single'], worked_as_employee: ['yes'], received_pension: ['no'], own_business: ['no'] });
     const form = (...optionIds: string[]) => ({ token: 'q:ni_benefits', formKey: 'ni_benefits', optionIds });
     await receive('', { form: form('reserve_duty', 'none') });
     assert.equal((await answers())['ni_benefits'], undefined);
@@ -224,7 +224,8 @@ describe('questionnaire taps (DB)', { skip: enabled ? false : 'run with `npm run
     assert.deepEqual(await drafts(), [], 'the planner writes the next message');
     assert.ok(await replan.queuedReplanUntil(clientId));
     const open = (await clientDocuments.listForClient(clientId)).filter((d) => d.status === 'unresolved').map((d) => d.type_key).sort();
-    assert.deepEqual(open, ['ar_foreign_broker_report', 'ar_foreign_income', 'ar_form_106', 'ar_other', 'ar_pension_106']);
+    // Work "yes" and pension "no": the employer's Form 106 stays open, the pension payer's does not.
+    assert.deepEqual(open, ['ar_foreign_broker_report', 'ar_foreign_income', 'ar_form_106', 'ar_other']);
     const evidence = Object.fromEntries((await clientDocuments.listForClient(clientId)).map((d) => [d.type_key, d.resolution_evidence]));
     assert.deepEqual(evidence['ar_form_161'], { source: 'not_asked' });
     assert.equal((evidence['ar_rental_contract'] as { source: string }).source, 'form');

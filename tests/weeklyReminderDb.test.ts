@@ -124,7 +124,7 @@ describe('weekly reminder (DB)', { skip: enabled ? false : 'run with `npm run te
 
   test('a question of the questionnaire is followed by the reminder a week later, as every message', async () => {
     const asked = await newClient('נועה לוי', false);
-    const draft = await messages.insertDraft(asked, { channel: 'whatsapp', subject: '', body: 'עבדת כשכיר?', planTrigger: 'questionnaire', questionKey: 'employee_or_pension' });
+    const draft = await messages.insertDraft(asked, { channel: 'whatsapp', subject: '', body: 'האם עבדת כשכיר/ה?', planTrigger: 'questionnaire', questionKey: 'worked_as_employee' });
     await messages.markSent(draft.id, { providerMessageId: `test-${draft.id}`, sentAt: deliveredAt });
     await setFutureMessage(asked, 'agent_message_sent');
     assert.equal((await reminders(asked)).length, 1);

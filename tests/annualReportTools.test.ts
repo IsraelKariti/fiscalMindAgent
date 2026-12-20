@@ -218,7 +218,7 @@ describe('a step', () => {
         attach('f1', 'd1'),
         leumi,
         intel,
-        answer('employee_or_pension', WORKED),
+        answer('worked_as_employee', WORKED),
       ],
       ctx as never,
     );
@@ -323,7 +323,7 @@ describe('a result names the next step', () => {
 
     it('not while a received file belongs to no line, a question is open, or the office was asked', async () => {
       assert.ok(!(await only({ ...last, files: [{ id: 'f1' }, { id: 'f2' }] }, attach('f1', 'doc-intel'))).includes('nothing is open'));
-      assert.ok(!(await only({ ...last, answered: { employee_or_pension: ['yes'] } }, attach('f1', 'doc-intel'))).includes('nothing is open'));
+      assert.ok(!(await only({ ...last, answered: { worked_as_employee: ['yes'] } }, attach('f1', 'doc-intel'))).includes('nothing is open'));
       const [results] = await play(startTestRun(last), [attach('f1', 'doc-intel'), askOffice]);
       assert.ok(!results!.join(' ').includes('nothing is open'));
       // A file that cannot be read, or that was cut into parts, does not wait for a line.
@@ -340,7 +340,7 @@ describe('refusals name only tools the type offers', () => {
     const run = startTestRun({ messages: { m1: WORKED }, lines: [INTEL_LINE], files: [{ id: 'f1' }] });
     const results = await play(
       run,
-      [answer('nope', WORKED), answer('employee_or_pension', 'מומצא'), answer('employee_or_pension', WORKED, []), answer('self_employed_deposits', WORKED, ['both']), askNext(), add({ name: INTEL }), notRequired('doc-intel', WORKED), remove('doc-ar_study_fund', WORKED)],
+      [answer('nope', WORKED), answer('worked_as_employee', 'מומצא'), answer('worked_as_employee', WORKED, []), answer('self_employed_deposits', WORKED, ['both']), askNext(), add({ name: INTEL }), notRequired('doc-intel', WORKED), remove('doc-ar_study_fund', WORKED)],
       [attach('f1', 'doc-ar_study_fund'), call('mark_document_as_received_outside_whatsapp', { document_id: 'doc-ar_study_fund' })],
       [call('set_managing_company_of_document', { document_id: 'doc-intel', company: 'הראל', evidence_message_id: 'm1', evidence_quote: WORKED })],
       [call('run_website_download_step', { action: 'client_agreed', provider: 'x', document_keys: [] }), call('stop_weekly_reminders', { reason: 'x' }), call('remove_future_reminder', { reason: 'x' })],

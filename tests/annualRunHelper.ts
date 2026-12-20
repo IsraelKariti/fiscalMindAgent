@@ -55,8 +55,8 @@ export const askNext = (reply = ''): ToolCall => call('ask_next_questionnaire_qu
 /** Every question a single employee with nothing else is asked, answered. */
 export const ALL_ANSWERED: Record<string, readonly string[] | string> = {
   marital_status: ['single'],
-  employee_or_pension: ['yes'],
-  ...Object.fromEntries(['own_business', 'private_life_insurance', 'rent_income', 'securities_investments', 'income_abroad', 'asset_sale', 'other_income', 'note_to_advisor'].map((key) => [key, ['no']])),
+  worked_as_employee: ['yes'],
+  ...Object.fromEntries(['received_pension', 'own_business', 'private_life_insurance', 'rent_income', 'securities_investments', 'income_abroad', 'asset_sale', 'other_income', 'note_to_advisor'].map((key) => [key, ['no']])),
   ...Object.fromEntries(['ni_benefits', 'tax_credits', 'grants'].map((key) => [key, ['none']])),
 };
 export const questionnaireOf = (answered: Record<string, readonly string[] | string>, approved: boolean): QuestionnaireState => ({

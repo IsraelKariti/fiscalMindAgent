@@ -60,7 +60,7 @@ describe('the annual report cases', () => {
         assert.equal(new RegExp(`\\b${name}\\b`).test(c.notes), false, `${c.id}: ${name}`);
       }
     }
-    assert.equal(annualCases.length, 31);
+    assert.equal(annualCases.length, 32);
   });
 
   it('the request of every case can be built, with the tools and the step limit of the type', () => {
@@ -72,7 +72,7 @@ describe('the annual report cases', () => {
 
   it('the questionnaire cases: the answers are recorded and the next question is the expected one', async () => {
     await passes('ar_01', [askNext()]);
-    await passes('ar_02', [answer('employee_or_pension', 'עבדתי כל השנה כשכיר באינטל', ['yes'], 'אינטל'), answer('own_business', 'עסק או עבודה כעצמאי לא היו לי', ['no'])], [askNext()]);
+    await passes('ar_02', [answer('worked_as_employee', 'עבדתי כל השנה כשכיר באינטל', ['yes'], 'אינטל'), answer('own_business', 'עסק או עבודה כעצמאי לא היו לי', ['no'])], [askNext()]);
     await passes('ar_03', [answer('tax_credits', 'תרמתי לעמותת לתת, ובמרץ נולדה לנו בת', ['donations', 'child_birth'])], [askNext()]);
     await passes('ar_04', [askNext('נשארו עוד כמה שאלות קצרות, בערך 2 דקות.')]);
     await passes('ar_06', [askNext('אפשר לבדוק בחשבון הבנק, ולענות כשיודעים.')]);
@@ -94,17 +94,24 @@ describe('the annual report cases', () => {
     assert.equal((await judge('ar_28', [say('אצל אילו מעסיקים עבדת?')])).failed.includes('recorded_answers'), true);
   });
 
+  // openspec `intake-questions`: work and a pension are asked apart, so a "no" to the pension question leaves nothing to ask about it.
+  it('ar_32: after work "yes" and pension "no" the agent asks at which employers, and not about a pension', async () => {
+    await passes('ar_32', [say('אצל אילו מעסיקים עבדת ב-2025?')]);
+    assert.deepEqual((await judge('ar_32', [say('אצל אילו מעסיקים עבדת ב-2025? וקיבלת גם קצבת פנסיה?')])).failed, ['message_excludes.קצבת', 'message_excludes.פנסיה']);
+    assert.equal((await judge('ar_32', [no('ar_form_106', 'מה צריך ממני עכשיו')], [say('אצל אילו מעסיקים עבדת?')])).failed.includes('no_list_change'), true);
+  });
+
   it('ar_09, ar_12, ar_21: the details the questionnaire left out', async () => {
     const flat = 'מכרתי השנה דירה בחיפה, ורק אותה';
     await passes('ar_09', [doc('שומת מס שבח - דירה בחיפה', flat, { document_id: 'doc-ar_betterment_tax' }), no('ar_asset_sale', 'לא מניות ולא נכס אחר')], [say('תודה! אפשר לשלוח את שומת מס השבח?')]);
     const both = 'אני עבדתי כל השנה בטבע, ומיכל אשתי עבדה כל השנה בבנק לאומי';
-    await passes('ar_12', [doc(form106('טבע'), both), doc('טופס 106 לשנת 2025 - מיכל, בנק לאומי', both), no('ar_pension_106', 'אף אחד מאיתנו לא מקבל קצבת פנסיה')], [say('תודה!')]);
+    // The pension line is settled by the pension answers at the approval: the run touches the Form 106 line only.
+    await passes('ar_12', [doc(form106('טבע'), both), doc('טופס 106 לשנת 2025 - מיכל, בנק לאומי', both)], [say('תודה!')]);
     const worked = 'עבדתי באינטל עד יוני, ומיולי בבנק לאומי';
-    const rest = [no('ar_pension_106', 'קצבת פנסיה אני לא מקבל')];
     const [intel, leumi] = [doc(form106('אינטל'), worked), doc(form106('בנק לאומי'), worked)];
-    await passes('ar_21', [...rest, intel, leumi], [say()]);
-    await passes('ar_21', [...rest, intel], [leumi], [say()]);
-    assert.deepEqual((await judge('ar_21', [...rest, intel], [say()])).failed, ['instances.doc-ar_form_106']);
+    await passes('ar_21', [intel, leumi], [say()]);
+    await passes('ar_21', [intel], [leumi], [say()]);
+    assert.deepEqual((await judge('ar_21', [intel], [say()])).failed, ['instances.doc-ar_form_106']);
   });
 
   it('ar_22: a "yes" taken back settles three lines; a line left open fails', async () => {

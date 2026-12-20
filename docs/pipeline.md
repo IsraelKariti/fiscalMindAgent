@@ -329,7 +329,11 @@ their work waits, by the rules of section H.
 
 ## J. The fixed questionnaire of the annual report (openspec `questionnaire-conversation`)
 
-Code asks the office's questions one by one, with buttons, a list or a form.
+Code asks the 28 questions one by one, with buttons, a list or a form. Work as
+an employee, a pension, a business, deposits as self-employed, life insurance,
+securities and grants are each asked about one person: the client, and then
+the spouse of a married client, directly after (openspec
+`split-employee-pension-question`).
 The planner runs only for what the client writes in their own words. The next
 message is computed from the stored answers every time; no "current question"
 is stored. `AR` = `agents/annualReport/`.
@@ -344,7 +348,8 @@ is stored. `AR` = `agents/annualReport/`.
 | `record_tapped_answer`: store the answer; the readable text replaces the body of a form reply; a changed answer takes back "something is wrong" | `AR/questionnaireInbound.ts` · `storeTap`, `recordTapStep` |
 | Send the next message after a tap, unless the client is paused or a message in the client's own words still waits for the planner | `AR/questionnaireInbound.ts` · `sendAfterTap` |
 | `send_questionnaire_message`: build the message and schedule it at once; its words are fixed, so review mode does not hold it, unless the planner wrote a reply before the question | `AR/questionnaireSend.ts` · `scheduleQuestionnaireMessage` (`loadQuestionnaireState`) |
-| Which control: two buttons, a list of four, a form, numbered text, or plain text | `AR/questionMessage.ts` · `questionMessage` (`numberedText`) |
+| Which control: two buttons, a list of four, a form, numbered text, or plain text. A text longer than 1,024 characters (`CONTROL_BODY_MAX`; in practice a long summary) gets no control: it is the numbered text | `AR/questionMessage.ts` · `questionMessage` → `askWith` (`AR/questionnaire.ts` · `numberedText`) |
+| How long the planner's reply before the due message may be: 300 characters, less before a long summary, so the whole text fits a plain message of 1,600 | `AR/questionnaire.ts` · `replyMax` |
 | Which registered forms may be used: only those whose options still match the code | `AR/questionForms.ts` · `currentForms`, `questionFormHash` |
 | Send the question, inside the 24-hour window only; a form WhatsApp refuses becomes the numbered text | `queue/sendQuestion.ts` · `sendQuestion` (from `queue/sendMessageWorker.ts`) |
 | The planner ends its run with the next question, after an optional short reply: `ask_next_questionnaire_question` | `DOC/plan.ts` · `askNextQuestion` |

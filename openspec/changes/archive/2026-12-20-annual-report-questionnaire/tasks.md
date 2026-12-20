@@ -60,3 +60,7 @@
 - [x] 10.3 Owner: approve the new `annual_report_intro` (text of question 0, three buttons) in Twilio and give the SID; seed it. Verify: the local database holds the template
 - [x] 10.4 Owner: create and publish the three forms in Meta and enter their ids. Verify: the admin tab shows all three as registered
 - [ ] 10.5 Live check on the dev stack with a test client, step by step with the owner: only taps; only free text; a mix with a question in the middle; a correction at the summary. Verify: the answers tab matches each conversation, and the agent asks for the right documents after "הכל נכון"
+
+## Archived
+
+Archived 2026-12-20 at the owner's request. The unticked tasks above are steps of the owner (a paid AI test run that needs a yes, checks on a phone); they were not done before the archive.

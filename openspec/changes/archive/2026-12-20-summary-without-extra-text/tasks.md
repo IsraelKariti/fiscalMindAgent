@@ -20,3 +20,7 @@
 ## 4. Check on a phone
 
 - [ ] 4.1 The owner answers in words: the work question with an employer name, and the tax credits question with two credits and nothing more. Then the owner finishes the questionnaire and approves the summary. Verify: the summary line of the work says only "כן"; in the answers tab the work answer shows the employer name and the tax credits answer shows no added text; after the approval the agent asks for Form 106 of that employer and does not ask "at which employers"
+
+## Archived
+
+Archived 2026-12-20 at the owner's request. The unticked tasks above are steps of the owner (a paid AI test run that needs a yes, checks on a phone); they were not done before the archive.

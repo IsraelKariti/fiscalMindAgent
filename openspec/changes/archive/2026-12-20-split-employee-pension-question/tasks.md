@@ -48,3 +48,7 @@
 - [ ] 6.2 The owner, on a new test client who is married: tap "לא" on the business question, "כן" on the spouse's business, "קרן השתלמות" on the spouse's deposits, "לא" on the life insurance question, "כן" on the spouse's life insurance, "לא" on the securities question, "כן" on the spouse's securities, and mark one grant in the spouse's grants question, finish and approve. Verify: the business question names no spouse; the spouse's grants question opens the same form as the client's; the summary has the five spouse lines; Form 867 stays open; the business books stay open, the study fund certificate stays open, the pension fund certificate is not needed and the insurance certificate stays open
 - [ ] 6.3 The owner, on a test client who answered the combined question before the change and has not approved the summary: answer the question that waits. Verify: the next question is "האם עבדת כשכיר/ה?", and the answers tab shows no card for the old answer
 - [ ] 6.4 Optional, the owner, on a married test client: mark every option in every form and write long texts in the three free-text questions. Verify: the summary arrives as one plain text with "1. הכל נכון" and "2. צריך לתקן" under it, and the answer "1" approves it
+
+## Archived
+
+Archived 2026-12-20 at the owner's request. The unticked tasks above are steps of the owner (a paid AI test run that needs a yes, checks on a phone); they were not done before the archive.

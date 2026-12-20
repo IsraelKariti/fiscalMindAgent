@@ -19,3 +19,7 @@
 - [x] 4.1 Describe the file and its route in `docs/agents.md`. Verify: the text names the route and both modules.
 - [x] 4.2 Run `npm run typecheck`, `npm test`, `npm run test:db`, the web build, and the compiled module from `dist/`. Verify: all pass and the compiled module makes a file.
 - [ ] 4.3 Check with the owner, step by step: the button on the test client, the file on the computer and in print, and then the same on the sandbox. Verify: the owner confirms the look.
+
+## Archived
+
+Archived 2026-12-20 at the owner's request. The unticked tasks above are steps of the owner (a paid AI test run that needs a yes, checks on a phone); they were not done before the archive.

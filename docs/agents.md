@@ -1361,6 +1361,29 @@ tenancy / admin impersonation / monday token auth.
   held rows included — the admin conversation viewer),
   `GET /api/admin/llm-calls` + `GET /api/admin/llm-calls/:id` (the per-call
   log browser, payloads only on the detail route).
+  Model comparison (110, openspec `admin-model-comparison`; screen
+  "השוואת מודלים" at `#/compare` and `#/compare/<callId>`, after the LLM calls
+  tab, `web/src/components/admin/AdminCompare.tsx`): the admin loads a planner
+  call by its link and sends the stored request of one of its turns
+  (`llm_calls.sent_bodies[turn - 1]`) again with ONLY `model` replaced
+  (`rerunBodyOf`, `src/llm/callRerun.ts`), then reads the original answer (left)
+  and the new one (right) side by side. Routes, all `requireAdmin`:
+  `GET /api/admin/llm-calls/:id/rerun-options` (can it be rerun, how many turns
+  store a request, which models), `POST /api/admin/llm-calls/:id/rerun`
+  (`{ model, turn }` → the saved run; 409 with `reason`, 400, or 502 with the
+  provider's text), `GET /api/admin/llm-calls/:id/reruns` (a call's saved
+  runs), `GET /api/admin/llm-call-reruns` (the calls that have saved runs).
+  Rules of a rerun (`executeRerun`): planner calls of Anthropic only, on the
+  Anthropic models of the model list; sent once through `sendAnthropicBody`
+  with a 180 s limit, no retry and no backup model; on the platform's own
+  `ANTHROPIC_API_KEY`, never an accountant's dedicated key; no tool runs,
+  nothing reaches the client and the planner is not woken. An answered rerun
+  is one row of `llm_call_reruns` (answer, tokens, prices and cost at run time,
+  duration, admin; deleted with its call) — it is NOT a row of `llm_calls`, so
+  the usage screens, the client's cost, cost per version and the spend cap do
+  not count it. Every rerun that reached the provider also records the audit
+  event `admin.llm_call_rerun` (no client id, so it is not in a client's
+  trace). Production needs migration 110.
 
 ## Frontend (`web/src/agents/`)
 

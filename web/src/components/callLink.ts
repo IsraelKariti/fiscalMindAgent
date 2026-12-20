@@ -97,3 +97,28 @@ export function withNamedIds(args: unknown, names: CallNames | undefined): unkno
   }
   return out;
 }
+
+const UUID_ANYWHERE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * The call id of a pasted text (openspec `admin-model-comparison`): a call
+ * link from any host, or a bare id. It is the last id found in the text — the
+ * call id closes a call link — in lower case; null when the text holds none.
+ * The same rule as `npm run call`.
+ */
+export function callIdOfText(text: string): string | null {
+  return text.match(UUID_ANYWHERE)?.pop()?.toLowerCase() ?? null;
+}
+
+/**
+ * The turn the model comparison screen opens a call on: the turn of the call's
+ * newest saved run, so the admin lands on what was compared last; the first
+ * turn when nothing is saved.
+ */
+export function initialTurnOf(runs: readonly { turn: number; createdAt: string }[]): number {
+  let newest: { turn: number; createdAt: string } | null = null;
+  for (const run of runs) {
+    if (!newest || Date.parse(run.createdAt) > Date.parse(newest.createdAt)) newest = run;
+  }
+  return newest?.turn ?? 1;
+}

@@ -53,3 +53,13 @@ test('the RUN CONTEXT block has an address on the prompt tab', () => {
   assert.equal(hash, '#/agents/annual_report_assistant/prompt/run_context');
   assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'annual_report_assistant', section: 'run_context' });
 });
+
+// openspec `admin-model-comparison`: the model comparison screen and a loaded call each have an address.
+
+test('the model comparison screen has its own address, with and without a call', () => {
+  assert.deepEqual(parseHash('#/compare'), { screen: 'compare' });
+  assert.equal(routeHash({ screen: 'compare' }), '#/compare');
+  const hash = routeHash({ screen: 'compare', callId: 'f956f701-9637-4b87-b619-02f338b10925' });
+  assert.equal(hash, '#/compare/f956f701-9637-4b87-b619-02f338b10925');
+  assert.deepEqual(parseHash(hash), { screen: 'compare', callId: 'f956f701-9637-4b87-b619-02f338b10925' });
+});

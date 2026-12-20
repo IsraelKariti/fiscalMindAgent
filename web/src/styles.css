@@ -7670,3 +7670,179 @@ div.llm-query-item > .llm-query-item-text {
   unicode-bidi: plaintext;
   text-align: start;
 }
+
+/* Admin → model comparison (#/compare, openspec `admin-model-comparison`): the
+   original answer on the physical left, the rerun on the physical right. */
+.compare-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.compare-page .card {
+  margin: 0;
+}
+.compare-lead {
+  margin: 0;
+  max-width: 900px;
+}
+.compare-link {
+  display: flex;
+  gap: 10px;
+}
+.compare-link input {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.compare-turns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.compare-turns .admin-toolbar {
+  align-items: center;
+}
+.compare-turn-note {
+  margin: 0;
+  font-size: 13px;
+}
+/* Two equal halves; the row keeps left-to-right order in the RTL app. */
+.compare-halves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.compare-half {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.compare-half-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.compare-half-head h3 {
+  margin: 0;
+}
+.compare-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 13px;
+}
+.compare-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.compare-run-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.compare-run-row .dropdown {
+  min-width: 240px;
+}
+.compare-paid-note {
+  font-size: 13px;
+}
+.compare-running {
+  margin: 0;
+  color: var(--pending);
+}
+.compare-run-error {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.compare-run-error pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 13px;
+}
+.compare-saved-runs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.compare-run-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.compare-run-chips .chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: inherit;
+}
+.compare-run-chips .chip .muted {
+  font-size: 12px;
+}
+.compare-cost-unknown {
+  margin: 0;
+  font-size: 13px;
+}
+.compare-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.compare-saved h3 {
+  margin: 0;
+}
+.compare-saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.compare-saved-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.compare-saved-card:hover {
+  border-color: var(--primary);
+}
+.compare-saved-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.compare-saved-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 13px;
+}
+.compare-saved-models {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+/* A narrow window stacks the halves: the original first, the rerun under it. */
+@media (max-width: 900px) {
+  .compare-halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -972,6 +972,58 @@ export interface LlmCallPayload {
   bodies: unknown[] | null;
 }
 
+/** Why the model comparison screen cannot send a call again (openspec `admin-model-comparison`), in the order the conditions are checked. */
+export type RerunRefusal = 'not_planner' | 'no_stored_request' | 'provider_not_supported';
+
+/** Whether a call can be rerun: the number of its turns that store a request and the models it can be sent to, or why not. */
+export type RerunOptions = { rerunnable: true; turns: number; models: string[] } | { rerunnable: false; reason: RerunRefusal };
+
+/**
+ * One saved rerun: the stored request of one turn of a planner call, sent
+ * again with only the model changed. The token and price fields carry the
+ * names of a call, so the same token tiles show both sides.
+ */
+export interface LlmCallRerun {
+  id: string;
+  createdAt: string;
+  callId: string;
+  /** The model turn that was sent again (1-based). */
+  turn: number;
+  /** The model of the original call, and the model this run was sent to. */
+  fromModel: string;
+  model: string;
+  /** The answer, in the format of a call's `response`: a JSON list of text and tool-call items. */
+  response: string;
+  durationMs: number;
+  inputTokens: number;
+  outputTokens: number;
+  thinkingTokens: number;
+  cachedTokens: number;
+  cacheWriteTokens: number;
+  cacheWrite5mTokens: number;
+  cacheWrite1hTokens: number;
+  inputPricePerToken: number | null;
+  outputPricePerToken: number | null;
+  thinkingPricePerToken: number | null;
+  cachedPricePerToken: number | null;
+  cacheWrite5mPricePerToken: number | null;
+  cacheWrite1hPricePerToken: number | null;
+  /** At the model's prices when the run was made; null when the price list had no entry. */
+  cost: number | null;
+}
+
+/** One call that has saved reruns, as the list of the model comparison screen shows it. */
+export interface RerunCall {
+  callId: string;
+  callCreatedAt: string;
+  clientName: string | null;
+  /** The model of the original call. */
+  fromModel: string;
+  /** The models the call was rerun on, each once, the newest run first. */
+  models: string[];
+  lastRunAt: string;
+}
+
 /** How one part of a planner call's first turn met the prompt cache (openspec `planner-cache-block-map`). */
 export type CacheMapPartStatus = 'read' | 'stored_1h' | 'stored_5m' | 'not_stored';
 
@@ -1886,6 +1938,16 @@ export const api = {
   adminGetLlmCall: (id: string) => request<{ call: LlmCallDetail }>(`/admin/llm-calls/${id}`),
   /** The raw request bodies of a planner call, loaded when the modal's raw-request section opens. */
   adminGetLlmCallPayload: (id: string) => request<LlmCallPayload>(`/admin/llm-calls/${id}/payload`),
+  /** The model comparison screen (openspec `admin-model-comparison`): whether a call can be sent again, and on which models. */
+  adminGetRerunOptions: (id: string) => request<RerunOptions>(`/admin/llm-calls/${id}/rerun-options`),
+  /** Sends the stored request of one turn again with only the model changed; a paid call that can take minutes. Returns the saved run. */
+  adminRerunLlmCall: (id: string, body: { model: string; turn: number }) =>
+    request<{ run: LlmCallRerun }>(`/admin/llm-calls/${id}/rerun`, { method: 'POST', body: JSON.stringify(body) }),
+  /** Every saved rerun of one call, all its turns, newest first. */
+  adminListCallReruns: (id: string) => request<{ runs: LlmCallRerun[] }>(`/admin/llm-calls/${id}/reruns`),
+  /** The calls that have saved reruns, by their newest run; `before` is the previous page's `nextBefore`. */
+  adminListRerunCalls: (before?: string) =>
+    request<{ calls: RerunCall[]; nextBefore: string | null }>(`/admin/llm-call-reruns${before ? `?before=${encodeURIComponent(before)}` : ''}`),
   /** The file an LLM call read, by call id — the call-keyed twins of the step file helpers above. */
   adminGetCallFile: (callId: string) => request<{ file: StepFile }>(`/admin/llm-calls/${callId}/file`),
   adminCallFileViewUrl: (callId: string) => `${transport.basePath}/admin/llm-calls/${callId}/file/view`,

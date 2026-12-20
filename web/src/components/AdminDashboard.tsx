@@ -6,6 +6,7 @@ import { AccountantsTable } from './admin/AccountantsTable';
 import { AdminAgents } from './admin/AdminAgents';
 import { AdminAgentType } from './admin/AdminAgentType';
 import { AdminAudit } from './admin/AdminAudit';
+import { AdminCompare } from './admin/AdminCompare';
 import { AdminLlmCalls } from './admin/AdminLlmCalls';
 import { AdminLlmStages } from './admin/AdminLlmStages';
 import { AdminOverview } from './admin/AdminOverview';
@@ -93,6 +94,7 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
     route.screen === 'audit' ||
     route.screen === 'review' ||
     route.screen === 'llmCalls' ||
+    route.screen === 'compare' ||
     route.screen === 'llmStages' ||
     route.screen === 'overview' ||
     route.screen === 'agents' ||
@@ -120,8 +122,8 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
         </div>
       </header>
 
-      {/* The agent type screen holds long prompt text: it uses the whole width (openspec `admin-agent-type-page`). */}
-      <main className={`admin-main ${route.screen === 'agentType' ? 'admin-main-wide' : ''}`}>
+      {/* The agent type screen holds long prompt text, and the model comparison screen two answers side by side: both use the whole width (openspec `admin-agent-type-page`, `admin-model-comparison`). */}
+      <main className={`admin-main ${route.screen === 'agentType' || route.screen === 'compare' ? 'admin-main-wide' : ''}`}>
         {/* A held model provider (openspec `llm-provider-outage`): red bar on every admin page, hidden otherwise. */}
         <OutageBar />
         <nav className="client-tabs" role="tablist">
@@ -216,6 +218,14 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
             {t.adminLlmCallsTab}
           </button>
           <button
+            className={`client-tab ${activeTab === 'compare' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'compare'}
+            onClick={() => navigate({ screen: 'compare' })}
+          >
+            {t.adminCompareTab}
+          </button>
+          <button
             className={`client-tab ${activeTab === 'llmStages' ? 'active' : ''}`}
             role="tab"
             aria-selected={activeTab === 'llmStages'}
@@ -294,6 +304,10 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
             viewingCallId={route.callId ?? null}
             onViewCall={(callId) => navigate(callId ? { screen: 'llmCalls', callId } : { screen: 'llmCalls' })}
           />
+        )}
+
+        {route.screen === 'compare' && (
+          <AdminCompare callId={route.callId ?? null} onOpenCall={(callId) => navigate(callId ? { screen: 'compare', callId } : { screen: 'compare' })} />
         )}
 
         {route.screen === 'llmStages' && <AdminLlmStages onViewCalls={() => navigate({ screen: 'llmCalls' })} />}

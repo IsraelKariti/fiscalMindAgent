@@ -5,6 +5,13 @@ import { llmStagesOfAgentType } from '../agents/shared/collectorProfile.js';
 import { turnUsagesOf } from '../llm/turnUsage.js';
 import { cacheMapViewOfCallRow, type CacheMapView } from '../llm/cacheBlockMap.js';
 import { SENT_BODY_PURPOSES } from '../llm/requestLog.js';
+import { cacheTtlOfBody, executeRerun, rerunEligibility, rerunModelsFor, type RerunAnswer, type RerunDeps } from '../llm/callRerun.js';
+import { sendAnthropicBody } from '../llm/anthropic.js';
+import { usageFromResponse } from '../llm/generate.js';
+import { availableModelOptions } from '../llm/modelSettings.js';
+import { getPricingForModel } from '../llm/pricing.js';
+import { recordAudit } from '../audit/audit.js';
+import * as llmCallReruns from '../db/queries/llmCallReruns.js';
 import type { RequestHandler } from 'express';
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as auditEvents from '../db/queries/auditEvents.js';
@@ -404,6 +411,152 @@ export const adminGetLlmCallPayload: RequestHandler = async (req, res) => {
     return;
   }
   res.json({ provider: row.provider, bodies: Array.isArray(row.sent_bodies) && row.sent_bodies.length > 0 ? row.sent_bodies : null });
+};
+
+/** The longest a rerun waits for the provider: under the 230 s limit of the Azure front end, so the route answers first. */
+const RERUN_TIMEOUT_MS = 180_000;
+
+/** A saved rerun as the comparison screen reads it: the field names of a call, so the same token tiles show both sides. */
+function toAdminRerun(r: llmCallReruns.LlmCallRerunRow) {
+  return {
+    id: r.id,
+    createdAt: r.created_at,
+    callId: r.call_id,
+    turn: r.turn,
+    fromModel: r.from_model,
+    model: r.model,
+    response: r.response,
+    durationMs: r.duration_ms,
+    inputTokens: r.input_tokens,
+    outputTokens: r.output_tokens,
+    thinkingTokens: r.thinking_tokens,
+    cachedTokens: r.cached_tokens,
+    cacheWriteTokens: r.cache_write_5m_tokens + r.cache_write_1h_tokens,
+    cacheWrite5mTokens: r.cache_write_5m_tokens,
+    cacheWrite1hTokens: r.cache_write_1h_tokens,
+    inputPricePerToken: r.input_price_per_token,
+    outputPricePerToken: r.output_price_per_token,
+    thinkingPricePerToken: r.thinking_price_per_token,
+    cachedPricePerToken: r.cached_price_per_token,
+    cacheWrite5mPricePerToken: r.cache_write_5m_price_per_token,
+    cacheWrite1hPricePerToken: r.cache_write_1h_price_per_token,
+    cost: r.cost,
+  };
+}
+
+/**
+ * GET /api/admin/llm-calls/:id/rerun-options — whether the model comparison
+ * screen can send this call again, how many of its turns store a request, and
+ * the models it can be sent to (openspec `admin-model-comparison`). Never
+ * returns a request body.
+ */
+export const adminGetLlmCallRerunOptions: RequestHandler = async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.id);
+  const row = id.success ? await llmCalls.getSentBodies(id.data) : null;
+  if (!row) {
+    res.status(404).json({ error: 'Call not found.' });
+    return;
+  }
+  const eligibility = rerunEligibility({ purpose: row.purpose, provider: row.provider, sentBodies: row.sent_bodies });
+  if (!eligibility.ok) {
+    res.json({ rerunnable: false, reason: eligibility.reason });
+    return;
+  }
+  res.json({ rerunnable: true, turns: eligibility.turns, models: rerunModelsFor(row.provider, availableModelOptions()) });
+};
+
+const RerunBodySchema = z.object({ model: z.string().min(1).max(80), turn: z.number().int().min(1).max(1000) });
+
+/**
+ * What a rerun reads and writes for real: the stored call, the model list, the
+ * Anthropic send on the platform's own key (never an accountant's dedicated
+ * key — the rerun is the admin's experiment), the price list, the reruns table
+ * and the audit trail. The audit event carries no client id, so it stays out
+ * of the client's conversation trace.
+ */
+function rerunDeps(adminUserId: string | null): RerunDeps<llmCallReruns.LlmCallRerunRow> {
+  return {
+    getCall: (callId) => llmCalls.getSentBodies(callId),
+    availableModels: () => availableModelOptions(),
+    send: async (body) => {
+      const response = await sendAnthropicBody(body as unknown as Parameters<typeof sendAnthropicBody>[0], { timeoutMs: RERUN_TIMEOUT_MS, cacheTtl: cacheTtlOfBody(body) });
+      return { answer: response as RerunAnswer, usage: usageFromResponse(response) };
+    },
+    pricing: (model) => getPricingForModel(model),
+    save: (run) => llmCallReruns.insert(run),
+    audit: ({ callId, ...detail }) =>
+      recordAudit({ actorType: 'admin', action: 'admin.llm_call_rerun', actorUserId: adminUserId, targetType: 'llm_call', targetId: callId, detail }),
+    now: () => Date.now(),
+  };
+}
+
+/**
+ * POST /api/admin/llm-calls/:id/rerun — sends the stored request of one turn
+ * of a planner call again with only the model changed, saves the answer and
+ * returns it (openspec `admin-model-comparison`). The work is `executeRerun`
+ * (callRerun.ts): no tool runs, nothing reaches the client, no `llm_calls`
+ * row is written. 409 names why the call cannot be rerun; 400 a model or a
+ * turn outside what the call offers; 502 carries the provider's error text.
+ */
+export const adminRerunLlmCall: RequestHandler = async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.id);
+  if (!id.success) {
+    res.status(404).json({ error: 'Call not found.' });
+    return;
+  }
+  const parsed = RerunBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'A model and a turn are required.' });
+    return;
+  }
+  const adminUserId = req.realUserId ?? null;
+  const outcome = await executeRerun(rerunDeps(adminUserId), { callId: id.data, ...parsed.data, adminUserId });
+  if (outcome.status === 200) {
+    logger.info('llm call rerun', { adminUserId, callId: id.data, turn: parsed.data.turn, model: parsed.data.model, rerunId: outcome.run.id });
+    res.json({ run: toAdminRerun(outcome.run) });
+    return;
+  }
+  if (outcome.status === 404) res.status(404).json({ error: 'Call not found.' });
+  else if (outcome.status === 409) res.status(409).json({ error: 'This call cannot be rerun.', reason: outcome.reason });
+  else res.status(outcome.status).json({ error: outcome.error });
+};
+
+/** GET /api/admin/llm-calls/:id/reruns — every saved rerun of one call, all its turns, newest first. */
+export const adminListLlmCallReruns: RequestHandler = async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.id);
+  if (!id.success) {
+    res.status(404).json({ error: 'Call not found.' });
+    return;
+  }
+  res.json({ runs: (await llmCallReruns.listForCall(id.data)).map(toAdminRerun) });
+};
+
+const RerunCallsQuerySchema = z.object({ before: z.coerce.date().optional() });
+const RERUN_CALLS_PAGE = 50;
+
+/**
+ * GET /api/admin/llm-call-reruns — the calls that have saved reruns, by their
+ * newest run, newest first, 50 per page; pass the last entry's `lastRunAt`
+ * back as ?before= for the next page. No answers in this list.
+ */
+export const adminListRerunCalls: RequestHandler = async (req, res) => {
+  const parsed = RerunCallsQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid filters.' });
+    return;
+  }
+  const rows = await llmCallReruns.listCalls({ before: parsed.data.before, limit: RERUN_CALLS_PAGE });
+  res.json({
+    calls: rows.map((r) => ({
+      callId: r.call_id,
+      callCreatedAt: r.call_created_at,
+      clientName: r.client_name,
+      fromModel: r.from_model,
+      models: r.models,
+      lastRunAt: r.last_run_at,
+    })),
+    nextBefore: rows.length === RERUN_CALLS_PAGE ? (rows[rows.length - 1]?.last_run_at ?? null) : null,
+  });
 };
 
 /** The cache map of a call as the call page shows it; null when the call gets none. */

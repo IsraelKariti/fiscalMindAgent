@@ -199,11 +199,31 @@ export async function generateContentAnthropic(
 ): Promise<GenerateContentResponse> {
   const body = anthropicBodyOf(request);
   onBody?.(body);
-  const response = await getClient(apiKey).messages.create(body, { timeout: request.config?.httpOptions?.timeout });
-  // The lifetime of the cache mark, from the same rule the call row records (wireRequest.ts).
-  const cacheTtl = sentCacheTtlOf('anthropic', request);
-  const jsonSchema = request.config?.responseJsonSchema;
-  return anthropicAnswerOf(response, jsonSchema, cacheTtl);
+  return sendAnthropicBody(body, {
+    apiKey,
+    timeoutMs: request.config?.httpOptions?.timeout,
+    jsonSchema: request.config?.responseJsonSchema,
+    // The lifetime of the cache mark, from the same rule the call row records (wireRequest.ts).
+    cacheTtl: sentCacheTtlOf('anthropic', request),
+  });
+}
+
+/**
+ * Sends a ready Messages API body and returns the Gemini-shaped answer: the
+ * one send path of this adapter. `generateContentAnthropic` builds its body
+ * and comes here; the rerun of a stored call (openspec
+ * `admin-model-comparison`, callRerun.ts) comes here with the stored body.
+ * One attempt, no retry — the caller owns that policy. `jsonSchema` is the
+ * declared schema of a form-answer stage (its omitted nulls are put back);
+ * `cacheTtl` is the lifetime the request asked for, used only when the
+ * provider's usage block has no per-lifetime breakdown.
+ */
+export async function sendAnthropicBody(
+  body: Anthropic.MessageCreateParamsNonStreaming,
+  opts: { apiKey?: string; timeoutMs?: number; jsonSchema?: unknown; cacheTtl?: CacheTtl | null } = {},
+): Promise<GenerateContentResponse> {
+  const response = await getClient(opts.apiKey).messages.create(body, { timeout: opts.timeoutMs });
+  return anthropicAnswerOf(response, opts.jsonSchema, opts.cacheTtl ?? null);
 }
 
 /**

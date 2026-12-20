@@ -20,6 +20,32 @@ export type TurnQuery =
   | { kind: 'results'; results: { name: string; text: string | null }[] }
   | { kind: 'note'; text: string | null };
 
+/**
+ * The items of a tool-call answer: a JSON list of calls ({name, args, turn?,
+ * result?}) and, since the loop, text turns ({turn, text}); null when the
+ * response is anything else. A list with no call is not a tool-call answer
+ * (null), unless `textOnly` asks for it: the model comparison screen shows a
+ * rerun in which the model only wrote text.
+ */
+export function answerItemsOf(responseText: string, opts: { textOnly?: boolean } = {}): AnswerItem[] | null {
+  try {
+    const parsed = JSON.parse(responseText) as unknown;
+    if (!Array.isArray(parsed) || parsed.length === 0) return null;
+    const items: AnswerItem[] = [];
+    for (const c of parsed) {
+      if (typeof c !== 'object' || c === null) return null;
+      const o = c as { name?: unknown; args?: unknown; turn?: unknown; result?: unknown; text?: unknown };
+      const turn = typeof o.turn === 'number' ? { turn: o.turn } : {};
+      if (typeof o.name === 'string' && 'args' in o) items.push({ kind: 'call', name: o.name, args: o.args, ...turn, ...(typeof o.result === 'string' ? { result: o.result } : {}) });
+      else if (typeof o.text === 'string') items.push({ kind: 'text', text: o.text, ...turn });
+      else return null;
+    }
+    return opts.textOnly || items.some((i) => i.kind === 'call') ? items : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface CallTurn {
   turn: number;
   query: TurnQuery;

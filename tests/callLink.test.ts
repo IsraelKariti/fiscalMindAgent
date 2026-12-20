@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { callDetailsText, callLinkOf, isCallHash, parseCallHash, withNamedIds } from '../web/src/components/callLink.js';
+import { callDetailsText, callIdOfText, callLinkOf, initialTurnOf, isCallHash, parseCallHash, withNamedIds } from '../web/src/components/callLink.js';
 
 const ID = '7d1b2e6a-5c3f-4a9e-8b0d-2f4c6e8a1b3d';
 const ORIGIN = 'https://agent.fiscalmind.app';
@@ -129,4 +129,26 @@ test('withNamedIds: no names map (older server) or a non-object leaves the args 
   assert.deepEqual(withNamedIds(args, { documents: {}, files: {} }), args);
   assert.equal(withNamedIds('text', NAMES), 'text');
   assert.equal(withNamedIds(null, NAMES), null);
+});
+
+// openspec `admin-model-comparison`: the link field of the model comparison screen.
+
+test('callIdOfText: a call link of this host or of another one, and a bare id', () => {
+  assert.equal(callIdOfText(`${ORIGIN}/#/llm-calls/${ID}`), ID);
+  assert.equal(callIdOfText(`http://localhost:5173/#/llm-calls/${ID}`), ID);
+  assert.equal(callIdOfText(`  ${ID}\n`), ID);
+  assert.equal(callIdOfText(ID.toUpperCase()), ID);
+});
+
+test('callIdOfText: the last id of a text with several, null for a text with none', () => {
+  const other = '11111111-2222-4333-8444-555555555555';
+  assert.equal(callIdOfText(`${ORIGIN}/#/as/a@b.c/agents/${other}/llm-calls/${ID}`), ID);
+  assert.equal(callIdOfText('planner call from yesterday'), null);
+  assert.equal(callIdOfText(''), null);
+});
+
+test('initialTurnOf: the turn of the newest saved run, the first turn when nothing is saved', () => {
+  assert.equal(initialTurnOf([]), 1);
+  assert.equal(initialTurnOf([{ turn: 1, createdAt: '2026-12-19T10:00:00.000Z' }, { turn: 2, createdAt: '2026-12-20T10:00:00.000Z' }]), 2);
+  assert.equal(initialTurnOf([{ turn: 3, createdAt: '2026-12-20T10:00:00.000Z' }, { turn: 1, createdAt: '2026-12-20T11:00:00.000Z' }]), 1);
 });

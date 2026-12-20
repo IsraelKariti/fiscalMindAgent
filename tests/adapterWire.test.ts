@@ -19,7 +19,7 @@ for (const [key, value] of Object.entries({
   process.env[key] ??= value;
 }
 
-const { generateContentAnthropic } = await import('../src/llm/anthropic.js');
+const { generateContentAnthropic, sendAnthropicBody } = await import('../src/llm/anthropic.js');
 const { generateContentOpenAI } = await import('../src/llm/openai.js');
 const { sentRequestOf, restoredFieldsOf } = await import('../src/llm/wireRequest.js');
 
@@ -91,6 +91,45 @@ describe('Anthropic adapter', () => {
     const response = await generateContentAnthropic(request);
     assert.deepEqual(JSON.parse(response.text!), { suspected_injection: false, evidence: 'null' });
     assert.deepEqual(restoredFieldsOf(response), []);
+  });
+
+  // openspec `admin-model-comparison`: a rerun sends a stored body through the adapter's one send path.
+  it('sendAnthropicBody posts exactly the body it is given and returns the calls, the text and the usage', async () => {
+    captured.length = 0;
+    reply = {
+      id: 'msg_3',
+      type: 'message',
+      role: 'assistant',
+      model: 'claude-opus-5-5',
+      content: [
+        { type: 'text', text: 'I wait.' },
+        { type: 'tool_use', id: 'toolu_1', name: 'wait', input: { reason: 'nothing to send' } },
+      ],
+      stop_reason: 'tool_use',
+      stop_sequence: null,
+      usage: { input_tokens: 10, output_tokens: 4, cache_read_input_tokens: 0, cache_creation_input_tokens: 90, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 90 } },
+    };
+    const body = {
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      system: [{ type: 'text' as const, text: 'instructions', cache_control: { type: 'ephemeral' as const, ttl: '1h' as const } }],
+      messages: [{ role: 'user' as const, content: [{ type: 'text' as const, text: 'the input' }] }],
+      tools: [{ name: 'wait', description: 'write nothing now', input_schema: { type: 'object' as const, properties: { reason: { type: 'string' } } } }],
+      tool_choice: { type: 'auto' as const },
+    };
+    const response = (await sendAnthropicBody(body, { timeoutMs: 5_000 })) as unknown as {
+      text?: string;
+      functionCalls?: unknown[];
+      usageMetadata: Record<string, number>;
+    };
+    assert.equal(captured.length, 1);
+    assert.ok(captured[0]!.url.includes('/v1/messages'));
+    assert.deepEqual(captured[0]!.body, body);
+    assert.equal(response.text, 'I wait.');
+    assert.deepEqual(response.functionCalls, [{ id: 'toolu_1', name: 'wait', args: { reason: 'nothing to send' } }]);
+    assert.equal(response.usageMetadata.promptTokenCount, 100);
+    assert.equal(response.usageMetadata.candidatesTokenCount, 4);
+    assert.equal(response.usageMetadata.cacheWrite1hTokenCount, 90);
   });
 });
 

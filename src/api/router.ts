@@ -90,6 +90,10 @@ import {
   adminGetClientLlmCalls,
   adminGetLlmCall,
   adminGetLlmCallPayload,
+  adminGetLlmCallRerunOptions,
+  adminRerunLlmCall,
+  adminListLlmCallReruns,
+  adminListRerunCalls,
   adminListLlmStages,
   adminListInstanceClients,
   adminListLlmCalls,
@@ -226,6 +230,11 @@ apiRouter.get('/admin/audit-events/:id/file/download', wrap(requireAdmin), wrap(
 apiRouter.get('/admin/llm-calls', wrap(requireAdmin), wrap(adminListLlmCalls));
 apiRouter.get('/admin/llm-calls/:id', wrap(requireAdmin), wrap(adminGetLlmCall));
 apiRouter.get('/admin/llm-calls/:id/payload', wrap(requireAdmin), wrap(adminGetLlmCallPayload));
+// The model comparison screen (openspec `admin-model-comparison`): a stored planner turn sent again on another model.
+apiRouter.get('/admin/llm-calls/:id/rerun-options', wrap(requireAdmin), wrap(adminGetLlmCallRerunOptions));
+apiRouter.post('/admin/llm-calls/:id/rerun', wrap(requireAdmin), wrap(adminRerunLlmCall));
+apiRouter.get('/admin/llm-calls/:id/reruns', wrap(requireAdmin), wrap(adminListLlmCallReruns));
+apiRouter.get('/admin/llm-call-reruns', wrap(requireAdmin), wrap(adminListRerunCalls));
 apiRouter.get('/admin/llm-calls/:id/file', wrap(requireAdmin), wrap(adminGetCallFile));
 apiRouter.get('/admin/llm-calls/:id/file/view', wrap(requireAdmin), wrap(adminServeCallFile('inline')));
 apiRouter.get('/admin/llm-calls/:id/file/download', wrap(requireAdmin), wrap(adminServeCallFile('attachment')));

@@ -255,9 +255,9 @@ export async function getFileRef(id: string): Promise<{ client_file_id: string |
  * when no such call. Its own query: the bodies are as large as the request
  * and only the call modal's raw-request section reads them.
  */
-export async function getSentBodies(id: string): Promise<{ purpose: string; provider: string; sent_bodies: unknown[] | null } | null> {
-  const { rows } = await pool.query<{ purpose: string; provider: string; sent_bodies: unknown[] | null }>(
-    'SELECT purpose, provider, sent_bodies FROM llm_calls WHERE id = $1',
+export async function getSentBodies(id: string): Promise<{ purpose: string; provider: string; model: string; sent_bodies: unknown[] | null } | null> {
+  const { rows } = await pool.query<{ purpose: string; provider: string; model: string; sent_bodies: unknown[] | null }>(
+    'SELECT purpose, provider, model, sent_bodies FROM llm_calls WHERE id = $1',
     [id],
   );
   return rows[0] ?? null;

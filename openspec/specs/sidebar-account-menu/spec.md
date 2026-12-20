@@ -36,12 +36,16 @@ The email row at the bottom of the workspace sidebar SHALL show the FiscalMind l
 - **WHEN** an accountant with one enabled agent looks at the email row
 - **THEN** the row is a button and opens the account menu
 
-### Requirement: The account menu holds the brand, the agent, settings and logout
-The account menu SHALL show, from top to bottom: the "FiscalMind" brand box (logo and name), the active agent's label (icon and name), the settings item and the logout item. Choosing the settings item SHALL open the agent's settings page and close the menu, and the settings item SHALL be marked as selected while the settings page is open. Choosing the logout item SHALL close the menu and start the same logout flow as before. The logout item SHALL NOT appear where the sidebar has no logout today (the monday embed). The brand box and the single agent label SHALL be plain labels, not buttons.
+### Requirement: The account menu holds settings and logout
+The account menu SHALL show, from top to bottom: the settings item and the logout item. The menu SHALL NOT show the "FiscalMind" brand box, an agent label or a list of agents; the logo and the agent live in the workspace top bar. Choosing the settings item SHALL open the agent's settings page and close the menu, and the settings item SHALL be marked as selected while the settings page is open. Choosing the logout item SHALL close the menu and start the same logout flow as before. The logout item SHALL NOT appear where the sidebar has no logout today (the monday embed).
 
 #### Scenario: Menu content for an accountant
-- **WHEN** an accountant with one enabled agent, "הצהרת הון", opens the account menu
-- **THEN** the menu shows the "FiscalMind" brand box, the "הצהרת הון" label with its icon, "הגדרות" and "התנתקות", in that order
+- **WHEN** an accountant with one enabled agent opens the account menu
+- **THEN** the menu shows "הגדרות" and "התנתקות", in that order, and nothing else
+
+#### Scenario: Menu content with two agents
+- **WHEN** an accountant with two enabled agents opens the account menu
+- **THEN** the menu shows "הגדרות" and "התנתקות" and lists no agent
 
 #### Scenario: Opening settings from the menu
 - **WHEN** the person chooses "הגדרות" in the account menu
@@ -57,14 +61,14 @@ The account menu SHALL show, from top to bottom: the "FiscalMind" brand box (log
 
 #### Scenario: monday embed
 - **WHEN** the sidebar is shown inside monday and the person opens the account menu
-- **THEN** the menu shows the brand box, the agent label and "הגדרות", and no logout item
+- **THEN** the menu shows "הגדרות" and no logout item
 
 ### Requirement: The viewing-as box sits in the account menu
-While an admin views the workspace as an accountant, the account menu SHALL show the "viewing as" box with the accountant's email and the exit button, between the agent label and the settings item. The exit button SHALL end the view-as session as before. The box SHALL NOT appear in the menu outside a view-as session.
+While an admin views the workspace as an accountant, the account menu SHALL show the "viewing as" box with the accountant's email and the exit button, at the top of the menu, above the settings item. The exit button SHALL end the view-as session as before. The box SHALL NOT appear in the menu outside a view-as session.
 
 #### Scenario: Admin viewing as an accountant
 - **WHEN** an admin viewing the workspace as an accountant opens the account menu
-- **THEN** the menu shows "צפייה בתור" with the accountant's email and an exit button
+- **THEN** the menu shows "צפייה בתור" with the accountant's email and an exit button, then "הגדרות" and "התנתקות"
 
 #### Scenario: Exiting view-as from the menu
 - **WHEN** the admin clicks the exit button in the menu
@@ -74,19 +78,8 @@ While an admin views the workspace as an accountant, the account menu SHALL show
 - **WHEN** an accountant in their own session opens the account menu
 - **THEN** the menu shows no "viewing as" box
 
-### Requirement: Agent switching lives in the account menu
-On an account with more than one enabled agent, the account menu SHALL list every enabled agent in place of the single agent label, with a check mark on the active one. Choosing another agent SHALL switch the workspace to it and close the menu. The menu SHALL also keep the "all agents" item that opens the agents home page.
-
-#### Scenario: Switching agent
-- **WHEN** an accountant with two enabled agents opens the account menu and chooses the agent that is not active
-- **THEN** the workspace switches to that agent and the menu closes
-
-#### Scenario: Active agent marked
-- **WHEN** an accountant with two enabled agents opens the account menu
-- **THEN** both agents are listed and only the active one carries a check mark
-
 ### Requirement: The sidebar shows only the client list and the email row
-Outside the account menu, the workspace sidebar SHALL NOT show the brand box, the agent label, the settings link, the logout link or the "viewing as" box. The sidebar SHALL show the client list area (add-client control, deleted-clients toggle, tax advisor picker, questions toggle, search box, status filter and client rows, each under its own existing rules) and, pinned at the bottom, the email row.
+The workspace sidebar SHALL NOT show the brand box, the agent label, the settings link, the logout link or the "viewing as" box outside the account menu. The sidebar SHALL show the client list area (add-client control, deleted-clients toggle, tax advisor picker, questions toggle, search box, status filter and client rows, each under its own existing rules) and, pinned at the bottom, the email row.
 
 #### Scenario: Sidebar with the menu closed
 - **WHEN** an admin viewing as an accountant looks at the sidebar with the account menu closed

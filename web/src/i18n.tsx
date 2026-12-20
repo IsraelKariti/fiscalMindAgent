@@ -65,6 +65,8 @@ const he = {
   // Agents
   agentsHomeTitle: 'הסוכנים שלי',
   switchAgentTitle: 'החלפת סוכן',
+  // The arrow after the last visible tab on the workspace top line (openspec `agent-switcher`).
+  moreTabsTitle: 'לשוניות נוספות',
   agentsHomeHint: 'בחרו סוכן כדי להיכנס לסביבת העבודה שלו.',
   agentsNoneEnabled: 'אין סוכנים פעילים בחשבון זה.',
   agentDeclarationOfCapitalName: 'הצהרת הון',

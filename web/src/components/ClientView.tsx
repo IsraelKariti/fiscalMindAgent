@@ -14,6 +14,7 @@ import type { AgentTypeUI, ClientTabContext } from '../agents/types';
 import { useT } from '../i18n';
 import { formatTimestamp, isDeclined, isOverdueStopped } from '../format';
 import { resolveTurnActivity, type TurnActivity } from './turnActivity';
+import { TabLine } from './TabLine';
 
 // Per-client last-viewed tab, in memory only: switching between clients
 // restores each client's tab, but a page load always starts on Conversation.
@@ -242,27 +243,19 @@ export function ClientView({
           {t.deletedClientBanner(formatTimestamp(client.deletedAt), client.deletedBy)}
         </div>
       )}
+      {/* The tabs draw on the workspace top line, next to the agent picker (openspec `agent-switcher`). */}
       {tabs.length > 1 && (
-        <div className="client-tabs" role="tablist" aria-label={t.clientSectionsAria}>
-          {tabs.map((tab) => {
-            const badge = tab.badge?.(ctx) ?? 0;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                className={`client-tab ${tab.adminOnly ? 'client-tab-admin' : ''} ${activeTab === tab.id ? 'active' : ''}`}
-                title={tab.adminOnly ? t.adminOnlyTabTitle : undefined}
-                onClick={() => selectTab(tab.id)}
-              >
-                {t[tab.labelKey]}
-                {tab.adminOnly && <span className="admin-chip">{t.adminOnlyChip}</span>}
-                {badge > 0 && <span className="tab-badge">{badge}</span>}
-              </button>
-            );
-          })}
-        </div>
+        <TabLine
+          ariaLabel={t.clientSectionsAria}
+          activeId={activeTab}
+          onSelect={selectTab}
+          tabs={tabs.map((tab) => ({
+            id: tab.id,
+            label: t[tab.labelKey],
+            adminOnly: tab.adminOnly,
+            badge: tab.badge?.(ctx) ?? 0,
+          }))}
+        />
       )}
       {tabs.find((tab) => tab.id === activeTab)?.render(ctx)}
     </div>

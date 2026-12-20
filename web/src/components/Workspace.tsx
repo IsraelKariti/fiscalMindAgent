@@ -4,6 +4,7 @@ import { ClientsRefreshProvider, WorkspaceApiProvider } from '../agents/ApiConte
 import { getAgentUI } from '../agents/registry';
 import { AgentsHome } from './AgentsHome';
 import { Sidebar } from './Sidebar';
+import { TopLine, TopLineSlotProvider } from './AgentSwitcher';
 import { ClientView } from './ClientView';
 import { AddClientModal } from './AddClientModal';
 import { DeleteClientModal } from './DeleteClientModal';
@@ -66,6 +67,8 @@ export function Workspace({
   // the accountant's own session (the API answers 403 anyway).
   const [showDeleted, setShowDeleted] = useState(false);
   const canShowDeleted = Boolean(impersonatingEmail);
+  // The tabs slot of the top line (openspec `agent-switcher`): the open screen draws its tabs into it.
+  const [topLineSlot, setTopLineSlot] = useState<HTMLElement | null>(null);
 
   // Which agent workspace this shell shows and which view is open, driven by
   // the route (URL hash on standalone, in-memory on monday — workspaceRoute.ts).
@@ -113,12 +116,6 @@ export function Workspace({
 
   const enterAgent = (next: AgentInstance) => {
     navigate({ kind: 'agent', agentId: next.id });
-  };
-  const showAgentsHome = () => {
-    // Explicitly leaving an agent also forgets it — a refresh from here boots
-    // into the default rather than the forgotten agent.
-    sessionStorage.removeItem('fm.lastAgentId');
-    navigate({ kind: 'home' });
   };
 
   const wsApi = useMemo(() => (agent ? agentApi(agent.id) : null), [agent]);
@@ -222,19 +219,6 @@ export function Workspace({
     <div className="app">
       <div className="layout">
         <Sidebar
-          agentName={agent.name}
-          agentIcon={agentUI.icon}
-          // Pinned surfaces are locked to one type; single-agent accounts have nothing to switch to.
-          agentOptions={
-            !pinnedAgentType && agents.length > 1
-              ? agents.map((a) => ({ id: a.id, name: a.name, icon: getAgentUI(a.agentType).icon }))
-              : undefined
-          }
-          activeAgentId={agent.id}
-          onSwitchAgent={(agentId) => {
-            const next = agents.find((a) => a.id === agentId);
-            if (next) enterAgent(next);
-          }}
           clients={clients}
           selectedClientId={route.kind === 'client' ? route.clientId : null}
           settingsSelected={route.kind === 'settings'}
@@ -250,6 +234,24 @@ export function Workspace({
           onStopImpersonating={onStopImpersonating}
           onLogout={onLogout}
         />
+        <div className="main-column">
+        <TopLine
+          agentName={agent.name}
+          agentIcon={agentUI.icon}
+          // Pinned surfaces are locked to one type; single-agent accounts have nothing to switch to.
+          agentOptions={
+            !pinnedAgentType && agents.length > 1
+              ? agents.map((a) => ({ id: a.id, name: a.name, icon: getAgentUI(a.agentType).icon }))
+              : undefined
+          }
+          activeAgentId={agent.id}
+          onSwitchAgent={(agentId) => {
+            const next = agents.find((a) => a.id === agentId);
+            if (next) enterAgent(next);
+          }}
+          slotRef={setTopLineSlot}
+        />
+        <TopLineSlotProvider value={topLineSlot}>
         <main className="main">
           {viewer && (
             <div className="viewer-notice" role="status">
@@ -309,6 +311,8 @@ export function Workspace({
             </div>
           )}
         </main>
+        </TopLineSlotProvider>
+        </div>
       </div>
       {deleting && (
         <DeleteClientModal client={deleting} onClose={() => setDeleting(null)} onDeleted={clientDeleted} />

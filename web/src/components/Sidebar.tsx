@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Client } from '../api';
 import { advisorKeyOf, advisorOptionsOf, clientDotClass, clientDotState, clientMatchesQuery, contactLabel, countByDotColor, displayClientName, dotColorOf, formatTimestamp, formatUsd, isAdvisedBy, isAssignedTo, isDeclined, isOverdueStopped, type AdvisorChoice, type DotFilter } from '../format';
 import { dotTitle, useT } from '../i18n';
@@ -13,26 +13,7 @@ function formatRosterCost(cost: number): string {
   return cost > 0 ? formatUsd(cost) : '$0';
 }
 
-export interface AgentOption {
-  id: string;
-  name: string;
-  icon: ReactNode;
-}
-
 interface Props {
-  /** The active agent's display name, shown in the identity header. */
-  agentName?: string | null;
-  /** The active agent type's icon, shown next to the name in the identity header. */
-  agentIcon?: ReactNode;
-  /**
-   * Multi-agent accounts only: every enabled agent, shown in a dropdown opened
-   * from the identity header. The header stays a plain label when absent.
-   */
-  agentOptions?: AgentOption[];
-  activeAgentId?: string;
-  onSwitchAgent?: (agentId: string) => void;
-  /** Multi-agent accounts only: navigates back to the agents-home page; the account-menu item hides when absent. */
-  onShowAgents?: () => void;
   clients: Client[];
   selectedClientId: string | null;
   settingsSelected: boolean;
@@ -103,14 +84,6 @@ const icon = {
       <line x1="12" y1="15" x2="12" y2="3" />
     </svg>
   ),
-  grid: (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <rect x="14" y="14" width="7" height="7" rx="1" />
-    </svg>
-  ),
   chevronsUpDown: (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="m7 15 5 5 5-5" />
@@ -123,20 +96,9 @@ const icon = {
       <circle cx="12" cy="7" r="4" />
     </svg>
   ),
-  check: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  ),
 };
 
 export function Sidebar({
-  agentName,
-  agentIcon,
-  agentOptions,
-  activeAgentId,
-  onSwitchAgent,
-  onShowAgents,
   clients,
   selectedClientId,
   settingsSelected,
@@ -163,7 +125,6 @@ export function Sidebar({
   const [advisorPicked, setAdvisorPicked] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement>(null);
-  const canSwitchAgent = Boolean(onSwitchAgent && agentOptions && agentOptions.length > 1);
   useEffect(() => {
     if (!menuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
@@ -411,40 +372,13 @@ export function Sidebar({
 
       </div>
 
-      {/* The account menu (openspec `sidebar-account-menu`): brand, agent,
-          viewing-as, settings and logout all live behind the email row. */}
+      {/* The account menu (openspec `sidebar-account-menu`): viewing-as,
+          settings and logout live behind the email row. The logo and the agent
+          picker are on the workspace top line (openspec `agent-switcher`). */}
       <div className="sidebar-footer">
         <div className="account-menu-wrap" ref={menuWrapRef}>
           {menuOpen && (
             <div className="account-menu" role="menu">
-              <div className="brand account-menu-brand">
-                <img className="brand-mark" src="/petal-seal.svg" alt={t.logoAlt} />
-                <span>FiscalMind</span>
-              </div>
-              {canSwitchAgent
-                ? agentOptions!.map((option) => (
-                    <button
-                      key={option.id}
-                      className="account-menu-item"
-                      role="menuitemradio"
-                      aria-checked={option.id === activeAgentId}
-                      title={t.switchAgentTitle}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        if (option.id !== activeAgentId) onSwitchAgent!(option.id);
-                      }}
-                    >
-                      <span className="agent-menu-icon">{option.icon}</span>
-                      <span className="client-item-name">{option.name}</span>
-                      {option.id === activeAgentId && <span className="agent-menu-check">{icon.check}</span>}
-                    </button>
-                  ))
-                : agentName && (
-                    <div className="account-menu-agent">
-                      <span className="agent-menu-icon">{agentIcon}</span>
-                      <span className="client-item-name">{agentName}</span>
-                    </div>
-                  )}
               {impersonatingEmail && (
                 <div className="id-card impersonation-card" title={t.impersonationTitle}>
                   <span className="id-card-icon">{icon.eye}</span>
@@ -457,7 +391,7 @@ export function Sidebar({
                   </button>
                 </div>
               )}
-              <div className="account-menu-divider" />
+              {impersonatingEmail && <div className="account-menu-divider" />}
               <button
                 className={`account-menu-item ${settingsSelected ? 'is-selected' : ''}`}
                 role="menuitem"
@@ -470,19 +404,6 @@ export function Sidebar({
                 <span className="nav-item-icon">{icon.gear}</span>
                 <span>{t.settings}</span>
               </button>
-              {onShowAgents && (
-                <button
-                  className="account-menu-item"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onShowAgents();
-                  }}
-                >
-                  <span className="nav-item-icon">{icon.grid}</span>
-                  <span>{t.agentsHomeTitle}</span>
-                </button>
-              )}
               {onLogout && (
                 <button
                   className="account-menu-item"

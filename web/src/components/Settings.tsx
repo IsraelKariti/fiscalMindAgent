@@ -6,6 +6,7 @@ import { useT } from '../i18n';
 import { CopyButton } from './CopyButton';
 import { SettingsGroup, SettingsRow } from './SettingsUI';
 import { StaffSettings } from './StaffSettings';
+import { TabLine, type TabLineItem } from './TabLine';
 
 interface Props {
   /** Legacy account mailbox — shown as a fallback for instances that predate admin-assigned addresses. */
@@ -93,6 +94,16 @@ export function Settings({
   // Prefer the agent's own admin-assigned address; fall back to the legacy account mailbox.
   const address = (emailSender?.assigned ? emailSender.emailAddress : null) ?? (mailbox?.claimed ? mailbox.emailAddress : null);
 
+  const tabItems: TabLineItem[] = [
+    ...(!viewerOnly ? [{ id: 'general', label: t.settingsTabGeneral }] : []),
+    ...(tabbed ? [{ id: 'agent', label: t[agentPanelTabKey!] }] : []),
+    ...(!viewerOnly ? [{ id: 'staff', label: t.settingsTabStaff }] : []),
+    ...(testTab ? [{ id: 'test', label: t.settingsTabTest, adminOnly: true }] : []),
+    ...(analyticsTab ? [{ id: 'analytics', label: t.settingsTabAnalytics, adminOnly: true }] : []),
+    ...(documentsTab ? [{ id: 'documents', label: t.settingsTabDocuments, adminOnly: true }] : []),
+    { id: 'dashboard', label: t.navDashboard },
+  ];
+
   return (
     <div
       className={`client-view settings-page settings-page-tabbed${
@@ -103,89 +114,8 @@ export function Settings({
         <h2>{t.settingsTitle}</h2>
       </header>
 
-      <div className="client-tabs" role="tablist" aria-label={t.settingsTitle}>
-        {!viewerOnly && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'general'}
-            className={`client-tab ${activeTab === 'general' ? 'active' : ''}`}
-            onClick={() => setActiveTab('general')}
-          >
-            {t.settingsTabGeneral}
-          </button>
-        )}
-        {tabbed && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'agent'}
-            className={`client-tab ${activeTab === 'agent' ? 'active' : ''}`}
-            onClick={() => setActiveTab('agent')}
-          >
-            {t[agentPanelTabKey!]}
-          </button>
-        )}
-        {!viewerOnly && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'staff'}
-            className={`client-tab ${activeTab === 'staff' ? 'active' : ''}`}
-            onClick={() => setActiveTab('staff')}
-          >
-            {t.settingsTabStaff}
-          </button>
-        )}
-        {testTab && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'test'}
-            className={`client-tab client-tab-admin ${activeTab === 'test' ? 'active' : ''}`}
-            title={t.adminOnlyTabTitle}
-            onClick={() => setActiveTab('test')}
-          >
-            {t.settingsTabTest}
-            <span className="admin-chip">{t.adminOnlyChip}</span>
-          </button>
-        )}
-        {analyticsTab && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'analytics'}
-            className={`client-tab client-tab-admin ${activeTab === 'analytics' ? 'active' : ''}`}
-            title={t.adminOnlyTabTitle}
-            onClick={() => setActiveTab('analytics')}
-          >
-            {t.settingsTabAnalytics}
-            <span className="admin-chip">{t.adminOnlyChip}</span>
-          </button>
-        )}
-        {documentsTab && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'documents'}
-            className={`client-tab client-tab-admin ${activeTab === 'documents' ? 'active' : ''}`}
-            title={t.adminOnlyTabTitle}
-            onClick={() => setActiveTab('documents')}
-          >
-            {t.settingsTabDocuments}
-            <span className="admin-chip">{t.adminOnlyChip}</span>
-          </button>
-        )}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'dashboard'}
-          className={`client-tab ${activeTab === 'dashboard' ? 'active' : ''}`}
-          onClick={() => setActiveTab('dashboard')}
-        >
-          {t.navDashboard}
-        </button>
-      </div>
+      {/* The tabs draw on the workspace top line, next to the agent picker (openspec `agent-switcher`). */}
+      <TabLine ariaLabel={t.settingsTitle} tabs={tabItems} activeId={activeTab} onSelect={(id) => setActiveTab(id as Tab)} />
 
       <div className="settings-content">
       {activeTab === 'dashboard' ? (

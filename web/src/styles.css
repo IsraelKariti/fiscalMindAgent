@@ -185,6 +185,16 @@ code {
   min-height: 0;
 }
 
+/* The column next to the sidebar: the top line, then the scrolling main area
+   (openspec `agent-switcher`). */
+.main-column {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .sidebar {
   width: 264px;
   flex-shrink: 0;
@@ -677,6 +687,17 @@ code {
   padding: 24px;
 }
 
+/* Under the top line: the gap the tab row used to keep to the first panel
+   (16px) replaces the page's top padding, so the screen keeps its height. */
+.main-column > .main {
+  min-height: 0;
+  padding-top: 16px;
+}
+
+.main-column > .main > .screen-center {
+  min-height: 100%;
+}
+
 .client-view {
   display: flex;
   flex-direction: column;
@@ -685,15 +706,23 @@ code {
   margin: 0 auto;
 }
 
-/* The client dashboard variant: a viewport-filling grid — tabs / active tab
-   pane — where panels scroll internally instead of the page. */
+/* The client dashboard variant: a viewport-filling grid — the active tab
+   pane — where panels scroll internally instead of the page. The tabs are on
+   the workspace top line (openspec `agent-switcher`). */
 .client-view.dashboard {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 16px;
   max-width: 1440px;
   width: 100%;
   height: 100%;
+}
+
+/* A row above the pane: the deleted-client banner, or the tabs when they draw
+   in place (no workspace top line around). */
+.client-view.dashboard:has(> .deleted-client-banner),
+.client-view.dashboard:has(> .client-tabs) {
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 /* Cards */
@@ -4659,7 +4688,7 @@ button.meta-chip:hover {
   line-height: 1.5;
 }
 
-/* Agent rows inside the sidebar account menu */
+/* Agent icon tile and check mark (the agent picker on the workspace top line) */
 .agent-menu-icon {
   width: 24px;
   height: 24px;
@@ -4683,6 +4712,215 @@ button.meta-chip:hover {
   display: grid;
   place-items: center;
   color: #a78bfa;
+}
+
+/* Workspace top line (openspec `agent-switcher`): the open screen's tabs, then
+   the agent picker and the logo at the far end. It sits above the scrolling
+   main area, so it stays in place. Same side padding and width cap as the
+   client screen, so the tabs start right above its panels. */
+.top-line {
+  flex-shrink: 0;
+  padding: 24px 24px 0;
+  position: relative;
+  z-index: 20;
+}
+
+.top-line-inner {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  max-width: 1440px;
+  margin: 0 auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.top-line-slot {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+}
+
+.top-line-end {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding-bottom: 5px;
+}
+
+.top-line-brand {
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.top-line-brand .brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+}
+
+/* The agent picker: a plain label, or a button that opens the agent list. */
+.agent-picker-wrap {
+  position: relative;
+}
+
+.agent-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.agent-picker-btn {
+  background: none;
+  border-color: var(--border);
+  cursor: pointer;
+  transition:
+    background var(--speed) ease,
+    border-color var(--speed) ease;
+}
+
+.agent-picker-btn:hover,
+.agent-picker-btn[aria-expanded='true'] {
+  background: rgba(148, 163, 216, 0.16);
+  border-color: var(--border-strong);
+}
+
+.agent-picker-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.agent-picker-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agent-picker-caret {
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  transition: transform var(--speed) ease;
+}
+
+.agent-picker-caret.open {
+  transform: rotate(180deg);
+}
+
+/* The lists that open below the top line: the agents, the hidden tabs. */
+.top-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 40;
+  min-width: 100%;
+  width: max-content;
+  max-width: 320px;
+  padding: 5px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  animation: fade-up 0.18s ease both;
+}
+
+/* Lined up with the picker's left edge, the end far from the sidebar. */
+.agent-picker-menu {
+  left: 0;
+}
+
+/* The screen's tabs inside the top line's slot. The line's own border is the
+   tabs' underline; a tab that does not fit goes into the "more" list. */
+.tab-line {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  position: relative;
+}
+
+.tab-line > .client-tabs {
+  flex: 0 1 auto;
+  min-width: 0;
+  border-bottom: 0;
+  overflow-x: clip;
+}
+
+.tab-line .client-tab,
+.tab-line-measure > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.tab-more-wrap {
+  position: relative;
+  flex-shrink: 0;
+  align-self: stretch;
+  display: flex;
+}
+
+.tab-more-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 8px;
+}
+
+.tab-more-btn.open {
+  color: var(--text);
+}
+
+/* A hidden tab carries a number badge. */
+.tab-more-dot {
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.tab-more-menu {
+  inset-inline-start: 0;
+  min-width: 180px;
+}
+
+.tab-more-item-admin {
+  color: var(--pending);
+}
+
+.tab-more-item-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The hidden copy of every tab and of the arrow: only there to be measured. */
+.tab-line-measure-clip {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.tab-line-measure {
+  display: flex;
+  gap: 4px;
+  width: max-content;
 }
 
 /* Sidebar footer account menu (anchored above the account row) */
@@ -4746,21 +4984,6 @@ button.meta-chip:hover {
   animation: fade-up 0.18s ease both;
   max-height: calc(100vh - 110px);
   overflow-y: auto;
-}
-
-/* Plain labels at the top of the menu: the brand and the single agent. */
-.account-menu-brand {
-  padding: 8px 10px 6px;
-  font-size: 18px;
-}
-
-.account-menu-agent {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  font-size: 14px;
-  font-weight: 600;
 }
 
 .account-menu .impersonation-card {

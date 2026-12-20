@@ -62,4 +62,8 @@ test('the model comparison screen has its own address, with and without a call',
   const hash = routeHash({ screen: 'compare', callId: 'f956f701-9637-4b87-b619-02f338b10925' });
   assert.equal(hash, '#/compare/f956f701-9637-4b87-b619-02f338b10925');
   assert.deepEqual(parseHash(hash), { screen: 'compare', callId: 'f956f701-9637-4b87-b619-02f338b10925' });
+  // A saved run has its own address under its call.
+  const runHash = routeHash({ screen: 'compare', callId: 'f956f701-9637-4b87-b619-02f338b10925', runId: '0b6f3c1e-2d4a-4f5b-9c7d-8e1a2b3c4d5e' });
+  assert.equal(runHash, '#/compare/f956f701-9637-4b87-b619-02f338b10925/0b6f3c1e-2d4a-4f5b-9c7d-8e1a2b3c4d5e');
+  assert.deepEqual(parseHash(runHash), { screen: 'compare', callId: 'f956f701-9637-4b87-b619-02f338b10925', runId: '0b6f3c1e-2d4a-4f5b-9c7d-8e1a2b3c4d5e' });
 });

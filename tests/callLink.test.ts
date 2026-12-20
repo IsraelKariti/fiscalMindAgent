@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { callDetailsText, callIdOfText, callLinkOf, initialTurnOf, isCallHash, parseCallHash, withNamedIds } from '../web/src/components/callLink.js';
+import { callDetailsText, callIdOfText, callLinkOf, initialShownOf, initialTurnOf, isCallHash, parseCallHash, withNamedIds } from '../web/src/components/callLink.js';
 
 const ID = '7d1b2e6a-5c3f-4a9e-8b0d-2f4c6e8a1b3d';
 const ORIGIN = 'https://agent.fiscalmind.app';
@@ -151,4 +151,16 @@ test('initialTurnOf: the turn of the newest saved run, the first turn when nothi
   assert.equal(initialTurnOf([]), 1);
   assert.equal(initialTurnOf([{ turn: 1, createdAt: '2026-12-19T10:00:00.000Z' }, { turn: 2, createdAt: '2026-12-20T10:00:00.000Z' }]), 2);
   assert.equal(initialTurnOf([{ turn: 3, createdAt: '2026-12-20T10:00:00.000Z' }, { turn: 1, createdAt: '2026-12-20T11:00:00.000Z' }]), 1);
+});
+
+test('initialShownOf: the run of the address and its turn; an unknown run falls back to the newest run', () => {
+  const runs = [
+    { id: 'run-new', turn: 1, createdAt: '2026-12-20T11:00:00.000Z' },
+    { id: 'run-old', turn: 2, createdAt: '2026-12-19T10:00:00.000Z' },
+  ];
+  assert.deepEqual(initialShownOf(runs, 'run-old'), { turn: 2, runId: 'run-old' });
+  assert.deepEqual(initialShownOf(runs, 'run-new'), { turn: 1, runId: 'run-new' });
+  assert.deepEqual(initialShownOf(runs, 'run-of-another-call'), { turn: 1, runId: null });
+  assert.deepEqual(initialShownOf(runs, null), { turn: 1, runId: null });
+  assert.deepEqual(initialShownOf([], 'run-old'), { turn: 1, runId: null });
 });

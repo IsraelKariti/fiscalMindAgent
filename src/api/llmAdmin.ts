@@ -5,7 +5,18 @@ import { llmStagesOfAgentType } from '../agents/shared/collectorProfile.js';
 import { turnUsagesOf } from '../llm/turnUsage.js';
 import { cacheMapViewOfCallRow, type CacheMapView } from '../llm/cacheBlockMap.js';
 import { SENT_BODY_PURPOSES } from '../llm/requestLog.js';
-import { cacheTtlOfBody, executeRerun, rerunEligibility, rerunModelsFor, type RerunAnswer, type RerunDeps } from '../llm/callRerun.js';
+import {
+  cacheTtlOfBody,
+  executeJudgment,
+  executeRerun,
+  judgmentReasonOf,
+  JUDGMENT_VERDICTS,
+  rerunEligibility,
+  rerunModelsFor,
+  type JudgmentVerdict,
+  type RerunAnswer,
+  type RerunDeps,
+} from '../llm/callRerun.js';
 import { sendAnthropicBody } from '../llm/anthropic.js';
 import { usageFromResponse } from '../llm/generate.js';
 import { availableModelOptions } from '../llm/modelSettings.js';
@@ -441,7 +452,13 @@ function toAdminRerun(r: llmCallReruns.LlmCallRerunRow) {
     cacheWrite5mPricePerToken: r.cache_write_5m_price_per_token,
     cacheWrite1hPricePerToken: r.cache_write_1h_price_per_token,
     cost: r.cost,
+    judgment: toAdminJudgment(r),
   };
+}
+
+/** The judgment of a saved run as the screen reads it; null while the run is not judged yet. */
+function toAdminJudgment(r: { judgment_verdict: JudgmentVerdict | null; judgment_reason: string | null; judged_at: Date | null }) {
+  return r.judgment_verdict ? { verdict: r.judgment_verdict, reason: r.judgment_reason ?? '', judgedAt: r.judged_at } : null;
 }
 
 /**
@@ -531,32 +548,91 @@ export const adminListLlmCallReruns: RequestHandler = async (req, res) => {
   res.json({ runs: (await llmCallReruns.listForCall(id.data)).map(toAdminRerun) });
 };
 
-const RerunCallsQuerySchema = z.object({ before: z.coerce.date().optional() });
-const RERUN_CALLS_PAGE = 50;
+const SavedRunsQuerySchema = z.object({ before: z.coerce.date().optional(), judged: z.enum(['true', 'false']).optional() });
+const SAVED_RUNS_PAGE = 50;
 
 /**
- * GET /api/admin/llm-call-reruns — the calls that have saved reruns, by their
- * newest run, newest first, 50 per page; pass the last entry's `lastRunAt`
- * back as ?before= for the next page. No answers in this list.
+ * GET /api/admin/llm-call-reruns — the saved reruns, newest first, one entry
+ * per run, 50 per page; pass the last entry's `createdAt` back as ?before=
+ * for the next page. ?judged=false keeps the runs that wait for a judgment
+ * (what a judging session asks for). No answers in this list.
  */
 export const adminListRerunCalls: RequestHandler = async (req, res) => {
-  const parsed = RerunCallsQuerySchema.safeParse(req.query);
+  const parsed = SavedRunsQuerySchema.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid filters.' });
     return;
   }
-  const rows = await llmCallReruns.listCalls({ before: parsed.data.before, limit: RERUN_CALLS_PAGE });
+  const judged = parsed.data.judged === undefined ? undefined : parsed.data.judged === 'true';
+  const rows = await llmCallReruns.listRuns({ before: parsed.data.before, limit: SAVED_RUNS_PAGE, judged });
   res.json({
-    calls: rows.map((r) => ({
+    runs: rows.map((r) => ({
+      id: r.id,
+      createdAt: r.created_at,
       callId: r.call_id,
+      turn: r.turn,
+      callTurns: r.call_turns,
       callCreatedAt: r.call_created_at,
       clientName: r.client_name,
       fromModel: r.from_model,
-      models: r.models,
-      lastRunAt: r.last_run_at,
+      model: r.model,
+      judgment: toAdminJudgment(r),
     })),
-    nextBefore: rows.length === RERUN_CALLS_PAGE ? (rows[rows.length - 1]?.last_run_at ?? null) : null,
+    nextBefore: rows.length === SAVED_RUNS_PAGE ? (rows[rows.length - 1]?.created_at ?? null) : null,
   });
+};
+
+/**
+ * GET /api/admin/llm-call-reruns/summary — the judgments counted per pair of
+ * original model and rerun model, over every saved run (not only the page the
+ * list shows), the pair of the newest run first. "Not judged yet" is
+ * `total - equal - different`.
+ */
+export const adminGetRerunSummary: RequestHandler = async (_req, res) => {
+  const rows = await llmCallReruns.judgmentSummary();
+  res.json({ pairs: rows.map((r) => ({ fromModel: r.from_model, model: r.model, total: r.total, equal: r.equal, different: r.different })) });
+};
+
+const JudgmentBodySchema = z.object({ verdict: z.enum(JUDGMENT_VERDICTS), reason: z.unknown() });
+
+/**
+ * PUT /api/admin/llm-call-reruns/:runId/judgment — writes the judgment of one
+ * saved run, `{ verdict: 'equal' | 'different', reason }`, in place of any
+ * earlier one, and returns the run (openspec `admin-model-comparison`). This
+ * route is the only writer of a judgment: the app never computes one; a Claude
+ * Code session that works in the admin's session calls it. The work is
+ * `executeJudgment` (callRerun.ts): nothing is sent to a model and nothing
+ * changes for a client. 404 for a run that does not exist, 400 for a verdict
+ * outside the two values and for a missing, empty or too long reason.
+ */
+export const adminJudgeLlmCallRerun: RequestHandler = async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.runId);
+  if (!id.success) {
+    res.status(404).json({ error: 'Run not found.' });
+    return;
+  }
+  const parsed = JudgmentBodySchema.safeParse(req.body);
+  const reason = parsed.success ? judgmentReasonOf(parsed.data.reason) : null;
+  if (!parsed.success || reason === null) {
+    res.status(400).json({ error: "A verdict ('equal' or 'different') and a reason of 1 to 2000 characters are required." });
+    return;
+  }
+  const adminUserId = req.realUserId ?? null;
+  const outcome = await executeJudgment(
+    {
+      setJudgment: (runId, judgment) => llmCallReruns.setJudgment(runId, judgment),
+      // No client id, so the event stays out of the client's conversation trace.
+      audit: ({ callId, ...detail }) =>
+        recordAudit({ actorType: 'admin', action: 'admin.llm_call_rerun_judged', actorUserId: adminUserId, targetType: 'llm_call', targetId: callId, detail }),
+    },
+    { runId: id.data, verdict: parsed.data.verdict, reason, adminUserId },
+  );
+  if (outcome.status === 404) {
+    res.status(404).json({ error: 'Run not found.' });
+    return;
+  }
+  logger.info('llm call rerun judged', { adminUserId, rerunId: id.data, verdict: parsed.data.verdict });
+  res.json({ run: toAdminRerun(outcome.run) });
 };
 
 /** The cache map of a call as the call page shows it; null when the call gets none. */

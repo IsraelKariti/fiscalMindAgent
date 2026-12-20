@@ -1361,8 +1361,9 @@ tenancy / admin impersonation / monday token auth.
   held rows included — the admin conversation viewer),
   `GET /api/admin/llm-calls` + `GET /api/admin/llm-calls/:id` (the per-call
   log browser, payloads only on the detail route).
-  Model comparison (110, openspec `admin-model-comparison`; screen
-  "השוואת מודלים" at `#/compare` and `#/compare/<callId>`, after the LLM calls
+  Model comparison (110 + 111, openspec `admin-model-comparison`; screen
+  "השוואת מודלים" at `#/compare`, `#/compare/<callId>` and
+  `#/compare/<callId>/<runId>` (one saved run shown), after the LLM calls
   tab, `web/src/components/admin/AdminCompare.tsx`): the admin loads a planner
   call by its link and sends the stored request of one of its turns
   (`llm_calls.sent_bodies[turn - 1]`) again with ONLY `model` replaced
@@ -1372,7 +1373,12 @@ tenancy / admin impersonation / monday token auth.
   store a request, which models), `POST /api/admin/llm-calls/:id/rerun`
   (`{ model, turn }` → the saved run; 409 with `reason`, 400, or 502 with the
   provider's text), `GET /api/admin/llm-calls/:id/reruns` (a call's saved
-  runs), `GET /api/admin/llm-call-reruns` (the calls that have saved runs).
+  runs), `GET /api/admin/llm-call-reruns` (every saved run, one entry per run,
+  newest first, 50 per page with `?before=`; `?judged=false` keeps the runs
+  with no judgment; no answer text), `GET /api/admin/llm-call-reruns/summary`
+  (per pair of original model and rerun model: `total`, `equal`,
+  `different`, over every saved run),
+  `PUT /api/admin/llm-call-reruns/:runId/judgment` (the judgment, below).
   Rules of a rerun (`executeRerun`): planner calls of Anthropic only, on the
   Anthropic models of the model list; sent once through `sendAnthropicBody`
   with a 180 s limit, no retry and no backup model; on the platform's own
@@ -1384,6 +1390,23 @@ tenancy / admin impersonation / monday token auth.
   not count it. Every rerun that reached the provider also records the audit
   event `admin.llm_call_rerun` (no client id, so it is not in a client's
   trace). Production needs migration 110.
+  Judgment of a saved run (111): whether the rerun's answer is "equal enough"
+  to the original answer of the same turn. It is four columns of
+  `llm_call_reruns` (`judgment_verdict` `equal` | `different`,
+  `judgment_reason`, `judged_at`, `judged_by`; all NULL = not judged yet).
+  The app NEVER computes a judgment: the only writer is
+  `PUT /api/admin/llm-call-reruns/:runId/judgment` with
+  `{ verdict: 'equal' | 'different', reason }` (reason 1–2000 characters;
+  404 unknown run, 400 bad body), which a Claude Code session calls from the
+  admin's signed-in session (`executeJudgment`, `src/llm/callRerun.ts`). A new
+  judgment replaces the old one. Each write records the audit event
+  `admin.llm_call_rerun_judged` (call, run, turn, both models, verdict; no
+  client id). Every run the routes return carries
+  `judgment: { verdict, reason, judgedAt } | null`. The screen shows the
+  judgment of the shown run above the two answers, a verdict dot on each
+  saved-run button, one list card per saved run (also under a loaded call),
+  and one summary card per model pair ("X of Y judged runs equal enough",
+  "N not judged yet"). Production needs migration 111.
 
 ## Frontend (`web/src/agents/`)
 

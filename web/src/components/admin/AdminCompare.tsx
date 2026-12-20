@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { api, ApiError, type LlmCallDetail, type LlmCallRerun, type RerunCall, type RerunOptions } from '../../api';
+import { api, ApiError, type LlmCallDetail, type LlmCallRerun, type RerunJudgment, type RerunOptions, type RerunSummaryPair, type SavedRun } from '../../api';
 import { displayClientName, formatTimestamp } from '../../format';
 import { useT } from '../../i18n';
-import { callIdOfText, callLinkOf, initialTurnOf } from '../callLink';
+import { callIdOfText, callLinkOf, initialShownOf } from '../callLink';
 import { answerItemsOf, callTurnsOf, type AnswerItem } from '../callTurns';
 import { Dropdown } from '../Dropdown';
 import { CallDetailModal } from './AdminLlmCalls';
@@ -14,11 +14,15 @@ import { MODEL_LABELS } from './shared';
  * the admin loads one planner call by its link, sends the stored request of
  * one of its turns again to another model, and reads the original answer (the
  * physical left) and the new answer (the physical right) side by side. Every
- * answered rerun is saved on the server; with no call loaded the screen lists
- * the calls that have saved runs.
+ * answered rerun is saved on the server. A saved run can carry a judgment
+ * ("equal enough" / "not equal" with a reason): the screen only shows it — a
+ * Claude Code session writes it through the admin judgment route. Under the
+ * link field a summary counts the judgments per pair of models, and the last
+ * part of the page lists every saved run with its judgment.
  *
- * The call in the address is the loaded call: loading a link only changes the
- * address, and the address loads the call, so refresh and back/forward work.
+ * The call and the run in the address are what is shown: loading a link, a
+ * click on a saved run and a new rerun only change the address, and the
+ * address decides the call and the run, so refresh and back/forward work.
  */
 
 const modelLabel = (model: string) => MODEL_LABELS[model] ?? model;
@@ -32,14 +36,22 @@ interface Loaded {
   runs: LlmCallRerun[];
 }
 
-export function AdminCompare({ callId, onOpenCall }: { callId: string | null; onOpenCall: (callId: string | null) => void }) {
+export function AdminCompare({
+  callId,
+  runId,
+  onOpenCall,
+}: {
+  callId: string | null;
+  /** The saved run the address names; null when it names the call only (the newest run of the turn is shown). */
+  runId: string | null;
+  onOpenCall: (callId: string | null, runId?: string | null) => void;
+}) {
   const { t } = useT();
   const [linkText, setLinkText] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [turn, setTurn] = useState(1);
   const [model, setModel] = useState('');
-  const [shownRunId, setShownRunId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -47,6 +59,14 @@ export function AdminCompare({ callId, onOpenCall }: { callId: string | null; on
   const [reload, setReload] = useState(0);
   // The call on screen now: an answer that arrives for another call is not shown (it is saved all the same).
   const shownCall = useRef<string | null>(null);
+  // The run of the address when the call's data arrives (the load does not start again when only the run changes).
+  const addressRun = useRef<string | null>(runId);
+  addressRun.current = runId;
+  // The runs saved since the screen opened, newest first: the list shows them before its loaded pages.
+  const [newRuns, setNewRuns] = useState<SavedRun[]>([]);
+  // Grows with every saved run, so the summary counts it.
+  const [savedCount, setSavedCount] = useState(0);
+  const pageTop = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     shownCall.current = callId;
@@ -54,7 +74,6 @@ export function AdminCompare({ callId, onOpenCall }: { callId: string | null; on
     setRunError(null);
     setRunning(false);
     setModel('');
-    setShownRunId(null);
     setModalOpen(false);
     // The field names the call on screen: a call opened from the list, by the address or by back/forward
     // replaces the text; a link the admin pasted for this very call stays as pasted.
@@ -66,7 +85,7 @@ export function AdminCompare({ callId, onOpenCall }: { callId: string | null; on
       .then(([{ call }, options, { runs }]) => {
         if (cancelled) return;
         setLoaded({ call, options, runs });
-        setTurn(options.rerunnable ? Math.min(initialTurnOf(runs), options.turns) : 1);
+        setTurn(options.rerunnable ? Math.min(initialShownOf(runs, addressRun.current).turn, options.turns) : 1);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -78,6 +97,16 @@ export function AdminCompare({ callId, onOpenCall }: { callId: string | null; on
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callId, reload]);
+
+  // The address moved to another saved run of the loaded call (a card of the list, back/forward): show that run's turn.
+  useEffect(() => {
+    if (!loaded || !loaded.options.rerunnable) return;
+    const named = initialShownOf(loaded.runs, runId);
+    if (named.runId) setTurn(Math.min(named.turn, loaded.options.turns));
+  }, [runId, loaded]);
+
+  const runsOfTurn = loaded ? loaded.runs.filter((r) => r.turn === turn) : [];
+  const shown = runsOfTurn.find((r) => r.id === runId) ?? runsOfTurn[0] ?? null;
 
   const submitLink = (e: FormEvent) => {
     e.preventDefault();
@@ -93,21 +122,26 @@ export function AdminCompare({ callId, onOpenCall }: { callId: string | null; on
 
   const pickTurn = (next: number) => {
     setTurn(next);
-    setShownRunId(null);
     setRunError(null);
+    // The address names a run of the turn that is left: back to the call's own address, which shows the new turn's newest run.
+    if (runId && callId) onOpenCall(callId, null);
   };
 
   const run = () => {
     if (!loaded || !model || running) return;
     const forCall = loaded.call.id;
+    const { call, options } = loaded;
     setRunning(true);
     setRunError(null);
     api
       .adminRerunLlmCall(forCall, { model, turn })
       .then(({ run: saved }) => {
+        // Saved whatever is on screen now: the list and the summary count it.
+        setNewRuns((now) => [savedRunOf(saved, call, options), ...now]);
+        setSavedCount((n) => n + 1);
         if (shownCall.current !== forCall) return;
         setLoaded((now) => (now && now.call.id === forCall ? { ...now, runs: [saved, ...now.runs] } : now));
-        setShownRunId(saved.id);
+        onOpenCall(forCall, saved.id);
       })
       .catch((err: unknown) => {
         if (shownCall.current !== forCall) return;
@@ -119,7 +153,7 @@ export function AdminCompare({ callId, onOpenCall }: { callId: string | null; on
   };
 
   return (
-    <div className="compare-page">
+    <div className="compare-page" ref={pageTop}>
       <p className="muted compare-lead">{t.adminCompareLead}</p>
       <form className="compare-link" onSubmit={submitLink}>
         <input
@@ -136,7 +170,7 @@ export function AdminCompare({ callId, onOpenCall }: { callId: string | null; on
       </form>
       {linkError && <div className="error-banner">{linkError}</div>}
 
-      {!callId && <SavedComparisons onOpenCall={onOpenCall} />}
+      <JudgmentSummary refreshKey={savedCount} />
       {callId && !loaded && !linkError && <p className="muted">{t.loading}</p>}
 
       {loaded && (
@@ -146,27 +180,111 @@ export function AdminCompare({ callId, onOpenCall }: { callId: string | null; on
           onPickTurn={pickTurn}
           model={model}
           onPickModel={setModel}
-          shownRunId={shownRunId}
-          onShowRun={setShownRunId}
+          runsOfTurn={runsOfTurn}
+          shown={shown}
+          onShowRun={(id) => onOpenCall(loaded.call.id, id)}
           running={running}
           runError={runError}
           onRun={run}
           onOpenModal={() => setModalOpen(true)}
         />
       )}
+      <SavedComparisons
+        quiet={callId !== null}
+        newRuns={newRuns}
+        shownRunId={shown?.id ?? null}
+        onOpenRun={(run) => {
+          onOpenCall(run.callId, run.id);
+          // The list is the last part of the page and the comparison opens above it: bring the top into view.
+          pageTop.current?.scrollIntoView({ block: 'start' });
+        }}
+      />
       {loaded && modalOpen && <CallDetailModal callId={loaded.call.id} onClose={() => setModalOpen(false)} />}
     </div>
   );
 }
 
-/** The loaded call: the turn picker of a call of several turns, then the original on the physical left and the rerun on the physical right. */
+/** A run that was just saved as the list shows it: the run with its call's date, client and number of turns. */
+function savedRunOf(run: LlmCallRerun, call: LlmCallDetail, options: RerunOptions): SavedRun {
+  return {
+    id: run.id,
+    createdAt: run.createdAt,
+    callId: run.callId,
+    turn: run.turn,
+    callTurns: options.rerunnable ? options.turns : 1,
+    callCreatedAt: call.createdAt,
+    clientName: call.clientName ?? null,
+    fromModel: run.fromModel,
+    model: run.model,
+    judgment: run.judgment,
+  };
+}
+
+/** The verdict of a judgment as a colored badge: green "equal enough", red "not equal", grey "not judged yet". */
+function VerdictBadge({ judgment }: { judgment: RerunJudgment | null }) {
+  const { t } = useT();
+  const tone = judgment ? (judgment.verdict === 'equal' ? 'badge-success' : 'badge-danger') : 'badge-neutral';
+  return <span className={`badge ${tone} compare-verdict`}>{judgment ? t.adminCompareVerdict[judgment.verdict] : t.adminCompareNotJudged}</span>;
+}
+
+/** The same three states as a small colored dot, for a saved-run button; the text is the dot's name. */
+function VerdictDot({ judgment }: { judgment: RerunJudgment | null }) {
+  const { t } = useT();
+  const label = judgment ? t.adminCompareVerdict[judgment.verdict] : t.adminCompareNotJudged;
+  return <span className={`compare-verdict-dot compare-verdict-${judgment?.verdict ?? 'none'}`} role="img" aria-label={label} title={label} />;
+}
+
+/** The original model and the rerun model of a comparison, the original first in reading order. */
+function ModelPair({ fromModel, model }: { fromModel: string; model: string }) {
+  return (
+    <span className="compare-pair">
+      <span className="badge badge-neutral mono" dir="ltr">
+        {modelLabel(fromModel)}
+      </span>
+      <span aria-hidden="true">←</span>
+      <span className="badge badge-neutral mono" dir="ltr">
+        {modelLabel(model)}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The judgment of the shown run, across the full width above the two answers:
+ * the verdict, the reason as it was written and when it was written, or "not
+ * judged yet". Outside the two halves, so their lined-up parts are untouched.
+ */
+function RunJudgment({ run }: { run: LlmCallRerun }) {
+  const { t } = useT();
+  return (
+    <section className="card compare-judgment" aria-label={t.adminCompareJudgment}>
+      <div className="compare-judgment-head">
+        <h3>{t.adminCompareJudgment}</h3>
+        <VerdictBadge judgment={run.judgment} />
+        {run.judgment && (
+          <span className="muted compare-judgment-time">
+            {t.adminCompareJudgedAt} {formatTimestamp(run.judgment.judgedAt)}
+          </span>
+        )}
+      </div>
+      {run.judgment && (
+        <p className="compare-judgment-reason" dir="auto">
+          {run.judgment.reason}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The loaded call: the turn picker of a call of several turns, the judgment of the shown run, then the original on the physical left and the rerun on the physical right. */
 function LoadedCall({
   loaded,
   turn,
   onPickTurn,
   model,
   onPickModel,
-  shownRunId,
+  runsOfTurn,
+  shown,
   onShowRun,
   running,
   runError,
@@ -178,7 +296,9 @@ function LoadedCall({
   onPickTurn: (turn: number) => void;
   model: string;
   onPickModel: (model: string) => void;
-  shownRunId: string | null;
+  /** The saved runs of the chosen turn, newest first, and the one of them that is shown. */
+  runsOfTurn: LlmCallRerun[];
+  shown: LlmCallRerun | null;
   onShowRun: (id: string) => void;
   running: boolean;
   runError: string | null;
@@ -186,16 +306,13 @@ function LoadedCall({
   onOpenModal: () => void;
 }) {
   const { t } = useT();
-  const { call, options, runs } = loaded;
+  const { call, options } = loaded;
   // A call is compared turn by turn only when it can be rerun: the stored requests are what defines its turns.
   const turns = options.rerunnable ? options.turns : 1;
   const byTurn = turns > 1;
 
   const original = useMemo(() => originalAnswerOf(call, options.rerunnable ? { turn, turns } : null), [call, options.rerunnable, turn, turns]);
   const turnUsage = byTurn ? (call.turnUsage?.[turn - 1] ?? null) : null;
-
-  const runsOfTurn = runs.filter((r) => r.turn === turn);
-  const shown = runsOfTurn.find((r) => r.id === shownRunId) ?? runsOfTurn[0] ?? null;
 
   return (
     <>
@@ -212,6 +329,8 @@ function LoadedCall({
           <p className="muted compare-turn-note">{t.adminCompareTurnNote}</p>
         </div>
       )}
+
+      {shown && <RunJudgment run={shown} />}
 
       {/* Fixed left-to-right: the original is on the physical left and the rerun on the physical right, whatever the app's reading direction. */}
       <div className="compare-halves" dir="ltr">
@@ -290,6 +409,7 @@ function LoadedCall({
                           aria-pressed={shown?.id === r.id}
                           onClick={() => onShowRun(r.id)}
                         >
+                          <VerdictDot judgment={r.judgment} />
                           <span dir="ltr">{modelLabel(r.model)}</span>
                           <span className="muted">{formatTimestamp(r.createdAt)}</span>
                         </button>
@@ -397,10 +517,77 @@ function Answer({ answer, names, emptyText }: { answer: ShownAnswer; names: LlmC
   );
 }
 
-/** The list of the empty screen: one card per call that has saved runs, by its newest run, newest first. Left out when nothing is saved. */
-function SavedComparisons({ onOpenCall }: { onOpenCall: (callId: string) => void }) {
+/**
+ * The summary under the link field: one card per pair of original model and
+ * rerun model, with how many of the pair's judged runs are "equal enough" and
+ * how many runs are not judged yet. Counted by the server over every saved
+ * run, not over the cards the list has loaded. Left out when nothing is saved.
+ */
+function JudgmentSummary({ refreshKey }: { refreshKey: number }) {
   const { t } = useT();
-  const [calls, setCalls] = useState<RerunCall[] | null>(null);
+  const [pairs, setPairs] = useState<RerunSummaryPair[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .adminGetRerunSummary()
+      .then((summary) => {
+        if (cancelled) return;
+        setPairs(summary.pairs);
+        setFailed(false);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  if (failed) return <div className="error-banner">{t.adminCompareSummaryFailed}</div>;
+  if (!pairs || pairs.length === 0) return null;
+  return (
+    <section className="compare-summary" aria-label={t.adminCompareSummaryTitle}>
+      <h3>{t.adminCompareSummaryTitle}</h3>
+      <div className="compare-summary-cards">
+        {pairs.map((pair) => {
+          const judged = pair.equal + pair.different;
+          const waiting = pair.total - judged;
+          return (
+            <div key={`${pair.fromModel}>${pair.model}`} className="card compare-summary-card">
+              <ModelPair fromModel={pair.fromModel} model={pair.model} />
+              {judged > 0 && <span className="compare-summary-equal">{t.adminCompareSummaryEqual(pair.equal, judged)}</span>}
+              {waiting > 0 && <span className="muted">{t.adminCompareSummaryWaiting(waiting)}</span>}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The list of saved comparisons, the last part of the page with and without a
+ * loaded call: one card per saved run, newest first, with its judgment. A
+ * click opens that run beside its original. The card of the run shown above
+ * is marked. Left out when nothing is saved.
+ */
+function SavedComparisons({
+  quiet,
+  newRuns,
+  shownRunId,
+  onOpenRun,
+}: {
+  /** A call is on screen: no "loading" text of the list's own under it. */
+  quiet: boolean;
+  /** The runs saved since the screen opened, newest first. */
+  newRuns: SavedRun[];
+  shownRunId: string | null;
+  onOpenRun: (run: SavedRun) => void;
+}) {
+  const { t } = useT();
+  const [loadedRuns, setLoadedRuns] = useState<SavedRun[] | null>(null);
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -408,10 +595,10 @@ function SavedComparisons({ onOpenCall }: { onOpenCall: (callId: string) => void
   useEffect(() => {
     let cancelled = false;
     api
-      .adminListRerunCalls()
+      .adminListSavedRuns()
       .then((page) => {
         if (cancelled) return;
-        setCalls(page.calls);
+        setLoadedRuns(page.runs);
         setNextBefore(page.nextBefore);
       })
       .catch(() => {
@@ -427,46 +614,58 @@ function SavedComparisons({ onOpenCall }: { onOpenCall: (callId: string) => void
     if (!nextBefore || loadingMore) return;
     setLoadingMore(true);
     api
-      .adminListRerunCalls(nextBefore)
+      .adminListSavedRuns(nextBefore)
       .then((page) => {
-        setCalls((now) => [...(now ?? []), ...page.calls]);
+        setLoadedRuns((now) => [...(now ?? []), ...page.runs]);
         setNextBefore(page.nextBefore);
       })
       .catch(() => setError(t.adminCompareListFailed))
       .finally(() => setLoadingMore(false));
   };
 
+  // A run saved in this visit comes first; the first page may hold it too when it arrived after the save.
+  const runs = useMemo(() => {
+    const pages = loadedRuns ?? [];
+    const known = new Set(pages.map((r) => r.id));
+    return [...newRuns.filter((r) => !known.has(r.id)), ...pages];
+  }, [loadedRuns, newRuns]);
+
   if (error) return <div className="error-banner">{error}</div>;
-  if (!calls) return <p className="muted">{t.loading}</p>;
+  if (!loadedRuns && runs.length === 0) return quiet ? null : <p className="muted">{t.loading}</p>;
   // Nothing saved yet: no title, no empty area.
-  if (calls.length === 0) return null;
+  if (runs.length === 0) return null;
   return (
     <section className="compare-saved">
       <h3>{t.adminCompareSavedTitle}</h3>
       <div className="compare-saved-list">
-        {calls.map((c) => (
-          <button key={c.callId} type="button" className="card compare-saved-card" onClick={() => onOpenCall(c.callId)}>
+        {runs.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            className={`card compare-saved-card ${r.id === shownRunId ? 'compare-saved-card-current' : ''}`}
+            aria-current={r.id === shownRunId ? 'true' : undefined}
+            onClick={() => onOpenRun(r)}
+          >
             <span className="compare-saved-title">
-              {c.clientName && <span>{displayClientName(c.clientName)}</span>}
-              <span className="badge badge-neutral mono" dir="ltr">
-                {modelLabel(c.fromModel)}
-              </span>
+              {r.clientName && <span>{displayClientName(r.clientName)}</span>}
+              <ModelPair fromModel={r.fromModel} model={r.model} />
             </span>
             <span className="compare-saved-meta muted">
               <span>
-                {t.adminCompareCallDate} {formatTimestamp(c.callCreatedAt)}
+                {t.adminCompareCallDate} {formatTimestamp(r.callCreatedAt)}
               </span>
               <span>
-                {t.adminCompareLastRun} {formatTimestamp(c.lastRunAt)}
+                {t.adminCompareRunDate} {formatTimestamp(r.createdAt)}
               </span>
+              {r.callTurns > 1 && <span>{t.adminLlmCallTurn(r.turn, r.callTurns)}</span>}
             </span>
-            <span className="compare-saved-models">
-              <span className="muted">{t.adminCompareRerunOn}</span>
-              {c.models.map((m) => (
-                <span key={m} className="badge badge-neutral mono" dir="ltr">
-                  {modelLabel(m)}
+            <span className="compare-saved-judgment">
+              <VerdictBadge judgment={r.judgment} />
+              {r.judgment && (
+                <span className="compare-saved-reason" dir="auto">
+                  {r.judgment.reason}
                 </span>
-              ))}
+              )}
             </span>
           </button>
         ))}

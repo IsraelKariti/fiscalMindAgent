@@ -7847,12 +7847,96 @@ div.llm-query-item > .llm-query-item-text {
   gap: 4px 20px;
   font-size: 13px;
 }
-.compare-saved-models {
-  display: flex;
+/* The original model and the rerun model of one comparison. */
+.compare-pair {
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   font-size: 13px;
+  font-weight: 400;
+}
+/* A saved run's judgment in its list card: the verdict, then the reason as it was written. */
+.compare-saved-judgment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  font-size: 14px;
+}
+.compare-saved-reason {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The card of the run that is shown above the list. */
+.compare-saved-card-current {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.compare-verdict {
+  flex: none;
+}
+/* The judgment of a saved-run button: green = equal enough, red = not equal, grey = not judged yet. */
+.compare-verdict-dot {
+  flex: none;
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.compare-verdict-dot.compare-verdict-equal {
+  background: var(--success);
+}
+.compare-verdict-dot.compare-verdict-different {
+  background: var(--error);
+}
+/* The summary under the link field: one small card per pair of models. */
+.compare-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.compare-summary h3 {
+  margin: 0;
+}
+.compare-summary-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.compare-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+}
+.compare-summary-equal {
+  font-size: 18px;
+  font-weight: 700;
+}
+/* The judgment of the shown run, across the full width above the two answers. */
+.compare-judgment {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.compare-judgment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.compare-judgment-head h3 {
+  margin: 0;
+}
+.compare-judgment-time {
+  font-size: 13px;
+}
+.compare-judgment-reason {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 /* A narrow window stacks the halves: the original first, the rerun under it. */
 @media (max-width: 900px) {

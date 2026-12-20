@@ -1010,18 +1010,48 @@ export interface LlmCallRerun {
   cacheWrite1hPricePerToken: number | null;
   /** At the model's prices when the run was made; null when the price list had no entry. */
   cost: number | null;
+  /** How the answer compares with the original answer of the turn; null while the run is not judged yet. */
+  judgment: RerunJudgment | null;
 }
 
-/** One call that has saved reruns, as the list of the model comparison screen shows it. */
-export interface RerunCall {
+/** The two verdicts of a judgment: 'equal' = equal enough, 'different' = not equal. */
+export type JudgmentVerdict = 'equal' | 'different';
+
+/**
+ * The judgment of one saved rerun. The app never computes it: a Claude Code
+ * session writes it through PUT /admin/llm-call-reruns/:runId/judgment.
+ */
+export interface RerunJudgment {
+  verdict: JudgmentVerdict;
+  /** Why, as the judge wrote it. */
+  reason: string;
+  judgedAt: string;
+}
+
+/** One saved rerun as the list of the model comparison screen shows it: the run without its answer, with its call's date and client. */
+export interface SavedRun {
+  id: string;
+  createdAt: string;
   callId: string;
+  turn: number;
+  /** How many turns of the call store a request: the card names the turn only when there are several. */
+  callTurns: number;
   callCreatedAt: string;
   clientName: string | null;
-  /** The model of the original call. */
+  /** The model of the original call, and the model the run was sent to. */
   fromModel: string;
-  /** The models the call was rerun on, each once, the newest run first. */
-  models: string[];
-  lastRunAt: string;
+  model: string;
+  judgment: RerunJudgment | null;
+}
+
+/** The judgments of one pair of original model and rerun model, counted over every saved run of the pair. */
+export interface RerunSummaryPair {
+  fromModel: string;
+  model: string;
+  total: number;
+  /** Runs judged "equal enough" and runs judged "not equal"; the rest of `total` is not judged yet. */
+  equal: number;
+  different: number;
 }
 
 /** How one part of a planner call's first turn met the prompt cache (openspec `planner-cache-block-map`). */
@@ -1945,9 +1975,11 @@ export const api = {
     request<{ run: LlmCallRerun }>(`/admin/llm-calls/${id}/rerun`, { method: 'POST', body: JSON.stringify(body) }),
   /** Every saved rerun of one call, all its turns, newest first. */
   adminListCallReruns: (id: string) => request<{ runs: LlmCallRerun[] }>(`/admin/llm-calls/${id}/reruns`),
-  /** The calls that have saved reruns, by their newest run; `before` is the previous page's `nextBefore`. */
-  adminListRerunCalls: (before?: string) =>
-    request<{ calls: RerunCall[]; nextBefore: string | null }>(`/admin/llm-call-reruns${before ? `?before=${encodeURIComponent(before)}` : ''}`),
+  /** The saved reruns, newest first, one entry per run; `before` is the previous page's `nextBefore`. */
+  adminListSavedRuns: (before?: string) =>
+    request<{ runs: SavedRun[]; nextBefore: string | null }>(`/admin/llm-call-reruns${before ? `?before=${encodeURIComponent(before)}` : ''}`),
+  /** The judgments counted per pair of models, over every saved rerun. */
+  adminGetRerunSummary: () => request<{ pairs: RerunSummaryPair[] }>('/admin/llm-call-reruns/summary'),
   /** The file an LLM call read, by call id — the call-keyed twins of the step file helpers above. */
   adminGetCallFile: (callId: string) => request<{ file: StepFile }>(`/admin/llm-calls/${callId}/file`),
   adminCallFileViewUrl: (callId: string) => `${transport.basePath}/admin/llm-calls/${callId}/file/view`,

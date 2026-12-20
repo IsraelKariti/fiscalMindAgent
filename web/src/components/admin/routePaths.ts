@@ -21,8 +21,9 @@
  *   #/review                             pilot message review queue
  *   #/llm-calls                          per-call LLM log browser
  *   #/llm-calls/:callId                  one call's drill-down (shareable)
- *   #/compare                            model comparison: the calls that have saved reruns
+ *   #/compare                            model comparison: the judgment summary and the saved reruns
  *   #/compare/:callId                    model comparison of one planner call (shareable)
+ *   #/compare/:callId/:runId             the same call with one saved rerun shown (shareable)
  *   #/site-access                        external-site access monitor
  *   #/site-access/sessions/:id           one fetch session's step evidence
  *   #/twilio                             Twilio phone numbers and who uses each
@@ -44,7 +45,7 @@ export type AdminRoute =
   | { screen: 'audit' }
   | { screen: 'review' }
   | { screen: 'llmCalls'; callId?: string }
-  | { screen: 'compare'; callId?: string }
+  | { screen: 'compare'; callId?: string; runId?: string }
   | { screen: 'llmStages' }
   | { screen: 'settings' };
 
@@ -97,7 +98,8 @@ export function routeHash(route: AdminRoute): string {
     case 'llmCalls':
       return route.callId ? `#/llm-calls/${encodeURIComponent(route.callId)}` : '#/llm-calls';
     case 'compare':
-      return route.callId ? `#/compare/${encodeURIComponent(route.callId)}` : '#/compare';
+      if (!route.callId) return '#/compare';
+      return `#/compare/${encodeURIComponent(route.callId)}${route.runId ? `/${encodeURIComponent(route.runId)}` : ''}`;
     case 'llmStages':
       return '#/llm-stages';
     case 'settings':
@@ -123,7 +125,10 @@ export function parseHash(hash: string): AdminRoute {
   if (parts[0] === 'audit') return { screen: 'audit' };
   if (parts[0] === 'review') return { screen: 'review' };
   if (parts[0] === 'llm-calls') return parts[1] ? { screen: 'llmCalls', callId: parts[1] } : { screen: 'llmCalls' };
-  if (parts[0] === 'compare') return parts[1] ? { screen: 'compare', callId: parts[1] } : { screen: 'compare' };
+  if (parts[0] === 'compare') {
+    if (!parts[1]) return { screen: 'compare' };
+    return parts[2] ? { screen: 'compare', callId: parts[1], runId: parts[2] } : { screen: 'compare', callId: parts[1] };
+  }
   if (parts[0] === 'llm-stages') return { screen: 'llmStages' };
   if (parts[0] === 'agents') {
     if (!parts[1]) return { screen: 'agents' };

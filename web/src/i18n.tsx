@@ -1464,8 +1464,15 @@ const he = {
   adminCompareSavedTitle: 'השוואות שמורות',
   adminCompareListFailed: 'טעינת ההשוואות השמורות נכשלה.',
   adminCompareCallDate: 'הקריאה',
-  adminCompareRerunOn: 'הורץ על',
-  adminCompareLastRun: 'הרצה אחרונה',
+  adminCompareRunDate: 'ההרצה',
+  adminCompareJudgment: 'שיפוט',
+  adminCompareVerdict: { equal: 'שוות מספיק', different: 'לא שוות' },
+  adminCompareNotJudged: 'טרם נשפטה',
+  adminCompareJudgedAt: 'נשפטה',
+  adminCompareSummaryTitle: 'סיכום השיפוטים',
+  adminCompareSummaryFailed: 'טעינת סיכום השיפוטים נכשלה.',
+  adminCompareSummaryEqual: (equal: number, judged: number) => `${equal} מתוך ${judged} הרצות שנשפטו שוות מספיק`,
+  adminCompareSummaryWaiting: (n: number) => (n === 1 ? 'הרצה אחת טרם נשפטה' : `${n} הרצות טרם נשפטו`),
   adminCompareLoadMore: 'טעינת השוואות נוספות',
 
   // Admin LLM call log (#/llm-calls)

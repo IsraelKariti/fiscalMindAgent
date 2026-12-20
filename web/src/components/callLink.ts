@@ -122,3 +122,14 @@ export function initialTurnOf(runs: readonly { turn: number; createdAt: string }
   }
   return newest?.turn ?? 1;
 }
+
+/**
+ * What the model comparison screen shows when a call opens: the run the
+ * address names and that run's turn, when the call has such a run; otherwise
+ * the turn of `initialTurnOf` and no named run (the newest run of the turn is
+ * shown). A run id of another call, or of no run, is ignored.
+ */
+export function initialShownOf(runs: readonly { id: string; turn: number; createdAt: string }[], runId: string | null): { turn: number; runId: string | null } {
+  const named = runId ? runs.find((run) => run.id === runId) : undefined;
+  return named ? { turn: named.turn, runId: named.id } : { turn: initialTurnOf(runs), runId: null };
+}

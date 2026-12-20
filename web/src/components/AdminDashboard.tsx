@@ -307,7 +307,11 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
         )}
 
         {route.screen === 'compare' && (
-          <AdminCompare callId={route.callId ?? null} onOpenCall={(callId) => navigate(callId ? { screen: 'compare', callId } : { screen: 'compare' })} />
+          <AdminCompare
+            callId={route.callId ?? null}
+            runId={route.runId ?? null}
+            onOpenCall={(callId, runId) => navigate(callId ? { screen: 'compare', callId, ...(runId ? { runId } : {}) } : { screen: 'compare' })}
+          />
         )}
 
         {route.screen === 'llmStages' && <AdminLlmStages onViewCalls={() => navigate({ screen: 'llmCalls' })} />}

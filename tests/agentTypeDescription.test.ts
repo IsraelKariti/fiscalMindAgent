@@ -152,8 +152,8 @@ describe('describeAgentType', () => {
     assert.equal(annual.systemBlocks[0]!.sections.length, 19);
     assert.equal(capital.systemBlocks[0]!.sections.find((s) => s.id === 'send_at')!.title, 'קביעת `send_at`');
     assert.ok(!annual.systemBlocks[0]!.sections.some((s) => s.id === 'send_at'));
-    assert.equal(capital.systemBlocks[0]!.sections.find((s) => s.id === 'action_1_clarify')!.title, 'פעולה 1: בירור (הכלי `set_required`)');
-    assert.equal(annual.systemBlocks[0]!.sections.find((s) => s.id === 'intake_questions')!.title, 'השאלון הקבוע (מקטע INTAKE QUESTIONS AND ANSWERS, הכלי `record_client_answer_to_intake_question`)');
+    assert.equal(capital.systemBlocks[0]!.sections.find((s) => s.id === 'action_1_clarify')!.title, 'פעולה 1: בירור');
+    assert.equal(annual.systemBlocks[0]!.sections.find((s) => s.id === 'intake_questions')!.title, 'השאלון הקבוע');
   });
 
   it('the input-safety block of the annual report names INTAKE QUESTIONS AND ANSWERS; the capital one does not', () => {

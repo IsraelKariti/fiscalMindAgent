@@ -15,7 +15,7 @@ import {
   type SystemBlockKey,
 } from '../declarationOfCapital/prompt.js';
 import { profileFor } from './collectorProfile.js';
-import { promptSectionTitle } from './promptFile.js';
+import { promptSectionShortTitle } from './promptFile.js';
 import { INPUT_BLOCK_TEXTS } from './prompt/index.js';
 import type { CacheTtl } from '../../llm/cost.js';
 import { LOOP_CACHE_TTL } from '../../llm/wireRequest.js';
@@ -60,7 +60,7 @@ export type InputBlockList = 'questions' | 'documentTypes';
 
 /**
  * One section of the system instructions as the screen shows and links it (`#/agents/<agentType>/prompt/<id>`):
- * `id` is the name of its file, `title` the bold title that opens it (empty for the opening of a template).
+ * `id` is the name of its file, `title` the short form of the bold title that opens it (promptSectionShortTitle; empty for the opening of a template).
  */
 export interface SystemBlockSection {
   id: string;
@@ -152,7 +152,7 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
     cacheMark: i === blocks.length - 1 ? cacheTtl : null,
     sections:
       block.key === 'template'
-        ? profile.promptSections.map((section) => ({ id: section.id, title: promptSectionTitle(section.text), text: section.text }))
+        ? profile.promptSections.map((section) => ({ id: section.id, title: promptSectionShortTitle(section.text), text: section.text }))
         : // A block the type words itself is its own file, named by the section id.
           [{ id: ownBlocks[block.key] ?? block.key, title: '', text: block.text }],
   }));

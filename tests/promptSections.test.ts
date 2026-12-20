@@ -24,7 +24,7 @@ process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
 
 const { buildSystemPrompt, SYSTEM_BLOCK_KEYS, INPUT_TEXT_VARIABLE_INFO } = await import('../src/agents/declarationOfCapital/prompt.js');
 const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
-const { joinPromptSections, loadPromptSections, promptSectionTitle } = await import('../src/agents/shared/promptFile.js');
+const { joinPromptSections, loadPromptSections, promptSectionShortTitle, promptSectionTitle } = await import('../src/agents/shared/promptFile.js');
 const { INPUT_BLOCK_TEXT_IDS, INPUT_BLOCK_TEXTS, RUN_CONTEXT_TEXT_ID, SHARED_PROMPT_SECTION_IDS } = await import('../src/agents/shared/prompt/index.js');
 const { buildUntrustedDataDoctrine } = await import('../src/agents/shared/promptSafety.js');
 
@@ -67,6 +67,17 @@ for (const { agentType, folder } of TYPES) {
     assert.equal(ids[0], 'opening');
     assert.equal(promptSectionTitle(profile.promptSections[0]!.text), '');
     for (const section of profile.promptSections.slice(1)) assert.ok(promptSectionTitle(section.text).length > 0, section.id);
+  });
+
+  // openspec `admin-agent-type-page`, "The template block is shown as parts": the row title is the short title.
+  test(`${agentType}: every section but the opening has a short title with no brackets, and no two are the same`, () => {
+    assert.equal(promptSectionShortTitle(profile.promptSections[0]!.text), '');
+    const shortTitles = profile.promptSections.slice(1).map((section) => promptSectionShortTitle(section.text));
+    for (const [i, title] of shortTitles.entries()) {
+      assert.ok(title.length > 0, profile.promptSections[i + 1]!.id);
+      assert.ok(!title.includes(' (') && !title.includes(' - '), title);
+    }
+    assert.equal(new Set(shortTitles).size, shortTitles.length);
   });
 
   test(`${agentType}: the template is the sections joined with one blank line`, () => {
@@ -139,6 +150,20 @@ test('a title with text on the same line loses its colon; a list item is not a t
   assert.equal(promptSectionTitle('**Statuses**\n- **`pending`** - waiting.'), 'Statuses');
   assert.equal(promptSectionTitle('- **`not_required`** - no asset.'), '');
   assert.equal(promptSectionTitle('plain opening\n**Later title**'), '');
+});
+
+test('the short title stops before a note in brackets or a subtitle after a dash', () => {
+  assert.equal(
+    promptSectionShortTitle('**פעולה 2ג: תזכורות (הכלים `create_future_reminder`, `remove_future_reminder`, `stop_weekly_reminders`)**\nmore'),
+    'פעולה 2ג: תזכורות',
+  );
+  assert.equal(promptSectionShortTitle('**רקע מקצועי - הדוח השנתי ליחיד (טופס 1301):**'), 'רקע מקצועי');
+  assert.equal(promptSectionShortTitle('**השאלון הקבוע (מקטע INTAKE QUESTIONS AND ANSWERS, הכלי `record_client_answer_to_intake_question`):** המקטע פותח'), 'השאלון הקבוע');
+  // A hyphen with no space on both sides is part of the word; a name in backticks that is the title itself stays.
+  assert.equal(promptSectionShortTitle('**התנהלות ב-WhatsApp:**'), 'התנהלות ב-WhatsApp');
+  assert.equal(promptSectionShortTitle('**קביעת `send_at`:**'), 'קביעת `send_at`');
+  assert.equal(promptSectionShortTitle('**Goal:** settle every row.'), 'Goal');
+  assert.equal(promptSectionShortTitle('plain opening\n**Later title**'), '');
 });
 
 test('loading sections: Windows line ends and the end of the file are normalised, a missing file throws', () => {

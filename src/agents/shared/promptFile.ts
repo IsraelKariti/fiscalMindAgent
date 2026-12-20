@@ -54,6 +54,20 @@ export function promptSectionTitle(text: string): string {
   return (TITLE_LINE.exec(text)?.[1] ?? '').replace(/:$/, '').trim();
 }
 
+/** Where a title's extra starts: a note in brackets (" (") or a subtitle after a dash (" - "). */
+const TITLE_EXTRA = / \(| - /;
+
+/**
+ * The short title of a section, as a row of the admin screen shows it
+ * (openspec `admin-agent-type-page`, "The template block is shown as parts"):
+ * its title cut before the first " (" or " - ", so the row names no tool list
+ * and no subtitle. A hyphen with no space on both sides ("ב-WhatsApp") does
+ * not cut. The file keeps its full title: only the row is shorter.
+ */
+export function promptSectionShortTitle(text: string): string {
+  return promptSectionTitle(text).split(TITLE_EXTRA)[0]!.trim();
+}
+
 /**
  * Substitutes {{placeholder}} tokens. Unknown placeholders are left verbatim
  * so a typo is visible in the output instead of silently vanishing.

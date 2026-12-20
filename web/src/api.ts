@@ -1203,7 +1203,7 @@ export type PlannerInputGroup = 'fixed' | 'daily' | 'earlier' | 'stable' | 'vola
 export interface AgentTypeSection {
   /** The file name without `.md`; stable, the address uses it. */
   id: string;
-  /** The bold title that opens the section; empty for the opening of a template and for a block of one section. */
+  /** The short form of the bold title that opens the section (cut before " (" or " - "); empty for the opening of a template and for a block of one section. */
   title: string;
   text: string;
 }

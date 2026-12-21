@@ -7707,19 +7707,21 @@ div.llm-query-item > .llm-query-item-text {
   font-size: 13px;
 }
 /* Two equal halves; the row keeps left-to-right order in the RTL app. Each
-   half has four parts (top, answer, check results, tokens) laid on the four
-   shared rows of this grid, so the two answers start on one line, and so do
-   the two check parts and the two token rows. */
+   half has four parts (top, answer, check results, tokens) laid on the shared
+   rows of this grid, so the two answers start on one line, and so do the two
+   token rows. The check part takes one row per line of its own (--check-rows,
+   set by the screen: the line of the judge, one per shown check, the line of
+   the other checks), so the two cards of one check start on one line too. */
 .compare-halves {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: auto auto auto auto;
+  grid-template-rows: auto auto repeat(var(--check-rows, 1), auto) auto;
   column-gap: 16px;
 }
 .compare-half {
   display: grid;
   grid-template-rows: subgrid;
-  grid-row: span 4;
+  grid-row: span var(--half-rows, 4);
   row-gap: 12px;
   min-width: 0;
 }
@@ -7957,17 +7959,24 @@ div.llm-query-item > .llm-query-item-text {
 .compare-count-clean {
   color: var(--success);
 }
-/* The check results of one answer, under that answer in its own half. */
+/* The check results of one answer, under that answer in its own half: a grid
+   on the check rows that the two halves share, one cell per row. */
 .compare-checks-part {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span var(--check-rows, 1);
+  row-gap: 10px;
   white-space: normal;
 }
-.compare-answer-checks {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
+.compare-checks-part:not(:empty) {
   padding-top: 12px;
   border-top: 1px solid var(--border);
+}
+/* A half with no cards (its answer waits, or its results are loading) fills all the check rows with one cell. */
+.compare-checks-whole {
+  grid-row: 1 / -1;
+  align-self: start;
+  margin: 0;
 }
 .compare-checks-note,
 .compare-checks-quiet {

@@ -1474,11 +1474,14 @@ tenancy / admin impersonation / monday token auth.
   run on the right, with the model picker, the run button and the saved-run
   buttons. The two answers stand side by side only because the rerun is made
   there: each half carries the grade and the check results of ITS answer
-  (`AnswerChecksPart`: a card per check that failed or was not decided, with
-  the review controls, one line for the others, "waits for a Claude Code
-  session" when nothing is saved — no control runs a check). The halves are
-  one grid of four shared rows (top, answer, check results, tokens), so the
-  same parts start on one line. Checks screen
+  (`AnswerCheckCells`: a card per shown check with the review controls, one
+  line for the others, "waits for a Claude Code session" when nothing is
+  saved — no control runs a check). Both halves show cards for the SAME
+  checks (`shownChecksOf`: a check that failed, was not decided or carries a
+  mark in either answer; one "show all" control for both). The halves are one
+  grid of shared rows — top, answer, one row per line of the check part
+  (`--check-rows`), tokens — so the two answers, the two cards of each check
+  and the two token rows each start on one line. Checks screen
   `#/compare/checks/<model>[/<checkKey>]` (`CompareChecks`): the model's
   score, one card per check, a click on a card's top opens the answers that
   failed it, and a copy control that puts a request line with the screen's

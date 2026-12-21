@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   api,
   ApiError,
@@ -39,7 +39,8 @@ import { MODEL_LABELS } from './shared';
  *   one of its turns again to another model. The original answer (the physical
  *   left) and the new answer (the physical right) are shown side by side
  *   because the rerun is made here; each half carries the grade and the check
- *   results of its own answer only;
+ *   results of its own answer only, and the two cards of one check stand on
+ *   one line;
  * - the checks screen of a model (#/compare/checks/<model>, `CompareChecks`):
  *   per rule check, how many of the model's answers failed it, and the answers
  *   that failed.
@@ -346,30 +347,66 @@ function useTurnChecks(runId: string | null) {
   return { checks, loadFailed, reviewFailed, review };
 }
 
+/** A check as the two halves name it. */
+type ShownCheck = { key: string; name: string };
+
 /**
- * The check results of ONE answer, under that answer: one card per check that
- * failed, was not decided or carries the admin's mark, and one line that names
- * the others ("show all" turns each of them into a card, so a passed result
- * can be marked too). An answer with no result says that it waits for a Claude
- * Code session — nothing here runs a check.
+ * Which checks both halves show as cards, and which they only name, in the
+ * order of the list. A check is a card in BOTH halves when it needs one in
+ * either answer — it failed, was not decided, or carries the admin's mark —
+ * or when all checks are shown. So the two halves always hold the same cards,
+ * and the two cards of one check can stand on one line.
  */
-function AnswerChecksPart({ saved, onReview }: { saved: AnswerChecks | null; onReview: (saved: AnswerChecks, entry: AnswerCheckEntry, right: boolean) => void }) {
+function shownChecksOf(checks: ComparisonChecks | null, showAll: boolean): { carded: ShownCheck[]; quiet: ShownCheck[] } {
+  const sides = [checks?.original, checks?.rerun].filter((side): side is AnswerChecks => !!side);
+  const all: ShownCheck[] = [];
+  for (const side of sides) for (const entry of side.results) if (!all.some((check) => check.key === entry.key)) all.push({ key: entry.key, name: entry.name });
+  const needsCard = (key: string) =>
+    showAll ||
+    sides.some((side) => {
+      const entry = side.results.find((e) => e.key === key);
+      return !!entry && (entry.result === 'failed' || entry.result === 'undecided' || entry.review !== null);
+    });
+  return { carded: all.filter((check) => needsCard(check.key)), quiet: all.filter((check) => !needsCard(check.key)) };
+}
+
+/** How many rows the check part of a half takes: the line of the judge, one row per card, the line of the other checks. */
+const checkRowsOf = (shown: { carded: ShownCheck[]; quiet: ShownCheck[] }) => 1 + shown.carded.length + (shown.quiet.length > 0 ? 1 : 0);
+
+/**
+ * The check results of ONE answer, under that answer, as the cells of its
+ * half's check part: the line of the judge, one card per shown check with
+ * this answer's own result, and one line that names the other checks, with
+ * the control that turns every check into a card in both halves. Each cell is
+ * one row of the grid the two halves share, so the same check starts on the
+ * same line on both sides. An answer with no result says, over all the rows,
+ * that it waits for a Claude Code session — nothing here runs a check.
+ */
+function AnswerCheckCells({
+  saved,
+  carded,
+  quiet,
+  onShowAll,
+  onReview,
+}: {
+  saved: AnswerChecks | null;
+  carded: ShownCheck[];
+  quiet: ShownCheck[];
+  onShowAll: () => void;
+  onReview: (saved: AnswerChecks, entry: AnswerCheckEntry, right: boolean) => void;
+}) {
   const { t } = useT();
-  const [showAll, setShowAll] = useState(false);
 
   if (!saved)
     return (
-      <div className="compare-answer-checks">
+      <div className="compare-checks-whole">
         <span className="stat-label">{t.adminChecksTitle}</span>
         <p className="muted compare-checks-note">{t.adminChecksWaitingNote}</p>
       </div>
     );
 
-  const needsCard = (entry: AnswerCheckEntry) => showAll || entry.result === 'failed' || entry.result === 'undecided' || entry.review !== null;
-  const carded = saved.results.filter(needsCard);
-  const quiet = saved.results.filter((entry) => !needsCard(entry));
   return (
-    <div className="compare-answer-checks">
+    <>
       <div className="compare-checks-facts muted">
         <span className="stat-label">{t.adminChecksTitle}</span>
         <span>
@@ -384,7 +421,10 @@ function AnswerChecksPart({ saved, onReview }: { saved: AnswerChecks | null; onR
           </span>
         )}
       </div>
-      {carded.map((entry) => {
+      {carded.map((check) => {
+        const entry = saved.results.find((e) => e.key === check.key);
+        // A result of another list version may not hold this check: its row stays free.
+        if (!entry) return <div key={check.key} aria-hidden="true" />;
         const reviewable = entry.kind === 'judge' && (entry.result === 'passed' || entry.result === 'failed') && !saved.outdated;
         return (
           <div key={entry.key} className={`card compare-check-card compare-check-${entry.result}`}>
@@ -418,17 +458,17 @@ function AnswerChecksPart({ saved, onReview }: { saved: AnswerChecks | null; onR
       })}
       {quiet.length > 0 && (
         <p className="muted compare-checks-quiet">
-          {t.adminChecksNotFailed} {quiet.map((entry) => entry.name).join(' · ')}{' '}
-          <button type="button" className="btn btn-ghost btn-small" onClick={() => setShowAll(true)}>
+          {t.adminChecksNotFailed} {quiet.map((check) => check.name).join(' · ')}{' '}
+          <button type="button" className="btn btn-ghost btn-small" onClick={onShowAll}>
             {t.adminChecksShowAll}
           </button>
         </p>
       )}
-    </div>
+    </>
   );
 }
 
-/** The loaded call: the turn picker of a call of several turns, then the original on the physical left and the rerun on the physical right, each with its own grade and its own check results. */
+/** The loaded call: the turn picker of a call of several turns, then the original on the physical left and the rerun on the physical right, each with its own grade and its own check results; the same check stands on one line in both halves. */
 function LoadedCall({
   loaded,
   turn,
@@ -471,13 +511,20 @@ function LoadedCall({
   // An original answer is in the test set only when its turn has a saved run: with no run shown, neither half has a grade.
   const { checks, loadFailed, reviewFailed, review } = useTurnChecks(shown?.id ?? null);
   const gradeOfSide = (side: Side) => (checks ? <GradeBadge grade={checks[side]?.grade ?? 'waiting'} failed={checks[side]?.failedChecks.length ?? 0} /> : null);
+  // One list of shown checks for both halves, and one "show all" for both; another run starts with the short list again.
+  const [showAll, setShowAll] = useState(false);
+  const shownId = shown?.id ?? null;
+  useEffect(() => setShowAll(false), [shownId]);
+  const shownChecks = useMemo(() => shownChecksOf(checks, showAll), [checks, showAll]);
+  const checkRows = shown && checks ? checkRowsOf(shownChecks) : 1;
   const checksOfSide = (side: Side) => {
     if (!shown) return null;
-    if (loadFailed) return <div className="error-banner">{t.adminChecksLoadFailed}</div>;
-    if (!checks) return <p className="muted">{t.loading}</p>;
-    // The key starts the part again for another answer, so "show all" does not carry over.
-    return <AnswerChecksPart key={`${shown.id}-${side}`} saved={checks[side]} onReview={(saved, entry, right) => review(side, saved, entry, right)} />;
+    if (loadFailed) return <div className="error-banner compare-checks-whole">{t.adminChecksLoadFailed}</div>;
+    if (!checks) return <p className="muted compare-checks-whole">{t.loading}</p>;
+    return <AnswerCheckCells saved={checks[side]} carded={shownChecks.carded} quiet={shownChecks.quiet} onShowAll={() => setShowAll(true)} onReview={(saved, entry, right) => review(side, saved, entry, right)} />;
   };
+  // The check part is rows of the grid the halves share: one per line of the part, so the same check starts on one line on both sides.
+  const rows = { '--check-rows': checkRows, '--half-rows': checkRows + 3 } as CSSProperties;
   // The dot of the shown run follows a mark the admin just set; the other dots are as the call was read.
   const gradeOfRun = (r: LlmCallRerun): AnswerGrade => (r.id === shown?.id && checks ? (checks.rerun?.grade ?? 'waiting') : r.grade);
 
@@ -500,7 +547,7 @@ function LoadedCall({
       {reviewFailed && <div className="error-banner">{t.adminChecksReviewFailed}</div>}
 
       {/* Fixed left-to-right: the original is on the physical left and the rerun on the physical right, whatever the app's reading direction. */}
-      <div className="compare-halves" dir="ltr">
+      <div className="compare-halves" dir="ltr" style={rows}>
         <section className="card compare-half compare-original" dir="rtl">
           <div className="compare-part compare-top">
             <div className="compare-half-head">
@@ -586,7 +633,7 @@ function LoadedCall({
               </>
             )}
           </div>
-          {/* The same four parts as the left side, so the two answers, the two check parts and the two token rows each start on one line. */}
+          {/* The same parts as the left side, so the two answers, the two cards of each check and the two token rows each start on one line. */}
           <div className="compare-part compare-body">{shown && <RunAnswer run={shown} names={call.names} />}</div>
           <div className="compare-part compare-checks-part">{checksOfSide('rerun')}</div>
           <div className="compare-part compare-foot">{shown && <RunTiles run={shown} />}</div>

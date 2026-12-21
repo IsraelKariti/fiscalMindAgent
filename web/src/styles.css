@@ -7951,7 +7951,41 @@ div.llm-query-item > .llm-query-item-text {
 .compare-summary-link {
   margin-top: 2px;
 }
-/* A count of failed answers: red when the model failed the check, green when it failed nothing. */
+/* The checks on a model's score card: one row per check, its name at the start and "9 of 10" at the end. */
+.compare-score-checks {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 2px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.compare-score-check {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  cursor: pointer;
+}
+.compare-score-check:hover,
+.compare-score-check:focus-visible {
+  background: var(--surface-hover, rgba(255, 255, 255, 0.06));
+}
+.compare-score-check > :last-child {
+  flex: none;
+  white-space: nowrap;
+}
+/* A count of answers that passed a check: green when all of them passed, red when at least one failed. */
 .compare-count-failed {
   color: var(--error);
   font-weight: 600;

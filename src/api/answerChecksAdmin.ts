@@ -259,12 +259,23 @@ export const adminReviewAnswerCheck: RequestHandler = async (req, res) => {
 /**
  * GET /api/admin/llm-call-checks/models — the score of every model that gave
  * an answer of the test set: its answers, how many are judged, how many of the
- * judged failed no check, and how many wait. The model with the most answers
- * first. The score cards of the main screen.
+ * judged failed no check, and how many wait; and per check, how many of the
+ * model's answers passed it out of the answers it was decided for. The model
+ * with the most answers first. The score cards of the main screen.
  */
 export const adminListModelScores: RequestHandler = async (_req, res) => {
-  const rows = await answerChecks.modelScores(ANSWER_CHECKS_VERSION);
-  res.json({ version: ANSWER_CHECKS_VERSION, models: rows.map(toModelScore) });
+  const [rows, counts] = await Promise.all([answerChecks.modelScores(ANSWER_CHECKS_VERSION), answerChecks.modelCheckCounts(ANSWER_CHECKS_VERSION)]);
+  res.json({
+    version: ANSWER_CHECKS_VERSION,
+    models: rows.map((row) => ({
+      ...toModelScore(row),
+      // In the order of the list; a check that was decided for no answer of the model is left out.
+      checks: ANSWER_CHECKS.flatMap((check) => {
+        const count = counts.find((c) => c.model === row.model && c.key === check.key);
+        return count && count.decided > 0 ? [{ key: check.key, kind: check.kind, name: check.nameHe, passed: count.decided - count.failed, decided: count.decided }] : [];
+      }),
+    })),
+  });
 };
 
 const ANSWERS_PAGE = 50;
@@ -310,7 +321,7 @@ const ModelSchema = z.object({ model: z.string().min(1).max(200) });
 /**
  * GET /api/admin/llm-call-checks/model?model= — the rule checks of one model,
  * counted over its judged answers: its score, and per check how many of its
- * answers failed it out of the answers it was decided for; for a judge check
+ * answers passed it (and failed it) out of the answers it was decided for; for a judge check
  * also the admin's marks. The checks screen of a model.
  */
 export const adminGetModelChecks: RequestHandler = async (req, res) => {
@@ -336,6 +347,7 @@ export const adminGetModelChecks: RequestHandler = async (req, res) => {
         kind: check.kind,
         name: check.nameHe,
         question: check.questionHe,
+        passed: (count?.decided ?? 0) - (count?.failed ?? 0),
         failed: count?.failed ?? 0,
         decided: count?.decided ?? 0,
         review: check.kind === 'judge' ? { reviewed: count?.reviewed ?? 0, agreed: count?.agreed ?? 0 } : null,

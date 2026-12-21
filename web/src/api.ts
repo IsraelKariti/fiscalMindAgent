@@ -1070,6 +1070,21 @@ export interface ModelScore {
   waiting: number;
 }
 
+/** One check on a model's score card: how many of the model's answers passed it, out of the answers it was decided for. */
+export interface ScoreCheck {
+  key: string;
+  kind: 'code' | 'judge';
+  name: string;
+  passed: number;
+  /** The answers where the check passed or failed; always more than 0 here. */
+  decided: number;
+}
+
+/** The score card of one model: its score, and its checks in the order of the list (a check decided for no answer is left out). */
+export interface ModelScoreCard extends ModelScore {
+  checks: ScoreCheck[];
+}
+
 /** One answer of the test set as its list card shows it: one model, its own grade. */
 export interface GradedAnswer {
   callId: string;
@@ -1091,12 +1106,13 @@ export interface GradedAnswer {
   failedChecks: { key: string; name: string }[];
 }
 
-/** One check of a model: how many of its answers failed it, out of the answers it was decided for. */
+/** One check of a model: how many of its answers passed it and failed it, out of the answers it was decided for. */
 export interface ModelCheck {
   key: string;
   kind: 'code' | 'judge';
   name: string;
   question: string;
+  passed: number;
   failed: number;
   decided: number;
   /** The admin's marks on a judge check's results: how many were marked, and how many of them as right. Null for a code check. */
@@ -2048,8 +2064,8 @@ export const api = {
     request<{ run: LlmCallRerun }>(`/admin/llm-calls/${id}/rerun`, { method: 'POST', body: JSON.stringify(body) }),
   /** Every saved rerun of one call, all its turns, newest first. */
   adminListCallReruns: (id: string) => request<{ runs: LlmCallRerun[] }>(`/admin/llm-calls/${id}/reruns`),
-  /** The score of every model that gave an answer of the test set. */
-  adminListModelScores: () => request<{ version: number; models: ModelScore[] }>('/admin/llm-call-checks/models'),
+  /** The score of every model that gave an answer of the test set, with its counts per check. */
+  adminListModelScores: () => request<{ version: number; models: ModelScoreCard[] }>('/admin/llm-call-checks/models'),
   /** The answers of the test set with their grades, newest first, 50 per page. */
   adminListGradedAnswers: (offset = 0) => request<{ answers: GradedAnswer[]; nextOffset: number | null }>(`/admin/llm-call-checks/answers?offset=${offset}`),
   /** The saved rule checks of the two answers of a turn: the original answer and one saved run. */

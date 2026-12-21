@@ -229,6 +229,7 @@ export async function runGradesOfCall(version: number, callId: string): Promise<
 
 /** The counts of one check over the judged answers of one model. */
 export interface ModelCheckCountRow {
+  model: string;
   key: string;
   failed: number;
   /** The answers where the check passed or failed. */
@@ -238,23 +239,27 @@ export interface ModelCheckCountRow {
   agreed: number;
 }
 
-/** Per check: how many of the model's answers failed it, out of the answers it was decided for, and the admin's marks. */
-export async function modelCheckCounts(version: number, model: string): Promise<ModelCheckCountRow[]> {
+/**
+ * Per model and check: how many of the model's answers failed it, out of the
+ * answers it was decided for (the rest of the decided ones passed it), and the
+ * admin's marks. Of one model, or of every model when `model` is left out.
+ */
+export async function modelCheckCounts(version: number, model?: string): Promise<ModelCheckCountRow[]> {
   const { rows } = await pool.query<ModelCheckCountRow>(
     `WITH entries AS (
-       SELECT e->>'key' AS key, ${EFFECTIVE} AS result, a.reviews->(e->>'key')->>'right' AS review_right
+       SELECT a.model, e->>'key' AS key, ${EFFECTIVE} AS result, a.reviews->(e->>'key')->>'right' AS review_right
        FROM ${ANSWERS} a
        CROSS JOIN LATERAL jsonb_array_elements(a.results) e
-       WHERE a.model = $2 AND a.checks_id IS NOT NULL
+       WHERE ($2::text IS NULL OR a.model = $2) AND a.checks_id IS NOT NULL
      )
-     SELECT key,
+     SELECT model, key,
             (COUNT(*) FILTER (WHERE result = 'failed'))::int AS failed,
             (COUNT(*) FILTER (WHERE result IN ('passed', 'failed')))::int AS decided,
             (COUNT(*) FILTER (WHERE review_right IS NOT NULL))::int AS reviewed,
             (COUNT(*) FILTER (WHERE review_right = 'true'))::int AS agreed
      FROM entries
-     GROUP BY key`,
-    [version, model],
+     GROUP BY model, key`,
+    [version, model ?? null],
   );
   return rows;
 }

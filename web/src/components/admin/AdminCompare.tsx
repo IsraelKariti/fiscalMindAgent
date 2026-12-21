@@ -14,6 +14,7 @@ import {
   type ModelCheck,
   type ModelChecks,
   type ModelScore,
+  type ModelScoreCard,
   type RerunOptions,
 } from '../../api';
 import { displayClientName, formatTimestamp } from '../../format';
@@ -742,15 +743,18 @@ function ScoreLine({ score }: { score: ModelScore }) {
 
 /**
  * The score cards under the link field: one card per model, with how many of
- * its judged answers passed every check and how many of its answers wait. A
- * card names ONE model — an answer belongs to the model that gave it, whether
- * it is an original answer or a rerun. Counted by the server over every
+ * its judged answers passed every check, how many of its answers wait, and one
+ * row per check: how many of its answers passed THAT check, out of the answers
+ * the check was decided for — green when all passed, red when one failed. A
+ * click on a row opens the model's checks screen on that check, where the
+ * failed answers are. A card names ONE model — an answer belongs to the model
+ * that gave it, whether it is an original answer or a rerun. Counted by the server over every
  * answer, not over the cards the list has loaded. Read when the main screen
  * opens. Left out when nothing is saved.
  */
 function ModelScores({ onOpenChecks }: { onOpenChecks: (checks: ChecksTarget) => void }) {
   const { t } = useT();
-  const [scores, setScores] = useState<ModelScore[] | null>(null);
+  const [scores, setScores] = useState<ModelScoreCard[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -779,6 +783,17 @@ function ModelScores({ onOpenChecks }: { onOpenChecks: (checks: ChecksTarget) =>
             <ModelBadge model={score.model} />
             {score.judged > 0 && <ScoreLine score={score} />}
             {score.waiting > 0 && <span className="compare-summary-waiting">{t.adminScoreWaiting(score.waiting)}</span>}
+            {score.checks.length > 0 && (
+              <div className="compare-score-checks" role="group" aria-label={t.adminScoreChecksTitle}>
+                <span className="stat-label">{t.adminScoreChecksTitle}</span>
+                {score.checks.map((check) => (
+                  <button key={check.key} type="button" className="compare-score-check" onClick={() => onOpenChecks({ model: score.model, check: check.key })}>
+                    <span className="compare-score-check-name">{check.name}</span>
+                    <span className={check.passed === check.decided ? 'compare-count-clean' : 'compare-count-failed'}>{t.adminChecksPassedShort(check.passed, check.decided)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <button className="btn btn-ghost btn-small compare-summary-link" type="button" onClick={() => onOpenChecks({ model: score.model })}>
               {t.adminChecksOpen}
             </button>
@@ -892,7 +907,7 @@ function AnswerList({ onOpenAnswer }: { onOpenAnswer: (answer: GradedAnswer) => 
 /**
  * The checks screen of one model (openspec `model-comparison-checks`): its
  * score, how many of its answers wait, then one card per rule check with how
- * many of the model's answers failed it. A click on a card's top opens, inside
+ * many of the model's answers passed it. A click on a card's top opens, inside
  * the card, the answers that failed that check; the open check is part of the
  * address, so refresh and the back button return to it. Answers that wait are
  * judged by a Claude Code session: the copy control only puts a request line
@@ -974,7 +989,7 @@ function CompareChecks({ target, onOpenCall, onOpenChecks }: { target: ChecksTar
   );
 }
 
-/** One rule check of a model: its name, kind and question, how many of the model's answers failed it, and — when open — those answers. */
+/** One rule check of a model: its name, kind and question, how many of the model's answers passed it, and — when open — the answers that failed it. */
 function CheckCard({ check, model, open, onToggle, onOpenCall }: { check: ModelCheck; model: string; open: boolean; onToggle: () => void; onOpenCall: OpenCall }) {
   const { t } = useT();
   const card = useRef<HTMLElement | null>(null);
@@ -992,7 +1007,7 @@ function CheckCard({ check, model, open, onToggle, onOpenCall }: { check: ModelC
           <span className="badge badge-neutral">{t.adminChecksKind[check.kind]}</span>
         </span>
         <span className="muted compare-check-question">{check.question}</span>
-        <span className={check.failed > 0 ? 'compare-count-failed' : 'compare-count-clean'}>{t.adminChecksCount(check.failed, check.decided)}</span>
+        <span className={check.failed > 0 ? 'compare-count-failed' : 'compare-count-clean'}>{t.adminChecksPassedCount(check.passed, check.decided)}</span>
         {check.review && check.review.reviewed > 0 && <span className="muted compare-check-agreement">{t.adminChecksAgreement(check.review.agreed, check.review.reviewed)}</span>}
       </button>
       {open && <FailedAnswers model={model} check={check.key} onOpenCall={onOpenCall} />}

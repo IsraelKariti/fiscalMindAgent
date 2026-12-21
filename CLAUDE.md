@@ -68,6 +68,29 @@ LLM call links (`<site>/#/llm-calls/<id>`) work the same way: read a local
 one with `npm run call -- "<link>"` (prints the call: prompt, response,
 model, file).
 
+## Comparison links
+
+When the user pastes a comparison link
+(`<site>/#/compare/<callId>/<runId>`), it names one saved rerun of the admin
+"model comparison" tab: one turn of a planner call (`<callId>`) that was sent
+again to another model (`<runId>`). Never fetch the link over HTTP and never
+open the page itself. Read it through the user's Chrome, as in "Production
+problems" route 3, with one request:
+`fetch('/api/admin/llm-call-reruns/<runId>', {credentials:'include'})`. The
+answer holds `run` (both models, the turn, `response` = the new answer, its
+`judgment` or null, `runNumber` of `runsOnModel`), `call` (date, client
+name, number of turns) and `original` (the original answer of the same turn,
+in the same format as `run.response`). What the model was asked is in
+`/api/admin/llm-calls/<callId>`.
+
+Write a judgment only when the user asks for one:
+`fetch('/api/admin/llm-call-reruns/<runId>/judgment', {method:'PUT',
+credentials:'include', headers:{'Content-Type':'application/json'},
+body: JSON.stringify({verdict, reason})})`, with `verdict` `'equal'` (equal
+enough) or `'different'`, and `reason` 1–2000 characters. A new judgment
+replaces the old one. The runs that wait for a judgment:
+`/api/admin/llm-call-reruns?judged=false`.
+
 ## Section links
 
 When the user pastes a section link

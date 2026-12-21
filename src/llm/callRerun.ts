@@ -258,3 +258,27 @@ export async function executeJudgment<Run extends JudgedRun>(
   deps.audit({ callId: run.call_id, rerunId: run.id, turn: run.turn, fromModel: run.from_model, model: run.model, verdict: input.verdict });
   return { status: 200, run };
 }
+
+/**
+ * The original answer of one turn, cut out of a call's stored answer (which
+ * holds all its turns), in the format of a rerun's answer: a JSON list of
+ * `{ turn, text }` and `{ name, args, id, turn }` items. An item without a
+ * turn belongs to turn 1 (the rule of the call modal). The tool results that
+ * the original stores beside its calls are left out: a rerun runs no tool, so
+ * only what the model itself wrote is compared. A stored answer that is not
+ * such a list (a call of another stage) comes back whole; none is ''.
+ */
+export function originalAnswerOfTurn(response: string | null, turn: number): string {
+  if (response === null) return '';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(response);
+  } catch {
+    return response;
+  }
+  if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== 'object' || item === null || Array.isArray(item))) return response;
+  const ofTurn = (parsed as Record<string, unknown>[])
+    .filter((item) => (typeof item.turn === 'number' ? item.turn : 1) === turn)
+    .map(({ result: _result, ...item }) => item);
+  return JSON.stringify(ofTurn);
+}

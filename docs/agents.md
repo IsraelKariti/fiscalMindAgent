@@ -1373,7 +1373,8 @@ tenancy / admin impersonation / monday token auth.
   store a request, which models), `POST /api/admin/llm-calls/:id/rerun`
   (`{ model, turn }` → the saved run; 409 with `reason`, 400, or 502 with the
   provider's text), `GET /api/admin/llm-calls/:id/reruns` (a call's saved
-  runs), `GET /api/admin/llm-call-reruns` (every saved run, one entry per run,
+  runs), `GET /api/admin/llm-call-reruns/:runId` (one comparison, below),
+  `GET /api/admin/llm-call-reruns` (every saved run, one entry per run,
   newest first, 50 per page with `?before=`; `?judged=false` keeps the runs
   with no judgment; no answer text), `GET /api/admin/llm-call-reruns/summary`
   (per pair of original model and rerun model: `total`, `equal`,
@@ -1402,11 +1403,30 @@ tenancy / admin impersonation / monday token auth.
   judgment replaces the old one. Each write records the audit event
   `admin.llm_call_rerun_judged` (call, run, turn, both models, verdict; no
   client id). Every run the routes return carries
-  `judgment: { verdict, reason, judgedAt } | null`. The screen shows the
-  judgment of the shown run above the two answers, a verdict dot on each
-  saved-run button, one list card per saved run (also under a loaded call),
-  and one summary card per model pair ("X of Y judged runs equal enough",
-  "N not judged yet"). Production needs migration 111.
+  `judgment: { verdict, reason, judgedAt } | null`. Production needs
+  migration 111.
+  The tab has two screens (`AdminCompare.tsx`). Main screen `#/compare`
+  (`CompareMain`): the link field (a call link, a bare id or a comparison
+  link — `compareTargetOfText`; the call is checked before the screen is
+  left), one summary card per model pair ("X of Y judged runs equal enough",
+  "N not judged yet") and one list card per saved run. Inner screen
+  `#/compare/<callId>[/<runId>]` (`CompareDetail`): one call only — a link
+  back, the judgment of the shown run, and the two answers with the model
+  picker, the run button and the saved-run buttons; no field, summary or list.
+  Each screen reads its data when it opens. The three judgment states have
+  one color everywhere: green equal enough, red not equal, amber not judged
+  yet (badge, saved-run dot, the edge of a list card, the summary line).
+  Runs of one call, one turn and one model are numbered by time, the oldest
+  is 1 ("run 2 of 3", shown only when there is more than one): computed, not
+  stored — `NUMBERED_RUNS` in `llmCallReruns.ts` for the list (`runNumber`,
+  `runsOnModel`) and `runNumbersOf` in `callLink.ts` for the inner screen.
+  `GET /api/admin/llm-call-reruns/:runId` returns one comparison in one
+  answer, `{ run, call, original }`: the run with its numbers and judgment,
+  the call's date, client name, model and number of turns, and `original` —
+  the original answer of the run's turn without tool results, in the format
+  of `run.response` (`originalAnswerOfTurn`). It is what a Claude Code
+  session reads for a pasted comparison link (see "Comparison links" in
+  `CLAUDE.md`).
 
 ## Frontend (`web/src/agents/`)
 

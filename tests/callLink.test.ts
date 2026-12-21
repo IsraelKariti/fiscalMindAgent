@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { callDetailsText, callIdOfText, callLinkOf, initialShownOf, initialTurnOf, isCallHash, parseCallHash, withNamedIds } from '../web/src/components/callLink.js';
+import { callDetailsText, callIdOfText, callLinkOf, compareTargetOfText, initialShownOf, initialTurnOf, isCallHash, runNumbersOf, parseCallHash, withNamedIds } from '../web/src/components/callLink.js';
 
 const ID = '7d1b2e6a-5c3f-4a9e-8b0d-2f4c6e8a1b3d';
 const ORIGIN = 'https://agent.fiscalmind.app';
@@ -163,4 +163,34 @@ test('initialShownOf: the run of the address and its turn; an unknown run falls 
   assert.deepEqual(initialShownOf(runs, 'run-of-another-call'), { turn: 1, runId: null });
   assert.deepEqual(initialShownOf(runs, null), { turn: 1, runId: null });
   assert.deepEqual(initialShownOf([], 'run-old'), { turn: 1, runId: null });
+});
+
+test('compareTargetOfText: a comparison link names its call and its run; any other text is a call', () => {
+  const RUN = '0b6f3c1e-2d4a-4f5b-9c7d-8e1a2b3c4d5e';
+  assert.deepEqual(compareTargetOfText(`${ORIGIN}/#/compare/${ID}/${RUN}`), { callId: ID, runId: RUN });
+  assert.deepEqual(compareTargetOfText(`  http://localhost:5173/#/compare/${ID.toUpperCase()}/${RUN.toUpperCase()}  `), { callId: ID, runId: RUN });
+  assert.deepEqual(compareTargetOfText(`${ORIGIN}/#/compare/${ID}`), { callId: ID, runId: null });
+  assert.deepEqual(compareTargetOfText(`${ORIGIN}/#/llm-calls/${ID}`), { callId: ID, runId: null });
+  assert.deepEqual(compareTargetOfText(ID), { callId: ID, runId: null });
+  assert.equal(compareTargetOfText('planner call from yesterday'), null);
+});
+
+test('runNumbersOf: runs of one turn and one model are numbered by time, the oldest is 1', () => {
+  const runs = [
+    { id: 'h3', turn: 1, model: 'claude-haiku-5-5', createdAt: '2026-12-20T12:00:00.000Z' },
+    { id: 'o1', turn: 1, model: 'claude-opus-5-5', createdAt: '2026-12-20T11:30:00.000Z' },
+    { id: 'h2', turn: 1, model: 'claude-haiku-5-5', createdAt: '2026-12-20T11:00:00.000Z' },
+    { id: 'h1', turn: 1, model: 'claude-haiku-5-5', createdAt: '2026-12-20T10:00:00.000Z' },
+    { id: 't2', turn: 2, model: 'claude-haiku-5-5', createdAt: '2026-12-20T09:00:00.000Z' },
+  ];
+  const numbers = runNumbersOf(runs);
+  assert.deepEqual(numbers.get('h1'), { number: 1, total: 3 });
+  assert.deepEqual(numbers.get('h2'), { number: 2, total: 3 });
+  assert.deepEqual(numbers.get('h3'), { number: 3, total: 3 });
+  assert.deepEqual(numbers.get('o1'), { number: 1, total: 1 });
+  assert.deepEqual(numbers.get('t2'), { number: 1, total: 1 });
+  // A fourth run keeps the older numbers.
+  const more = runNumbersOf([{ id: 'h4', turn: 1, model: 'claude-haiku-5-5', createdAt: '2026-12-20T13:00:00.000Z' }, ...runs]);
+  assert.deepEqual(more.get('h2'), { number: 2, total: 4 });
+  assert.deepEqual(more.get('h4'), { number: 4, total: 4 });
 });

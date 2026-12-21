@@ -95,6 +95,7 @@ import {
   adminListLlmCallReruns,
   adminListRerunCalls,
   adminGetRerunSummary,
+  adminGetLlmCallRerun,
   adminJudgeLlmCallRerun,
   adminListLlmStages,
   adminListInstanceClients,
@@ -238,6 +239,7 @@ apiRouter.post('/admin/llm-calls/:id/rerun', wrap(requireAdmin), wrap(adminRerun
 apiRouter.get('/admin/llm-calls/:id/reruns', wrap(requireAdmin), wrap(adminListLlmCallReruns));
 apiRouter.get('/admin/llm-call-reruns', wrap(requireAdmin), wrap(adminListRerunCalls));
 apiRouter.get('/admin/llm-call-reruns/summary', wrap(requireAdmin), wrap(adminGetRerunSummary));
+apiRouter.get('/admin/llm-call-reruns/:runId', wrap(requireAdmin), wrap(adminGetLlmCallRerun));
 apiRouter.put('/admin/llm-call-reruns/:runId/judgment', wrap(requireAdmin), wrap(adminJudgeLlmCallRerun));
 apiRouter.get('/admin/llm-calls/:id/file', wrap(requireAdmin), wrap(adminGetCallFile));
 apiRouter.get('/admin/llm-calls/:id/file/view', wrap(requireAdmin), wrap(adminServeCallFile('inline')));

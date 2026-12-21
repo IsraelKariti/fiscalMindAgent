@@ -144,7 +144,21 @@ export interface SavedRunRow {
   judgment_verdict: JudgmentVerdict | null;
   judgment_reason: string | null;
   judged_at: Date | null;
+  /** The run's place by time among the saved runs of its call, turn and model (the oldest is 1), and how many there are. */
+  run_number: number;
+  runs_on_model: number;
 }
+
+/**
+ * Every saved run with its number among the runs of the same call, turn and
+ * model. Computed over the whole table, so a filter or a page never changes a
+ * number; a run is never deleted alone (only with its call), so a number never
+ * changes later either. The id breaks a tie of two runs saved at one instant.
+ */
+const NUMBERED_RUNS = `(SELECT n.*,
+          (ROW_NUMBER() OVER (PARTITION BY n.call_id, n.turn, n.model ORDER BY n.created_at, n.id))::int AS run_number,
+          (COUNT(*) OVER (PARTITION BY n.call_id, n.turn, n.model))::int AS runs_on_model
+   FROM llm_call_reruns n)`;
 
 /**
  * The saved runs, newest first, one row per run. `before` continues after a
@@ -164,8 +178,9 @@ export async function listRuns(opts: { before?: Date; limit: number; judged?: bo
             lc.created_at AS call_created_at,
             c.name AS client_name,
             r.from_model, r.model,
-            r.judgment_verdict, r.judgment_reason, r.judged_at
-     FROM llm_call_reruns r
+            r.judgment_verdict, r.judgment_reason, r.judged_at,
+            r.run_number, r.runs_on_model
+     FROM ${NUMBERED_RUNS} r
      JOIN llm_calls lc ON lc.id = r.call_id
      LEFT JOIN clients c ON c.id = lc.client_id
      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
@@ -174,6 +189,35 @@ export async function listRuns(opts: { before?: Date; limit: number; judged?: bo
     params,
   );
   return rows;
+}
+
+/** One saved run with its answer and its number, and what a comparison needs of its call. */
+export interface ComparisonRow extends LlmCallRerunRow {
+  run_number: number;
+  runs_on_model: number;
+  call_created_at: Date;
+  client_name: string | null;
+  /** How many turns of the call store a request. */
+  call_turns: number;
+  /** The call's stored answer, all its turns. */
+  call_response: string | null;
+}
+
+/** One comparison by the id of its saved run: the run, its number and its call's answer; null when no run has this id. */
+export async function getComparison(runId: string): Promise<ComparisonRow | null> {
+  const { rows } = await pool.query<ComparisonRow>(
+    `WITH run AS (SELECT ${RUN_COLUMNS}, run_number, runs_on_model FROM ${NUMBERED_RUNS} numbered WHERE id = $1)
+     SELECT run.*,
+            lc.created_at AS call_created_at,
+            c.name AS client_name,
+            CASE WHEN json_typeof(lc.sent_bodies) = 'array' THEN json_array_length(lc.sent_bodies) ELSE 1 END AS call_turns,
+            lc.response AS call_response
+     FROM run
+     JOIN llm_calls lc ON lc.id = run.call_id
+     LEFT JOIN clients c ON c.id = lc.client_id`,
+    [runId],
+  );
+  return rows[0] ?? null;
 }
 
 /** The judgments of one pair of models, counted over every saved run of the pair. */

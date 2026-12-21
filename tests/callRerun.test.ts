@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { rerunBodyOf, rerunEligibility, rerunModelsFor, rerunResponseOf } from '../src/llm/callRerun.js';
+import { originalAnswerOfTurn, rerunBodyOf, rerunEligibility, rerunModelsFor, rerunResponseOf } from '../src/llm/callRerun.js';
 import { LLM_MODEL_OPTIONS } from '../src/llm/modelCatalog.js';
 
 // openspec `admin-model-comparison`: the rules of a rerun, with no network.
@@ -115,5 +115,36 @@ describe('rerunResponseOf is read back by the web parser', async () => {
 
   it('an empty answer is no answer', () => {
     assert.equal(answerItemsOf(rerunResponseOf({}, 1), { textOnly: true }), null);
+  });
+});
+
+describe('originalAnswerOfTurn — the original answer a comparison is read against', () => {
+  const stored = JSON.stringify([
+    { name: 'tie_file', args: { fileId: 'f1' }, id: 'toolu_1', result: 'tied' },
+    { turn: 2, text: 'Now I write.' },
+    { name: 'send_whatsapp_text', args: { text: 'hi' }, id: 'toolu_2', turn: 2, result: 'scheduled' },
+    { name: 'wait', args: { reason: 'r' }, id: 'toolu_3', turn: 3 },
+  ]);
+
+  it('keeps only the items of the turn, without the tool results', () => {
+    assert.deepEqual(JSON.parse(originalAnswerOfTurn(stored, 2)), [
+      { turn: 2, text: 'Now I write.' },
+      { name: 'send_whatsapp_text', args: { text: 'hi' }, id: 'toolu_2', turn: 2 },
+    ]);
+  });
+
+  it('an item with no turn belongs to turn 1', () => {
+    assert.deepEqual(JSON.parse(originalAnswerOfTurn(stored, 1)), [{ name: 'tie_file', args: { fileId: 'f1' }, id: 'toolu_1' }]);
+  });
+
+  it('a turn with no item is an empty list', () => {
+    assert.equal(originalAnswerOfTurn(stored, 4), '[]');
+  });
+
+  it('an answer that is not a list of items comes back whole, and no answer is empty', () => {
+    assert.equal(originalAnswerOfTurn('{"type":"capital_statement"}', 1), '{"type":"capital_statement"}');
+    assert.equal(originalAnswerOfTurn('plain text', 1), 'plain text');
+    assert.equal(originalAnswerOfTurn('[1,2]', 1), '[1,2]');
+    assert.equal(originalAnswerOfTurn(null, 1), '');
   });
 });

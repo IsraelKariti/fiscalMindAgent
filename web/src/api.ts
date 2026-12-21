@@ -1041,6 +1041,9 @@ export interface SavedRun {
   /** The model of the original call, and the model the run was sent to. */
   fromModel: string;
   model: string;
+  /** The run's place by time among the saved runs of its call, turn and model (the oldest is 1), and how many there are. */
+  runNumber: number;
+  runsOnModel: number;
   judgment: RerunJudgment | null;
 }
 

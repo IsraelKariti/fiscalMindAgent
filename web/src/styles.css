@@ -7868,22 +7868,45 @@ div.llm-query-item > .llm-query-item-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* The card of the run that is shown above the list. */
-.compare-saved-card-current {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary);
+/* The edge of a list card carries its judgment state: green = equal enough, red = not equal, amber = not judged yet. */
+.compare-saved-card.compare-state-equal {
+  border-inline-start: 4px solid var(--success);
+}
+.compare-saved-card.compare-state-different {
+  border-inline-start: 4px solid var(--error);
+}
+.compare-saved-card.compare-state-none {
+  border-inline-start: 4px solid var(--pending);
+}
+/* "Run 2 of 3": a run's number among the runs of its call's turn on one model. */
+.compare-run-number {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+/* The head of the inner screen: the link back, then what names the comparison. */
+.compare-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.compare-detail-title {
+  font-size: 18px;
+  font-weight: 700;
 }
 .compare-verdict {
   flex: none;
 }
-/* The judgment of a saved-run button: green = equal enough, red = not equal, grey = not judged yet. */
+/* The judgment of a saved-run button: green = equal enough, red = not equal, amber = not judged yet. */
 .compare-verdict-dot {
   flex: none;
   align-self: center;
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--text-muted);
+  background: var(--pending);
 }
 .compare-verdict-dot.compare-verdict-equal {
   background: var(--success);
@@ -7914,6 +7937,9 @@ div.llm-query-item > .llm-query-item-text {
 .compare-summary-equal {
   font-size: 18px;
   font-weight: 700;
+}
+.compare-summary-waiting {
+  color: var(--pending);
 }
 /* The judgment of the shown run, across the full width above the two answers. */
 .compare-judgment {

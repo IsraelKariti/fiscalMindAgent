@@ -11,6 +11,7 @@ import {
   executeRerun,
   judgmentReasonOf,
   JUDGMENT_VERDICTS,
+  originalAnswerOfTurn,
   rerunEligibility,
   rerunModelsFor,
   type JudgmentVerdict,
@@ -576,6 +577,8 @@ export const adminListRerunCalls: RequestHandler = async (req, res) => {
       clientName: r.client_name,
       fromModel: r.from_model,
       model: r.model,
+      runNumber: r.run_number,
+      runsOnModel: r.runs_on_model,
       judgment: toAdminJudgment(r),
     })),
     nextBefore: rows.length === SAVED_RUNS_PAGE ? (rows[rows.length - 1]?.created_at ?? null) : null,
@@ -591,6 +594,29 @@ export const adminListRerunCalls: RequestHandler = async (req, res) => {
 export const adminGetRerunSummary: RequestHandler = async (_req, res) => {
   const rows = await llmCallReruns.judgmentSummary();
   res.json({ pairs: rows.map((r) => ({ fromModel: r.from_model, model: r.model, total: r.total, equal: r.equal, different: r.different })) });
+};
+
+/**
+ * GET /api/admin/llm-call-reruns/:runId — one comparison by the id of its
+ * saved run, in one answer: the run (answer, tokens, cost, its number among
+ * the runs of its call, turn and model, its judgment), what names its call,
+ * and `original` — the original answer of the same turn, in the format of the
+ * run's answer (openspec `admin-model-comparison`). It is what a Claude Code
+ * session reads for a pasted comparison link (#/compare/<callId>/<runId>).
+ * No prompt here: GET /api/admin/llm-calls/:id has what the model was asked.
+ */
+export const adminGetLlmCallRerun: RequestHandler = async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.runId);
+  const row = id.success ? await llmCallReruns.getComparison(id.data) : null;
+  if (!row) {
+    res.status(404).json({ error: 'Run not found.' });
+    return;
+  }
+  res.json({
+    run: { ...toAdminRerun(row), runNumber: row.run_number, runsOnModel: row.runs_on_model },
+    call: { id: row.call_id, createdAt: row.call_created_at, clientName: row.client_name, model: row.from_model, turns: row.call_turns },
+    original: originalAnswerOfTurn(row.call_response, row.turn),
+  });
 };
 
 const JudgmentBodySchema = z.object({ verdict: z.enum(JUDGMENT_VERDICTS), reason: z.unknown() });

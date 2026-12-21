@@ -133,3 +133,40 @@ export function initialShownOf(runs: readonly { id: string; turn: number; create
   const named = runId ? runs.find((run) => run.id === runId) : undefined;
   return named ? { turn: named.turn, runId: named.id } : { turn: initialTurnOf(runs), runId: null };
 }
+
+const COMPARE_LINK = new RegExp(`#/compare/(${UUID_ANYWHERE.source})(?:/(${UUID_ANYWHERE.source}))?`, 'i');
+
+/**
+ * What a text pasted into the model comparison field asks to open. A
+ * comparison link (`<site>/#/compare/<callId>` or `.../<callId>/<runId>`, from
+ * any host) names its call and, when it has one, its saved run. Any other
+ * text is read by `callIdOfText`: a call link or a bare id, with no run.
+ * Null when the text holds no id.
+ */
+export function compareTargetOfText(text: string): { callId: string; runId: string | null } | null {
+  const link = text.match(COMPARE_LINK);
+  if (link) return { callId: link[1]!.toLowerCase(), runId: link[2]?.toLowerCase() ?? null };
+  const callId = callIdOfText(text);
+  return callId ? { callId, runId: null } : null;
+}
+
+/**
+ * The number of each saved run among the runs of the same turn and model of
+ * one call, by the time they ran (the oldest is 1), and how many there are —
+ * "run 2 of 3". The same rule as the server's list (`NUMBERED_RUNS`); here it
+ * is computed from the runs the screen holds, so a run saved in this visit is
+ * numbered at once. `runs` are the runs of ONE call.
+ */
+export function runNumbersOf(runs: readonly { id: string; turn: number; model: string; createdAt: string }[]): Map<string, { number: number; total: number }> {
+  const groups = new Map<string, { id: string; createdAt: string }[]>();
+  for (const run of runs) {
+    const key = `${run.turn}|${run.model}`;
+    groups.set(key, [...(groups.get(key) ?? []), run]);
+  }
+  const numbers = new Map<string, { number: number; total: number }>();
+  for (const group of groups.values()) {
+    const byTime = [...group].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id));
+    byTime.forEach((run, i) => numbers.set(run.id, { number: i + 1, total: byTime.length }));
+  }
+  return numbers;
+}

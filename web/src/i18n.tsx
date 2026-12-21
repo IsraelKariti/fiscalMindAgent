@@ -1435,7 +1435,7 @@ const he = {
   adminCompareTab: 'השוואת מודלים',
   adminCompareLead:
     'טוענים קריאת Planner לפי הקישור שלה, שולחים שוב את אותה בקשה בדיוק למודל אחר, וקוראים את שתי התשובות זו לצד זו. ההרצה לא מפעילה שום כלי ולא שולחת דבר ללקוח. כל הרצה שהצליחה נשמרת.',
-  adminCompareLinkLabel: 'קישור לקריאה או מזהה קריאה',
+  adminCompareLinkLabel: 'קישור לקריאה, קישור להשוואה או מזהה קריאה',
   adminCompareLoad: 'טעינה',
   adminCompareNoId: 'לא נמצא מזהה קריאה בטקסט.',
   adminCompareNotHere: 'הקריאה הזו לא נמצאת בסביבה הזו.',
@@ -1465,6 +1465,8 @@ const he = {
   adminCompareListFailed: 'טעינת ההשוואות השמורות נכשלה.',
   adminCompareCallDate: 'הקריאה',
   adminCompareRunDate: 'ההרצה',
+  adminCompareBack: 'כל ההשוואות',
+  adminCompareRunNumber: (n: number, total: number) => `הרצה ${n} מתוך ${total}`,
   adminCompareJudgment: 'שיפוט',
   adminCompareVerdict: { equal: 'שוות מספיק', different: 'לא שוות' },
   adminCompareNotJudged: 'טרם נשפטה',

@@ -7,4 +7,4 @@
 
 ## 2. Production
 
-- [ ] 2.1 After the user's deploy and the user's yes: remove the 7 calls of production whose original model is `claude-opus-5` through the route, and read the scores back (Haiku and Sonnet both 388 answers, no Opus card).
+- [x] 2.1 After the user's deploy and the user's yes: remove the 7 calls of production whose original model is `claude-opus-5` through the route, and read the scores back (Haiku and Sonnet both 388 answers, no Opus card).

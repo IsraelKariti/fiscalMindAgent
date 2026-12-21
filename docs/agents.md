@@ -1405,7 +1405,7 @@ tenancy / admin impersonation / monday token auth.
   client id). Every run the routes return carries
   `judgment: { verdict, reason, judgedAt } | null`. Production needs
   migration 111.
-  The tab has two screens (`AdminCompare.tsx`). Main screen `#/compare`
+  The tab has three screens (`AdminCompare.tsx`; the third, the checks screen of a model pair, is under "Rule checks" below). Main screen `#/compare`
   (`CompareMain`): the link field (a call link, a bare id or a comparison
   link — `compareTargetOfText`; the call is checked before the screen is
   left), one summary card per model pair ("X of Y judged runs equal enough",
@@ -1427,6 +1427,62 @@ tenancy / admin impersonation / monday token auth.
   of `run.response` (`originalAnswerOfTurn`). It is what a Claude Code
   session reads for a pasted comparison link (see "Comparison links" in
   `CLAUDE.md`).
+  Rule checks (112, openspec `model-comparison-checks`): "is the rerun equal
+  to the original" is unreliable when the model may choose a direction, so
+  every answer is also judged ALONE against a fixed, versioned list
+  (`ANSWER_CHECKS`, `ANSWER_CHECKS_VERSION` in `src/llm/answerChecks.ts`;
+  version 1 = 4 code checks + 8 judge checks; a changed list needs a new
+  version, and results of an older version count as "not checked"). The same
+  list runs on the rerun's answer and on the original answer of the same turn.
+  Four results: `passed`, `failed`, `not_applicable`, `undecided`.
+  The app computes the code checks (`codeChecksOf`: tool calls fit the tools
+  of the request, one ending call and nothing after it — the ending tools are
+  the call's own `request.continuation.terminalTools` — every id is in the
+  request, the send time is "asap" or later than the local time of the RUN
+  CONTEXT block) from `sent_bodies[turn - 1]` and the answer only. **The app
+  calls NO model for the checks.** The judge checks are answered by a Claude
+  Code session in the admin's signed-in session (project skill
+  `.claude/skills/judge-comparisons`, "Checks links" in `CLAUDE.md`): one
+  fresh subagent per answer, which never learns the model's name or the other
+  answer of the turn. Routes for the session, all `requireAdmin`
+  (`src/api/answerChecksAdmin.ts`):
+  `GET /api/admin/llm-call-checks/waiting?fromModel=&model=&limit=` (answers
+  with no result of the current version; `runId: null` = the original answer,
+  listed once per turn and only for a turn with a saved run),
+  `GET /api/admin/llm-call-checks/request/:callId/:turn?part=instructions|input`
+  (the stored request as plain text),
+  `GET /api/admin/llm-call-checks/answer/:callId/:turn[?runId=]` (one answer
+  with the questions and the version; no model name),
+  `PUT` on the same address (`{ version, judge, results: [{ key, result,
+  note, evidence }] }`, exactly one entry per judge check; 404 unknown answer,
+  409 another version, 400 bad entries). `executeWriteChecks` tests the
+  entries, turns a failure whose quote is found neither in the answer nor in
+  the request into `undecided`, adds the code checks and saves all twelve as
+  one row of `llm_call_answer_checks` (one row per answer: `run_id` NULL =
+  the original answer of `call_id` + `turn`; `results` JSONB; a second write
+  replaces the first and clears `reviews`; deleted with its run or call), with
+  the audit event `admin.llm_call_answer_checked` (no client id).
+  `PUT /api/admin/llm-call-checks/:id/reviews/:key` (`{ right: true | false |
+  null }`) is the admin's mark on a judge check that passed or failed; a
+  result marked wrong counts as the opposite result everywhere.
+  Counting (`src/db/queries/llmCallAnswerChecks.ts`): a run is "checked" when
+  its own answer AND the original answer of its turn have a result of the
+  current version; both models of a pair are counted on the checked runs
+  only, so on the same turns (each checked run = one answer of the rerun
+  model, each of their turns = one answer of the original model).
+  `GET /api/admin/llm-call-checks/pair` (per check and model: failed out of
+  decided, the admin's agreement, the judges) and
+  `GET /api/admin/llm-call-checks/failed?check=` (the answers that failed one
+  check, per model) feed the third screen of the tab,
+  `#/compare/checks/<fromModel>/<model>[/<checkKey>]` (`CompareChecks`): one
+  card per check, a click on its top opens the failed answers, and a copy
+  control that puts a request line with the screen's address on the clipboard
+  for a session. The summary route adds `checks` to each pair (its card's
+  rule checks line and link) and the comparison route adds `checks:
+  { version, original, rerun }` (the `RuleChecks` part of the inner screen,
+  with the review controls; "waits for a Claude Code session" when nothing is
+  saved — no control runs a check). The older judgment ("equal enough") is
+  unchanged. Production needs migration 112.
 
 ## Frontend (`web/src/agents/`)
 

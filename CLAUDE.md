@@ -80,7 +80,9 @@ problems" route 3, with one request:
 answer holds `run` (both models, the turn, `response` = the new answer, its
 `judgment` or null, `runNumber` of `runsOnModel`), `call` (date, client
 name, number of turns) and `original` (the original answer of the same turn,
-in the same format as `run.response`). What the model was asked is in
+in the same format as `run.response`) and `checks` (the saved rule checks
+of the two answers, `original` and `rerun`, each null while it has none —
+see "Checks links"). What the model was asked is in
 `/api/admin/llm-calls/<callId>`.
 
 Write a judgment only when the user asks for one:
@@ -90,6 +92,21 @@ body: JSON.stringify({verdict, reason})})`, with `verdict` `'equal'` (equal
 enough) or `'different'`, and `reason` 1–2000 characters. A new judgment
 replaces the old one. The runs that wait for a judgment:
 `/api/admin/llm-call-reruns?judged=false`.
+
+## Checks links
+
+When the user pastes a checks link
+(`<site>/#/compare/checks/<fromModel>/<model>`, with or without a check key
+at the end), or the request line that the checks screen copies, it names one
+model pair of the admin "model comparison" tab. The request is: judge the
+answers of that pair that wait for a judge. Follow the project skill
+`judge-comparisons` (`.claude/skills/judge-comparisons/SKILL.md`): it reads
+the waiting answers through the user's Chrome, judges each answer in a fresh
+subagent that is given that one answer only, and writes the results with
+`PUT /api/admin/llm-call-checks/answer/<callId>/<turn>[?runId=<runId>]`.
+Never fetch the link over HTTP, and never judge two answers of one turn in
+the same context. The app calls no model for the checks; the session is the
+judge.
 
 ## Section links
 

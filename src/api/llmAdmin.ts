@@ -19,6 +19,7 @@ import {
   type RerunDeps,
 } from '../llm/callRerun.js';
 import { sendAnthropicBody } from '../llm/anthropic.js';
+import { checksOfComparison, pairChecksSummaries, toPairChecksSummary } from './answerChecksAdmin.js';
 import { usageFromResponse } from '../llm/generate.js';
 import { availableModelOptions } from '../llm/modelSettings.js';
 import { getPricingForModel } from '../llm/pricing.js';
@@ -589,11 +590,22 @@ export const adminListRerunCalls: RequestHandler = async (req, res) => {
  * GET /api/admin/llm-call-reruns/summary — the judgments counted per pair of
  * original model and rerun model, over every saved run (not only the page the
  * list shows), the pair of the newest run first. "Not judged yet" is
- * `total - equal - different`.
+ * `total - equal - different`. Each pair also carries `checks`, the line of
+ * its rule checks (openspec `model-comparison-checks`): how many of its runs
+ * are checked, and in how many answers each model failed at least one check.
  */
 export const adminGetRerunSummary: RequestHandler = async (_req, res) => {
-  const rows = await llmCallReruns.judgmentSummary();
-  res.json({ pairs: rows.map((r) => ({ fromModel: r.from_model, model: r.model, total: r.total, equal: r.equal, different: r.different })) });
+  const [rows, checks] = await Promise.all([llmCallReruns.judgmentSummary(), pairChecksSummaries()]);
+  res.json({
+    pairs: rows.map((r) => ({
+      fromModel: r.from_model,
+      model: r.model,
+      total: r.total,
+      equal: r.equal,
+      different: r.different,
+      checks: toPairChecksSummary(checks.get(`${r.from_model} ${r.model}`), r.total),
+    })),
+  });
 };
 
 /**
@@ -603,6 +615,8 @@ export const adminGetRerunSummary: RequestHandler = async (_req, res) => {
  * and `original` — the original answer of the same turn, in the format of the
  * run's answer (openspec `admin-model-comparison`). It is what a Claude Code
  * session reads for a pasted comparison link (#/compare/<callId>/<runId>).
+ * `checks` holds the saved rule checks of the two answers (openspec
+ * `model-comparison-checks`), each side null while it has none.
  * No prompt here: GET /api/admin/llm-calls/:id has what the model was asked.
  */
 export const adminGetLlmCallRerun: RequestHandler = async (req, res) => {
@@ -616,6 +630,7 @@ export const adminGetLlmCallRerun: RequestHandler = async (req, res) => {
     run: { ...toAdminRerun(row), runNumber: row.run_number, runsOnModel: row.runs_on_model },
     call: { id: row.call_id, createdAt: row.call_created_at, clientName: row.client_name, model: row.from_model, turns: row.call_turns },
     original: originalAnswerOfTurn(row.call_response, row.turn),
+    checks: await checksOfComparison({ callId: row.call_id, turn: row.turn, runId: row.id }),
   });
 };
 

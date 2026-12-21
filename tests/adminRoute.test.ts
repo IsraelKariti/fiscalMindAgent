@@ -67,3 +67,23 @@ test('the model comparison screen has its own address, with and without a call',
   assert.equal(runHash, '#/compare/f956f701-9637-4b87-b619-02f338b10925/0b6f3c1e-2d4a-4f5b-9c7d-8e1a2b3c4d5e');
   assert.deepEqual(parseHash(runHash), { screen: 'compare', callId: 'f956f701-9637-4b87-b619-02f338b10925', runId: '0b6f3c1e-2d4a-4f5b-9c7d-8e1a2b3c4d5e' });
 });
+
+// openspec `model-comparison-checks`: the checks screen of a model pair, and its open check, each have an address.
+
+test('the checks screen of a model pair has its own address, with and without an open check', () => {
+  const pair = { fromModel: 'claude-sonnet-5-5', model: 'claude-haiku-5-5' };
+  const hash = routeHash({ screen: 'compare', pair });
+  assert.equal(hash, '#/compare/checks/claude-sonnet-5-5/claude-haiku-5-5');
+  assert.deepEqual(parseHash(hash), { screen: 'compare', pair });
+  const open = routeHash({ screen: 'compare', pair: { ...pair, check: 'grounded' } });
+  assert.equal(open, '#/compare/checks/claude-sonnet-5-5/claude-haiku-5-5/grounded');
+  assert.deepEqual(parseHash(open), { screen: 'compare', pair: { ...pair, check: 'grounded' } });
+  // A model name with a character that an address escapes comes back as it was.
+  const odd = { fromModel: 'gpt-5.5', model: 'vendor/model one' };
+  assert.deepEqual(parseHash(routeHash({ screen: 'compare', pair: odd })), { screen: 'compare', pair: odd });
+  // Without both models there is no pair: the main screen.
+  assert.deepEqual(parseHash('#/compare/checks'), { screen: 'compare' });
+  assert.deepEqual(parseHash('#/compare/checks/claude-sonnet-5-5'), { screen: 'compare' });
+  // A call id still opens a call.
+  assert.deepEqual(parseHash('#/compare/f956f701-9637-4b87-b619-02f338b10925'), { screen: 'compare', callId: 'f956f701-9637-4b87-b619-02f338b10925' });
+});

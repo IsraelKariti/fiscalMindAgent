@@ -1055,6 +1055,94 @@ export interface RerunSummaryPair {
   /** Runs judged "equal enough" and runs judged "not equal"; the rest of `total` is not judged yet. */
   equal: number;
   different: number;
+  /** The rule checks of the pair in one line. */
+  checks: PairChecksLine;
+}
+
+/** The four results of a rule check on one answer (openspec `model-comparison-checks`). */
+export type CheckResult = 'passed' | 'failed' | 'not_applicable' | 'undecided';
+
+/** One check of a saved result. `review` is the admin's mark on a judge check: a result marked wrong counts as the opposite result. */
+export interface AnswerCheckEntry {
+  key: string;
+  kind: 'code' | 'judge';
+  /** The check's Hebrew name. */
+  name: string;
+  result: CheckResult;
+  note: string | null;
+  /** The quoted text a failure relies on. */
+  evidence: string | null;
+  review: { right: boolean; at: string } | null;
+}
+
+/** The saved check result of one answer. The app computes the code checks; a Claude Code session writes the judge checks. */
+export interface AnswerChecks {
+  id: string;
+  version: number;
+  /** Written under an older version of the list: it counts as not checked. */
+  outdated: boolean;
+  judge: string;
+  createdAt: string;
+  results: AnswerCheckEntry[];
+}
+
+/** The check results of a comparison's two answers; a side is null while it has no saved result. */
+export interface ComparisonChecks {
+  version: number;
+  original: AnswerChecks | null;
+  rerun: AnswerChecks | null;
+}
+
+/**
+ * The rule checks of a pair in one line. A checked run is a run whose own
+ * answer and whose turn's original answer both have a result: each is one
+ * answer of the rerun model, and each of their turns one answer of the
+ * original model. `...Failed` = answers that failed at least one check.
+ */
+export interface PairChecksLine {
+  checkedRuns: number;
+  uncheckedRuns: number;
+  rerunAnswers: number;
+  rerunFailed: number;
+  originalAnswers: number;
+  originalFailed: number;
+}
+
+/** One check of a pair: for each model, how many answers failed it out of the answers it was decided for. */
+export interface PairCheck {
+  key: string;
+  kind: 'code' | 'judge';
+  name: string;
+  question: string;
+  rerun: { failed: number; decided: number };
+  original: { failed: number; decided: number };
+  /** The admin's marks on a judge check's results: how many were marked, and how many of them as right. Null for a code check. */
+  review: { reviewed: number; agreed: number } | null;
+}
+
+/** The checks screen of one model pair. */
+export interface PairChecks extends PairChecksLine {
+  version: number;
+  fromModel: string;
+  model: string;
+  runs: number;
+  /** The names of the judges that wrote the counted results. */
+  judges: string[];
+  checks: PairCheck[];
+}
+
+/** One answer that failed a check. `runId` opens its comparison; the run number is null for an original answer. */
+export interface FailedAnswer {
+  runId: string;
+  callId: string;
+  turn: number;
+  callTurns: number;
+  callCreatedAt: string;
+  clientName: string | null;
+  runNumber: number | null;
+  runsOnModel: number | null;
+  note: string | null;
+  evidence: string | null;
 }
 
 /** How one part of a planner call's first turn met the prompt cache (openspec `planner-cache-block-map`). */
@@ -1983,6 +2071,19 @@ export const api = {
     request<{ runs: SavedRun[]; nextBefore: string | null }>(`/admin/llm-call-reruns${before ? `?before=${encodeURIComponent(before)}` : ''}`),
   /** The judgments counted per pair of models, over every saved rerun. */
   adminGetRerunSummary: () => request<{ pairs: RerunSummaryPair[] }>('/admin/llm-call-reruns/summary'),
+  /** The saved rule checks of one comparison's two answers. */
+  adminGetComparisonChecks: (runId: string) => request<{ checks: ComparisonChecks }>(`/admin/llm-call-reruns/${runId}`),
+  /** The rule checks of one model pair: the counts per check. */
+  adminGetPairChecks: (fromModel: string, model: string) =>
+    request<PairChecks>(`/admin/llm-call-checks/pair?fromModel=${encodeURIComponent(fromModel)}&model=${encodeURIComponent(model)}`),
+  /** The answers of a pair that failed one check, per model. */
+  adminListFailedAnswers: (fromModel: string, model: string, check: string) =>
+    request<{ check: string; rerun: FailedAnswer[]; original: FailedAnswer[] }>(
+      `/admin/llm-call-checks/failed?fromModel=${encodeURIComponent(fromModel)}&model=${encodeURIComponent(model)}&check=${encodeURIComponent(check)}`,
+    ),
+  /** The admin's mark on one judge check of a saved result; `right: null` takes it back. */
+  adminReviewAnswerCheck: (checksId: string, key: string, right: boolean | null) =>
+    request<{ checks: AnswerChecks }>(`/admin/llm-call-checks/${checksId}/reviews/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify({ right }) }),
   /** The file an LLM call read, by call id — the call-keyed twins of the step file helpers above. */
   adminGetCallFile: (callId: string) => request<{ file: StepFile }>(`/admin/llm-calls/${callId}/file`),
   adminCallFileViewUrl: (callId: string) => `${transport.basePath}/admin/llm-calls/${callId}/file/view`,

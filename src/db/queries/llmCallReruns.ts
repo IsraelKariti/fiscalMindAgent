@@ -155,7 +155,7 @@ export interface SavedRunRow {
  * number; a run is never deleted alone (only with its call), so a number never
  * changes later either. The id breaks a tie of two runs saved at one instant.
  */
-const NUMBERED_RUNS = `(SELECT n.*,
+export const NUMBERED_RUNS = `(SELECT n.*,
           (ROW_NUMBER() OVER (PARTITION BY n.call_id, n.turn, n.model ORDER BY n.created_at, n.id))::int AS run_number,
           (COUNT(*) OVER (PARTITION BY n.call_id, n.turn, n.model))::int AS runs_on_model
    FROM llm_call_reruns n)`;

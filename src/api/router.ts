@@ -101,6 +101,15 @@ import {
   adminListInstanceClients,
   adminListLlmCalls,
 } from './llmAdmin.js';
+import {
+  adminGetAnswerToJudge,
+  adminGetCheckRequest,
+  adminGetPairChecks,
+  adminListFailedAnswers,
+  adminListWaitingAnswers,
+  adminReviewAnswerCheck,
+  adminWriteAnswerChecks,
+} from './answerChecksAdmin.js';
 import { adminCheckAnthropicKey, adminGetAnthropicKeys, adminRemoveAnthropicKey, adminSaveAnthropicKey } from './anthropicKeysAdmin.js';
 import { adminGetMessageAnalytics } from './messageAnalyticsAdmin.js';
 import { adminGetDocumentCost } from './documentCostAdmin.js';
@@ -241,6 +250,15 @@ apiRouter.get('/admin/llm-call-reruns', wrap(requireAdmin), wrap(adminListRerunC
 apiRouter.get('/admin/llm-call-reruns/summary', wrap(requireAdmin), wrap(adminGetRerunSummary));
 apiRouter.get('/admin/llm-call-reruns/:runId', wrap(requireAdmin), wrap(adminGetLlmCallRerun));
 apiRouter.put('/admin/llm-call-reruns/:runId/judgment', wrap(requireAdmin), wrap(adminJudgeLlmCallRerun));
+// The rule checks of the model comparison tab (openspec `model-comparison-checks`): a Claude Code session reads
+// the waiting answers, the request of a turn and one answer, and writes its results; the app calls no model.
+apiRouter.get('/admin/llm-call-checks/waiting', wrap(requireAdmin), wrap(adminListWaitingAnswers));
+apiRouter.get('/admin/llm-call-checks/pair', wrap(requireAdmin), wrap(adminGetPairChecks));
+apiRouter.get('/admin/llm-call-checks/failed', wrap(requireAdmin), wrap(adminListFailedAnswers));
+apiRouter.get('/admin/llm-call-checks/request/:callId/:turn', wrap(requireAdmin), wrap(adminGetCheckRequest));
+apiRouter.get('/admin/llm-call-checks/answer/:callId/:turn', wrap(requireAdmin), wrap(adminGetAnswerToJudge));
+apiRouter.put('/admin/llm-call-checks/answer/:callId/:turn', wrap(requireAdmin), wrap(adminWriteAnswerChecks));
+apiRouter.put('/admin/llm-call-checks/:id/reviews/:key', wrap(requireAdmin), wrap(adminReviewAnswerCheck));
 apiRouter.get('/admin/llm-calls/:id/file', wrap(requireAdmin), wrap(adminGetCallFile));
 apiRouter.get('/admin/llm-calls/:id/file/view', wrap(requireAdmin), wrap(adminServeCallFile('inline')));
 apiRouter.get('/admin/llm-calls/:id/file/download', wrap(requireAdmin), wrap(adminServeCallFile('attachment')));

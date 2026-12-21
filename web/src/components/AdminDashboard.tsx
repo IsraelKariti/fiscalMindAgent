@@ -310,7 +310,9 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
           <AdminCompare
             callId={route.callId ?? null}
             runId={route.runId ?? null}
+            pair={route.pair ?? null}
             onOpenCall={(callId, runId) => navigate(callId ? { screen: 'compare', callId, ...(runId ? { runId } : {}) } : { screen: 'compare' })}
+            onOpenChecks={(pair) => navigate({ screen: 'compare', pair })}
           />
         )}
 

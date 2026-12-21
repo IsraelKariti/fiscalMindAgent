@@ -24,6 +24,8 @@
  *   #/compare                            model comparison: the judgment summary and the saved reruns
  *   #/compare/:callId                    model comparison of one planner call (shareable)
  *   #/compare/:callId/:runId             the same call with one saved rerun shown (shareable)
+ *   #/compare/checks/:fromModel/:model   the rule checks of one pair of models (shareable)
+ *   #/compare/checks/:fromModel/:model/:checkKey  the same screen with one check's failed answers open
  *   #/site-access                        external-site access monitor
  *   #/site-access/sessions/:id           one fetch session's step evidence
  *   #/twilio                             Twilio phone numbers and who uses each
@@ -45,7 +47,7 @@ export type AdminRoute =
   | { screen: 'audit' }
   | { screen: 'review' }
   | { screen: 'llmCalls'; callId?: string }
-  | { screen: 'compare'; callId?: string; runId?: string }
+  | { screen: 'compare'; callId?: string; runId?: string; pair?: { fromModel: string; model: string; check?: string } }
   | { screen: 'llmStages' }
   | { screen: 'settings' };
 
@@ -98,6 +100,10 @@ export function routeHash(route: AdminRoute): string {
     case 'llmCalls':
       return route.callId ? `#/llm-calls/${encodeURIComponent(route.callId)}` : '#/llm-calls';
     case 'compare':
+      if (route.pair) {
+        const { fromModel, model, check } = route.pair;
+        return `#/compare/checks/${encodeURIComponent(fromModel)}/${encodeURIComponent(model)}${check ? `/${encodeURIComponent(check)}` : ''}`;
+      }
       if (!route.callId) return '#/compare';
       return `#/compare/${encodeURIComponent(route.callId)}${route.runId ? `/${encodeURIComponent(route.runId)}` : ''}`;
     case 'llmStages':
@@ -127,6 +133,11 @@ export function parseHash(hash: string): AdminRoute {
   if (parts[0] === 'llm-calls') return parts[1] ? { screen: 'llmCalls', callId: parts[1] } : { screen: 'llmCalls' };
   if (parts[0] === 'compare') {
     if (!parts[1]) return { screen: 'compare' };
+    // Read before a call id: a call id is a UUID, so the word cannot be one.
+    if (parts[1] === 'checks') {
+      if (!parts[2] || !parts[3]) return { screen: 'compare' };
+      return { screen: 'compare', pair: { fromModel: parts[2], model: parts[3], ...(parts[4] ? { check: parts[4] } : {}) } };
+    }
     return parts[2] ? { screen: 'compare', callId: parts[1], runId: parts[2] } : { screen: 'compare', callId: parts[1] };
   }
   if (parts[0] === 'llm-stages') return { screen: 'llmStages' };

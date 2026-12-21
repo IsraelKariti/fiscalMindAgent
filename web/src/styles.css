@@ -7964,6 +7964,187 @@ div.llm-query-item > .llm-query-item-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* The rule checks of a pair in its summary card: a line per model, the runs not checked, the link to the checks screen. */
+.compare-summary-checks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.compare-summary-model {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.compare-summary-link {
+  margin-top: 2px;
+}
+/* A count of failed answers: red when a model failed, green when it failed nothing. */
+.compare-count-failed {
+  color: var(--error);
+  font-weight: 600;
+}
+.compare-count-clean {
+  color: var(--success);
+}
+/* The rule checks of the shown comparison, across the full width under the judgment. */
+.compare-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.compare-checks-note,
+.compare-checks-quiet {
+  margin: 0;
+}
+.compare-checks-sides {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.compare-checks-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+/* One check that failed or was not decided: its name, then a row per answer. */
+.compare-check-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-inline-start: 4px solid var(--error);
+}
+.compare-check-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+.compare-check-side-name {
+  font-weight: 600;
+  min-width: 110px;
+}
+.compare-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 14px;
+}
+.compare-check-result {
+  flex: none;
+}
+.compare-check-review {
+  display: inline-flex;
+  gap: 6px;
+}
+.compare-check-flipped {
+  color: var(--pending);
+  font-size: 13px;
+}
+/* The note and the quoted text take a line of their own under the result. */
+.compare-check-note {
+  flex-basis: 100%;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.compare-check-quote {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 6px 12px;
+  border-inline-start: 3px solid var(--border);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The checks screen of a model pair. */
+.compare-checks-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 13px;
+}
+.compare-checks-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  border-inline-start: 4px solid var(--pending);
+}
+.compare-checks-waiting-count {
+  font-weight: 700;
+  color: var(--pending);
+}
+.compare-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.compare-check-pair-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.compare-check-pair-card.compare-state-equal {
+  border-inline-start: 4px solid var(--success);
+}
+.compare-check-pair-card.compare-state-different {
+  border-inline-start: 4px solid var(--error);
+}
+/* The top of a check card is the control that opens it. */
+.compare-check-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.compare-check-top-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.compare-check-question {
+  font-size: 14px;
+}
+.compare-check-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+/* The answers that failed the open check, a group per model. */
+.compare-failed {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.compare-failed-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.compare-failed-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 /* A narrow window stacks the halves: the original first, the rerun under it. */
 @media (max-width: 900px) {
   .compare-halves {

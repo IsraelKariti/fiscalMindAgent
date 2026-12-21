@@ -22,6 +22,7 @@ import { displayClientName, formatTimestamp } from '../../format';
 import { useT } from '../../i18n';
 import { compareTargetOfText, initialShownOf, runNumbersOf } from '../callLink';
 import { answerItemsOf, callTurnsOf, type AnswerItem } from '../callTurns';
+import { ConfirmModal } from '../ConfirmModal';
 import { CopyButton } from '../CopyButton';
 import { Dropdown } from '../Dropdown';
 import { CallDetailModal } from './AdminLlmCalls';
@@ -161,6 +162,10 @@ function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: s
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  // Taking the call out of the test set: the confirmation, the request in flight, its failure.
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   // The call on screen now: an answer that arrives for another call is not shown (it is saved all the same).
   const shownCall = useRef<string | null>(null);
   // The run of the address when the call's data arrives (the load does not start again when only the run changes).
@@ -175,6 +180,9 @@ function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: s
     setRunning(false);
     setModel('');
     setModalOpen(false);
+    setRemoveOpen(false);
+    setRemoving(false);
+    setRemoveError(null);
     // The screen opens at its top, wherever the list it was opened from was scrolled to.
     window.scrollTo({ top: 0 });
     let cancelled = false;
@@ -236,6 +244,23 @@ function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: s
       });
   };
 
+  /** Takes the call out of the test set — all its saved runs are deleted — and returns to the main screen. */
+  const removeFromTesting = () => {
+    const forCall = callId;
+    setRemoving(true);
+    setRemoveError(null);
+    api
+      .adminRemoveCallFromTesting(forCall)
+      .then(() => {
+        if (shownCall.current === forCall) onOpenCall(null);
+      })
+      .catch(() => {
+        if (shownCall.current !== forCall) return;
+        setRemoving(false);
+        setRemoveError(t.adminCompareRemoveFailed);
+      });
+  };
+
   return (
     <div className="compare-page">
       <div className="compare-detail-head">
@@ -246,9 +271,26 @@ function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: s
           <>
             {loaded.call.clientName && <span className="compare-detail-title">{displayClientName(loaded.call.clientName)}</span>}
             {shownNumber && shownNumber.total > 1 && <span className="compare-run-number">{t.adminCompareRunNumber(shownNumber.number, shownNumber.total)}</span>}
+            {/* Only a call that is in the test set — it has a saved run — can leave it. */}
+            {loaded.runs.length > 0 && (
+              <button className="btn btn-ghost btn-small compare-remove" type="button" disabled={removing || running} onClick={() => setRemoveOpen(true)}>
+                {t.adminCompareRemove}
+              </button>
+            )}
           </>
         )}
       </div>
+      {removeError && <div className="error-banner">{removeError}</div>}
+      {removeOpen && loaded && (
+        <ConfirmModal
+          title={t.adminCompareRemoveTitle}
+          note={t.adminCompareRemoveNote(loaded.runs.length)}
+          confirmLabel={t.adminCompareRemoveConfirm}
+          danger
+          onConfirm={removeFromTesting}
+          onClose={() => setRemoveOpen(false)}
+        />
+      )}
       {loadError && <div className="error-banner">{loadError}</div>}
       {!loaded && !loadError && <p className="muted">{t.loading}</p>}
 

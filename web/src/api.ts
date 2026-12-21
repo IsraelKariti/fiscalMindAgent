@@ -2076,6 +2076,8 @@ export const api = {
     request<{ run: LlmCallRerun }>(`/admin/llm-calls/${id}/rerun`, { method: 'POST', body: JSON.stringify(body) }),
   /** Every saved rerun of one call, all its turns, newest first. */
   adminListCallReruns: (id: string) => request<{ runs: LlmCallRerun[] }>(`/admin/llm-calls/${id}/reruns`),
+  /** Takes a call out of the test set: deletes every saved rerun of it (all turns, all models) with their check results. The call itself stays. */
+  adminRemoveCallFromTesting: (id: string) => request<{ deleted: number }>(`/admin/llm-calls/${id}/reruns`, { method: 'DELETE' }),
   /** The score of every model that gave an answer of the test set, with its counts per check. */
   adminListModelScores: () => request<{ version: number; models: ModelScoreCard[] }>('/admin/llm-call-checks/models'),
   /** The calls of the test set, each with its answers and their grades, the call with the newest run first, 50 per page. */

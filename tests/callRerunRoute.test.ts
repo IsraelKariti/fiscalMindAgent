@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  executeRemoveFromTesting,
   executeRerun,
   type RerunAuditDetail,
   type RerunCall,
@@ -178,5 +179,36 @@ describe('executeRerun — a provider failure', () => {
     assert.equal(h.audited.length, 1);
     assert.equal(h.audited[0]!.ok, false);
     assert.equal(h.audited[0]!.model, 'claude-opus-5-5');
+  });
+});
+
+describe('executeRemoveFromTesting — a call leaves the test set with all its runs', () => {
+  function removal(runs: number) {
+    const deletedFor: string[] = [];
+    const audited: { callId: string; deletedRuns: number }[] = [];
+    return {
+      deletedFor,
+      audited,
+      deps: {
+        deleteRuns: async (callId: string) => {
+          deletedFor.push(callId);
+          return runs;
+        },
+        audit: (detail: { callId: string; deletedRuns: number }) => void audited.push(detail),
+      },
+    };
+  }
+
+  it('deletes the runs of that call once, answers how many, and records one audit event', async () => {
+    const r = removal(3);
+    assert.deepEqual(await executeRemoveFromTesting(r.deps, 'call-1'), { deleted: 3 });
+    assert.deepEqual(r.deletedFor, ['call-1']);
+    assert.deepEqual(r.audited, [{ callId: 'call-1', deletedRuns: 3 }]);
+  });
+
+  it('answers 0 and records nothing for a call with no saved run', async () => {
+    const r = removal(0);
+    assert.deepEqual(await executeRemoveFromTesting(r.deps, 'call-2'), { deleted: 0 });
+    assert.equal(r.audited.length, 0);
   });
 });

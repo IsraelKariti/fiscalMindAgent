@@ -1465,6 +1465,12 @@ const he = {
   adminCompareCallDate: 'הקריאה',
   adminCompareRunDate: 'ההרצה',
   adminCompareBack: 'כל הקריאות',
+  adminCompareRemove: 'הסרה מהבדיקה',
+  adminCompareRemoveTitle: 'להסיר את הקריאה מהבדיקה?',
+  adminCompareRemoveNote: (runs: number) =>
+    `${runs === 1 ? 'ההרצה החוזרת השמורה של הקריאה תימחק' : `${runs} ההרצות החוזרות השמורות של הקריאה יימחקו`}, יחד עם תוצאות הבדיקה שלהן. אי אפשר לבטל את המחיקה. הקריאה עצמה נשארת, ואפשר להריץ אותה שוב.`,
+  adminCompareRemoveConfirm: 'הסרה',
+  adminCompareRemoveFailed: 'ההסרה נכשלה.',
   adminCompareRunNumber: (n: number, total: number) => `הרצה ${n} מתוך ${total}`,
   adminCompareLoadMore: 'טעינת קריאות נוספות',
 

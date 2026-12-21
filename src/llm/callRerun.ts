@@ -217,3 +217,22 @@ export function originalAnswerOfTurn(response: string | null, turn: number): str
     .map(({ result: _result, ...item }) => item);
   return JSON.stringify(ofTurn);
 }
+
+/** Everything the removal of a call from the test set touches. The route passes the real ones; the tests pass stubs. */
+export interface RemoveFromTestingDeps {
+  /** Deletes every saved run of the call and returns how many there were. */
+  deleteRuns(callId: string): Promise<number>;
+  audit(detail: { callId: string; deletedRuns: number }): void;
+}
+
+/**
+ * Takes one call out of the test set (openspec `admin-model-comparison`): all
+ * its saved runs are deleted together — never one run alone, so run numbers
+ * stay as they are. One audit record when something was deleted; a call with
+ * no saved run deletes nothing and records nothing.
+ */
+export async function executeRemoveFromTesting(deps: RemoveFromTestingDeps, callId: string): Promise<{ deleted: number }> {
+  const deleted = await deps.deleteRuns(callId);
+  if (deleted > 0) deps.audit({ callId, deletedRuns: deleted });
+  return { deleted };
+}

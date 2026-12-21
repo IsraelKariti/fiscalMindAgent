@@ -1479,7 +1479,12 @@ tenancy / admin impersonation / monday token auth.
   name, the first words of the original answer, one colored dot per answer of
   the call (its model, kind and failed checks on hover) and the time of the
   call. A row has no grade of its own; a click opens the call on its newest
-  run. Inner
+  run. A call leaves the test set through `DELETE
+  /api/admin/llm-calls/:id/reruns` (`executeRemoveFromTesting`, the "remove
+  from testing" button of the inner screen, behind an in-app confirmation):
+  ALL its saved runs are deleted with their check results, never one run
+  alone; the call and the results of its original answers stay; audit action
+  `admin.llm_call_test_removed`. Inner
   screen `#/compare/<callId>[/<runId>]` (`CompareDetail`): one call only — a
   link back, and two halves, the original answer on the left and the shown
   run on the right, with the model picker, the run button and the saved-run

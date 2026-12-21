@@ -110,8 +110,9 @@ export async function listForCall(callId: string): Promise<LlmCallRerunRow[]> {
 /**
  * Every saved run with its number among the runs of the same call, turn and
  * model. Computed over the whole table, so a filter or a page never changes a
- * number; a run is never deleted alone (only with its call), so a number never
- * changes later either. The id breaks a tie of two runs saved at one instant.
+ * number; a run is never deleted alone (only with all the runs of its call,
+ * `deleteRunsOfCall`, or with the call itself), so a number never changes
+ * later either. The id breaks a tie of two runs saved at one instant.
  */
 export const NUMBERED_RUNS = `(SELECT n.*,
           (ROW_NUMBER() OVER (PARTITION BY n.call_id, n.turn, n.model ORDER BY n.created_at, n.id))::int AS run_number,
@@ -147,3 +148,13 @@ export async function getComparison(runId: string): Promise<ComparisonRow | null
   return rows[0] ?? null;
 }
 
+/**
+ * Takes a call out of the test set: deletes every saved run of the call, all
+ * its turns and all models, and returns how many there were. The check results
+ * of those runs go with them (`llm_call_answer_checks.run_id` cascades); the
+ * call and the check results of its original answers stay.
+ */
+export async function deleteRunsOfCall(callId: string): Promise<number> {
+  const { rowCount } = await pool.query('DELETE FROM llm_call_reruns WHERE call_id = $1', [callId]);
+  return rowCount ?? 0;
+}

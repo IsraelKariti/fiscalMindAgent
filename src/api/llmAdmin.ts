@@ -7,6 +7,7 @@ import { cacheMapViewOfCallRow, type CacheMapView } from '../llm/cacheBlockMap.j
 import { SENT_BODY_PURPOSES } from '../llm/requestLog.js';
 import {
   cacheTtlOfBody,
+  executeRemoveFromTesting,
   executeRerun,
   originalAnswerOfTurn,
   rerunEligibility,
@@ -534,6 +535,33 @@ export const adminRerunLlmCall: RequestHandler = async (req, res) => {
   if (outcome.status === 404) res.status(404).json({ error: 'Call not found.' });
   else if (outcome.status === 409) res.status(409).json({ error: 'This call cannot be rerun.', reason: outcome.reason });
   else res.status(outcome.status).json({ error: outcome.error });
+};
+
+/**
+ * DELETE /api/admin/llm-calls/:id/reruns — takes one call out of the test set
+ * (openspec `admin-model-comparison`): deletes every saved run of the call,
+ * all turns and all models, with the check results of those runs. The call,
+ * its stored request and the check results of its original answers stay, so
+ * the call can be rerun again. Answers `{ deleted }`; one audit record when
+ * something was deleted. There is no route that deletes one run alone.
+ */
+export const adminRemoveLlmCallFromTesting: RequestHandler = async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.id);
+  if (!id.success) {
+    res.status(404).json({ error: 'Call not found.' });
+    return;
+  }
+  const adminUserId = req.realUserId ?? null;
+  const outcome = await executeRemoveFromTesting(
+    {
+      deleteRuns: (callId) => llmCallReruns.deleteRunsOfCall(callId),
+      audit: ({ callId, deletedRuns }) =>
+        recordAudit({ actorType: 'admin', action: 'admin.llm_call_test_removed', actorUserId: adminUserId, targetType: 'llm_call', targetId: callId, detail: { deletedRuns } }),
+    },
+    id.data,
+  );
+  if (outcome.deleted > 0) logger.info('llm call removed from testing', { adminUserId, callId: id.data, deletedRuns: outcome.deleted });
+  res.json(outcome);
 };
 
 /** GET /api/admin/llm-calls/:id/reruns — every saved rerun of one call, all its turns, newest first, each with the grade of its answer. */

@@ -7966,6 +7966,11 @@ div.llm-query-item > .llm-query-item-text {
   font-size: 18px;
   font-weight: 700;
 }
+/* "Remove from testing": at the far end of the head, away from the link back. */
+.compare-remove {
+  margin-inline-start: auto;
+  color: var(--error);
+}
 .compare-grade {
   flex: none;
 }

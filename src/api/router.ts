@@ -93,6 +93,7 @@ import {
   adminGetLlmCallRerunOptions,
   adminRerunLlmCall,
   adminListLlmCallReruns,
+  adminRemoveLlmCallFromTesting,
   adminGetLlmCallRerun,
   adminListLlmStages,
   adminListInstanceClients,
@@ -245,6 +246,7 @@ apiRouter.get('/admin/llm-calls/:id/payload', wrap(requireAdmin), wrap(adminGetL
 apiRouter.get('/admin/llm-calls/:id/rerun-options', wrap(requireAdmin), wrap(adminGetLlmCallRerunOptions));
 apiRouter.post('/admin/llm-calls/:id/rerun', wrap(requireAdmin), wrap(adminRerunLlmCall));
 apiRouter.get('/admin/llm-calls/:id/reruns', wrap(requireAdmin), wrap(adminListLlmCallReruns));
+apiRouter.delete('/admin/llm-calls/:id/reruns', wrap(requireAdmin), wrap(adminRemoveLlmCallFromTesting));
 apiRouter.get('/admin/llm-call-reruns/:runId', wrap(requireAdmin), wrap(adminGetLlmCallRerun));
 // The rule checks of the model testing tab (openspec `model-comparison-checks`): a Claude Code session reads
 // the waiting answers, the request of a turn and one answer, and writes its results; the app calls no model.

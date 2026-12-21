@@ -11,6 +11,9 @@ import { NUMBERED_RUNS } from './llmCallReruns.js';
  *
  * Every count takes the current version of the list as a parameter: a row of
  * an older version counts as "not checked".
+ *
+ * Nothing here sets two answers against each other: every answer has a grade
+ * of its own, and every model a score over the answers it gave.
  */
 
 export interface AnswerChecksRow {
@@ -104,64 +107,129 @@ export async function setReview(id: string, key: string, right: boolean | null, 
   return rows[0] ?? null;
 }
 
-/** The result of entry `e` of row `c` as it is counted: turned over when the admin marked it wrong. */
-const EFFECTIVE = `CASE WHEN c.reviews->(e->>'key')->>'right' = 'false' AND e->>'result' IN ('passed', 'failed')
+/** The grade of an answer: no check failed, at least one failed, or no result of the current version. */
+export type AnswerGrade = 'passed' | 'failed' | 'waiting';
+
+const CALL_TURNS = `CASE WHEN json_typeof(lc.sent_bodies) = 'array' THEN json_array_length(lc.sent_bodies) ELSE 1 END`;
+
+/** The result of entry `e` of an answer as it is counted: turned over when the admin marked it wrong. `a` names the row that holds `reviews`. */
+const EFFECTIVE = `CASE WHEN a.reviews->(e->>'key')->>'right' = 'false' AND e->>'result' IN ('passed', 'failed')
                         THEN CASE e->>'result' WHEN 'passed' THEN 'failed' ELSE 'passed' END
                         ELSE e->>'result' END`;
 
 /**
- * The checked runs: a saved run whose own answer and whose turn's original
- * answer both have a result of the version in $1. Both models of a pair are
- * counted on these runs only, so they are counted on the same turns.
+ * The test set, one row per answer: the answer of every saved run (its model
+ * is the run's model), and the original answer of every turn that has a saved
+ * run, once per turn (its model is the call's model). Each row carries its
+ * result of the version in $1, if it has one (`checks_id` NULL = it waits).
+ * `open_run_id` is the run whose address opens the answer: the run itself, or
+ * the newest run of the turn for an original answer. `answered_at` is when the
+ * answer was given: the time of the run, or of the call.
  */
-const CHECKED = `SELECT r.id AS run_id, r.call_id, r.turn, r.from_model, r.model, r.created_at,
-                        rc.id AS rerun_checks_id, oc.id AS original_checks_id
-                 FROM llm_call_reruns r
-                 JOIN llm_call_answer_checks rc ON rc.run_id = r.id AND rc.checks_version = $1
-                 JOIN llm_call_answer_checks oc ON oc.call_id = r.call_id AND oc.turn = r.turn AND oc.run_id IS NULL AND oc.checks_version = $1`;
+const ANSWERS = `(
+    SELECT r.call_id, r.turn, r.id AS run_id, r.id AS open_run_id, 'rerun'::text AS kind, r.model, r.created_at AS answered_at,
+           r.run_number, r.runs_on_model, c.id AS checks_id, c.results, c.reviews, c.judge
+    FROM ${NUMBERED_RUNS} r
+    LEFT JOIN llm_call_answer_checks c ON c.run_id = r.id AND c.checks_version = $1
+    UNION ALL
+    SELECT t.call_id, t.turn, NULL::uuid, t.open_run_id, 'original'::text, oc.model, oc.created_at,
+           NULL::int, NULL::int, c.id, c.results, c.reviews, c.judge
+    FROM (SELECT DISTINCT ON (call_id, turn) call_id, turn, id AS open_run_id
+          FROM llm_call_reruns ORDER BY call_id, turn, created_at DESC, id DESC) t
+    JOIN llm_calls oc ON oc.id = t.call_id
+    LEFT JOIN llm_call_answer_checks c ON c.call_id = t.call_id AND c.turn = t.turn AND c.run_id IS NULL AND c.checks_version = $1
+  )`;
 
-/** The checks of one model pair in one line: how many answers of each model failed at least one check. */
-export interface PairChecksSummaryRow {
-  from_model: string;
+/** The test set with, per answer, the keys of the checks that count as failed, in the order of the list (NULL while the answer waits). */
+const GRADED = `(
+    SELECT a.*,
+           CASE WHEN a.checks_id IS NULL THEN NULL
+                ELSE ARRAY(SELECT e->>'key' FROM jsonb_array_elements(a.results) WITH ORDINALITY AS x(e, place)
+                           WHERE ${EFFECTIVE} = 'failed' ORDER BY place)
+           END AS failed_keys
+    FROM ${ANSWERS} a
+  )`;
+
+const GRADE = `CASE WHEN g.checks_id IS NULL THEN 'waiting' WHEN cardinality(g.failed_keys) > 0 THEN 'failed' ELSE 'passed' END`;
+
+/** The score of one model over the answers it gave. */
+export interface ModelScoreRow {
   model: string;
-  /** Every saved run of the pair. */
-  runs: number;
-  /** The checked runs: each is one answer of the rerun model. */
-  checked_runs: number;
-  rerun_failed: number;
-  /** The turns of the checked runs: each is one answer of the original model. */
-  original_answers: number;
-  original_failed: number;
+  /** Every answer of the model in the test set. */
+  answers: number;
+  /** Its answers with a result of the current version, and how many of those failed no check. */
+  judged: number;
+  passed: number;
+  /** Its answers with no result of the current version. */
+  waiting: number;
 }
 
-/** One row per model pair that has a saved run; `pair` keeps one pair only. */
-export async function summaryByPair(version: number, pair?: { fromModel: string; model: string }): Promise<PairChecksSummaryRow[]> {
-  const { rows } = await pool.query<PairChecksSummaryRow>(
-    `WITH checked AS (${CHECKED}),
-          failing AS (
-            SELECT c.id FROM llm_call_answer_checks c
-            WHERE c.checks_version = $1
-              AND EXISTS (SELECT 1 FROM jsonb_array_elements(c.results) e WHERE ${EFFECTIVE} = 'failed')
-          )
-     SELECT r.from_model, r.model,
-            COUNT(*)::int AS runs,
-            COUNT(ch.run_id)::int AS checked_runs,
-            (COUNT(ch.run_id) FILTER (WHERE ch.rerun_checks_id IN (SELECT id FROM failing)))::int AS rerun_failed,
-            COUNT(DISTINCT ch.original_checks_id)::int AS original_answers,
-            (COUNT(DISTINCT ch.original_checks_id) FILTER (WHERE ch.original_checks_id IN (SELECT id FROM failing)))::int AS original_failed
-     FROM llm_call_reruns r
-     LEFT JOIN checked ch ON ch.run_id = r.id
-     WHERE ($2::text IS NULL OR r.from_model = $2) AND ($3::text IS NULL OR r.model = $3)
-     GROUP BY r.from_model, r.model`,
-    [version, pair?.fromModel ?? null, pair?.model ?? null],
+/** One row per model that gave an answer of the test set, the model with the most answers first; `model` keeps one model only. */
+export async function modelScores(version: number, model?: string): Promise<ModelScoreRow[]> {
+  const { rows } = await pool.query<ModelScoreRow>(
+    `SELECT g.model,
+            COUNT(*)::int AS answers,
+            COUNT(g.checks_id)::int AS judged,
+            (COUNT(*) FILTER (WHERE g.checks_id IS NOT NULL AND cardinality(g.failed_keys) = 0))::int AS passed,
+            (COUNT(*) FILTER (WHERE g.checks_id IS NULL))::int AS waiting
+     FROM ${GRADED} g
+     WHERE ($2::text IS NULL OR g.model = $2)
+     GROUP BY g.model
+     ORDER BY COUNT(*) DESC, g.model`,
+    [version, model ?? null],
   );
   return rows;
 }
 
-/** The counts of one check for one side of a pair. */
-export interface PairCheckCountRow {
+/** One answer of the test set as its list card shows it. */
+export interface GradedAnswerRow {
+  call_id: string;
+  turn: number;
+  /** Null for the original answer of the turn. */
+  run_id: string | null;
+  open_run_id: string;
+  kind: 'original' | 'rerun';
+  model: string;
+  answered_at: Date;
+  call_created_at: Date;
+  client_name: string | null;
+  call_turns: number;
+  /** The run's number among the runs of its call, turn and model; null for an original answer. */
+  run_number: number | null;
+  runs_on_model: number | null;
+  grade: AnswerGrade;
+  /** The keys of the checks that count as failed; empty unless the grade is 'failed'. */
+  failed_keys: string[];
+}
+
+/** The answers of the test set with their grades, newest first; `offset` continues after a page. */
+export async function gradedAnswers(version: number, opts: { offset: number; limit: number }): Promise<GradedAnswerRow[]> {
+  const { rows } = await pool.query<GradedAnswerRow>(
+    `SELECT g.call_id, g.turn, g.run_id, g.open_run_id, g.kind, g.model, g.answered_at,
+            lc.created_at AS call_created_at, cl.name AS client_name, ${CALL_TURNS} AS call_turns,
+            g.run_number, g.runs_on_model, ${GRADE} AS grade, COALESCE(g.failed_keys, '{}') AS failed_keys
+     FROM ${GRADED} g
+     JOIN llm_calls lc ON lc.id = g.call_id
+     LEFT JOIN clients cl ON cl.id = lc.client_id
+     ORDER BY g.answered_at DESC, g.call_id, g.turn, g.kind, g.run_id
+     LIMIT $2 OFFSET $3`,
+    [version, opts.limit, opts.offset],
+  );
+  return rows;
+}
+
+/** The grade of every saved run of one call, by run id. */
+export async function runGradesOfCall(version: number, callId: string): Promise<Map<string, AnswerGrade>> {
+  const { rows } = await pool.query<{ run_id: string; grade: AnswerGrade }>(
+    `SELECT g.run_id, ${GRADE} AS grade FROM ${GRADED} g WHERE g.call_id = $2 AND g.run_id IS NOT NULL`,
+    [version, callId],
+  );
+  return new Map(rows.map((row) => [row.run_id, row.grade]));
+}
+
+/** The counts of one check over the judged answers of one model. */
+export interface ModelCheckCountRow {
   key: string;
-  side: 'original' | 'rerun';
   failed: number;
   /** The answers where the check passed or failed. */
   decided: number;
@@ -170,42 +238,32 @@ export interface PairCheckCountRow {
   agreed: number;
 }
 
-/** The answers of a pair that are counted: every checked run, and the original answer of each of their turns once. */
-const PAIR_ANSWERS = `WITH checked AS (${CHECKED} WHERE r.from_model = $2 AND r.model = $3),
-          answers AS (
-            SELECT 'rerun'::text AS side, rerun_checks_id AS checks_id FROM checked
-            UNION
-            SELECT 'original'::text, original_checks_id FROM checked
-          )`;
-
-/** Per check and side: how many answers failed it, out of the answers it was decided for, and the admin's marks. */
-export async function pairCheckCounts(version: number, fromModel: string, model: string): Promise<PairCheckCountRow[]> {
-  const { rows } = await pool.query<PairCheckCountRow>(
-    `${PAIR_ANSWERS},
-          entries AS (
-            SELECT a.side, e->>'key' AS key, ${EFFECTIVE} AS result, c.reviews->(e->>'key')->>'right' AS review_right
-            FROM answers a
-            JOIN llm_call_answer_checks c ON c.id = a.checks_id
-            CROSS JOIN LATERAL jsonb_array_elements(c.results) e
-          )
-     SELECT key, side,
+/** Per check: how many of the model's answers failed it, out of the answers it was decided for, and the admin's marks. */
+export async function modelCheckCounts(version: number, model: string): Promise<ModelCheckCountRow[]> {
+  const { rows } = await pool.query<ModelCheckCountRow>(
+    `WITH entries AS (
+       SELECT e->>'key' AS key, ${EFFECTIVE} AS result, a.reviews->(e->>'key')->>'right' AS review_right
+       FROM ${ANSWERS} a
+       CROSS JOIN LATERAL jsonb_array_elements(a.results) e
+       WHERE a.model = $2 AND a.checks_id IS NOT NULL
+     )
+     SELECT key,
             (COUNT(*) FILTER (WHERE result = 'failed'))::int AS failed,
             (COUNT(*) FILTER (WHERE result IN ('passed', 'failed')))::int AS decided,
             (COUNT(*) FILTER (WHERE review_right IS NOT NULL))::int AS reviewed,
             (COUNT(*) FILTER (WHERE review_right = 'true'))::int AS agreed
      FROM entries
-     GROUP BY key, side`,
-    [version, fromModel, model],
+     GROUP BY key`,
+    [version, model],
   );
   return rows;
 }
 
-/** The names of the judges that wrote the counted results of a pair. */
-export async function pairJudges(version: number, fromModel: string, model: string): Promise<string[]> {
+/** The names of the judges that wrote the counted results of one model's answers. */
+export async function modelJudges(version: number, model: string): Promise<string[]> {
   const { rows } = await pool.query<{ judge: string }>(
-    `${PAIR_ANSWERS}
-     SELECT DISTINCT c.judge FROM answers a JOIN llm_call_answer_checks c ON c.id = a.checks_id ORDER BY c.judge`,
-    [version, fromModel, model],
+    `SELECT DISTINCT a.judge FROM ${ANSWERS} a WHERE a.model = $2 AND a.checks_id IS NOT NULL ORDER BY a.judge`,
+    [version, model],
   );
   return rows.map((row) => row.judge);
 }
@@ -221,79 +279,54 @@ export interface WaitingAnswerRow {
 }
 
 /**
- * The answers with no result of the current version, for one pair or for all
- * (`fromModel` / `model` null): every such run's answer, and the original
- * answer of a turn once, only for a turn that has a saved run. Ordered by call
- * and turn, the original before the runs.
+ * The answers of the test set with no result of the current version, of one
+ * model or of every model (`model` null). Ordered by call and turn, the
+ * original answer before the runs.
  */
-export async function waitingAnswers(version: number, opts: { fromModel: string | null; model: string | null; limit: number }): Promise<WaitingAnswerRow[]> {
+export async function waitingAnswers(version: number, opts: { model: string | null; limit: number }): Promise<WaitingAnswerRow[]> {
   const { rows } = await pool.query<WaitingAnswerRow>(
-    `WITH runs AS (
-            SELECT r.id, r.call_id, r.turn, r.created_at FROM llm_call_reruns r
-            WHERE ($2::text IS NULL OR r.from_model = $2) AND ($3::text IS NULL OR r.model = $3)
-          ),
-          waiting AS (
-            SELECT DISTINCT r.call_id, r.turn, NULL::uuid AS run_id, 0 AS place, NULL::timestamptz AS created_at
-            FROM runs r
-            WHERE NOT EXISTS (SELECT 1 FROM llm_call_answer_checks c
-                              WHERE c.call_id = r.call_id AND c.turn = r.turn AND c.run_id IS NULL AND c.checks_version = $1)
-            UNION ALL
-            SELECT r.call_id, r.turn, r.id, 1, r.created_at
-            FROM runs r
-            WHERE NOT EXISTS (SELECT 1 FROM llm_call_answer_checks c WHERE c.run_id = r.id AND c.checks_version = $1)
-          )
-     SELECT w.call_id, w.turn, w.run_id,
-            left(md5(coalesce((lc.sent_bodies->(w.turn - 1)->'system')::text, '') || coalesce((lc.sent_bodies->(w.turn - 1)->'tools')::text, '')), 12) AS instructions_key
-     FROM waiting w
-     JOIN llm_calls lc ON lc.id = w.call_id
-     ORDER BY w.call_id, w.turn, w.place, w.created_at
-     LIMIT $4`,
-    [version, opts.fromModel, opts.model, opts.limit],
+    `SELECT a.call_id, a.turn, a.run_id,
+            left(md5(coalesce((lc.sent_bodies->(a.turn - 1)->'system')::text, '') || coalesce((lc.sent_bodies->(a.turn - 1)->'tools')::text, '')), 12) AS instructions_key
+     FROM ${ANSWERS} a
+     JOIN llm_calls lc ON lc.id = a.call_id
+     WHERE a.checks_id IS NULL AND ($2::text IS NULL OR a.model = $2)
+     ORDER BY a.call_id, a.turn, a.kind, a.answered_at, a.run_id
+     LIMIT $3`,
+    [version, opts.model, opts.limit],
   );
   return rows;
 }
 
-/** One answer that failed a check, as its card shows it. `run_id` opens its comparison: for an original answer it is the newest checked run of the pair on that turn. */
+/** One answer that failed a check, as its card shows it. */
 export interface FailedAnswerRow {
-  run_id: string;
   call_id: string;
   turn: number;
+  run_id: string | null;
+  open_run_id: string;
+  kind: 'original' | 'rerun';
   call_turns: number;
   call_created_at: Date;
   client_name: string | null;
-  /** The run's number among the runs of its call, turn and model; null for an original answer. */
   run_number: number | null;
   runs_on_model: number | null;
   note: string | null;
   evidence: string | null;
 }
 
-/** The answers of one side of a pair that failed one check (the admin's marks counted), newest call first. */
-export async function failedAnswers(version: number, opts: { fromModel: string; model: string; key: string; side: 'original' | 'rerun'; limit: number }): Promise<FailedAnswerRow[]> {
-  const original = opts.side === 'original';
+/** The answers of one model that failed one check (the admin's marks counted), newest first. */
+export async function failedAnswers(version: number, opts: { model: string; key: string; limit: number }): Promise<FailedAnswerRow[]> {
   const { rows } = await pool.query<FailedAnswerRow>(
-    `WITH checked AS (${CHECKED} WHERE r.from_model = $2 AND r.model = $3),
-          failed AS (
-            SELECT ${original ? 'DISTINCT ON (ch.original_checks_id)' : ''} ch.run_id, ch.call_id, ch.turn, e->>'note' AS note, e->>'evidence' AS evidence
-            FROM checked ch
-            JOIN llm_call_answer_checks c ON c.id = ch.${original ? 'original_checks_id' : 'rerun_checks_id'}
-            CROSS JOIN LATERAL jsonb_array_elements(c.results) e
-            WHERE e->>'key' = $4 AND ${EFFECTIVE} = 'failed'
-            ${original ? 'ORDER BY ch.original_checks_id, ch.created_at DESC' : ''}
-          )
-     SELECT f.run_id, f.call_id, f.turn,
-            CASE WHEN json_typeof(lc.sent_bodies) = 'array' THEN json_array_length(lc.sent_bodies) ELSE 1 END AS call_turns,
-            lc.created_at AS call_created_at,
-            cl.name AS client_name,
-            ${original ? 'NULL::int AS run_number, NULL::int AS runs_on_model' : 'n.run_number, n.runs_on_model'},
-            f.note, f.evidence
-     FROM failed f
-     JOIN llm_calls lc ON lc.id = f.call_id
+    `SELECT a.call_id, a.turn, a.run_id, a.open_run_id, a.kind,
+            ${CALL_TURNS} AS call_turns, lc.created_at AS call_created_at, cl.name AS client_name,
+            a.run_number, a.runs_on_model, e->>'note' AS note, e->>'evidence' AS evidence
+     FROM ${ANSWERS} a
+     CROSS JOIN LATERAL jsonb_array_elements(a.results) e
+     JOIN llm_calls lc ON lc.id = a.call_id
      LEFT JOIN clients cl ON cl.id = lc.client_id
-     ${original ? '' : `JOIN ${NUMBERED_RUNS} n ON n.id = f.run_id`}
-     ORDER BY lc.created_at DESC, f.run_id
-     LIMIT $5`,
-    [version, opts.fromModel, opts.model, opts.key, opts.limit],
+     WHERE a.model = $2 AND a.checks_id IS NOT NULL AND e->>'key' = $3 AND ${EFFECTIVE} = 'failed'
+     ORDER BY a.answered_at DESC, a.call_id, a.turn, a.run_id
+     LIMIT $4`,
+    [version, opts.model, opts.key, opts.limit],
   );
   return rows;
 }

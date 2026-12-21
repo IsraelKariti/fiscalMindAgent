@@ -93,10 +93,7 @@ import {
   adminGetLlmCallRerunOptions,
   adminRerunLlmCall,
   adminListLlmCallReruns,
-  adminListRerunCalls,
-  adminGetRerunSummary,
   adminGetLlmCallRerun,
-  adminJudgeLlmCallRerun,
   adminListLlmStages,
   adminListInstanceClients,
   adminListLlmCalls,
@@ -104,8 +101,10 @@ import {
 import {
   adminGetAnswerToJudge,
   adminGetCheckRequest,
-  adminGetPairChecks,
+  adminGetModelChecks,
   adminListFailedAnswers,
+  adminListGradedAnswers,
+  adminListModelScores,
   adminListWaitingAnswers,
   adminReviewAnswerCheck,
   adminWriteAnswerChecks,
@@ -246,14 +245,14 @@ apiRouter.get('/admin/llm-calls/:id/payload', wrap(requireAdmin), wrap(adminGetL
 apiRouter.get('/admin/llm-calls/:id/rerun-options', wrap(requireAdmin), wrap(adminGetLlmCallRerunOptions));
 apiRouter.post('/admin/llm-calls/:id/rerun', wrap(requireAdmin), wrap(adminRerunLlmCall));
 apiRouter.get('/admin/llm-calls/:id/reruns', wrap(requireAdmin), wrap(adminListLlmCallReruns));
-apiRouter.get('/admin/llm-call-reruns', wrap(requireAdmin), wrap(adminListRerunCalls));
-apiRouter.get('/admin/llm-call-reruns/summary', wrap(requireAdmin), wrap(adminGetRerunSummary));
 apiRouter.get('/admin/llm-call-reruns/:runId', wrap(requireAdmin), wrap(adminGetLlmCallRerun));
-apiRouter.put('/admin/llm-call-reruns/:runId/judgment', wrap(requireAdmin), wrap(adminJudgeLlmCallRerun));
-// The rule checks of the model comparison tab (openspec `model-comparison-checks`): a Claude Code session reads
+// The rule checks of the model testing tab (openspec `model-comparison-checks`): a Claude Code session reads
 // the waiting answers, the request of a turn and one answer, and writes its results; the app calls no model.
+// Every answer has a grade of its own and every model a score: no route compares two answers.
 apiRouter.get('/admin/llm-call-checks/waiting', wrap(requireAdmin), wrap(adminListWaitingAnswers));
-apiRouter.get('/admin/llm-call-checks/pair', wrap(requireAdmin), wrap(adminGetPairChecks));
+apiRouter.get('/admin/llm-call-checks/models', wrap(requireAdmin), wrap(adminListModelScores));
+apiRouter.get('/admin/llm-call-checks/answers', wrap(requireAdmin), wrap(adminListGradedAnswers));
+apiRouter.get('/admin/llm-call-checks/model', wrap(requireAdmin), wrap(adminGetModelChecks));
 apiRouter.get('/admin/llm-call-checks/failed', wrap(requireAdmin), wrap(adminListFailedAnswers));
 apiRouter.get('/admin/llm-call-checks/request/:callId/:turn', wrap(requireAdmin), wrap(adminGetCheckRequest));
 apiRouter.get('/admin/llm-call-checks/answer/:callId/:turn', wrap(requireAdmin), wrap(adminGetAnswerToJudge));

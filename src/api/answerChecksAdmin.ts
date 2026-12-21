@@ -8,6 +8,7 @@ import {
   answerText,
   checkOfKey,
   executeWriteChecks,
+  gradeOf,
   parseAnswer,
   requestInputText,
   requestInstructionsText,
@@ -18,7 +19,7 @@ import {
 import { originalAnswerOfTurn } from '../llm/callRerun.js';
 import { recordAudit } from '../audit/audit.js';
 import * as answerChecks from '../db/queries/llmCallAnswerChecks.js';
-import type { AnswerChecksRow, PairChecksSummaryRow } from '../db/queries/llmCallAnswerChecks.js';
+import type { AnswerChecksRow, AnswerGrade, ModelScoreRow } from '../db/queries/llmCallAnswerChecks.js';
 import { logger } from '../util/logger.js';
 
 /**
@@ -28,14 +29,31 @@ import { logger } from '../util/logger.js';
  * signed-in session: it reads the waiting answers, the request of a turn and
  * one answer here, and writes its results back. No route here sends anything
  * to a model, and none changes anything for a client.
+ *
+ * Every answer is graded on its own and every model is scored over the answers
+ * it gave: no route here sets two answers, or two models, against each other.
  */
 
-/** A saved result as the routes return it; `outdated` = written under an older version of the list, so it counts as not checked. */
+/** The checks an answer failed, as a card names them: the key and the Hebrew name. */
+function namedChecks(keys: readonly string[]) {
+  return keys.map((key) => ({ key, name: checkOfKey(key)?.nameHe ?? key }));
+}
+
+/**
+ * A saved result as the routes return it. `outdated` = written under an older
+ * version of the list, so its answer waits again. `grade` is the grade of the
+ * answer by this result alone, with the checks it failed.
+ */
 export function toAdminChecks(row: AnswerChecksRow) {
+  const outdated = row.checks_version !== ANSWER_CHECKS_VERSION;
+  const graded = gradeOf(row.results, row.reviews);
+  const grade: AnswerGrade = outdated ? 'waiting' : graded.grade;
   return {
     id: row.id,
     version: row.checks_version,
-    outdated: row.checks_version !== ANSWER_CHECKS_VERSION,
+    outdated,
+    grade,
+    failedChecks: outdated ? [] : namedChecks(graded.failed),
     judge: row.judge,
     createdAt: row.created_at,
     results: row.results.map((entry) => {
@@ -60,23 +78,14 @@ export async function checksOfComparison(target: { callId: string; turn: number;
   return { version: ANSWER_CHECKS_VERSION, original: rows.original ? toAdminChecks(rows.original) : null, rerun: rows.rerun ? toAdminChecks(rows.rerun) : null };
 }
 
-/** The checks line of a pair's summary card: how many answers of each model failed at least one check. */
-export function toPairChecksSummary(row: PairChecksSummaryRow | undefined, totalRuns: number) {
-  const checkedRuns = row?.checked_runs ?? 0;
-  return {
-    checkedRuns,
-    uncheckedRuns: totalRuns - checkedRuns,
-    rerunAnswers: checkedRuns,
-    rerunFailed: row?.rerun_failed ?? 0,
-    originalAnswers: row?.original_answers ?? 0,
-    originalFailed: row?.original_failed ?? 0,
-  };
+/** The grade of every saved run of one call, by run id; a run that is not in the map waits. */
+export function gradesOfCallRuns(callId: string): Promise<Map<string, AnswerGrade>> {
+  return answerChecks.runGradesOfCall(ANSWER_CHECKS_VERSION, callId);
 }
 
-/** The checks line of every pair, keyed "<fromModel> <model>", for the summary route. */
-export async function pairChecksSummaries(): Promise<Map<string, PairChecksSummaryRow>> {
-  const rows = await answerChecks.summaryByPair(ANSWER_CHECKS_VERSION);
-  return new Map(rows.map((row) => [`${row.from_model} ${row.model}`, row]));
+/** The score of a model as the routes return it. */
+function toModelScore(row: ModelScoreRow) {
+  return { model: row.model, answers: row.answers, judged: row.judged, passed: row.passed, waiting: row.waiting };
 }
 
 const UuidSchema = z.string().uuid();
@@ -108,20 +117,21 @@ const optionalModel = z.string().min(1).max(200).optional();
 const MAX_WAITING = 200;
 
 /**
- * GET /api/admin/llm-call-checks/waiting?fromModel=&model=&limit= — the
- * answers that wait for a judge: every saved run's answer, and the original
- * answer of a turn once, that have no result of the current list version. For
- * one model pair, or for all pairs when the two models are left out. Ordered
- * by call and turn, the original before the runs. `runId: null` is the
- * original answer. Equal `instructionsKey`s = the same instructions text.
+ * GET /api/admin/llm-call-checks/waiting?model=&limit= — the answers that wait
+ * for a judge: every saved run's answer, and the original answer of a turn
+ * once, that have no result of the current list version. Of one model (an
+ * answer belongs to the model that gave it), or of every model when `model`
+ * is left out. Ordered by call and turn, the original before the runs.
+ * `runId: null` is the original answer. Equal `instructionsKey`s = the same
+ * instructions text.
  */
 export const adminListWaitingAnswers: RequestHandler = async (req, res) => {
-  const query = z.object({ fromModel: optionalModel, model: optionalModel, limit: z.coerce.number().int().min(1).max(MAX_WAITING).default(50) }).safeParse(req.query);
+  const query = z.object({ model: optionalModel, limit: z.coerce.number().int().min(1).max(MAX_WAITING).default(50) }).safeParse(req.query);
   if (!query.success) {
-    res.status(400).json({ error: `fromModel and model are model names, and limit is 1 to ${MAX_WAITING}.` });
+    res.status(400).json({ error: `model is a model name, and limit is 1 to ${MAX_WAITING}.` });
     return;
   }
-  const rows = await answerChecks.waitingAnswers(ANSWER_CHECKS_VERSION, { fromModel: query.data.fromModel ?? null, model: query.data.model ?? null, limit: query.data.limit + 1 });
+  const rows = await answerChecks.waitingAnswers(ANSWER_CHECKS_VERSION, { model: query.data.model ?? null, limit: query.data.limit + 1 });
   res.json({
     version: ANSWER_CHECKS_VERSION,
     answers: rows.slice(0, query.data.limit).map((row) => ({ callId: row.call_id, turn: row.turn, runId: row.run_id, instructionsKey: row.instructions_key })),
@@ -246,49 +256,89 @@ export const adminReviewAnswerCheck: RequestHandler = async (req, res) => {
   res.json({ checks: toAdminChecks(saved ?? row) });
 };
 
-const PairSchema = z.object({ fromModel: z.string().min(1).max(200), model: z.string().min(1).max(200) });
+/**
+ * GET /api/admin/llm-call-checks/models — the score of every model that gave
+ * an answer of the test set: its answers, how many are judged, how many of the
+ * judged failed no check, and how many wait. The model with the most answers
+ * first. The score cards of the main screen.
+ */
+export const adminListModelScores: RequestHandler = async (_req, res) => {
+  const rows = await answerChecks.modelScores(ANSWER_CHECKS_VERSION);
+  res.json({ version: ANSWER_CHECKS_VERSION, models: rows.map(toModelScore) });
+};
+
+const ANSWERS_PAGE = 50;
 
 /**
- * GET /api/admin/llm-call-checks/pair?fromModel=&model= — the rule checks of
- * one model pair, counted over its checked runs (the runs whose own answer and
- * whose turn's original answer both have a result of the current version): per
- * check, for each model, how many answers failed it out of the answers it was
- * decided for; for a judge check also the admin's marks. Each checked run is
- * one answer of the rerun model; each of their turns is one answer of the
- * original model.
+ * GET /api/admin/llm-call-checks/answers?offset= — the answers of the test
+ * set with their grades, newest first, 50 per page: the answer of every saved
+ * run, and the original answer of every turn that has a saved run. Each entry
+ * names ONE model, the model that gave the answer. `openRunId` is the run
+ * whose address opens the answer (the run itself, or the newest run of the
+ * turn for an original answer). `nextOffset` is null on the last page.
  */
-export const adminGetPairChecks: RequestHandler = async (req, res) => {
-  const pair = PairSchema.safeParse(req.query);
-  if (!pair.success) {
-    res.status(400).json({ error: 'fromModel and model are required.' });
+export const adminListGradedAnswers: RequestHandler = async (req, res) => {
+  const query = z.object({ offset: z.coerce.number().int().min(0).max(100_000).default(0) }).safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: 'offset is a number from 0.' });
     return;
   }
-  const { fromModel, model } = pair.data;
-  const [summary, counts, judges] = await Promise.all([
-    answerChecks.summaryByPair(ANSWER_CHECKS_VERSION, pair.data),
-    answerChecks.pairCheckCounts(ANSWER_CHECKS_VERSION, fromModel, model),
-    answerChecks.pairJudges(ANSWER_CHECKS_VERSION, fromModel, model),
+  const rows = await answerChecks.gradedAnswers(ANSWER_CHECKS_VERSION, { offset: query.data.offset, limit: ANSWERS_PAGE + 1 });
+  res.json({
+    answers: rows.slice(0, ANSWERS_PAGE).map((row) => ({
+      callId: row.call_id,
+      turn: row.turn,
+      runId: row.run_id,
+      openRunId: row.open_run_id,
+      kind: row.kind,
+      model: row.model,
+      answeredAt: row.answered_at,
+      callCreatedAt: row.call_created_at,
+      clientName: row.client_name,
+      callTurns: row.call_turns,
+      runNumber: row.run_number,
+      runsOnModel: row.runs_on_model,
+      grade: row.grade,
+      failedChecks: namedChecks(row.failed_keys),
+    })),
+    nextOffset: rows.length > ANSWERS_PAGE ? query.data.offset + ANSWERS_PAGE : null,
+  });
+};
+
+const ModelSchema = z.object({ model: z.string().min(1).max(200) });
+
+/**
+ * GET /api/admin/llm-call-checks/model?model= — the rule checks of one model,
+ * counted over its judged answers: its score, and per check how many of its
+ * answers failed it out of the answers it was decided for; for a judge check
+ * also the admin's marks. The checks screen of a model.
+ */
+export const adminGetModelChecks: RequestHandler = async (req, res) => {
+  const query = ModelSchema.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: 'model is required.' });
+    return;
+  }
+  const { model } = query.data;
+  const [scores, counts, judges] = await Promise.all([
+    answerChecks.modelScores(ANSWER_CHECKS_VERSION, model),
+    answerChecks.modelCheckCounts(ANSWER_CHECKS_VERSION, model),
+    answerChecks.modelJudges(ANSWER_CHECKS_VERSION, model),
   ]);
-  const totals = summary[0];
-  const countOf = (key: string, side: 'original' | 'rerun') => counts.find((row) => row.key === key && row.side === side);
   res.json({
     version: ANSWER_CHECKS_VERSION,
-    fromModel,
-    model,
-    runs: totals?.runs ?? 0,
-    ...toPairChecksSummary(totals, totals?.runs ?? 0),
+    ...toModelScore(scores[0] ?? { model, answers: 0, judged: 0, passed: 0, waiting: 0 }),
     judges,
     checks: ANSWER_CHECKS.map((check) => {
-      const rerun = countOf(check.key, 'rerun');
-      const original = countOf(check.key, 'original');
+      const count = counts.find((row) => row.key === check.key);
       return {
         key: check.key,
         kind: check.kind,
         name: check.nameHe,
         question: check.questionHe,
-        rerun: { failed: rerun?.failed ?? 0, decided: rerun?.decided ?? 0 },
-        original: { failed: original?.failed ?? 0, decided: original?.decided ?? 0 },
-        review: check.kind === 'judge' ? { reviewed: (rerun?.reviewed ?? 0) + (original?.reviewed ?? 0), agreed: (rerun?.agreed ?? 0) + (original?.agreed ?? 0) } : null,
+        failed: count?.failed ?? 0,
+        decided: count?.decided ?? 0,
+        review: check.kind === 'judge' ? { reviewed: count?.reviewed ?? 0, agreed: count?.agreed ?? 0 } : null,
       };
     }),
   });
@@ -297,31 +347,33 @@ export const adminGetPairChecks: RequestHandler = async (req, res) => {
 const MAX_FAILED = 200;
 
 /**
- * GET /api/admin/llm-call-checks/failed?fromModel=&model=&check= — the answers
- * of a pair that failed one check, per model, each with what its card shows
- * and the note of the failure. `runId` opens the comparison; for an original
- * answer it is the newest checked run of the pair on that turn.
+ * GET /api/admin/llm-call-checks/failed?model=&check= — the answers of one
+ * model that failed one check, newest first, each with what its card shows and
+ * the note of the failure. `openRunId` opens the answer's call on its turn.
  */
 export const adminListFailedAnswers: RequestHandler = async (req, res) => {
-  const query = PairSchema.extend({ check: z.string() }).safeParse(req.query);
+  const query = ModelSchema.extend({ check: z.string() }).safeParse(req.query);
   if (!query.success || !checkOfKey(query.data.check)) {
-    res.status(400).json({ error: 'fromModel, model and a check of the list are required.' });
+    res.status(400).json({ error: 'model and a check of the list are required.' });
     return;
   }
-  const { fromModel, model, check } = query.data;
-  const side = (which: 'original' | 'rerun') => answerChecks.failedAnswers(ANSWER_CHECKS_VERSION, { fromModel, model, key: check, side: which, limit: MAX_FAILED });
-  const [rerun, original] = await Promise.all([side('rerun'), side('original')]);
-  const card = (row: (typeof rerun)[number]) => ({
-    runId: row.run_id,
-    callId: row.call_id,
-    turn: row.turn,
-    callTurns: row.call_turns,
-    callCreatedAt: row.call_created_at,
-    clientName: row.client_name,
-    runNumber: row.run_number,
-    runsOnModel: row.runs_on_model,
-    note: row.note,
-    evidence: row.evidence,
+  const { model, check } = query.data;
+  const rows = await answerChecks.failedAnswers(ANSWER_CHECKS_VERSION, { model, key: check, limit: MAX_FAILED });
+  res.json({
+    check,
+    answers: rows.map((row) => ({
+      callId: row.call_id,
+      turn: row.turn,
+      runId: row.run_id,
+      openRunId: row.open_run_id,
+      kind: row.kind,
+      callTurns: row.call_turns,
+      callCreatedAt: row.call_created_at,
+      clientName: row.client_name,
+      runNumber: row.run_number,
+      runsOnModel: row.runs_on_model,
+      note: row.note,
+      evidence: row.evidence,
+    })),
   });
-  res.json({ check, rerun: rerun.map(card), original: original.map(card) });
 };

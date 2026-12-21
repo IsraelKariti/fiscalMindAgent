@@ -7707,18 +7707,19 @@ div.llm-query-item > .llm-query-item-text {
   font-size: 13px;
 }
 /* Two equal halves; the row keeps left-to-right order in the RTL app. Each
-   half has three parts (top, answer, tokens) laid on the three shared rows of
-   this grid, so the two answers start on one line and so do the two token rows. */
+   half has four parts (top, answer, check results, tokens) laid on the four
+   shared rows of this grid, so the two answers start on one line, and so do
+   the two check parts and the two token rows. */
 .compare-halves {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: auto auto auto;
+  grid-template-rows: auto auto auto auto;
   column-gap: 16px;
 }
 .compare-half {
   display: grid;
   grid-template-rows: subgrid;
-  grid-row: span 3;
+  grid-row: span 4;
   row-gap: 12px;
   min-width: 0;
 }
@@ -7857,7 +7858,7 @@ div.llm-query-item > .llm-query-item-text {
   font-weight: 400;
 }
 /* A saved run's judgment in its list card: the verdict, then the reason as it was written. */
-.compare-saved-judgment {
+.compare-saved-grade {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -7868,14 +7869,16 @@ div.llm-query-item > .llm-query-item-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* The edge of a list card carries its judgment state: green = equal enough, red = not equal, amber = not judged yet. */
-.compare-saved-card.compare-state-equal {
+/* The edge of a card carries the grade of its answer: green = passed every check, red = failed a check, amber = waits for a check. */
+.compare-saved-card.compare-state-passed,
+.compare-check-model-card.compare-state-passed {
   border-inline-start: 4px solid var(--success);
 }
-.compare-saved-card.compare-state-different {
+.compare-saved-card.compare-state-failed,
+.compare-check-model-card.compare-state-failed {
   border-inline-start: 4px solid var(--error);
 }
-.compare-saved-card.compare-state-none {
+.compare-saved-card.compare-state-waiting {
   border-inline-start: 4px solid var(--pending);
 }
 /* "Run 2 of 3": a run's number among the runs of its call's turn on one model. */
@@ -7885,7 +7888,7 @@ div.llm-query-item > .llm-query-item-text {
   color: var(--text-muted);
   white-space: nowrap;
 }
-/* The head of the inner screen: the link back, then what names the comparison. */
+/* The head of the inner screen: the link back, then what names the call. */
 .compare-detail-head {
   display: flex;
   flex-wrap: wrap;
@@ -7896,11 +7899,11 @@ div.llm-query-item > .llm-query-item-text {
   font-size: 18px;
   font-weight: 700;
 }
-.compare-verdict {
+.compare-grade {
   flex: none;
 }
-/* The judgment of a saved-run button: green = equal enough, red = not equal, amber = not judged yet. */
-.compare-verdict-dot {
+/* The grade of a saved-run button: green = passed, red = failed, amber = waits for a check. */
+.compare-grade-dot {
   flex: none;
   align-self: center;
   width: 9px;
@@ -7908,13 +7911,13 @@ div.llm-query-item > .llm-query-item-text {
   border-radius: 50%;
   background: var(--pending);
 }
-.compare-verdict-dot.compare-verdict-equal {
+.compare-grade-dot.compare-grade-passed {
   background: var(--success);
 }
-.compare-verdict-dot.compare-verdict-different {
+.compare-grade-dot.compare-grade-failed {
   background: var(--error);
 }
-/* The summary under the link field: one small card per pair of models. */
+/* The scores under the link field: one small card per model. */
 .compare-summary {
   display: flex;
   flex-direction: column;
@@ -7931,60 +7934,22 @@ div.llm-query-item > .llm-query-item-text {
 .compare-summary-card {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
   min-width: 260px;
 }
-.compare-summary-equal {
+/* "26 of 40 answers passed every check (65%)". */
+.compare-score {
   font-size: 18px;
   font-weight: 700;
 }
 .compare-summary-waiting {
   color: var(--pending);
 }
-/* The judgment of the shown run, across the full width above the two answers. */
-.compare-judgment {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.compare-judgment-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.compare-judgment-head h3 {
-  margin: 0;
-}
-.compare-judgment-time {
-  font-size: 13px;
-}
-.compare-judgment-reason {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-/* The rule checks of a pair in its summary card: a line per model, the runs not checked, the link to the checks screen. */
-.compare-summary-checks {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 6px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-.compare-summary-model {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-}
 .compare-summary-link {
   margin-top: 2px;
 }
-/* A count of failed answers: red when a model failed, green when it failed nothing. */
+/* A count of failed answers: red when the model failed the check, green when it failed nothing. */
 .compare-count-failed {
   color: var(--error);
   font-weight: 600;
@@ -7992,42 +7957,39 @@ div.llm-query-item > .llm-query-item-text {
 .compare-count-clean {
   color: var(--success);
 }
-/* The rule checks of the shown comparison, across the full width under the judgment. */
-.compare-checks {
+/* The check results of one answer, under that answer in its own half. */
+.compare-checks-part {
+  white-space: normal;
+}
+.compare-answer-checks {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 .compare-checks-note,
 .compare-checks-quiet {
   margin: 0;
-}
-.compare-checks-sides {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   font-size: 13px;
 }
-.compare-checks-side {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-}
-/* One check that failed or was not decided: its name, then a row per answer. */
+/* One check of the answer: its name and result, the admin's marks, then the note and the quoted text. */
 .compare-check-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  border-inline-start: 4px solid var(--error);
+  gap: 8px;
+  border-inline-start: 4px solid var(--border);
+}
+.compare-check-card.compare-check-failed {
+  border-inline-start-color: var(--error);
+}
+.compare-check-card.compare-check-passed {
+  border-inline-start-color: var(--success);
 }
 .compare-check-name {
   font-size: 16px;
   font-weight: 700;
-}
-.compare-check-side-name {
-  font-weight: 600;
-  min-width: 110px;
 }
 .compare-check-row {
   display: flex;
@@ -8049,13 +8011,11 @@ div.llm-query-item > .llm-query-item-text {
 }
 /* The note and the quoted text take a line of their own under the result. */
 .compare-check-note {
-  flex-basis: 100%;
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .compare-check-quote {
-  flex-basis: 100%;
   margin: 0;
   padding: 6px 12px;
   border-inline-start: 3px solid var(--border);
@@ -8063,7 +8023,7 @@ div.llm-query-item > .llm-query-item-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* The checks screen of a model pair. */
+/* The checks screen of a model. */
 .compare-checks-facts {
   display: flex;
   flex-wrap: wrap;
@@ -8086,16 +8046,10 @@ div.llm-query-item > .llm-query-item-text {
   flex-direction: column;
   gap: 12px;
 }
-.compare-check-pair-card {
+.compare-check-model-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.compare-check-pair-card.compare-state-equal {
-  border-inline-start: 4px solid var(--success);
-}
-.compare-check-pair-card.compare-state-different {
-  border-inline-start: 4px solid var(--error);
 }
 /* The top of a check card is the control that opens it. */
 .compare-check-top {
@@ -8121,29 +8075,13 @@ div.llm-query-item > .llm-query-item-text {
 .compare-check-question {
   font-size: 14px;
 }
-.compare-check-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 24px;
-}
-/* The answers that failed the open check, a group per model. */
+/* The answers that failed the open check. */
 .compare-failed {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
-}
-.compare-failed-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.compare-failed-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 /* A narrow window stacks the halves: the original first, the rerun under it. */
 @media (max-width: 900px) {

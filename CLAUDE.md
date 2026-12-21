@@ -72,34 +72,31 @@ model, file).
 
 When the user pastes a comparison link
 (`<site>/#/compare/<callId>/<runId>`), it names one saved rerun of the admin
-"model comparison" tab: one turn of a planner call (`<callId>`) that was sent
+"model testing" tab: one turn of a planner call (`<callId>`) that was sent
 again to another model (`<runId>`). Never fetch the link over HTTP and never
 open the page itself. Read it through the user's Chrome, as in "Production
 problems" route 3, with one request:
 `fetch('/api/admin/llm-call-reruns/<runId>', {credentials:'include'})`. The
 answer holds `run` (both models, the turn, `response` = the new answer, its
-`judgment` or null, `runNumber` of `runsOnModel`), `call` (date, client
-name, number of turns) and `original` (the original answer of the same turn,
-in the same format as `run.response`) and `checks` (the saved rule checks
-of the two answers, `original` and `rerun`, each null while it has none —
-see "Checks links"). What the model was asked is in
-`/api/admin/llm-calls/<callId>`.
+`grade`, `runNumber` of `runsOnModel`), `call` (date, client name, number
+of turns), `original` (the original answer of the same turn, in the same
+format as `run.response`) and `checks` (the saved rule checks of the two
+answers, `original` and `rerun`, each with its own `grade` and
+`failedChecks`, each null while it has none — see "Checks links"). What the
+model was asked is in `/api/admin/llm-calls/<callId>`.
 
-Write a judgment only when the user asks for one:
-`fetch('/api/admin/llm-call-reruns/<runId>/judgment', {method:'PUT',
-credentials:'include', headers:{'Content-Type':'application/json'},
-body: JSON.stringify({verdict, reason})})`, with `verdict` `'equal'` (equal
-enough) or `'different'`, and `reason` 1–2000 characters. A new judgment
-replaces the old one. The runs that wait for a judgment:
-`/api/admin/llm-call-reruns?judged=false`.
+Every answer is graded on its own: `passed`, `failed` or `waiting`. There
+is no "equal / not equal" verdict about the two answers, and no route writes
+one. To grade the two answers of a link, follow "One run only" in the
+`judge-comparisons` skill.
 
 ## Checks links
 
-When the user pastes a checks link
-(`<site>/#/compare/checks/<fromModel>/<model>`, with or without a check key
-at the end), or the request line that the checks screen copies, it names one
-model pair of the admin "model comparison" tab. The request is: judge the
-answers of that pair that wait for a judge. Follow the project skill
+When the user pastes a checks link (`<site>/#/compare/checks/<model>`, with
+or without a check key at the end), or the request line that the checks
+screen copies, it names one model of the admin "model testing" tab. The
+request is: judge the answers of that model that wait for a judge. Follow
+the project skill
 `judge-comparisons` (`.claude/skills/judge-comparisons/SKILL.md`): it reads
 the waiting answers through the user's Chrome, judges each answer in a fresh
 subagent that is given that one answer only, and writes the results with

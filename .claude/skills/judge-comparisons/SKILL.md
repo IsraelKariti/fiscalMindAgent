@@ -1,13 +1,16 @@
 ---
 name: judge-comparisons
-description: Judge the rule checks of the admin "model comparison" tab — the answers of saved reruns and of their original turns that wait for a judge. Use when the user pastes a checks link (<site>/#/compare/checks/<fromModel>/<model>), pastes the request line the checks screen copies, or asks to judge / check the waiting comparisons of a model pair.
+description: Judge the rule checks of the admin "model testing" tab — the answers of saved reruns and of their original turns that wait for a judge. Use when the user pastes a checks link (<site>/#/compare/checks/<model>), pastes the request line the checks screen copies, or asks to judge / check / grade the waiting answers of a model.
 ---
 
-# Judge comparisons (rule checks)
+# Judge answers (rule checks)
 
-The admin "model comparison" tab saves reruns: one turn of a planner call, sent again to another
-model. Every answer — the rerun's and the original of the same turn — is judged **alone** against a
-fixed list of rule checks (openspec `model-comparison-checks`, list in `src/llm/answerChecks.ts`).
+The admin "model testing" tab (`#/compare`) saves reruns: one turn of a planner call, sent again to
+another model. Every answer — the rerun's and the original of the same turn — is judged **alone**
+against a fixed list of rule checks (openspec `model-comparison-checks`, list in
+`src/llm/answerChecks.ts`). The result is a grade per answer (passed / failed) and a score per
+model. **Nothing is compared**: no answer is set against another answer, and there is no
+"equal / not equal" verdict to write.
 The app computes the code checks and calls no model. **This session is the judge** of the other
 checks: it reads one answer, answers the fixed questions, and writes the results through an admin
 route. Nothing here costs API money, sends anything to a client, or changes a conversation.
@@ -20,28 +23,29 @@ Chrome tools in one ToolSearch call.
 
 ## 1. Find the waiting answers
 
-The pasted address `<site>/#/compare/checks/<fromModel>/<model>` names the pair. Open a NEW tab
-directly on the JSON address and read it with `get_page_text`:
+The pasted address `<site>/#/compare/checks/<model>` names one model (a check key may follow the
+model; ignore it). Open a NEW tab directly on the JSON address and read it with `get_page_text`:
 
 ```
-<site>/api/admin/llm-call-checks/waiting?fromModel=<fromModel>&model=<model>&limit=200
+<site>/api/admin/llm-call-checks/waiting?model=<model>&limit=200
 ```
 
-It answers `{ version, answers: [{ callId, turn, runId, instructionsKey }], more }`. `runId: null`
-is the original answer of that turn; any other value is a saved run's answer. Leave out the two
-models to get the waiting answers of every pair. `more: true` = ask again after this batch.
+It answers `{ version, answers: [{ callId, turn, runId, instructionsKey }], more }`: the answers
+that this model gave and that have no result yet. `runId: null` is the original answer of that
+turn; any other value is a saved run's answer. Leave out `model` to get the waiting answers of
+every model. `more: true` = ask again after this batch.
 
 An empty list = nothing waits: say so and stop.
 
 ## 2. One fresh subagent per answer
 
 Judge **every answer in a subagent with a fresh context** (Agent tool, general-purpose). Do not
-judge in this session: after one comparison it would hold both answers of a turn and the names of
-both models, and the judging would turn into "which one is better".
+judge in this session: after a few answers it would hold several answers of one turn and the names
+of their models, and the judging would turn into "which one is better".
 
 Give the subagent only: the site, the call id, the turn, the run id or "original", and the brief
-below. **Never give it the pair, a model name, the other answer of the turn, or what another
-subagent found.** Run three subagents at a time. Each one reports one line: `written` or the
+below. **Never give it a model name, another answer of the turn, or what another subagent
+found.** Run three subagents at a time. Each one reports one line: `written` or the
 refusal text.
 
 Stop and report to the user when the same route refuses twice in a row, or Chrome stops answering.
@@ -106,23 +110,26 @@ what you judged.
 
 ## 3. Report
 
-When every subagent has finished, read the pair's counts in a new tab and close it:
+When every subagent has finished, read the model's score in a new tab and close it:
 
 ```
-<site>/api/admin/llm-call-checks/pair?fromModel=<fromModel>&model=<model>
+<site>/api/admin/llm-call-checks/model?model=<model>
 ```
 
-Tell the user, in a few short lines: how many answers were written, how many were refused and why,
-how many runs still wait (`uncheckedRuns`), and in how many answers each model failed at least one
-check (`rerunFailed` of `rerunAnswers`, `originalFailed` of `originalAnswers`). The detail is on the
-checks screen; do not list it.
+(`<site>/api/admin/llm-call-checks/models` gives the score of every model, for a run over all
+models.) Tell the user, in a few short lines: how many answers were written, how many were refused
+and why, how many answers of the model still wait (`waiting`), and its score: `passed` of `judged`
+answers passed every check. Name the two or three checks with the most failures (`checks[].failed`
+of `decided`). The detail is on the checks screen; do not list it. Never say that one answer or
+one model is "equal" to another.
 
-## One comparison only
+## One run only
 
-For "check this comparison" with a comparison link `<site>/#/compare/<callId>/<runId>`: read
+For "check this run" / "grade this answer" with a link `<site>/#/compare/<callId>/<runId>`: read
 `run.turn` from `<site>/api/admin/llm-call-reruns/<runId>` (its `checks` says which of the two
-answers already has a result), then start one subagent for the run's answer and one for the
-original answer of that turn, as above.
+answers of the turn already has a result), then start one subagent for the run's answer and one
+for the original answer of that turn, as above. Report the grade of each answer on its own
+(`checks.rerun.grade`, `checks.original.grade` and their `failedChecks` after the writes).
 
 ## Size
 

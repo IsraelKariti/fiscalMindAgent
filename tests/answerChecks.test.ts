@@ -8,6 +8,7 @@ import {
   codeChecksOf,
   effectiveResult,
   executeWriteChecks,
+  gradeOf,
   localTimeOfRequest,
   parseAnswer,
   quoteFound,
@@ -230,6 +231,23 @@ describe('quotes and reviews', () => {
     assert.equal(effectiveResult('failed', { right: false }), 'passed');
     assert.equal(effectiveResult('passed', { right: false }), 'failed');
     assert.equal(effectiveResult('not_applicable', { right: false }), 'not_applicable');
+  });
+
+  it('grades an answer by its own result: failed with the checks that count as failed, passed otherwise', () => {
+    const entries: CheckEntry[] = [
+      { key: 'ids_known', kind: 'code', result: 'not_applicable', note: null, evidence: null },
+      { key: 'grounded', kind: 'judge', result: 'failed', note: 'n', evidence: 'q' },
+      { key: 'one_request', kind: 'judge', result: 'undecided', note: 'n', evidence: 'q' },
+      { key: 'answers_client', kind: 'judge', result: 'passed', note: 'n', evidence: null },
+    ];
+    assert.deepEqual(gradeOf(entries, {}), { grade: 'failed', failed: ['grounded'] });
+    // The admin said the judge was wrong: the failure counts as a pass.
+    assert.deepEqual(gradeOf(entries, { grounded: { right: false } }), { grade: 'passed', failed: [] });
+    assert.deepEqual(gradeOf(entries, { grounded: { right: true } }), { grade: 'failed', failed: ['grounded'] });
+    // A pass that the admin marked wrong counts as a failure.
+    assert.deepEqual(gradeOf(entries, { grounded: { right: false }, answers_client: { right: false } }), { grade: 'failed', failed: ['answers_client'] });
+    // "Does not apply" and "not decided" never fail an answer.
+    assert.deepEqual(gradeOf(entries.filter((e) => e.key !== 'grounded'), {}), { grade: 'passed', failed: [] });
   });
 
   it('allows a review of a judge check that passed or failed only', () => {

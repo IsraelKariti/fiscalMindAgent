@@ -158,6 +158,18 @@ export function effectiveResult(result: CheckResult, review: Pick<CheckReview, '
   return result;
 }
 
+/**
+ * The grade of a judged answer, from its own result alone: 'failed' with the
+ * keys of the checks that count as failed (the admin's marks counted), or
+ * 'passed'. "Does not apply" and "not decided" never fail an answer. An answer
+ * with no result of the current version waits; that is decided where the
+ * result is read.
+ */
+export function gradeOf(entries: readonly CheckEntry[], reviews: Readonly<Record<string, Pick<CheckReview, 'right'> | undefined>>): { grade: 'passed' | 'failed'; failed: string[] } {
+  const failed = entries.filter((entry) => effectiveResult(entry.result, reviews[entry.key]) === 'failed').map((entry) => entry.key);
+  return { grade: failed.length > 0 ? 'failed' : 'passed', failed };
+}
+
 /** Whether the admin can mark this entry right or wrong: a judge check that passed or failed. */
 export function reviewFault(entries: readonly CheckEntry[], key: string): 'unknown_key' | 'not_reviewable' | null {
   const entry = entries.find((e) => e.key === key);

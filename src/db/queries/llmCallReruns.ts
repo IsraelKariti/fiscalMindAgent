@@ -1,12 +1,12 @@
-import type { JudgmentVerdict } from '../../llm/callRerun.js';
 import { pool } from '../pool.js';
 
 /**
  * The saved reruns of the admin "model comparison" screen (migration 110,
  * openspec `admin-model-comparison`): one row per rerun of a stored planner
  * turn that the model answered. Apart from `llm_calls` on purpose — no usage
- * screen, client cost or spend cap reads this table. A run can carry one
- * judgment (migration 111), written through the admin judgment route only.
+ * screen, client cost or spend cap reads this table. The four judgment
+ * columns of migration 111 are no longer read or written: every answer is
+ * graded on its own by the rule checks (`llmCallAnswerChecks.ts`).
  */
 
 export interface LlmCallRerunRow {
@@ -32,10 +32,6 @@ export interface LlmCallRerunRow {
   cache_write_1h_price_per_token: number | null;
   cost: number | null;
   created_by: string | null;
-  /** The judgment (migration 111): all three null while the run is not judged yet. */
-  judgment_verdict: JudgmentVerdict | null;
-  judgment_reason: string | null;
-  judged_at: Date | null;
 }
 
 export interface InsertLlmCallRerun {
@@ -67,8 +63,7 @@ const RUN_COLUMNS = `id, created_at, call_id, turn, from_model, model, response,
   thinking_tokens::float8 AS thinking_tokens, cached_tokens::float8 AS cached_tokens,
   cache_write_5m_tokens::float8 AS cache_write_5m_tokens, cache_write_1h_tokens::float8 AS cache_write_1h_tokens,
   input_price_per_token, output_price_per_token, thinking_price_per_token, cached_price_per_token,
-  cache_write_5m_price_per_token, cache_write_1h_price_per_token, cost, created_by,
-  judgment_verdict, judgment_reason, judged_at`;
+  cache_write_5m_price_per_token, cache_write_1h_price_per_token, cost, created_by`;
 
 /** Saves one answered rerun and returns the stored row. */
 export async function insert(run: InsertLlmCallRerun): Promise<LlmCallRerunRow> {
@@ -113,43 +108,6 @@ export async function listForCall(callId: string): Promise<LlmCallRerunRow[]> {
 }
 
 /**
- * Writes the judgment of one run, in place of any earlier one, and returns
- * the run; null when no run has this id. Touches the judgment columns only.
- */
-export async function setJudgment(runId: string, judgment: { verdict: JudgmentVerdict; reason: string; judgedBy: string | null }): Promise<LlmCallRerunRow | null> {
-  const { rows } = await pool.query<LlmCallRerunRow>(
-    `UPDATE llm_call_reruns
-     SET judgment_verdict = $2, judgment_reason = $3, judged_at = now(), judged_by = $4
-     WHERE id = $1
-     RETURNING ${RUN_COLUMNS}`,
-    [runId, judgment.verdict, judgment.reason, judgment.judgedBy],
-  );
-  return rows[0] ?? null;
-}
-
-/** One saved run as the list of the screen shows it: the run without its answer, with what the list says about its call. */
-export interface SavedRunRow {
-  id: string;
-  created_at: Date;
-  call_id: string;
-  turn: number;
-  /** How many turns of the call store a request: the list names the turn only when there are several. */
-  call_turns: number;
-  call_created_at: Date;
-  client_name: string | null;
-  /** The model of the original call. */
-  from_model: string;
-  /** The model the run was sent to. */
-  model: string;
-  judgment_verdict: JudgmentVerdict | null;
-  judgment_reason: string | null;
-  judged_at: Date | null;
-  /** The run's place by time among the saved runs of its call, turn and model (the oldest is 1), and how many there are. */
-  run_number: number;
-  runs_on_model: number;
-}
-
-/**
  * Every saved run with its number among the runs of the same call, turn and
  * model. Computed over the whole table, so a filter or a page never changes a
  * number; a run is never deleted alone (only with its call), so a number never
@@ -159,37 +117,6 @@ export const NUMBERED_RUNS = `(SELECT n.*,
           (ROW_NUMBER() OVER (PARTITION BY n.call_id, n.turn, n.model ORDER BY n.created_at, n.id))::int AS run_number,
           (COUNT(*) OVER (PARTITION BY n.call_id, n.turn, n.model))::int AS runs_on_model
    FROM llm_call_reruns n)`;
-
-/**
- * The saved runs, newest first, one row per run. `before` continues after a
- * page: only runs strictly older than it. `judged: false` keeps the runs that
- * wait for a judgment (what a judging session asks for); `judged: true` the
- * judged ones.
- */
-export async function listRuns(opts: { before?: Date; limit: number; judged?: boolean }): Promise<SavedRunRow[]> {
-  const params: unknown[] = [];
-  const where: string[] = [];
-  if (opts.before) where.push(`r.created_at < $${params.push(opts.before)}`);
-  if (opts.judged !== undefined) where.push(`r.judgment_verdict IS ${opts.judged ? 'NOT NULL' : 'NULL'}`);
-  const limit = `LIMIT $${params.push(opts.limit)}`;
-  const { rows } = await pool.query<SavedRunRow>(
-    `SELECT r.id, r.created_at, r.call_id, r.turn,
-            CASE WHEN json_typeof(lc.sent_bodies) = 'array' THEN json_array_length(lc.sent_bodies) ELSE 1 END AS call_turns,
-            lc.created_at AS call_created_at,
-            c.name AS client_name,
-            r.from_model, r.model,
-            r.judgment_verdict, r.judgment_reason, r.judged_at,
-            r.run_number, r.runs_on_model
-     FROM ${NUMBERED_RUNS} r
-     JOIN llm_calls lc ON lc.id = r.call_id
-     LEFT JOIN clients c ON c.id = lc.client_id
-     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-     ORDER BY r.created_at DESC
-     ${limit}`,
-    params,
-  );
-  return rows;
-}
 
 /** One saved run with its answer and its number, and what a comparison needs of its call. */
 export interface ComparisonRow extends LlmCallRerunRow {
@@ -220,29 +147,3 @@ export async function getComparison(runId: string): Promise<ComparisonRow | null
   return rows[0] ?? null;
 }
 
-/** The judgments of one pair of models, counted over every saved run of the pair. */
-export interface JudgmentSummaryRow {
-  /** The model of the original calls. */
-  from_model: string;
-  /** The model the runs were sent to. */
-  model: string;
-  total: number;
-  /** Runs judged "equal enough". */
-  equal: number;
-  /** Runs judged "not equal". */
-  different: number;
-}
-
-/** One row per pair of original model and rerun model that has a saved run, the pair of the newest run first. */
-export async function judgmentSummary(): Promise<JudgmentSummaryRow[]> {
-  const { rows } = await pool.query<JudgmentSummaryRow>(
-    `SELECT from_model, model,
-            COUNT(*)::int AS total,
-            (COUNT(*) FILTER (WHERE judgment_verdict = 'equal'))::int AS equal,
-            (COUNT(*) FILTER (WHERE judgment_verdict = 'different'))::int AS different
-     FROM llm_call_reruns
-     GROUP BY from_model, model
-     ORDER BY MAX(created_at) DESC`,
-  );
-  return rows;
-}

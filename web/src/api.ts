@@ -1010,54 +1010,16 @@ export interface LlmCallRerun {
   cacheWrite1hPricePerToken: number | null;
   /** At the model's prices when the run was made; null when the price list had no entry. */
   cost: number | null;
-  /** How the answer compares with the original answer of the turn; null while the run is not judged yet. */
-  judgment: RerunJudgment | null;
+  /** The grade of the run's own answer by the rule checks. */
+  grade: AnswerGrade;
 }
-
-/** The two verdicts of a judgment: 'equal' = equal enough, 'different' = not equal. */
-export type JudgmentVerdict = 'equal' | 'different';
 
 /**
- * The judgment of one saved rerun. The app never computes it: a Claude Code
- * session writes it through PUT /admin/llm-call-reruns/:runId/judgment.
+ * The grade of one answer by the rule checks (openspec `model-comparison-checks`),
+ * taken from its own result alone: no check failed, at least one failed, or no
+ * result of the current list version yet. Nothing says whether two answers are equal.
  */
-export interface RerunJudgment {
-  verdict: JudgmentVerdict;
-  /** Why, as the judge wrote it. */
-  reason: string;
-  judgedAt: string;
-}
-
-/** One saved rerun as the list of the model comparison screen shows it: the run without its answer, with its call's date and client. */
-export interface SavedRun {
-  id: string;
-  createdAt: string;
-  callId: string;
-  turn: number;
-  /** How many turns of the call store a request: the card names the turn only when there are several. */
-  callTurns: number;
-  callCreatedAt: string;
-  clientName: string | null;
-  /** The model of the original call, and the model the run was sent to. */
-  fromModel: string;
-  model: string;
-  /** The run's place by time among the saved runs of its call, turn and model (the oldest is 1), and how many there are. */
-  runNumber: number;
-  runsOnModel: number;
-  judgment: RerunJudgment | null;
-}
-
-/** The judgments of one pair of original model and rerun model, counted over every saved run of the pair. */
-export interface RerunSummaryPair {
-  fromModel: string;
-  model: string;
-  total: number;
-  /** Runs judged "equal enough" and runs judged "not equal"; the rest of `total` is not judged yet. */
-  equal: number;
-  different: number;
-  /** The rule checks of the pair in one line. */
-  checks: PairChecksLine;
-}
+export type AnswerGrade = 'passed' | 'failed' | 'waiting';
 
 /** The four results of a rule check on one answer (openspec `model-comparison-checks`). */
 export type CheckResult = 'passed' | 'failed' | 'not_applicable' | 'undecided';
@@ -1079,63 +1041,83 @@ export interface AnswerCheckEntry {
 export interface AnswerChecks {
   id: string;
   version: number;
-  /** Written under an older version of the list: it counts as not checked. */
+  /** Written under an older version of the list: its answer waits again. */
   outdated: boolean;
+  /** The grade of the answer by this result, and the checks it failed. */
+  grade: AnswerGrade;
+  failedChecks: { key: string; name: string }[];
   judge: string;
   createdAt: string;
   results: AnswerCheckEntry[];
 }
 
-/** The check results of a comparison's two answers; a side is null while it has no saved result. */
+/** The check results of the two answers of a turn — the original and one saved run; a side is null while it has no saved result. */
 export interface ComparisonChecks {
   version: number;
   original: AnswerChecks | null;
   rerun: AnswerChecks | null;
 }
 
-/**
- * The rule checks of a pair in one line. A checked run is a run whose own
- * answer and whose turn's original answer both have a result: each is one
- * answer of the rerun model, and each of their turns one answer of the
- * original model. `...Failed` = answers that failed at least one check.
- */
-export interface PairChecksLine {
-  checkedRuns: number;
-  uncheckedRuns: number;
-  rerunAnswers: number;
-  rerunFailed: number;
-  originalAnswers: number;
-  originalFailed: number;
+/** The score of one model over the answers it gave: original answers and reruns together. */
+export interface ModelScore {
+  model: string;
+  /** Every answer of the model in the test set. */
+  answers: number;
+  /** Its answers with a result, and how many of those failed no check. */
+  judged: number;
+  passed: number;
+  /** Its answers that wait for a check. */
+  waiting: number;
 }
 
-/** One check of a pair: for each model, how many answers failed it out of the answers it was decided for. */
-export interface PairCheck {
+/** One answer of the test set as its list card shows it: one model, its own grade. */
+export interface GradedAnswer {
+  callId: string;
+  turn: number;
+  /** Null for the original answer of the turn. */
+  runId: string | null;
+  /** The run whose address opens the answer: the run itself, or the newest run of the turn for an original answer. */
+  openRunId: string;
+  kind: 'original' | 'rerun';
+  model: string;
+  /** When the answer was given: the time of the run, or of the call. */
+  answeredAt: string;
+  callCreatedAt: string;
+  clientName: string | null;
+  callTurns: number;
+  runNumber: number | null;
+  runsOnModel: number | null;
+  grade: AnswerGrade;
+  failedChecks: { key: string; name: string }[];
+}
+
+/** One check of a model: how many of its answers failed it, out of the answers it was decided for. */
+export interface ModelCheck {
   key: string;
   kind: 'code' | 'judge';
   name: string;
   question: string;
-  rerun: { failed: number; decided: number };
-  original: { failed: number; decided: number };
+  failed: number;
+  decided: number;
   /** The admin's marks on a judge check's results: how many were marked, and how many of them as right. Null for a code check. */
   review: { reviewed: number; agreed: number } | null;
 }
 
-/** The checks screen of one model pair. */
-export interface PairChecks extends PairChecksLine {
+/** The checks screen of one model. */
+export interface ModelChecks extends ModelScore {
   version: number;
-  fromModel: string;
-  model: string;
-  runs: number;
   /** The names of the judges that wrote the counted results. */
   judges: string[];
-  checks: PairCheck[];
+  checks: ModelCheck[];
 }
 
-/** One answer that failed a check. `runId` opens its comparison; the run number is null for an original answer. */
+/** One answer of a model that failed a check. `openRunId` opens its call on its turn. */
 export interface FailedAnswer {
-  runId: string;
   callId: string;
   turn: number;
+  runId: string | null;
+  openRunId: string;
+  kind: 'original' | 'rerun';
   callTurns: number;
   callCreatedAt: string;
   clientName: string | null;
@@ -2066,21 +2048,17 @@ export const api = {
     request<{ run: LlmCallRerun }>(`/admin/llm-calls/${id}/rerun`, { method: 'POST', body: JSON.stringify(body) }),
   /** Every saved rerun of one call, all its turns, newest first. */
   adminListCallReruns: (id: string) => request<{ runs: LlmCallRerun[] }>(`/admin/llm-calls/${id}/reruns`),
-  /** The saved reruns, newest first, one entry per run; `before` is the previous page's `nextBefore`. */
-  adminListSavedRuns: (before?: string) =>
-    request<{ runs: SavedRun[]; nextBefore: string | null }>(`/admin/llm-call-reruns${before ? `?before=${encodeURIComponent(before)}` : ''}`),
-  /** The judgments counted per pair of models, over every saved rerun. */
-  adminGetRerunSummary: () => request<{ pairs: RerunSummaryPair[] }>('/admin/llm-call-reruns/summary'),
-  /** The saved rule checks of one comparison's two answers. */
+  /** The score of every model that gave an answer of the test set. */
+  adminListModelScores: () => request<{ version: number; models: ModelScore[] }>('/admin/llm-call-checks/models'),
+  /** The answers of the test set with their grades, newest first, 50 per page. */
+  adminListGradedAnswers: (offset = 0) => request<{ answers: GradedAnswer[]; nextOffset: number | null }>(`/admin/llm-call-checks/answers?offset=${offset}`),
+  /** The saved rule checks of the two answers of a turn: the original answer and one saved run. */
   adminGetComparisonChecks: (runId: string) => request<{ checks: ComparisonChecks }>(`/admin/llm-call-reruns/${runId}`),
-  /** The rule checks of one model pair: the counts per check. */
-  adminGetPairChecks: (fromModel: string, model: string) =>
-    request<PairChecks>(`/admin/llm-call-checks/pair?fromModel=${encodeURIComponent(fromModel)}&model=${encodeURIComponent(model)}`),
-  /** The answers of a pair that failed one check, per model. */
-  adminListFailedAnswers: (fromModel: string, model: string, check: string) =>
-    request<{ check: string; rerun: FailedAnswer[]; original: FailedAnswer[] }>(
-      `/admin/llm-call-checks/failed?fromModel=${encodeURIComponent(fromModel)}&model=${encodeURIComponent(model)}&check=${encodeURIComponent(check)}`,
-    ),
+  /** The rule checks of one model: its score and the counts per check. */
+  adminGetModelChecks: (model: string) => request<ModelChecks>(`/admin/llm-call-checks/model?model=${encodeURIComponent(model)}`),
+  /** The answers of one model that failed one check. */
+  adminListFailedAnswers: (model: string, check: string) =>
+    request<{ check: string; answers: FailedAnswer[] }>(`/admin/llm-call-checks/failed?model=${encodeURIComponent(model)}&check=${encodeURIComponent(check)}`),
   /** The admin's mark on one judge check of a saved result; `right: null` takes it back. */
   adminReviewAnswerCheck: (checksId: string, key: string, right: boolean | null) =>
     request<{ checks: AnswerChecks }>(`/admin/llm-call-checks/${checksId}/reviews/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify({ right }) }),

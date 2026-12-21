@@ -1,14 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  executeJudgment,
   executeRerun,
-  judgmentReasonOf,
-  JUDGMENT_VERDICTS,
-  MAX_JUDGMENT_REASON,
-  type JudgedRun,
-  type JudgmentAuditDetail,
-  type JudgmentDeps,
   type RerunAuditDetail,
   type RerunCall,
   type RerunDeps,
@@ -185,73 +178,5 @@ describe('executeRerun — a provider failure', () => {
     assert.equal(h.audited.length, 1);
     assert.equal(h.audited[0]!.ok, false);
     assert.equal(h.audited[0]!.model, 'claude-opus-5-5');
-  });
-});
-
-// The judgment behind PUT /api/admin/llm-call-reruns/:runId/judgment (`executeJudgment`).
-
-const savedRun: JudgedRun = { id: 'rerun-1', call_id: 'call-1', turn: 2, from_model: 'claude-sonnet-5-5', model: 'claude-haiku-5-5' };
-
-function judgmentHarness(run: JudgedRun | null = savedRun) {
-  const written: { runId: string; verdict: string; reason: string; judgedBy: string | null }[] = [];
-  const audited: JudgmentAuditDetail[] = [];
-  const deps: JudgmentDeps<JudgedRun & { judgment_verdict: string; judgment_reason: string }> = {
-    setJudgment: async (runId, judgment) => {
-      if (!run) return null;
-      written.push({ runId, ...judgment });
-      return { ...run, judgment_verdict: judgment.verdict, judgment_reason: judgment.reason };
-    },
-    audit: (detail) => void audited.push(detail),
-  };
-  return { deps, written, audited };
-}
-
-describe('executeJudgment', () => {
-  it('writes the verdict and the reason on the run and returns the run with them', async () => {
-    const h = judgmentHarness();
-    const outcome = await executeJudgment(h.deps, { runId: 'rerun-1', verdict: 'different', reason: 'the new answer skips tie_file', adminUserId: 'admin-1' });
-    assert.equal(outcome.status, 200);
-    assert.deepEqual(h.written, [{ runId: 'rerun-1', verdict: 'different', reason: 'the new answer skips tie_file', judgedBy: 'admin-1' }]);
-    assert.ok(outcome.status === 200 && outcome.run.judgment_verdict === 'different' && outcome.run.judgment_reason === 'the new answer skips tie_file');
-  });
-
-  it('records one audit event with the call, the run, the turn, both models and the verdict, and not the reason', async () => {
-    const h = judgmentHarness();
-    await executeJudgment(h.deps, { runId: 'rerun-1', verdict: 'equal', reason: 'same tool, same message meaning', adminUserId: 'admin-1' });
-    assert.deepEqual(h.audited, [{ callId: 'call-1', rerunId: 'rerun-1', turn: 2, fromModel: 'claude-sonnet-5-5', model: 'claude-haiku-5-5', verdict: 'equal' }]);
-  });
-
-  it('a second judgment is one more write and one more event', async () => {
-    const h = judgmentHarness();
-    await executeJudgment(h.deps, { runId: 'rerun-1', verdict: 'equal', reason: 'first', adminUserId: 'admin-1' });
-    await executeJudgment(h.deps, { runId: 'rerun-1', verdict: 'different', reason: 'second', adminUserId: 'admin-1' });
-    assert.deepEqual(
-      h.written.map((w) => w.verdict),
-      ['equal', 'different'],
-    );
-    assert.equal(h.audited.length, 2);
-  });
-
-  it('404 for an unknown run: nothing written, nothing audited', async () => {
-    const h = judgmentHarness(null);
-    assert.deepEqual(await executeJudgment(h.deps, { runId: 'no-such-run', verdict: 'equal', reason: 'r', adminUserId: 'admin-1' }), { status: 404 });
-    assert.equal(h.written.length, 0);
-    assert.equal(h.audited.length, 0);
-  });
-});
-
-describe('the body of a judgment', () => {
-  it('has two verdicts only', () => {
-    assert.deepEqual([...JUDGMENT_VERDICTS], ['equal', 'different']);
-    assert.equal((JUDGMENT_VERDICTS as readonly string[]).includes('better'), false);
-  });
-
-  it('takes a reason of 1 to 2000 characters, trimmed', () => {
-    assert.equal(judgmentReasonOf('  same answer  '), 'same answer');
-    assert.equal(judgmentReasonOf('x'.repeat(MAX_JUDGMENT_REASON)), 'x'.repeat(MAX_JUDGMENT_REASON));
-  });
-
-  it('refuses a missing, an empty and a too long reason', () => {
-    for (const bad of [undefined, null, 7, '', '   ', 'x'.repeat(MAX_JUDGMENT_REASON + 1)]) assert.equal(judgmentReasonOf(bad), null);
   });
 });

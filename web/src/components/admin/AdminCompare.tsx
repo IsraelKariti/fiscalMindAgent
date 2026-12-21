@@ -4,17 +4,17 @@ import {
   ApiError,
   type AnswerCheckEntry,
   type AnswerChecks,
+  type AnswerGrade,
   type CheckResult,
   type ComparisonChecks,
   type FailedAnswer,
+  type GradedAnswer,
   type LlmCallDetail,
   type LlmCallRerun,
-  type PairCheck,
-  type PairChecks,
-  type RerunJudgment,
+  type ModelCheck,
+  type ModelChecks,
+  type ModelScore,
   type RerunOptions,
-  type RerunSummaryPair,
-  type SavedRun,
 } from '../../api';
 import { displayClientName, formatTimestamp } from '../../format';
 import { useT } from '../../i18n';
@@ -28,39 +28,42 @@ import { routeHash } from './routePaths';
 import { MODEL_LABELS } from './shared';
 
 /**
- * The model comparison tab (openspec `admin-model-comparison`), three screens:
+ * The model testing tab (openspec `admin-model-comparison` and
+ * `model-comparison-checks`), three screens:
  *
- * - the main screen (#/compare, `CompareMain`): the link field, the summary
- *   of the judgments per pair of models, and the list of every saved rerun
- *   with its judgment — nothing of one call;
+ * - the main screen (#/compare, `CompareMain`): the link field, one score card
+ *   per model, and the list of the answers, each with its own grade — nothing
+ *   of one call;
  * - the inner screen (#/compare/<callId> and #/compare/<callId>/<runId>,
  *   `CompareDetail`): one call only — the admin sends the stored request of
- *   one of its turns again to another model and reads the original answer (the
- *   physical left) and the new answer (the physical right) side by side, with
- *   the judgment of the shown run and its rule checks above them;
- * - the checks screen of a model pair (#/compare/checks/<fromModel>/<model>,
- *   `CompareChecks`, openspec `model-comparison-checks`): per rule check, how
- *   many answers of each model failed it, and the answers that failed.
+ *   one of its turns again to another model. The original answer (the physical
+ *   left) and the new answer (the physical right) are shown side by side
+ *   because the rerun is made here; each half carries the grade and the check
+ *   results of its own answer only;
+ * - the checks screen of a model (#/compare/checks/<model>, `CompareChecks`):
+ *   per rule check, how many of the model's answers failed it, and the answers
+ *   that failed.
  *
- * Every answered rerun is saved on the server. A saved run can carry a
- * judgment ("equal enough" / "not equal" with a reason): the screens only show
- * it — a Claude Code session writes it through the admin judgment route. The
- * rule checks are the same: the screens show the saved results and the admin's
- * marks on them; a Claude Code session writes the results, and no control here
- * runs a check.
+ * No screen sets two answers, or two models, against each other: there is no
+ * "equal / not equal" mark. Every answer has a grade of its own (passed,
+ * failed, waits for a check), and every model a score over the answers it gave.
+ *
+ * Every answered rerun is saved on the server. The screens only show the saved
+ * check results and the admin's marks on them: a Claude Code session writes
+ * the results through an admin route, and no control here runs a check.
  *
  * The call and the run in the address are what is shown: loading a link, a
  * click on a list card or a saved run, and a new rerun only change the
- * address, so refresh, back/forward and a pasted comparison link work. Each
- * screen reads its data when it opens, so going back to the main screen shows
- * the runs and the judgments saved meanwhile.
+ * address, so refresh, back/forward and a pasted link work. Each screen reads
+ * its data when it opens, so going back to the main screen shows the answers
+ * and the grades saved meanwhile.
  */
 
 const modelLabel = (model: string) => MODEL_LABELS[model] ?? model;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 
-/** A pair of original model and rerun model, with the open check of its checks screen. */
-type Pair = { fromModel: string; model: string; check?: string };
+/** The model of a checks screen, with its open check. */
+type ChecksTarget = { model: string; check?: string };
 type OpenCall = (callId: string | null, runId?: string | null) => void;
 
 /** Everything the screen holds about the loaded call. */
@@ -74,24 +77,24 @@ interface Loaded {
 export function AdminCompare({
   callId,
   runId,
-  pair,
+  checks,
   onOpenCall,
   onOpenChecks,
 }: {
   callId: string | null;
   /** The saved run the address names; null when it names the call only (the newest run of the turn is shown). */
   runId: string | null;
-  /** The model pair of the checks screen the address names; null on the two other screens. */
-  pair: Pair | null;
+  /** The model of the checks screen the address names; null on the two other screens. */
+  checks: ChecksTarget | null;
   onOpenCall: OpenCall;
-  onOpenChecks: (pair: Pair) => void;
+  onOpenChecks: (checks: ChecksTarget) => void;
 }) {
-  if (pair) return <CompareChecks pair={pair} onOpenCall={onOpenCall} onOpenChecks={onOpenChecks} />;
+  if (checks) return <CompareChecks target={checks} onOpenCall={onOpenCall} onOpenChecks={onOpenChecks} />;
   return callId ? <CompareDetail callId={callId} runId={runId} onOpenCall={onOpenCall} /> : <CompareMain onOpenCall={onOpenCall} onOpenChecks={onOpenChecks} />;
 }
 
-/** The main screen: the link field, the summary and the list. A loaded link and a clicked card open the inner screen. */
-function CompareMain({ onOpenCall, onOpenChecks }: { onOpenCall: OpenCall; onOpenChecks: (pair: Pair) => void }) {
+/** The main screen: the link field, the score cards and the list of answers. A loaded link and a clicked card open the inner screen. */
+function CompareMain({ onOpenCall, onOpenChecks }: { onOpenCall: OpenCall; onOpenChecks: (checks: ChecksTarget) => void }) {
   const { t } = useT();
   const [linkText, setLinkText] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -135,16 +138,16 @@ function CompareMain({ onOpenCall, onOpenChecks }: { onOpenCall: OpenCall; onOpe
         </button>
       </form>
       {linkError && <div className="error-banner">{linkError}</div>}
-      <JudgmentSummary onOpenChecks={onOpenChecks} />
-      <SavedComparisons onOpenRun={(run) => onOpenCall(run.callId, run.id)} />
+      <ModelScores onOpenChecks={onOpenChecks} />
+      <AnswerList onOpenAnswer={(answer) => onOpenCall(answer.callId, answer.openRunId)} />
     </div>
   );
 }
 
 /**
  * The inner screen: one call, and of its saved runs the one the address names
- * (or the newest of the chosen turn). No link field, no summary and no list —
- * the link back opens the main screen.
+ * (or the newest of the chosen turn). No link field, no score card and no list
+ * — the link back opens the main screen.
  */
 function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: string | null; onOpenCall: OpenCall }) {
   const { t } = useT();
@@ -239,13 +242,6 @@ function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: s
         {loaded && (
           <>
             {loaded.call.clientName && <span className="compare-detail-title">{displayClientName(loaded.call.clientName)}</span>}
-            {shown ? (
-              <ModelPair fromModel={loaded.call.model} model={shown.model} />
-            ) : (
-              <span className="badge badge-neutral mono" dir="ltr">
-                {modelLabel(loaded.call.model)}
-              </span>
-            )}
             {shownNumber && shownNumber.total > 1 && <span className="compare-run-number">{t.adminCompareRunNumber(shownNumber.number, shownNumber.total)}</span>}
           </>
         )}
@@ -275,65 +271,29 @@ function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: s
   );
 }
 
-/** The state of a run's judgment: one of the two verdicts, or 'none' while it is not judged yet. One name per state, so every place colors it the same. */
-function judgmentState(judgment: RerunJudgment | null): 'equal' | 'different' | 'none' {
-  return judgment?.verdict ?? 'none';
-}
-
-/** The verdict of a judgment as a colored badge: green "equal enough", red "not equal", amber "not judged yet". */
-function VerdictBadge({ judgment }: { judgment: RerunJudgment | null }) {
-  const { t } = useT();
-  const tone = { equal: 'badge-success', different: 'badge-danger', none: 'badge-pending' }[judgmentState(judgment)];
-  return <span className={`badge ${tone} compare-verdict`}>{judgment ? t.adminCompareVerdict[judgment.verdict] : t.adminCompareNotJudged}</span>;
-}
-
-/** The same three states as a small colored dot, for a saved-run button; the text is the dot's name. */
-function VerdictDot({ judgment }: { judgment: RerunJudgment | null }) {
-  const { t } = useT();
-  const label = judgment ? t.adminCompareVerdict[judgment.verdict] : t.adminCompareNotJudged;
-  return <span className={`compare-verdict-dot compare-verdict-${judgmentState(judgment)}`} role="img" aria-label={label} title={label} />;
-}
-
-/** The original model and the rerun model of a comparison, the original first in reading order. */
-function ModelPair({ fromModel, model }: { fromModel: string; model: string }) {
+/** One model's name, shown as it is. */
+function ModelBadge({ model }: { model: string }) {
   return (
-    <span className="compare-pair">
-      <span className="badge badge-neutral mono" dir="ltr">
-        {modelLabel(fromModel)}
-      </span>
-      <span aria-hidden="true">←</span>
-      <span className="badge badge-neutral mono" dir="ltr">
-        {modelLabel(model)}
-      </span>
+    <span className="badge badge-neutral mono" dir="ltr">
+      {modelLabel(model)}
     </span>
   );
 }
 
-/**
- * The judgment of the shown run, across the full width above the two answers:
- * the verdict, the reason as it was written and when it was written, or "not
- * judged yet". Outside the two halves, so their lined-up parts are untouched.
- */
-function RunJudgment({ run }: { run: LlmCallRerun }) {
+const GRADE_TONE: Record<AnswerGrade, string> = { passed: 'badge-success', failed: 'badge-danger', waiting: 'badge-pending' };
+
+/** The grade of one answer as a colored badge: green "passed all checks", red "failed N checks", amber "waits for a check". */
+function GradeBadge({ grade, failed }: { grade: AnswerGrade; failed: number }) {
   const { t } = useT();
-  return (
-    <section className="card compare-judgment" aria-label={t.adminCompareJudgment}>
-      <div className="compare-judgment-head">
-        <h3>{t.adminCompareJudgment}</h3>
-        <VerdictBadge judgment={run.judgment} />
-        {run.judgment && (
-          <span className="muted compare-judgment-time">
-            {t.adminCompareJudgedAt} {formatTimestamp(run.judgment.judgedAt)}
-          </span>
-        )}
-      </div>
-      {run.judgment && (
-        <p className="compare-judgment-reason" dir="auto">
-          {run.judgment.reason}
-        </p>
-      )}
-    </section>
-  );
+  const text = grade === 'passed' ? t.adminGradePassed : grade === 'failed' ? t.adminGradeFailed(failed) : t.adminGradeWaiting;
+  return <span className={`badge ${GRADE_TONE[grade]} compare-grade`}>{text}</span>;
+}
+
+/** The same three grades as a small colored dot, for a saved-run button; the text is the dot's name. */
+function GradeDot({ grade }: { grade: AnswerGrade }) {
+  const { t } = useT();
+  const label = t.adminGradeShort[grade];
+  return <span className={`compare-grade-dot compare-grade-${grade}`} role="img" aria-label={label} title={label} />;
 }
 
 /** A check's result as a colored badge: green passed, red failed, grey "does not apply" and "not decided". */
@@ -346,36 +306,33 @@ function ResultBadge({ result }: { result: CheckResult }) {
 type Side = 'original' | 'rerun';
 
 /**
- * The rule checks of the shown comparison, across the full width under the
- * judgment (openspec `model-comparison-checks`): one card per check that
- * failed or was not decided for one of the two answers, and one line that
- * names the other checks. A comparison with no result says that it waits for a
- * Claude Code session — nothing here runs a check. The admin can mark a judge
- * check's result as right or wrong. Read every time a run is shown.
+ * The saved check results of the two answers of the shown turn — the original
+ * answer and the shown run — read every time a run is shown, and the admin's
+ * mark on one of them. The two results stay apart: each half shows its own.
  */
-function RuleChecks({ run, fromModel }: { run: LlmCallRerun; fromModel: string }) {
-  const { t } = useT();
+function useTurnChecks(runId: string | null) {
   const [checks, setChecks] = useState<ComparisonChecks | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [reviewFailed, setReviewFailed] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
     setChecks(null);
-    setFailed(false);
+    setLoadFailed(false);
     setReviewFailed(false);
+    if (!runId) return;
+    let cancelled = false;
     api
-      .adminGetComparisonChecks(run.id)
+      .adminGetComparisonChecks(runId)
       .then((answer) => {
         if (!cancelled) setChecks(answer.checks);
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
+        if (!cancelled) setLoadFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [run.id]);
+  }, [runId]);
 
   const review = (side: Side, saved: AnswerChecks, entry: AnswerCheckEntry, right: boolean) => {
     setReviewFailed(false);
@@ -386,100 +343,92 @@ function RuleChecks({ run, fromModel }: { run: LlmCallRerun; fromModel: string }
       .catch(() => setReviewFailed(true));
   };
 
-  const sides: { side: Side; model: string; saved: AnswerChecks | null }[] = checks
-    ? [
-        { side: 'original', model: fromModel, saved: checks.original },
-        { side: 'rerun', model: run.model, saved: checks.rerun },
-      ]
-    : [];
-  const anySaved = sides.find((s) => s.saved)?.saved ?? null;
-  const entryOf = (saved: AnswerChecks | null, key: string) => saved?.results.find((e) => e.key === key) ?? null;
-  const needsCard = (key: string) => sides.some((s) => ['failed', 'undecided'].includes(entryOf(s.saved, key)?.result ?? ''));
-  const keys = anySaved ? anySaved.results.map((e) => ({ key: e.key, name: e.name })) : [];
-  const carded = keys.filter((k) => needsCard(k.key));
-  const quiet = keys.filter((k) => !needsCard(k.key));
+  return { checks, loadFailed, reviewFailed, review };
+}
 
-  return (
-    <section className="card compare-checks" aria-label={t.adminChecksTitle}>
-      <div className="compare-judgment-head">
-        <h3>{t.adminChecksTitle}</h3>
-        {checks && !anySaved && <span className="badge badge-pending">{t.adminChecksWaiting}</span>}
+/**
+ * The check results of ONE answer, under that answer: one card per check that
+ * failed, was not decided or carries the admin's mark, and one line that names
+ * the others ("show all" turns each of them into a card, so a passed result
+ * can be marked too). An answer with no result says that it waits for a Claude
+ * Code session — nothing here runs a check.
+ */
+function AnswerChecksPart({ saved, onReview }: { saved: AnswerChecks | null; onReview: (saved: AnswerChecks, entry: AnswerCheckEntry, right: boolean) => void }) {
+  const { t } = useT();
+  const [showAll, setShowAll] = useState(false);
+
+  if (!saved)
+    return (
+      <div className="compare-answer-checks">
+        <span className="stat-label">{t.adminChecksTitle}</span>
+        <p className="muted compare-checks-note">{t.adminChecksWaitingNote}</p>
       </div>
-      {failed && <div className="error-banner">{t.adminChecksLoadFailed}</div>}
-      {!checks && !failed && <p className="muted">{t.loading}</p>}
-      {checks && !anySaved && <p className="muted compare-checks-note">{t.adminChecksWaitingNote}</p>}
-      {anySaved && (
-        <>
-          <div className="compare-checks-sides">
-            {sides.map(({ side, model, saved }) => (
-              <span key={side} className="compare-checks-side">
-                <span className="compare-check-side-name">{t.adminChecksSide[side]}</span>
-                <span className="badge badge-neutral mono" dir="ltr">
-                  {modelLabel(model)}
+    );
+
+  const needsCard = (entry: AnswerCheckEntry) => showAll || entry.result === 'failed' || entry.result === 'undecided' || entry.review !== null;
+  const carded = saved.results.filter(needsCard);
+  const quiet = saved.results.filter((entry) => !needsCard(entry));
+  return (
+    <div className="compare-answer-checks">
+      <div className="compare-checks-facts muted">
+        <span className="stat-label">{t.adminChecksTitle}</span>
+        <span>
+          {t.adminChecksJudge} <span dir="ltr">{saved.judge}</span>
+        </span>
+        <span>
+          {t.adminChecksWrittenAt} {formatTimestamp(saved.createdAt)}
+        </span>
+        {saved.outdated && (
+          <span className="badge badge-neutral" title={t.adminChecksOutdatedTitle}>
+            {t.adminChecksOutdated}
+          </span>
+        )}
+      </div>
+      {carded.map((entry) => {
+        const reviewable = entry.kind === 'judge' && (entry.result === 'passed' || entry.result === 'failed') && !saved.outdated;
+        return (
+          <div key={entry.key} className={`card compare-check-card compare-check-${entry.result}`}>
+            <div className="compare-check-row">
+              <span className="compare-check-name">{entry.name}</span>
+              <ResultBadge result={entry.result} />
+              {reviewable && (
+                <span className="compare-check-review" role="group">
+                  <button type="button" className={`btn btn-small ${entry.review?.right === true ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === true} onClick={() => onReview(saved, entry, true)}>
+                    {t.adminChecksReviewRight}
+                  </button>
+                  <button type="button" className={`btn btn-small ${entry.review?.right === false ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === false} onClick={() => onReview(saved, entry, false)}>
+                    {t.adminChecksReviewWrong}
+                  </button>
                 </span>
-                {saved ? (
-                  <span className="muted">
-                    {t.adminChecksJudge} <span dir="ltr">{saved.judge}</span> · {t.adminChecksWrittenAt} {formatTimestamp(saved.createdAt)}
-                  </span>
-                ) : (
-                  <span className="badge badge-pending">{t.adminChecksSideWaits}</span>
-                )}
-                {saved?.outdated && (
-                  <span className="badge badge-neutral" title={t.adminChecksOutdatedTitle}>
-                    {t.adminChecksOutdated}
-                  </span>
-                )}
-              </span>
-            ))}
-          </div>
-          {reviewFailed && <div className="error-banner">{t.adminChecksReviewFailed}</div>}
-          {carded.map(({ key, name }) => (
-            <div key={key} className="card compare-check-card">
-              <div className="compare-check-name">{name}</div>
-              {sides.map(({ side, saved }) => {
-                const entry = entryOf(saved, key);
-                return (
-                  <div key={side} className="compare-check-row">
-                    <span className="compare-check-side-name">{t.adminChecksSide[side]}</span>
-                    {entry ? <ResultBadge result={entry.result} /> : <span className="badge badge-pending">{t.adminChecksSideWaits}</span>}
-                    {entry && saved && entry.kind === 'judge' && (entry.result === 'passed' || entry.result === 'failed') && !saved.outdated && (
-                      <span className="compare-check-review" role="group">
-                        <button type="button" className={`btn btn-small ${entry.review?.right === true ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === true} onClick={() => review(side, saved, entry, true)}>
-                          {t.adminChecksReviewRight}
-                        </button>
-                        <button type="button" className={`btn btn-small ${entry.review?.right === false ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === false} onClick={() => review(side, saved, entry, false)}>
-                          {t.adminChecksReviewWrong}
-                        </button>
-                      </span>
-                    )}
-                    {entry?.review?.right === false && <span className="compare-check-flipped">{t.adminChecksReviewWrongNote}</span>}
-                    {entry?.note && (
-                      <p className="compare-check-note" dir="auto">
-                        {entry.note}
-                      </p>
-                    )}
-                    {entry?.evidence && (
-                      <blockquote className="compare-check-quote" dir="auto" aria-label={t.adminChecksQuote}>
-                        {entry.evidence}
-                      </blockquote>
-                    )}
-                  </div>
-                );
-              })}
+              )}
             </div>
-          ))}
-          {quiet.length > 0 && (
-            <p className="muted compare-checks-quiet">
-              {carded.length === 0 ? t.adminChecksAllPassed : t.adminChecksNotFailed} {carded.length > 0 && quiet.map((k) => k.name).join(' · ')}
-            </p>
-          )}
-        </>
+            {entry.review?.right === false && <span className="compare-check-flipped">{t.adminChecksReviewWrongNote}</span>}
+            {entry.note && (
+              <p className="compare-check-note" dir="auto">
+                {entry.note}
+              </p>
+            )}
+            {entry.evidence && (
+              <blockquote className="compare-check-quote" dir="auto" aria-label={t.adminChecksQuote}>
+                {entry.evidence}
+              </blockquote>
+            )}
+          </div>
+        );
+      })}
+      {quiet.length > 0 && (
+        <p className="muted compare-checks-quiet">
+          {t.adminChecksNotFailed} {quiet.map((entry) => entry.name).join(' · ')}{' '}
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => setShowAll(true)}>
+            {t.adminChecksShowAll}
+          </button>
+        </p>
       )}
-    </section>
+    </div>
   );
 }
 
-/** The loaded call: the turn picker of a call of several turns, the judgment of the shown run and its rule checks, then the original on the physical left and the rerun on the physical right. */
+/** The loaded call: the turn picker of a call of several turns, then the original on the physical left and the rerun on the physical right, each with its own grade and its own check results. */
 function LoadedCall({
   loaded,
   turn,
@@ -513,12 +462,24 @@ function LoadedCall({
 }) {
   const { t } = useT();
   const { call, options } = loaded;
-  // A call is compared turn by turn only when it can be rerun: the stored requests are what defines its turns.
+  // A call is shown turn by turn only when it can be rerun: the stored requests are what defines its turns.
   const turns = options.rerunnable ? options.turns : 1;
   const byTurn = turns > 1;
 
   const original = useMemo(() => originalAnswerOf(call, options.rerunnable ? { turn, turns } : null), [call, options.rerunnable, turn, turns]);
   const turnUsage = byTurn ? (call.turnUsage?.[turn - 1] ?? null) : null;
+  // An original answer is in the test set only when its turn has a saved run: with no run shown, neither half has a grade.
+  const { checks, loadFailed, reviewFailed, review } = useTurnChecks(shown?.id ?? null);
+  const gradeOfSide = (side: Side) => (checks ? <GradeBadge grade={checks[side]?.grade ?? 'waiting'} failed={checks[side]?.failedChecks.length ?? 0} /> : null);
+  const checksOfSide = (side: Side) => {
+    if (!shown) return null;
+    if (loadFailed) return <div className="error-banner">{t.adminChecksLoadFailed}</div>;
+    if (!checks) return <p className="muted">{t.loading}</p>;
+    // The key starts the part again for another answer, so "show all" does not carry over.
+    return <AnswerChecksPart key={`${shown.id}-${side}`} saved={checks[side]} onReview={(saved, entry, right) => review(side, saved, entry, right)} />;
+  };
+  // The dot of the shown run follows a mark the admin just set; the other dots are as the call was read.
+  const gradeOfRun = (r: LlmCallRerun): AnswerGrade => (r.id === shown?.id && checks ? (checks.rerun?.grade ?? 'waiting') : r.grade);
 
   return (
     <>
@@ -536,8 +497,7 @@ function LoadedCall({
         </div>
       )}
 
-      {shown && <RunJudgment run={shown} />}
-      {shown && <RuleChecks run={shown} fromModel={call.model} />}
+      {reviewFailed && <div className="error-banner">{t.adminChecksReviewFailed}</div>}
 
       {/* Fixed left-to-right: the original is on the physical left and the rerun on the physical right, whatever the app's reading direction. */}
       <div className="compare-halves" dir="ltr">
@@ -545,9 +505,8 @@ function LoadedCall({
           <div className="compare-part compare-top">
             <div className="compare-half-head">
               <h3>{t.adminCompareOriginal}</h3>
-              <span className="badge badge-neutral mono" dir="ltr">
-                {modelLabel(call.model)}
-              </span>
+              <ModelBadge model={call.model} />
+              {shown && gradeOfSide('original')}
             </div>
             <div className="compare-meta muted">
               <span>{formatTimestamp(call.createdAt)}</span>
@@ -560,6 +519,7 @@ function LoadedCall({
           <div className="compare-part compare-body">
             <Answer answer={original} names={call.names} emptyText={t.adminLlmCallNoResponse} />
           </div>
+          <div className="compare-part compare-checks-part">{checksOfSide('original')}</div>
           <div className="compare-part compare-foot">
             {turnUsage ? (
               <TokenTiles counts={turnUsage} prices={call} cost={turnCost(turnUsage, call)} costLabel={t.adminLlmCallTurnCost} small />
@@ -573,11 +533,8 @@ function LoadedCall({
           <div className="compare-part compare-top">
             <div className="compare-half-head">
               <h3>{t.adminCompareNew}</h3>
-              {shown && (
-                <span className="badge badge-neutral mono" dir="ltr">
-                  {modelLabel(shown.model)}
-                </span>
-              )}
+              {shown && <ModelBadge model={shown.model} />}
+              {shown && gradeOfSide('rerun')}
             </div>
             {!options.rerunnable ? (
               <p className="muted">{t.adminCompareRefusal[options.reason]}</p>
@@ -616,7 +573,7 @@ function LoadedCall({
                           aria-pressed={shown?.id === r.id}
                           onClick={() => onShowRun(r.id)}
                         >
-                          <VerdictDot judgment={r.judgment} />
+                          <GradeDot grade={gradeOfRun(r)} />
                           <span dir="ltr">{modelLabel(r.model)}</span>
                           {(numbers.get(r.id)?.total ?? 1) > 1 && <span className="compare-run-number">{t.adminCompareRunNumber(numbers.get(r.id)!.number, numbers.get(r.id)!.total)}</span>}
                           <span className="muted">{formatTimestamp(r.createdAt)}</span>
@@ -629,8 +586,9 @@ function LoadedCall({
               </>
             )}
           </div>
-          {/* The same three parts as the left side, so the two answers start on one line and the two token rows on one line. */}
+          {/* The same four parts as the left side, so the two answers, the two check parts and the two token rows each start on one line. */}
           <div className="compare-part compare-body">{shown && <RunAnswer run={shown} names={call.names} />}</div>
+          <div className="compare-part compare-checks-part">{checksOfSide('rerun')}</div>
           <div className="compare-part compare-foot">{shown && <RunTiles run={shown} />}</div>
         </section>
       </div>
@@ -686,10 +644,10 @@ function RunTiles({ run }: { run: LlmCallRerun }) {
 type ShownAnswer = { kind: 'items'; items: AnswerItem[]; turnCount: number } | { kind: 'text'; text: string; isJson: boolean } | { kind: 'none' };
 
 /**
- * The original call's answer for the left side. A call that is compared turn
- * by turn shows the items of the chosen turn only; any other call shows its
- * whole answer — the items of all its turns, or its text when it is not a
- * tool-call answer.
+ * The original call's answer for the left side. A call that is shown turn by
+ * turn shows the items of the chosen turn only; any other call shows its whole
+ * answer — the items of all its turns, or its text when it is not a tool-call
+ * answer.
  */
 function originalAnswerOf(call: LlmCallDetail, byTurn: { turn: number; turns: number } | null): ShownAnswer {
   const response = call.response != null && call.response.trim() !== '' ? call.response : null;
@@ -709,7 +667,7 @@ function originalAnswerOf(call: LlmCallDetail, byTurn: { turn: number; turns: nu
 
 /**
  * One side's answer. Tool results are left out on both sides: a rerun runs no
- * tool, so only what the model itself wrote is compared (the call detail modal
+ * tool, so only what the model itself wrote is shown (the call detail modal
  * shows the original's results).
  */
 function Answer({ answer, names, emptyText }: { answer: ShownAnswer; names: LlmCallDetail['names']; emptyText: string }) {
@@ -725,28 +683,35 @@ function Answer({ answer, names, emptyText }: { answer: ShownAnswer; names: LlmC
   );
 }
 
-/**
- * The summary under the link field: one card per pair of original model and
- * rerun model, with how many of the pair's judged runs are "equal enough" and
- * how many runs are not judged yet. Counted by the server over every saved
- * run, not over the cards the list has loaded. Each card also has the pair's
- * rule checks in one line — for each model, in how many of its checked answers
- * it failed at least one check, and how many runs are not checked — with the
- * link to the pair's checks screen. Read when the main screen opens. Left out
- * when nothing is saved.
- */
-function JudgmentSummary({ onOpenChecks }: { onOpenChecks: (pair: Pair) => void }) {
+/** "26 of 40 answers passed every check (65%)": a model's score over its judged answers. */
+function ScoreLine({ score }: { score: ModelScore }) {
   const { t } = useT();
-  const [pairs, setPairs] = useState<RerunSummaryPair[] | null>(null);
+  return (
+    <span className="compare-score">
+      {t.adminScoreLine(score.passed, score.judged)} <span dir="ltr">({Math.round((score.passed / score.judged) * 100)}%)</span>
+    </span>
+  );
+}
+
+/**
+ * The score cards under the link field: one card per model, with how many of
+ * its judged answers passed every check and how many of its answers wait. A
+ * card names ONE model — an answer belongs to the model that gave it, whether
+ * it is an original answer or a rerun. Counted by the server over every
+ * answer, not over the cards the list has loaded. Read when the main screen
+ * opens. Left out when nothing is saved.
+ */
+function ModelScores({ onOpenChecks }: { onOpenChecks: (checks: ChecksTarget) => void }) {
+  const { t } = useT();
+  const [scores, setScores] = useState<ModelScore[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     api
-      .adminGetRerunSummary()
-      .then((summary) => {
-        if (cancelled) return;
-        setPairs(summary.pairs);
+      .adminListModelScores()
+      .then((answer) => {
+        if (!cancelled) setScores(answer.models);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -756,63 +721,63 @@ function JudgmentSummary({ onOpenChecks }: { onOpenChecks: (pair: Pair) => void 
     };
   }, []);
 
-  if (failed) return <div className="error-banner">{t.adminCompareSummaryFailed}</div>;
-  if (!pairs || pairs.length === 0) return null;
+  if (failed) return <div className="error-banner">{t.adminScoresFailed}</div>;
+  if (!scores || scores.length === 0) return null;
   return (
-    <section className="compare-summary" aria-label={t.adminCompareSummaryTitle}>
-      <h3>{t.adminCompareSummaryTitle}</h3>
+    <section className="compare-summary" aria-label={t.adminScoresTitle}>
+      <h3>{t.adminScoresTitle}</h3>
       <div className="compare-summary-cards">
-        {pairs.map((pair) => {
-          const judged = pair.equal + pair.different;
-          const waiting = pair.total - judged;
-          return (
-            <div key={`${pair.fromModel}>${pair.model}`} className="card compare-summary-card">
-              <ModelPair fromModel={pair.fromModel} model={pair.model} />
-              {judged > 0 && <span className="compare-summary-equal">{t.adminCompareSummaryEqual(pair.equal, judged)}</span>}
-              {waiting > 0 && <span className="compare-summary-waiting">{t.adminCompareSummaryWaiting(waiting)}</span>}
-              <div className="compare-summary-checks">
-                <span className="stat-label">{t.adminChecksTitle}</span>
-                {pair.checks.checkedRuns > 0 && (
-                  <>
-                    <ModelFailures model={pair.model} failed={pair.checks.rerunFailed} answers={pair.checks.rerunAnswers} />
-                    <ModelFailures model={pair.fromModel} failed={pair.checks.originalFailed} answers={pair.checks.originalAnswers} />
-                  </>
-                )}
-                {pair.checks.uncheckedRuns > 0 && <span className="compare-summary-waiting">{t.adminChecksSummaryUnchecked(pair.checks.uncheckedRuns)}</span>}
-                <button className="btn btn-ghost btn-small compare-summary-link" type="button" onClick={() => onOpenChecks({ fromModel: pair.fromModel, model: pair.model })}>
-                  {t.adminChecksOpen}
-                </button>
-              </div>
-            </div>
-          );
-        })}
+        {scores.map((score) => (
+          <div key={score.model} className="card compare-summary-card">
+            <ModelBadge model={score.model} />
+            {score.judged > 0 && <ScoreLine score={score} />}
+            {score.waiting > 0 && <span className="compare-summary-waiting">{t.adminScoreWaiting(score.waiting)}</span>}
+            <button className="btn btn-ghost btn-small compare-summary-link" type="button" onClick={() => onOpenChecks({ model: score.model })}>
+              {t.adminChecksOpen}
+            </button>
+          </div>
+        ))}
       </div>
     </section>
   );
 }
 
-/**
- * The list of the main screen: one card per saved run, newest first, with its
- * judgment and, when its call's turn was run more than once on the model, its
- * number. The card's edge and verdict mark carry the color of its state, so
- * the runs that wait for a judgment stand out. A click opens the inner screen
- * of that run. Read when the main screen opens. Left out when nothing is saved.
- */
-function SavedComparisons({ onOpenRun }: { onOpenRun: (run: SavedRun) => void }) {
+/** What names an answer on a card: whether it is the original answer or a rerun, the turn of a call of several turns, and the run's number. */
+function AnswerMarks({ answer }: { answer: Pick<GradedAnswer, 'kind' | 'turn' | 'callTurns' | 'runNumber' | 'runsOnModel'> }) {
   const { t } = useT();
-  const [runs, setRuns] = useState<SavedRun[] | null>(null);
-  const [nextBefore, setNextBefore] = useState<string | null>(null);
+  return (
+    <>
+      <span className="badge badge-neutral">{t.adminAnswerKind[answer.kind]}</span>
+      {answer.callTurns > 1 && <span>{t.adminLlmCallTurn(answer.turn, answer.callTurns)}</span>}
+      {answer.runNumber !== null && (answer.runsOnModel ?? 1) > 1 && <span className="compare-run-number">{t.adminCompareRunNumber(answer.runNumber, answer.runsOnModel ?? 1)}</span>}
+    </>
+  );
+}
+
+/**
+ * The list of the main screen: one card per answer of the test set — the
+ * answer of every saved run, and the original answer of every turn that has a
+ * saved run — newest first. A card names one model and carries the answer's
+ * own grade: its edge and its mark have the grade's color, and a failed answer
+ * names the checks it failed. A click opens the inner screen of the answer's
+ * call on its turn. Read when the main screen opens. Left out when nothing is
+ * saved.
+ */
+function AnswerList({ onOpenAnswer }: { onOpenAnswer: (answer: GradedAnswer) => void }) {
+  const { t } = useT();
+  const [answers, setAnswers] = useState<GradedAnswer[] | null>(null);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     api
-      .adminListSavedRuns()
+      .adminListGradedAnswers()
       .then((page) => {
         if (cancelled) return;
-        setRuns(page.runs);
-        setNextBefore(page.nextBefore);
+        setAnswers(page.answers);
+        setNextOffset(page.nextOffset);
       })
       .catch(() => {
         if (!cancelled) setError(t.adminCompareListFailed);
@@ -824,59 +789,51 @@ function SavedComparisons({ onOpenRun }: { onOpenRun: (run: SavedRun) => void })
   }, []);
 
   const loadMore = () => {
-    if (!nextBefore || loadingMore) return;
+    if (nextOffset === null || loadingMore) return;
     setLoadingMore(true);
     api
-      .adminListSavedRuns(nextBefore)
+      .adminListGradedAnswers(nextOffset)
       .then((page) => {
-        setRuns((now) => [...(now ?? []), ...page.runs]);
-        setNextBefore(page.nextBefore);
+        setAnswers((now) => [...(now ?? []), ...page.answers]);
+        setNextOffset(page.nextOffset);
       })
       .catch(() => setError(t.adminCompareListFailed))
       .finally(() => setLoadingMore(false));
   };
 
   if (error) return <div className="error-banner">{error}</div>;
-  if (!runs) return <p className="muted">{t.loading}</p>;
+  if (!answers) return <p className="muted">{t.loading}</p>;
   // Nothing saved yet: no title, no empty area.
-  if (runs.length === 0) return null;
+  if (answers.length === 0) return null;
   return (
     <section className="compare-saved">
-      <h3>{t.adminCompareSavedTitle}</h3>
+      <h3>{t.adminAnswersTitle}</h3>
       <div className="compare-saved-list">
-        {runs.map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            className={`card compare-saved-card compare-state-${judgmentState(r.judgment)}`}
-            onClick={() => onOpenRun(r)}
-          >
+        {answers.map((answer) => (
+          <button key={`${answer.callId}-${answer.turn}-${answer.runId ?? 'original'}`} type="button" className={`card compare-saved-card compare-state-${answer.grade}`} onClick={() => onOpenAnswer(answer)}>
             <span className="compare-saved-title">
-              {r.clientName && <span>{displayClientName(r.clientName)}</span>}
-              <ModelPair fromModel={r.fromModel} model={r.model} />
-              {r.runsOnModel > 1 && <span className="compare-run-number">{t.adminCompareRunNumber(r.runNumber, r.runsOnModel)}</span>}
+              {answer.clientName && <span>{displayClientName(answer.clientName)}</span>}
+              <ModelBadge model={answer.model} />
             </span>
             <span className="compare-saved-meta muted">
+              <AnswerMarks answer={answer} />
               <span>
-                {t.adminCompareCallDate} {formatTimestamp(r.callCreatedAt)}
+                {t.adminCompareCallDate} {formatTimestamp(answer.callCreatedAt)}
               </span>
-              <span>
-                {t.adminCompareRunDate} {formatTimestamp(r.createdAt)}
-              </span>
-              {r.callTurns > 1 && <span>{t.adminLlmCallTurn(r.turn, r.callTurns)}</span>}
-            </span>
-            <span className="compare-saved-judgment">
-              <VerdictBadge judgment={r.judgment} />
-              {r.judgment && (
-                <span className="compare-saved-reason" dir="auto">
-                  {r.judgment.reason}
+              {answer.kind === 'rerun' && (
+                <span>
+                  {t.adminCompareRunDate} {formatTimestamp(answer.answeredAt)}
                 </span>
               )}
+            </span>
+            <span className="compare-saved-grade">
+              <GradeBadge grade={answer.grade} failed={answer.failedChecks.length} />
+              {answer.failedChecks.length > 0 && <span className="compare-saved-reason">{answer.failedChecks.map((check) => check.name).join(' · ')}</span>}
             </span>
           </button>
         ))}
       </div>
-      {nextBefore && (
+      {nextOffset !== null && (
         <button className="btn btn-ghost" type="button" disabled={loadingMore} onClick={loadMore}>
           {t.adminCompareLoadMore}
         </button>
@@ -885,32 +842,20 @@ function SavedComparisons({ onOpenRun }: { onOpenRun: (run: SavedRun) => void })
   );
 }
 
-/** One model's line of a summary card: in how many of its checked answers it failed at least one check. */
-function ModelFailures({ model, failed, answers }: { model: string; failed: number; answers: number }) {
-  const { t } = useT();
-  return (
-    <span className="compare-summary-model">
-      <span className="badge badge-neutral mono" dir="ltr">
-        {modelLabel(model)}
-      </span>
-      <span className={failed > 0 ? 'compare-count-failed' : 'compare-count-clean'}>{t.adminChecksSummaryFailed(failed, answers)}</span>
-    </span>
-  );
-}
-
 /**
- * The checks screen of one model pair (openspec `model-comparison-checks`):
- * how many of the pair's runs are checked and how many wait, then one card per
- * rule check with both models' counts. A click on a card's top opens, inside
+ * The checks screen of one model (openspec `model-comparison-checks`): its
+ * score, how many of its answers wait, then one card per rule check with how
+ * many of the model's answers failed it. A click on a card's top opens, inside
  * the card, the answers that failed that check; the open check is part of the
- * address, so refresh and the back button return to it. Runs that wait are
+ * address, so refresh and the back button return to it. Answers that wait are
  * judged by a Claude Code session: the copy control only puts a request line
- * with this screen's address on the clipboard. Read every time it opens.
+ * with this screen's address on the clipboard. The screen names no second
+ * model. Read every time it opens.
  */
-function CompareChecks({ pair, onOpenCall, onOpenChecks }: { pair: Pair; onOpenCall: OpenCall; onOpenChecks: (pair: Pair) => void }) {
+function CompareChecks({ target, onOpenCall, onOpenChecks }: { target: ChecksTarget; onOpenCall: OpenCall; onOpenChecks: (checks: ChecksTarget) => void }) {
   const { t } = useT();
-  const { fromModel, model } = pair;
-  const [data, setData] = useState<PairChecks | null>(null);
+  const { model } = target;
+  const [data, setData] = useState<ModelChecks | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -918,7 +863,7 @@ function CompareChecks({ pair, onOpenCall, onOpenChecks }: { pair: Pair; onOpenC
     setData(null);
     setFailed(false);
     api
-      .adminGetPairChecks(fromModel, model)
+      .adminGetModelChecks(model)
       .then((answer) => {
         if (!cancelled) setData(answer);
       })
@@ -928,12 +873,12 @@ function CompareChecks({ pair, onOpenCall, onOpenChecks }: { pair: Pair; onOpenC
     return () => {
       cancelled = true;
     };
-  }, [fromModel, model]);
+  }, [model]);
 
   // The screen's own address, without an open check: what a session is given.
-  const address = `${window.location.origin}${window.location.pathname}${routeHash({ screen: 'compare', pair: { fromModel, model } })}`;
-  // A check that was decided for no answer of the pair has nothing to show.
-  const cards = data && data.checkedRuns > 0 ? data.checks.filter((check) => check.rerun.decided + check.original.decided > 0) : [];
+  const address = `${window.location.origin}${window.location.pathname}${routeHash({ screen: 'compare', checks: { model } })}`;
+  // A check that was decided for no answer of the model has nothing to show.
+  const cards = data ? data.checks.filter((check) => check.decided > 0) : [];
 
   return (
     <div className="compare-page">
@@ -942,12 +887,13 @@ function CompareChecks({ pair, onOpenCall, onOpenChecks }: { pair: Pair; onOpenC
           <span aria-hidden="true">→</span> {t.adminCompareBack}
         </button>
         <span className="compare-detail-title">{t.adminChecksTitle}</span>
-        <ModelPair fromModel={fromModel} model={model} />
+        <ModelBadge model={model} />
       </div>
       {failed && <div className="error-banner">{t.adminChecksLoadFailed}</div>}
       {!data && !failed && <p className="muted">{t.loading}</p>}
       {data && (
         <>
+          {data.judged > 0 && <ScoreLine score={data} />}
           <div className="compare-checks-facts muted">
             <span>{t.adminChecksVersion(data.version)}</span>
             {data.judges.length > 0 && (
@@ -955,13 +901,12 @@ function CompareChecks({ pair, onOpenCall, onOpenChecks }: { pair: Pair; onOpenC
                 {t.adminChecksJudges}: <span dir="ltr">{data.judges.join(', ')}</span>
               </span>
             )}
-            {data.checkedRuns > 0 && <span>{t.adminChecksCheckedRuns(data.checkedRuns)}</span>}
           </div>
-          {data.uncheckedRuns > 0 && (
+          {data.waiting > 0 && (
             <section className="card compare-checks-waiting">
-              <span className="compare-checks-waiting-count">{t.adminChecksWaitingRuns(data.uncheckedRuns)}</span>
+              <span className="compare-checks-waiting-count">{t.adminScoreWaiting(data.waiting)}</span>
               <span className="muted">{t.adminChecksSessionNote}</span>
-              <CopyButton text={`Judge the waiting answers of this model pair (rule checks): ${address}`} label={t.adminChecksCopyRequest} />
+              <CopyButton text={`Judge the waiting answers of this model (rule checks): ${address}`} label={t.adminChecksCopyRequest} />
             </section>
           )}
           <div className="compare-check-list">
@@ -969,10 +914,9 @@ function CompareChecks({ pair, onOpenCall, onOpenChecks }: { pair: Pair; onOpenC
               <CheckCard
                 key={check.key}
                 check={check}
-                fromModel={fromModel}
                 model={model}
-                open={pair.check === check.key}
-                onToggle={() => onOpenChecks(pair.check === check.key ? { fromModel, model } : { fromModel, model, check: check.key })}
+                open={target.check === check.key}
+                onToggle={() => onOpenChecks(target.check === check.key ? { model } : { model, check: check.key })}
                 onOpenCall={onOpenCall}
               />
             ))}
@@ -983,56 +927,44 @@ function CompareChecks({ pair, onOpenCall, onOpenChecks }: { pair: Pair; onOpenC
   );
 }
 
-/** One rule check of a pair: its name, kind and question, both models' counts, and — when open — the answers that failed it. */
-function CheckCard({ check, fromModel, model, open, onToggle, onOpenCall }: { check: PairCheck; fromModel: string; model: string; open: boolean; onToggle: () => void; onOpenCall: OpenCall }) {
+/** One rule check of a model: its name, kind and question, how many of the model's answers failed it, and — when open — those answers. */
+function CheckCard({ check, model, open, onToggle, onOpenCall }: { check: ModelCheck; model: string; open: boolean; onToggle: () => void; onOpenCall: OpenCall }) {
   const { t } = useT();
   const card = useRef<HTMLElement | null>(null);
-  // A card that is open when the screen opens (refresh, back from a comparison) is brought into view once.
+  // A card that is open when the screen opens (refresh, back from an answer) is brought into view once.
   useEffect(() => {
     if (open) card.current?.scrollIntoView({ block: 'nearest' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const count = (name: string, counts: { failed: number; decided: number }) => (
-    <span className="compare-summary-model">
-      <span className="badge badge-neutral mono" dir="ltr">
-        {modelLabel(name)}
-      </span>
-      <span className={counts.failed > 0 ? 'compare-count-failed' : 'compare-count-clean'}>{t.adminChecksCount(counts.failed, counts.decided)}</span>
-    </span>
-  );
-
   return (
-    <section ref={card} className={`card compare-check-pair-card ${check.rerun.failed + check.original.failed > 0 ? 'compare-state-different' : 'compare-state-equal'}`}>
+    <section ref={card} className={`card compare-check-model-card ${check.failed > 0 ? 'compare-state-failed' : 'compare-state-passed'}`}>
       <button type="button" className="compare-check-top" aria-expanded={open} onClick={onToggle}>
         <span className="compare-check-top-title">
           <span className="compare-check-name">{check.name}</span>
           <span className="badge badge-neutral">{t.adminChecksKind[check.kind]}</span>
         </span>
         <span className="muted compare-check-question">{check.question}</span>
-        <span className="compare-check-counts">
-          {count(model, check.rerun)}
-          {count(fromModel, check.original)}
-        </span>
-        {check.review && check.review.reviewed > 0 && <span className="muted">{t.adminChecksAgreement(check.review.agreed, check.review.reviewed)}</span>}
+        <span className={check.failed > 0 ? 'compare-count-failed' : 'compare-count-clean'}>{t.adminChecksCount(check.failed, check.decided)}</span>
+        {check.review && check.review.reviewed > 0 && <span className="muted compare-check-agreement">{t.adminChecksAgreement(check.review.agreed, check.review.reviewed)}</span>}
       </button>
-      {open && <FailedAnswers fromModel={fromModel} model={model} check={check.key} onOpenCall={onOpenCall} />}
+      {open && <FailedAnswers model={model} check={check.key} onOpenCall={onOpenCall} />}
     </section>
   );
 }
 
-/** The answers of a pair that failed one check, per model; a click on an answer opens its comparison. Read when its card opens. */
-function FailedAnswers({ fromModel, model, check, onOpenCall }: { fromModel: string; model: string; check: string; onOpenCall: OpenCall }) {
+/** The answers of one model that failed one check; a click on an answer opens its call on its turn. Read when its card opens. */
+function FailedAnswers({ model, check, onOpenCall }: { model: string; check: string; onOpenCall: OpenCall }) {
   const { t } = useT();
-  const [lists, setLists] = useState<{ rerun: FailedAnswer[]; original: FailedAnswer[] } | null>(null);
+  const [answers, setAnswers] = useState<FailedAnswer[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     api
-      .adminListFailedAnswers(fromModel, model, check)
+      .adminListFailedAnswers(model, check)
       .then((answer) => {
-        if (!cancelled) setLists(answer);
+        if (!cancelled) setAnswers(answer.answers);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -1040,43 +972,29 @@ function FailedAnswers({ fromModel, model, check, onOpenCall }: { fromModel: str
     return () => {
       cancelled = true;
     };
-  }, [fromModel, model, check]);
+  }, [model, check]);
 
   if (failed) return <div className="error-banner">{t.adminChecksFailedLoadFailed}</div>;
-  if (!lists) return <p className="muted">{t.loading}</p>;
-  const groups: { side: Side; name: string; answers: FailedAnswer[] }[] = [
-    { side: 'rerun', name: model, answers: lists.rerun },
-    { side: 'original', name: fromModel, answers: lists.original },
-  ];
+  if (!answers) return <p className="muted">{t.loading}</p>;
   return (
     <div className="compare-failed">
-      {groups.map(({ side, name, answers }) => (
-        <div key={side} className="compare-failed-group">
-          <span className="compare-failed-title">
-            <span className="stat-label">{t.adminChecksFailedOf[side]}</span>
-            <span className="badge badge-neutral mono" dir="ltr">
-              {modelLabel(name)}
+      <span className="stat-label">{t.adminChecksFailedOf}</span>
+      {answers.length === 0 && <span className="muted">{t.adminChecksNoFailed}</span>}
+      {answers.map((answer) => (
+        <button key={`${answer.callId}-${answer.turn}-${answer.runId ?? 'original'}`} type="button" className="card compare-saved-card compare-state-failed" onClick={() => onOpenCall(answer.callId, answer.openRunId)}>
+          <span className="compare-saved-title">{answer.clientName && <span>{displayClientName(answer.clientName)}</span>}</span>
+          <span className="compare-saved-meta muted">
+            <AnswerMarks answer={answer} />
+            <span>
+              {t.adminCompareCallDate} {formatTimestamp(answer.callCreatedAt)}
             </span>
           </span>
-          {answers.length === 0 && <span className="muted">{t.adminChecksNoFailed}</span>}
-          {answers.map((answer) => (
-            <button key={`${answer.callId}-${answer.turn}-${answer.runId}`} type="button" className="card compare-saved-card compare-state-different" onClick={() => onOpenCall(answer.callId, answer.runId)}>
-              <span className="compare-saved-title">{answer.clientName && <span>{displayClientName(answer.clientName)}</span>}</span>
-              <span className="compare-saved-meta muted">
-                <span>
-                  {t.adminCompareCallDate} {formatTimestamp(answer.callCreatedAt)}
-                </span>
-                {answer.callTurns > 1 && <span>{t.adminLlmCallTurn(answer.turn, answer.callTurns)}</span>}
-                {answer.runNumber !== null && (answer.runsOnModel ?? 1) > 1 && <span className="compare-run-number">{t.adminCompareRunNumber(answer.runNumber, answer.runsOnModel ?? 1)}</span>}
-              </span>
-              {answer.note && (
-                <span className="compare-saved-reason" dir="auto">
-                  {answer.note}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+          {answer.note && (
+            <span className="compare-saved-reason" dir="auto">
+              {answer.note}
+            </span>
+          )}
+        </button>
       ))}
     </div>
   );

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The admin-only "model testing" tab (address `#/compare`): the admin loads one planner call by its link and sends the stored request of one of its turns again to another model, so a model can be tested on a real call before it is used. Every successful rerun is saved, so it can be opened again by its own address. The original answer and the rerun's answer of a turn are shown side by side, and each answer is graded on its own by the rule checks of `model-comparison-checks`: no screen and no route says whether two answers are equal. The main screen lists every answer with its grade; the inner screen shows one call.
+The admin-only "model testing" tab (address `#/compare`): the admin loads one planner call by its link and sends the stored request of one of its turns again to another model, so a model can be tested on a real call before it is used. Every successful rerun is saved, so it can be opened again by its own address. The original answer and the rerun's answer of a turn are shown side by side, and each answer is graded on its own by the rule checks of `model-comparison-checks`: no screen and no route says whether two answers are equal. The main screen lists every call once, with the grade of each of its answers; the inner screen shows one call.
 
 ## Requirements
 
@@ -11,7 +11,7 @@ The admin dashboard SHALL have one top-level tab for testing models, labeled "mo
 
 #### Scenario: Admin opens the tab
 - **WHEN** an admin opens `#/compare`
-- **THEN** the model testing screen is shown with its tab highlighted, with an empty link field, no call loaded, and under the field the score card of every model and the list of the answers
+- **THEN** the model testing screen is shown with its tab highlighted, with an empty link field, no call loaded, and under the field the score card of every model and the list of the calls
 
 #### Scenario: Address of a loaded call
 - **WHEN** an admin opens `#/compare/<callId>` of a planner call
@@ -156,14 +156,14 @@ Each rerun that reached the provider, saved or failed, SHALL add one event to th
 - **THEN** the audit screen lists one event for that rerun with the admin, the call id, the turn, both models and the cost, and the client's trace shows no new step
 
 ### Requirement: The tab has a main screen and an inner screen
-The tab SHALL have three screens: the main screen, the inner screen of one call, and the checks screen of one model, which the `model-comparison-checks` capability defines. The main screen, at `#/compare`, SHALL show the link field, the load button, the score cards of the models and the list of the answers, and nothing of one call. The inner screen, at `#/compare/<callId>` and `#/compare/<callId>/<runId>`, SHALL show one call only: a link back to the main screen, a head that names the call, the turn picker of a call of several turns, and the original answer and the rerun side by side, each with its own grade and its own check results, with the model picker, the run button and the saved-run buttons. The inner screen SHALL NOT show a verdict about the two answers together, the link field, the score cards or the list. The tab SHALL stay highlighted on all three screens. The inner screen SHALL open scrolled to its top. The head SHALL name the client when the call has one, the original model, and, when a run is shown, the model of the run. The link back SHALL open `#/compare`. An address of a call that is not in this database SHALL show on the inner screen that the call is not in this environment, with the link back.
+The tab SHALL have three screens: the main screen, the inner screen of one call, and the checks screen of one model, which the `model-comparison-checks` capability defines. The main screen, at `#/compare`, SHALL show the link field, the load button, the score cards of the models and the list of the calls, and nothing of one call. The inner screen, at `#/compare/<callId>` and `#/compare/<callId>/<runId>`, SHALL show one call only: a link back to the main screen, a head that names the call, the turn picker of a call of several turns, and the original answer and the rerun side by side, each with its own grade and its own check results, with the model picker, the run button and the saved-run buttons. The inner screen SHALL NOT show a verdict about the two answers together, the link field, the score cards or the list. The tab SHALL stay highlighted on all three screens. The inner screen SHALL open scrolled to its top. The head SHALL name the client when the call has one, the original model, and, when a run is shown, the model of the run. The link back SHALL open `#/compare`. An address of a call that is not in this database SHALL show on the inner screen that the call is not in this environment, with the link back.
 
 #### Scenario: Main screen
 - **WHEN** an admin opens `#/compare` with saved runs
 - **THEN** the screen shows the link field, the score cards and the list, and no answer of any call
 
 #### Scenario: A card opens the inner screen
-- **WHEN** the admin clicks the card of a rerun's answer in the list
+- **WHEN** the admin clicks the line of a rerun's answer on a call's card in the list
 - **THEN** the address becomes `#/compare/<callId>/<runId>` of that run, and the screen shows the link back, the head and the two answers, each with its own grade, with no link field, no score card and no list
 
 #### Scenario: Back to the list
@@ -224,28 +224,44 @@ One admin route SHALL return one saved run by its id, so a Claude Code session t
 - **WHEN** an accountant's session calls the route
 - **THEN** the request is refused as not authorized
 
-### Requirement: The main screen lists every answer with its grade
-The main screen SHALL show a list with one card per answer of the test set: the answer of every saved run, and the original answer of every turn that has a saved run, once per turn. The cards SHALL be ordered by the time the answer was given (the time of the run, or the time of the call for an original answer), newest first. Each card SHALL show one model only — the model that gave the answer — and: the client's name when the call has a client, the date of the call, whether the answer is the original answer or a rerun, the turn when the call stores more than one turn, for a rerun the date of the run and its number when its call's turn has more than one saved run on that model, and the answer's grade. A failed answer's card SHALL also name the checks it failed. The grade SHALL be told by color as well as by text, on the grade mark and on the edge of the card. A click on a card SHALL open the inner screen of that answer's call on that answer's turn: at the run's address for a rerun, and at the address of the newest run of the turn for an original answer. The list SHALL show the 50 newest cards and a "load more" button for the next ones. The list SHALL be read again every time the main screen opens. The list SHALL NOT be shown on the inner screen. When no run was saved yet, the list SHALL be left out.
+### Requirement: The main screen lists every call with the grades of its answers
+The main screen SHALL show a list with one card per planner call that has at least one saved run. A call SHALL appear once, however many models answered it and however many of its turns were rerun. The cards SHALL be ordered by the time of the call's newest saved run, newest first. Each card SHALL show: the client's name when the call has a client, the date of the call, and the first words of the call's original answer — the text of the first message that answer sends to the client, or, when it sends none, the first text it wrote, or, when it wrote none, the name of the first tool it called — cut to one short line. Under that, the card SHALL list the answers of the call that are in the test set, one line per answer: for every turn that has a saved run, the original answer of the turn and then the saved runs of the turn, oldest first. Each line SHALL show one model — the model that gave the answer — whether the answer is the original answer or a rerun, the turn when the call stores more than one turn, the run's number when its turn has more than one saved run on that model, and the answer's grade, told by text and by color; the line of a failed answer SHALL also name the checks it failed. The card SHALL NOT carry one grade for the whole call. A click on the top of a card SHALL open the inner screen of that call on its newest saved run. A click on a line SHALL open the inner screen of that call on that answer's turn: at the run's address for a rerun, and at the address of the newest run of the turn for an original answer. The list SHALL show the 50 newest calls and a "load more" button for the next ones. The list SHALL be read again every time the main screen opens. The list SHALL NOT be shown on the inner screen. When no run was saved yet, the list SHALL be left out.
 
-#### Scenario: One rerun, two cards
+#### Scenario: One rerun, one card
 - **WHEN** turn 1 of a `claude-sonnet-5-5` call was rerun once on `claude-haiku-5-5`
-- **THEN** the list has two cards: the `claude-haiku-5-5` rerun's answer and the `claude-sonnet-5-5` original answer, each with its own grade
+- **THEN** the list has one card for that call, with two lines: the `claude-sonnet-5-5` original answer and the `claude-haiku-5-5` rerun, each with its own grade
 
-#### Scenario: Three reruns of one turn
-- **WHEN** one turn was rerun three times
-- **THEN** the list has four cards for that turn: the three reruns' answers and the original answer once
+#### Scenario: The same call on two models
+- **WHEN** one turn of a call was rerun on `claude-haiku-5-5` and on `claude-opus-5-5`
+- **THEN** the list has one card for that call, with three lines: the original answer and the two reruns
+
+#### Scenario: Three reruns of one turn on one model
+- **WHEN** one turn was rerun three times on the same model
+- **THEN** the call's card has four lines, and the three reruns are numbered 1 to 3 of 3
+
+#### Scenario: The first words of the call
+- **WHEN** the original answer of a call sends the client a message that starts with a greeting and good news about two documents
+- **THEN** the card shows the start of that message under the client's name
+
+#### Scenario: A call that sends no message
+- **WHEN** the original answer of a call only calls a tool and writes no text
+- **THEN** the card shows the name of that tool in place of the first words
 
 #### Scenario: A failed answer
 - **WHEN** a rerun's answer failed `grounded` and `one_request`
-- **THEN** its card has a red edge, says that it failed two checks, and names the two checks
+- **THEN** its line has a red grade that says it failed two checks, and names the two checks
 
 #### Scenario: An answer that waits
 - **WHEN** an answer has no check result of the current list version
-- **THEN** its card has an amber edge and says that it waits for a check
+- **THEN** its line has an amber grade that says it waits for a check
 
-#### Scenario: Opening an original answer
-- **WHEN** the admin clicks the card of the original answer of turn 2 of a call
+#### Scenario: Opening an answer
+- **WHEN** the admin clicks the line of the original answer of turn 2 of a call
 - **THEN** the inner screen of that call opens on turn 2
+
+#### Scenario: Opening a call
+- **WHEN** the admin clicks the top of a call's card
+- **THEN** the inner screen of that call opens on its newest saved run
 
 #### Scenario: Nothing saved yet
 - **WHEN** an admin opens `#/compare` on a deployment with no saved run

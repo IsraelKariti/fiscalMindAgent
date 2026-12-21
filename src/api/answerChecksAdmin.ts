@@ -11,6 +11,7 @@ import {
   executeWriteChecks,
   gradeOf,
   parseAnswer,
+  pagesOfText,
   requestInputText,
   requestInstructionsText,
   reviewFault,
@@ -146,6 +147,9 @@ export const adminListWaitingAnswers: RequestHandler = async (req, res) => {
  * system text and the tools), or the input (the messages in order; a later
  * turn holds the earlier tool calls and their results). Two parts, because the
  * instructions are the same for most calls and a judge reads them once.
+ * With `&page=N` it gives page N of that text after a first line
+ * `PAGE N OF M`: a judge's reading tool returns a limited amount of text per
+ * read, so a long request is read page by page. Without `page`: the whole text.
  */
 export const adminGetCheckRequest: RequestHandler = async (req, res) => {
   const target = targetOf(req);
@@ -160,7 +164,23 @@ export const adminGetCheckRequest: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'This call stores no request for that turn.' });
     return;
   }
-  res.type('text/plain; charset=utf-8').send(part.data === 'instructions' ? requestInstructionsText(source.body) : requestInputText(source.body));
+  const text = part.data === 'instructions' ? requestInstructionsText(source.body) : requestInputText(source.body);
+  if (req.query.page === undefined) {
+    res.type('text/plain; charset=utf-8').send(text);
+    return;
+  }
+  const page = z.coerce.number().int().min(1).safeParse(req.query.page);
+  if (!page.success) {
+    res.status(400).json({ error: 'page must be a whole number from 1.' });
+    return;
+  }
+  const pages = pagesOfText(text);
+  const wanted = pages[page.data - 1];
+  if (wanted === undefined) {
+    res.status(404).json({ error: `This text has ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}.` });
+    return;
+  }
+  res.type('text/plain; charset=utf-8').send(`PAGE ${page.data} OF ${pages.length}\n\n${wanted}`);
 };
 
 /**

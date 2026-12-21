@@ -1429,8 +1429,10 @@ tenancy / admin impersonation / monday token auth.
   `GET /api/admin/llm-call-checks/waiting?model=&limit=` (answers with no
   result of the current version, of one model or of all; `runId: null` = the
   original answer, listed once per turn and only for a turn with a saved run),
-  `GET /api/admin/llm-call-checks/request/:callId/:turn?part=instructions|input`
-  (the stored request as plain text),
+  `GET /api/admin/llm-call-checks/request/:callId/:turn?part=instructions|input[&page=N]`
+  (the stored request as plain text; with `page`, page N of at most 40,000
+  characters after a first line `PAGE N OF M`, because a judge's reading tool
+  returns a limited amount of text per read),
   `GET /api/admin/llm-call-checks/answer/:callId/:turn[?runId=]` (one answer
   with the questions and the version; no model name),
   `PUT` on the same address (`{ version, judge, results: [{ key, result,

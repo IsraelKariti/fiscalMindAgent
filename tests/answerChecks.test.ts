@@ -13,6 +13,7 @@ import {
   localTimeOfRequest,
   parseAnswer,
   quoteFound,
+  pagesOfText,
   requestInputText,
   requestInstructionsText,
   reviewFault,
@@ -204,6 +205,32 @@ describe('the request and the answer as text', () => {
     assert.match(text, /EARLIER TOOL CALL tie_file/);
     assert.match(text, /tied: approved/);
     assert.ok(!text.includes('You collect documents'));
+  });
+
+  it('cuts a long text into pages that join back to the text', () => {
+    const lines = Array.from({ length: 400 }, (_, index) => `line ${index} ${'x'.repeat(index % 90)}`);
+    const text = lines.join('\n');
+    const pages = pagesOfText(text, 1000);
+    assert.ok(pages.length > 1);
+    assert.equal(pages.join(''), text);
+    for (const page of pages) assert.ok(page.length <= 1000, String(page.length));
+    for (const page of pages.slice(0, -1)) assert.ok(page.endsWith('\n'));
+  });
+
+  it('keeps a short text as one page, and an empty text as one empty page', () => {
+    assert.deepEqual(pagesOfText('short text', 1000), ['short text']);
+    assert.deepEqual(pagesOfText('x'.repeat(1000), 1000), ['x'.repeat(1000)]);
+    assert.deepEqual(pagesOfText('', 1000), ['']);
+  });
+
+  it('cuts a text with no line break at the maximum, never inside one character', () => {
+    const plain = pagesOfText('a'.repeat(2500), 1000);
+    assert.deepEqual(plain.map((page) => page.length), [1000, 1000, 500]);
+    const text = `${'a'.repeat(999)}\u{1F600}${'b'.repeat(500)}`;
+    const pages = pagesOfText(text, 1000);
+    assert.equal(pages.join(''), text);
+    assert.equal(pages[0]?.length, 999);
+    assert.ok(pages[1]?.startsWith('\u{1F600}'));
   });
 
   it('gives the same answer text for the original and for a run with the same content', () => {

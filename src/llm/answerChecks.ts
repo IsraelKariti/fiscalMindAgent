@@ -311,6 +311,34 @@ export function requestInstructionsText(body: unknown): string {
   return [`=== SYSTEM INSTRUCTIONS ===`, system || '(none)', `=== TOOLS (${tools.length}) ===`, tools.join('\n\n') || '(none)'].join('\n\n');
 }
 
+/** The most characters of one page of a request text: under the default limit of a judge's reading tool. */
+export const REQUEST_PAGE_CHARS = 40_000;
+
+/**
+ * A text cut into pages of at most `max` characters, for a reader whose tool
+ * returns a limited amount of text per read. The pages joined together are
+ * exactly the text. A page ends after its last line break when there is one in
+ * its second half, and never between the two halves of one character.
+ */
+export function pagesOfText(text: string, max = REQUEST_PAGE_CHARS): string[] {
+  const pages: string[] = [];
+  let start = 0;
+  while (text.length - start > max) {
+    let end = start + max;
+    const lineBreak = text.lastIndexOf('\n', end - 1);
+    if (lineBreak >= start + Math.floor(max / 2)) end = lineBreak + 1;
+    else if (isHighSurrogate(text.charCodeAt(end - 1)) && end - 1 > start) end -= 1;
+    pages.push(text.slice(start, end));
+    start = end;
+  }
+  pages.push(text.slice(start));
+  return pages;
+}
+
+function isHighSurrogate(code: number): boolean {
+  return code >= 0xd800 && code <= 0xdbff;
+}
+
 /**
  * The input half of a stored request, as readable text: the messages in the
  * order they were sent. A later turn of a run holds the model's earlier tool

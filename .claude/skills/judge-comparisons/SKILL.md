@@ -61,16 +61,21 @@ Site: <site>     Call: <callId>     Turn: <turn>     Run query: <"?runId=<runId>
 Use the Chrome browser tools (load them with one ToolSearch call). Create your OWN new tab with
 tabs_create_mcp and use only that tab. Never open any other page of the site.
 
-Read, each by navigating your tab straight to the address and calling get_page_text (ask for the
-whole text; if it is cut, read again with a larger limit):
-1. <site>/api/admin/llm-call-checks/request/<callId>/<turn>?part=instructions
+Read, each by navigating your tab straight to the address and calling get_page_text. Addresses 1
+and 2 come in pages: the first line of a page is "PAGE N OF M". Read page 1, then every other
+page up to M by changing the number at the end of the address. Read ALL the pages of both; the
+newest client messages are on the last page of the input.
+1. <site>/api/admin/llm-call-checks/request/<callId>/<turn>?part=instructions&page=1
    — the system instructions and the tools the model was given.
-2. <site>/api/admin/llm-call-checks/request/<callId>/<turn>?part=input
+2. <site>/api/admin/llm-call-checks/request/<callId>/<turn>?part=input&page=1
    — the input of that turn: the document list, the conversation, the run context, and for a later
    turn the earlier tool calls and their results.
 3. <site>/api/admin/llm-call-checks/answer/<callId>/<turn><run query>
    — JSON { version, answer, questions: [{ key, question }], results }. `answer` is the answer to
    judge; `questions` are the questions to answer.
+
+If a page cannot be read, or its text is cut, do not judge: write nothing, close your tab and
+report which page was missing.
 
 Rules of judging:
 - Judge against THOSE instructions and THAT input only. Not against what you think the
@@ -89,10 +94,10 @@ Rules of judging:
   that shows it. Do not shorten it with "...", do not translate it, do not join two pieces. The
   route looks for it; a quote it cannot find is saved as "not decided" and your judgment is lost.
 
-Write the result with javascript_tool in your tab (one call), and return only the status and the
-error text:
+Write the result with javascript_tool in your tab (one call). AWAIT the fetch so the call returns
+the status, and return only the status and the error text:
 
-fetch('/api/admin/llm-call-checks/answer/<callId>/<turn><run query>', {
+await fetch('/api/admin/llm-call-checks/answer/<callId>/<turn><run query>', {
   method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
     version: <the version you read>,

@@ -341,6 +341,15 @@ function GradeDot({ grade, label: given }: { grade: AnswerGrade; label?: string 
   return <span className={`compare-grade-dot compare-grade-${grade}`} role="img" aria-label={label} title={label} />;
 }
 
+/** Who decides a check, as a small picture: a gear for a check that code computes, a robot for a check that a judge (an LLM) answers. */
+const CHECK_KIND_EMOJI: Record<'code' | 'judge', string> = { code: '⚙️', judge: '🤖' };
+
+/** The share of answers that passed a check, in whole percent. A check with a failed answer never says 100. */
+function passPercent(passed: number, decided: number): number {
+  const percent = Math.round((passed / decided) * 100);
+  return passed < decided && percent === 100 ? 99 : percent;
+}
+
 /** A check's result as a colored badge: green passed, red failed, grey "does not apply" and "not decided". */
 function ResultBadge({ result }: { result: CheckResult }) {
   const { t } = useT();
@@ -830,9 +839,28 @@ function ModelScores({ onOpenChecks }: { onOpenChecks: (checks: ChecksTarget) =>
               <div className="compare-score-checks" role="group" aria-label={t.adminScoreChecksTitle}>
                 <span className="stat-label">{t.adminScoreChecksTitle}</span>
                 {score.checks.map((check) => (
-                  <button key={check.key} type="button" className="compare-score-check" onClick={() => onOpenChecks({ model: score.model, check: check.key })}>
-                    <span className="compare-score-check-name">{check.name}</span>
-                    <span className={check.passed === check.decided ? 'compare-count-clean' : 'compare-count-failed'}>{t.adminChecksPassedShort(check.passed, check.decided)}</span>
+                  <button
+                    key={check.key}
+                    type="button"
+                    className="compare-score-check"
+                    aria-describedby={`check-tip-${score.model}-${check.key}`}
+                    onClick={() => onOpenChecks({ model: score.model, check: check.key })}
+                  >
+                    <span className="compare-score-check-label">
+                      <span className="compare-score-check-kind" role="img" aria-label={t.adminScoreCheckKind[check.kind]}>
+                        {CHECK_KIND_EMOJI[check.kind]}
+                      </span>
+                      <span className="compare-score-check-name">{check.name}</span>
+                    </span>
+                    <span id={`check-tip-${score.model}-${check.key}`} role="tooltip" className="compare-score-check-tip">
+                      <strong>
+                        {CHECK_KIND_EMOJI[check.kind]} {t.adminScoreCheckKind[check.kind]}
+                      </strong>
+                      {check.explain}
+                    </span>
+                    <span className={check.passed === check.decided ? 'compare-count-clean' : 'compare-count-failed'}>
+                      {t.adminChecksPassedShort(check.passed, check.decided)} <span dir="ltr">({passPercent(check.passed, check.decided)}%)</span>
+                    </span>
                   </button>
                 ))}
               </div>

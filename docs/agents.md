@@ -1474,9 +1474,12 @@ tenancy / admin impersonation / monday token auth.
   field (a call link, a bare id or a run link — `compareTargetOfText`; the
   call is checked before the screen is left), one score card per model
   ("26 of 40 answers passed every check (65%)", "N answers wait", one row per
-  check — "9 of 10" answers passed THAT check, green or red, a click opens the
-  model's checks screen on that check — and a link to the model's checks
-  screen) and one list row per CALL (`CallList`): ONE line, in columns
+  check — an emoji of its kind (a gear for a code check, a robot for a judge
+  check), "9 of 10 (90%)" answers passed THAT check (`passPercent`: never 100%
+  with a failed answer), green or red, the check's `explainHe` of
+  `ANSWER_CHECKS` as an in-page tooltip on hover and on keyboard focus, a
+  click opens the model's checks screen on that check — and a link to the
+  model's checks screen) and one list row per CALL (`CallList`): ONE line, in columns
   shared by all rows (the list is one grid, a row is a subgrid) — the client's
   name, the first words of the original answer, one colored dot per answer of
   the call (its model, kind and failed checks on hover) and the time of the

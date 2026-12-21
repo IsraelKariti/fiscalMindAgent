@@ -92,7 +92,7 @@ describe('the list', () => {
     );
     assert.equal(JUDGE_CHECKS.length, 8);
     for (const check of ANSWER_CHECKS) {
-      assert.ok(check.nameHe && check.questionHe, check.key);
+      assert.ok(check.nameHe && check.questionHe && check.explainHe.trim().length > 20, check.key);
       assert.equal(typeof check.judgeQuestion === 'string', check.kind === 'judge', check.key);
     }
   });

@@ -1075,6 +1075,8 @@ export interface ScoreCheck {
   key: string;
   kind: 'code' | 'judge';
   name: string;
+  /** What the check looks at and when it does not apply, in simple Hebrew. */
+  explain: string;
   passed: number;
   /** The answers where the check passed or failed; always more than 0 here. */
   decided: number;

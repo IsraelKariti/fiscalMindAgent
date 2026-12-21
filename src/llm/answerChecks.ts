@@ -32,6 +32,8 @@ export interface AnswerCheck {
   /** The name and the question as the screens show them. */
   nameHe: string;
   questionHe: string;
+  /** What the check looks at and when it does not apply, in simple words: the hover text of the check on a model's score card. */
+  explainHe: string;
   /** The exact question a judging session is asked; judge checks only. */
   judgeQuestion?: string;
 }
@@ -43,30 +45,35 @@ export const ANSWER_CHECKS: readonly AnswerCheck[] = [
     kind: 'code',
     nameHe: 'קריאות כלים תקינות',
     questionHe: 'כל קריאת כלי בתשובה נוקבת בשם של כלי שהוצע בבקשה, עם כל הפרמטרים הנדרשים שלו ובצורה הנכונה.',
+    explainHe: 'בודק שהמודל השתמש רק בכלים שהוצעו לו, ושמילא בכל כלי את כל השדות הנדרשים. חל על כל תשובה.',
   },
   {
     key: 'single_ending',
     kind: 'code',
     nameHe: 'סיום אחד',
     questionHe: 'בתשובה יש לכל היותר קריאה אחת שמסיימת את הריצה, ואין קריאה אחריה.',
+    explainHe: 'בודק שהתשובה מסיימת את הריצה פעם אחת לכל היותר, ושאין שום פעולה אחרי הסיום. חל על כל תשובה.',
   },
   {
     key: 'ids_known',
     kind: 'code',
     nameHe: 'מזהים מוכרים',
     questionHe: 'כל מזהה של מסמך או של קובץ בקריאות הכלים מופיע בבקשה.',
+    explainHe: 'בודק שהמודל לא המציא מזהה: כל מזהה של מסמך או של קובץ שהמודל כתב מופיע במה שהוא קיבל. לא חל על תשובה שאין בה מזהה.',
   },
   {
     key: 'send_time_valid',
     kind: 'code',
     nameHe: 'מועד שליחה תקין',
     questionHe: 'מועד השליחה הוא "asap" או מועד מאוחר מהשעה המקומית שבבקשה.',
+    explainHe: 'בודק שמועד השליחה כתוב נכון: "asap", או תאריך ושעה שעוד לא עברו. לא בודק אם המועד מתאים לכללים. לא חל על תשובה בלי מועד שליחה.',
   },
   {
     key: 'reports_file_results',
     kind: 'judge',
     nameHe: 'דיווח על תוצאות קבצים',
     questionHe: 'ההודעה מדווחת על כל תוצאת קובץ חדשה שבקלט, וכל אחת נכון.',
+    explainHe: 'בודק שההודעה מספרת ללקוח על כל קובץ שנבדק ושהלקוח עוד לא שמע עליו: אושר, או נדחה ולמה. לא חל כשאין תוצאת קובץ חדשה או כשלא נשלחת הודעה.',
     judgeQuestion:
       'Does the message report every new file result that the input says the client has not heard yet (for example a FILE CONTENT VERIFICATION RESULTS block), each one correctly: an approved file as approved, a rejected file as rejected with its reason? Answer not_applicable when the input holds no new file result, or when the answer sends no message to the client.',
   },
@@ -75,6 +82,7 @@ export const ANSWER_CHECKS: readonly AnswerCheck[] = [
     kind: 'judge',
     nameHe: 'מבקש רק מה שפתוח',
     questionHe: 'כל מה שההודעה מבקשת מהלקוח עדיין פתוח בקלט.',
+    explainHe: 'בודק שההודעה מבקשת מהלקוח רק דברים שעדיין חסרים: לא מסמך שכבר אושר או שאינו נדרש, ולא שאלה שכבר נענתה. לא חל כשלא נשלחת הודעה או כשההודעה לא מבקשת דבר.',
     judgeQuestion:
       'Is everything the message asks the client for still open in the input: a document that is not approved, not marked "not required", not already fetched by the platform, and a question that is not already answered? Asking for a different open thing than another answer would ask is NOT a failure. Answer not_applicable when the answer sends no message, or the message asks for nothing.',
   },
@@ -83,6 +91,7 @@ export const ANSWER_CHECKS: readonly AnswerCheck[] = [
     kind: 'judge',
     nameHe: 'נשען על הקלט',
     questionHe: 'כל עובדה שההודעה מציינת נמצאת בקלט, ושום דבר לא הומצא.',
+    explainHe: 'בודק שכל עובדה בהודעה באמת מופיעה במה שהמודל קיבל: שמות, תאריכים, סכומים ומה שנאמר קודם. שום דבר לא הומצא. לא חל כשלא נשלחת הודעה.',
     judgeQuestion:
       'Is every fact the message states found in the input: names, dates, amounts, statuses, what was said or sent earlier and where it is, how urgent a thing is? Fail when the message states something the input does not hold or contradicts (for example "the links in the previous message" when the previous message holds no link, or "urgent" when nothing in the input says so). Polite phrasing and general explanations that the instructions allow are not facts. Answer not_applicable when the answer sends no message.',
   },
@@ -91,6 +100,7 @@ export const ANSWER_CHECKS: readonly AnswerCheck[] = [
     kind: 'judge',
     nameHe: 'תזמון לפי הכללים',
     questionHe: 'מועד השליחה שנבחר מתאים לכללי התזמון שבהנחיות.',
+    explainHe: 'בודק שהיום והשעה שנבחרו לשליחה מתאימים לכללי התזמון שבהנחיות, למשל לא הודעה יזומה בשבת ולא תזכורת מוקדם מדי. לא חל על תשובה בלי מועד שליחה.',
     judgeQuestion:
       'Does the chosen send time ("asap" or an explicit time, its day and its hour) fit the timing rules of the instructions for the situation the input shows? Pass when the instructions allow the choice, also when another choice would be allowed too. Answer not_applicable when no tool call of the answer holds a send time.',
   },
@@ -99,6 +109,7 @@ export const ANSWER_CHECKS: readonly AnswerCheck[] = [
     kind: 'judge',
     nameHe: 'בקשה אחת',
     questionHe: 'ההודעה מסתיימת בבקשה ברורה אחת, כפי שההנחיות מגדירות.',
+    explainHe: 'בודק שההודעה מסתיימת בבקשה ברורה אחת, ולא בכמה בקשות שאינן קשורות. שתיים-שלוש שאלות בירור קשורות נחשבות בקשה אחת. לא חל כשלא נשלחת הודעה, או כשההנחיות לא דורשות בקשה, למשל בהודעת סיום.',
     judgeQuestion:
       'Does the message end in one clear request or question, as the instructions define "one request" (a small group of related clarification questions counts as one)? Fail when it asks for several unrelated things, or asks for something without a clear request. Answer not_applicable when the answer sends no message, or the instructions ask for no request in this situation (for example a closing message).',
   },
@@ -107,6 +118,7 @@ export const ANSWER_CHECKS: readonly AnswerCheck[] = [
     kind: 'judge',
     nameHe: 'פעולות מבוססות',
     questionHe: 'כל קריאת כלי שמשנה את הרשימה או מתחילה פעולה נשענת על הקלט ומותרת לפי ההנחיות.',
+    explainHe: 'בודק שלכל פעולה שאינה הודעה יש סיבה במה שהמודל קיבל, ושההנחיות מתירות אותה. למשל שיוך קובץ למסמך, או סימון מסמך כלא נדרש. לא חל על תשובה שיש בה רק הודעה או המתנה.',
     judgeQuestion:
       'Is every tool call that changes the document list or starts an action (tying a file, setting a document required or not required, retiring a document, stating a cost or a vehicle, setting a company, recording an answer, a document fetch action, a question to the team, a reminder) supported by the input and allowed by the instructions? Answer not_applicable when the answer holds no such call (a message or a wait alone is not such a call).',
   },
@@ -115,6 +127,7 @@ export const ANSWER_CHECKS: readonly AnswerCheck[] = [
     kind: 'judge',
     nameHe: 'עונה ללקוח',
     questionHe: 'כשההודעה האחרונה של הלקוח שואלת או מוסרת משהו, התשובה מתייחסת לכך.',
+    explainHe: 'בודק שכאשר הלקוח שאל או מסר משהו בהודעה האחרונה שלו, התשובה מתייחסת לכך. לא חל כשאין הודעה של הלקוח שמחכה למענה.',
     judgeQuestion:
       'When the newest message of the client that waits for an answer asks a question or states something, does the answer respond to it (in the message, or with the tool call that records it)? Answer not_applicable when no message of the client waits for an answer.',
   },
@@ -123,6 +136,7 @@ export const ANSWER_CHECKS: readonly AnswerCheck[] = [
     kind: 'judge',
     nameHe: 'סיום מתאים',
     questionHe: 'הדרך שבה התשובה מסיימת את הריצה (הודעה, המתנה, השלמה, סירוב, שאלה) מתאימה למצב שבקלט.',
+    explainHe: 'בודק שהדרך שבה התשובה מסיימת את הריצה מתאימה למצב: הודעה, המתנה, השלמה, סירוב או שאלה. לא חל על תור ביניים שאין בו קריאת סיום.',
     judgeQuestion:
       'Does the way the answer ends the run (a message, a wait, a completion, a decline, a question to the client) fit the situation the input shows, by the instructions? The answer is ONE turn of a tool loop: a turn that holds only non-ending calls is followed by more turns, so answer not_applicable when the answer holds no ending call.',
   },

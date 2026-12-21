@@ -8055,6 +8055,52 @@ div.llm-query-item > .llm-query-item-text {
   flex: none;
   white-space: nowrap;
 }
+.compare-score-check {
+  position: relative;
+}
+/* The picture of the check's kind and its name, together at the start of the row. */
+.compare-score-check-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.compare-score-check-kind {
+  flex: none;
+  width: 1.4em;
+  text-align: center;
+}
+/* The explanation of a check: under its row, shown while the row is pointed at or has the keyboard focus. */
+.compare-score-check-tip {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline: 0;
+  z-index: 30;
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-raised, #1d2338);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: start;
+  white-space: normal;
+  pointer-events: none;
+}
+/* The last rows open their explanation above the row, so it stays inside the card. */
+.compare-score-check:nth-last-child(-n + 4) > .compare-score-check-tip {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.compare-score-check:hover > .compare-score-check-tip,
+.compare-score-check:focus-visible > .compare-score-check-tip {
+  display: flex;
+}
 /* A count of answers that passed a check: green when all of them passed, red when at least one failed. */
 .compare-count-failed {
   color: var(--error);

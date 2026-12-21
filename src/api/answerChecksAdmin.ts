@@ -293,7 +293,7 @@ export const adminListModelScores: RequestHandler = async (_req, res) => {
       // In the order of the list; a check that was decided for no answer of the model is left out.
       checks: ANSWER_CHECKS.flatMap((check) => {
         const count = counts.find((c) => c.model === row.model && c.key === check.key);
-        return count && count.decided > 0 ? [{ key: check.key, kind: check.kind, name: check.nameHe, passed: count.decided - count.failed, decided: count.decided }] : [];
+        return count && count.decided > 0 ? [{ key: check.key, kind: check.kind, name: check.nameHe, explain: check.explainHe, passed: count.decided - count.failed, decided: count.decided }] : [];
       }),
     })),
   });

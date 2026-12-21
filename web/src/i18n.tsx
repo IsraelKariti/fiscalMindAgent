@@ -1509,6 +1509,7 @@ const he = {
   adminChecksSessionNote: 'סשן של Claude Code בודק את התשובות שממתינות. מעתיקים את הבקשה ומדביקים אותה בסשן.',
   adminChecksCopyRequest: 'העתקת בקשה לסשן',
   adminChecksKind: { code: 'בדיקת קוד', judge: 'בדיקת שופט' },
+  adminScoreCheckKind: { code: 'בדיקת קוד: הקוד מחשב אותה', judge: 'בדיקת LLM: מודל שופט עונה עליה' },
   adminChecksPassedCount: (passed: number, decided: number) => `${passed} מתוך ${decided} תשובות עברו`,
   adminChecksPassedShort: (passed: number, decided: number) => `${passed} מתוך ${decided}`,
   adminScoreChecksTitle: 'כמה תשובות עברו כל בדיקה',

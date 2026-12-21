@@ -7,4 +7,4 @@
 
 ## 2. Production
 
-- [ ] 2.1 After the user's deploy: judge the 3 answers of production that still wait, each in a fresh subagent with the new brief, and read the scores back.
+- [x] 2.1 After the user's deploy: judge the 3 answers of production that still wait, each in a fresh subagent with the new brief, and read the scores back.

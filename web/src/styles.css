@@ -7836,68 +7836,70 @@ div.llm-query-item > .llm-query-item-text {
 .compare-saved-card:hover {
   border-color: var(--primary);
 }
-/* One call of the list: its top says which call it is, then one line per answer of the call. */
-.compare-call-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+/*
+ * The calls of the main screen: one row of ONE line per call. The list is one
+ * grid and every row is a subgrid of it, so the four values — name, first
+ * words, dots, time — stand at the same horizontal place in all rows.
+ */
+.compare-call-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+  gap: 6px 16px;
 }
-.compare-call-top,
-.compare-call-answer {
-  width: 100%;
-  border: 0;
-  background: none;
+.compare-call-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  /* A row with no name or no text is as tall as the others. */
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
 }
-.compare-call-top {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 0;
+.compare-call-row:hover,
+.compare-call-row:focus-visible {
+  border-color: var(--primary);
 }
-.compare-call-top:hover .compare-saved-title > :first-child,
-.compare-call-top:focus-visible .compare-saved-title > :first-child {
-  color: var(--primary);
+.compare-call-name {
+  max-width: 16rem;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.compare-call-date {
-  font-size: 13px;
-  font-weight: 400;
-}
-/* The first words of the call's original answer, on one line. */
+/* The first words of the call's original answer: one line, cut where the column ends. */
 .compare-call-preview {
-  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   color: var(--text-muted);
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.compare-call-answers {
+/* One dot per answer of the call, next to the time. */
+.compare-call-dots {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  justify-content: flex-end;
+  gap: 5px;
 }
-.compare-call-answer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  font-size: 14px;
+.compare-call-date {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.compare-call-answer:hover,
-.compare-call-answer:focus-visible {
-  background: var(--surface-hover, rgba(255, 255, 255, 0.06));
-}
-.compare-call-answer .compare-saved-meta {
-  align-items: center;
+@media (max-width: 700px) {
+  .compare-call-list {
+    column-gap: 10px;
+  }
+  .compare-call-name {
+    max-width: 7rem;
+  }
 }
 .compare-saved-title {
   display: flex;

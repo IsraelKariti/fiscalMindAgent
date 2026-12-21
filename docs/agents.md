@@ -1474,10 +1474,12 @@ tenancy / admin impersonation / monday token auth.
   ("26 of 40 answers passed every check (65%)", "N answers wait", one row per
   check — "9 of 10" answers passed THAT check, green or red, a click opens the
   model's checks screen on that check — and a link to the model's checks
-  screen) and one list card per CALL (`CallList`): the client, the date and
-  the first words of the original answer on top, then one line per answer of
-  the call — one model, an "original answer" / "rerun" mark, its grade, the
-  checks it failed. A card has no grade of its own. Inner
+  screen) and one list row per CALL (`CallList`): ONE line, in columns
+  shared by all rows (the list is one grid, a row is a subgrid) — the client's
+  name, the first words of the original answer, one colored dot per answer of
+  the call (its model, kind and failed checks on hover) and the time of the
+  call. A row has no grade of its own; a click opens the call on its newest
+  run. Inner
   screen `#/compare/<callId>[/<runId>]` (`CompareDetail`): one call only — a
   link back, and two halves, the original answer on the left and the shown
   run on the right, with the model picker, the run button and the saved-run

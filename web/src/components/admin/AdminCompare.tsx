@@ -34,8 +34,8 @@ import { MODEL_LABELS } from './shared';
  * `model-comparison-checks`), three screens:
  *
  * - the main screen (#/compare, `CompareMain`): the link field, one score card
- *   per model, and the list of the calls — one card per call, with one line
- *   per answer of the call and that answer's own grade;
+ *   per model, and the list of the calls — one row of one line per call,
+ *   with one colored dot per answer of the call;
  * - the inner screen (#/compare/<callId> and #/compare/<callId>/<runId>,
  *   `CompareDetail`): one call only — the admin sends the stored request of
  *   one of its turns again to another model. The original answer (the physical
@@ -292,10 +292,10 @@ function GradeBadge({ grade, failed }: { grade: AnswerGrade; failed: number }) {
   return <span className={`badge ${GRADE_TONE[grade]} compare-grade`}>{text}</span>;
 }
 
-/** The same three grades as a small colored dot, for a saved-run button; the text is the dot's name. */
-function GradeDot({ grade }: { grade: AnswerGrade }) {
+/** The same three grades as a small colored dot, for a saved-run button and a call's row; the text is the dot's name (`label` replaces the short grade word). */
+function GradeDot({ grade, label: given }: { grade: AnswerGrade; label?: string }) {
   const { t } = useT();
-  const label = t.adminGradeShort[grade];
+  const label = given ?? t.adminGradeShort[grade];
   return <span className={`compare-grade-dot compare-grade-${grade}`} role="img" aria-label={label} title={label} />;
 }
 
@@ -818,16 +818,18 @@ function AnswerMarks({ answer, callTurns }: { answer: Pick<GradedAnswer, 'kind' 
 }
 
 /**
- * The list of the main screen: one card per call that has a saved run, the
+ * The list of the main screen: one row per call that has a saved run, the
  * call with the newest run first. A call comes ONCE, however many models
- * answered it. The top of its card says which call it is — the client, the
- * date of the call and the first words of its original answer — and a click
- * on it opens the call on its newest run. Under it there is one line per
- * answer of the call that is in the test set (the original answer of a turn,
- * then that turn's reruns): one model, and the answer's own grade in its
- * color, with the checks a failed answer failed. A click on a line opens that
- * answer. The card has no grade of its own: a call is not graded, its answers
- * are. Read when the main screen opens. Left out when nothing is saved.
+ * answered it. A row is ONE line, and its values stand in columns that are
+ * shared by all the rows (the list is one grid, a row is a subgrid of it), so
+ * hundreds of rows can be read down a column: the client's name, the first
+ * words of the call's original answer, one dot per answer of the call that is
+ * in the test set — the answer's own grade by color, its model, kind and
+ * failed checks on hover — and the time of the call. In the right-to-left
+ * screen the name is on the right and the time on the left. The row has no
+ * grade of its own: a call is not graded, its answers are. A click anywhere
+ * on the row opens the call on its newest run. Read when the main screen
+ * opens. Left out when nothing is saved.
  */
 function CallList({ onOpenCall }: { onOpenCall: OpenCall }) {
   const { t } = useT();
@@ -868,6 +870,13 @@ function CallList({ onOpenCall }: { onOpenCall: OpenCall }) {
       .finally(() => setLoadingMore(false));
   };
 
+  /** What a dot says on hover: the model, the kind of answer, its grade and the checks it failed. */
+  const dotLabel = (answer: GradedAnswer) => {
+    const grade = answer.grade === 'passed' ? t.adminGradePassed : answer.grade === 'failed' ? t.adminGradeFailed(answer.failedChecks.length) : t.adminGradeWaiting;
+    const failed = answer.failedChecks.map((check) => check.name).join(' · ');
+    return [modelLabel(answer.model), t.adminAnswerKind[answer.kind], failed ? `${grade}: ${failed}` : grade].join(' — ');
+  };
+
   if (error) return <div className="error-banner">{error}</div>;
   if (!calls) return <p className="muted">{t.loading}</p>;
   // Nothing saved yet: no title, no empty area.
@@ -875,35 +884,20 @@ function CallList({ onOpenCall }: { onOpenCall: OpenCall }) {
   return (
     <section className="compare-saved">
       <h3>{t.adminCallsTitle}</h3>
-      <div className="compare-saved-list">
+      <div className="compare-call-list">
         {calls.map((call) => (
-          <section key={call.callId} className="card compare-call-card">
-            <button type="button" className="compare-call-top" onClick={() => onOpenCall(call.callId, call.openRunId)}>
-              <span className="compare-saved-title">
-                {call.clientName && <span>{displayClientName(call.clientName)}</span>}
-                <span className="compare-call-date muted">
-                  {t.adminCompareCallDate} {formatTimestamp(call.callCreatedAt)}
-                </span>
-              </span>
-              {call.preview && (
-                <span className="compare-call-preview" dir="auto">
-                  {call.preview}
-                </span>
-              )}
-            </button>
-            <div className="compare-call-answers">
+          <button key={call.callId} type="button" className="compare-call-row" onClick={() => onOpenCall(call.callId, call.openRunId)}>
+            <span className="compare-call-name">{call.clientName ? displayClientName(call.clientName) : ''}</span>
+            <span className="compare-call-preview">
+              <bdi>{call.preview}</bdi>
+            </span>
+            <span className="compare-call-dots">
               {call.answers.map((answer) => (
-                <button key={`${answer.turn}-${answer.runId ?? 'original'}`} type="button" className="compare-call-answer" onClick={() => onOpenCall(call.callId, answer.openRunId)}>
-                  <ModelBadge model={answer.model} />
-                  <span className="compare-saved-meta muted">
-                    <AnswerMarks answer={answer} callTurns={call.callTurns} />
-                  </span>
-                  <GradeBadge grade={answer.grade} failed={answer.failedChecks.length} />
-                  {answer.failedChecks.length > 0 && <span className="compare-saved-reason">{answer.failedChecks.map((check) => check.name).join(' · ')}</span>}
-                </button>
+                <GradeDot key={`${answer.turn}-${answer.runId ?? 'original'}`} grade={answer.grade} label={dotLabel(answer)} />
               ))}
-            </div>
-          </section>
+            </span>
+            <span className="compare-call-date muted">{formatTimestamp(call.callCreatedAt)}</span>
+          </button>
         ))}
       </div>
       {nextOffset !== null && (

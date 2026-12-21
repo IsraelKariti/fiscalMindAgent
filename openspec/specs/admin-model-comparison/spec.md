@@ -163,8 +163,8 @@ The tab SHALL have three screens: the main screen, the inner screen of one call,
 - **THEN** the screen shows the link field, the score cards and the list, and no answer of any call
 
 #### Scenario: A card opens the inner screen
-- **WHEN** the admin clicks the line of a rerun's answer on a call's card in the list
-- **THEN** the address becomes `#/compare/<callId>/<runId>` of that run, and the screen shows the link back, the head and the two answers, each with its own grade, with no link field, no score card and no list
+- **WHEN** the admin clicks the row of a call in the list
+- **THEN** the address becomes `#/compare/<callId>/<runId>` of the call's newest saved run, and the screen shows the link back, the head and the two answers, each with its own grade, with no link field, no score card and no list
 
 #### Scenario: Back to the list
 - **WHEN** the admin clicks the link back on the inner screen
@@ -225,42 +225,46 @@ One admin route SHALL return one saved run by its id, so a Claude Code session t
 - **THEN** the request is refused as not authorized
 
 ### Requirement: The main screen lists every call with the grades of its answers
-The main screen SHALL show a list with one card per planner call that has at least one saved run. A call SHALL appear once, however many models answered it and however many of its turns were rerun. The cards SHALL be ordered by the time of the call's newest saved run, newest first. Each card SHALL show: the client's name when the call has a client, the date of the call, and the first words of the call's original answer — the text of the first message that answer sends to the client, or, when it sends none, the first text it wrote, or, when it wrote none, the name of the first tool it called — cut to one short line. Under that, the card SHALL list the answers of the call that are in the test set, one line per answer: for every turn that has a saved run, the original answer of the turn and then the saved runs of the turn, oldest first. Each line SHALL show one model — the model that gave the answer — whether the answer is the original answer or a rerun, the turn when the call stores more than one turn, the run's number when its turn has more than one saved run on that model, and the answer's grade, told by text and by color; the line of a failed answer SHALL also name the checks it failed. The card SHALL NOT carry one grade for the whole call. A click on the top of a card SHALL open the inner screen of that call on its newest saved run. A click on a line SHALL open the inner screen of that call on that answer's turn: at the run's address for a rerun, and at the address of the newest run of the turn for an original answer. The list SHALL show the 50 newest calls and a "load more" button for the next ones. The list SHALL be read again every time the main screen opens. The list SHALL NOT be shown on the inner screen. When no run was saved yet, the list SHALL be left out.
+The main screen SHALL show a list with one row per planner call that has at least one saved run. A call SHALL appear once, however many models answered it and however many of its turns were rerun. The rows SHALL be ordered by the time of the call's newest saved run, newest first. Each row SHALL be one line and SHALL show, in this order from the start of the line (the right side of the Hebrew screen) to its end (the left side): the client's name when the call has a client; the first words of the call's original answer — the text of the first message that answer sends to the client, or, when it sends none, the first text it wrote, or, when it wrote none, the name of the first tool it called; one small dot per answer of the call that is in the test set; and the date and time of the call. A name or a text that does not fit SHALL be cut with "…" and SHALL NOT wrap to a second line. The values SHALL stand in columns: the names of all rows SHALL start at the same horizontal position, and so SHALL the texts, and the times SHALL end at the same horizontal position. The dots of a row SHALL be in the order of the call's answers: for every turn that has a saved run, the original answer of the turn and then the saved runs of the turn, oldest first. A dot SHALL tell the grade of its answer by color: green for passed, red for failed, amber for an answer that waits for a check; resting the pointer on a dot SHALL name the model that gave the answer, whether it is the original answer or a rerun, the grade, and for a failed answer the checks it failed. The row SHALL NOT carry one grade for the whole call and SHALL NOT list the answers as lines. A click anywhere on a row SHALL open the inner screen of that call on its newest saved run. The list SHALL show the 50 newest calls and a "load more" button for the next ones. The list SHALL be read again every time the main screen opens. The list SHALL NOT be shown on the inner screen. When no run was saved yet, the list SHALL be left out.
 
 #### Scenario: One rerun, one card
 - **WHEN** turn 1 of a `claude-sonnet-5-5` call was rerun once on `claude-haiku-5-5`
-- **THEN** the list has one card for that call, with two lines: the `claude-sonnet-5-5` original answer and the `claude-haiku-5-5` rerun, each with its own grade
+- **THEN** the list has one row of one line for that call, with two dots: the `claude-sonnet-5-5` original answer and the `claude-haiku-5-5` rerun, each in the color of its own grade
 
 #### Scenario: The same call on two models
 - **WHEN** one turn of a call was rerun on `claude-haiku-5-5` and on `claude-opus-5-5`
-- **THEN** the list has one card for that call, with three lines: the original answer and the two reruns
+- **THEN** the list has one row for that call, with three dots: the original answer and the two reruns
 
 #### Scenario: Three reruns of one turn on one model
 - **WHEN** one turn was rerun three times on the same model
-- **THEN** the call's card has four lines, and the three reruns are numbered 1 to 3 of 3
+- **THEN** the call's row has four dots: the original answer and the three reruns, oldest first
+
+#### Scenario: Rows line up
+- **WHEN** the list shows a call of a client with a short name and a call of a client with a long name
+- **THEN** both rows are one line tall, their texts start at the same horizontal position, and their times end at the same horizontal position
 
 #### Scenario: The first words of the call
-- **WHEN** the original answer of a call sends the client a message that starts with a greeting and good news about two documents
-- **THEN** the card shows the start of that message under the client's name
+- **WHEN** the original answer of a call sends a message of several sentences
+- **THEN** the row shows the start of that message on one line, cut with "…", between the client's name and the time
 
 #### Scenario: A call that sends no message
 - **WHEN** the original answer of a call only calls a tool and writes no text
-- **THEN** the card shows the name of that tool in place of the first words
+- **THEN** the row shows the name of that tool in place of the first words
 
 #### Scenario: A failed answer
-- **WHEN** a rerun's answer failed `grounded` and `one_request`
-- **THEN** its line has a red grade that says it failed two checks, and names the two checks
+- **WHEN** a rerun's answer on `claude-haiku-5-5` failed `grounded` and `one_request`
+- **THEN** its dot is red, and resting the pointer on it names `claude-haiku-5-5`, says that it is a rerun that failed, and names the two checks
 
 #### Scenario: An answer that waits
 - **WHEN** an answer has no check result of the current list version
-- **THEN** its line has an amber grade that says it waits for a check
+- **THEN** its dot is amber
 
 #### Scenario: Opening an answer
-- **WHEN** the admin clicks the line of the original answer of turn 2 of a call
-- **THEN** the inner screen of that call opens on turn 2
+- **WHEN** the admin clicks a dot on a call's row
+- **THEN** the inner screen of that call opens on its newest saved run, as for a click anywhere else on the row, and the admin picks the answer there
 
 #### Scenario: Opening a call
-- **WHEN** the admin clicks the top of a call's card
+- **WHEN** the admin clicks anywhere on a call's row
 - **THEN** the inner screen of that call opens on its newest saved run
 
 #### Scenario: Nothing saved yet

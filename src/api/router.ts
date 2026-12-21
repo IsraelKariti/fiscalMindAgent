@@ -103,7 +103,7 @@ import {
   adminGetCheckRequest,
   adminGetModelChecks,
   adminListFailedAnswers,
-  adminListGradedAnswers,
+  adminListGradedCalls,
   adminListModelScores,
   adminListWaitingAnswers,
   adminReviewAnswerCheck,
@@ -251,7 +251,7 @@ apiRouter.get('/admin/llm-call-reruns/:runId', wrap(requireAdmin), wrap(adminGet
 // Every answer has a grade of its own and every model a score: no route compares two answers.
 apiRouter.get('/admin/llm-call-checks/waiting', wrap(requireAdmin), wrap(adminListWaitingAnswers));
 apiRouter.get('/admin/llm-call-checks/models', wrap(requireAdmin), wrap(adminListModelScores));
-apiRouter.get('/admin/llm-call-checks/answers', wrap(requireAdmin), wrap(adminListGradedAnswers));
+apiRouter.get('/admin/llm-call-checks/calls', wrap(requireAdmin), wrap(adminListGradedCalls));
 apiRouter.get('/admin/llm-call-checks/model', wrap(requireAdmin), wrap(adminGetModelChecks));
 apiRouter.get('/admin/llm-call-checks/failed', wrap(requireAdmin), wrap(adminListFailedAnswers));
 apiRouter.get('/admin/llm-call-checks/request/:callId/:turn', wrap(requireAdmin), wrap(adminGetCheckRequest));

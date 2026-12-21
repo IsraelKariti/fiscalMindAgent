@@ -7836,6 +7836,69 @@ div.llm-query-item > .llm-query-item-text {
 .compare-saved-card:hover {
   border-color: var(--primary);
 }
+/* One call of the list: its top says which call it is, then one line per answer of the call. */
+.compare-call-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.compare-call-top,
+.compare-call-answer {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.compare-call-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0;
+}
+.compare-call-top:hover .compare-saved-title > :first-child,
+.compare-call-top:focus-visible .compare-saved-title > :first-child {
+  color: var(--primary);
+}
+.compare-call-date {
+  font-size: 13px;
+  font-weight: 400;
+}
+/* The first words of the call's original answer, on one line. */
+.compare-call-preview {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compare-call-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.compare-call-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.compare-call-answer:hover,
+.compare-call-answer:focus-visible {
+  background: var(--surface-hover, rgba(255, 255, 255, 0.06));
+}
+.compare-call-answer .compare-saved-meta {
+  align-items: center;
+}
 .compare-saved-title {
   display: flex;
   flex-wrap: wrap;

@@ -1457,9 +1457,12 @@ tenancy / admin impersonation / monday token auth.
   together; waiting answers are counted apart. Routes for the screens:
   `GET /api/admin/llm-call-checks/models` (per model: `answers`, `judged`,
   `passed`, `waiting`, and `checks` — per check of the list that was decided
-  for at least one of its answers: `passed` of `decided`), `GET /api/admin/llm-call-checks/answers?offset=` (the
-  answers with their grades and the names of the checks they failed, newest
-  first, 50 per page; `openRunId` is the run whose address opens the answer),
+  for at least one of its answers: `passed` of `decided`), `GET /api/admin/llm-call-checks/calls?offset=` (the
+  calls with a saved run, the call with the newest run first, 50 per page;
+  a call comes ONCE, with `preview` — the first words of its original answer,
+  `answerPreviewOf` — and `answers`: every answer of it in the test set with
+  its model, its grade and the names of the checks it failed; `openRunId` is
+  the run whose address opens the call or the answer),
   `GET /api/admin/llm-call-checks/model?model=` (the model's score, the
   judges, and per check: passed and failed out of decided, and the admin's
   agreement),
@@ -1471,8 +1474,10 @@ tenancy / admin impersonation / monday token auth.
   ("26 of 40 answers passed every check (65%)", "N answers wait", one row per
   check — "9 of 10" answers passed THAT check, green or red, a click opens the
   model's checks screen on that check — and a link to the model's checks
-  screen) and one list card per answer (one model, an
-  "original answer" / "rerun" mark, its grade, the checks it failed). Inner
+  screen) and one list card per CALL (`CallList`): the client, the date and
+  the first words of the original answer on top, then one line per answer of
+  the call — one model, an "original answer" / "rerun" mark, its grade, the
+  checks it failed. A card has no grade of its own. Inner
   screen `#/compare/<callId>[/<runId>]` (`CompareDetail`): one call only — a
   link back, and two halves, the original answer on the left and the shown
   run on the right, with the model picker, the run button and the saved-run

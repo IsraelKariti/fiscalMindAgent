@@ -5,6 +5,7 @@ import {
   ANSWER_CHECKS_VERSION,
   JUDGE_CHECKS,
   JUDGE_RESULTS,
+  answerPreviewOf,
   answerText,
   checkOfKey,
   executeWriteChecks,
@@ -278,41 +279,49 @@ export const adminListModelScores: RequestHandler = async (_req, res) => {
   });
 };
 
-const ANSWERS_PAGE = 50;
+const CALLS_PAGE = 50;
 
 /**
- * GET /api/admin/llm-call-checks/answers?offset= — the answers of the test
- * set with their grades, newest first, 50 per page: the answer of every saved
- * run, and the original answer of every turn that has a saved run. Each entry
- * names ONE model, the model that gave the answer. `openRunId` is the run
- * whose address opens the answer (the run itself, or the newest run of the
- * turn for an original answer). `nextOffset` is null on the last page.
+ * GET /api/admin/llm-call-checks/calls?offset= — the calls of the test set,
+ * the call with the newest saved run first, 50 per page. A call comes ONCE,
+ * however many models answered it: with `preview`, the first words of its
+ * original answer, and `answers`, every answer of it that is in the test set
+ * — the original answer of each turn with a saved run, then that turn's runs,
+ * oldest first — each with ONE model and its own grade. `openRunId` of the
+ * call is its newest run; `openRunId` of an answer is the run whose address
+ * opens it (the run itself, or the newest run of the turn for an original
+ * answer). `nextOffset` is null on the last page.
  */
-export const adminListGradedAnswers: RequestHandler = async (req, res) => {
+export const adminListGradedCalls: RequestHandler = async (req, res) => {
   const query = z.object({ offset: z.coerce.number().int().min(0).max(100_000).default(0) }).safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: 'offset is a number from 0.' });
     return;
   }
-  const rows = await answerChecks.gradedAnswers(ANSWER_CHECKS_VERSION, { offset: query.data.offset, limit: ANSWERS_PAGE + 1 });
+  const rows = await answerChecks.gradedCalls(ANSWER_CHECKS_VERSION, { offset: query.data.offset, limit: CALLS_PAGE + 1 });
   res.json({
-    answers: rows.slice(0, ANSWERS_PAGE).map((row) => ({
-      callId: row.call_id,
-      turn: row.turn,
-      runId: row.run_id,
-      openRunId: row.open_run_id,
-      kind: row.kind,
-      model: row.model,
-      answeredAt: row.answered_at,
-      callCreatedAt: row.call_created_at,
-      clientName: row.client_name,
-      callTurns: row.call_turns,
-      runNumber: row.run_number,
-      runsOnModel: row.runs_on_model,
-      grade: row.grade,
-      failedChecks: namedChecks(row.failed_keys),
+    calls: rows.slice(0, CALLS_PAGE).map((call) => ({
+      callId: call.call_id,
+      openRunId: call.open_run_id,
+      callCreatedAt: call.call_created_at,
+      clientName: call.client_name,
+      model: call.model,
+      callTurns: call.call_turns,
+      preview: answerPreviewOf(call.response),
+      answers: call.answers.map((answer) => ({
+        turn: answer.turn,
+        runId: answer.run_id,
+        openRunId: answer.open_run_id,
+        kind: answer.kind,
+        model: answer.model,
+        answeredAt: answer.answered_at,
+        runNumber: answer.run_number,
+        runsOnModel: answer.runs_on_model,
+        grade: answer.grade,
+        failedChecks: namedChecks(answer.failed_keys),
+      })),
     })),
-    nextOffset: rows.length > ANSWERS_PAGE ? query.data.offset + ANSWERS_PAGE : null,
+    nextOffset: rows.length > CALLS_PAGE ? query.data.offset + CALLS_PAGE : null,
   });
 };
 

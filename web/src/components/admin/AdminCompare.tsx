@@ -9,6 +9,7 @@ import {
   type ComparisonChecks,
   type FailedAnswer,
   type GradedAnswer,
+  type GradedCall,
   type LlmCallDetail,
   type LlmCallRerun,
   type ModelCheck,
@@ -33,8 +34,8 @@ import { MODEL_LABELS } from './shared';
  * `model-comparison-checks`), three screens:
  *
  * - the main screen (#/compare, `CompareMain`): the link field, one score card
- *   per model, and the list of the answers, each with its own grade — nothing
- *   of one call;
+ *   per model, and the list of the calls — one card per call, with one line
+ *   per answer of the call and that answer's own grade;
  * - the inner screen (#/compare/<callId> and #/compare/<callId>/<runId>,
  *   `CompareDetail`): one call only — the admin sends the stored request of
  *   one of its turns again to another model. The original answer (the physical
@@ -95,7 +96,7 @@ export function AdminCompare({
   return callId ? <CompareDetail callId={callId} runId={runId} onOpenCall={onOpenCall} /> : <CompareMain onOpenCall={onOpenCall} onOpenChecks={onOpenChecks} />;
 }
 
-/** The main screen: the link field, the score cards and the list of answers. A loaded link and a clicked card open the inner screen. */
+/** The main screen: the link field, the score cards and the list of calls. A loaded link and a clicked card open the inner screen. */
 function CompareMain({ onOpenCall, onOpenChecks }: { onOpenCall: OpenCall; onOpenChecks: (checks: ChecksTarget) => void }) {
   const { t } = useT();
   const [linkText, setLinkText] = useState('');
@@ -141,7 +142,7 @@ function CompareMain({ onOpenCall, onOpenChecks }: { onOpenCall: OpenCall; onOpe
       </form>
       {linkError && <div className="error-banner">{linkError}</div>}
       <ModelScores onOpenChecks={onOpenChecks} />
-      <AnswerList onOpenAnswer={(answer) => onOpenCall(answer.callId, answer.openRunId)} />
+      <CallList onOpenCall={onOpenCall} />
     </div>
   );
 }
@@ -805,29 +806,32 @@ function ModelScores({ onOpenChecks }: { onOpenChecks: (checks: ChecksTarget) =>
 }
 
 /** What names an answer on a card: whether it is the original answer or a rerun, the turn of a call of several turns, and the run's number. */
-function AnswerMarks({ answer }: { answer: Pick<GradedAnswer, 'kind' | 'turn' | 'callTurns' | 'runNumber' | 'runsOnModel'> }) {
+function AnswerMarks({ answer, callTurns }: { answer: Pick<GradedAnswer, 'kind' | 'turn' | 'runNumber' | 'runsOnModel'>; callTurns: number }) {
   const { t } = useT();
   return (
     <>
       <span className="badge badge-neutral">{t.adminAnswerKind[answer.kind]}</span>
-      {answer.callTurns > 1 && <span>{t.adminLlmCallTurn(answer.turn, answer.callTurns)}</span>}
+      {callTurns > 1 && <span>{t.adminLlmCallTurn(answer.turn, callTurns)}</span>}
       {answer.runNumber !== null && (answer.runsOnModel ?? 1) > 1 && <span className="compare-run-number">{t.adminCompareRunNumber(answer.runNumber, answer.runsOnModel ?? 1)}</span>}
     </>
   );
 }
 
 /**
- * The list of the main screen: one card per answer of the test set — the
- * answer of every saved run, and the original answer of every turn that has a
- * saved run — newest first. A card names one model and carries the answer's
- * own grade: its edge and its mark have the grade's color, and a failed answer
- * names the checks it failed. A click opens the inner screen of the answer's
- * call on its turn. Read when the main screen opens. Left out when nothing is
- * saved.
+ * The list of the main screen: one card per call that has a saved run, the
+ * call with the newest run first. A call comes ONCE, however many models
+ * answered it. The top of its card says which call it is — the client, the
+ * date of the call and the first words of its original answer — and a click
+ * on it opens the call on its newest run. Under it there is one line per
+ * answer of the call that is in the test set (the original answer of a turn,
+ * then that turn's reruns): one model, and the answer's own grade in its
+ * color, with the checks a failed answer failed. A click on a line opens that
+ * answer. The card has no grade of its own: a call is not graded, its answers
+ * are. Read when the main screen opens. Left out when nothing is saved.
  */
-function AnswerList({ onOpenAnswer }: { onOpenAnswer: (answer: GradedAnswer) => void }) {
+function CallList({ onOpenCall }: { onOpenCall: OpenCall }) {
   const { t } = useT();
-  const [answers, setAnswers] = useState<GradedAnswer[] | null>(null);
+  const [calls, setCalls] = useState<GradedCall[] | null>(null);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -835,10 +839,10 @@ function AnswerList({ onOpenAnswer }: { onOpenAnswer: (answer: GradedAnswer) => 
   useEffect(() => {
     let cancelled = false;
     api
-      .adminListGradedAnswers()
+      .adminListGradedCalls()
       .then((page) => {
         if (cancelled) return;
-        setAnswers(page.answers);
+        setCalls(page.calls);
         setNextOffset(page.nextOffset);
       })
       .catch(() => {
@@ -854,9 +858,10 @@ function AnswerList({ onOpenAnswer }: { onOpenAnswer: (answer: GradedAnswer) => 
     if (nextOffset === null || loadingMore) return;
     setLoadingMore(true);
     api
-      .adminListGradedAnswers(nextOffset)
+      .adminListGradedCalls(nextOffset)
       .then((page) => {
-        setAnswers((now) => [...(now ?? []), ...page.answers]);
+        // A run saved since the first page moves its call up: a call that is already listed is not listed twice.
+        setCalls((now) => [...(now ?? []), ...page.calls.filter((call) => !(now ?? []).some((listed) => listed.callId === call.callId))]);
         setNextOffset(page.nextOffset);
       })
       .catch(() => setError(t.adminCompareListFailed))
@@ -864,35 +869,41 @@ function AnswerList({ onOpenAnswer }: { onOpenAnswer: (answer: GradedAnswer) => 
   };
 
   if (error) return <div className="error-banner">{error}</div>;
-  if (!answers) return <p className="muted">{t.loading}</p>;
+  if (!calls) return <p className="muted">{t.loading}</p>;
   // Nothing saved yet: no title, no empty area.
-  if (answers.length === 0) return null;
+  if (calls.length === 0) return null;
   return (
     <section className="compare-saved">
-      <h3>{t.adminAnswersTitle}</h3>
+      <h3>{t.adminCallsTitle}</h3>
       <div className="compare-saved-list">
-        {answers.map((answer) => (
-          <button key={`${answer.callId}-${answer.turn}-${answer.runId ?? 'original'}`} type="button" className={`card compare-saved-card compare-state-${answer.grade}`} onClick={() => onOpenAnswer(answer)}>
-            <span className="compare-saved-title">
-              {answer.clientName && <span>{displayClientName(answer.clientName)}</span>}
-              <ModelBadge model={answer.model} />
-            </span>
-            <span className="compare-saved-meta muted">
-              <AnswerMarks answer={answer} />
-              <span>
-                {t.adminCompareCallDate} {formatTimestamp(answer.callCreatedAt)}
+        {calls.map((call) => (
+          <section key={call.callId} className="card compare-call-card">
+            <button type="button" className="compare-call-top" onClick={() => onOpenCall(call.callId, call.openRunId)}>
+              <span className="compare-saved-title">
+                {call.clientName && <span>{displayClientName(call.clientName)}</span>}
+                <span className="compare-call-date muted">
+                  {t.adminCompareCallDate} {formatTimestamp(call.callCreatedAt)}
+                </span>
               </span>
-              {answer.kind === 'rerun' && (
-                <span>
-                  {t.adminCompareRunDate} {formatTimestamp(answer.answeredAt)}
+              {call.preview && (
+                <span className="compare-call-preview" dir="auto">
+                  {call.preview}
                 </span>
               )}
-            </span>
-            <span className="compare-saved-grade">
-              <GradeBadge grade={answer.grade} failed={answer.failedChecks.length} />
-              {answer.failedChecks.length > 0 && <span className="compare-saved-reason">{answer.failedChecks.map((check) => check.name).join(' · ')}</span>}
-            </span>
-          </button>
+            </button>
+            <div className="compare-call-answers">
+              {call.answers.map((answer) => (
+                <button key={`${answer.turn}-${answer.runId ?? 'original'}`} type="button" className="compare-call-answer" onClick={() => onOpenCall(call.callId, answer.openRunId)}>
+                  <ModelBadge model={answer.model} />
+                  <span className="compare-saved-meta muted">
+                    <AnswerMarks answer={answer} callTurns={call.callTurns} />
+                  </span>
+                  <GradeBadge grade={answer.grade} failed={answer.failedChecks.length} />
+                  {answer.failedChecks.length > 0 && <span className="compare-saved-reason">{answer.failedChecks.map((check) => check.name).join(' · ')}</span>}
+                </button>
+              ))}
+            </div>
+          </section>
         ))}
       </div>
       {nextOffset !== null && (
@@ -1046,7 +1057,7 @@ function FailedAnswers({ model, check, onOpenCall }: { model: string; check: str
         <button key={`${answer.callId}-${answer.turn}-${answer.runId ?? 'original'}`} type="button" className="card compare-saved-card compare-state-failed" onClick={() => onOpenCall(answer.callId, answer.openRunId)}>
           <span className="compare-saved-title">{answer.clientName && <span>{displayClientName(answer.clientName)}</span>}</span>
           <span className="compare-saved-meta muted">
-            <AnswerMarks answer={answer} />
+            <AnswerMarks answer={answer} callTurns={answer.callTurns} />
             <span>
               {t.adminCompareCallDate} {formatTimestamp(answer.callCreatedAt)}
             </span>

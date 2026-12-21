@@ -220,6 +220,22 @@ export function parseAnswer(response: string | null): ParsedAnswer {
 }
 
 /**
+ * The first words of an answer, for a list card that has to say which call it
+ * is: the text of the first message the answer sends (the first tool call with
+ * a `text` argument), else the first text it wrote, else the name of the first
+ * tool it called, else nothing. One line: white space is collapsed, and a text
+ * longer than `max` characters is cut and ends with "…".
+ */
+export function answerPreviewOf(response: string | null, max = 140): string {
+  const answer = parseAnswer(response);
+  const sent = answer.calls
+    .map((call) => (typeof call.args === 'object' && call.args !== null ? (call.args as { text?: unknown }).text : undefined))
+    .find((text): text is string => typeof text === 'string' && text.trim() !== '');
+  const line = (sent ?? answer.texts[0] ?? answer.calls[0]?.name ?? '').replace(/\s+/g, ' ').trim();
+  return line.length > max ? `${line.slice(0, max).trimEnd()}…` : line;
+}
+
+/**
  * The answer as a judging session reads it: the text first, then every call
  * with its arguments. The same form for the original answer and for a run's
  * answer — it holds no model name, no call id and no turn number.

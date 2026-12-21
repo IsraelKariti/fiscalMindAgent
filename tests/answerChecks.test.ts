@@ -4,6 +4,7 @@ import {
   ANSWER_CHECKS,
   ANSWER_CHECKS_VERSION,
   JUDGE_CHECKS,
+  answerPreviewOf,
   answerText,
   codeChecksOf,
   effectiveResult,
@@ -231,6 +232,24 @@ describe('quotes and reviews', () => {
     assert.equal(effectiveResult('failed', { right: false }), 'passed');
     assert.equal(effectiveResult('passed', { right: false }), 'failed');
     assert.equal(effectiveResult('not_applicable', { right: false }), 'not_applicable');
+  });
+
+  it('gives the first words of an answer: the sent message, else the text, else the tool name', () => {
+    const sent = JSON.stringify([
+      { turn: 1, name: 'set_required', args: { document_id: 'd1' } },
+      { turn: 1, name: 'send_whatsapp_text', args: { text: 'Hello Rivka,\n\n  good   news about two documents.', send_at: 'asap' } },
+      { turn: 2, name: 'send_whatsapp_text', args: { text: 'A later message.' } },
+    ]);
+    assert.equal(answerPreviewOf(sent), 'Hello Rivka, good news about two documents.');
+    assert.equal(answerPreviewOf(JSON.stringify([{ turn: 1, text: 'Thinking aloud.' }, { turn: 1, name: 'finish', args: {} }])), 'Thinking aloud.');
+    assert.equal(answerPreviewOf(JSON.stringify([{ turn: 1, name: 'ask_team', args: { question_id: 7 } }])), 'ask_team');
+    assert.equal(answerPreviewOf(JSON.stringify([])), '');
+    assert.equal(answerPreviewOf(null), '');
+    // An answer that is not a list of items is one text.
+    assert.equal(answerPreviewOf('plain  text'), 'plain text');
+    // A long text is cut to the limit and marked.
+    const long = answerPreviewOf(JSON.stringify([{ turn: 1, name: 'send_whatsapp_text', args: { text: 'word '.repeat(100) } }]), 20);
+    assert.equal(long, 'word word word word…');
   });
 
   it('grades an answer by its own result: failed with the checks that count as failed, passed otherwise', () => {

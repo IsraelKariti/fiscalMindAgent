@@ -181,7 +181,7 @@ export async function modelScores(version: number, model?: string): Promise<Mode
   return rows;
 }
 
-/** One answer of the test set as its list card shows it. */
+/** One answer of the test set as a line of its call's card shows it. */
 export interface GradedAnswerRow {
   call_id: string;
   turn: number;
@@ -191,9 +191,6 @@ export interface GradedAnswerRow {
   kind: 'original' | 'rerun';
   model: string;
   answered_at: Date;
-  call_created_at: Date;
-  client_name: string | null;
-  call_turns: number;
   /** The run's number among the runs of its call, turn and model; null for an original answer. */
   run_number: number | null;
   runs_on_model: number | null;
@@ -202,20 +199,52 @@ export interface GradedAnswerRow {
   failed_keys: string[];
 }
 
-/** The answers of the test set with their grades, newest first; `offset` continues after a page. */
-export async function gradedAnswers(version: number, opts: { offset: number; limit: number }): Promise<GradedAnswerRow[]> {
-  const { rows } = await pool.query<GradedAnswerRow>(
+/** One call of the test set as its list card shows it, with its answers. */
+export interface GradedCallRow {
+  call_id: string;
+  /** The newest saved run of the call: its address opens the call. */
+  open_run_id: string;
+  call_created_at: Date;
+  model: string;
+  /** The call's stored answer, to cut its first words from. */
+  response: string | null;
+  client_name: string | null;
+  call_turns: number;
+  /** By turn; within a turn the original answer first, then the runs, oldest first. */
+  answers: GradedAnswerRow[];
+}
+
+/**
+ * The calls of the test set — every call with a saved run — the call with the
+ * newest run first; `offset` continues after a page. A call comes once,
+ * however many models answered it, with every answer of it that is in the
+ * test set and that answer's grade.
+ */
+export async function gradedCalls(version: number, opts: { offset: number; limit: number }): Promise<GradedCallRow[]> {
+  const { rows: calls } = await pool.query<Omit<GradedCallRow, 'answers'>>(
+    `SELECT p.call_id, p.open_run_id, lc.created_at AS call_created_at, lc.model, lc.response,
+            cl.name AS client_name, ${CALL_TURNS} AS call_turns
+     FROM (SELECT r.call_id, MAX(r.created_at) AS newest_run_at,
+                  (ARRAY_AGG(r.id ORDER BY r.created_at DESC, r.id DESC))[1] AS open_run_id
+           FROM llm_call_reruns r
+           GROUP BY r.call_id
+           ORDER BY newest_run_at DESC, r.call_id
+           LIMIT $1 OFFSET $2) p
+     JOIN llm_calls lc ON lc.id = p.call_id
+     LEFT JOIN clients cl ON cl.id = lc.client_id
+     ORDER BY p.newest_run_at DESC, p.call_id`,
+    [opts.limit, opts.offset],
+  );
+  if (calls.length === 0) return [];
+  const { rows: answers } = await pool.query<GradedAnswerRow>(
     `SELECT g.call_id, g.turn, g.run_id, g.open_run_id, g.kind, g.model, g.answered_at,
-            lc.created_at AS call_created_at, cl.name AS client_name, ${CALL_TURNS} AS call_turns,
             g.run_number, g.runs_on_model, ${GRADE} AS grade, COALESCE(g.failed_keys, '{}') AS failed_keys
      FROM ${GRADED} g
-     JOIN llm_calls lc ON lc.id = g.call_id
-     LEFT JOIN clients cl ON cl.id = lc.client_id
-     ORDER BY g.answered_at DESC, g.call_id, g.turn, g.kind, g.run_id
-     LIMIT $2 OFFSET $3`,
-    [version, opts.limit, opts.offset],
+     WHERE g.call_id = ANY($2::uuid[])
+     ORDER BY g.call_id, g.turn, (g.kind = 'rerun'), g.answered_at, g.run_id`,
+    [version, calls.map((call) => call.call_id)],
   );
-  return rows;
+  return calls.map((call) => ({ ...call, answers: answers.filter((answer) => answer.call_id === call.call_id) }));
 }
 
 /** The grade of every saved run of one call, by run id. */

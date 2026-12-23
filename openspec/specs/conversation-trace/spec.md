@@ -859,7 +859,7 @@ Text of the query that sits outside every section SHALL be shown in its place be
 
 A query with no opening border, or whose opening border is never closed, SHALL be shown as one text box, as before this change.
 
-The same view SHALL be used for the query of a one-turn call, for the turn 1 query of a call of several turns, and for each earlier message of a request with several messages. The text of the system instruction SHALL NOT be split into sections. The tool results shown as the query of turn 2 and later, and the "copy details" text SHALL NOT change.
+The same view SHALL be used for the query box of every call, of one turn or of several turns, and for each earlier message of a request with several messages. The text of the system instruction SHALL NOT be split into sections. The tool results shown as the query of turn 2 and later, and the "copy details" text SHALL NOT change.
 
 #### Scenario: A planner query opens as a list of section names
 
@@ -934,7 +934,7 @@ The same view SHALL be used for the query of a one-turn call, for the turn 1 que
 #### Scenario: A call of several turns
 
 - **WHEN** an admin opens the call modal of a planner run of three turns
-- **THEN** the turn 1 query is shown section by section, and the turn 2 and turn 3 queries show the tool results as before this change
+- **THEN** the query box shows the prompt section by section, turn 1 of the answer box shows no section of the prompt, and the turn 2 and turn 3 queries show the tool results as before this change
 
 ### Requirement: An open query section shows its items as cards
 
@@ -1093,9 +1093,11 @@ The call detail modal SHALL show each of these parts as its own box with a title
 
 When the modal opens, every box SHALL be closed: the raw usage report, the system instruction, the earlier messages, the query, the answer schema, the offered tools and the answer. Any other box the modal shows with a title row (for example the cache map) SHALL be closed too. Opening the modal on another call SHALL put every box back in this starting state.
 
-A part that the modal does not show today for a call (for example the system instruction of a call that has none, or the query title of a call of several turns) SHALL NOT get a box.
+A part that the modal does not show today for a call (for example the system instruction of a call that has none) SHALL NOT get a box.
 
-The content of an open box SHALL be the same as the content the modal shows for that part before this change, including the query sections, their "open all" button and the per-turn layout of the answer.
+The query SHALL get a box for every call, of one turn or of several turns. The query box SHALL come after the system instruction box, and after the box of the earlier messages when the request has earlier messages.
+
+The content of an open box SHALL be the same as the content the modal shows for that part before this change, including the query sections, their "open all" button and the per-turn layout of the answer. The one exception is turn 1 of a call of several turns: it shows a line that points to the query box, not the prompt (see "The trace shows tools and calls" in `planner-answer-tools`).
 
 The title row of the system instruction box SHALL carry a copy button that copies the full system instruction text, whether the box is open or closed. A click on that button SHALL NOT open or close the box.
 
@@ -1129,7 +1131,12 @@ The token tiles, the call's header fields, the error banner and the "copy detail
 #### Scenario: A call of several turns
 
 - **WHEN** an admin opens the call modal of a planner run of three turns
-- **THEN** there is no query box, and the answer box is open and shows the three turns as before this change
+- **THEN** the query box and the answer box are both closed; the query box, once opened, shows the prompt, and the answer box, once opened, shows the three turns
+
+#### Scenario: The place of the query box
+
+- **WHEN** an admin opens the call modal of a planner run of three turns that has a system instruction and no earlier messages
+- **THEN** the query box is the next box after the system instruction box
 
 #### Scenario: A call with no raw usage report
 

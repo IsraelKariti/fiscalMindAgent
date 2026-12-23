@@ -63,9 +63,9 @@ Every card of the code checks tab SHALL have the same build as a block card of t
 The open body of a card SHALL show, in this order, each under a Hebrew label:
 
 - for a check of the planner, the tools the check applies to, each by its name as the request of this agent type writes it;
-- what happens when the check fails, in Hebrew: the tool call is refused and the model is told why and may call again; the proposed match or verdict is dropped; the file is not accepted for the item; the answer is not used; or the check is reported for information and never fails;
-- who reads the failure text, in Hebrew: the model (as the result of its tool call) and the conversation trace, or the conversation trace only. A check that never fails SHALL NOT show this part;
-- the name under which the check is listed in the conversation trace, when it differs from the id of the check (a rule of the planner that the trace lists under `business_rules`);
+- what happens when the check fails, in Hebrew: the tool call is refused and the model is told why and may call again; that part of the answer is dropped and the rest is used; the file is not accepted for the item; the answer is not used; or the check is reported for information and never fails;
+- who reads the failure text, in Hebrew: the model of the planner (as the result of its tool call) and the conversation trace; the planner, which tells the client (a check of the file check); or the conversation trace only. A check that never fails SHALL NOT show this part;
+- the name under which the check is listed in the conversation trace, when it differs from the id of the check (a rule of the planner that the trace lists under `business_rules`). A check the trace lists under no name SHALL NOT show this part;
 - the code of the check: the text of the check's file as it is written, with its comments, shown left to right in a fixed-width font, with a copy control that copies that text only, and the path of the file beside it.
 
 A part a check does not have SHALL NOT be shown: the card SHALL NOT show an empty area or a "none" line for it.

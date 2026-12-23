@@ -197,6 +197,35 @@ Which stage and which variable use the function, and what it reads, are in
 its entry in `src/agents/shared/stageVariables.ts`. A new function that
 builds a variable value goes in its own file in a `promptValues` folder.
 
+## Code check links
+
+When the user pastes a code check link
+(`<site>/#/agents/<agentType>/checks/<checkId>`), it names one code check of
+a model answer, as the code checks tab of the agent type screen shows it. The
+check is one function in one file, and the file name is the check id in
+camelCase (`set_company_in_quote` → `setCompanyInQuote.ts`). Read that file
+directly; never fetch the link over HTTP (the site needs a login):
+
+- Find the entry with that id in the files of
+  `src/agents/shared/codeCheckEntries/` (the list `CODE_CHECKS` of
+  `src/agents/shared/codeChecks.ts` is built from them). The entry gives the
+  stage, the `home`, the tools the check applies to and what happens when it
+  fails.
+- The file is `checks/<stageKey>/<checkId in camelCase>.ts` in the folder of
+  the home: `engine` → `src/agents/declarationOfCapital/`, `annual` →
+  `src/agents/annualReport/`, `shared` → `src/agents/shared/`.
+- The annual report agent runs on the same engine, so most checks of both
+  agent types are `engine` files. A check of home `annual` belongs to the
+  annual report agent only.
+- When the id in the link is the key of a stage (for example
+  `file_classification`), the link names every check of that stage.
+
+The text a failed check writes is in its file. The code that runs the checks
+in order (`decisionSchema.ts`, `verifyChecks.ts`, `analyzeFileRules.ts`, ...)
+calls these files and writes no failure text of its own. A new check goes in
+its own file in a `checks/<stageKey>/` folder, with an entry in
+`codeCheckEntries/`; `tests/codeChecks.test.ts` fails until both exist.
+
 ## Production problems
 
 Production data IS readable from this machine. Never say "I cannot read

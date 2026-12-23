@@ -45,6 +45,6 @@ For every task of this group: each rule becomes one function in its own file und
 
 ## 6. Docs and final checks
 
-- [ ] 6.1 `CLAUDE.md`: add "Code check links" (`<site>/#/agents/<agentType>/checks/<checkId>` → the entry in `src/agents/shared/codeChecks.ts` gives the stage and the home; the file is `checks/<stageKey>/<checkId in camelCase>.ts` in that home); verify the section names no path that does not exist
-- [ ] 6.2 `docs/agents.md`, `docs/pipeline.md` and the `add-llm-stage` skill: say that a new check is one function in its own file under a `checks` folder, with an entry in `CODE_CHECKS`; verify each file names `codeChecks.ts`
-- [ ] 6.3 Final check: `npm run typecheck`, `npm test` and `npm run build:gui` pass, and `openspec validate agent-code-checks-tab --strict` passes
+- [x] 6.1 `CLAUDE.md`: add "Code check links" (`<site>/#/agents/<agentType>/checks/<checkId>` → the entry in `src/agents/shared/codeChecks.ts` gives the stage and the home; the file is `checks/<stageKey>/<checkId in camelCase>.ts` in that home); verify the section names no path that does not exist
+- [x] 6.2 `docs/agents.md`, `docs/pipeline.md` and the `add-llm-stage` skill: say that a new check is one function in its own file under a `checks` folder, with an entry in `CODE_CHECKS`; verify each file names `codeChecks.ts`
+- [x] 6.3 Final check: `npm run typecheck`, `npm test` and `npm run build:gui` pass, and `openspec validate agent-code-checks-tab --strict` passes

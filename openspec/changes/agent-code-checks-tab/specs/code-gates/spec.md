@@ -1,11 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: Every code check of a model answer has an id and is listed once
-Every rule that code applies to an answer of a model SHALL have a stable id, written in English lower case with underscores. This holds for every stage: the rules of `validate_injection_scan`, `validate_form_resolutions`, `validate_file_split`, `validate_classification`, `validate_message` and `verify_extraction`, and every rule that refuses a tool call of the planner, on both agent types. A check that already reports a key in the `checks` list of its gate (for example `set_company_in_quote`, `matched_id_known`, `ranges_inside_file`) SHALL keep that key as its id. A rule of the planner that reports under the shared key `business_rules` SHALL get its own id, one id per rule.
+Every rule that code applies to an answer of a model SHALL have a stable id, written in English lower case with underscores. This holds for every stage: the rules of `validate_injection_scan`, `validate_form_resolutions`, `validate_file_split`, `validate_classification`, `validate_message` and `verify_extraction`, and every rule that refuses a tool call of the planner, on both agent types. A check that already reports a key in the `checks` list of its gate (for example `set_company_in_quote`, `matched_id_known`, `ranges_inside_file`) SHALL keep that key as its id. A rule of the planner that reports under a shared key (`business_rules`, `tool_calls`) SHALL get its own id, one id per rule. When two checks report the same key (the key `legible` of `validate_classification` and of `verify_extraction`, the two rules behind `id_matches_client`), one SHALL keep the key as its id and the other SHALL get its own id (`extraction_legible`, `owner_id_may_be_spouse`). A new id SHALL name what must hold and not the fault (`tie_file_known`, `ending_call_is_alone`).
 
 An id SHALL be unique among all checks. An id SHALL NOT be the key of a stage. An id SHALL NOT change when the wording of the failure text changes or when the rule moves to another file.
 
-The backend SHALL hold one list of the checks. The entry of a check SHALL hold: its id; the stage whose answer it checks; for a check of the planner, the tools it applies to; the agent types it applies to when it does not apply to both; its Hebrew name; one Hebrew line that says what it checks; and what happens when it fails, as one of a fixed set of outcomes (the tool call is refused and the model is told why; the proposed match or verdict is dropped; the file is not accepted for the item; the answer is not used; the check is reported for information and never fails).
+The backend SHALL hold one list of the checks. The entry of a check SHALL hold: its id; the stage whose answer it checks; for a check of the planner, the tools it applies to; the agent types it applies to when it does not apply to both; its Hebrew name; one Hebrew line that says what it checks; the key under which the conversation trace lists it when that key is not its id, or that the trace lists it under no key (a file tie that is dropped, the attack text check of the file check); and what happens when it fails, as one of a fixed set of outcomes (the tool call is refused and the model is told why; the proposed match, verdict, quote or file tie is dropped and the rest of the answer is used; the file is not accepted for the item; the answer is not used; the check is reported for information and never fails).
 
 The tests SHALL fail when two entries of the list have the same id, and when an entry names a tool that no agent type it applies to offers.
 
@@ -18,6 +18,10 @@ A check of a text that came from the client and not from a model (`injection_det
 #### Scenario: Rule under business_rules
 - **WHEN** a developer looks for the rule that refuses a call whose evidence quote is not found in the cited message
 - **THEN** the list holds one entry for that rule with its own id, and the audit row of a refused call still reports it under the key `business_rules`
+
+#### Scenario: Two checks under one key
+- **WHEN** a developer looks for the check of `verify_extraction` that reports the key `legible`
+- **THEN** the list holds it with the id `extraction_legible`, and its entry says the trace lists it under `legible`
 
 #### Scenario: Rule of one agent type
 - **WHEN** a rule belongs to a tool that only the annual report agent offers

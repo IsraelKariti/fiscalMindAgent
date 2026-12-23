@@ -37,6 +37,13 @@ Study `src/agents/declarationOfCapital/analyzeFile.ts` + `analyzeFileRules.ts` f
    as `note`; every entry carries `observed` (the value the check looked at, as short text, also on
    a pass) and `expected` (the reference, when there is one). National ids go through `maskId`.
    Give each check a stable snake_case key.
+   **Every check is one function in its own file**:
+   `src/agents/<agent>/checks/<stage key>/<check id in camelCase>.ts`, one exported function with
+   the same name, pure, returning `null` on a pass or the failure text. The rules module calls the
+   files in order and writes no failure text itself. Add one entry per check to a file in
+   `src/agents/shared/codeCheckEntries/` and include it in `CODE_CHECKS`
+   (`src/agents/shared/codeChecks.ts`); add the rules module to `RULE_FILES` in
+   `tests/codeChecks.test.ts`. The admin's code checks tab shows the new checks with no other edit.
    No imports of `llm/`, `db/`, `audit/`. Tests must run with no API key and no database.
    Strings the model quotes as evidence must appear **verbatim** in the text the model saw
    (whitespace-normalized) — see `validateInjectionScan`, `validateFormResolutions`.
@@ -85,6 +92,7 @@ Study `src/agents/declarationOfCapital/analyzeFile.ts` + `analyzeFileRules.ts` f
 ## Do not
 
 - call `runLlmCall` without a gate after it, or apply a model field before the gate accepted it,
+- write a failure text of a check in a rules module (it belongs in the file of the check),
 - let a gate turn `suspected_injection: true` or `legible: false` into a pass,
 - accept an id, key or name the model was not shown in its prompt,
 - resolve the model yourself: `runLlmCall` reads the admin's per-purpose setting; only the harness overrides it.

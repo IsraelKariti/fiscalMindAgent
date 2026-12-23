@@ -9,6 +9,15 @@ audit rows and the admin's trace view use.
 Paths are relative to `src/`. `DOC` = `agents/declarationOfCapital/`,
 `SH` = `agents/shared/`.
 
+Every rule that checks an answer of a model is one function in its own file:
+`DOC/checks/<stageKey>/`, `agents/annualReport/checks/planner/` and
+`SH/checks/<stageKey>/`, file name = the id of the check in camelCase. The
+functions this map names for a code check (`validateFileSplit`,
+`validateClassification`, `gateDecision`, `checkExtractedData`, ...) run those
+files in order. The list of all of them is `CODE_CHECKS` in
+`SH/codeChecks.ts`. Keep it that way when adding a rule: one new file, one new
+entry in `SH/codeCheckEntries/`.
+
 ## A. An inbound WhatsApp message
 
 | Step | File · function |

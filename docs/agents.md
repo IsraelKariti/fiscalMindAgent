@@ -2246,7 +2246,25 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   entries). National ids never appear in full — `maskId` keeps the last three
   digits. The type, the `check()` builder and `maskId` live in
   `shared/gateChecks.ts`; the pure rules modules return the list and the call
-  sites only copy it into the audit row. Gates and their checks:
+  sites only copy it into the audit row.
+- **Every check of a model answer is one function in its own file** (openspec
+  `code-gates`, since 2026-12-23): `checks/<stageKey>/<id in camelCase>.ts`
+  under `declarationOfCapital/` (both agent types run it), `annualReport/`
+  (the annual report tools) or `shared/`. The function is pure, returns
+  `null` on a pass or the failure text, and that text is written nowhere
+  else. The rules modules keep the order of the checks and the audit
+  entries and call these files. One list names every check:
+  `CODE_CHECKS` in `shared/codeChecks.ts`, built from the entry files in
+  `shared/codeCheckEntries/` (id, stage, tools, agent types, Hebrew name,
+  outcome, trace key). The admin's code checks tab
+  (`#/agents/<type>/checks`, `shared/agentTypeChecks.ts` →
+  `GET /api/admin/agent-types/:agentType/checks`) shows that list with the
+  text of each file. `tests/codeChecks.test.ts` fails when a check file has
+  no entry, an entry has no file, or a rules module writes a failure text
+  itself (a line that throws a system error and is not a check carries the
+  comment `// not a check`). `npm run build` copies the check files into
+  `dist/` so the tab shows them in production.
+- Gates and their checks:
   `injection_detection_regex` (one check per named pattern, the match as the
   note), `validate_injection_scan` (`clean_without_evidence` |
   `hit_has_evidence` + `evidence_verbatim` when the text was readable),

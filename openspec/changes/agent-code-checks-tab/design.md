@@ -73,12 +73,14 @@ Alternative: one folder per tool under `planner/`. Rejected: a check that severa
 
 ### 3. One list: `src/agents/shared/codeChecks.ts`
 
-`CODE_CHECKS` is an ordered array. An entry: `id`, `stage` (an `LlmCallPurpose`), `home` (`engine` | `annual` | `shared`), `tools` (shared tool names, planner only), `agentTypes` (only when the check is not for both), `nameHe`, `checksHe`, `outcome` (`refuse_call` | `drop` | `reject_file` | `answer_not_used` | `info_only`), `traceKey` (only when the trace lists the check under another key, for example `business_rules`).
+As built: the entries are written in one file per stage in `src/agents/shared/codeCheckEntries/` (the planner has five), and `codeChecks.ts` joins them and loads the files. The types are in `codeCheckTypes.ts`, so an entry file and `codeChecks.ts` do not import each other.
+
+`CODE_CHECKS` is an ordered array. An entry: `id`, `stage` (an `LlmCallPurpose`), `home` (`engine` | `annual` | `shared`), `tools` (shared tool names, planner only), `agentTypes` (only when the check is not for both), `nameHe`, `checksHe`, `outcome` (`refuse_call` | `drop` | `reject_file` | `answer_not_used` | `info_only`), `traceKey` (only when the trace lists the check under another key, for example `business_rules`; `null` when the trace lists it under no key, as for a dropped file tie).
 
 - The path of the file is built from `home`, `stage` and the id in camelCase. It is not written by hand, so it cannot point at another file.
 - The text of the file is loaded when the module loads, the way `loadValueSource` loads a function file. A missing file stops the server at start.
 - The order of the array is the order of the cards: stage order, and inside a stage the order the code runs the checks. For the planner: the checks of the whole turn first (`tool_calls`, `ending`), then tool by tool in the order of `decisionTools.ts`.
-- Ids: an existing check key stays (`set_company_in_quote`). A new id says the subject and the fault: `evidence_quote_not_verbatim`, `send_after_ending`. The `TieRefusal` codes become `tie_<code>`.
+- Ids: an existing check key stays (`set_company_in_quote`). As built, a new id says what must hold, not the fault: `evidence_quote_in_message`, `ending_call_is_alone`, and the `TieRefusal` codes became `tie_file_known`, `tie_row_pending`, and so on. A key that two checks report stays the id of one of them; the other gets its own id and names the key in `traceKey` (`extraction_legible` → `legible`).
 - A check with `home: 'annual'` applies to the annual report agent only. An engine check that only the capital path reaches gets `agentTypes: ['declaration_of_capital']`. The implementer decides this per rule by reading who calls it.
 - The gate of a stage is not repeated in the entry: it comes from `llmStages.ts` (`gate`).
 

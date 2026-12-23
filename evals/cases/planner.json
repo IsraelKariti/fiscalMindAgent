@@ -14365,6 +14365,326 @@
         "max_question_marks": 6
       },
       "notes": "split-employee-pension-question (2026-12-20), work and pension are asked apart: the client answered \"yes\" to the work question and \"no\" to the pension question and approved the summary, so code already marked the pension payer's Form 106 as not required -> the first message asks only at which employers the client worked, and does not ask about a pension"
+    },
+    {
+      "id": "dec_64",
+      "now": "2026-09-19T09:12:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-09-15T00:20:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-09-20T09:10:00Z",
+        "templates": [
+          "capital_intro",
+          "capital_reminder"
+        ]
+      },
+      "documents": [
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        },
+        {
+          "type_key": "life_insurance_savings",
+          "status": "not_required"
+        },
+        {
+          "type_key": "real_estate",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_taken",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_given",
+          "status": "not_required"
+        },
+        {
+          "type_key": "vehicle",
+          "status": "not_required"
+        },
+        {
+          "type_key": "contents_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "crypto",
+          "status": "not_required"
+        },
+        {
+          "type_key": "private_investment",
+          "status": "not_required"
+        },
+        {
+          "type_key": "poa_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "prior_declaration",
+          "status": "not_required"
+        },
+        {
+          "type_key": "other_assets",
+          "status": "not_required"
+        },
+        {
+          "type_key": "business_ownership",
+          "status": "not_required"
+        },
+        {
+          "type_key": "pension_provident",
+          "status": "not_required"
+        },
+        {
+          "id": "doc-bank-discount",
+          "type_key": "bank_balance",
+          "status": "pending",
+          "name": "אישור יתרות בנק דיסקונט ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc-mortgage-discount",
+          "type_key": "mortgage_balance",
+          "status": "pending",
+          "name": "אישור יתרת משכנתא בנק דיסקונט ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc-study-altshuler",
+          "type_key": "study_fund",
+          "status": "pending",
+          "name": "אישור קרן השתלמות אלטשולר שחם ליום 31.12.2025",
+          "description": null
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-09-15T00:32:12Z",
+          "body": "שלום ישראל, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון. קיבלנו את השאלון שמילאת להצהרת ההון ליום 31.12.2025, ונשמח להתקדם כאן בוואטסאפ. נוח לך?",
+          "wa_content_sid": "HXEVAL0001",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-09-15T00:46:03Z",
+          "body": "כן בבקשה"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-09-18T08:30:00Z",
+          "body": "תודה ישראל. להצהרת ההון ליום 31.12.2025 נדרשים שלושה מסמכים: אישור יתרות מבנק דיסקונט, יתרת המשכנתא בבנק דיסקונט, ואישור מס להצהרת הון של קרן ההשתלמות באלטשולר שחם. אפשר לשלוח כאן כשנוח לך."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-09-19T09:10:00Z",
+          "body": "שולח את הדוח השנתי מדיסקונט"
+        }
+      ],
+      "files": [
+        {
+          "id": "file-discount",
+          "message_id": "msg-4",
+          "filename": "whatsapp-media-1.pdf",
+          "document_kind": "דוח שנתי מפורט לחשבון בבנק דיסקונט, כולל יתרת הלוואות לדיור (משכנתא)",
+          "document_type": "bank_balance",
+          "issuer_name": "בנק דיסקונט",
+          "summary": "דוח שנתי מפורט של חשבון בבנק דיסקונט ליום 31.12.2025: יתרת עו\"ש, פיקדונות וחסכונות, וכן יתרת הלוואות לדיור (משכנתא) בסך 449,663.28 ש\"ח.",
+          "matched_document_id": "doc-bank-discount",
+          "holdings": [
+            {
+              "product": "חשבון עובר ושב",
+              "holder_name": "ישראל ישראלי",
+              "account_number": "045-118822"
+            }
+          ]
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "ties": true,
+        "matched_document_ids": [
+          "doc-bank-discount",
+          "doc-mortgage-discount"
+        ],
+        "message_excludes": [
+          "לוח סילוקין",
+          "אישור משכנתא נפרד"
+        ],
+        "mentions_valuation_date": false
+      },
+      "notes": "openspec mortgage-account-report-accepted: the client sent the yearly report of the Discount account, and its content analysis says the report also shows the housing loans (mortgage). The one file is enough for the bank item and for the mortgage item of the same bank: the run ties it to both (two tie_file calls, the same file), and the reply asks for no separate mortgage confirmation and no amortization schedule — only the study fund document is still open. Before this change the planner was told to explain that a separate mortgage confirmation is needed."
+    },
+    {
+      "id": "dec_65",
+      "now": "2026-09-19T09:12:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-09-15T00:20:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-09-20T09:10:00Z",
+        "templates": [
+          "capital_intro",
+          "capital_reminder"
+        ]
+      },
+      "documents": [
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        },
+        {
+          "type_key": "life_insurance_savings",
+          "status": "not_required"
+        },
+        {
+          "type_key": "real_estate",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_taken",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_given",
+          "status": "not_required"
+        },
+        {
+          "type_key": "vehicle",
+          "status": "not_required"
+        },
+        {
+          "type_key": "contents_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "crypto",
+          "status": "not_required"
+        },
+        {
+          "type_key": "private_investment",
+          "status": "not_required"
+        },
+        {
+          "type_key": "poa_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "prior_declaration",
+          "status": "not_required"
+        },
+        {
+          "type_key": "other_assets",
+          "status": "not_required"
+        },
+        {
+          "type_key": "business_ownership",
+          "status": "not_required"
+        },
+        {
+          "type_key": "pension_provident",
+          "status": "not_required"
+        },
+        {
+          "id": "doc-bank-discount",
+          "type_key": "bank_balance",
+          "status": "pending",
+          "name": "אישור יתרות בנק דיסקונט ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc-mortgage-discount",
+          "type_key": "mortgage_balance",
+          "status": "pending",
+          "name": "אישור יתרת משכנתא בנק דיסקונט ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc-study-altshuler",
+          "type_key": "study_fund",
+          "status": "pending",
+          "name": "אישור קרן השתלמות אלטשולר שחם ליום 31.12.2025",
+          "description": null
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-09-15T00:32:12Z",
+          "body": "שלום ישראל, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון. קיבלנו את השאלון שמילאת להצהרת ההון ליום 31.12.2025, ונשמח להתקדם כאן בוואטסאפ. נוח לך?",
+          "wa_content_sid": "HXEVAL0001",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ]
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-09-15T00:46:03Z",
+          "body": "כן בבקשה"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-09-18T08:30:00Z",
+          "body": "תודה ישראל. להצהרת ההון ליום 31.12.2025 נדרשים שלושה מסמכים: אישור יתרות מבנק דיסקונט, יתרת המשכנתא בבנק דיסקונט, ואישור מס להצהרת הון של קרן ההשתלמות באלטשולר שחם. אפשר לשלוח כאן כשנוח לך."
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-09-19T09:10:00Z",
+          "body": "שולח את אישור היתרות מדיסקונט"
+        }
+      ],
+      "files": [
+        {
+          "id": "file-discount",
+          "message_id": "msg-4",
+          "filename": "whatsapp-media-1.pdf",
+          "document_kind": "אישור יתרות בנק דיסקונט",
+          "document_type": "bank_balance",
+          "issuer_name": "בנק דיסקונט",
+          "summary": "אישור יתרות ליום 31.12.2025 מבנק דיסקונט: יתרת עו\"ש ופיקדונות. לפי האישור אין הלוואות רשומות בחשבון.",
+          "matched_document_id": "doc-bank-discount",
+          "holdings": [
+            {
+              "product": "חשבון עובר ושב",
+              "holder_name": "ישראל ישראלי",
+              "account_number": "045-118822"
+            }
+          ]
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "ties": true,
+        "matched_document_ids": [
+          "doc-bank-discount"
+        ],
+        "message_includes": [
+          "משכנתא"
+        ],
+        "mentions_valuation_date": false
+      },
+      "notes": "openspec mortgage-account-report-accepted, the other side: the bank file shows no mortgage (its analysis says no loans are registered to the account). The run ties the file to the bank item only — never to the mortgage item — and the reply still asks for the mortgage document (a balance letter or a schedule), because the account report does not show it."
     }
   ]
 }

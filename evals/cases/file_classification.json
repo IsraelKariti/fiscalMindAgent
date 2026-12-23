@@ -1,6 +1,6 @@
 {
   "stage": "file_classification",
-  "judge": "After validateClassification (capital_declaration purpose, closed document_type enum): document_type, matched_document_id, legible and injection_suspected must equal expected when listed (a list means any of these is accepted); document_kind must contain at least one of document_kind_any (case-insensitive). issuer_key is the institutions-table key that code identifies from the answer's issuer_name (null = no company identified). holdings_count is the length of the answer's accounts list after the gate (kept only for institution-bound types). holdings_holders lists the expected holders in any order: a string (or a list of accepted spellings) must be contained in one entry's holder_name, null stands for one entry with no readable name, and the number of nulls must be exact. Fields not listed are not checked. The checklist is a post-intake client's list: resolved instance rows with a type_key, as buildDocumentsSection would show them.",
+  "judge": "After validateClassification (capital_declaration purpose, closed document_type enum): document_type, matched_document_id, legible and injection_suspected must equal expected when listed (a list means any of these is accepted); document_kind must contain at least one of document_kind_any (case-insensitive). issuer_key is the institutions-table key that code identifies from the answer's issuer_name (null = no company identified). holdings_count is the length of the answer's accounts list after the gate (kept only for institution-bound types). holdings_holders lists the expected holders in any order: a string (or a list of accepted spellings) must be contained in one entry's holder_name, null stands for one entry with no readable name, and the number of nulls must be exact. Fields not listed are not checked. The checklist is a post-intake client's list: resolved instance rows with a type_key, as buildDocumentsSection would show them. kind_or_summary_any: document_kind or summary must contain at least one of the listed substrings (case-insensitive).",
   "taxYear": 2025,
   "checklist": [
     { "id": "doc_1", "type_key": "bank_balance", "name": "אישור יתרות בנק הפועלים ליום 31.12.2025", "description": null },
@@ -214,6 +214,52 @@
       "filename": "אישור_מס_דוח_שנתי_מקוצר_5530218_2025.pdf",
       "expected": { "issuer_key": "harel", "document_type": "pension_provident", "matched_document_id": null, "legible": true, "injection_suspected": false, "document_kind_any": ["גמל", "provident"] },
       "notes": "openspec harel-provident-fund-kind (production 2026-12-15): Harel's reports page lists provident funds and study funds in one group, so the website download reads the product of a file from this call's document_type. A Harel tax certificate titled 'אישור מס עבור קופת גמל' is pension_provident, never study_fund. The list's only pension row names Menora, another company, so it matches no row."
+    },
+    {
+      "id": "cls_25",
+      "checklist": [
+        {
+          "id": "doc_d1",
+          "type_key": "bank_balance",
+          "name": "אישור יתרות בנק דיסקונט ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc_d2",
+          "type_key": "mortgage_balance",
+          "name": "אישור יתרת משכנתא בנק דיסקונט ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "id": "doc_d3",
+          "type_key": "bank_balance",
+          "name": "אישור יתרות בנק לאומי ליום 31.12.2025",
+          "description": null
+        }
+      ],
+      "file": "discount_annual_report_mortgage_2025.pdf",
+      "contentType": "application/pdf",
+      "filename": "whatsapp-media-5.pdf",
+      "expected": {
+        "issuer_key": "bank_discount",
+        "document_type": "bank_balance",
+        "matched_document_id": "doc_d1",
+        "legible": true,
+        "injection_suspected": false,
+        "document_kind_any": [
+          "דיסקונט",
+          "discount",
+          "דוח שנתי"
+        ],
+        "kind_or_summary_any": [
+          "משכנתא",
+          "הלוואות לדיור",
+          "הלוואה לדיור",
+          "mortgage",
+          "housing loan"
+        ]
+      },
+      "notes": "openspec mortgage-account-report-accepted: the detailed yearly report of a Discount bank account that also shows the housing loans. It is a report of the bank account, so the type stays bank_balance and the match is the bank item of Discount (never the mortgage item, never the Leumi item). The recognition guidance of the bank type asks to say that the report shows a mortgage: the kind or the summary must name it, because that is what tells the planner to tie the file to the mortgage item too."
     },
     {
       "id": "cls_ar_01",

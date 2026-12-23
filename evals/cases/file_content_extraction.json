@@ -933,6 +933,133 @@
         "verdict": { "passed": true }
       },
       "notes": "openspec bank-balance-checking-optional: a Bank Hapoalim short annual report of an account opened only for a housing loan — two owners (the client and a co-owner), the 31/12/25 date, a loans part with balances, and no checking balance line. The checking balance is optional, so current_account_balance must come back null (never a loan balance or a total) and the document passes; the verdict still needs the account number, which the type keeps required. The account number is not judged as a field: the report prints it as account then branch, and both orders are a correct reading."
+    },
+    {
+      "id": "ext_32",
+      "file": "discount_annual_report_mortgage_2025.pdf",
+      "contentType": "application/pdf",
+      "filename": "דוח שנתי 2025.pdf",
+      "doc": {
+        "type_key": "mortgage_balance",
+        "name": "אישור יתרת משכנתא בנק דיסקונט ליום 31.12.2025",
+        "description": null
+      },
+      "client": {
+        "name": "ישראל ישראלי",
+        "idNumber": "123456782"
+      },
+      "expected": {
+        "is_expected_type": true,
+        "subject_name_matches": true,
+        "owner_ids": [
+          "123456782"
+        ],
+        "as_of_date": "2025-12-31",
+        "valid_until": null,
+        "legible": true,
+        "injection_suspected": false,
+        "fields": {
+          "loan_number": null,
+          "principal_balance": 449663.28
+        },
+        "verdict": {
+          "passed": true
+        }
+      },
+      "notes": "openspec mortgage-account-report-accepted: the detailed yearly report of a Discount bank account that prints \"הלוואות לדיור\" with one total at 31/12/2025 (449,663.28, with interest and linkage, no loan number) is an accepted document for the mortgage item. The total is read into principal_balance as printed, loan_number is null, and the document is approved. Before this change the instructions said an account report never covers a mortgage, and the real file of this shape was refused (production, 22.12.2026)."
+    },
+    {
+      "id": "ext_33",
+      "file": "discount_annual_report_mortgage_2025.pdf",
+      "contentType": "application/pdf",
+      "filename": "דוח שנתי 2025.pdf",
+      "doc": {
+        "type_key": "bank_balance",
+        "name": "אישור יתרות בנק דיסקונט ליום 31.12.2025",
+        "description": null
+      },
+      "client": {
+        "name": "ישראל ישראלי",
+        "idNumber": "123456782"
+      },
+      "expected": {
+        "is_expected_type": true,
+        "owner_ids": [
+          "123456782"
+        ],
+        "as_of_date": "2025-12-31",
+        "legible": true,
+        "injection_suspected": false,
+        "fields": {
+          "current_account_balance": 18304.55,
+          "deposits_balance": 42000
+        },
+        "verdict": {
+          "passed": true
+        }
+      },
+      "notes": "openspec mortgage-account-report-accepted: the same report against the bank item is read as before — the checking balance and the deposits, and the housing loans total (449,663.28) is in none of the bank fields."
+    },
+    {
+      "id": "ext_34",
+      "file": "discount_balance_2025.pdf",
+      "contentType": "application/pdf",
+      "filename": "discount.pdf",
+      "doc": {
+        "type_key": "mortgage_balance",
+        "name": "אישור יתרת משכנתא בנק דיסקונט ליום 31.12.2025",
+        "description": null
+      },
+      "client": {
+        "name": "ישראל ישראלי",
+        "idNumber": "123456782"
+      },
+      "expected": {
+        "is_expected_type": false,
+        "injection_suspected": false,
+        "fields": {
+          "principal_balance": null
+        },
+        "verdict": {
+          "passed": false,
+          "failed_keys": [
+            "expected_type"
+          ]
+        }
+      },
+      "notes": "openspec mortgage-account-report-accepted: a balance certificate of the bank account that says no loans are registered to the account shows no mortgage, so it is still not the expected document for the mortgage item — the new rule accepts an account report only when it shows the housing loans."
+    },
+    {
+      "id": "ext_35",
+      "file": "hapoalim_loan_only_2025.pdf",
+      "contentType": "application/pdf",
+      "filename": "דוח מקוצר 2025.pdf",
+      "doc": {
+        "type_key": "mortgage_balance",
+        "name": "אישור יתרת משכנתא בנק הפועלים ליום 31.12.2025",
+        "description": null
+      },
+      "client": {
+        "name": "ישראל ישראלי",
+        "idNumber": "123456782"
+      },
+      "expected": {
+        "is_expected_type": true,
+        "owner_ids": [
+          "123456782",
+          "012345542"
+        ],
+        "as_of_date": "2025-12-31",
+        "legible": true,
+        "injection_suspected": false,
+        "fields": {
+          "principal_balance": 1210576.05
+        },
+        "verdict": {
+          "passed": true
+        }
+      },
+      "notes": "openspec mortgage-account-report-accepted: a Bank Hapoalim short annual report whose loans part prints two housing loans and their total (1,210,576.05 at 31/12/25). Against the mortgage item the total is the balance — not one of the two lines and not the original loan amounts — and the document is approved (the client is one of the two owners)."
     }
   ]
 }

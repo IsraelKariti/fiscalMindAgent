@@ -54,7 +54,7 @@ describe('describeAgentTypeDocuments', () => {
     assert.deepEqual(mortgage.papers, []);
     assert.deepEqual(mortgage.fields, [
       { key: 'loan_number', label: 'מספר הלוואה/תיק', kind: 'text', required: false },
-      { key: 'principal_balance', label: 'יתרת קרן ליום 31.12', kind: 'number', required: true, min: 0 },
+      { key: 'principal_balance', label: 'יתרת המשכנתא ליום 31.12', kind: 'number', required: true, min: 0 },
     ]);
   });
 

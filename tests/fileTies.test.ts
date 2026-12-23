@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { assignFilesToNewRows, companyRefusal, decideCollectOrClaim, filterPairsByCompany, paperRefusal } from '../src/agents/declarationOfCapital/fileTies.js';
+import { assignFilesToNewRows, companyRefusal, decideCollectOrClaim, filterPairsByCompany, paperRefusal, tieTypesAgree } from '../src/agents/declarationOfCapital/fileTies.js';
+import { applicableFilePairs } from '../src/agents/shared/fileEvidence.js';
 import type { Institution } from '../src/agents/declarationOfCapital/institutions.js';
 import type { ClientFileRow, FileAnalysis } from '../src/db/types.js';
 
@@ -68,6 +69,70 @@ describe('companyRefusal', () => {
     // The file's analysed type must be the item's type.
     assert.equal(companyRefusal(file('f', {}, { document_type: 'pension_provident' }), smallFund, false, TABLE), 'type_differs');
     assert.equal(companyRefusal(file('f', {}, { document_type: 'pension_provident' }), smallFund, true, TABLE), 'type_differs');
+  });
+});
+
+// openspec `document-extraction`, "A mortgage balance may be read from a bank
+// account report": the report of a bank account may be tied to a mortgage item.
+describe('a bank account report and a mortgage item', () => {
+  const BANKS: Institution[] = [
+    { key: 'discount', name: 'Discount', aliases: ['דיסקונט', 'Discount'] },
+    { key: 'mizrahi_tefahot', name: 'Mizrahi Tefahot', aliases: ['מזרחי טפחות', 'Mizrahi Tefahot'] },
+  ];
+  const bankReport = (over: Partial<ClientFileRow> = {}) =>
+    file('f-bank', over, { document_kind: 'דוח שנתי מפורט לחשבון', issuer_name: 'בנק דיסקונט לישראל בע"מ', document_type: 'bank_balance' });
+  const bankItem = { id: 'd-bank', name: 'אישור יתרות בנק דיסקונט ליום 31.12.2025', type_key: 'bank_balance' };
+  const mortgageNoBank = { id: 'd-mort', name: 'אישור יתרת משכנתא ליום 31.12.2025', type_key: 'mortgage_balance' };
+  const mortgageDiscount = { id: 'd-mort-disc', name: 'אישור יתרת משכנתא בנק דיסקונט ליום 31.12.2025', type_key: 'mortgage_balance' };
+  const mortgageMizrahi = { id: 'd-mort-miz', name: 'אישור יתרת משכנתא מזרחי טפחות ליום 31.12.2025', type_key: 'mortgage_balance' };
+  const securitiesNoCompany = { id: 'd-sec', name: 'אישור יתרת תיק ניירות ערך ליום 31.12.2025', type_key: 'securities_portfolio' };
+
+  it('the types of a tie agree when they are equal, or for a bank file with a mortgage item', () => {
+    assert.equal(tieTypesAgree('study_fund', 'study_fund'), true);
+    assert.equal(tieTypesAgree('bank_balance', 'mortgage_balance'), true);
+    // One direction only: a mortgage letter is not a report of the bank account.
+    assert.equal(tieTypesAgree('mortgage_balance', 'bank_balance'), false);
+    assert.equal(tieTypesAgree('bank_balance', 'securities_portfolio'), false);
+    assert.equal(tieTypesAgree('bank_balance', 'loan_taken'), false);
+    assert.equal(tieTypesAgree(undefined, 'mortgage_balance'), false);
+    assert.equal(tieTypesAgree(null, 'mortgage_balance'), false);
+    assert.equal(tieTypesAgree('bank_balance', null), false);
+  });
+
+  it('a mortgage item that names no bank takes the bank file, without the client\'s words', () => {
+    assert.equal(companyRefusal(bankReport(), mortgageNoBank, false, BANKS), null);
+    assert.equal(companyRefusal(bankReport(), mortgageNoBank, true, BANKS), null);
+  });
+
+  it('a mortgage item of the same bank takes the bank file; one of another bank never does', () => {
+    assert.equal(companyRefusal(bankReport(), mortgageDiscount, false, BANKS), null);
+    assert.equal(companyRefusal(bankReport(), mortgageMizrahi, false, BANKS), 'companies_differ');
+    assert.equal(companyRefusal(bankReport(), mortgageMizrahi, true, BANKS), 'companies_differ');
+  });
+
+  it('another item that names no company still refuses the bank file: the types differ', () => {
+    assert.equal(companyRefusal(bankReport(), securitiesNoCompany, false, BANKS), 'type_differs');
+  });
+
+  it('a bank file already filed under the bank item is still tied to the mortgage item of the same bank', () => {
+    const filed = bankReport({ client_document_id: 'd-bank' });
+    const fileById = new Map([['f-bank', filed]]);
+    const pairs = [
+      { file_id: 'f-bank', document_id: 'd-bank', evidence: null },
+      { file_id: 'f-bank', document_id: 'd-mort-disc', evidence: null },
+    ];
+    const applicable = applicableFilePairs(pairs, fileById, new Set(['d-bank', 'd-mort-disc']));
+    assert.deepEqual(applicable, pairs);
+    const result = filterPairsByCompany(applicable, fileById, [bankItem, mortgageDiscount], BANKS);
+    assert.deepEqual(result.allowed, pairs);
+    assert.deepEqual(result.refused, []);
+  });
+
+  it('a mortgage row created in this cycle does not take the bank file: that rule is unchanged', () => {
+    const fileById = new Map([['f-bank', bankReport()]]);
+    const result = assignFilesToNewRows([{ row: { ...mortgageDiscount, status: 'pending' }, fileIds: ['f-bank'] }], fileById, BANKS);
+    assert.deepEqual(result.pairs, []);
+    assert.deepEqual(result.refused, [{ file_id: 'f-bank', document_id: 'd-mort-disc', reason: 'type_differs' }]);
   });
 });
 

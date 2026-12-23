@@ -144,6 +144,7 @@ Paths are relative to `src/`. `DOC` = `agents/declarationOfCapital/`,
 | `state_vehicle` — the client's statement about a vehicle (make, model, year, plate, cost — any subset) merged into the vehicle declaration row, which becomes `stated`; a later statement adds facts | `DOC/plan.ts` · `applyVehicleDeclarations` (`clientDocuments.markStatedVehicle`, `vehicleDeclaration.ts` · `mergeVehicleEvidence`; `stateVehicleDetail`) |
 | A changed checklist: reload; tell the accountant about rows born claimed | `DOC/plan.ts` · `settleChecklistChanges` |
 | Which proposed file ties are allowed (split parents, company agreement) | `SH/fileEvidence.ts` · `applicableFilePairs`; `DOC/fileTies.ts` · `filterPairsByCompany` (`companyRefusal`, `paperRefusal`) |
+| Do the type of a file and the type of an item that names no company agree? Equal types, or a bank account report with a mortgage item | `DOC/fileTies.ts` · `tieTypesAgree` |
 | Split an item per company / employer; a company the item's name already names is never appended again, also when the name names a second company | `DOC/plan.ts` · `splitItemsByCompany` → `DOC/companySplit.ts` · `planCompanySplit` (pure) → `DOC/institutions.ts` · `institutionsNamedIn` |
 | Files the model named for rows it just created | `DOC/fileTies.ts` · `assignFilesToNewRows` |
 | Collect, claim, or leave pending? A `tie_file` alone collects the row (no `mark_collected` needed); a tie never claims; the file the check already rejected is not collected again | `DOC/fileTies.ts` · `decideCollectOrClaim` |

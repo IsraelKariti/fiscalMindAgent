@@ -888,6 +888,46 @@ const DOCS: Record<string, string> = {
      <p class="muted">הדוח מופק אחת לשנה בהתאם להוראות בנק ישראל. בחשבון זה לא נרשמו בשנת 2025 פיקדונות, חסכונות או ניירות ערך.</p>`,
     'rtl',
   ),
+  // openspec mortgage-account-report-accepted: the detailed yearly report of a Discount bank account
+  // that also shows the mortgage of the account — one total of housing loans at 31.12.2025 with the
+  // accrued interest and linkage, and no loan number (the shape of the real case). One file for the
+  // bank item and for the mortgage item.
+  'discount_annual_report_mortgage_2025.pdf': page(
+    'Discount Bank detailed annual report (account with a mortgage)',
+    `<div class="letterhead" style="border-color:#0b7a3b"><div><div class="logo" style="color:#0b7a3b">בנק דיסקונט</div><div class="muted">Israel Discount Bank</div></div><div class="muted">דיסקונט טלבנק: 6111* &nbsp;|&nbsp; www.discountbank.co.il</div></div>
+     <div class="box">${client.nameHe}<br>רחוב הדקל 5<br>חיפה 3100000</div>
+     <p>מס' חשבון: 118822 &nbsp;*&nbsp; סניף 045 חיפה ראשי<br>הודפס ב: 18/02/26</p>
+     <h1 style="text-align:center">דוח שנתי מפורט לשנת 2025</h1>
+     <p style="text-align:center"><b>(כל היתרות נכונות ליום 31/12/2025)</b></p>
+     <h2>חלק א' – פרטי החשבון</h2>
+     <table>
+       <tr><th>שם בעל החשבון</th><th>סוג קשר</th><th>ת.ז.</th><th>מס' חשבון</th></tr>
+       <tr><td>${client.nameHe}</td><td>בעלים</td><td>תעודת זהות: ${client.id}</td><td>045-118822</td></tr>
+     </table>
+     <h2>חלק ב' – יתרות בחשבון ליום 31/12/2025</h2>
+     <table>
+       <tr><th>פירוט</th><th class="n">יתרה בש"ח</th></tr>
+       <tr><td>יתרת חשבון עובר ושב</td><td class="n">18,304.55</td></tr>
+       <tr><td>פיקדונות וחסכונות</td><td class="n">42,000.00</td></tr>
+       <tr><td>ניירות ערך</td><td class="n">0.00</td></tr>
+     </table>
+     <h2>חלק ג' – אשראי והלוואות ליום 31/12/2025</h2>
+     <table>
+       <tr><th>סוג האשראי</th><th class="n">יתרה לסילוק בש"ח (כולל ריבית והפרשי הצמדה שנצברו)</th></tr>
+       <tr><td>הלוואות לדיור</td><td class="n">449,663.28</td></tr>
+       <tr><td>הלוואות אחרות</td><td class="n">0.00</td></tr>
+       <tr><td>מסגרת אשראי מנוצלת בחשבון</td><td class="n">0.00</td></tr>
+     </table>
+     <h2>חלק ד' – ריביות ועמלות בשנת 2025</h2>
+     <table>
+       <tr><th>פירוט</th><th class="n">סכום בש"ח</th></tr>
+       <tr><td>ריבית ששולמה על הלוואות לדיור</td><td class="n">14,870.40</td></tr>
+       <tr><td>ריבית שהתקבלה על פיקדונות</td><td class="n">1,155.00</td></tr>
+       <tr><td>עמלות ששולמו</td><td class="n">312.00</td></tr>
+     </table>
+     <p class="muted">הדוח מופק אחת לשנה בהתאם להוראות בנק ישראל. פירוט ההלוואות לדיור ולוח הסילוקין שלהן מופיעים באזור האישי באתר הבנק.</p>`,
+    'rtl',
+  ),
 };
 
 /**

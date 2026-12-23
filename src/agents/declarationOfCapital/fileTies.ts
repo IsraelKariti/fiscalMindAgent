@@ -17,6 +17,26 @@ import type { ClientDocumentRow, ClientFileRow } from '../../db/types.js';
 
 type TieDocument = Pick<ClientDocumentRow, 'id' | 'name' | 'type_key'> & Partial<Pick<ClientDocumentRow, 'paper_key'>>;
 
+/**
+ * The item types a file of one analysed type may prove beside its own type.
+ * The report of a bank account may show the mortgage of the account (openspec
+ * `document-extraction`, "A mortgage balance may be read from a bank account
+ * report"); whether this file does is decided by the file check, not here.
+ */
+const ITEM_TYPES_A_FILE_TYPE_ALSO_PROVES: Readonly<Record<string, readonly string[]>> = {
+  bank_balance: ['mortgage_balance'],
+};
+
+/**
+ * Do the analysed type of a file and the type of a list item agree for a tie?
+ * Equal types agree, and so does a pair of the table above. Asked only for an
+ * item that names no company (openspec `unlisted-files`).
+ */
+export function tieTypesAgree(fileType: string | null | undefined, itemType: string | null): boolean {
+  if (!fileType || !itemType) return false;
+  return fileType === itemType || (ITEM_TYPES_A_FILE_TYPE_ALSO_PROVES[fileType] ?? []).includes(itemType);
+}
+
 /** Why code refused a tie; shown in the step detail. */
 export type TieRefusal =
   | 'companies_differ'
@@ -43,7 +63,7 @@ export function paperRefusal(file: ClientFileRow, doc: TieDocument): TieRefusal 
 /**
  * The company check of one tie; null = allowed. Items of other types are never
  * refused here. An item that names no company is tied on the type agreement
- * instead, so that case alone also checks the file's analysed type.
+ * instead (`tieTypesAgree`), so that case alone also checks the file's analysed type.
  */
 export function companyRefusal(
   file: ClientFileRow,
@@ -54,7 +74,7 @@ export function companyRefusal(
 ): TieRefusal | null {
   if (!isInstitutionBound(doc.type_key)) return null;
   const comparison = compareCompanies(file.analysis?.issuer_name, doc.name, institutions);
-  if (comparison.verdict === 'item_unidentified' && file.analysis?.document_type !== doc.type_key) return 'type_differs';
+  if (comparison.verdict === 'item_unidentified' && !tieTypesAgree(file.analysis?.document_type, doc.type_key)) return 'type_differs';
   if (tieAllowedByCompany(comparison, hasEvidence)) return null;
   return comparison.verdict === 'different' ? 'companies_differ' : 'company_unidentified_no_client_quote';
 }

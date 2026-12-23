@@ -397,6 +397,8 @@ interface AnalyzeFileCase {
     injection_suspected?: boolean;
     /** document_kind must contain one of these (case-insensitive). */
     document_kind_any?: string[];
+    /** document_kind or summary must contain one of these (case-insensitive): what the planner reads of the file must say it. */
+    kind_or_summary_any?: string[];
     /** The institutions-table key code identifies from the answer's issuer_name (null = none identified). */
     issuer_key?: string | null;
     /** How many accounts / policies the answer's holdings list must hold (after the gate's type filter). */
@@ -473,6 +475,15 @@ const analyzeFile: StageAdapter<AnalyzeFileCase, AnalyzeFileCtx> = {
         expected: e.document_kind_any,
         actual: a.document_kind,
         pass: e.document_kind_any.some((k) => kind.includes(k.toLowerCase())),
+      });
+    }
+    if (e.kind_or_summary_any) {
+      const text = `${a.document_kind ?? ''}\n${a.summary ?? ''}`.toLowerCase();
+      checks.push({
+        key: 'kind_or_summary',
+        expected: e.kind_or_summary_any,
+        actual: { document_kind: a.document_kind, summary: a.summary },
+        pass: e.kind_or_summary_any.some((k) => text.includes(k.toLowerCase())),
       });
     }
     return {
@@ -803,6 +814,8 @@ interface DecideCase {
     new_instance_file_ids?: string[];
     /** Exactly the file ids the decision pairs with an existing document (matched_files). */
     matched_file_ids?: string[];
+    /** Exactly the existing documents the decision pairs a file with (matched_files), each once: one file may close several items. */
+    matched_document_ids?: string[];
     /** Row id -> amount: exactly the existing items the decision states a chat cost on (stated_costs), with the amount (openspec `chat-stated-cost`). */
     stated_costs?: Record<string, number>;
     /** Exactly the amounts stated on instances the decision creates (an instance's stated_cost), order-free. */
@@ -1464,6 +1477,11 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       const paired = decision.matched_files.map((m) => m.file_id).sort();
       const wanted = e.matched_file_ids.slice().sort();
       checks.push({ key: 'matched_file_ids', expected: wanted, actual: paired, pass: JSON.stringify(wanted) === JSON.stringify(paired) });
+    }
+    if (e.matched_document_ids !== undefined) {
+      const paired = [...new Set(decision.matched_files.map((m) => m.document_id))].sort();
+      const wanted = e.matched_document_ids.slice().sort();
+      checks.push({ key: 'matched_document_ids', expected: wanted, actual: paired, pass: JSON.stringify(wanted) === JSON.stringify(paired) });
     }
     if (e.stated_costs !== undefined) {
       const sortKeys = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));

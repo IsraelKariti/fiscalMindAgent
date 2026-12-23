@@ -664,62 +664,10 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                 </div>
               )}
 
-              {/* Which parts of the first turn were read from the prompt cache (openspec `planner-cache-block-map`). */}
-              {call.cacheMap && (
-                <ModalSection title={t.cacheMapTitle}>
-                  <CacheMapSection map={call.cacheMap} />
-                </ModalSection>
-              )}
-
-              {/* The provider's own usage report, unchanged, one block per model turn. */}
-              <ModalSection title={t.adminLlmCallRawUsage}>
-              {call.rawUsage && call.rawUsage.length > 0 ? (
-                call.rawUsage.map((block, i) => (
-                  <div key={i} className="llm-pane-full">
-                    {call.rawUsage!.length > 1 && (
-                      <span className="muted">
-                        {t.adminLlmCallRawUsageTurn} {i + 1}
-                      </span>
-                    )}
-                    <CallPane tone="schema" text={JSON.stringify(block, null, 2)} ltr mono copyTitle={t.copyText} />
-                  </div>
-                ))
-              ) : (
-                <p className="muted">{t.adminLlmCallRawUsageNone}</p>
-              )}
-              </ModalSection>
-
               {/* The request body exactly as the provider received it, planner calls only (openspec `llm-call-modal-raw-payload`). */}
               {call.purpose === RAW_PAYLOAD_PURPOSE && (
                 <ModalSection title={t.adminLlmCallPayload}>
                   <RawPayloadSection key={call.id} callId={call.id} />
-                </ModalSection>
-              )}
-
-              {call.request?.systemInstruction && (
-                // The prompt files are markdown: render it, keep the raw text behind the copy button of the title row.
-                <ModalSection title={t.adminLlmCallSystemInstruction} action={<CopyButton text={call.request.systemInstruction} title={t.copyText} />}>
-                  <div className="llm-pane-wrap">
-                    <MarkdownPane tone="system" text={call.request.systemInstruction} />
-                  </div>
-                </ModalSection>
-              )}
-
-              {history.length > 0 && (
-                <ModalSection title={t.adminLlmCallHistory}>
-                  {history.map((turn, i) => (
-                    <div key={i} className="llm-history-turn">
-                      <span className="badge badge-neutral mono">{turn.role}</span>
-                      <QueryPane text={turn.text} />
-                    </div>
-                  ))}
-                </ModalSection>
-              )}
-
-              {/* A call of several turns shows the prompt as the query of turn 1, below. */}
-              {!byTurn && (
-                <ModalSection title={t.adminLlmCallQuery}>
-                  <QueryPane text={query} />
                 </ModalSection>
               )}
 
@@ -772,6 +720,58 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                       ))}
                     </details>
                   )}
+                </ModalSection>
+              )}
+
+              {call.request?.systemInstruction && (
+                // The prompt files are markdown: render it, keep the raw text behind the copy button of the title row.
+                <ModalSection title={t.adminLlmCallSystemInstruction} action={<CopyButton text={call.request.systemInstruction} title={t.copyText} />}>
+                  <div className="llm-pane-wrap">
+                    <MarkdownPane tone="system" text={call.request.systemInstruction} />
+                  </div>
+                </ModalSection>
+              )}
+
+              {history.length > 0 && (
+                <ModalSection title={t.adminLlmCallHistory}>
+                  {history.map((turn, i) => (
+                    <div key={i} className="llm-history-turn">
+                      <span className="badge badge-neutral mono">{turn.role}</span>
+                      <QueryPane text={turn.text} />
+                    </div>
+                  ))}
+                </ModalSection>
+              )}
+
+              {/* A call of several turns shows the prompt as the query of turn 1, below. */}
+              {!byTurn && (
+                <ModalSection title={t.adminLlmCallQuery}>
+                  <QueryPane text={query} />
+                </ModalSection>
+              )}
+
+              {/* The provider's own usage report, unchanged, one block per model turn. */}
+              <ModalSection title={t.adminLlmCallRawUsage}>
+              {call.rawUsage && call.rawUsage.length > 0 ? (
+                call.rawUsage.map((block, i) => (
+                  <div key={i} className="llm-pane-full">
+                    {call.rawUsage!.length > 1 && (
+                      <span className="muted">
+                        {t.adminLlmCallRawUsageTurn} {i + 1}
+                      </span>
+                    )}
+                    <CallPane tone="schema" text={JSON.stringify(block, null, 2)} ltr mono copyTitle={t.copyText} />
+                  </div>
+                ))
+              ) : (
+                <p className="muted">{t.adminLlmCallRawUsageNone}</p>
+              )}
+              </ModalSection>
+
+              {/* Which parts of the first turn were read from the prompt cache (openspec `planner-cache-block-map`). */}
+              {call.cacheMap && (
+                <ModalSection title={t.cacheMapTitle}>
+                  <CacheMapSection map={call.cacheMap} />
                 </ModalSection>
               )}
 

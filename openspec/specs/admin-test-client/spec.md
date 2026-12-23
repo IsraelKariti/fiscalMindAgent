@@ -44,7 +44,7 @@ Submitting SHALL create a client on the accountant's agent instance marked as a 
 
 #### Scenario: Created paused with a held draft
 - **WHEN** a test client is created on an instance whose first-message approval is on
-- **THEN** the workspace shows it paused, with every catalog item in intake state for its year, and shortly after a drafted first message with the paused note and a Resume button
+- **THEN** the workspace shows it paused, with every catalog item in intake state for its year, and shortly after the paused line with a Resume button; pressing Resume opens the modal that shows the drafted first message
 
 #### Scenario: Created running with a scheduled first message
 - **WHEN** a test client is created on an instance whose first-message approval is off

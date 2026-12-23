@@ -22,7 +22,7 @@ The workspace's client read SHALL say, for the next scheduled message, whether t
 - **THEN** the client read reports the scheduled message as not awaiting approval
 
 ### Requirement: The timeline shows that the message waits for the admin
-When the next scheduled message awaits admin approval, the scheduled bubble SHALL carry an "awaiting admin approval" (ממתינה לאישור מנהל) badge for every viewer, accountant and admin alike. When the worker already held the message, the note under the bubble SHALL say in Hebrew that the planned time passed and the message waits for the admin's approval, instead of showing only a time. The badge SHALL stay while the client is paused.
+When the next scheduled message awaits admin approval, the scheduled bubble SHALL carry an "awaiting admin approval" (ממתינה לאישור מנהל) badge for every viewer, accountant and admin alike. When the worker already held the message, the note under the bubble SHALL say in Hebrew that the planned time passed and the message waits for the admin's approval, instead of showing only a time. While the client is paused the timeline shows no scheduled bubble (capability `conversation-pause`), so the badge SHALL be shown in the modal that Resume opens, beside the text of the message.
 
 #### Scenario: Accountant sees a pending draft
 - **WHEN** an accountant opens a client whose scheduled message awaits approval and whose planned time is still ahead
@@ -38,7 +38,7 @@ When the next scheduled message awaits admin approval, the scheduled bubble SHAL
 
 #### Scenario: Paused client with a pending draft
 - **WHEN** the accountant paused the client while its draft awaited approval
-- **THEN** the paused bubble keeps the awaiting-approval badge next to the paused note
+- **THEN** the timeline shows the paused line without the badge, and the modal that Resume opens shows the message with the awaiting-approval badge
 
 ### Requirement: No "Send now" control on a message that waits for the admin
 When the next scheduled message awaits admin approval (pending or already held), the scheduled bubble SHALL NOT offer the "Send now" control; the badge explains the state. Once the admin approved the draft, the control SHALL be offered again.
@@ -75,4 +75,4 @@ When the worker already held the next scheduled message (its planned time arrive
 
 #### Scenario: Client paused before the hold
 - **WHEN** the accountant paused the client while the message awaited approval, and the planned time then passed
-- **THEN** the bubble shows the paused note with the resume control, as today; nothing in this requirement changes the paused bubble
+- **THEN** the timeline shows the paused line with the resume control, as for any paused client; nothing in this requirement changes the paused line

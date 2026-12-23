@@ -547,7 +547,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
   const toolCalls = answerItems;
   // A tool loop (every turn's calls answered with their results, until a terminal call): the rule in the request, the turn on every item.
   const continuation = continuationOf(call?.request?.continuation);
-  // A call of several turns is shown turn by turn: the query each turn received, then its answer (openspec `planner-answer-tools`).
+  // A call of several turns is shown turn by turn: what each turn received, then its answer (openspec `planner-answer-tools`). The prompt of turn 1 is drawn in the query box, not in the turn.
   const turns = answerItems ? callTurnsOf(query, answerItems, continuation?.correctiveNote ?? null, call?.turnUsage?.length ?? 0) : [];
   const turnCount = answerItems ? turns.length : 0;
   const byTurn = turnCount > 1;
@@ -743,12 +743,10 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                 </ModalSection>
               )}
 
-              {/* A call of several turns shows the prompt as the query of turn 1, below. */}
-              {!byTurn && (
-                <ModalSection title={t.adminLlmCallQuery}>
-                  <QueryPane text={query} />
-                </ModalSection>
-              )}
+              {/* Every call has its query box, a call of several turns too: turn 1 of the answer points here (openspec `llm-call-modal-own-query-section`). */}
+              <ModalSection title={t.adminLlmCallQuery}>
+                <QueryPane text={query} />
+              </ModalSection>
 
               {/* The provider's own usage report, unchanged, one block per model turn. */}
               <ModalSection title={t.adminLlmCallRawUsage}>
@@ -793,7 +791,8 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                     <span className="llm-turn-part">{t.adminLlmCallTurnQuery}</span>
                     {turn.turn > 1 && <p className="muted llm-sent-note">{t.adminLlmCallTurnAlsoAbove}</p>}
                     {turn.query.kind === 'prompt' ? (
-                      <QueryPane text={turn.query.text} />
+                      // The prompt is shown once, in the query box above the answer.
+                      <p className="muted llm-sent-note">{t.adminLlmCallTurnQueryAbove}</p>
                     ) : turn.query.kind === 'results' ? (
                       turn.query.results.map((r, i) => (
                         <div key={i} className="llm-stage-tool">

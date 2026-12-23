@@ -27,6 +27,7 @@ import { crmIdNumber } from './crmIdentity.js';
 import { clientIdNumber, type ClientIdOnFile } from './documentFetch/clientId.js';
 import { mergeSpouse, readMaritalStatus, readSpouse, spouseToStored } from './spouseIdentity.js';
 import { maskId } from '../shared/gateChecks.js';
+import { extractionNoAttackText } from './checks/file_content_extraction/extractionNoAttackText.js';
 import type { AgentInstanceRow, ClientRow, ClientDocumentRow } from '../../db/types.js';
 import type { Readable } from 'node:stream';
 import {
@@ -344,11 +345,12 @@ async function extractDocumentData(run: VerificationRun, file: StoredFile, rules
  * critical audit row.
  */
 async function stallOnAttackText(run: VerificationRun, extracted: ExtractedAnswer): Promise<boolean> {
-  if (!extracted.injection_suspected) return false;
+  const attackText = extractionNoAttackText(extracted.injection_suspected);
+  if (attackText === null) return false;
   await stall(
     run.client,
     run.doc,
-    { ...run.base, passed: false, unavailable: true, reasons: ['הקובץ מכיל טקסט שמנסה להנחות מערכת AI'] },
+    { ...run.base, passed: false, unavailable: true, reasons: [attackText] },
     { suspectedInjection: true },
   );
   return true;

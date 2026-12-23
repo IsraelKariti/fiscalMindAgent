@@ -19,7 +19,7 @@ For every task of this group: each rule becomes one function in its own file und
 
 - [x] 3.1 `injectionScanRules.ts` → `src/agents/shared/checks/injection_detection_llm/`; `splitFileRules.ts` and `analyzeFileRules.ts` → `declarationOfCapital/checks/file_splitting/` and `checks/file_classification/`; verify as stated above
 - [x] 3.2 `formIntakeRules.ts` → `checks/questionnaire_schema_mapping/`, one file per drop reason; verify as stated above
-- [ ] 3.3 The file check (`verifyChecks.ts`, `spouseIdentity.ts`, the checks of the `documentTypes/` modules) → `checks/file_content_extraction/`, one file per check key, with `info_only` for `spouse_adopted` and `co_owners`; the skip notes stay in the code that runs the checks; verify as stated above
+- [x] 3.3 The file check (`verifyChecks.ts`, `spouseIdentity.ts`, the checks of the `documentTypes/` modules) → `checks/file_content_extraction/`, one file per check key, with `info_only` for `spouse_adopted` and `co_owners`; the skip notes stay in the code that runs the checks; verify as stated above
 - [ ] 3.4 `decisionSchema.ts`, first half (message, website download, evidence, proof by file, resolutions, instances) → `checks/planner/`; verify as stated above
 - [ ] 3.5 `decisionSchema.ts`, second half (company, stated cost, stated vehicle, added instances, retirements, team question) and `vehicleDeclaration.ts` → `checks/planner/`, keeping the existing keys as ids; verify as stated above
 - [ ] 3.6 `decisionJudge.ts` → `checks/planner/`; verify as stated above

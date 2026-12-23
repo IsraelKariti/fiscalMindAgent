@@ -1,5 +1,11 @@
 import { maskId } from '../shared/gateChecks.js';
 import type { CheckResult, PartyRole } from './verifyChecks.js';
+import { clientIdOnFile } from './checks/file_content_extraction/clientIdOnFile.js';
+import { coOwners as coOwnersOf } from './checks/file_content_extraction/coOwners.js';
+import { idMatchesClient } from './checks/file_content_extraction/idMatchesClient.js';
+import { ownerIdMayBeSpouse } from './checks/file_content_extraction/ownerIdMayBeSpouse.js';
+import { spouseAdopted } from './checks/file_content_extraction/spouseAdopted.js';
+import { subject } from './checks/file_content_extraction/subject.js';
 
 /**
  * The one spouse a declaration-of-capital client may have (openspec
@@ -244,13 +250,9 @@ export function resolveParty(party: PartyInput, ctx: IdentityContext): ResolvedP
   if (spouseId !== '' && printed === spouseId) return { party, kind: 'spouse', idUncompared: false, reason: null };
   if (ctx.clientId === '') return { party, kind: byName(), idUncompared: true, reason: null };
 
-  const nobody = (reason: string): ResolvedParty => ({ party, kind: 'nobody', idUncompared: false, reason });
-  if (!party.printedIdValid) return nobody('מספר תעודת הזהות במסמך אינו של הלקוח ואינו של בן/בת הזוג הרשומים');
-  if (spouseId !== '') return nobody('מספר תעודת הזהות במסמך אינו של הלקוח ואינו של בן/בת הזוג הרשומים — המסמך שייך לאדם אחר');
-  if (ctx.maritalStatus === 'not_married') return nobody('מספר תעודת הזהות במסמך אינו של הלקוח, והלקוח רשום כלא נשוי');
-  if (spouseName && (!party.name || !namesLooselyMatch(party.name, spouseName))) {
-    return nobody(`המסמך רשום על שם "${party.name ?? NOT_STATED_HE}" ואינו תואם את שם בן/בת הזוג הרשומים ("${spouseName}")`);
-  }
+  const nameFitsSpouse = !!spouseName && !!party.name && namesLooselyMatch(party.name, spouseName);
+  const stranger = ownerIdMayBeSpouse(party, spouseId, ctx.maritalStatus, spouseName, nameFitsSpouse);
+  if (stranger !== null) return { party, kind: 'nobody', idUncompared: false, reason: stranger };
   return { party, kind: 'adoptable', idUncompared: false, reason: null };
 }
 
@@ -305,7 +307,7 @@ export function resolveDocumentOwners(parties: readonly PartyInput[], ctx: Ident
   const clientHit = owners.some((o) => o.kind === 'client');
   const spouseHit = owners.some((o) => o.kind === 'spouse') || adopt !== null;
   const matched: IdentityVerdict['matched'] = clientHit && spouseHit ? 'both' : clientHit ? 'client' : spouseHit ? 'spouse' : null;
-  const coOwners = matched !== null ? owners.filter((o) => o.kind === 'nobody' || (o.kind === 'adoptable' && o !== adoptedOwner)) : [];
+  const coOwners = coOwnersOf(owners, matched !== null, adoptedOwner);
 
   const ownerInputs = owners.map((o) => o.party);
   const withId = owners.filter((o) => o.party.printedId !== '');
@@ -323,53 +325,34 @@ export function resolveDocumentOwners(parties: readonly PartyInput[], ctx: Ident
 
   // --- subject -------------------------------------------------------------
   if (ctx.subjectMatch) {
-    if (owners.length === 0) {
-      add('subject', false, 'שם בעל המסמך אינו מופיע במסמך ולא ניתן לוודא שהוא שייך ללקוח', NOT_STATED_HE, expectedOnFile);
-    } else if (matched !== null) {
-      add('subject', true, '', renderParties(ownerInputs), acceptedFor);
-    } else {
-      const contradicted = owners.find((o) => o.reason !== null);
-      const named = owners.map((o) => o.party.name ?? NOT_STATED_HE).join(', ');
-      add(
-        'subject',
-        false,
-        contradicted
-          ? `המסמך רשום על שם "${named}" עם תעודת זהות שאינה של הלקוח ואינה של בן/בת הזוג`
-          : `המסמך רשום על שם "${named}" ואינו תואם את שם הלקוח${spouseName ? ' או את שם בן/בת הזוג' : ''}`,
-        renderParties(ownerInputs),
-        expectedOnFile,
-      );
-    }
+    const fault = subject(owners, matched !== null, spouseName);
+    const observed = owners.length === 0 ? NOT_STATED_HE : renderParties(ownerInputs);
+    add('subject', fault === null, fault ?? '', observed, fault === null ? acceptedFor : expectedOnFile);
   }
 
   // --- id_matches_client / spouse_adopted / co_owners / client_id_on_file ---
   if (withId.length > 0) {
     const observedIds = withId.map((o) => maskId(normalizeId(o.party.printedId))).join(' · ');
     const comparable = withId.some((o) => !o.idUncompared);
-    if (matched !== null && comparable) {
+    const idFault = idMatchesClient(
+      matched !== null && comparable,
+      withId.find((o) => o.reason !== null)?.reason ?? null,
+      owners.length > 1 && withId.some((o) => o.kind === 'adoptable'),
+    );
+    if (idFault === null) {
       const matchedBy: string[] = [];
       if (clientHit) matchedBy.push(describePerson('client', ctx.clientId, ctx.clientIdSource));
       if (adopt) matchedBy.push(describePerson('spouse', adopt.idNumber, 'document'));
       else if (spouseHit) matchedBy.push(describePerson('spouse', spouseId, ctx.spouse.idSource));
       add('id_matches_client', true, '', observedIds, matchedBy.join(' / '));
-      if (adopt) add('spouse_adopted', true, '', maskId(adopt.idNumber), adopt.name ?? 'name unknown');
+      if (adopt) add('spouse_adopted', true, '', spouseAdopted(adopt), adopt.name ?? 'name unknown');
     } else if (ctx.clientId !== '') {
-      const reason =
-        withId.find((o) => o.reason !== null)?.reason ??
-        (owners.length > 1 && withId.some((o) => o.kind === 'adoptable')
-          ? 'המסמך רשום על שם כמה בעלים, ואין שם בן/בת זוג רשום שלפיו ניתן לזהות מי מהם בן/בת הזוג'
-          : 'מספר תעודת הזהות במסמך אינו תואם את זה הרשום ללקוח');
-      add('id_matches_client', false, reason, observedIds, onFileDescription());
+      add('id_matches_client', false, idFault, observedIds, onFileDescription());
     } else {
       // Nothing to compare against: reported so the trace shows why, but it
       // never decides the verdict (verifyChecks filters it) — an accountant's
       // CRM card without an id must not stall every document.
-      add(
-        'client_id_on_file',
-        false,
-        'ללקוח אין מספר תעודת זהות רשום — לא בפרטי הכניסה לרשות המסים ולא בכרטיס ה-CRM ב-monday — ולכן לא ניתן היה להשוות את המספרים שבמסמך',
-        'none',
-      );
+      add('client_id_on_file', false, clientIdOnFile(ctx.clientId) ?? '', 'none');
     }
   }
   if (coOwners.length > 0) add('co_owners', true, '', renderParties(coOwners.map((o) => o.party)));

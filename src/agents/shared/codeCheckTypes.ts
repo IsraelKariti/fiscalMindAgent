@@ -51,6 +51,10 @@ export interface CodeCheckEntry {
   /** Hebrew: one line on what the check checks. */
   checksHe: string;
   outcome: CodeCheckOutcome;
-  /** The key the conversation trace lists the check under, when it is not the id (a planner rule under `business_rules`). */
-  traceKey?: string;
+  /**
+   * The key the conversation trace lists the check under, when it is not the
+   * id (a planner rule under `business_rules`). null = the trace lists the
+   * check under no key.
+   */
+  traceKey?: string | null;
 }

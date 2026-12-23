@@ -53,6 +53,8 @@ const RULE_FILES = [
   'src/agents/declarationOfCapital/splitFileRules.ts',
   'src/agents/declarationOfCapital/analyzeFileRules.ts',
   'src/agents/declarationOfCapital/formIntakeRules.ts',
+  'src/agents/declarationOfCapital/verifyChecks.ts',
+  'src/agents/declarationOfCapital/spouseIdentity.ts',
 ];
 
 /** The shapes a failure text takes when it is written straight into the code that runs the checks. */
@@ -62,6 +64,8 @@ const BARE_TEXT: { name: string; pattern: RegExp }[] = [
   { name: 'refuse(<text>)', pattern: /\brefuse\(\s*[`'"]/g },
   { name: 'dropped.push(<text>)', pattern: /dropped\.push\(\s*[`'"]/g },
   { name: "check('key', passed, <text>)", pattern: /\bcheck\(\s*'[a-z_]+'\s*,(?:[^,()]|\([^()]*\))*,\s*[`'"]/g },
+  // The file check writes its entries with entry() and add(); a passed entry carries the empty text ''.
+  { name: "entry('key', passed, <text>)", pattern: /\b(?:entry|add)\(\s*'[a-z_]+'\s*,(?:[^,()]|\([^()]*\))*,\s*(?:`|'(?!')|"(?!"))/g },
 ];
 
 /** The places of one source text that write a failure text themselves, as "line: shape". */
@@ -182,6 +186,9 @@ describe('the code that runs the checks', () => {
       "throw new Error(`standaloneStep: no check`); // not a check",
       'if (fault) throw new Error(fault);',
       "checks.push(check('legible', note === null, note, { observed: quoteOf(a, b) }));",
+      "return entry('legible', answer.legible, 'not legible', answer.legible ? 'yes' : 'no');",
+      "add('subject', true, '', renderParties(ownerInputs), acceptedFor);",
+      "add('subject', fault === null, fault ?? '', observed, expected);",
     ].join('\n');
     assert.deepEqual(bareTexts(sample).sort(), [
       '1: throw new Error(<text>)',
@@ -189,6 +196,7 @@ describe('the code that runs the checks', () => {
       '3: refuse(<text>)',
       '4: dropped.push(<text>)',
       "5: check('key', passed, <text>)",
+      "9: entry('key', passed, <text>)",
     ]);
   });
 });

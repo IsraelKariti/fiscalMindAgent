@@ -1,6 +1,12 @@
 import { maskId } from '../shared/gateChecks.js';
 import { EMPTY_SPOUSE, resolveDocumentOwners, type IdentityVerdict, type MaritalStatus, type PartyInput, type PartyTraceEntry, type SpouseOnFile } from './spouseIdentity.js';
 import type { FieldKind, TypeField } from './documentTypes/types.js';
+import { asOfDate } from './checks/file_content_extraction/asOfDate.js';
+import { expectedType } from './checks/file_content_extraction/expectedType.js';
+import { extractionLegible } from './checks/file_content_extraction/extractionLegible.js';
+import { idChecksum } from './checks/file_content_extraction/idChecksum.js';
+import { periodCoversValuationDate } from './checks/file_content_extraction/periodCoversValuationDate.js';
+import { typeFields } from './checks/file_content_extraction/typeFields.js';
 
 // The loose name rule lives with the identity rule (spouseIdentity.ts); kept
 // exported from here for its historical importers (tests, evals).
@@ -17,6 +23,8 @@ export { namesLooselyMatch } from './spouseIdentity.js';
  * This module is the shared library: the common answer shape, the check
  * helpers and the verdict. Which checks a document gets, its answer schema
  * and its prompt live in the type's own module (documentTypes/<type>.ts).
+ * What each check checks, and its failure text, is one file per check in
+ * checks/file_content_extraction/ (openspec `code-gates`).
  */
 
 /**
@@ -169,11 +177,8 @@ export function normalizeIdNumber(raw: string | null | undefined): string {
 const MAX_FIELDS_SHOWN = 6;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-/** A production year below this is not a car on Israeli roads. */
-const MIN_PLAUSIBLE_YEAR = 1950;
-
 /** `יתרת עו"ש: 52,340.55` / `שנת ייצור: 2021` / `לא נמצא` — one type-field value as the trace shows it. */
-function renderTypeFieldValue(value: TypeFieldValue, kind: FieldKind): string {
+export function renderTypeFieldValue(value: TypeFieldValue, kind: FieldKind): string {
   if (value === null) return 'לא נמצא';
   if (typeof value === 'number') return Number.isFinite(value) && kind !== 'year' ? value.toLocaleString('en-US') : String(value);
   return value;
@@ -214,18 +219,14 @@ export const SKIP_REASONS_HE = {
 
 /** `legible` — the model's legibility verdict. Applies to every document. */
 export function legibleCheck(answer: ExtractedAnswer): CheckResult {
-  return entry('legible', answer.legible, 'הקובץ אינו קריא דיו כדי לאמת את תוכנו', answer.legible ? 'קריא' : 'לא קריא');
+  const fault = extractionLegible(answer.legible);
+  return entry('legible', fault === null, fault ?? '', answer.legible ? 'קריא' : 'לא קריא');
 }
 
 /** `expected_type` — what the model saw the document as, against the checklist row's name. Applies to every document. */
 export function expectedTypeCheck(answer: ExtractedAnswer, ctx: CheckContext): CheckResult {
-  return entry(
-    'expected_type',
-    answer.is_expected_type,
-    `הקובץ אינו המסמך הנדרש (זוהה: ${answer.actual_kind || 'לא ידוע'})`,
-    answer.actual_kind || 'לא ידוע',
-    ctx.documentName ?? null,
-  );
+  const fault = expectedType(answer);
+  return entry('expected_type', fault === null, fault ?? '', answer.actual_kind || 'לא ידוע', ctx.documentName ?? null);
 }
 
 /**
@@ -253,16 +254,8 @@ export function identityChecks(
   const judged = new Map(identity.checks.map((c) => [c.key, c]));
   const ownerIds = parties.filter((p) => p.role === 'owner' && p.printedId !== '');
   if (ownerIds.length > 0) {
-    const invalid = ownerIds.find((p) => !p.printedIdValid);
-    judged.set(
-      'id_checksum',
-      entry(
-        'id_checksum',
-        invalid === undefined,
-        `מספר תעודת הזהות ${invalid ? maskId(invalid.printedId) : ''} המופיע במסמך אינו תקין`,
-        ownerIds.map((p) => maskId(p.printedId)).join(' · '),
-      ),
-    );
+    const fault = idChecksum(ownerIds);
+    judged.set('id_checksum', entry('id_checksum', fault === null, fault ?? '', ownerIds.map((p) => maskId(p.printedId)).join(' · ')));
   }
   // The type's identity list, in trace order; an entry the rule did not judge
   // is listed as skipped with the reason its condition did not hold. `subject`
@@ -281,14 +274,8 @@ export function identityChecks(
 
 /** `as_of_date` — the balances must refer to 31.12 of the tax year exactly. */
 export function asOfDateCheck(answer: ExtractedAnswer, ctx: CheckContext): CheckResult {
-  const expected = `${ctx.taxYear}-12-31`;
-  return entry(
-    'as_of_date',
-    answer.as_of_date === expected,
-    `המסמך מתייחס לתאריך ${answer.as_of_date ?? 'שאינו מצוין בו'} במקום ליום 31.12.${ctx.taxYear} (המועד הקובע)`,
-    answer.as_of_date ?? 'לא מצוין',
-    expected,
-  );
+  const fault = asOfDate(answer, ctx);
+  return entry('as_of_date', fault === null, fault ?? '', answer.as_of_date ?? 'לא מצוין', `${ctx.taxYear}-12-31`);
 }
 
 
@@ -308,33 +295,7 @@ export function typeFieldsCheck(
     .map(({ field, value }) => `${field.labelHe}: ${renderTypeFieldValue(value, field.kind)}`)
     .join(' · ');
   const observed = read.length > MAX_FIELDS_SHOWN ? `${shown} (+${read.length - MAX_FIELDS_SHOWN})` : shown;
-  let problem: string | null = null;
-  for (const { field, value } of read) {
-    if (value === null) {
-      if (field.required) problem = field.missingHintHe ?? `השדה "${field.labelHe}" לא נמצא במסמך`;
-    } else if (field.kind === 'date') {
-      if (typeof value !== 'string' || !DATE_RE.test(value)) problem = `השדה "${field.labelHe}" אינו תאריך בפורמט YYYY-MM-DD (${value})`;
-    } else if (field.kind === 'year') {
-      if (typeof value !== 'number' || !Number.isInteger(value) || value < MIN_PLAUSIBLE_YEAR || value > ctx.taxYear + 1) {
-        problem = `השדה "${field.labelHe}" אינו שנה סבירה (${value})`;
-      }
-    } else if (field.kind === 'number') {
-      if (typeof value !== 'number' || !Number.isFinite(value)) problem = `השדה "${field.labelHe}" אינו מספר`;
-      else if (field.min !== undefined && value < field.min) {
-        problem =
-          field.min === 0
-            ? `השדה "${field.labelHe}" שלילי (${renderTypeFieldValue(value, field.kind)})`
-            : `השדה "${field.labelHe}" קטן מ-${field.min.toLocaleString('en-US')} (${renderTypeFieldValue(value, field.kind)})`;
-      }
-    } else if (field.pattern && (typeof value !== 'string' || !field.pattern.test(value))) {
-      problem = field.patternHintHe ?? `השדה "${field.labelHe}" אינו בפורמט הנדרש (${value})`;
-    }
-    if (problem) break;
-  }
-  if (problem === null && anyOf.length > 0 && read.every(({ field, value }) => !anyOf.includes(field.key) || value === null)) {
-    const labels = anyOf.map((key) => fields.find((f) => f.key === key)?.labelHe ?? key);
-    problem = `אף אחד מהשדות ${labels.map((l) => `"${l}"`).join(' / ')} לא נמצא במסמך`;
-  }
+  const problem = typeFields(read, ctx, fields, anyOf);
   return entry('type_fields', problem === null, problem ?? '', observed);
 }
 
@@ -359,14 +320,8 @@ export function periodCoversValuationDateCheck(
   if (typeof from !== 'string' || !DATE_RE.test(from) || typeof to !== 'string' || !DATE_RE.test(to)) {
     return skipped('period_covers_valuation_date', SKIP_REASONS_HE.periodNotRead);
   }
-  const expected = `${ctx.taxYear}-12-31`;
-  return entry(
-    'period_covers_valuation_date',
-    from <= expected && expected <= to,
-    `תקופת הפוליסה ${from} – ${to} אינה כוללת את יום 31.12.${ctx.taxYear} (המועד הקובע)`,
-    `${from} – ${to}`,
-    expected,
-  );
+  const fault = periodCoversValuationDate(from, to, ctx);
+  return entry('period_covers_valuation_date', fault === null, fault ?? '', `${from} – ${to}`, `${ctx.taxYear}-12-31`);
 }
 
 /**

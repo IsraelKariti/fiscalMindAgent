@@ -1043,6 +1043,7 @@ const he = {
     prompt: 'פרומפט',
     variables: 'משתנים',
     documents: 'מסמכים',
+    stages: 'שלבים',
     models: 'מודלים',
     forms: 'טפסי וואטסאפ',
   } as Record<string, string>,
@@ -1163,6 +1164,33 @@ const he = {
   agentTypeDocumentUsesShared: 'לסוג הזה אין הוראות משלו. הקובץ נבדק לפי ההוראות המשותפות.',
   agentTypeDocumentSharedLink: 'להוראות המשותפות',
   agentTypeDocumentNotFound: 'הקישור מפנה לסוג מסמך שלא קיים אצל סוג הסוכן הזה:',
+  // The stages tab (openspec `admin-agent-type-page`, "The screen has a stages tab").
+  agentTypeStagesIntro:
+    'כל סוגי הבקשות שהסוכן הזה שולח למודל. כרטיס לכל שלב: מתי הוא רץ, על איזה מודל, מה ההנחיות שלו ומה המודל צריך להחזיר. לקריאה בלבד.',
+  agentTypeStagesLoadFailed: 'טעינת השלבים נכשלה.',
+  agentTypeStageRunsWhen: 'מתי השלב רץ',
+  agentTypeStageGate: 'בדיקת הקוד של התשובה',
+  agentTypeStageTemperature: 'טמפרטורה',
+  agentTypeStageModel: 'מודל',
+  agentTypeStageBackup: 'מודל גיבוי',
+  agentTypeStageBackupNone: 'אין',
+  agentTypeStageModelsLink: 'לשינוי המודלים',
+  agentTypeStageInstructions: 'ההנחיות של השלב',
+  agentTypeStageInstructionsNote: 'ההנחיות המלאות שנשלחות למודל בשלב הזה, אצל סוג הסוכן הזה. המשתנים המסומנים בצהוב מתמלאים בכל קריאה.',
+  agentTypeStageCopyInstructions: 'העתקת ההנחיות',
+  agentTypeStageVariables: 'המשתנים בהנחיות',
+  agentTypeStageQuery: 'מבנה הודעת המשתמש',
+  agentTypeStageFilePart: 'הקובץ עצמו',
+  agentTypeStageAnswer: 'התשובה שהמודל מחזיר',
+  agentTypeStageShownOn: {
+    prompt: 'ההנחיות, הכלים והקלט של השלב הזה מוצגים במלואם בלשונית הפרומפט.',
+    documents: 'ההוראות והשדות של השלב הזה מוצגים בלשונית המסמכים, כרטיס לכל סוג מסמך.',
+  } as Record<string, string>,
+  agentTypeStageShownOnLink: {
+    prompt: 'ללשונית הפרומפט',
+    documents: 'ללשונית המסמכים',
+  } as Record<string, string>,
+  agentTypeStageNotFound: 'הקישור מפנה לשלב שלא קיים אצל סוג הסוכן הזה:',
 
   // Admin usage analytics (#/usage)
   adminUsageTab: 'עלויות',

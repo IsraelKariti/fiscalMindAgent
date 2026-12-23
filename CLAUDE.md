@@ -150,6 +150,32 @@ login):
   `documentTypes/`. Its file check uses the shared instructions.
 - `generic` is the shared instructions → `documentTypes/generic.ts`.
 
+## Stage links
+
+When the user pastes a stage link
+(`<site>/#/agents/<agentType>/stages/<stageKey>`), it names one LLM stage of
+an agent type, as the stages tab of the agent type screen shows it. Read its
+files directly; never fetch the link over HTTP (the site needs a login):
+
+- `injection_detection_llm` → `src/agents/shared/injectionScreen.ts`
+  (`SCREEN_PROMPT` for a text, `FILE_SCREEN_PROMPT` for a file).
+- `questionnaire_schema_mapping` →
+  `src/agents/declarationOfCapital/formIntakeCall.ts` (`FORM_INTAKE_PROMPT`).
+  The annual report agent does not run this stage.
+- `file_splitting` → `src/agents/declarationOfCapital/splitFile.ts`
+  (`FILE_SPLIT_PROMPT`).
+- `file_classification` → `src/agents/declarationOfCapital/analyzeFile.ts`
+  (`ANALYSIS_PROMPT`). Its tax year sentence differs per agent type: it is
+  `yearContextHe` in the profile of the agent type
+  (`src/agents/declarationOfCapital/profile.ts`,
+  `src/agents/annualReport/profile.ts`).
+- `planner` → the section files of the agent type (see "Section links").
+- `file_content_extraction` → the document type files (see "Document type
+  links").
+
+The Hebrew name of a stage, the line on what it does, when it runs and its
+code check are in its entry in `src/llm/llmStages.ts` (`STAGES`).
+
 ## Production problems
 
 Production data IS readable from this machine. Never say "I cannot read

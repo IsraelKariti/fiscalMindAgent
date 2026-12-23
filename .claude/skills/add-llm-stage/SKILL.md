@@ -58,6 +58,12 @@ Study `src/agents/declarationOfCapital/analyzeFile.ts` + `analyzeFileRules.ts` f
    (`llmPurposeLabels`).
 5. **Describe the stage** in `src/llm/llmStages.ts` (`TEMPERATURES` + `STAGES`: purpose, title,
    file, gate, prompts, query layout, schema). `tests/llmStages.test.ts` fails until this is done.
+   The entry also needs its Hebrew for the stages tab of the agent type screen: `nameHe`,
+   `noteHe` (one line on what the stage does) and `runsWhenHe` (when it runs), and a Hebrew
+   meaning in `STAGE_PLACEHOLDER_MEANINGS` for every new `{{name}}` variable of its prompt
+   (`tests/agentTypeStages.test.ts` fails without it). The tab then shows the stage with no
+   frontend edit. A prompt text that differs per agent type goes through `TEXT_OF_AGENT_TYPE`
+   (`src/agents/shared/agentTypeStages.ts`), with the function the call site itself calls.
 6. **Injection layers for new untrusted input.** New attacker-controlled content passes the same
    three steps first: `runInjectionRegexStep` (`agents/shared/injectionScreen.ts`), the dedicated
    LLM screen (`screenForInjection` / `screenFileForInjection`), and its gate

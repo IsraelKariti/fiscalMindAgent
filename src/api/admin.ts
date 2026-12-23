@@ -13,6 +13,7 @@ import { getAgentType, getAgentTypeIfKnown, listAgentTypes } from '../agents/reg
 import { getKillSwitchState, setKillSwitch } from '../agents/killSwitch.js';
 import { describeAgentType } from '../agents/shared/agentTypeDescription.js';
 import { describeAgentTypeDocuments } from '../agents/shared/agentTypeDocuments.js';
+import { describeAgentTypeStages } from '../agents/shared/agentTypeStages.js';
 import { llmStagesOfAgentType } from '../agents/shared/collectorProfile.js';
 import * as clients from '../db/queries/clients.js';
 import { getHoldsFresh } from '../llm/providerOutage.js';
@@ -367,6 +368,18 @@ export const adminGetAgentTypeDocuments: RequestHandler = (req, res) => {
     return;
   }
   res.json(documents);
+};
+
+/**
+ * GET /api/admin/agent-types/:agentType/stages — the LLM stages one agent type
+ * runs: when each runs, its code check, the model it runs on now, and the
+ * instructions, user message and answer form it sends for this agent type
+ * (openspec `admin-agent-type-page`, "The screen has a stages tab"). Read-only.
+ */
+export const adminGetAgentTypeStages: RequestHandler = async (req, res) => {
+  const agentType = knownAgentTypeOr404(req, res);
+  if (!agentType) return;
+  res.json(await describeAgentTypeStages(agentType));
 };
 
 export const adminEnableAgent: RequestHandler = async (req, res) => {

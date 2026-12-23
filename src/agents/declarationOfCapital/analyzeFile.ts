@@ -98,6 +98,17 @@ const CAPITAL_ANALYSIS_PROFILE: AnalysisProfile = {
   dateRuleHe: CAPITAL_DATE_RULE,
 };
 
+/**
+ * The classifier instructions of one agent type: the fixed text with the
+ * profile's tax year rule in its place. Every other `{{name}}` is filled per
+ * call by buildAnalysisCall. The stages tab of the agent type screen shows
+ * this text (openspec `admin-agent-type-page`, "A stage card shows what the
+ * stage sends"), so the call and the screen read one function.
+ */
+export function analysisPromptFor(profile: Pick<AnalysisProfile, 'yearContextHe'> = CAPITAL_ANALYSIS_PROFILE): string {
+  return ANALYSIS_PROMPT.replace('{{year_context}}', profile.yearContextHe);
+}
+
 export interface AnalyzeFileResult {
   analysis: FileAnalysis;
   /** The validate_classification verdict (the caller audits it). */
@@ -157,7 +168,7 @@ export function buildAnalysisCall({ bytes, contentType, filename, requiredDocume
       : '(אין מסמכים מוגדרים)';
   // Instructions + the required list (trusted) in the system turn; only the
   // bytes and the (untrusted) filename in the user turn.
-  const systemInstruction = ANALYSIS_PROMPT.replace('{{year_context}}', profile.yearContextHe)
+  const systemInstruction = analysisPromptFor(profile)
     .replace('{{documents}}', documentLines)
     .replace('{{document_types}}', `\n${documentTypesBlock(profile.catalog, taxYear)}\n`)
     // The institution-bound types, from the catalog, so the prompt and the gate's filter cannot drift.

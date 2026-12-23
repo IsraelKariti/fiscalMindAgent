@@ -1458,6 +1458,37 @@ export interface AgentTypeDocuments {
   shared: { key: string; prompt: string };
 }
 
+/** One LLM stage of an agent type as the stages tab of its screen shows it (openspec `admin-agent-type-page`, "The screen has a stages tab"). */
+export interface AgentTypeStage {
+  purpose: LlmCallPurpose;
+  /** Hebrew: the name of the stage, one line on what it does, and when it runs. */
+  name: string;
+  note: string;
+  runsWhen: string;
+  /** The code check that checks the answer of the stage. */
+  gate: string;
+  temperature: number;
+  /** The model the stage runs on now for this agent type, and its backup on another provider (null = none). */
+  model: string;
+  provider: string;
+  backupModel: string | null;
+  backupProvider: string | null;
+  /** The tab that already shows the instructions whole; then `texts` and `variables` are empty and `schema` is absent. */
+  shownOn?: 'prompt' | 'documents';
+  /** The instructions of the stage for this agent type, unfilled; `title` (Hebrew) is set when the stage has more than one text; `query` is the build of the user message. */
+  texts: { id: string; title?: string; systemPrompt: string; query: { kind: 'text' | 'binary'; body: string }[] }[];
+  /** The `{{name}}` variables of the texts, each with a Hebrew meaning. */
+  variables: { name: string; meaning: string }[];
+  /** The answer form of a stage that answers with one JSON object. */
+  schema?: Record<string, unknown>;
+}
+
+/** The LLM stages of one agent type (GET /admin/agent-types/:agentType/stages), in the order of the stage list. */
+export interface AgentTypeStages {
+  agentType: string;
+  stages: AgentTypeStage[];
+}
+
 /** One WhatsApp form of an agent type's questions (GET /admin/agent-types/:agentType/question-forms, openspec `whatsapp-question-forms`). */
 export interface QuestionForm {
   formKey: string;
@@ -2098,6 +2129,7 @@ export const api = {
   adminListLlmStages: () => request<{ stages: LlmStage[] }>('/admin/llm-stages'),
   adminGetAgentType: (agentType: string) => request<AgentTypeDetails>(`/admin/agent-types/${encodeURIComponent(agentType)}`),
   adminGetAgentTypeDocuments: (agentType: string) => request<AgentTypeDocuments>(`/admin/agent-types/${encodeURIComponent(agentType)}/documents`),
+  adminGetAgentTypeStages: (agentType: string) => request<AgentTypeStages>(`/admin/agent-types/${encodeURIComponent(agentType)}/stages`),
   adminGetLlmCall: (id: string) => request<{ call: LlmCallDetail }>(`/admin/llm-calls/${id}`),
   /** The raw request bodies of a planner call, loaded when the modal's raw-request section opens. */
   adminGetLlmCallPayload: (id: string) => request<LlmCallPayload>(`/admin/llm-calls/${id}/payload`),

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { AGENT_TYPE_TABS, documentHash, parseHash, routeHash, sectionHash } from '../web/src/components/admin/routePaths.js';
+import { AGENT_TYPE_TABS, documentHash, parseHash, routeHash, sectionHash, stageHash } from '../web/src/components/admin/routePaths.js';
 
 // openspec `agent-type-model-settings`: the open tab of the agent type screen is part of the address.
 
@@ -49,7 +49,7 @@ test('the variables tab has its own address, and a refresh lands on it', () => {
 
 // "The screen has tabs" and "Every document type card has its own address".
 test('the documents tab is the third tab and has its own address, with and without a document type', () => {
-  assert.deepEqual([...AGENT_TYPE_TABS], ['prompt', 'variables', 'documents', 'models', 'forms']);
+  assert.deepEqual([...AGENT_TYPE_TABS], ['prompt', 'variables', 'documents', 'stages', 'models', 'forms']);
   const hash = routeHash({ screen: 'agentType', agentType: 'declaration_of_capital', tab: 'documents' });
   assert.equal(hash, '#/agents/declaration_of_capital/documents');
   assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'declaration_of_capital', tab: 'documents' });
@@ -61,6 +61,24 @@ test('the documents tab is the third tab and has its own address, with and witho
   assert.equal(documentHash('annual_report_assistant', 'generic'), '#/agents/annual_report_assistant/documents/generic');
   // A document type belongs to the documents tab only: another tab drops it, and a section link is as before.
   assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'models', section: 'mortgage_balance' }), '#/agents/x/models');
+  assert.deepEqual(parseHash('#/agents/x/prompt/goal'), { screen: 'agentType', agentType: 'x', section: 'goal' });
+});
+
+// openspec `admin-agent-type-page`, "The screen has tabs" and "Every stage card has its own address".
+test('the stages tab is the fourth tab and has its own address, with and without a stage', () => {
+  assert.equal(AGENT_TYPE_TABS.indexOf('stages'), 3);
+  const hash = routeHash({ screen: 'agentType', agentType: 'annual_report_assistant', tab: 'stages' });
+  assert.equal(hash, '#/agents/annual_report_assistant/stages');
+  assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'annual_report_assistant', tab: 'stages' });
+  // One card of the tab: the key of the stage.
+  const card = stageHash('declaration_of_capital', 'file_classification');
+  assert.equal(card, '#/agents/declaration_of_capital/stages/file_classification');
+  assert.deepEqual(parseHash(card), { screen: 'agentType', agentType: 'declaration_of_capital', tab: 'stages', section: 'file_classification' });
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'declaration_of_capital', tab: 'stages', section: 'file_classification' }), card);
+  // A stage belongs to the stages tab only: another tab drops it, and the other addresses are as before.
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'models', section: 'file_classification' }), '#/agents/x/models');
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'documents', section: 'mortgage_balance' }), '#/agents/x/documents/mortgage_balance');
+  assert.deepEqual(parseHash('#/agents/x/documents/mortgage_balance'), { screen: 'agentType', agentType: 'x', tab: 'documents', section: 'mortgage_balance' });
   assert.deepEqual(parseHash('#/agents/x/prompt/goal'), { screen: 'agentType', agentType: 'x', section: 'goal' });
 });
 

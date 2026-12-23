@@ -2851,11 +2851,33 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   placeholders are `EXTRACTION_PLACEHOLDER_MEANINGS`
   (`documentTypes/types.ts`); `tests/agentTypeDocuments.test.ts` fails when
   a module prompt holds a placeholder with no meaning. Read-only.
+- **Stages tab of the agent type screen** (openspec
+  `admin-agent-type-page`, "The screen has a stages tab"):
+  `#/agents/:agentType/stages` (`AgentTypeStages.tsx`,
+  `GET /api/admin/agent-types/:agentType/stages`,
+  `shared/agentTypeStages.ts` · `describeAgentTypeStages`). One card per LLM
+  stage the agent type runs (`llmStagesOfAgentType`), in the order of
+  `STAGES` (`llm/llmStages.ts`). A card shows when the stage runs, its code
+  check, the model and backup model of this agent type, the full unfilled
+  instructions, their variables, the build of the user message and the
+  answer form. The `planner` card links to the prompt tab and the
+  `file_content_extraction` card to the documents tab (`shownOn` of the
+  stage entry): those tabs already show the instructions whole. The Hebrew
+  of a stage (`nameHe`, `noteHe`, `runsWhenHe`, `titleHe` of a text) and the
+  meanings of the variables (`STAGE_PLACEHOLDER_MEANINGS`) live in
+  `llm/llmStages.ts`, beside the stage entry. A text that differs per agent
+  type comes from the function the call site itself calls: the
+  `file_classification` text is `analyzeFile.ts` · `analysisPromptFor(profile)`
+  (`TEXT_OF_AGENT_TYPE` in `agentTypeStages.ts`).
+  `tests/agentTypeStages.test.ts` fails when a text of the tab is not the
+  text the call sends, or when a variable has no meaning. Every card has an
+  address, `#/agents/:agentType/stages/:stageKey` (`routePaths.ts` ·
+  `stageHash`). The global `#/llm-stages` screen is unchanged. Read-only.
 - **Models per agent type** (openspec `agent-type-model-settings`,
   migration 097): each agent type has its own model and backup model per LLM
   stage and its own Anthropic cache lifetime. The screen
   `#/agents/:agentType` has the tabs "prompt", "variables", "documents",
-  "models" and, for a type with question forms, "forms". The models tab is
+  "stages", "models" and, for a type with question forms, "forms". The models tab is
   `#/agents/:agentType/models` (`AgentTypeModels.tsx`,
   `GET/PUT /api/admin/agent-types/:agentType/models…`). The settings screen
   has no model section. Storage: `app_settings` keys

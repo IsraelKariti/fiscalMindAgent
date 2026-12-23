@@ -90,7 +90,7 @@ function schemaRows(schema: Record<string, unknown>, prefix = ''): SchemaRow[] {
   return rows;
 }
 
-function Pane({ children, tone, ltr }: { children: ReactNode; tone: string; ltr?: boolean }) {
+export function Pane({ children, tone, ltr }: { children: ReactNode; tone: string; ltr?: boolean }) {
   return (
     <pre className={`llm-pane llm-pane-${tone}`} dir={ltr ? 'ltr' : 'auto'} style={{ textAlign: ltr ? 'left' : 'right' }}>
       {children}

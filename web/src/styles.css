@@ -7834,6 +7834,14 @@ div.llm-query-item > .llm-query-item-text {
 .agent-type-doc-shared-note {
   margin: 0;
 }
+/* The stages tab: the title of one of several instructions texts, and the label over the user message. */
+.agent-type-stage-label {
+  margin: 12px 0 6px;
+  font-weight: 600;
+}
+.agent-type-stage-shown-on {
+  margin: 0;
+}
 /* A variable inside a Hebrew line of the instructions: read left to right as one unit, so its brackets stay around its name. */
 .agent-type-doc-list .llm-placeholder {
   direction: ltr;

@@ -27,6 +27,10 @@ import type { ToolContinuation } from './requestLog.js';
 
 export interface LlmStagePrompt {
   variant: string;
+  /** A stable key of this text among the texts of its stage (`text`, `file`); absent = the stage's one text (`default`). The query variant with the same id is its user message. */
+  id?: string;
+  /** A Hebrew title that says which input this text is for; set when the stage has more than one text. */
+  titleHe?: string;
   systemPrompt: string;
   /** The answer schema of this variant, when it has one of its own (the extraction stage: one per document type). */
   schema?: Record<string, unknown>;
@@ -57,6 +61,16 @@ export interface StageAgentType {
 export interface LlmStageDescription {
   purpose: LlmCallPurpose;
   title: string;
+  /**
+   * The Hebrew of the stage, as the stages tab of the agent type screen shows
+   * it (openspec `admin-agent-type-page`, "The screen has a stages tab"): its
+   * name, one line on what it does, and when it runs.
+   */
+  nameHe: string;
+  noteHe: string;
+  runsWhenHe: string;
+  /** The tab of the agent type screen that already shows the instructions of this stage whole; the stages tab links there and shows no copy. */
+  shownOn?: 'prompt' | 'documents';
   /** Where the call site lives. */
   file: string;
   /** The code gate that checks this stage's answer before anything uses it. */
@@ -71,8 +85,8 @@ export interface LlmStageDescription {
   temperature: number;
   placeholders: string[];
   prompts: LlmStagePrompt[];
-  /** The layout of the user turn(s). */
-  query: { variant: string; parts: LlmStageQueryPart[] }[];
+  /** The layout of the user turn(s); `id` pairs a layout with the prompt variant of the same id. */
+  query: { variant: string; id?: string; parts: LlmStageQueryPart[] }[];
   /** Response JSON schema (the first/most complete variant) — for a stage that answers with one JSON object. */
   schema?: Record<string, unknown>;
   /** The tools the model answers with (openspec `planner-answer-tools`) — for a stage that answers with tool calls. */
@@ -116,21 +130,28 @@ const STAGES: StageStatic[] = [
   {
     purpose: 'injection_detection_llm',
     title: 'Injection screen',
+    nameHe: 'בדיקת אבטחה לטקסט ולקבצים',
+    noteHe: 'בודק אם טקסט או קובץ שהגיע מהלקוח מנסה לתת הוראות למערכת.',
+    runsWhenHe:
+      'על כל הודעה של לקוח שנבדקת, על תשובות השאלון ועל כל קובץ שהתקבל, לפני שמודל אחר קורא אותם. לפניו רצה בדיקת קוד (injection_detection_regex), ואחריו הקוד בודק את התשובה.',
     file: 'src/agents/shared/injectionScreen.ts · screenForInjection / screenFileForInjection',
     gate: 'validate_injection_scan',
     prompts: [
-      { variant: 'text — form answers, inbound message', systemPrompt: SCREEN_PROMPT },
-      { variant: 'file — PDF or image bytes', systemPrompt: FILE_SCREEN_PROMPT },
+      { variant: 'text — form answers, inbound message', id: 'text', titleHe: 'לטקסט: תשובות השאלון או הודעה של הלקוח', systemPrompt: SCREEN_PROMPT },
+      { variant: 'file — PDF or image bytes', id: 'file', titleHe: 'לקובץ: PDF או תמונה', systemPrompt: FILE_SCREEN_PROMPT },
     ],
     query: [
-      { variant: 'text', parts: [{ kind: 'text', body: '--- TEXT UNDER REVIEW [{{token}}] ---\n<the sanitized text>\n--- END TEXT UNDER REVIEW [{{token}}] ---' }] },
-      { variant: 'file', parts: [{ kind: 'binary', body: 'the file bytes (PDF / image)' }, { kind: 'text', body: 'שם הקובץ כפי שנשלח: <filename>' }] },
+      { variant: 'text', id: 'text', parts: [{ kind: 'text', body: '--- TEXT UNDER REVIEW [{{token}}] ---\n<the sanitized text>\n--- END TEXT UNDER REVIEW [{{token}}] ---' }] },
+      { variant: 'file', id: 'file', parts: [{ kind: 'binary', body: 'the file bytes (PDF / image)' }, { kind: 'text', body: 'שם הקובץ כפי שנשלח: <filename>' }] },
     ],
     schema: jsonSchema(InjectionScreenSchema),
   },
   {
     purpose: 'questionnaire_schema_mapping',
     title: 'Questionnaire → checklist mapping',
+    nameHe: 'מיפוי השאלון לרשימת המסמכים',
+    noteHe: 'קורא את תשובות הלקוח בשאלון וקובע לכל סוג מסמך אם הוא נדרש ואילו פריטים יש בו.',
+    runsWhenHe: 'פעם אחת, כשהשאלון שהלקוח מילא מתקבל, אחרי בדיקת האבטחה של התשובות.',
     file: 'src/agents/declarationOfCapital/formIntake.ts · applyFormIntake',
     gate: 'validate_form_resolutions',
     prompts: [{ variant: 'default', systemPrompt: FORM_INTAKE_PROMPT }],
@@ -151,6 +172,10 @@ const STAGES: StageStatic[] = [
   {
     purpose: 'planner',
     title: 'Conversation planner',
+    nameHe: 'מתכנן השיחה',
+    noteHe: 'מחליט מה הצעד הבא מול הלקוח, מעדכן את רשימת המסמכים וכותב את ההודעה.',
+    runsWhenHe: 'בכל פעם שצריך להחליט על הצעד הבא מול הלקוח, למשל אחרי הודעה או קובץ מהלקוח ואחרי שהצוות ענה על שאלה.',
+    shownOn: 'prompt',
     file: 'src/agents/declarationOfCapital/decide.ts · decide (prompt: prompt.ts + the section files of prompt/; tools: decisionTools.ts — the model answers with one or more tool calls ending in conclude: one turn on Gemini/Anthropic, on OpenAI each call is answered "recorded" and the model asked again until conclude (toolTransport.ts · runOpenAiToolTurns); assembleDecision rebuilds the decision) — an answer that ties a file is a "collect" decision with no message (step withhold_reply, label "Reply deferred"); the code verifies the collected documents (file_content_extraction), then runs once more and that second call writes the reply',
     gate: 'validate_message',
     prompts: [
@@ -186,6 +211,9 @@ const STAGES: StageStatic[] = [
   {
     purpose: 'file_splitting',
     title: 'File splitting (multi-document PDFs)',
+    nameHe: 'פיצול קובץ לכמה מסמכים',
+    noteHe: 'קובע כמה מסמכים נפרדים יש בקובץ PDF אחד ואילו עמודים שייכים לכל מסמך.',
+    runsWhenHe: 'על כל קובץ PDF עם שני עמודים או יותר שהלקוח שלח, אחרי בדיקת האבטחה ולפני זיהוי סוג הקובץ.',
     file: 'src/agents/declarationOfCapital/splitFile.ts · splitFile (called from analyzeInboundFile.ts for a PDF with 2+ pages)',
     gate: 'validate_file_split',
     prompts: [{ variant: 'default', systemPrompt: FILE_SPLIT_PROMPT }],
@@ -195,6 +223,9 @@ const STAGES: StageStatic[] = [
   {
     purpose: 'file_classification',
     title: 'File classification',
+    nameHe: 'זיהוי סוג הקובץ',
+    noteHe: 'קורא קובץ שהתקבל וקובע איזה מסמך זה ולאיזה פריט ברשימה הוא מתאים.',
+    runsWhenHe: 'על כל קובץ שהתקבל ועל כל מסמך שפוצל מתוך קובץ, אחרי בדיקת האבטחה.',
     file: 'src/agents/declarationOfCapital/analyzeFile.ts · analyzeFile',
     gate: 'validate_classification',
     prompts: [{ variant: 'default', systemPrompt: ANALYSIS_PROMPT.replace('{{year_context}}', YEAR_CONTEXT) }],
@@ -204,6 +235,10 @@ const STAGES: StageStatic[] = [
   {
     purpose: 'file_content_extraction',
     title: 'Extraction for verification',
+    nameHe: 'בדיקת תוכן הקובץ',
+    noteHe: 'קורא מהקובץ את הנתונים של סוג המסמך, כדי שהקוד יבדוק אם הקובץ מתאים לפריט.',
+    runsWhenHe: 'אחרי שהמתכנן קשר קובץ לפריט ברשימה, ואחרי שמסמך הורד מאתר. קריאה אחת לכל קובץ שנקשר.',
+    shownOn: 'documents',
     file: 'src/agents/declarationOfCapital/verifyDocument.ts · verifyCollectedDocument, run per batch by verifyBatch — inline in the collecting planner cycle, or after a fetch delivery; one follow-up planner per batch (prompt + schema: documentTypes/<type>.ts, filled by extractionCall.ts)',
     gate: 'verify_extraction',
     // One variant per document type, each with its own answer schema; the generic one (ad-hoc rows) last.
@@ -212,6 +247,24 @@ const STAGES: StageStatic[] = [
     schema: GENERIC_DOCUMENT_TYPE.jsonSchema,
   },
 ];
+
+/**
+ * What each `{{name}}` variable of the stage instructions stands for, in Hebrew,
+ * as the stages tab of the agent type screen explains it (openspec
+ * `admin-agent-type-page`, "A stage card shows what the stage sends"). The
+ * variables of the planner and of the file check are explained on their own
+ * tabs. A variable with no meaning here fails tests/agentTypeStages.test.ts.
+ */
+export const STAGE_PLACEHOLDER_MEANINGS: Readonly<Record<string, string>> = {
+  token: 'קוד אקראי שהקוד יוצר לכל קריאה. הוא מסמן איפה מתחיל ואיפה נגמר הטקסט שהגיע מהלקוח, כדי שהמודל יתייחס אליו כנתונים ולא כהוראות.',
+  tax_year: 'שנת המס של הסוכן של רואה החשבון.',
+  catalog: 'רשימת סוגי המסמכים שעדיין פתוחים אצל הלקוח: המפתח, השם והתיאור של כל סוג.',
+  page_count: 'מספר העמודים בקובץ. הקוד קורא אותו מהקובץ עצמו.',
+  documents: 'הפריטים ברשימת המסמכים של הלקוח שהקובץ יכול להתאים להם: המזהה, השם, התיאור והכללים של כל פריט.',
+  document_types: 'סוגי המסמכים של סוג הסוכן: המפתח והשם של כל סוג, כדי שהמודל יזהה גם קובץ שלא מתאים לאף פריט ברשימה.',
+  holdings_types: 'המפתחות של סוגי המסמכים ששייכים לגוף מסוים (בנק, קופה, חברת ביטוח). הקוד בונה את הרשימה מהקטלוג.',
+  employer_types: 'המפתחות של סוגי המסמכים שנפתחים לכל מעסיק בנפרד. הקוד בונה את הרשימה מהקטלוג.',
+};
 
 /** Purposes in LLM_CALL_PURPOSES with no entry above — must be empty (unit-tested). */
 export function undocumentedPurposes(): string[] {

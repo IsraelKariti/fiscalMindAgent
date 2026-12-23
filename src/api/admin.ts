@@ -13,6 +13,7 @@ import { getAgentType, getAgentTypeIfKnown, listAgentTypes } from '../agents/reg
 import { getKillSwitchState, setKillSwitch } from '../agents/killSwitch.js';
 import { describeAgentType } from '../agents/shared/agentTypeDescription.js';
 import { describeAgentTypeDocuments } from '../agents/shared/agentTypeDocuments.js';
+import { describeAgentTypeChecks } from '../agents/shared/agentTypeChecks.js';
 import { describeAgentTypeFunctions } from '../agents/shared/agentTypeFunctions.js';
 import { describeAgentTypeStages } from '../agents/shared/agentTypeStages.js';
 import { llmStagesOfAgentType } from '../agents/shared/collectorProfile.js';
@@ -393,6 +394,18 @@ export const adminGetAgentTypeFunctions: RequestHandler = (req, res) => {
   const agentType = knownAgentTypeOr404(req, res);
   if (!agentType) return;
   res.json(describeAgentTypeFunctions(agentType));
+};
+
+/**
+ * GET /api/admin/agent-types/:agentType/checks — the code checks of the model
+ * answers of one agent type, a group per stage: what each check checks, the
+ * tools it applies to, what happens when it fails, and the code of its file
+ * (openspec `admin-agent-type-page`, "The screen has a code checks tab"). Read-only.
+ */
+export const adminGetAgentTypeChecks: RequestHandler = (req, res) => {
+  const agentType = knownAgentTypeOr404(req, res);
+  if (!agentType) return;
+  res.json(describeAgentTypeChecks(agentType));
 };
 
 export const adminEnableAgent: RequestHandler = async (req, res) => {

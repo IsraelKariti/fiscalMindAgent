@@ -15,6 +15,7 @@
  */
 
 import { ANNUAL_REPORT_DOCUMENT_CATALOG } from '../annualReport/catalog.js';
+import { instancePaperFitsType } from './checks/planner/instancePaperFitsType.js';
 
 /**
  * One concrete kind of paper the office accepts under a type (openspec
@@ -456,16 +457,11 @@ export function paperBelongsToType(paperKey: string | null | undefined, typeKey:
  * Why an instance's paper is not acceptable for its type (openspec
  * `document-papers`), or null when it is: a type with papers needs one of its
  * own papers; a type without papers takes none. Shared by the questionnaire
- * mapping gate and the planner's decision gate.
+ * mapping gate and the planner's decision gate. The rule and its texts are
+ * the check `instance_paper_fits_type`; this function looks up the papers.
  */
 export function instancePaperFault(paperKey: string | null | undefined, typeKey: string | null | undefined): string | null {
-  const papers = papersOf(typeKey);
-  if (papers.length === 0) {
-    return paperKey ? `paper "${paperKey}" on a type without papers` : null;
-  }
-  if (!paperKey) return `instance names no paper (one of: ${papers.map((p) => p.key).join(', ')})`;
-  if (!paperBelongsToType(paperKey, typeKey)) return `paper "${paperKey}" is not a paper of type "${typeKey}"`;
-  return null;
+  return instancePaperFitsType(paperKey, typeKey, papersOf(typeKey), paperBelongsToType(paperKey, typeKey));
 }
 
 /** A checklist row to create at enrollment (status 'unresolved', type_key set). */

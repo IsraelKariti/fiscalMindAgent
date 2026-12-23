@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { injectionRegexLabels } from './injectionRegex.js';
+import { noSectionCodeInText } from './checks/planner/noSectionCodeInText.js';
 import { renderTemplate } from './promptFile.js';
 import { SHARED_PROMPT_TEXT } from './prompt/index.js';
 
@@ -74,8 +75,7 @@ export function plannerFenceToken(clientId: string, secret: string): string {
 
 /** Why an outgoing text may not be sent: it repeats the fence token; null when it does not. */
 export function fenceTokenFault(text: string, token: string | undefined, what: string): string | null {
-  if (!token || !text.includes(token)) return null;
-  return `${what} contains the internal section code of the input — never repeat section borders or their code; write the text again without it`;
+  return noSectionCodeInText(text, token, what);
 }
 
 /** Opens a data section, e.g. `--- MESSAGE THREAD [a1b2c3d4] ---`. Section names stay stable so prompt text can reference them. */

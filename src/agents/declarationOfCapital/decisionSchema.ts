@@ -5,13 +5,70 @@ import { isWallClockDateTime } from '../../util/time.js';
 import { ASAP_SEND_AT } from '../shared/sendAtGuard.js';
 import { renderTemplateBody } from '../../twilio/renderTemplate.js';
 import type { WaTemplateRow } from '../../db/types.js';
-import { CAPITAL_DOCUMENT_PAPER_VALUES, instancePaperFault, isInstitutionBound, paperStatedBy } from './catalog.js';
-import { companyAppearsInQuote, companyRename, rowCompanyUnknown } from './companyClarification.js';
+import { CAPITAL_DOCUMENT_PAPER_VALUES } from './catalog.js';
+import { companyRename } from './companyClarification.js';
 import type { VehicleFacts } from '../../db/types.js';
-import { VEHICLE_FACT_KEYS, VEHICLE_FACT_LABELS_HE, hasAnyVehicleFact, vehicleFactMissingFromQuote } from './vehicleDeclaration.js';
+import { VEHICLE_FACT_KEYS, VEHICLE_FACT_LABELS_HE, hasAnyVehicleFact } from './vehicleDeclaration.js';
 import type { ApprovedPropertyFile } from './provenFacts.js';
 import type { FixedReminderRules } from './weeklyReminder.js';
 import { selfEvidentEvidenceOf, selfEvidentItemName, type SelfEvidentFile, type SelfEvidentFileEvidence } from './selfEvidentFiles.js';
+import { addInstanceAgentHasIntake } from './checks/planner/addInstanceAgentHasIntake.js';
+import { addInstanceAnchorIsResolvedRow } from './checks/planner/addInstanceAnchorIsResolvedRow.js';
+import { addInstanceAnchorMultiInstance } from './checks/planner/addInstanceAnchorMultiInstance.js';
+import { addInstanceAnchorOnce } from './checks/planner/addInstanceAnchorOnce.js';
+import { approvedFileCallsForInstances } from './checks/planner/approvedFileCallsForInstances.js';
+import { approvedFileCallsForRetirement } from './checks/planner/approvedFileCallsForRetirement.js';
+import { approvedFileReadSellerKind } from './checks/planner/approvedFileReadSellerKind.js';
+import { askTeamCitedMessageIsInbound } from './checks/planner/askTeamCitedMessageIsInbound.js';
+import { askTeamNoOpenQuestion } from './checks/planner/askTeamNoOpenQuestion.js';
+import { askTeamQuestionGiven } from './checks/planner/askTeamQuestionGiven.js';
+import { citedFileIsApprovedPropertyPaper } from './checks/planner/citedFileIsApprovedPropertyPaper.js';
+import { currencyIsThreeLetterCode } from './checks/planner/currencyIsThreeLetterCode.js';
+import { documentFetchActionAllowed } from './checks/planner/documentFetchActionAllowed.js';
+import { documentFetchHasProvider } from './checks/planner/documentFetchHasProvider.js';
+import { documentFetchKeysPending } from './checks/planner/documentFetchKeysPending.js';
+import { documentFetchProviderOffered } from './checks/planner/documentFetchProviderOffered.js';
+import { everyInstancePaperFitsType } from './checks/planner/everyInstancePaperFitsType.js';
+import { evidenceGiven } from './checks/planner/evidenceGiven.js';
+import { evidenceMessageIsInbound } from './checks/planner/evidenceMessageIsInbound.js';
+import { evidenceQuoteInMessage } from './checks/planner/evidenceQuoteInMessage.js';
+import { fileEvidenceRowIsPropertyPaper } from './checks/planner/fileEvidenceRowIsPropertyPaper.js';
+import { freeTextInsideWindow } from './checks/planner/freeTextInsideWindow.js';
+import { instanceNameLength } from './checks/planner/instanceNameLength.js';
+import { instancesAtLeastOne } from './checks/planner/instancesAtLeastOne.js';
+import { instancesWithinCap } from './checks/planner/instancesWithinCap.js';
+import { messageExactlyOneKind } from './checks/planner/messageExactlyOneKind.js';
+import { messageTemplateUsable } from './checks/planner/messageTemplateUsable.js';
+import { messageTemplateVariableCount } from './checks/planner/messageTemplateVariableCount.js';
+import { notRequiredNotOnFile } from './checks/planner/notRequiredNotOnFile.js';
+import { notRequiredRowIsUnresolved } from './checks/planner/notRequiredRowIsUnresolved.js';
+import { requiredNotOnApprovedPaper } from './checks/planner/requiredNotOnApprovedPaper.js';
+import { retireDocumentAgentHasIntake } from './checks/planner/retireDocumentAgentHasIntake.js';
+import { retireDocumentNotRetired } from './checks/planner/retireDocumentNotRetired.js';
+import { retireDocumentRowIsResolved } from './checks/planner/retireDocumentRowIsResolved.js';
+import { retireDocumentRowOnce } from './checks/planner/retireDocumentRowOnce.js';
+import { retirementNotOnSelfEvidentFile } from './checks/planner/retirementNotOnSelfEvidentFile.js';
+import { selfEvidentFileOfRowType } from './checks/planner/selfEvidentFileOfRowType.js';
+import { selfEvidentFileOneInstance } from './checks/planner/selfEvidentFileOneInstance.js';
+import { setCompanyAgentHasIntake } from './checks/planner/setCompanyAgentHasIntake.js';
+import { setCompanyInQuote } from './checks/planner/setCompanyInQuote.js';
+import { setCompanyRecognised } from './checks/planner/setCompanyRecognised.js';
+import { setCompanyRowAllows } from './checks/planner/setCompanyRowAllows.js';
+import { setRequiredAgentHasIntake } from './checks/planner/setRequiredAgentHasIntake.js';
+import { setRequiredRowOnce } from './checks/planner/setRequiredRowOnce.js';
+import { setRequiredRowResolvable } from './checks/planner/setRequiredRowResolvable.js';
+import { settlingFileIsSelfEvident } from './checks/planner/settlingFileIsSelfEvident.js';
+import { singleInstanceTypeHasOne } from './checks/planner/singleInstanceTypeHasOne.js';
+import { stateCostAgentHasIntake } from './checks/planner/stateCostAgentHasIntake.js';
+import { stateCostItemOnce } from './checks/planner/stateCostItemOnce.js';
+import { stateVehicleAgentHasIntake } from './checks/planner/stateVehicleAgentHasIntake.js';
+import { stateVehicleItemOnce } from './checks/planner/stateVehicleItemOnce.js';
+import { statedCostAmountInQuote } from './checks/planner/statedCostAmountInQuote.js';
+import { statedCostItemAllows } from './checks/planner/statedCostItemAllows.js';
+import { statedVehicleFactsInQuote } from './checks/planner/statedVehicleFactsInQuote.js';
+import { statedVehicleItemAllows } from './checks/planner/statedVehicleItemAllows.js';
+import { vehicleProductionYearValid } from './checks/planner/vehicleProductionYearValid.js';
+import { vehiclePurchaseCostPositive } from './checks/planner/vehiclePurchaseCostPositive.js';
 
 /**
  * The closed paper list an instance may name (openspec `document-papers`) —
@@ -588,36 +645,23 @@ export function proposedMessageKind(raw: FollowUpMessageInput): 'freeform' | 'te
  */
 export function normalizeFollowUpMessage(raw: FollowUpMessageInput, ctx: DecisionContext): FollowUpMessage {
   const hasText = raw.whatsapp_text != null && raw.whatsapp_text.trim() !== '';
-  if (hasText && raw.whatsapp_template != null) {
-    throw new Error(
-      `follow_up filled both whatsapp_text and whatsapp_template — a follow_up carries exactly one WhatsApp message: ${JSON.stringify(raw)}`,
-    );
-  }
+  const kindFault = messageExactlyOneKind(raw, hasText);
+  if (kindFault) throw new Error(kindFault);
   if (hasText) {
-    if (!ctx.windowOpen) {
-      throw new Error(`follow_up chose free-form whatsapp outside the 24h window: ${JSON.stringify(raw)}`);
-    }
+    const windowFault = freeTextInsideWindow(raw, ctx);
+    if (windowFault) throw new Error(windowFault);
     assertNoFenceToken(raw.whatsapp_text!, ctx, 'the message');
     return { channel: 'whatsapp', kind: 'freeform', body: raw.whatsapp_text! };
   }
   if (raw.whatsapp_template != null) {
     const chosenId = raw.whatsapp_template.template_id;
     const template = ctx.templates.find((t) => t.content_sid === chosenId);
-    if (!template) {
-      const hidden = ctx.hiddenTemplates?.find((h) => h.template.content_sid === chosenId);
-      if (hidden) {
-        throw new Error(
-          `follow_up chose template ${hidden.template.name} (${chosenId}) which is not usable for this client: ${hidden.reason}`,
-        );
-      }
-      throw new Error(`follow_up chose unknown whatsapp template ${chosenId}`);
-    }
+    const hidden = template ? undefined : ctx.hiddenTemplates?.find((h) => h.template.content_sid === chosenId);
+    const unusable = messageTemplateUsable(chosenId, template, hidden);
+    if (!template || unusable) throw new Error(unusable!);
     const variables = raw.whatsapp_template.variables;
-    if (variables.length !== template.variable_count) {
-      throw new Error(
-        `follow_up template ${template.content_sid} expects ${template.variable_count} variables, got ${variables.length}`,
-      );
-    }
+    const countFault = messageTemplateVariableCount(template, variables);
+    if (countFault) throw new Error(countFault);
     assertNoFenceToken(variables.join(' '), ctx, 'a template variable');
     return {
       channel: 'whatsapp',
@@ -627,9 +671,8 @@ export function normalizeFollowUpMessage(raw: FollowUpMessageInput, ctx: Decisio
       renderedBody: renderTemplateBody(template.body, variables),
     };
   }
-  throw new Error(
-    `follow_up needs exactly one WhatsApp message but filled neither whatsapp_text nor whatsapp_template: ${JSON.stringify(raw)}`,
-  );
+  // An answer with neither kind was refused above by messageExactlyOneKind.
+  throw new Error('normalizeFollowUpMessage: an answer with no message passed message_exactly_one_kind'); // not a check
 }
 
 /** The parameters of one `document_fetch` call; `documentKeys` empty = all of the provider's pending documents. */
@@ -650,34 +693,21 @@ const DOCUMENT_FETCH_PARAM_NAMES: DocumentFetchParamNames = { action: 'document_
 /** The `document_fetch` rules: resolves and validates the (provider, action) pair; rejects an action invalid for that provider's state. */
 export function validateDocumentFetch(request: DocumentFetchRequest, ctx: DecisionContext, names: DocumentFetchParamNames = DOCUMENT_FETCH_PARAM_NAMES): DocumentFetchDecision {
   const { action, provider: providerId, documentKeys: requested } = request;
-  if (!providerId) {
-    throw new Error(`${names.action} "${action}" set without a ${names.provider}`);
-  }
+  const noProvider = documentFetchHasProvider(names, action, providerId);
+  if (noProvider) throw new Error(noProvider);
   const entry = ctx.documentFetch?.find((t) => t.provider === providerId);
-  if (!entry) {
-    const known = ctx.documentFetch?.map((t) => t.provider).join(', ') || 'none';
-    throw new Error(`${names.provider} "${providerId}" is not offered to this client (offered: ${known})`);
-  }
+  const notOffered = documentFetchProviderOffered(names, providerId, entry, ctx.documentFetch?.map((t) => t.provider) ?? []);
+  if (!entry || notOffered) throw new Error(notOffered!);
   const allowed = allowedDocumentFetchActions(entry.state, entry.available, entry.clientOnWhatsapp);
-  if (!allowed.includes(action)) {
-    throw new Error(
-      `${names.action} "${action}" not allowed for provider "${providerId}" in state "${entry.state}" (allowed: ${allowed.join(', ') || 'none'})`,
-    );
-  }
+  const notAllowed = documentFetchActionAllowed(names, action, providerId, entry, allowed);
+  if (notAllowed) throw new Error(notAllowed);
   // Per-document consent: keep only keys that are actually pending for this
   // provider. Empty means "all pending documents".
-  const unknown = requested.filter((k) => !entry.documentKeys.includes(k));
-  if (unknown.length > 0) {
-    throw new Error(
-      `${names.documentKeys} ${JSON.stringify(unknown)} are not pending for provider "${providerId}" (pending: ${entry.documentKeys.join(', ') || 'none'})`,
-    );
-  }
+  const notPending = documentFetchKeysPending(names, providerId, requested, entry);
+  if (notPending) throw new Error(notPending);
   const documentKeys = requested.length > 0 ? requested : entry.documentKeys;
   return { action, provider: providerId, documentKeys };
 }
-
-/** Hard cap on concrete instances one resolution may create (the checklist is not a spreadsheet). */
-const MAX_RESOLUTION_INSTANCES = 10;
 
 /** Whitespace-insensitive containment — the transcript the model quotes from collapses whitespace differently than the raw body. */
 export function quoteAppearsIn(quote: string, text: string): boolean {
@@ -692,19 +722,15 @@ export function validateEvidence(
   inboundTexts: Map<string, string>,
   what: string,
 ): QuoteEvidence {
-  if (!evidence) throw new Error(`${what} requires evidence ({message_id, quote}) and none was given`);
+  const missing = evidenceGiven(what, evidence);
+  if (!evidence || missing) throw new Error(missing!);
   const text = inboundTexts.get(evidence.message_id);
-  if (text === undefined) {
-    throw new Error(`${what}: evidence message_id "${evidence.message_id}" is not a stored inbound message of this client`);
-  }
-  if (!quoteAppearsIn(evidence.quote, text)) {
-    throw new Error(`${what}: evidence quote is not contained verbatim in message ${evidence.message_id}`);
-  }
+  const unknownMessage = evidenceMessageIsInbound(what, evidence, text);
+  if (text === undefined || unknownMessage) throw new Error(unknownMessage!);
+  const notVerbatim = evidenceQuoteInMessage(what, evidence, text);
+  if (notVerbatim) throw new Error(notVerbatim);
   return { message_id: evidence.message_id, quote: evidence.quote };
 }
-
-/** The papers a private seller's approved contract makes redundant. */
-const PAPERS_RETIRED_BY_PRIVATE_SELLER = new Set(['payments_appendix', 'builder_payments_report']);
 
 /**
  * The one list change an approved property paper may stand for instead of a
@@ -730,46 +756,30 @@ export function validateProvenByFile(
   // item, of the file's type; it never retires anything.
   const proof = intake.selfEvidentFiles?.get(fileId);
   if (proof) {
-    if (change.kind === 'retire') {
-      throw new Error(`${what}: the self-evident file ${fileId} adds its own item; it proves nothing that retires a document — quote the client instead`);
-    }
-    if (row.typeKey !== proof.typeKey) {
-      throw new Error(
-        `${what}: the self-evident file ${fileId} is a ${proof.typeKey} document — it may only settle or add to the ${proof.typeKey} row, not to this ${row.typeKey ?? 'ad-hoc'} row`,
-      );
-    }
-    if (change.instances.length !== 1) {
-      throw new Error(`${what}: the self-evident file ${fileId} proves exactly one item — ${change.instances.length} instances were given; name one instance for the file`);
-    }
+    const retires = retirementNotOnSelfEvidentFile(what, fileId, change.kind);
+    if (change.kind === 'retire' || retires) throw new Error(retires!);
+    const otherType = selfEvidentFileOfRowType(what, fileId, proof, row);
+    if (otherType) throw new Error(otherType);
+    const notOne = selfEvidentFileOneInstance(what, fileId, change);
+    if (notOne) throw new Error(notOne);
     return selfEvidentEvidenceOf(fileId, proof);
   }
-  if (change.kind === 'resolve') {
-    throw new Error(
-      `${what}: proven_by_file_id "${fileId}" is not a self-evident file of this client (a report of a known institution in the client's or spouse's name, marked "self-evident" in its content analysis) — a file alone settles no row; ask the client and quote their words`,
-    );
-  }
-  if (row.typeKey !== 'real_estate') {
-    throw new Error(
-      `${what}: proven_by_file_id "${fileId}" is not a self-evident file of this client (marked "self-evident" in its content analysis), and a file may otherwise stand as evidence only for a property's payments appendix — this row is not a property paper; ask the client and quote their words`,
-    );
-  }
+  const notSelfEvident = settlingFileIsSelfEvident(what, fileId, change.kind, proof);
+  if (notSelfEvident) throw new Error(notSelfEvident);
+  const notProperty = fileEvidenceRowIsPropertyPaper(what, fileId, row);
+  if (notProperty) throw new Error(notProperty);
   const approved = intake.approvedPropertyFiles?.get(fileId);
-  if (!approved) {
-    throw new Error(`${what}: proven_by_file_id "${fileId}" is not an approved property paper of this client — only an APPROVED file may be cited; quote the client instead`);
-  }
-  if (approved.sellerKind === null) {
-    throw new Error(`${what}: the approved file ${fileId} did not read the seller kind, so it proves nothing about second hand or builder; quote the client instead`);
-  }
+  const notApproved = citedFileIsApprovedPropertyPaper(what, fileId, approved);
+  if (!approved || notApproved) throw new Error(notApproved!);
+  const noSellerKind = approvedFileReadSellerKind(what, fileId, approved);
+  if (noSellerKind) throw new Error(noSellerKind);
   if (change.kind === 'retire') {
-    const paper = change.row.paperKey ?? null;
-    if (approved.sellerKind !== 'private' || paper === null || !PAPERS_RETIRED_BY_PRIVATE_SELLER.has(paper)) {
-      throw new Error(`${what}: the approved file proves nothing that calls for retiring document ${change.row.id} — a private seller retires only a payments appendix or a builder report`);
-    }
+    const notCalledFor = approvedFileCallsForRetirement(what, approved, change);
+    if (notCalledFor) throw new Error(notCalledFor);
     return { source: 'approved_file', file_id: fileId, document_id: approved.documentId, fact: 'seller_private' };
   }
-  if (approved.sellerKind !== 'builder' || change.instances.some((i) => i.paperKey !== 'payments_appendix')) {
-    throw new Error(`${what}: the approved file proves nothing that calls for these instances — a builder seller adds only the payments appendix`);
-  }
+  const notCalledFor = approvedFileCallsForInstances(what, approved, change);
+  if (notCalledFor) throw new Error(notCalledFor);
   return { source: 'approved_file', file_id: fileId, document_id: approved.documentId, fact: 'seller_builder' };
 }
 
@@ -796,26 +806,25 @@ function validateResolutions(raw: DecisionResponse, ctx: DecisionContext): Docum
   const entries = raw.resolved_documents ?? [];
   if (entries.length === 0) return [];
   const intake = ctx.intake;
-  if (!intake) throw new Error('resolved_documents is not applicable to this agent — leave it null');
+  const noIntake = setRequiredAgentHasIntake(intake);
+  if (!intake || noIntake) throw new Error(noIntake!);
 
   const byId = new Map(intake.resolvable.map((r) => [r.id, r]));
   const seen = new Set<string>();
   const result: DocumentResolution[] = [];
   for (const entry of entries) {
-    if (seen.has(entry.document_id)) throw new Error(`resolved_documents targets document ${entry.document_id} twice`);
+    const twice = setRequiredRowOnce(entry, seen);
+    if (twice) throw new Error(twice);
     seen.add(entry.document_id);
     const row = byId.get(entry.document_id);
-    if (!row) {
-      throw new Error(`resolved_documents: document ${entry.document_id} is not a resolvable (unresolved/not_required) row of this client`);
-    }
+    const notResolvable = setRequiredRowResolvable(entry, row);
+    if (!row || notResolvable) throw new Error(notResolvable!);
     const provenByFileId = entry.proven_by_file_id ?? '';
     if (entry.resolution === 'not_required') {
-      if (row.status !== 'unresolved') {
-        throw new Error(`resolved_documents: document ${entry.document_id} is already not_required`);
-      }
-      if (entry.evidence === null && provenByFileId !== '') {
-        throw new Error(`not_required resolution of ${entry.document_id}: a file never settles a row as not needed — quote the client's own words`);
-      }
+      const alreadySet = notRequiredRowIsUnresolved(entry, row);
+      if (alreadySet) throw new Error(alreadySet);
+      const onFile = notRequiredNotOnFile(entry, provenByFileId);
+      if (onFile) throw new Error(onFile);
       const evidence = validateEvidence(entry.evidence, intake.inboundTexts, `not_required resolution of ${entry.document_id}`);
       result.push({ documentId: entry.document_id, resolution: 'not_required', evidence });
       continue;
@@ -829,7 +838,8 @@ function validateResolutions(raw: DecisionResponse, ctx: DecisionContext): Docum
       entry.evidence === null && provenByFileId !== ''
         ? validateProvenByFile(provenByFileId, { kind: 'resolve', row, instances }, intake, what)
         : validateEvidence(entry.evidence, intake.inboundTexts, what);
-    if ('source' in evidence && evidence.source === 'approved_file') throw new Error(`${what}: an approved property paper settles no row; quote the client instead`);
+    const onApprovedPaper = requiredNotOnApprovedPaper(what, evidence);
+    if (('source' in evidence && evidence.source === 'approved_file') || onApprovedPaper) throw new Error(onApprovedPaper!);
     result.push({ documentId: entry.document_id, resolution: 'required', instances: instancesOnSelfEvidentFile(instances, evidence, intake), evidence });
   }
   return result;
@@ -869,22 +879,13 @@ function normalizeInstances(
     // Carried raw here; validateStatedVehicles checks the paper, the quote and the facts.
     statedVehicle: rawStatedVehicle(i.stated_vehicle),
   }));
-  if (instances.length === 0) {
-    throw new Error(`${what} needs at least one instance ({name, description})`);
-  }
-  if (instances.some((i) => i.name.length === 0 || i.name.length > 200)) {
-    throw new Error(`${what}: every instance needs a name of 1-200 characters`);
-  }
-  for (const instance of instances) {
-    const fault = instancePaperFault(instance.paperKey, typeKey);
-    if (fault) throw new Error(`${what}: ${fault}`);
-  }
-  if (instances.length > 1 && !multiInstance) {
-    throw new Error(`${what}: this document type allows a single instance only`);
-  }
-  if (instances.length > MAX_RESOLUTION_INSTANCES) {
-    throw new Error(`${what}: at most ${MAX_RESOLUTION_INSTANCES} instances`);
-  }
+  const fault =
+    instancesAtLeastOne(what, instances) ??
+    instanceNameLength(what, instances) ??
+    everyInstancePaperFitsType(what, instances, typeKey) ??
+    singleInstanceTypeHasOne(what, instances, multiInstance) ??
+    instancesWithinCap(what, instances);
+  if (fault) throw new Error(fault);
   return instances;
 }
 
@@ -925,35 +926,9 @@ export function amountAppearsIn(amount: number, quote: string): boolean {
 /** A three-letter currency code, upper-cased; rejects anything else. */
 function normalizeCurrency(currency: string, what: string): string {
   const code = currency.trim().toUpperCase();
-  if (!/^[A-Z]{3}$/.test(code)) throw new Error(`${what}: currency must be a three-letter code (ILS, USD, EUR), got "${currency}"`);
+  const fault = currencyIsThreeLetterCode(what, currency, code);
+  if (fault) throw new Error(fault);
   return code;
-}
-
-/** A pending cost-declaration row a cost may be stated on, or the reason it may not. */
-function statedCostTargetFault(row: TypedRow | undefined, documentId: string): string | null {
-  if (!row) return `document ${documentId} is not an already-resolved catalog row of this client`;
-  const tool = paperStatedBy(row.paperKey);
-  if (tool === 'state_vehicle') {
-    return `document ${documentId} is the client's vehicle declaration — a vehicle is stated with state_vehicle, not state_cost`;
-  }
-  if (tool !== 'state_cost') {
-    return `document ${documentId} is not a cost declaration (paper ${row.paperKey ?? 'none'}) — only a cost declaration may be stated in the chat; every other item needs the document itself`;
-  }
-  if (row.status !== 'pending') return `document ${documentId} is ${row.status}, not pending — a stated cost closes an awaited item only`;
-  return null;
-}
-
-/** A row that may take a company, or the reason it may not (openspec `item-company-clarification`). */
-function setCompanyTargetFault(row: TypedRow | undefined, documentId: string, tool: string): string | null {
-  if (!row) return `document ${documentId} is not an already-resolved catalog row of this client`;
-  if (row.status !== 'pending') return `document ${documentId} is ${row.status} — only a pending row can take a company`;
-  if (!isInstitutionBound(row.typeKey)) {
-    return `document ${documentId} is a ${row.typeKey ?? 'ad-hoc'} row — only a bank, fund or policy row (an institution-bound type) names a company`;
-  }
-  if (!rowCompanyUnknown({ name: row.name ?? '', type_key: row.typeKey, status: row.status })) {
-    return `document ${documentId} already names a company ("${row.name ?? ''}") — ${tool} only fills a row whose line says the company is unknown`;
-  }
-  return null;
 }
 
 /** The parameters of one `set_company` call; `evidence` null when the call gave none. */
@@ -981,30 +956,26 @@ export interface SetCompanyRequest {
 export function validateSetCompany(request: SetCompanyRequest, ctx: DecisionContext, checks: GateCheck[]): CompanySetting {
   const intake = ctx.intake;
   const tool = request.tool ?? 'set_company';
-  if (!intake) throw new Error(`${tool} is not applicable to this agent`);
+  const noIntake = setCompanyAgentHasIntake(tool, intake);
+  if (!intake || noIntake) throw new Error(noIntake!);
   const what = `${tool} of ${request.documentId}`;
   const row = intake.typedRows.find((r) => r.id === request.documentId);
-  const fault = setCompanyTargetFault(row, request.documentId, tool);
+  const fault = setCompanyRowAllows(what, row, request.documentId, tool);
   checks.push(
-    check('set_company_row_allows', fault === null, fault && `${what}: ${fault}`, {
+    check('set_company_row_allows', fault === null, fault, {
       observed: row ? `"${row.name ?? ''}", status ${row.status}` : 'unknown document',
       expected: 'a pending institution-bound row that names no company',
     }),
   );
-  if (fault) throw new Error(`${what}: ${fault}`);
+  if (fault) throw new Error(fault);
   const evidence = validateEvidence(request.evidence, intake.inboundTexts, what);
   const company = request.company.trim();
-  const inQuote = companyAppearsInQuote(company, evidence.quote);
-  const note = inQuote
-    ? null
-    : company === ''
-      ? `${what}: the company is empty — give the company as the client named it`
-      : `${what}: the company "${company}" is not written in the quote — quote the client's words that name it`;
-  checks.push(check('set_company_in_quote', inQuote, note, { observed: evidence.quote, expected: company }));
-  if (!inQuote) throw new Error(note!);
+  const note = setCompanyInQuote(what, company, evidence.quote);
+  checks.push(check('set_company_in_quote', note === null, note, { observed: evidence.quote, expected: company }));
+  if (note) throw new Error(note);
   const oldName = row!.name ?? '';
   const { companyKey, newName } = companyRename(oldName, company);
-  checks.push(check('set_company_recognised', true, null, { observed: companyKey ?? 'not in table', expected: null }));
+  checks.push(check('set_company_recognised', true, null, { observed: setCompanyRecognised(companyKey), expected: null }));
   return { documentId: request.documentId, oldName, companyText: company, companyKey, newName, evidence };
 }
 
@@ -1031,18 +1002,14 @@ function validateStatedCosts(
   ].filter((i) => i.statedCost !== null);
   if (entries.length === 0 && instanceCosts.length === 0) return [];
   const intake = ctx.intake;
-  if (!intake) throw new Error('stated_costs is not applicable to this agent — leave it empty');
+  const noIntake = stateCostAgentHasIntake(intake);
+  if (!intake || noIntake) throw new Error(noIntake!);
   const expected = 'a pending cost-declaration item';
 
   const verifyAmount = (cost: StatedCost, what: string): void => {
-    const ok = amountAppearsIn(cost.amount, cost.evidence.quote);
-    const note = ok
-      ? null
-      : cost.amount > 0
-        ? `${what}: the amount ${cost.amount} is not written in the quote as a number — if the client wrote it in words, ask for the price in digits`
-        : `${what}: the amount must be greater than 0`;
-    checks.push(check('stated_cost_amount_in_quote', ok, note, { observed: cost.evidence.quote, expected: String(cost.amount) }));
-    if (!ok) throw new Error(note!);
+    const note = statedCostAmountInQuote(what, cost);
+    checks.push(check('stated_cost_amount_in_quote', note === null, note, { observed: cost.evidence.quote, expected: String(cost.amount) }));
+    if (note) throw new Error(note);
   };
 
   const byId = new Map(intake.typedRows.map((r) => [r.id, r]));
@@ -1050,17 +1017,18 @@ function validateStatedCosts(
   const result: StatedCostDecision[] = [];
   for (const entry of entries) {
     const what = `stated cost of ${entry.document_id}`;
-    if (seen.has(entry.document_id)) throw new Error(`stated_costs targets document ${entry.document_id} twice`);
+    const twice = stateCostItemOnce(entry, seen);
+    if (twice) throw new Error(twice);
     seen.add(entry.document_id);
     const row = byId.get(entry.document_id);
-    const fault = statedCostTargetFault(row, entry.document_id);
+    const fault = statedCostItemAllows(what, { documentId: entry.document_id, row });
     checks.push(
-      check('stated_cost_item_allows', fault === null, fault && `${what}: ${fault}`, {
+      check('stated_cost_item_allows', fault === null, fault, {
         observed: row ? `paper ${row.paperKey ?? 'none'}, status ${row.status}` : 'unknown document',
         expected,
       }),
     );
-    if (fault) throw new Error(`${what}: ${fault}`);
+    if (fault) throw new Error(fault);
     const evidence = validateEvidence(entry.evidence, intake.inboundTexts, what);
     const cost: StatedCost = { amount: entry.amount, currency: normalizeCurrency(entry.currency, what), evidence };
     verifyAmount(cost, what);
@@ -1068,14 +1036,8 @@ function validateStatedCosts(
   }
   for (const instance of instanceCosts) {
     const what = `stated cost of the new instance "${instance.name}"`;
-    const tool = paperStatedBy(instance.paperKey);
-    const allowed = tool === 'state_cost';
-    const fault = allowed
-      ? null
-      : tool === 'state_vehicle'
-        ? `${what}: paper vehicle_declaration is the client's vehicle declaration — a vehicle is stated with state_vehicle, not state_cost`
-        : `${what}: paper ${instance.paperKey ?? 'none'} is not a cost declaration — only a cost declaration may be stated in the chat`;
-    checks.push(check('stated_cost_item_allows', allowed, fault, { observed: `new instance, paper ${instance.paperKey ?? 'none'}`, expected }));
+    const fault = statedCostItemAllows(what, { instance });
+    checks.push(check('stated_cost_item_allows', fault === null, fault, { observed: `new instance, paper ${instance.paperKey ?? 'none'}`, expected }));
     if (fault) throw new Error(fault);
     const cost = instance.statedCost!;
     const evidence = validateEvidence(cost.evidence, intake.inboundTexts, what);
@@ -1118,20 +1080,6 @@ function rawStatedVehicle(raw: RawStatedVehicle | undefined): StatedVehicle | nu
   return { facts, evidence: { message_id: raw.message_id, quote: raw.quote } };
 }
 
-/** A vehicle-declaration row a statement may fill, or the reason it may not. */
-function statedVehicleTargetFault(row: TypedRow | undefined, documentId: string): string | null {
-  if (!row) return `document ${documentId} is not an already-resolved catalog row of this client`;
-  const tool = paperStatedBy(row.paperKey);
-  if (tool === 'state_cost') return `document ${documentId} is a property cost declaration — state it with state_cost, not state_vehicle`;
-  if (tool !== 'state_vehicle') {
-    return `document ${documentId} is not the client's vehicle declaration (paper ${row.paperKey ?? 'none'}) — only a vehicle declaration may be stated with state_vehicle; every other item needs the document itself`;
-  }
-  if (row.status !== 'pending' && row.status !== 'stated') {
-    return `document ${documentId} is ${row.status} — a vehicle statement fills an awaited or already stated declaration only`;
-  }
-  return null;
-}
-
 /**
  * Validates the vehicle facts the client stated in the chat (openspec
  * `vehicle-declaration`): on existing items (`stated_vehicles`) and on the
@@ -1158,16 +1106,17 @@ function validateStatedVehicles(
   ].filter((i) => i.statedVehicle !== null);
   if (entries.length === 0 && instanceStatements.length === 0) return [];
   const intake = ctx.intake;
-  if (!intake) throw new Error('stated_vehicles is not applicable to this agent — leave it empty');
+  const noIntake = stateVehicleAgentHasIntake(intake);
+  if (!intake || noIntake) throw new Error(noIntake!);
   const expected = 'a pending or stated vehicle declaration item';
 
   const normalizeFacts = (facts: VehicleFacts, what: string): VehicleFacts => {
     const out: VehicleFacts = { ...facts };
-    if (out.production_year !== undefined && !(Number.isInteger(out.production_year) && out.production_year >= 1900 && out.production_year <= 2100)) {
-      throw new Error(`${what}: production_year must be a four-digit year, got ${out.production_year}`);
-    }
+    const badYear = vehicleProductionYearValid(what, out);
+    if (badYear) throw new Error(badYear);
     if (out.purchase_cost !== undefined) {
-      if (!(out.purchase_cost > 0)) throw new Error(`${what}: purchase_cost must be greater than 0`);
+      const badCost = vehiclePurchaseCostPositive(what, out);
+      if (badCost) throw new Error(badCost);
       out.currency = normalizeCurrency(out.currency ?? 'ILS', what);
     } else {
       delete out.currency;
@@ -1178,12 +1127,7 @@ function validateStatedVehicles(
     const labels = VEHICLE_FACT_KEYS.filter((k) => statement.facts[k] !== undefined)
       .map((k) => VEHICLE_FACT_LABELS_HE[k])
       .join(', ');
-    // No fact at all is allowed: the client said they know nothing more, and the
-    // quote is those words — the declaration closes with every fact unknown.
-    const missing = hasAnyVehicleFact(statement.facts) ? vehicleFactMissingFromQuote(statement.facts, statement.evidence.quote, amountAppearsIn) : null;
-    const note = missing
-      ? `${what}: the ${VEHICLE_FACT_LABELS_HE[missing]} (${missing}) is not written in the quote — copy the fact as the client wrote it, or ask the client to write it plainly`
-      : null;
+    const note = statedVehicleFactsInQuote(what, statement);
     checks.push(check('stated_vehicle_facts_in_quote', note === null, note, { observed: statement.evidence.quote, expected: labels || 'none (the client knows nothing more)' }));
     if (note) throw new Error(note);
   };
@@ -1193,17 +1137,18 @@ function validateStatedVehicles(
   const result: StatedVehicleDecision[] = [];
   for (const entry of entries) {
     const what = `vehicle statement on ${entry.document_id}`;
-    if (seen.has(entry.document_id)) throw new Error(`stated_vehicles targets document ${entry.document_id} twice — merge the facts into one call`);
+    const twice = stateVehicleItemOnce(entry, seen);
+    if (twice) throw new Error(twice);
     seen.add(entry.document_id);
     const row = byId.get(entry.document_id);
-    const fault = statedVehicleTargetFault(row, entry.document_id);
+    const fault = statedVehicleItemAllows(what, { documentId: entry.document_id, row });
     checks.push(
-      check('stated_vehicle_item_allows', fault === null, fault && `${what}: ${fault}`, {
+      check('stated_vehicle_item_allows', fault === null, fault, {
         observed: row ? `paper ${row.paperKey ?? 'none'}, status ${row.status}` : 'unknown document',
         expected,
       }),
     );
-    if (fault) throw new Error(`${what}: ${fault}`);
+    if (fault) throw new Error(fault);
     const evidence = validateEvidence(entry.evidence, intake.inboundTexts, what);
     const rawStatement = rawStatedVehicle({ ...entry, message_id: entry.evidence.message_id, quote: entry.evidence.quote });
     const statement: StatedVehicle = { facts: normalizeFacts(rawStatement?.facts ?? {}, what), evidence };
@@ -1212,11 +1157,8 @@ function validateStatedVehicles(
   }
   for (const instance of instanceStatements) {
     const what = `vehicle statement on the new instance "${instance.name}"`;
-    const allowed = paperStatedBy(instance.paperKey) === 'state_vehicle';
-    const fault = allowed
-      ? null
-      : `${what}: paper ${instance.paperKey ?? 'none'} is not the client's vehicle declaration — only a vehicle_declaration instance may carry vehicle facts`;
-    checks.push(check('stated_vehicle_item_allows', allowed, fault, { observed: `new instance, paper ${instance.paperKey ?? 'none'}`, expected }));
+    const fault = statedVehicleItemAllows(what, { instance });
+    checks.push(check('stated_vehicle_item_allows', fault === null, fault, { observed: `new instance, paper ${instance.paperKey ?? 'none'}`, expected }));
     if (fault) throw new Error(fault);
     const statement = instance.statedVehicle!;
     const evidence = validateEvidence(statement.evidence, intake.inboundTexts, what);
@@ -1257,25 +1199,21 @@ function validateAddedInstances(raw: DecisionResponse, ctx: DecisionContext): In
   const entries = raw.added_instances ?? [];
   if (entries.length === 0) return [];
   const intake = ctx.intake;
-  if (!intake) throw new Error('added_instances is not applicable to this agent — leave it null');
+  const noIntake = addInstanceAgentHasIntake(intake);
+  if (!intake || noIntake) throw new Error(noIntake!);
 
   const byId = new Map(intake.typedRows.map((r) => [r.id, r]));
   const seen = new Set<string>();
   const result: InstanceAddition[] = [];
   for (const entry of entries) {
-    if (seen.has(entry.anchor_document_id)) {
-      throw new Error(`added_instances anchors on document ${entry.anchor_document_id} twice — merge the entries`);
-    }
+    const twice = addInstanceAnchorOnce(entry, seen);
+    if (twice) throw new Error(twice);
     seen.add(entry.anchor_document_id);
     const anchor = byId.get(entry.anchor_document_id);
-    if (!anchor) {
-      throw new Error(
-        `added_instances: document ${entry.anchor_document_id} is not an already-resolved catalog row of this client — unresolved rows go through resolved_documents`,
-      );
-    }
-    if (!anchor.multiInstance) {
-      throw new Error(`added_instances: the type of document ${entry.anchor_document_id} allows a single instance only`);
-    }
+    const notResolved = addInstanceAnchorIsResolvedRow(entry, anchor);
+    if (!anchor || notResolved) throw new Error(notResolved!);
+    const singleOnly = addInstanceAnchorMultiInstance(entry, anchor);
+    if (singleOnly) throw new Error(singleOnly);
     const what = `added_instances for ${entry.anchor_document_id}`;
     const instances = normalizeInstances(entry.instances, true, anchor.typeKey, what);
     // A quote wins when both are given; the other sources are an approved property paper and a self-evident file.
@@ -1299,23 +1237,21 @@ function validateRetirements(raw: DecisionResponse, ctx: DecisionContext): Docum
   const entries = raw.retired_documents ?? [];
   if (entries.length === 0) return [];
   const intake = ctx.intake;
-  if (!intake) throw new Error('retired_documents is not applicable to this agent — leave it null');
+  const noIntake = retireDocumentAgentHasIntake(intake);
+  if (!intake || noIntake) throw new Error(noIntake!);
 
   const byId = new Map(intake.typedRows.map((r) => [r.id, r]));
   const seen = new Set<string>();
   const result: DocumentRetirement[] = [];
   for (const entry of entries) {
-    if (seen.has(entry.document_id)) throw new Error(`retired_documents targets document ${entry.document_id} twice`);
+    const twice = retireDocumentRowOnce(entry, seen);
+    if (twice) throw new Error(twice);
     seen.add(entry.document_id);
     const row = byId.get(entry.document_id);
-    if (!row) {
-      throw new Error(
-        `retired_documents: document ${entry.document_id} is not an already-resolved catalog row of this client`,
-      );
-    }
-    if (row.status === 'retired') {
-      throw new Error(`retired_documents: document ${entry.document_id} is already retired`);
-    }
+    const notResolved = retireDocumentRowIsResolved(entry, row);
+    if (!row || notResolved) throw new Error(notResolved!);
+    const alreadyRetired = retireDocumentNotRetired(entry, row);
+    if (alreadyRetired) throw new Error(alreadyRetired);
     const what = `retirement of ${entry.document_id}`;
     const evidence =
       entry.evidence === null && entry.proven_by_file_id
@@ -1396,16 +1332,13 @@ export interface TeamQuestionRequest {
  */
 export function validateTeamQuestion(ask: TeamQuestionRequest, ctx: DecisionContext, tool = 'ask_team'): TeamQuestionDecision {
   const question = ask.question.trim();
-  if (question === '') throw new Error(`${tool}: the question is empty — write the question for the team member, or drop the call`);
-  if (ctx.openTeamQuestion) {
-    throw new Error(
-      `${tool}: a question for the team is already open since ${ctx.openTeamQuestion.askedAt.toISOString().slice(0, 16).replace('T', ' ')} ("${ctx.openTeamQuestion.question.slice(0, 120)}") — do not ask again; tell the client the office is still checking if they ask, and continue with the rest`,
-    );
-  }
+  const noQuestion = askTeamQuestionGiven(tool, question);
+  if (noQuestion) throw new Error(noQuestion);
+  const alreadyOpen = askTeamNoOpenQuestion(tool, ctx);
+  if (alreadyOpen) throw new Error(alreadyOpen);
   assertNoFenceToken(`${ask.question} ${ask.why}`, ctx, `${tool}: the question`);
   const cited = ask.evidenceMessageId.trim();
-  if (cited !== '' && ctx.intake && !ctx.intake.inboundTexts.has(cited)) {
-    throw new Error(`${tool}: evidence_message_id "${cited}" is not an inbound message of this thread — cite a real message id or ''`);
-  }
+  const notInbound = askTeamCitedMessageIsInbound(tool, cited, ctx);
+  if (notInbound) throw new Error(notInbound);
   return { question, reason: ask.why.trim(), evidenceMessageId: cited === '' ? null : cited };
 }

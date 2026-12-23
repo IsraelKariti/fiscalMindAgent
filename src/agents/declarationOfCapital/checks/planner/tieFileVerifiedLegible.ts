@@ -1,0 +1,8 @@
+/**
+ * A file tie of a new list item: the file passed the injection scan and its
+ * analysis found it legible. A file that could not be read safely counts as
+ * no document.
+ */
+export function tieFileVerifiedLegible(verifiedLegible: boolean): 'not_verified_legible' | null {
+  return verifiedLegible ? null : 'not_verified_legible';
+}

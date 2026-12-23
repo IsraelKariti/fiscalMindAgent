@@ -2,6 +2,16 @@ import { isInstitutionBound } from './catalog.js';
 import { compareCompanies, tieAllowedByCompany, type Institution } from './institutions.js';
 import { fileMatchesDocument, isSplitParent, isVerifiedLegibleFile } from '../shared/fileEvidence.js';
 import type { ClientDocumentRow, ClientFileRow } from '../../db/types.js';
+import { tieCompaniesAgree } from './checks/planner/tieCompaniesAgree.js';
+import { tieCompanyIdentifiedOrQuoted } from './checks/planner/tieCompanyIdentifiedOrQuoted.js';
+import { tieFileKnown } from './checks/planner/tieFileKnown.js';
+import { tieFileNotAttached } from './checks/planner/tieFileNotAttached.js';
+import { tieFileNotSplitParent } from './checks/planner/tieFileNotSplitParent.js';
+import { tieFileNotTaken } from './checks/planner/tieFileNotTaken.js';
+import { tieFileVerifiedLegible } from './checks/planner/tieFileVerifiedLegible.js';
+import { tiePaperAgrees } from './checks/planner/tiePaperAgrees.js';
+import { tieRowPending } from './checks/planner/tieRowPending.js';
+import { tieTypeAgrees } from './checks/planner/tieTypeAgrees.js';
 
 /**
  * Pure rules for the ties the planner proposes between a received file and a
@@ -56,8 +66,7 @@ export type TieRefusal =
  * it either. Items without a paper are never refused here.
  */
 export function paperRefusal(file: ClientFileRow, doc: TieDocument): TieRefusal | null {
-  if (!doc.paper_key) return null;
-  return (file.analysis?.document_paper ?? null) === doc.paper_key ? null : 'paper_differs';
+  return tiePaperAgrees(file.analysis?.document_paper ?? null, doc.paper_key);
 }
 
 /**
@@ -74,9 +83,12 @@ export function companyRefusal(
 ): TieRefusal | null {
   if (!isInstitutionBound(doc.type_key)) return null;
   const comparison = compareCompanies(file.analysis?.issuer_name, doc.name, institutions);
-  if (comparison.verdict === 'item_unidentified' && !tieTypesAgree(file.analysis?.document_type, doc.type_key)) return 'type_differs';
+  if (comparison.verdict === 'item_unidentified') {
+    const type = tieTypeAgrees(tieTypesAgree(file.analysis?.document_type, doc.type_key));
+    if (type) return type;
+  }
   if (tieAllowedByCompany(comparison, hasEvidence)) return null;
-  return comparison.verdict === 'different' ? 'companies_differ' : 'company_unidentified_no_client_quote';
+  return tieCompaniesAgree(comparison.verdict) ?? tieCompanyIdentifiedOrQuoted(false);
 }
 
 export interface RefusedTie {
@@ -131,25 +143,25 @@ export function assignFilesToNewRows(
     let attached = false;
     for (const fileId of fileIds) {
       if (attached) break;
-      const refuse = (reason: TieRefusal): void => void refused.push({ file_id: fileId, document_id: row.id, reason });
       const file = fileById.get(fileId);
-      if (!file) refuse('unknown_file');
-      else if (row.status !== 'pending') refuse('row_not_pending');
-      else if (isSplitParent(file)) refuse('split_parent');
-      else if (!isVerifiedLegibleFile(file)) refuse('not_verified_legible');
-      else if (file.client_document_id !== null) refuse('already_attached');
-      else if (row.type_key === null || file.analysis?.document_type !== row.type_key) refuse('type_differs');
-      else if (paperRefusal(file, row)) refuse('paper_differs');
-      else if (taken.has(fileId)) refuse('file_already_taken');
-      else {
-        const company = companyRefusal(file, row, true, institutions);
-        if (company) refuse(company);
-        else {
-          taken.add(fileId);
-          pairs.push({ file_id: fileId, document_id: row.id });
-          attached = true;
-        }
+      // The checks of one tie, in their order; the first that fails is the reason.
+      const reason: TieRefusal | null = !file
+        ? tieFileKnown(false)
+        : (tieRowPending(row.status) ??
+          tieFileNotSplitParent(isSplitParent(file)) ??
+          tieFileVerifiedLegible(isVerifiedLegibleFile(file)) ??
+          tieFileNotAttached(file.client_document_id) ??
+          tieTypeAgrees(row.type_key !== null && file.analysis?.document_type === row.type_key) ??
+          paperRefusal(file, row) ??
+          tieFileNotTaken(taken.has(fileId)) ??
+          companyRefusal(file, row, true, institutions));
+      if (reason) {
+        refused.push({ file_id: fileId, document_id: row.id, reason });
+        continue;
       }
+      taken.add(fileId);
+      pairs.push({ file_id: fileId, document_id: row.id });
+      attached = true;
     }
   }
   return { pairs, refused };

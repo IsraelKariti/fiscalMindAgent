@@ -20,18 +20,18 @@ For every task of this group: each rule becomes one function in its own file und
 - [x] 3.1 `injectionScanRules.ts` → `src/agents/shared/checks/injection_detection_llm/`; `splitFileRules.ts` and `analyzeFileRules.ts` → `declarationOfCapital/checks/file_splitting/` and `checks/file_classification/`; verify as stated above
 - [x] 3.2 `formIntakeRules.ts` → `checks/questionnaire_schema_mapping/`, one file per drop reason; verify as stated above
 - [x] 3.3 The file check (`verifyChecks.ts`, `spouseIdentity.ts`, the checks of the `documentTypes/` modules) → `checks/file_content_extraction/`, one file per check key, with `info_only` for `spouse_adopted` and `co_owners`; the skip notes stay in the code that runs the checks; verify as stated above
-- [ ] 3.4 `decisionSchema.ts`, first half (message, website download, evidence, proof by file, resolutions, instances) → `checks/planner/`; verify as stated above
-- [ ] 3.5 `decisionSchema.ts`, second half (company, stated cost, stated vehicle, added instances, retirements, team question) and `vehicleDeclaration.ts` → `checks/planner/`, keeping the existing keys as ids; verify as stated above
-- [ ] 3.6 `decisionJudge.ts` → `checks/planner/`; verify as stated above
-- [ ] 3.7 `fileTies.ts` (ids `tie_<code>`), `standaloneStep.ts` and the `tool_calls` and `ending` checks of `plan.ts` → `checks/planner/`; put `// not a check` on the programming-error throws; verify as stated above
+- [x] 3.4 `decisionSchema.ts`, first half (message, website download, evidence, proof by file, resolutions, instances) → `checks/planner/`; verify as stated above
+- [x] 3.5 `decisionSchema.ts`, second half (company, stated cost, stated vehicle, added instances, retirements, team question) and `vehicleDeclaration.ts` → `checks/planner/`, keeping the existing keys as ids; verify as stated above
+- [x] 3.6 `decisionJudge.ts` → `checks/planner/`; verify as stated above
+- [x] 3.7 `fileTies.ts` (ids `tie_<code>`), `standaloneStep.ts` and the `tool_calls` and `ending` checks of `plan.ts` → `checks/planner/`; put `// not a check` on the programming-error throws; verify as stated above
 - [x] 3.8 `annualReport/tools/*.ts` → `src/agents/annualReport/checks/planner/`; verify as stated above
-- [ ] 3.9 Go over the engine checks and set `agentTypes` on each check that only one agent type reaches, by reading its callers; verify with the test that every tool an entry names exists for each agent type the entry applies to
-- [ ] 3.10 Verify the whole group: `npm run typecheck` and `npm test` pass, `tests/codeChecks.test.ts` finds no waiting place, no file without an entry and no file that nobody calls, and the test files of group 2 show no edit since their commit (`git diff` on them is empty)
+- [x] 3.9 Go over the engine checks and set `agentTypes` on each check that only one agent type reaches, by reading its callers; verify with the test that every tool an entry names exists for each agent type the entry applies to
+- [x] 3.10 Verify the whole group: `npm run typecheck` and `npm test` pass, `tests/codeChecks.test.ts` finds no waiting place, no file without an entry and no file that nobody calls, and the test files of group 2 show no edit since their commit (`git diff` on them is empty)
 
 ## 4. Description and API
 
-- [ ] 4.1 Add `src/agents/shared/agentTypeChecks.ts` (`describeAgentTypeChecks`) as in design decision 6; verify with `tests/agentTypeChecks.test.ts`: six groups for the capital type and five for the annual report type, tool names of each type, no stated-cost check on the annual report type, the code of `set_company_in_quote` holds both of its texts, `set_company_recognised` has the outcome "never fails"
-- [ ] 4.2 Add `GET /api/admin/agent-types/:agentType/checks` (`src/api/admin.ts`, `src/api/router.ts`) behind `requireAdmin`; verify that an admin gets the groups, a non-admin is refused and `no_such_type` is answered 404
+- [x] 4.1 Add `src/agents/shared/agentTypeChecks.ts` (`describeAgentTypeChecks`) as in design decision 6; verify with `tests/agentTypeChecks.test.ts`: six groups for the capital type and five for the annual report type, tool names of each type, no stated-cost check on the annual report type, the code of `set_company_in_quote` holds both of its texts, `set_company_recognised` has the outcome "never fails"
+- [x] 4.2 Add `GET /api/admin/agent-types/:agentType/checks` (`src/api/admin.ts`, `src/api/router.ts`) behind `requireAdmin`; verify that an admin gets the groups, a non-admin is refused and `no_such_type` is answered 404
 - [ ] 4.3 Extend `scripts/copyPromptAssets.mjs` to copy the three `checks` folders; verify by running `npm run build` and reading the checks through `dist/` (the code of a check equals the one of the development run)
 
 ## 5. The tab

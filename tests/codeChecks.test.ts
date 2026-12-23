@@ -55,6 +55,20 @@ const RULE_FILES = [
   'src/agents/declarationOfCapital/formIntakeRules.ts',
   'src/agents/declarationOfCapital/verifyChecks.ts',
   'src/agents/declarationOfCapital/spouseIdentity.ts',
+  'src/agents/declarationOfCapital/decisionSchema.ts',
+  'src/agents/declarationOfCapital/catalog.ts',
+  'src/agents/declarationOfCapital/decisionJudge.ts',
+  'src/agents/declarationOfCapital/weeklyReminder.ts',
+  'src/agents/declarationOfCapital/decisionTools.ts',
+  'src/agents/declarationOfCapital/standaloneStep.ts',
+  'src/agents/declarationOfCapital/fileTies.ts',
+  'src/agents/declarationOfCapital/plan.ts',
+  'src/agents/shared/promptSafety.ts',
+  'src/agents/annualReport/tools/addRequiredDocument.ts',
+  'src/agents/annualReport/tools/attachReceivedFile.ts',
+  'src/agents/annualReport/tools/markReceivedOutsideWhatsapp.ts',
+  'src/agents/annualReport/tools/markTypeNotRequired.ts',
+  'src/agents/annualReport/tools/removeDocument.ts',
 ];
 
 /** The shapes a failure text takes when it is written straight into the code that runs the checks. */

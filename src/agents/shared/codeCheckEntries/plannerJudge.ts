@@ -1,4 +1,352 @@
-import type { CodeCheckEntry } from '../codeCheckTypes.js';
+import type { CheckAgentType, CodeCheckEntry } from '../codeCheckTypes.js';
 
-/** The rules of decisionJudge.ts: what a tool call may do at this point of the run. In the order the code runs them. */
-export const PLANNER_JUDGE_CHECKS: readonly CodeCheckEntry[] = [];
+/** A rule of a tool only the annual report agent is offered: the answers of the questionnaire, its next question, the reminder tools. */
+const ANNUAL_ONLY: readonly CheckAgentType[] = ['annual_report_assistant'];
+/** A rule only the capital declaration path reaches. */
+const CAPITAL_ONLY: readonly CheckAgentType[] = ['declaration_of_capital'];
+
+const RULE = { stage: 'planner', home: 'engine', outcome: 'refuse_call', traceKey: 'business_rules' } as const;
+
+/**
+ * The rules of decisionJudge.ts, and of the three reminder judges of
+ * weeklyReminder.ts it calls: what a tool call may do at this point of the
+ * run. In the order the code runs them, judge by judge; a rule that several
+ * tools share stands where the first of them runs it.
+ */
+export const PLANNER_JUDGE_CHECKS: readonly CodeCheckEntry[] = [
+  // judgeChecklistUnits
+  {
+    ...RULE,
+    id: 'run_one_call_per_row',
+    tools: ['set_required', 'set_company', 'retire_document', 'state_cost', 'state_vehicle'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'קריאה אחת לכל שורה בתור',
+    checksHe: 'באותו תור, כלי שפועל על שורה אחת ברשימה נקרא פעם אחת לכל שורה. קריאה שנייה של אותו כלי על אותה שורה נדחית.',
+  },
+  // judgeAskTeam
+  {
+    ...RULE,
+    id: 'run_ask_team_before_ending',
+    tools: ['ask_team'],
+    nameHe: 'השאלה למשרד באה לפני סיום הריצה',
+    checksHe: 'הריצה עוד לא הסתיימה כשהסוכן שואל את המשרד. אחרי כלי שסיים את הריצה אי אפשר לשאול.',
+  },
+  {
+    ...RULE,
+    id: 'run_one_team_question',
+    tools: ['ask_team'],
+    nameHe: 'שאלה אחת למשרד בכל ריצה',
+    checksHe: 'הסוכן שואל את המשרד שאלה אחת בריצה. קריאה שנייה ל-ask_team באותה ריצה נדחית.',
+  },
+  // judgeDocumentFetch
+  {
+    ...RULE,
+    id: 'run_nothing_after_ending',
+    tools: ['document_fetch', 'create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders', 'record_answer'],
+    nameHe: 'שום כלי לא רץ אחרי סיום הריצה',
+    checksHe: 'הריצה עוד לא הסתיימה כשהכלי נקרא. אחרי כלי שסיים את הריצה, קריאה נוספת נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'run_one_fetch_step',
+    tools: ['document_fetch'],
+    nameHe: 'צעד אחד של הורדה מאתר בכל ריצה',
+    checksHe: 'הסוכן קובע צעד אחד של הורדת מסמכים מאתר בריצה. קריאה שנייה באותה ריצה נדחית.',
+  },
+  // judgeReminderTool, then the judge of the tool that was called (weeklyReminder.ts)
+  {
+    ...RULE,
+    id: 'reminder_agent_has_fixed_reminders',
+    tools: ['create_future_reminder', 'remove_future_reminder', 'stop_weekly_reminders'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'לסוג הסוכן יש תזכורות קבועות',
+    checksHe: 'כלי התזכורות פועלים רק בסוג סוכן שהמערכת שולחת בו תזכורות קבועות. בסוג סוכן אחר הקריאה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'reminder_when_valid',
+    tools: ['create_future_reminder'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'מועד התזכורת הוא תאריך אמיתי',
+    checksHe: 'when הוא תאריך בצורה "YYYY-MM-DD", או תאריך ושעה בצורה "YYYY-MM-DD HH:MM", של יום ושעה שקיימים.',
+  },
+  {
+    ...RULE,
+    id: 'reminder_create_has_reason',
+    tools: ['create_future_reminder'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'לתזכורת יש סיבה',
+    checksHe: 'הסוכן כותב במשפט קצר למה הלקוח מקבל תזכורת במועד הזה. סיבה ריקה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'reminder_when_in_future',
+    tools: ['create_future_reminder'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'מועד התזכורת בעתיד',
+    checksHe: 'המועד מאוחר מרגע הקריאה. תאריך בלי שעה מקבל את השעה של רגע הקריאה, ולכן היום של הקריאה עצמו נדחה.',
+  },
+  {
+    ...RULE,
+    id: 'reminder_when_up_to_due_date',
+    tools: ['create_future_reminder'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'מועד התזכורת עד תאריך היעד של האיסוף',
+    checksHe: 'היום שבו התזכורת יוצאת אינו אחרי תאריך היעד של איסוף המסמכים. ללקוח בלי תאריך יעד אין הגבלה.',
+  },
+  {
+    ...RULE,
+    id: 'reminder_remove_one_waits',
+    tools: ['remove_future_reminder'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'יש תזכורת עתידית להסיר',
+    checksHe: 'remove_future_reminder פועל רק כשתזכורת עתידית ממתינה ללקוח. כשאין תזכורת כזאת הקריאה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'reminder_remove_has_reason',
+    tools: ['remove_future_reminder'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'להסרת התזכורת יש סיבה',
+    checksHe: 'הסוכן כותב במשפט קצר למה התזכורת כבר לא רלוונטית. סיבה ריקה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'reminder_stop_question_open',
+    tools: ['stop_weekly_reminders'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'יש שאלה פתוחה למשרד',
+    checksHe: 'stop_weekly_reminders פועל רק כששאלה למשרד פתוחה, או נשאלה בריצה הזאת. בלי שאלה כזאת התזכורות השבועיות ממשיכות.',
+  },
+  {
+    ...RULE,
+    id: 'reminder_stop_has_reason',
+    tools: ['stop_weekly_reminders'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'לעצירת התזכורות יש סיבה',
+    checksHe: 'הסוכן כותב במשפט קצר למה הוא ממתין. סיבה ריקה נדחית.',
+  },
+  // judgeMessage
+  {
+    ...RULE,
+    id: 'run_one_ending',
+    tools: ['send_whatsapp_text', 'send_whatsapp_template', 'client_declined', 'wait', 'ask_next_questionnaire_question', 'goal_complete'],
+    nameHe: 'סיום אחד בכל ריצה',
+    checksHe: 'ריצה מסתיימת בכלי אחד. אחרי שכלי סיים את הריצה, כלי סיום נוסף נדחה.',
+  },
+  {
+    ...RULE,
+    id: 'ending_send_at_valid',
+    tools: ['send_whatsapp_text', 'send_whatsapp_template'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'זמן השליחה כתוב בצורה תקינה',
+    checksHe: 'send_at הוא תאריך ושעה בצורה "YYYY-MM-DD HH:MM", או המילה "asap". בסוכן הדוח השנתי המערכת קובעת את זמן השליחה, והבדיקה לא רצה.',
+  },
+  // judgeDecline
+  {
+    ...RULE,
+    id: 'ending_decline_is_whole_run',
+    tools: ['client_declined'],
+    nameHe: 'סירוב הלקוח הוא הדבר היחיד בריצה',
+    checksHe: 'client_declined מתקבל רק בריצה שלא עשתה שום דבר אחר: לא קשרה קובץ, לא שינתה את הרשימה, לא שאלה את המשרד ולא קבעה צעד הורדה מאתר.',
+  },
+  // judgeWait
+  {
+    ...RULE,
+    id: 'ending_wait_has_reason',
+    tools: ['wait'],
+    nameHe: 'לסיום בלי הודעה יש סיבה',
+    checksHe: 'הסוכן כותב במשפט קצר למה הוא מסיים את הריצה בלי הודעה. סיבה ריקה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'ending_wait_not_after_team_question',
+    tools: ['wait'],
+    nameHe: 'אין סיום בלי הודעה בריצה ששאלה את המשרד',
+    checksHe: 'בריצה שבה הסוכן שאל את המשרד, הלקוח קודם מקבל הודעה שהמשרד בודק. סיום בלי הודעה נדחה.',
+  },
+  {
+    ...RULE,
+    id: 'ending_wait_not_after_changes',
+    tools: ['wait'],
+    nameHe: 'אין סיום בלי הודעה אחרי שינוי בריצה',
+    checksHe: 'בריצה שקשרה קובץ, שינתה את הרשימה או קבעה צעד הורדה מאתר, הלקוח מקבל הודעה על התוצאה. סיום בלי הודעה נדחה.',
+  },
+  {
+    ...RULE,
+    id: 'ending_wait_not_on_redraft',
+    tools: ['wait'],
+    nameHe: 'אין סיום בלי הודעה כשרואה החשבון ביקש הודעה',
+    checksHe: 'כשרואה החשבון ביקש לנסח את ההודעה מחדש, הריצה מסתיימת בהודעה. סיום בלי הודעה נדחה.',
+  },
+  // judgeRecordAnswer
+  {
+    ...RULE,
+    id: 'answer_agent_has_questions',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'לסוג הסוכן יש שאלות פתיחה',
+    checksHe: 'record_answer פועל רק בסוג סוכן שיש לו שאלון פתיחה. בסוג סוכן אחר הקריאה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'answer_question_key_known',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'מפתח השאלה קיים בשאלון',
+    checksHe: 'question_key הוא מפתח של שאלה מהשאלון, או summary. מפתח אחר נדחה, והדחייה מפרטת את המפתחות.',
+  },
+  {
+    ...RULE,
+    id: 'answer_summary_not_approved',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'הסיכום עוד לא אושר',
+    checksHe: 'תשובה לסיכום נרשמת רק כל עוד הלקוח לא אישר אותו. אחרי האישור, תיקון נרשם תחת השאלה שהוא שייך לה.',
+  },
+  {
+    ...RULE,
+    id: 'answer_summary_was_sent',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'הסיכום כבר נשלח ללקוח',
+    checksHe: 'תשובה לסיכום נרשמת רק אחרי שכל השאלות נענו והסיכום נשלח. כשיש שאלה בלי תשובה הקריאה נדחית, והדחייה נוקבת בשאלה.',
+  },
+  {
+    ...RULE,
+    id: 'answer_question_is_due',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'השאלה נשאלת אצל הלקוח הזה',
+    checksHe: 'שאלה שתלויה בתשובה אחרת נרשמת רק כשהתשובה ההיא פותחת אותה. למשל: מספר הדירות רק אחרי "כן" לשאלה על הכנסה משכירות.',
+  },
+  {
+    ...RULE,
+    id: 'answer_one_call_per_question',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'קריאה אחת לכל שאלה בתור',
+    checksHe: 'באותו תור הסוכן רושם תשובה אחת לכל שאלה. קריאה שנייה לאותה שאלה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'answer_text_question_no_options',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'שאלת טקסט בלי אפשרויות',
+    checksHe: 'בשאלה שהתשובה שלה היא טקסט חופשי, option_ids ריק והתשובה כתובה ב-answer.',
+  },
+  {
+    ...RULE,
+    id: 'answer_text_not_empty',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'התשובה לשאלת טקסט לא ריקה',
+    checksHe: 'בשאלה שהתשובה שלה היא טקסט חופשי, answer מכיל את מה שהלקוח אמר. תשובה ריקה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'answer_options_of_question',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'האפשרויות שייכות לשאלה',
+    checksHe: 'כל מזהה ב-option_ids הוא אפשרות של השאלה הזאת. מזהה אחר נדחה, והדחייה מפרטת את האפשרויות של השאלה.',
+  },
+  {
+    ...RULE,
+    id: 'answer_option_given',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'נבחרה אפשרות',
+    checksHe: 'בשאלה עם אפשרויות, option_ids מכיל לפחות אפשרות אחת. כשדברי הלקוח לא מתאימים לאף אפשרות, לא רושמים תשובה ושואלים שוב.',
+  },
+  {
+    ...RULE,
+    id: 'answer_single_option',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'אפשרות אחת בשאלה של בחירה אחת',
+    checksHe: 'בשאלה שמקבלת תשובה אחת, option_ids מכיל אפשרות אחת בדיוק.',
+  },
+  {
+    ...RULE,
+    id: 'answer_none_option_alone',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'האפשרות "אף אחד מאלה" עומדת לבד',
+    checksHe: 'בשאלה שמקבלת כמה תשובות, האפשרות "אף אחד מאלה" לא נבחרת יחד עם אפשרות אחרת.',
+  },
+  {
+    ...RULE,
+    id: 'answer_quote_given',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'יש ציטוט מדברי הלקוח',
+    checksHe: 'quote מכיל את המילים של הלקוח עצמו. ציטוט ריק נדחה.',
+  },
+  {
+    ...RULE,
+    id: 'answer_quote_in_message',
+    tools: ['record_answer'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'הציטוט נמצא בהודעה של הלקוח',
+    checksHe: 'הציטוט מופיע מילה במילה באחת ההודעות של הלקוח שהמודל ראה. הודעה שבדיקת האבטחה עצרה לא נחשבת.',
+  },
+  // judgeAskNext
+  {
+    ...RULE,
+    id: 'question_agent_has_questionnaire',
+    tools: ['ask_next_questionnaire_question'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'לסוג הסוכן יש שאלון',
+    checksHe: 'ask_next_questionnaire_question פועל רק בסוג סוכן שיש לו שאלון. בסוג סוכן אחר הקריאה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'question_summary_not_approved',
+    tools: ['ask_next_questionnaire_question'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'השאלון עוד פתוח',
+    checksHe: 'השאלה הבאה נשלחת רק כל עוד הלקוח לא אישר את סיכום התשובות. אחרי האישור הסוכן כותב הודעה בעצמו.',
+  },
+  {
+    ...RULE,
+    id: 'question_window_open',
+    tools: ['ask_next_questionnaire_question'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'חלון 24 השעות פתוח',
+    checksHe: 'שאלה מהשאלון נשלחת רק כשחלון 24 השעות של WhatsApp פתוח. כשהוא סגור, רק תבנית מאושרת מגיעה ללקוח.',
+  },
+  {
+    ...RULE,
+    id: 'question_reply_length',
+    tools: ['ask_next_questionnaire_question'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'התשובה שלפני השאלה קצרה מספיק',
+    checksHe: 'reply_before_question הוא עד 300 תווים. לפני סיכום ארוך נשארים פחות תווים, כדי שהתשובה והסיכום ייכנסו יחד להודעת WhatsApp אחת.',
+  },
+  // judgeGoalComplete
+  {
+    ...RULE,
+    id: 'ending_goal_questions_answered',
+    tools: ['goal_complete'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'כל שאלות הפתיחה נענו',
+    checksHe: 'goal_complete מתקבל רק כשאין שאלת פתיחה בלי תשובה. הדחייה מפרטת את השאלות שעוד פתוחות.',
+  },
+  {
+    ...RULE,
+    id: 'ending_goal_summary_approved',
+    tools: ['goal_complete'],
+    agentTypes: ANNUAL_ONLY,
+    nameHe: 'הלקוח אישר את סיכום התשובות',
+    checksHe: 'goal_complete מתקבל רק אחרי שהלקוח אישר את סיכום התשובות לשאלון.',
+  },
+  {
+    ...RULE,
+    id: 'ending_goal_documents_settled',
+    tools: ['goal_complete'],
+    nameHe: 'כל המסמכים סגורים',
+    checksHe: 'goal_complete מתקבל רק כשכל שורה ברשימה אושרה, הוצהרה או לא נדרשת. הדחייה מפרטת עד חמש שורות שעוד פתוחות. לקוח בלי מסמכים עובר בלי בדיקה.',
+  },
+];

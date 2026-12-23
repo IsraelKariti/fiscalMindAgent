@@ -64,6 +64,11 @@ import {
   type TieVerdict,
 } from './toolStepDetails.js';
 import { check, type GateCheck } from '../shared/gateChecks.js';
+import { ending as endingCheck } from './checks/planner/ending.js';
+import { listUnchangedSinceCheck } from './checks/planner/listUnchangedSinceCheck.js';
+import { questionnaireMessageIsDue } from './checks/planner/questionnaireMessageIsDue.js';
+import { reminderStopQuestionStillOpen } from './checks/planner/reminderStopQuestionStillOpen.js';
+import { runNothingAfterEnding } from './checks/planner/runNothingAfterEnding.js';
 import type { ExecuteOutcome } from '../../llm/toolLoop.js';
 import { vehicleFactsLine } from './vehicleDeclaration.js';
 import { DECLARATION_OF_CAPITAL } from './agentType.js';
@@ -313,17 +318,14 @@ export async function planFollowUp(ctx: AgentContext): Promise<void> {
   }
   // No ending (openspec `planner-answer-tools`, "A run ends with exactly one ending"): the gate row of the last turn says so, the conclude step records the failure.
   const why = result.ended === 'cap' ? 'cap' : 'no_ending';
-  const note =
-    why === 'cap'
-      ? `the run made ${result.turns} turns without an accepted terminal call (the turn cap)`
-      : 'two turns without a tool call: the run has no ending (no message, no goal_complete, no client_declined, no wait)';
+  const note = endingCheck(why, result.turns);
   recordGateRow(run, result.turns, false, [check('ending', false, note, { observed: describeCalls(result.calls) })]);
   if (run.state.pendingFetch) {
     const { call, decision } = run.state.pendingFetch;
     recordToolStep(run, call, { ...documentFetchDetail(call, { applied: false, provider: decision.provider, documentKeys: decision.documentKeys, messageId: null }), reason: 'not applied: the run ended without a message' });
   }
   recordConclude(run, { kind: 'failed', why, turns: result.turns });
-  throw new Error(`planFollowUp: the planner run ended without an ending (${result.ended}) for client ${run.clientId} after ${result.turns} turns`);
+  throw new Error(`planFollowUp: the planner run ended without an ending (${result.ended}) for client ${run.clientId} after ${result.turns} turns`); // not a check
 }
 
 /** The code-written conclude step's input, from the terminal call that ended the run. */
@@ -362,7 +364,8 @@ async function executeTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: nu
     if (f.tool) recordRefusedStep(run, { name: f.tool, args: asRecord(f.call.args), index: f.index, turn }, f.reason);
   }
   if (run.state.ended) {
-    for (const call of run.calls) refuseCall(run, call, `the run already ended with ${calledName(run.state.ended.call)} — nothing runs after the ending`);
+    const afterEnding = runNothingAfterEnding(calledName(run.state.ended.call)) ?? '';
+    for (const call of run.calls) refuseCall(run, call, afterEnding);
   } else {
     await runRecordAnswers(run, ctx);
     await runChecklistUnits(run, ctx, checks);
@@ -477,8 +480,10 @@ function standaloneHost(run: PlanRun): StandaloneHost {
           const what = await applyRecordedAnswer(run, action.answer, call);
           return { refused: false, result: run.turnResults.get(call) ?? 'recorded', event: what === 'approved' ? { kind: 'summary_approved' } : { kind: 'answer_recorded', questionKey: action.answer.questionKey } };
         }
-        case 'change_list':
-          return (await changeListAlone(run, call, action.changes)) ? done(call) : { refused: true, reason: `the list changed in the meantime, so ${calledName(call)} did nothing — nothing was lost; look at the line again before you repeat the call` };
+        case 'change_list': {
+          const stale = listUnchangedSinceCheck(calledName(call), await changeListAlone(run, call, action.changes));
+          return stale === null ? done(call) : { refused: true, reason: stale };
+        }
         case 'ask_office':
           await applyAskTeam(run, action.question, call);
           return { refused: false, result: run.turnResults.get(call) ?? 'done', ...(run.state.asked ? { event: { kind: 'office_asked' as const } } : {}) };
@@ -811,9 +816,8 @@ async function runReminderTools(run: PlanRun): Promise<void> {
 /** Applies one accepted reminder call and records its step; returns the refusal when the question closed in the meantime. */
 async function applyReminder(run: PlanRun, step: ReminderStep, call: ParsedToolCall): Promise<string | null> {
   if (step.kind === 'stop') {
-    if (!(await teamQuestions.setWeeklyStopped(run.clientId, step.reason))) {
-      return 'stop_weekly_reminders: the question to the office was closed in the meantime — the weekly reminders go on';
-    }
+    const closed = reminderStopQuestionStillOpen(await teamQuestions.setWeeklyStopped(run.clientId, step.reason));
+    if (closed !== null) return closed;
   } else {
     await setFutureReminder(run, step.kind === 'create' ? step.next : null);
   }
@@ -899,8 +903,9 @@ async function askNextQuestion(run: PlanRun, ctx: DecisionContext, call: ParsedT
     planTrigger: run.ctx.hints?.trigger ?? null,
     planRunId: run.ctx.hints?.planRunId ?? null,
   });
-  if (!sent) {
-    refuseCall(run, call, `${calledName(call)}: nothing of the questionnaire is due any more`);
+  const notDue = questionnaireMessageIsDue(calledName(call), Boolean(sent));
+  if (!sent || notDue !== null) {
+    refuseCall(run, call, notDue ?? '');
     return;
   }
   run.state.ended = { kind: 'message', call, messageId: sent.messageId, sendAt: 'asap' };
@@ -940,7 +945,7 @@ async function waitRun(run: PlanRun, call: ParsedToolCall): Promise<void> {
     return;
   }
   if (await scheduledJobs.getForClient(run.clientId)) {
-    throw new Error(`waitRun: client ${run.clientId} has a scheduled send — a waiting run must leave nothing scheduled`);
+    throw new Error(`waitRun: client ${run.clientId} has a scheduled send — a waiting run must leave nothing scheduled`); // not a check
   }
   run.state.ended = { kind: 'wait', call };
   const { reason } = judged.value;
@@ -1117,7 +1122,7 @@ async function loadPlanningContext(ctx: AgentContext): Promise<PlanRun> {
 async function loadWaChannelOrThrow(client: ClientRow, now: Date, agentType: string): Promise<WaChannelState> {
   const waState = await getWaChannelState(client, now, agentType);
   if (!waState.allowed) {
-    throw new Error(`planFollowUp: the WhatsApp channel is unavailable for client ${client.id}: ${waState.unavailableReason}`);
+    throw new Error(`planFollowUp: the WhatsApp channel is unavailable for client ${client.id}: ${waState.unavailableReason}`); // not a check
   }
   return waState;
 }

@@ -33,9 +33,42 @@ import {
   type ParsedToolCall,
   type ToolCall,
 } from './decisionTools.js';
-import { answerTextHe, checkChoice, isDue, openQuestions, questionOf, replyMax, stepOf, SUMMARY_KEY, type QuestionnaireState } from '../annualReport/questionnaire.js';
+import { answerTextHe, openQuestions, questionOf, replyMax, stepOf, SUMMARY_KEY, type QuestionnaireState } from '../annualReport/questionnaire.js';
 import { fenceTokenFault } from '../shared/promptSafety.js';
-import type { IntakeQuestion } from '../shared/collectorProfileTypes.js';
+import { answerAgentHasQuestions } from './checks/planner/answerAgentHasQuestions.js';
+import { answerNoneOptionAlone } from './checks/planner/answerNoneOptionAlone.js';
+import { answerOneCallPerQuestion } from './checks/planner/answerOneCallPerQuestion.js';
+import { answerOptionGiven } from './checks/planner/answerOptionGiven.js';
+import { answerOptionsOfQuestion } from './checks/planner/answerOptionsOfQuestion.js';
+import { answerQuestionIsDue } from './checks/planner/answerQuestionIsDue.js';
+import { answerQuestionKeyKnown } from './checks/planner/answerQuestionKeyKnown.js';
+import { answerQuoteGiven } from './checks/planner/answerQuoteGiven.js';
+import { answerQuoteInMessage } from './checks/planner/answerQuoteInMessage.js';
+import { answerSingleOption } from './checks/planner/answerSingleOption.js';
+import { answerSummaryNotApproved } from './checks/planner/answerSummaryNotApproved.js';
+import { answerSummaryWasSent } from './checks/planner/answerSummaryWasSent.js';
+import { answerTextNotEmpty } from './checks/planner/answerTextNotEmpty.js';
+import { answerTextQuestionNoOptions } from './checks/planner/answerTextQuestionNoOptions.js';
+import { endingDeclineIsWholeRun } from './checks/planner/endingDeclineIsWholeRun.js';
+import { endingGoalDocumentsSettled } from './checks/planner/endingGoalDocumentsSettled.js';
+import { endingGoalQuestionsAnswered } from './checks/planner/endingGoalQuestionsAnswered.js';
+import { endingGoalSummaryApproved } from './checks/planner/endingGoalSummaryApproved.js';
+import { endingSendAtValid } from './checks/planner/endingSendAtValid.js';
+import { endingWaitHasReason } from './checks/planner/endingWaitHasReason.js';
+import { endingWaitNotAfterChanges } from './checks/planner/endingWaitNotAfterChanges.js';
+import { endingWaitNotAfterTeamQuestion } from './checks/planner/endingWaitNotAfterTeamQuestion.js';
+import { endingWaitNotOnRedraft } from './checks/planner/endingWaitNotOnRedraft.js';
+import { questionAgentHasQuestionnaire } from './checks/planner/questionAgentHasQuestionnaire.js';
+import { questionReplyLength } from './checks/planner/questionReplyLength.js';
+import { questionSummaryNotApproved } from './checks/planner/questionSummaryNotApproved.js';
+import { questionWindowOpen } from './checks/planner/questionWindowOpen.js';
+import { reminderAgentHasFixedReminders } from './checks/planner/reminderAgentHasFixedReminders.js';
+import { runAskTeamBeforeEnding } from './checks/planner/runAskTeamBeforeEnding.js';
+import { runNothingAfterEnding } from './checks/planner/runNothingAfterEnding.js';
+import { runOneCallPerRow } from './checks/planner/runOneCallPerRow.js';
+import { runOneEnding } from './checks/planner/runOneEnding.js';
+import { runOneFetchStep } from './checks/planner/runOneFetchStep.js';
+import { runOneTeamQuestion } from './checks/planner/runOneTeamQuestion.js';
 
 /**
  * The pure judging of planner calls (openspec `planner-answer-tools`, "Each
@@ -104,13 +137,12 @@ export function judgeChecklistUnits(
     const head = unit[0]!;
     const targetId = typeof head.args.document_id === 'string' ? head.args.document_id.trim() : '';
     if (SINGLE_TARGET_TOOLS.has(head.name) && targetId !== '') {
-      const key = `${head.name}:${targetId}`;
-      if (targets.has(key)) {
-        const reason = `${head.name} targets document ${targetId} twice in this turn — one call per row`;
+      const reason = runOneCallPerRow(head.name, targetId, targets);
+      if (reason) {
         for (const call of unit) refusedCalls.push({ call, reason });
         continue;
       }
-      targets.add(key);
+      targets.add(`${head.name}:${targetId}`);
     }
     try {
       const changes =
@@ -141,8 +173,8 @@ export function judgeTies(calls: readonly ParsedToolCall[], ctx: DecisionContext
 /** One `ask_team` call: once per run, before the ending, and the question rules (openspec `team-questions`). */
 export function judgeAskTeam(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<TeamQuestionDecision> {
   const tool = calledName(call);
-  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — ${tool} comes before the message`);
-  if (state.asked) return refused(`${tool} was already called in this run — one question per run`);
+  const fault = runAskTeamBeforeEnding(state.endedBy, tool) ?? runOneTeamQuestion(tool, state.asked);
+  if (fault) return refused(fault);
   try {
     const { question, why, evidence_message_id } = call.args;
     return { ok: true, value: validateTeamQuestion({ question: String(question ?? ''), why: String(why ?? ''), evidenceMessageId: String(evidence_message_id ?? '') }, ctx, tool) };
@@ -153,8 +185,8 @@ export function judgeAskTeam(call: ParsedToolCall, ctx: DecisionContext, state: 
 
 /** One `document_fetch` call: once per run, a valid action for the provider's state (applied with the run's message). */
 export function judgeDocumentFetch(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<DocumentFetchDecision> {
-  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — nothing runs after the ending`);
-  if (state.fetchSet) return refused(`${calledName(call)} was already set in this run — one fetch step per run`);
+  const fault = runNothingAfterEnding(state.endedBy) ?? runOneFetchStep(calledName(call), state.fetchSet);
+  if (fault) return refused(fault);
   try {
     const { action, provider, document_keys } = call.args;
     // The action is one of the enum's values: the shape check (parseTurnCalls) already ran.
@@ -170,9 +202,10 @@ export type ReminderStep = { kind: 'create'; next: FutureReminder } | { kind: 'r
 
 /** One reminder call: before the ending, and the rule of its tool. `ctx.fixedReminders.next` is the future reminder that waits at the moment of the call. */
 export function judgeReminderTool(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<ReminderStep> {
-  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — nothing runs after the ending`);
-  const rules = ctx.fixedReminders;
-  if (!rules) return refused(`${call.name}: this agent has no fixed reminders`);
+  const fault = runNothingAfterEnding(state.endedBy) ?? reminderAgentHasFixedReminders(call.name, Boolean(ctx.fixedReminders));
+  if (fault) return refused(fault);
+  // The check above refused an agent type without fixed reminders.
+  const rules = ctx.fixedReminders!;
   if (call.name === 'create_future_reminder') {
     const created = judgeCreateReminder(call.args, rules);
     return created.ok ? { ok: true, value: { kind: 'create', next: created.value } } : created;
@@ -194,7 +227,8 @@ export interface JudgedMessage {
 
 /** The one message of a run, as the terminal call carries it: the window and template rules, the send time (picked by code for a type with fixed reminders). */
 export function judgeMessage(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<JudgedMessage> {
-  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
+  const ended = runOneEnding(state.endedBy);
+  if (ended) return refused(ended);
   try {
     const message = normalizeFollowUpMessage(
       call.name === 'send_whatsapp_text'
@@ -206,29 +240,20 @@ export function judgeMessage(call: ParsedToolCall, ctx: DecisionContext, state: 
       const sendAt = answerSendAt(ctx.windowOpen, ctx.fixedReminders.now, ctx.fixedReminders.timeZone);
       return { ok: true, value: { message, sendAt, reasoning: String(call.args.reasoning ?? '') } };
     }
-    const sendAt = normalizeSendAt(typeof call.args.send_at === 'string' ? call.args.send_at : null);
-    if (!sendAt) {
-      return refused(`send_at "${String(call.args.send_at ?? '')}" is not valid — give "YYYY-MM-DD HH:MM" in the accountant's timezone, or "asap" for a client who is waiting now`);
-    }
+    const badTime = endingSendAtValid(call.args.send_at);
+    if (badTime) return refused(badTime);
+    // The check above accepted the value: it is a text in one of the two forms.
+    const sendAt = normalizeSendAt(typeof call.args.send_at === 'string' ? call.args.send_at : null)!;
     return { ok: true, value: { message, sendAt, reasoning: String(call.args.reasoning ?? '') } };
   } catch (err) {
     return refused(messageOf(err));
   }
 }
 
-/** How a refusal names the website download step this run set: by the shared tool, or in words for a type with its own tool names. */
-const fetchStepWords = (call: ParsedToolCall): string => (call.calledAs ? 'a website download step' : 'a document_fetch step');
-
 /** `client_declined` is the whole run (openspec `client-decline`): refused when the run already did anything else. */
 export function judgeDecline(call: ParsedToolCall, state: RunJudgeState): Judged<{ reasoning: string }> {
-  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
-  const done = [
-    ...(state.tied ? ['a file tie'] : []),
-    ...(state.changesBefore ? ['a checklist change'] : []),
-    ...(state.asked ? ['a team question'] : []),
-    ...(state.fetchSet ? [fetchStepWords(call)] : []),
-  ];
-  if (done.length > 0) return refused(`${calledName(call)} is the whole run — this run already made ${done.join(', ')}; end it with a message instead`);
+  const fault = runOneEnding(state.endedBy) ?? endingDeclineIsWholeRun(calledName(call), state, call.calledAs);
+  if (fault) return refused(fault);
   return { ok: true, value: { reasoning: String(call.args.reasoning ?? '') } };
 }
 
@@ -243,18 +268,16 @@ export function judgeDecline(call: ParsedToolCall, state: RunJudgeState): Judged
  * answer; a reminder tool called in the run does not stand in its way.
  */
 export function judgeWait(call: ParsedToolCall, state: RunJudgeState, trigger: string | null = null): Judged<{ reason: string }> {
-  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
+  const ended = runOneEnding(state.endedBy);
+  if (ended) return refused(ended);
   const tool = calledName(call);
   const reason = String(call.args.reason ?? '').trim();
-  if (reason === '') return refused(`${tool}: the reason is empty — say in one short sentence ${call.calledAs ? 'why no message is needed' : 'what you are waiting for'}`);
-  if (state.asked) return refused(`${tool} refused: this run asked the team — first tell the client that the office is being consulted; you may ${call.calledAs ? 'end without a message' : 'wait'} in a later run`);
-  const done = [
-    ...(state.tied ? ['a file tie'] : []),
-    ...(state.changesBefore ? ['a checklist change'] : []),
-    ...(state.fetchSet ? [fetchStepWords(call)] : []),
-  ];
-  if (done.length > 0) return refused(`${tool} refused: this run already made ${done.join(', ')} — the client must be told the result; end the run with a message`);
-  if (trigger === 'admin_redraft') return refused(`${tool} refused: the accountant asked for a message now — end the run with a message`);
+  const fault =
+    endingWaitHasReason(tool, reason, call.calledAs) ??
+    endingWaitNotAfterTeamQuestion(tool, state.asked, call.calledAs) ??
+    endingWaitNotAfterChanges(tool, state, call.calledAs) ??
+    endingWaitNotOnRedraft(tool, trigger);
+  if (fault) return refused(fault);
   return { ok: true, value: { reason } };
 }
 
@@ -278,56 +301,49 @@ export interface RecordedAnswer {
  * under its own key. `seen` = the questions already answered in this turn.
  */
 export function judgeRecordAnswer(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState, seen: ReadonlySet<string> = new Set()): Judged<RecordedAnswer> {
-  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — nothing runs after the ending`);
   const tool = calledName(call);
-  const { questionnaire } = ctx;
-  if (!questionnaire) return refused(`${tool}: this agent has no intake questions`);
+  const noQuestions = runNothingAfterEnding(state.endedBy) ?? answerAgentHasQuestions(tool, Boolean(ctx.questionnaire));
+  if (noQuestions) return refused(noQuestions);
+  // The check above refused an agent type without questions.
+  const questionnaire = ctx.questionnaire!;
   const { questions, answers } = questionnaire;
   const questionKey = String(call.args.question_key ?? '').trim();
-  const question = questionOf(questions, questionKey);
-  if (!question) return refused(`${tool}: "${questionKey}" is not a question key — the keys are: ${questions.map((q) => q.key).join(', ')}`);
-  const notNow = questionKey === SUMMARY_KEY ? summaryNotWaiting(questionnaire) : isDue(questions, question, answers) ? null : `it is asked only when ${question.dueWhen!.key} is answered with ${question.dueWhen!.options.join(' / ')}`;
-  if (notNow) return refused(`${tool} for ${questionKey}: ${notNow}`);
-  if (seen.has(questionKey)) return refused(`${tool} targets question ${questionKey} twice in this turn — one call per question`);
+  const unknownKey = answerQuestionKeyKnown(tool, questionKey, questions);
+  if (unknownKey) return refused(unknownKey);
+  // The check above refused a key that is no question.
+  const question = questionOf(questions, questionKey)!;
+  const notNow = questionKey === SUMMARY_KEY ? summaryNotWaiting(tool, questionKey, questionnaire) : answerQuestionIsDue(tool, questionKey, questions, question, answers);
+  if (notNow) return refused(notNow);
+  const twice = answerOneCallPerQuestion(tool, questionKey, seen);
+  if (twice) return refused(twice);
   const optionIds = [...new Set(Array.isArray(call.args.option_ids) ? call.args.option_ids.map((id) => String(id).trim()) : [])];
   const text = String(call.args.answer ?? '').trim().slice(0, 1000);
-  const fault = choiceFault(question, optionIds, text);
-  if (fault) return refused(`${tool} for ${questionKey}: ${fault}`);
+  // A question of kind text: no options, and a text. A question with options: the four faults of the chosen options, in the order checkChoice finds them.
+  const fault =
+    answerTextQuestionNoOptions(tool, questionKey, question, optionIds) ??
+    answerTextNotEmpty(tool, questionKey, question, text) ??
+    answerOptionsOfQuestion(tool, questionKey, question, optionIds) ??
+    answerOptionGiven(tool, questionKey, question, optionIds) ??
+    answerSingleOption(tool, questionKey, question, optionIds) ??
+    answerNoneOptionAlone(tool, questionKey, question, optionIds);
+  if (fault) return refused(fault);
   const quote = String(call.args.quote ?? '').trim();
-  if (quote === '') return refused(`${tool} for ${questionKey}: the quote is empty — quote the client's own words from one of the client's messages`);
+  const noQuote = answerQuoteGiven(tool, questionKey, quote);
+  if (noQuote) return refused(noQuote);
   const withheld = ctx.intake?.withheldMessageIds ?? new Set<string>();
   const messages = [...(ctx.intake?.inboundTexts ?? new Map<string, string>())].filter(([id]) => !withheld.has(id)).reverse();
-  const found = messages.find(([, body]) => quoteAppearsIn(quote, body));
-  if (!found) return refused(`${tool} for ${questionKey}: the quote is not contained verbatim in any message of the client — quote the client's exact words`);
+  const bodies = messages.map(([, body]) => body);
+  const notFound = answerQuoteInMessage(tool, questionKey, quote, bodies);
+  if (notFound) return refused(notFound);
+  // The check above refused a quote that is in no message.
+  const found = messages.find(([, body]) => quoteAppearsIn(quote, body))!;
   return { ok: true, value: { questionKey, optionIds, text, answer: answerTextHe(question, { optionIds, text }), quote: quote.slice(0, 1000), messageId: found[0] } };
 }
 
-/** Why the summary cannot be answered now, or null when it waits for the client. */
-function summaryNotWaiting(questionnaire: QuestionnaireState): string | null {
+/** Why the summary cannot be answered now, or null when it waits for the client: approved already, or not sent yet. */
+function summaryNotWaiting(tool: string, questionKey: string, questionnaire: QuestionnaireState): string | null {
   const step = stepOf(questionnaire);
-  if (step.kind === 'approved') return 'the client already approved the summary — record a correction under the question it belongs to';
-  return step.kind === 'ask' ? `the summary was not sent yet — ${step.question.key} is still unanswered` : null;
-}
-
-/** Why the chosen options and the text cannot be an answer to the question, or null. */
-function choiceFault(question: IntakeQuestion, optionIds: readonly string[], text: string): string | null {
-  if (question.kind === 'text') {
-    if (optionIds.length > 0) return 'this question has no options — pass an empty option_ids and put the answer in the text';
-    return text === '' ? 'the answer is empty — give what the client said in a short Hebrew text' : null;
-  }
-  const ids = question.options.map((o) => o.id).join(', ');
-  switch (checkChoice(question, optionIds)) {
-    case 'ok':
-      return null;
-    case 'empty':
-      return `no option was given — the options are: ${ids}. When the client's words fit none of them, record nothing and ask again`;
-    case 'unknown':
-      return `an option of option_ids does not belong to this question — the options are: ${ids}`;
-    case 'too_many':
-      return `this question takes exactly one option — the options are: ${ids}`;
-    case 'none_with_others':
-      return 'the "none" option cannot stand together with another one — record what the client has, or only "none"';
-  }
+  return answerSummaryNotApproved(tool, questionKey, step.kind === 'approved') ?? answerSummaryWasSent(tool, questionKey, step.kind === 'ask' ? step.question.key : null);
 }
 
 /**
@@ -337,15 +353,17 @@ function choiceFault(question: IntakeQuestion, optionIds: readonly string[], tex
  * outside the 24h window, where no question can be sent.
  */
 export function judgeAskNext(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<{ reply: string; reasoning: string }> {
-  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
   const tool = calledName(call);
-  if (!ctx.questionnaire) return refused(`${tool}: this agent has no questionnaire`);
-  if (ctx.questionnaire.approved) return refused(`${tool} refused: the client already approved the summary — write the message with ${offeredName('send_whatsapp_text', ctx.tools)}`);
-  if (!ctx.windowOpen) return refused(`${tool} refused: the 24h window is closed — only ${offeredName('send_whatsapp_template', ctx.tools)} can reach the client`);
+  const noQuestionnaire = runOneEnding(state.endedBy) ?? questionAgentHasQuestionnaire(tool, Boolean(ctx.questionnaire));
+  if (noQuestionnaire) return refused(noQuestionnaire);
+  // The check above refused an agent type without a questionnaire.
+  const questionnaire = ctx.questionnaire!;
+  const closed =
+    questionSummaryNotApproved(tool, questionnaire.approved, offeredName('send_whatsapp_text', ctx.tools)) ??
+    questionWindowOpen(tool, ctx.windowOpen, offeredName('send_whatsapp_template', ctx.tools));
+  if (closed) return refused(closed);
   const reply = String(call.args.reply_before_question ?? '').trim();
-  const max = replyMax(ctx.questionnaire);
-  if (reply.length > max) return refused(`${tool}: reply_before_question has ${reply.length} characters — at most ${max} fit before the message that is due`);
-  const fault = fenceTokenFault(reply, ctx.fenceToken, 'reply_before_question');
+  const fault = questionReplyLength(tool, reply, replyMax(questionnaire)) ?? fenceTokenFault(reply, ctx.fenceToken, 'reply_before_question');
   if (fault) return refused(fault);
   return { ok: true, value: { reply, reasoning: String(call.args.reasoning ?? '') } };
 }
@@ -376,17 +394,12 @@ export function questionnaireGoalState(questionnaire: QuestionnaireState | undef
  */
 export function judgeGoalComplete(call: ParsedToolCall, live: LiveGoalState, state: RunJudgeState, tools?: DecisionContext['tools']): Judged<{ reasoning: string }> {
   const tool = calledName(call);
-  if (state.endedBy) return refused(`the run already ended with ${state.endedBy} — one ending per run`);
-  const open = live.unansweredQuestions ?? [];
-  if (open.length > 0) {
-    return refused(`${tool} refused: intake questions are still unanswered: ${open.join(', ')} — ask the client and record each answer with ${offeredName('record_answer', tools)}`);
-  }
-  if (live.summaryApproved === false) return refused(`${tool} refused: the client has not approved the summary of the answers yet — end the run with ${offeredName('ask_next_questionnaire_question', tools)}`);
-  if (live.hasDocuments && !live.allSettled) {
-    const names = (live.unsettled ?? []).slice(0, 5);
-    const which = names.length > 0 ? `: ${names.join(', ')}${(live.unsettled?.length ?? 0) > names.length ? ', …' : ''}` : '';
-    return refused(`${tool} refused: documents are still unsettled (pending, collected or claimed rows remain)${which}`);
-  }
+  const fault =
+    runOneEnding(state.endedBy) ??
+    endingGoalQuestionsAnswered(tool, live.unansweredQuestions ?? [], offeredName('record_answer', tools)) ??
+    endingGoalSummaryApproved(tool, live.summaryApproved, offeredName('ask_next_questionnaire_question', tools)) ??
+    endingGoalDocumentsSettled(tool, live);
+  if (fault) return refused(fault);
   return { ok: true, value: { reasoning: String(call.args.reasoning ?? '') } };
 }
 

@@ -2,6 +2,8 @@ import { nextStepHints, type CallEvent, type CallOutcome } from './nextStep.js';
 import type { DecisionContext } from './decisionSchema.js';
 import { calledName, isTerminalTool, offeredName, parseTurnCalls, type DecisionToolName, type ParsedToolCall, type ShapeFault, type ToolCall } from './decisionTools.js';
 import type { StandaloneTool, ToolAction, ToolView } from '../annualReport/tools/types.js';
+import { endingCallIsAlone } from './checks/planner/endingCallIsAlone.js';
+import { listToolsWaitForApprovedSummary } from './checks/planner/listToolsWaitForApprovedSummary.js';
 
 /**
  * One step of a planner whose tools each work alone (openspec
@@ -66,12 +68,12 @@ export function planStep(rawCalls: readonly ToolCall[], ctx: DecisionContext): S
     faults,
     calls,
     ending: alone ? (endings[0] ?? null) : null,
-    refusedEndings: alone ? [] : endings.map((call) => ({ call, reason: notAloneRefusal(call) })),
+    refusedEndings: endings.flatMap((call) => {
+      const reason = endingCallIsAlone(calledName(call), rawCalls.length);
+      return reason === null ? [] : [{ call, reason }];
+    }),
   };
 }
-
-const notAloneRefusal = (call: ParsedToolCall): string =>
-  `nothing was sent and the run goes on: ${calledName(call)} ends the run, so it must be the only call of its step — read the results of the other calls of this step, then call it again alone`;
 
 /** What the host answers for one call it ran: the result text, or a refusal when the state changed between the check and the write. */
 export type HostOutcome = { refused: false; result: string; event?: CallEvent } | { refused: true; reason: string };
@@ -160,8 +162,8 @@ export async function runStandaloneStep(rawCalls: readonly ToolCall[], host: Sta
  * it moves before the client approved them. Null when the call may go on.
  */
 export function questionnaireGate(call: ParsedToolCall, ctx: DecisionContext): string | null {
-  if (!ctx.questionnaire || ctx.questionnaire.approved || !['list', 'files', 'download'].includes(GROUP[call.name])) return null;
-  return `${calledName(call)} refused: the client has not approved the summary of the answers yet, so the document list waits — nothing was lost, a file the client sent is kept. Go on with the questionnaire: end the run with ${offeredName('ask_next_questionnaire_question', ctx.tools)}`;
+  if (!ctx.questionnaire || !['list', 'files', 'download'].includes(GROUP[call.name])) return null;
+  return listToolsWaitForApprovedSummary(calledName(call), ctx.questionnaire.approved, offeredName('ask_next_questionnaire_question', ctx.tools));
 }
 
 const namesFiles = (action: Extract<ToolAction, { kind: 'change_list' }>): boolean =>
@@ -170,6 +172,6 @@ const namesFiles = (action: Extract<ToolAction, { kind: 'change_list' }>): boole
 /** The tool of a parsed call, with its check. */
 function toolOf(call: ParsedToolCall, view: ToolView): StandaloneTool {
   const tool = (view.ctx.tools ?? []).find((t) => t.name === calledName(call));
-  if (!tool || !('check' in tool)) throw new Error(`standaloneStep: the offered tool ${calledName(call)} has no check of its own`);
+  if (!tool || !('check' in tool)) throw new Error(`standaloneStep: the offered tool ${calledName(call)} has no check of its own`); // not a check
   return tool as StandaloneTool;
 }

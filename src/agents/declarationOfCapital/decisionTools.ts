@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { CAPITAL_DOCUMENT_PAPER_VALUES } from './catalog.js';
+import { checklistToolsNeedQuestionnaire } from './checks/planner/checklistToolsNeedQuestionnaire.js';
+import { fetchToolNeedsOfferedDownload } from './checks/planner/fetchToolNeedsOfferedDownload.js';
+import { toolArgumentsFitSchema } from './checks/planner/toolArgumentsFitSchema.js';
+import { setRequiredOncePerRow } from './checks/planner/setRequiredOncePerRow.js';
+import { statementInstanceAddedInTurn } from './checks/planner/statementInstanceAddedInTurn.js';
+import { statementNamesOneTarget } from './checks/planner/statementNamesOneTarget.js';
+import { toolIsOffered } from './checks/planner/toolIsOffered.js';
 import type { DecisionContext, DecisionResponse } from './decisionSchema.js';
 import type { AnnualReportToolName } from '../annualReport/tools/names.js';
 
@@ -295,12 +302,8 @@ const INTAKE_TOOL_NAMES: ReadonlySet<string> = new Set(INTAKE_TOOLS.map((t) => t
  * client; the checklist tools need the client's questionnaire.
  */
 export function toolUnavailableReason(name: DecisionToolName, ctx: DecisionContext, called: string = name): string | null {
-  if (name === 'document_fetch' && (ctx.documentFetch ?? []).length === 0) {
-    return `tool "${called}" does not apply now: no website download is offered to this client (the input has no WEBSITE DOWNLOADS section)`;
-  }
-  if (INTAKE_TOOL_NAMES.has(name) && !ctx.intake) {
-    return `tool "${called}" does not apply: the checklist tools need the client's questionnaire, and this client has none`;
-  }
+  if (name === 'document_fetch') return fetchToolNeedsOfferedDownload(called, (ctx.documentFetch ?? []).length);
+  if (INTAKE_TOOL_NAMES.has(name)) return checklistToolsNeedQuestionnaire(called, Boolean(ctx.intake));
   return null;
 }
 
@@ -403,9 +406,9 @@ export function parseTurnCalls(
   const faults: ShapeFault[] = [];
   calls.forEach((call, index) => {
     const tool = byName.get(call.name);
-    if (!tool) {
-      const hint = call.name === 'conclude' ? ` — there is no conclude: the run ends on a terminal tool (${terminalToolNames(tools).join(', ')})` : '';
-      faults.push({ index, call, tool: null, reason: `tool "${call.name}" is not offered in this request${hint} — the tools are: ${tools.map((t) => t.name).join(', ')}` });
+    const notOffered = toolIsOffered(call, tools, terminalToolNames(tools));
+    if (!tool || notOffered !== null) {
+      faults.push({ index, call, tool: null, reason: notOffered ?? '' });
       return;
     }
     const shared = sharedNameOf(tool);
@@ -416,10 +419,9 @@ export function parseTurnCalls(
       return;
     }
     const result = tool.params.safeParse(call.args ?? {});
-    if (!result.success) {
-      const issue = result.error.issues[0];
-      const where = issue && issue.path.length > 0 ? ` at ${issue.path.join('.')}` : '';
-      faults.push({ index, call, tool: shared, ...own, reason: `tool "${call.name}"${where}: ${issue?.message ?? 'invalid arguments'}` });
+    const badArguments = toolArgumentsFitSchema(call, result.success, result.success ? undefined : result.error.issues[0]);
+    if (!result.success || badArguments !== null) {
+      faults.push({ index, call, tool: shared, ...own, reason: badArguments ?? '' });
       return;
     }
     accepted.push({ name: shared, ...own, args: result.data as Record<string, unknown>, index, ...(call.id !== undefined ? { id: call.id } : {}), ...(call.turn !== undefined ? { turn: call.turn } : {}) });
@@ -553,7 +555,8 @@ export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionRespons
   const seenResolved = new Set<string>();
   for (const r of resolved) {
     const id = str(r.document_id);
-    if (seenResolved.has(id)) throw new Error(`set_required was called twice for document ${id} in this turn — resolve each row once`);
+    const twice = setRequiredOncePerRow(id, seenResolved.has(id));
+    if (twice) throw new Error(twice);
     seenResolved.add(id);
   }
   const instanceCalls = of('add_instance');
@@ -577,9 +580,8 @@ export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionRespons
   for (const s of of('state_cost')) {
     const documentId = str(s.document_id).trim();
     const instanceName = str(s.instance_name).trim();
-    if ((documentId === '') === (instanceName === '')) {
-      throw new Error('state_cost names exactly one target: document_id for an existing item, or instance_name for an item added in this turn');
-    }
+    const targetCostFault = statementNamesOneTarget('state_cost', documentId, instanceName);
+    if (targetCostFault) throw new Error(targetCostFault);
     const amount = typeof s.amount === 'number' ? s.amount : Number(s.amount);
     const currency = str(s.currency);
     const evidence = evidenceOf(s) ?? { message_id: '', quote: '' };
@@ -588,11 +590,8 @@ export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionRespons
       continue;
     }
     const target = instances.find((i) => i.instance.name.trim() === instanceName);
-    if (!target) {
-      throw new Error(
-        `state_cost names instance "${instanceName}" but no add_instance call of this turn has that name — use the exact name of the add_instance call of the same turn, or the document id an earlier turn's add_instance result returned`,
-      );
-    }
+    const unknownInstance = statementInstanceAddedInTurn('state_cost', instanceName, target !== undefined);
+    if (!target || unknownInstance) throw new Error(unknownInstance ?? '');
     target.instance.stated_cost = { amount, currency, message_id: evidence.message_id, quote: evidence.quote };
   }
 
@@ -601,9 +600,8 @@ export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionRespons
   for (const v of of('state_vehicle')) {
     const documentId = str(v.document_id).trim();
     const instanceName = str(v.instance_name).trim();
-    if ((documentId === '') === (instanceName === '')) {
-      throw new Error('state_vehicle names exactly one target: document_id for an existing item, or instance_name for an item added in this turn');
-    }
+    const targetVehicleFault = statementNamesOneTarget('state_vehicle', documentId, instanceName);
+    if (targetVehicleFault) throw new Error(targetVehicleFault);
     const num = (x: unknown): number => (typeof x === 'number' ? x : Number(x) || 0);
     const facts = {
       manufacturer: str(v.manufacturer),
@@ -619,11 +617,8 @@ export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionRespons
       continue;
     }
     const target = instances.find((i) => i.instance.name.trim() === instanceName);
-    if (!target) {
-      throw new Error(
-        `state_vehicle names instance "${instanceName}" but no add_instance call of this turn has that name — use the exact name of the add_instance call of the same turn, or the document id an earlier turn's add_instance result returned`,
-      );
-    }
+    const unknownInstance = statementInstanceAddedInTurn('state_vehicle', instanceName, target !== undefined);
+    if (!target || unknownInstance) throw new Error(unknownInstance ?? '');
     target.instance.stated_vehicle = { ...facts, message_id: evidence.message_id, quote: evidence.quote };
   }
 

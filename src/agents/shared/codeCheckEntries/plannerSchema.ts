@@ -1,4 +1,479 @@
-import type { CodeCheckEntry } from '../codeCheckTypes.js';
+import type { CheckAgentType, CodeCheckEntry } from '../codeCheckTypes.js';
 
-/** The rules of decisionSchema.ts: what a tool call may say about the list, the evidence and the message. In the order the code runs them. */
-export const PLANNER_SCHEMA_CHECKS: readonly CodeCheckEntry[] = [];
+/** A rule only the capital declaration path reaches (`normalizeChanges`, and a file cited for an addition or a retirement). */
+const CAPITAL_ONLY: readonly CheckAgentType[] = ['declaration_of_capital'];
+
+/** A rule that refuses the call; the conversation trace lists it under `business_rules`. */
+const RULE = { stage: 'planner', home: 'engine', outcome: 'refuse_call', traceKey: 'business_rules' } as const;
+/** A rule that reports its own key into the checks of the gate: the trace lists it under its id. */
+const KEYED = { stage: 'planner', home: 'engine', outcome: 'refuse_call' } as const;
+
+/** The tools that rest on a quote of the client (`validateEvidence`). */
+const EVIDENCE_TOOLS = ['set_required', 'add_instance', 'state_cost', 'state_vehicle', 'retire_document', 'set_company'] as const;
+/** The tools that create list items. */
+const INSTANCE_TOOLS = ['set_required', 'add_instance'] as const;
+
+/**
+ * The rules of decisionSchema.ts: what a tool call may say about the list, the
+ * evidence and the message. Tool by tool, and inside a tool in the order the
+ * code runs them; a rule that several tools share stands where the first of
+ * them runs it.
+ */
+export const PLANNER_SCHEMA_CHECKS: readonly CodeCheckEntry[] = [
+  // send_whatsapp_text, send_whatsapp_template (normalizeFollowUpMessage)
+  {
+    ...RULE,
+    id: 'message_exactly_one_kind',
+    tools: ['send_whatsapp_text', 'send_whatsapp_template'],
+    nameHe: 'ההודעה היא טקסט חופשי או תבנית, אחד בלבד',
+    checksHe: 'הודעה של ריצה היא הודעת WhatsApp אחת: טקסט חופשי או תבנית מאושרת. תשובה שמילאה את שניהם, או אף אחד מהם, נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'free_text_inside_window',
+    tools: ['send_whatsapp_text'],
+    nameHe: 'טקסט חופשי נשלח רק כשחלון 24 השעות פתוח',
+    checksHe: 'הודעה בטקסט חופשי מותרת רק כשחלון 24 השעות של WhatsApp פתוח. מחוץ לחלון אפשר לשלוח רק תבנית מאושרת.',
+  },
+  {
+    ...RULE,
+    id: 'message_template_usable',
+    tools: ['send_whatsapp_template'],
+    nameHe: 'התבנית שנבחרה מותרת ללקוח הזה',
+    checksHe: 'ה-template_id הוא של תבנית מאושרת שאפשר לשלוח ללקוח הזה. תבנית שלא מתאימה ללקוח, או מזהה שלא קיים, נדחים.',
+  },
+  {
+    ...RULE,
+    id: 'message_template_variable_count',
+    tools: ['send_whatsapp_template'],
+    nameHe: 'מספר המשתנים מתאים לתבנית',
+    checksHe: 'הקריאה נותנת ב-variables בדיוק את מספר הערכים שהתבנית צריכה.',
+  },
+  // ask_team (validateTeamQuestion)
+  {
+    ...RULE,
+    id: 'ask_team_question_given',
+    tools: ['ask_team'],
+    nameHe: 'השאלה למשרד אינה ריקה',
+    checksHe: 'הסוכן כתב שאלה לאיש הצוות. שאלה ריקה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'ask_team_no_open_question',
+    tools: ['ask_team'],
+    nameHe: 'אין שאלה למשרד שעדיין מחכה לתשובה',
+    checksHe: 'כשיש שאלה של הלקוח הזה שהמשרד עוד לא ענה עליה, הסוכן לא שואל שאלה נוספת.',
+  },
+  {
+    ...RULE,
+    id: 'ask_team_cited_message_is_inbound',
+    tools: ['ask_team'],
+    nameHe: 'ההודעה שהשאלה מצביעה עליה היא הודעה של הלקוח',
+    checksHe: 'כשהקריאה נותנת evidence_message_id, זה מזהה של הודעה אמיתית שהלקוח שלח בשיחה הזאת.',
+  },
+  // set_required (validateResolutions)
+  {
+    ...RULE,
+    id: 'set_required_agent_has_intake',
+    tools: ['set_required'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'ללקוח יש רשימת סוגי מסמכים לבירור',
+    checksHe: 'הכלי set_required פועל רק אצל לקוח שיש לו רשימת סוגי מסמכים לבירור. אצל לקוח בלי רשימה כזאת הקריאה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'set_required_row_once',
+    tools: ['set_required'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'כל שורה נקבעת פעם אחת',
+    checksHe: 'באותה קבוצת קריאות, שורה ברשימה מקבלת קביעה אחת בלבד. קביעה שנייה לאותה שורה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'set_required_row_resolvable',
+    tools: ['set_required'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'השורה היא שורה שאפשר לקבוע',
+    checksHe: 'ה-document_id הוא של שורה של הלקוח שעוד לא נקבעה, או של שורה שסומנה "לא נדרש".',
+  },
+  {
+    ...RULE,
+    id: 'not_required_row_is_unresolved',
+    tools: ['set_required'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: '"לא נדרש" נקבע רק לשורה שעוד לא נקבעה',
+    checksHe: 'שורה שכבר סומנה "לא נדרש" לא מסומנת כך שוב. אפשר רק לפתוח אותה מחדש כ"נדרש".',
+  },
+  {
+    ...RULE,
+    id: 'not_required_not_on_file',
+    tools: ['set_required'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: '"לא נדרש" נשען על דברי הלקוח ולא על קובץ',
+    checksHe: 'קביעת "לא נדרש" צריכה ציטוט של הלקוח. קריאה שנותנת רק proven_by_file_id, בלי ציטוט, נדחית.',
+  },
+  // the client quote (validateEvidence)
+  {
+    ...RULE,
+    id: 'evidence_given',
+    tools: EVIDENCE_TOOLS,
+    nameHe: 'הקריאה מביאה ראיה',
+    checksHe: 'כלי שנשען על דברי הלקוח מביא ראיה: מזהה של הודעה וציטוט ממנה. קריאה בלי ראיה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'evidence_message_is_inbound',
+    tools: EVIDENCE_TOOLS,
+    nameHe: 'הראיה מצביעה על הודעה של הלקוח',
+    checksHe: 'מזהה ההודעה של הראיה הוא של הודעה שהלקוח שלח ושמורה במערכת.',
+  },
+  {
+    ...RULE,
+    id: 'evidence_quote_in_message',
+    tools: EVIDENCE_TOOLS,
+    nameHe: 'הציטוט מופיע מילה במילה בהודעה',
+    checksHe: 'הציטוט של הראיה כתוב מילה במילה בהודעה שהראיה מצביעה עליה. הבדלים ברווחים לא נחשבים.',
+  },
+  // the instances of a call (normalizeInstances)
+  {
+    ...RULE,
+    id: 'instances_at_least_one',
+    tools: INSTANCE_TOOLS,
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'הקריאה מפרטת לפחות פריט אחד',
+    checksHe: 'קביעת "נדרש" והוספת פריטים מפרטות לפחות פריט מוחשי אחד (למשל חשבון בבנק מסוים).',
+  },
+  {
+    ...RULE,
+    id: 'instance_name_length',
+    tools: INSTANCE_TOOLS,
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'שם של פריט באורך 1 עד 200 תווים',
+    checksHe: 'לכל פריט שהקריאה מפרטת יש שם, והשם אינו ארוך מ-200 תווים.',
+  },
+  {
+    ...RULE,
+    id: 'every_instance_paper_fits_type',
+    tools: INSTANCE_TOOLS,
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'כל פריט בקריאה עומד בכלל הנייר',
+    checksHe: 'כל הפריטים של הקריאה נבדקים בכלל הנייר של סוג המסמך (instance_paper_fits_type). הפריט הראשון שלא עומד בכלל דוחה את הקריאה.',
+  },
+  {
+    ...RULE,
+    id: 'instance_paper_fits_type',
+    tools: INSTANCE_TOOLS,
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'הנייר של הפריט שייך לסוג המסמך',
+    checksHe: 'בסוג מסמך שיש לו ניירות, הפריט נוקב ב-paper_key של אחד מהניירות של אותו סוג. בסוג בלי ניירות, הפריט לא נוקב בנייר.',
+  },
+  {
+    ...RULE,
+    id: 'single_instance_type_has_one',
+    tools: ['set_required'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'סוג מסמך של פריט יחיד מקבל פריט אחד',
+    checksHe: 'בסוג מסמך שמותר בו פריט אחד בלבד, הקריאה מפרטת פריט אחד ולא יותר.',
+  },
+  {
+    ...RULE,
+    id: 'instances_within_cap',
+    tools: INSTANCE_TOOLS,
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'לא יותר מ-10 פריטים בקריאה',
+    checksHe: 'קריאה אחת יוצרת עד 10 פריטים.',
+  },
+  // a file cited instead of a quote (validateProvenByFile)
+  {
+    ...RULE,
+    id: 'self_evident_file_of_row_type',
+    tools: INSTANCE_TOOLS,
+    nameHe: 'קובץ שמוכיח את עצמו שייך לסוג המסמך של השורה',
+    checksHe: 'קובץ שמוכיח את עצמו (self-evident: דוח של מוסד מוכר על שם הלקוח או בן/בת הזוג) קובע או מוסיף רק בשורה של סוג המסמך שלו.',
+  },
+  {
+    ...RULE,
+    id: 'self_evident_file_one_instance',
+    tools: INSTANCE_TOOLS,
+    nameHe: 'קובץ שמוכיח את עצמו מוכיח פריט אחד',
+    checksHe: 'כשהראיה היא קובץ שמוכיח את עצמו, הקריאה מפרטת בדיוק פריט אחד בשבילו.',
+  },
+  {
+    ...RULE,
+    id: 'settling_file_is_self_evident',
+    tools: INSTANCE_TOOLS,
+    nameHe: 'קובץ קובע שורה פתוחה רק כשהוא מוכיח את עצמו',
+    checksHe: 'כשקריאה נותנת proven_by_file_id במקום ציטוט כדי לקבוע שורה פתוחה, הקובץ הוא קובץ שמוכיח את עצמו. קובץ אחר לא קובע שורה, והסוכן שואל את הלקוח.',
+  },
+  {
+    ...RULE,
+    id: 'required_not_on_approved_paper',
+    tools: ['set_required'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'נייר נכס מאושר לא קובע שורה',
+    checksHe: 'קביעת "נדרש" לא נשענת על נייר מאושר של נכס. היום שום קלט לא מגיע לכישלון של הבדיקה הזו: הכלל של הקובץ שרץ לפניה כבר מסרב לכל קובץ כזה.',
+  },
+  // add_instance (validateAddedInstances)
+  {
+    ...RULE,
+    id: 'add_instance_agent_has_intake',
+    tools: ['add_instance'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'ללקוח יש רשימת סוגי מסמכים לבירור',
+    checksHe: 'הכלי add_instance פועל רק אצל לקוח שיש לו רשימת סוגי מסמכים לבירור. אצל לקוח בלי רשימה כזאת הקריאה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'add_instance_anchor_once',
+    tools: ['add_instance'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'הוספה אחת לכל שורת עוגן',
+    checksHe: 'באותה קבוצת קריאות יש הוספה אחת לכל שורת עוגן (anchor_document_id). כמה פריטים לאותה שורה באים באותה הוספה.',
+  },
+  {
+    ...RULE,
+    id: 'add_instance_anchor_is_resolved_row',
+    tools: ['add_instance'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'שורת העוגן היא שורה שכבר נקבעה',
+    checksHe: 'ה-anchor_document_id הוא של שורה של הלקוח שכבר נקבעה. שורה שעוד לא נקבעה נקבעת עם set_required.',
+  },
+  {
+    ...RULE,
+    id: 'add_instance_anchor_multi_instance',
+    tools: ['add_instance'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'סוג המסמך של שורת העוגן מרשה כמה פריטים',
+    checksHe: 'מוסיפים פריט רק לסוג מסמך שמותר בו יותר מפריט אחד.',
+  },
+  {
+    ...RULE,
+    id: 'file_evidence_row_is_property_paper',
+    tools: ['add_instance', 'retire_document'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'קובץ כראיה מתקבל רק בשורה של נכס',
+    checksHe: 'קובץ שאינו מוכיח את עצמו משמש ראיה במקום ציטוט רק בשורה של נכס מקרקעין (real_estate).',
+  },
+  {
+    ...RULE,
+    id: 'cited_file_is_approved_property_paper',
+    tools: ['add_instance', 'retire_document'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'הקובץ שהקריאה נשענת עליו הוא נייר נכס מאושר',
+    checksHe: 'ה-proven_by_file_id הוא של קובץ של הלקוח שאושר כנייר של נכס. קובץ שלא אושר לא משמש ראיה.',
+  },
+  {
+    ...RULE,
+    id: 'approved_file_read_seller_kind',
+    tools: ['add_instance', 'retire_document'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'בקובץ המאושר נקרא סוג המוכר',
+    checksHe: 'בקובץ המאושר נקרא מי המוכר: אדם פרטי או קבלן. בלי זה הקובץ לא מוכיח דבר על הניירות של הנכס.',
+  },
+  {
+    ...RULE,
+    id: 'approved_file_calls_for_instances',
+    tools: ['add_instance'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'הקובץ המאושר מצדיק את הפריטים שנוספים',
+    checksHe: 'קובץ מאושר שמראה שהמוכר הוא קבלן מצדיק להוסיף רק נספח תשלומים (payments_appendix).',
+  },
+  // state_cost (validateStatedCosts)
+  {
+    ...RULE,
+    id: 'state_cost_agent_has_intake',
+    tools: ['state_cost'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'ללקוח יש רשימת סוגי מסמכים לבירור',
+    checksHe: 'הכלי state_cost פועל רק אצל לקוח שיש לו רשימת סוגי מסמכים לבירור. אצל לקוח בלי רשימה כזאת הקריאה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'state_cost_item_once',
+    tools: ['state_cost'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'עלות אחת לכל פריט',
+    checksHe: 'באותה קבוצת קריאות, הסוכן רושם עלות פעם אחת לכל פריט קיים.',
+  },
+  {
+    ...KEYED,
+    id: 'stated_cost_item_allows',
+    tools: ['state_cost'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'הפריט הוא הצהרת עלות שעוד מחכים לה',
+    checksHe: 'עלות שהלקוח כתב בצ\'אט נרשמת רק לפריט שהוא הצהרת עלות ועדיין ממתין, או לפריט חדש שהנייר שלו הוא הצהרת עלות. פרטים של רכב נרשמים עם state_vehicle.',
+  },
+  {
+    ...RULE,
+    id: 'currency_is_three_letter_code',
+    tools: ['state_cost', 'state_vehicle'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'המטבע הוא קוד של שלוש אותיות',
+    checksHe: 'המטבע של סכום שהלקוח כתב הוא קוד של שלוש אותיות, למשל ILS, USD או EUR.',
+  },
+  {
+    ...KEYED,
+    id: 'stated_cost_amount_in_quote',
+    tools: ['state_cost'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'הסכום כתוב במספרים בציטוט של הלקוח',
+    checksHe: 'הסכום גדול מאפס, והוא כתוב בספרות בציטוט של הלקוח (גם "85 אלף" או "1.5 מיליון"). סכום שהלקוח כתב במילים לא מתקבל.',
+  },
+  // state_vehicle (validateStatedVehicles)
+  {
+    ...RULE,
+    id: 'state_vehicle_agent_has_intake',
+    tools: ['state_vehicle'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'ללקוח יש רשימת סוגי מסמכים לבירור',
+    checksHe: 'הכלי state_vehicle פועל רק אצל לקוח שיש לו רשימת סוגי מסמכים לבירור. אצל לקוח בלי רשימה כזאת הקריאה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'state_vehicle_item_once',
+    tools: ['state_vehicle'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'קריאה אחת של פרטי רכב לכל פריט',
+    checksHe: 'באותה קבוצת קריאות, הסוכן רושם פרטי רכב פעם אחת לכל פריט קיים. כמה פרטים של אותו רכב באים בקריאה אחת.',
+  },
+  {
+    ...KEYED,
+    id: 'stated_vehicle_item_allows',
+    tools: ['state_vehicle'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'הפריט הוא הצהרת הלקוח על הרכב',
+    checksHe: 'פרטי רכב נרשמים רק לפריט שהוא הצהרת הלקוח על הרכב, כשהוא ממתין או שכבר נרשמו בו פרטים, או לפריט חדש שהנייר שלו הוא vehicle_declaration.',
+  },
+  {
+    ...RULE,
+    id: 'vehicle_production_year_valid',
+    tools: ['state_vehicle'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'שנת הייצור היא שנה של ארבע ספרות',
+    checksHe: 'כשהקריאה נותנת שנת ייצור, זו שנה שלמה בין 1900 ל-2100.',
+  },
+  {
+    ...RULE,
+    id: 'vehicle_purchase_cost_positive',
+    tools: ['state_vehicle'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'עלות הרכישה של הרכב גדולה מאפס',
+    checksHe: 'כשהקריאה נותנת עלות רכישה, הסכום גדול מאפס.',
+  },
+  {
+    ...KEYED,
+    id: 'stated_vehicle_facts_in_quote',
+    tools: ['state_vehicle'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'כל פרט על הרכב כתוב בציטוט של הלקוח',
+    checksHe: 'כל פרט שהקריאה נותנת כתוב בציטוט של הלקוח: שנה ומספר רישוי בספרות, עלות כמספר, תוצר ודגם כטקסט. קריאה בלי אף פרט מתקבלת: הלקוח כתב שאינו יודע יותר.',
+  },
+  // retire_document (validateRetirements)
+  {
+    ...RULE,
+    id: 'retire_document_agent_has_intake',
+    tools: ['retire_document'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'ללקוח יש רשימת סוגי מסמכים לבירור',
+    checksHe: 'הכלי retire_document פועל רק אצל לקוח שיש לו רשימת סוגי מסמכים לבירור. אצל לקוח בלי רשימה כזאת הקריאה נדחית.',
+  },
+  {
+    ...RULE,
+    id: 'retire_document_row_once',
+    tools: ['retire_document'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'כל שורה מוסרת פעם אחת',
+    checksHe: 'באותה קבוצת קריאות, שורה ברשימה מוסרת פעם אחת בלבד.',
+  },
+  {
+    ...RULE,
+    id: 'retire_document_row_is_resolved',
+    tools: ['retire_document'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'השורה שמוסרת היא שורה שכבר נקבעה',
+    checksHe: 'ה-document_id הוא של שורה של הלקוח שכבר נקבעה. גם שורה שהמסמך שלה כבר התקבל או אושר יכולה להיות מוסרת.',
+  },
+  {
+    ...RULE,
+    id: 'retire_document_not_retired',
+    tools: ['retire_document'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'השורה עוד לא הוסרה',
+    checksHe: 'שורה שכבר הוסרה מהרשימה לא מוסרת שוב.',
+  },
+  {
+    ...RULE,
+    id: 'retirement_not_on_self_evident_file',
+    tools: ['retire_document'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'קובץ שמוכיח את עצמו לא מסיר מסמך',
+    checksHe: 'קובץ שמוכיח את עצמו רק מוסיף את הפריט שלו. הוא לא משמש ראיה להסרה של מסמך מהרשימה.',
+  },
+  {
+    ...RULE,
+    id: 'approved_file_calls_for_retirement',
+    tools: ['retire_document'],
+    agentTypes: CAPITAL_ONLY,
+    nameHe: 'הקובץ המאושר מצדיק את ההסרה',
+    checksHe: 'קובץ מאושר שמראה שהמוכר הוא אדם פרטי מצדיק להסיר רק נספח תשלומים או דוח תשלומים מהקבלן.',
+  },
+  // set_company (validateSetCompany)
+  {
+    ...RULE,
+    id: 'set_company_agent_has_intake',
+    tools: ['set_company'],
+    nameHe: 'ללקוח יש רשימת מסמכים',
+    checksHe: 'הכלי של קביעת החברה פועל רק אצל לקוח שיש לו רשימת מסמכים. אצל לקוח בלי רשימה הקריאה נדחית.',
+  },
+  {
+    ...KEYED,
+    id: 'set_company_row_allows',
+    tools: ['set_company'],
+    nameHe: 'השורה היא שורה ממתינה של מוסד שעוד אין בה חברה',
+    checksHe: 'ה-document_id הוא של שורה ממתינה מסוג שקשור למוסד (בנק, קרן, פוליסה), והשם שלה עוד לא נוקב בחברה.',
+  },
+  {
+    ...KEYED,
+    id: 'set_company_in_quote',
+    tools: ['set_company'],
+    nameHe: 'שם החברה כתוב בציטוט של הלקוח',
+    checksHe: 'החברה שהקריאה נותנת אינה ריקה, והיא כתובה בציטוט של הלקוח.',
+  },
+  {
+    ...KEYED,
+    id: 'set_company_recognised',
+    tools: ['set_company'],
+    nameHe: 'החברה מוכרת בטבלת המוסדות (לידיעה בלבד)',
+    checksHe: 'מדווחת אם טבלת המוסדות מכירה את החברה שהלקוח כתב. הבדיקה אף פעם לא נכשלת: חברה שהטבלה לא מכירה נשמרת כמו שהלקוח כתב אותה.',
+    outcome: 'info_only',
+  },
+  // document_fetch (validateDocumentFetch)
+  {
+    ...RULE,
+    id: 'document_fetch_has_provider',
+    tools: ['document_fetch'],
+    nameHe: 'צעד ההורדה נוקב באתר',
+    checksHe: 'קריאה של הורדה מאתר נותנת את המזהה של האתר (provider) שהצעד שייך לו.',
+  },
+  {
+    ...RULE,
+    id: 'document_fetch_provider_offered',
+    tools: ['document_fetch'],
+    nameHe: 'האתר מוצע ללקוח הזה',
+    checksHe: 'האתר שהקריאה נוקבת בו הוא אחד מהאתרים שמוצעים ללקוח הזה להורדת מסמכים.',
+  },
+  {
+    ...RULE,
+    id: 'document_fetch_action_allowed',
+    tools: ['document_fetch'],
+    nameHe: 'הפעולה מותרת במצב של האתר עכשיו',
+    checksHe: 'הפעולה (action) היא אחת מהפעולות שמותרות במצב הנוכחי של ההורדה מהאתר. למשל, לא מתחילים כניסה כשכניסה אחרת כבר רצה, ולא עושים דבר אחרי שהמסמכים הגיעו.',
+  },
+  {
+    ...RULE,
+    id: 'document_fetch_keys_pending',
+    tools: ['document_fetch'],
+    nameHe: 'סוגי המסמכים שנבחרו ממתינים באתר הזה',
+    checksHe: 'כל סוג מסמך שהקריאה נוקבת בו הוא סוג שממתין להורדה מהאתר הזה. רשימה ריקה פירושה כל הסוגים שממתינים.',
+  },
+];

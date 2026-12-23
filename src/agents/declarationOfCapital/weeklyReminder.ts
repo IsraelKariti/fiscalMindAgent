@@ -1,6 +1,14 @@
 import type { ClientRow, PlanTrigger, UserRow, WaTemplateRow } from '../../db/types.js';
 import { addLocalDays, ASAP_SEND_AT, localMinuteLabel, nextBusinessMoment } from '../shared/sendAtGuard.js';
-import { isWallClockDateTime, zonedTimeToUtc } from '../../util/time.js';
+import { zonedTimeToUtc } from '../../util/time.js';
+import { reminderCreateHasReason } from './checks/planner/reminderCreateHasReason.js';
+import { reminderRemoveHasReason } from './checks/planner/reminderRemoveHasReason.js';
+import { reminderRemoveOneWaits } from './checks/planner/reminderRemoveOneWaits.js';
+import { reminderStopHasReason } from './checks/planner/reminderStopHasReason.js';
+import { reminderStopQuestionOpen } from './checks/planner/reminderStopQuestionOpen.js';
+import { reminderWhenInFuture } from './checks/planner/reminderWhenInFuture.js';
+import { reminderWhenUpToDueDate } from './checks/planner/reminderWhenUpToDueDate.js';
+import { reminderWhenValid } from './checks/planner/reminderWhenValid.js';
 import { accountantDisplayName, clientFirstName } from './closingMessage.js';
 import { renderTemplateBody } from './handoffNotice.js';
 
@@ -124,13 +132,6 @@ const reasonOf = (args: Record<string, unknown>): string => String(args.reason ?
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Whether the value names a real day and hour (2027-02-30 and 25:00 do not). */
-function isRealTime(value: string): boolean {
-  const iso = `${value.slice(0, 10)}T${value.length > 10 ? value.slice(11, 16) : '00:00'}`;
-  const ms = Date.parse(`${iso}:00Z`);
-  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 16) === iso;
-}
-
 /**
  * `create_future_reminder` (openspec `weekly-reminder`, "The agent creates a
  * future reminder"): a real time in the future, up to the collection due date,
@@ -141,39 +142,36 @@ export function judgeCreateReminder(args: Record<string, unknown>, rules: FixedR
   const raw = String(args.when ?? '').trim().replace('T', ' ');
   const reason = reasonOf(args);
   const dateOnly = DATE_RE.test(raw);
-  if ((!dateOnly && !isWallClockDateTime(raw)) || !isRealTime(raw)) {
-    return refuse(`create_future_reminder: when "${raw}" is not valid — give "YYYY-MM-DD", or "YYYY-MM-DD HH:MM" when the client named an hour`);
-  }
-  if (reason === '') return refuse('create_future_reminder: the reason is empty — say in one short sentence why the client is reminded at that time');
+  const notValid = reminderWhenValid(raw, dateOnly) ?? reminderCreateHasReason(reason);
+  if (notValid) return refuse(notValid);
   const { now, timeZone, dueDate } = rules;
   const at = dateOnly ? zonedTimeToUtc(`${raw} ${localMinuteLabel(now, timeZone).slice(11)}`, timeZone) : zonedTimeToUtc(raw, timeZone);
-  if (at <= now) {
-    return refuse(`create_future_reminder: when "${raw}" is not in the future — give a later time${dateOnly ? ' (for later today, add the hour the client named)' : ''}`);
-  }
+  const past = reminderWhenInFuture(raw, dateOnly, at, now);
+  if (past) return refuse(past);
   const leavesAt = dateOnly ? nextBusinessMoment(at, timeZone) : at;
   const leavesOn = localMinuteLabel(leavesAt, timeZone).slice(0, 10);
-  if (dueDate !== null && leavesOn > dueDate) {
-    const moved = leavesOn === raw.slice(0, 10) ? '' : ` (the next working day after it is ${leavesOn})`;
-    return refuse(`create_future_reminder: when "${raw}"${moved} is later than the collection due date ${dueDate} — give a date up to ${dueDate}, or drop the call: the weekly reminder goes on`);
-  }
+  const late = reminderWhenUpToDueDate(raw, leavesOn, dueDate);
+  if (late) return refuse(late);
   return { ok: true, value: { at: leavesAt, reason } };
 }
 
 /** `remove_future_reminder` (openspec `weekly-reminder`): only while one waits, with a reason. */
 export function judgeRemoveReminder(args: Record<string, unknown>, rules: FixedReminderRules): JudgedReminder<{ reason: string }> {
-  if (!rules.next) return refuse('remove_future_reminder: no future reminder waits (the input has no FUTURE REMINDER section) — nothing to remove');
+  const none = reminderRemoveOneWaits(Boolean(rules.next));
+  if (none) return refuse(none);
   const reason = reasonOf(args);
-  if (reason === '') return refuse('remove_future_reminder: the reason is empty — say in one short sentence why the reminder is no longer relevant');
+  const noReason = reminderRemoveHasReason(reason);
+  if (noReason) return refuse(noReason);
   return { ok: true, value: { reason } };
 }
 
 /** `stop_weekly_reminders` (openspec `weekly-reminder`): only while a question to the office is open, one asked in this run included. */
 export function judgeStopReminders(args: Record<string, unknown>, questionOpen: boolean): JudgedReminder<{ reason: string }> {
-  if (!questionOpen) {
-    return refuse('stop_weekly_reminders: no question to the office is open and none was asked in this run — the weekly reminders go on');
-  }
+  const notOpen = reminderStopQuestionOpen(questionOpen);
+  if (notOpen) return refuse(notOpen);
   const reason = reasonOf(args);
-  if (reason === '') return refuse('stop_weekly_reminders: the reason is empty — say in one short sentence what you are waiting for');
+  const noReason = reminderStopHasReason(reason);
+  if (noReason) return refuse(noReason);
   return { ok: true, value: { reason } };
 }
 

@@ -4,7 +4,7 @@ import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
 import { chevron, CopyLink, FoldCard } from './AdminAgentType';
 import { Pane } from './AdminLlmStages';
-import { checkHash, stageHash } from './route';
+import { checkHash, stageHash, toolHash } from './route';
 
 interface Props {
   agentType: string;
@@ -32,7 +32,7 @@ function Code({ value }: { value: string }) {
  * conversation trace, and the file of the check as it is written. A part the
  * check does not have is not shown.
  */
-function CheckBody({ check }: { check: AgentTypeCheck }) {
+function CheckBody({ agentType, check }: { agentType: string; check: AgentTypeCheck }) {
   const { t } = useT();
   const neverFails = check.outcome.key === 'info_only';
   const otherTraceKey = check.traceKey !== null && check.traceKey !== check.id;
@@ -43,8 +43,11 @@ function CheckBody({ check }: { check: AgentTypeCheck }) {
           <>
             <dt>{t.agentTypeCheckTools}</dt>
             <dd className="agent-type-check-tools" data-check-tools>
+              {/* Each tool leads to its card on the tools tab. */}
               {check.tools.map((tool) => (
-                <Code key={tool} value={tool} />
+                <a key={tool} className="agent-type-gate-link" href={toolHash(agentType, tool)} data-check-tool-link={tool}>
+                  <Code value={tool} />
+                </a>
               ))}
             </dd>
           </>
@@ -176,7 +179,7 @@ function CheckGroup({ agentType, group, openNow, linked, linkedCheck }: { agentT
                 linked={check.id === linkedCheck}
                 openNow={check.id === linkedCheck}
               >
-                <CheckBody check={check} />
+                <CheckBody agentType={agentType} check={check} />
               </FoldCard>
             </div>
           ))}

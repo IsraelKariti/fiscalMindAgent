@@ -14,6 +14,7 @@ import { getKillSwitchState, setKillSwitch } from '../agents/killSwitch.js';
 import { describeAgentType } from '../agents/shared/agentTypeDescription.js';
 import { describeAgentTypeDocuments } from '../agents/shared/agentTypeDocuments.js';
 import { describeAgentTypeChecks } from '../agents/shared/agentTypeChecks.js';
+import { describeAgentTypeTools } from '../agents/shared/agentTypeTools.js';
 import { describeAgentTypeFunctions } from '../agents/shared/agentTypeFunctions.js';
 import { describeAgentTypeStages } from '../agents/shared/agentTypeStages.js';
 import { llmStagesOfAgentType } from '../agents/shared/collectorProfile.js';
@@ -406,6 +407,22 @@ export const adminGetAgentTypeChecks: RequestHandler = (req, res) => {
   const agentType = knownAgentTypeOr404(req, res);
   if (!agentType) return;
   res.json(describeAgentTypeChecks(agentType));
+};
+
+/**
+ * GET /api/admin/agent-types/:agentType/tools — the tools of the planner of one
+ * agent type, in the order the request carries them: what each does, its
+ * description and parameters as the model receives them, its code checks and
+ * the places of the instructions that name it (openspec
+ * `admin-agent-type-page`, "The screen has a tools tab"). Read-only.
+ */
+export const adminGetAgentTypeTools: RequestHandler = (req, res) => {
+  const tools = describeAgentTypeTools(String(req.params.agentType));
+  if (!tools) {
+    res.status(404).json({ error: 'Agent type not found.' });
+    return;
+  }
+  res.json(tools);
 };
 
 export const adminEnableAgent: RequestHandler = async (req, res) => {

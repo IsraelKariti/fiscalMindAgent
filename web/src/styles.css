@@ -7923,6 +7923,19 @@ div.llm-query-item > .llm-query-item-text {
 .agent-type-gate-link:hover .badge {
   border-color: var(--primary-2);
 }
+/* The tools tab: the code checks of a tool, one row per check, and the link from a tool card of the prompt tab. */
+.agent-type-tool-checks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.agent-type-tool-check {
+  gap: 10px;
+}
+.agent-type-tool-card-link {
+  margin: 14px 0 0;
+}
 /* The functions tab: the name of a function as the code writes it, and the parts of its card. */
 .agent-type-function-name {
   unicode-bidi: isolate;

@@ -21,6 +21,7 @@ const isOpen = (line: ListLine): boolean => line.status === 'unresolved' || line
  */
 export const addRequiredDocument: StandaloneTool = {
   name: 'add_required_document_to_client_list',
+  doesHe: 'מוסיף לרשימה מסמך מסוים אחד שהלקוח צריך להביא, לפי דברי הלקוח.',
   sharedName: 'add_instance',
   endsRun: false,
   description:

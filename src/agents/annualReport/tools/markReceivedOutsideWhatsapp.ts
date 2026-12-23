@@ -8,6 +8,7 @@ import { accept, refuse, text, type StandaloneTool } from './types.js';
 /** The client says the office got this document another way: it waits for the accountant as claimed. */
 export const markReceivedOutsideWhatsapp: StandaloneTool = {
   name: 'mark_document_as_received_outside_whatsapp',
+  doesHe: 'מסמן מסמך שהלקוח מסר למשרד בדרך אחרת, בלי קובץ בשיחה. המסמך ממתין לאישור של רואה החשבון.',
   sharedName: 'mark_collected',
   endsRun: false,
   description:

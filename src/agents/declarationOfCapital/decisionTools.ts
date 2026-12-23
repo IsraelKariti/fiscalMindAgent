@@ -55,6 +55,12 @@ export interface DecisionTool {
    * `name`. Absent = the tool carries its shared name.
    */
   sharedName?: DecisionToolName;
+  /**
+   * One Hebrew line on what the tool does, for the tools tab of the admin's
+   * agent type screen (openspec `admin-agent-type-page`, "A tool card shows
+   * what the tool is"). Never sent to a model: `toolJsonSchemas` does not read it.
+   */
+  doesHe: string;
   description: string;
   params: z.ZodObject<z.ZodRawShape>;
 }
@@ -70,6 +76,7 @@ export type TerminalToolName = (typeof TERMINAL_TOOL_NAMES)[number] | typeof QUE
 const TERMINAL_TOOLS: DecisionTool[] = [
   {
     name: 'send_whatsapp_text',
+    doesHe: 'מתזמן הודעת וואטסאפ אחת בטקסט חופשי ללקוח, ומסיים את הריצה. אפשרי רק כשחלון 24 השעות פתוח.',
     description:
       'Schedule the one free-form WhatsApp message of this run (only while the 24h window is open) and END the run. Call it after the results of your other calls (a tie returns its verification verdict).',
     params: z
@@ -82,6 +89,7 @@ const TERMINAL_TOOLS: DecisionTool[] = [
   },
   {
     name: 'send_whatsapp_template',
+    doesHe: 'מתזמן הודעת תבנית מאושרת אחת ללקוח, ומסיים את הריצה. זו הדרך היחידה לכתוב ללקוח מחוץ לחלון 24 השעות.',
     description: 'Schedule the one approved WhatsApp template message of this run (the only option outside the 24h window) and END the run.',
     params: z
       .object({
@@ -94,18 +102,21 @@ const TERMINAL_TOOLS: DecisionTool[] = [
   },
   {
     name: 'goal_complete',
+    doesHe: 'מסיים את הריצה כשכל המסמכים ברשימה סגורים. המערכת שולחת ללקוח את הודעת הסיום הקבועה.',
     description:
       'END the run with the goal complete: every checklist row is approved / stated / not_required. No confirmation from the client is needed and none is asked for. The system sends the fixed closing message; no send_* call.',
     params: z.object({ ...REASONING_PARAM }).strict(),
   },
   {
     name: 'client_declined',
+    doesHe: 'מסיים את הריצה כשהלקוח סירב במילים לאיסוף בוואטסאפ. המערכת שולחת ללקוח הודעת אישור קבועה.',
     description:
       'END the run: the client refused the WhatsApp collection in words. Call it alone — no message, no tie, no checklist change; the system sends the fixed acknowledgement.',
     params: z.object({ ...REASONING_PARAM }).strict(),
   },
   {
     name: 'wait',
+    doesHe: 'מסיים את הריצה בלי לשלוח הודעה ובלי לתזמן דבר, עד שהלקוח כותב או שהמשרד פועל.',
     description:
       "END the run with NO message and nothing scheduled: you write nothing to the client until the client writes or the office acts. Your own decision, for when a message now would tell the client nothing new and ask for nothing useful because the next step is in someone else's hands (for example: everything left depends on an open question to the team; the client asked for no reminders and will write). Not in a run that asked the team, tied a file or changed the checklist: the client hears that first. Never instead of a message that can still move the collection forward.",
     params: z.object({ reason: z.string().describe('One short sentence in Hebrew: what you are waiting for. The accountant sees it.') }).strict(),
@@ -116,6 +127,7 @@ const ALWAYS_TOOLS: DecisionTool[] = [
   ...TERMINAL_TOOLS,
   {
     name: 'ask_team',
+    doesHe: 'שואל את איש הצוות של הלקוח במשרד שאלה אחת שהסוכן לא יכול להכריע בה בעצמו.',
     description:
       "Ask the client's team member at the office one question you cannot settle yourself (office practice, an unusual document, a tax judgement). Before this run's message, which tells the client you will check with the office (send_at \"asap\"); never while a question is still open (see QUESTIONS TO THE TEAM).",
     params: z
@@ -128,11 +140,13 @@ const ALWAYS_TOOLS: DecisionTool[] = [
   },
   {
     name: 'mark_collected',
+    doesHe: 'מסמן מסמך נדרש שהלקוח מסר למשרד בדרך אחרת, בלי קובץ בשיחה. המסמך ממתין לאישור של רואה החשבון.',
     description: 'A required document the client provided without a file in this thread (handed to the office another way); it waits for the accountant as "claimed".',
     params: z.object({ document_id: z.string() }).strict(),
   },
   {
     name: 'tie_file',
+    doesHe: 'קושר קובץ שהתקבל למסמך נדרש ברשימה. המערכת בודקת את הקובץ מיד ומחזירה את התוצאה.',
     description:
       'A received file IS this required document. The system verifies the document at once and the result is the verdict (approved with the facts read / rejected with the reasons / not yet checked). Evidence ("" / "") is needed only when the code cannot confirm the company of the file or of the item.',
     params: z
@@ -147,6 +161,7 @@ const ALWAYS_TOOLS: DecisionTool[] = [
 const INTAKE_TOOLS: DecisionTool[] = [
   {
     name: 'set_required',
+    doesHe: 'קובע לפי דברי הלקוח אם סוג מסמך שעוד לא הוכרע נדרש או לא נדרש.',
     description:
       "Settle an unresolved catalog row on the client's explicit words: required (then add_instance for each concrete item) or not_required. For required only, a self-evident file (its content analysis says so) may stand instead of the quote: then exactly one of the evidence pair or proven_by_file_id is non-empty.",
     params: z
@@ -162,6 +177,7 @@ const INTAKE_TOOLS: DecisionTool[] = [
   },
   {
     name: 'add_instance',
+    doesHe: 'מוסיף לרשימה מסמך מסוים אחד תחת סוג מסמך, למשל חשבון בבנק מסוים.',
     description:
       'One concrete item under a catalog row: a row resolved required in this same turn, or an already-resolved row. Exactly one of the evidence pair or proven_by_file_id is non-empty. The result names the id of the row it created.',
     params: z
@@ -183,6 +199,7 @@ const INTAKE_TOOLS: DecisionTool[] = [
   },
   {
     name: 'state_cost',
+    doesHe: 'רושם עלות רכישה של נכס שהלקוח כתב בשיחה, במקום מסמך.',
     description:
       'A purchase cost the client stated in the chat for a PROPERTY cost-declaration item (paper cost_declaration only — a vehicle is stated with state_vehicle, never here): an existing item (document_id set, instance_name ""), or an item added in this same turn (document_id "", instance_name = that add_instance name); an item added in an earlier turn is named by the id its result returned.',
     params: z
@@ -197,6 +214,7 @@ const INTAKE_TOOLS: DecisionTool[] = [
   },
   {
     name: 'state_vehicle',
+    doesHe: 'רושם פרטי רכב שהלקוח כתב בשיחה: יצרן, דגם, שנת ייצור, מספר רישוי ועלות רכישה.',
     description:
       "Vehicle facts the client stated in the chat for a client-vehicle-declaration item (paper vehicle_declaration): an existing item (document_id set, instance_name \"\") — pending, or already stated when adding facts — or an item added in this same turn (document_id \"\", instance_name = that add_instance name). Give ONLY facts the client wrote in the quoted message, spelled as there — the car's name in the item name or the questionnaire is not a quote and must stay ''; '' / 0 = not stated. All empty with a quote = the client knows nothing more (the item still closes).",
     params: z
@@ -215,6 +233,7 @@ const INTAKE_TOOLS: DecisionTool[] = [
   },
   {
     name: 'retire_document',
+    doesHe: 'מסיר מהרשימה מסמך שמסמך אחר בא במקומו.',
     description: 'Remove a checklist row the requirements ladder replaced. Exactly one of the evidence pair or proven_by_file_id is non-empty.',
     params: z
       .object({
@@ -226,6 +245,7 @@ const INTAKE_TOOLS: DecisionTool[] = [
   },
   {
     name: 'set_company',
+    doesHe: 'רושם את החברה שמנהלת קופה, חשבון או פוליסה, כשהחברה לא הייתה ידועה.',
     description:
       'The company that manages a pending fund / account / policy row whose line says "חברה: לא ידועה", on the client\'s words: the row keeps its id and status and its name gains the company. One row per call; a further company the client names for the same row is an add_instance.',
     params: z
@@ -239,6 +259,7 @@ const INTAKE_TOOLS: DecisionTool[] = [
 ];
 const DOCUMENT_FETCH_TOOL: DecisionTool = {
   name: 'document_fetch',
+  doesHe: 'מבצע צעד אחד בהורדת מסמכים מאתר של גוף אחד: הלקוח הסכים, התחלת כניסה, או ביטול.',
   description: 'A document-fetch step for one provider (see the WEBSITE DOWNLOADS sections for the actions allowed now). Applied together with this run\'s message.',
   params: z
     .object({

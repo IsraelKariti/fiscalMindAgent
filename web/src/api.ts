@@ -1586,6 +1586,30 @@ export interface AgentTypeChecks {
   groups: AgentTypeCheckGroup[];
 }
 
+/** One tool of the planner, as the tools tab shows it (openspec `admin-agent-type-page`, "A tool card shows what the tool is"). */
+export interface AgentTypeTool {
+  /** The name of the tool as the request of this agent type writes it: the key of its card and of its address. */
+  name: string;
+  /** Hebrew: one line on what the tool does. Never sent to a model. */
+  does: string;
+  /** The description as the model receives it. */
+  description: string;
+  /** The parameters as the model receives them (JSON schema). */
+  parameters: Record<string, unknown>;
+  /** An accepted call ends the run. */
+  terminal: boolean;
+  /** The code checks of the planner that apply to this tool, in the order of the code checks tab. */
+  checks: { id: string; name: string }[];
+  /** The ids of the places of the instructions that name the tool, in send order; each is an address on the prompt tab. */
+  places: string[];
+}
+
+/** The tools of one agent type (GET /admin/agent-types/:agentType/tools), in the order the request carries them. */
+export interface AgentTypeTools {
+  agentType: string;
+  tools: AgentTypeTool[];
+}
+
 /** One WhatsApp form of an agent type's questions (GET /admin/agent-types/:agentType/question-forms, openspec `whatsapp-question-forms`). */
 export interface QuestionForm {
   formKey: string;
@@ -2229,6 +2253,7 @@ export const api = {
   adminGetAgentTypeStages: (agentType: string) => request<AgentTypeStages>(`/admin/agent-types/${encodeURIComponent(agentType)}/stages`),
   adminGetAgentTypeFunctions: (agentType: string) => request<AgentTypeFunctions>(`/admin/agent-types/${encodeURIComponent(agentType)}/functions`),
   adminGetAgentTypeChecks: (agentType: string) => request<AgentTypeChecks>(`/admin/agent-types/${encodeURIComponent(agentType)}/checks`),
+  adminGetAgentTypeTools: (agentType: string) => request<AgentTypeTools>(`/admin/agent-types/${encodeURIComponent(agentType)}/tools`),
   adminGetLlmCall: (id: string) => request<{ call: LlmCallDetail }>(`/admin/llm-calls/${id}`),
   /** The raw request bodies of a planner call, loaded when the modal's raw-request section opens. */
   adminGetLlmCallPayload: (id: string) => request<LlmCallPayload>(`/admin/llm-calls/${id}/payload`),

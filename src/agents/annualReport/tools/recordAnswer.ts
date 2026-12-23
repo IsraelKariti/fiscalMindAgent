@@ -5,6 +5,7 @@ import { toAction, type StandaloneTool } from './types.js';
 /** Stores the client's answer to one intake question (openspec `intake-questions`). */
 export const recordAnswer: StandaloneTool = {
   name: 'record_client_answer_to_intake_question',
+  doesHe: 'שומר את התשובה של הלקוח לשאלה אחת של השאלון, לפי המילים של הלקוח.',
   sharedName: 'record_answer',
   endsRun: false,
   description:

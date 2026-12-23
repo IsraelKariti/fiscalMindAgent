@@ -11,6 +11,7 @@ const check: StandaloneTool['check'] = (call, view) => toAction(judgeReminderToo
 
 export const createFutureReminder: StandaloneTool = {
   name: 'create_future_reminder',
+  doesHe: 'יוצר תזכורת עתידית אחת ללקוח בזמן שנקבע. המערכת שולחת אז את נוסח התזכורת הקבוע.',
   sharedName: 'create_future_reminder',
   endsRun: false,
   description:
@@ -28,6 +29,7 @@ export const createFutureReminder: StandaloneTool = {
 
 export const removeFutureReminder: StandaloneTool = {
   name: 'remove_future_reminder',
+  doesHe: 'מוחק את התזכורת העתידית שממתינה, כשהיא כבר לא נחוצה. התזכורת השבועית חוזרת לפעול.',
   sharedName: 'remove_future_reminder',
   endsRun: false,
   description:
@@ -38,6 +40,7 @@ export const removeFutureReminder: StandaloneTool = {
 
 export const stopWeeklyReminders: StandaloneTool = {
   name: 'stop_weekly_reminders',
+  doesHe: 'עוצר את התזכורות השבועיות כשהדבר היחיד שנשאר פתוח הוא שאלה למשרד.',
   sharedName: 'stop_weekly_reminders',
   endsRun: false,
   description:

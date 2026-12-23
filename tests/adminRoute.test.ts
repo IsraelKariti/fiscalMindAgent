@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { AGENT_TYPE_TABS, checkHash, documentHash, functionHash, parseHash, routeHash, sectionHash, stageHash } from '../web/src/components/admin/routePaths.js';
+import { AGENT_TYPE_TABS, checkHash, documentHash, functionHash, parseHash, routeHash, sectionHash, stageHash, toolHash } from '../web/src/components/admin/routePaths.js';
 
 // openspec `agent-type-model-settings`: the open tab of the agent type screen is part of the address.
 
@@ -48,8 +48,8 @@ test('the variables tab has its own address, and a refresh lands on it', () => {
 });
 
 // "The screen has tabs" and "Every document type card has its own address".
-test('the documents tab is the third tab and has its own address, with and without a document type', () => {
-  assert.deepEqual([...AGENT_TYPE_TABS], ['prompt', 'variables', 'documents', 'stages', 'checks', 'functions', 'models', 'forms']);
+test('the documents tab comes after the tools tab and has its own address, with and without a document type', () => {
+  assert.deepEqual([...AGENT_TYPE_TABS], ['prompt', 'variables', 'tools', 'documents', 'stages', 'checks', 'functions', 'models', 'forms']);
   const hash = routeHash({ screen: 'agentType', agentType: 'declaration_of_capital', tab: 'documents' });
   assert.equal(hash, '#/agents/declaration_of_capital/documents');
   assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'declaration_of_capital', tab: 'documents' });
@@ -65,8 +65,8 @@ test('the documents tab is the third tab and has its own address, with and witho
 });
 
 // openspec `admin-agent-type-page`, "The screen has tabs" and "Every stage card has its own address".
-test('the stages tab is the fourth tab and has its own address, with and without a stage', () => {
-  assert.equal(AGENT_TYPE_TABS.indexOf('stages'), 3);
+test('the stages tab comes after the documents tab and has its own address, with and without a stage', () => {
+  assert.equal(AGENT_TYPE_TABS.indexOf('stages'), AGENT_TYPE_TABS.indexOf('documents') + 1);
   const hash = routeHash({ screen: 'agentType', agentType: 'annual_report_assistant', tab: 'stages' });
   assert.equal(hash, '#/agents/annual_report_assistant/stages');
   assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'annual_report_assistant', tab: 'stages' });
@@ -119,6 +119,24 @@ test('the functions tab is between the code checks tab and the models tab and ha
   assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'models', section: 'catalogLines' }), '#/agents/x/models');
   assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'stages', section: 'file_classification' }), '#/agents/x/stages/file_classification');
   assert.deepEqual(parseHash('#/agents/x/models'), { screen: 'agentType', agentType: 'x', tab: 'models' });
+});
+
+// "The screen has tabs" and "Every tool card has its own address".
+test('the tools tab is the third tab and has its own address, with and without a tool', () => {
+  assert.equal(AGENT_TYPE_TABS.indexOf('tools'), AGENT_TYPE_TABS.indexOf('variables') + 1);
+  assert.equal(AGENT_TYPE_TABS.indexOf('documents'), AGENT_TYPE_TABS.indexOf('tools') + 1);
+  const hash = routeHash({ screen: 'agentType', agentType: 'annual_report_assistant', tab: 'tools' });
+  assert.equal(hash, '#/agents/annual_report_assistant/tools');
+  assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'annual_report_assistant', tab: 'tools' });
+  // One card of the tab: the name of the tool as the request of the agent type writes it.
+  const card = toolHash('declaration_of_capital', 'tie_file');
+  assert.equal(card, '#/agents/declaration_of_capital/tools/tie_file');
+  assert.deepEqual(parseHash(card), { screen: 'agentType', agentType: 'declaration_of_capital', tab: 'tools', section: 'tie_file' });
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'declaration_of_capital', tab: 'tools', section: 'tie_file' }), card);
+  assert.equal(routeHash(parseHash(toolHash('annual_report_assistant', 'ask_office_team_a_question'))), '#/agents/annual_report_assistant/tools/ask_office_team_a_question');
+  // A tool belongs to the tools tab only: another tab drops it.
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'models', section: 'tie_file' }), '#/agents/x/models');
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'variables', section: 'tie_file' }), '#/agents/x/variables');
 });
 
 // "The RUN CONTEXT block is a fixed text with variables": the block shares the section address.

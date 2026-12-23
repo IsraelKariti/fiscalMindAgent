@@ -1042,6 +1042,7 @@ const he = {
   agentTypeTabs: {
     prompt: 'פרומפט',
     variables: 'משתנים',
+    tools: 'כלים',
     documents: 'מסמכים',
     stages: 'שלבים',
     checks: 'בדיקות קוד',
@@ -1229,6 +1230,16 @@ const he = {
   agentTypeCheckFile: 'הקובץ:',
   agentTypeCheckCopyCode: 'העתקת הקוד',
   agentTypeStageGateLink: 'לבדיקות של השלב',
+  // The tools tab (openspec `admin-agent-type-page`, "The screen has a tools tab").
+  agentTypeToolsIntro:
+    'הכלים שמתכנן השיחה מציע למודל. כלי הוא פעולה שהמודל מבקש בתשובה שלו: הקוד בודק את הבקשה, ורק אז מבצע אותה. כרטיס לכל כלי, בסדר שבו הכלים נשלחים: מה הכלי עושה, התיאור והפרמטרים כמו שהמודל מקבל אותם, בדיקות הקוד של הכלי, והמקומות בהנחיות שמזכירים אותו. לקריאה בלבד.',
+  agentTypeToolsLoadFailed: 'טעינת הכלים נכשלה.',
+  agentTypeToolNotFound: 'הקישור מפנה לכלי שלא קיים אצל סוג הסוכן הזה:',
+  agentTypeToolDescription: 'התיאור כמו שהמודל מקבל אותו',
+  agentTypeToolCopyDescription: 'העתקת התיאור',
+  agentTypeToolChecks: 'בדיקות הקוד של הכלי',
+  agentTypeToolPlaces: 'המקומות בהנחיות שמזכירים את הכלי',
+  agentTypeToolCardLink: 'לכרטיס של הכלי',
   // The functions tab (openspec `admin-agent-type-page`, "The screen has a functions tab").
   agentTypeFunctionsIntro:
     'הפונקציות בקוד שבונות ערכים של משתנים בהנחיות של השלבים. כרטיס לכל פונקציה: מי משתמש בה, מה היא קוראת, דוגמה לערך שהיא מחזירה, והקוד שלה. הפונקציות של מתכנן השיחה עדיין לא מוצגות כאן. לקריאה בלבד.',

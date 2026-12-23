@@ -6,6 +6,7 @@ import { toAction, type StandaloneTool } from './types.js';
 /** One step of a website download (openspec `document-fetch`); it takes effect with the run's message. */
 export const runWebsiteDownload: StandaloneTool = {
   name: 'run_website_download_step',
+  doesHe: 'מבצע צעד אחד בהורדת מסמכים מאתר אחד: הלקוח הסכים, התחלת כניסה, או ביטול.',
   sharedName: 'document_fetch',
   endsRun: false,
   description:

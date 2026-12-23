@@ -11,6 +11,8 @@
  *   #/agents                             the agent types
  *   #/agents/:agentType                  one agent type, prompt tab: its prompt, input sections and tools
  *   #/agents/:agentType/variables        one agent type, variables tab: the {{name}} variables of its prompt
+ *   #/agents/:agentType/tools            one agent type, tools tab: the tools its planner offers to the model
+ *   #/agents/:agentType/tools/:name      one agent type, tools tab, opened on one tool (its name, for example `tie_file`)
  *   #/agents/:agentType/documents        one agent type, documents tab: what the models are told about each document type
  *   #/agents/:agentType/documents/:type  one agent type, documents tab, opened on one document type (`generic` = the shared instructions)
  *   #/agents/:agentType/stages           one agent type, stages tab: every kind of request it sends to a model
@@ -61,7 +63,7 @@ export type AdminRoute =
   | { screen: 'settings' };
 
 /** The tabs of the agent type screen, in the order the screen shows them (openspec `admin-agent-type-page`, "The screen has tabs"); no tab in the address = the prompt tab. */
-export const AGENT_TYPE_TABS = ['prompt', 'variables', 'documents', 'stages', 'checks', 'functions', 'models', 'forms'] as const;
+export const AGENT_TYPE_TABS = ['prompt', 'variables', 'tools', 'documents', 'stages', 'checks', 'functions', 'models', 'forms'] as const;
 export type AgentTypeTab = (typeof AGENT_TYPE_TABS)[number];
 
 /**
@@ -111,6 +113,15 @@ export function functionHash(agentType: string, functionName: string): string {
   return `#/agents/${encodeURIComponent(agentType)}/functions/${encodeURIComponent(functionName)}`;
 }
 
+/**
+ * The address of one card of the tools tab (openspec `admin-agent-type-page`,
+ * "Every tool card has its own address"): the name of the tool as the request
+ * of the agent type writes it (CLAUDE.md, "Tool links").
+ */
+export function toolHash(agentType: string, toolName: string): string {
+  return `#/agents/${encodeURIComponent(agentType)}/tools/${encodeURIComponent(toolName)}`;
+}
+
 export function routeHash(route: AdminRoute): string {
   switch (route.screen) {
     case 'overview':
@@ -124,8 +135,9 @@ export function routeHash(route: AdminRoute): string {
     case 'agents':
       return '#/agents';
     case 'agentType':
-      // A section belongs to the prompt tab, a document type to the documents tab, a stage to the stages tab, a check to the code checks tab, a function to the functions tab: another tab drops it.
+      // A section belongs to the prompt tab, a tool to the tools tab, a document type to the documents tab, a stage to the stages tab, a check to the code checks tab, a function to the functions tab: another tab drops it.
       if (route.section && (route.tab ?? 'prompt') === 'prompt') return sectionHash(route.agentType, route.section);
+      if (route.section && route.tab === 'tools') return toolHash(route.agentType, route.section);
       if (route.section && route.tab === 'documents') return documentHash(route.agentType, route.section);
       if (route.section && route.tab === 'stages') return stageHash(route.agentType, route.section);
       if (route.section && route.tab === 'checks') return checkHash(route.agentType, route.section);
@@ -195,7 +207,7 @@ export function parseHash(hash: string): AdminRoute {
     if (!parts[1]) return { screen: 'agents' };
     if (parts[2] === 'models' || parts[2] === 'variables' || parts[2] === 'forms') return { screen: 'agentType', agentType: parts[1], tab: parts[2] };
     if (parts[2] === 'prompt' && parts[3]) return { screen: 'agentType', agentType: parts[1], section: parts[3] };
-    if (parts[2] === 'documents' || parts[2] === 'stages' || parts[2] === 'checks' || parts[2] === 'functions') return { screen: 'agentType', agentType: parts[1], tab: parts[2], ...(parts[3] ? { section: parts[3] } : {}) };
+    if (parts[2] === 'tools' || parts[2] === 'documents' || parts[2] === 'stages' || parts[2] === 'checks' || parts[2] === 'functions') return { screen: 'agentType', agentType: parts[1], tab: parts[2], ...(parts[3] ? { section: parts[3] } : {}) };
     return { screen: 'agentType', agentType: parts[1] };
   }
   // A workspace deep link (#/as/:email/agents/:instanceId/clients/:clientId)

@@ -11,7 +11,8 @@ import { AgentTypeFunctions } from './AgentTypeFunctions';
 import { AgentTypeForms } from './AgentTypeForms';
 import { AgentTypeModels } from './AgentTypeModels';
 import { AgentTypeStages } from './AgentTypeStages';
-import { AGENT_TYPE_TABS, sectionHash, type AgentTypeTab } from './route';
+import { AgentTypeTools } from './AgentTypeTools';
+import { AGENT_TYPE_TABS, sectionHash, toolHash, type AgentTypeTab } from './route';
 
 interface Props {
   agentType: string;
@@ -20,6 +21,7 @@ interface Props {
   onTab: (tab: AgentTypeTab) => void;
   /**
    * The section the address names (`#/agents/<agentType>/prompt/<section>`), or the input block with that id: opened, scrolled into view and marked.
+   * On the tools tab it is the name of the tool the address names (`#/agents/<agentType>/tools/<toolName>`).
    * On the documents tab it is the key of the document type the address names (`#/agents/<agentType>/documents/<typeKey>`).
    * On the stages tab it is the key of the stage the address names (`#/agents/<agentType>/stages/<stageKey>`).
    * On the functions tab it is the name of the function the address names (`#/agents/<agentType>/functions/<functionName>`).
@@ -225,6 +227,22 @@ function PartTitle({ title }: { title: string }) {
 }
 
 /**
+ * A place of the request as the screen names it: a part title of the template,
+ * the title of another block of the system instructions, or the name of an
+ * input block as the request writes it. `id` is the id of the place, which is
+ * also its address on the prompt tab. Used by the variables tab and the tools tab.
+ */
+export function PlaceLabel({ details, id }: { details: AgentTypeDetails; id: string }) {
+  const { t } = useT();
+  for (const block of details.systemBlocks) {
+    const section = block.sections.find((s) => s.id === id);
+    if (section) return block.key === 'template' ? <PartTitle title={section.title || t.agentTypePartOpening} /> : <>{t.agentTypeBlockTitles[block.key] ?? id}</>;
+  }
+  const inputBlock = details.inputBlocks.find((block) => block.id === id);
+  return <span dir="ltr">{inputBlock?.name ?? id}</span>;
+}
+
+/**
  * The prompt template shown as its parts (openspec `admin-agent-type-page`,
  * "The template block is shown as parts"): one row per part, closed until
  * clicked, with one control that opens or closes them all. A part is one
@@ -306,14 +324,6 @@ function TemplateParts({ agentType, text, parts, linkedId }: { agentType: string
  */
 function VariablesTab({ agentType, details }: { agentType: string; details: AgentTypeDetails }) {
   const { t } = useT();
-  const sections = details.systemBlocks.flatMap((block) => block.sections.map((section) => ({ ...section, blockKey: block.key })));
-  /** A place as the prompt tab names it: a part title, a block title, or the name of the input block. */
-  const placeLabel = (id: string): ReactNode => {
-    const section = sections.find((s) => s.id === id);
-    if (section) return section.blockKey === 'template' ? <PartTitle title={section.title || t.agentTypePartOpening} /> : (t.agentTypeBlockTitles[section.blockKey] ?? id);
-    const inputBlock = details.inputBlocks.find((block) => block.id === id);
-    return <span dir="ltr">{inputBlock?.name ?? id}</span>;
-  };
   const card = (variable: AgentTypeVariable) => (
     <section key={variable.name} className="card agent-type-variable" data-variable={variable.name}>
       <mark className="llm-placeholder agent-type-variable-name" dir="ltr">{`{{${variable.name}}}`}</mark>
@@ -325,7 +335,7 @@ function VariablesTab({ agentType, details }: { agentType: string; details: Agen
         <dd className="agent-type-places">
           {variable.places.map((id) => (
             <a key={id} className="agent-type-place" href={sectionHash(agentType, id)} data-variable-place={id}>
-              {placeLabel(id)}
+              <PlaceLabel details={details} id={id} />
             </a>
           ))}
         </dd>
@@ -460,7 +470,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
         {ui && <p className="muted">{t[ui.descriptionKey]}</p>}
       </section>
 
-      {/* The tabs: the prompt as it is sent, the variables of its fixed texts, its document types, its LLM stages, the functions that build the values of the stage variables, the models of this agent type, and the WhatsApp forms of its questions when it has any. */}
+      {/* The tabs: the prompt as it is sent, the variables of its fixed texts, the tools of its planner, its document types, its LLM stages, the functions that build the values of the stage variables, the models of this agent type, and the WhatsApp forms of its questions when it has any. */}
       <div className="client-tabs" role="tablist" aria-label={ui ? t[ui.nameKey] : agentType}>
         {AGENT_TYPE_TABS.filter((key) => key !== 'forms' || details?.hasQuestionForms || tab === 'forms').map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={`client-tab ${tab === key ? 'active' : ''}`} onClick={() => onTab(key)}>
@@ -469,6 +479,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
         ))}
       </div>
 
+      {tab === 'tools' && state === 'ready' && details && <AgentTypeTools agentType={agentType} toolName={section} details={details} />}
       {tab === 'documents' && state === 'ready' && <AgentTypeDocuments agentType={agentType} typeKey={section} />}
       {tab === 'stages' && state === 'ready' && <AgentTypeStages agentType={agentType} stageKey={section} />}
       {tab === 'checks' && state === 'ready' && <AgentTypeChecks agentType={agentType} checkId={section} />}
@@ -509,6 +520,12 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
                     {/* The description is the text the model receives, so it is shown as written. */}
                     <p className="muted agent-type-tool-desc">{tool.description}</p>
                     <SchemaBlock schema={tool.parameters} label={t.llmStageToolParams} />
+                    {/* The card of this tool on the tools tab: what it does, its code checks and the places that name it. */}
+                    <p className="agent-type-tool-card-link">
+                      <a href={toolHash(agentType, tool.name)} data-tool-card-link={tool.name}>
+                        {t.agentTypeToolCardLink}
+                      </a>
+                    </p>
                   </FoldCard>
                 </div>
               ))}

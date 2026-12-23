@@ -14,6 +14,7 @@ const checkMessage: StandaloneTool['check'] = (call, view) => toAction(judgeMess
 
 export const sendFreeText: StandaloneTool = {
   name: 'send_free_text_whatsapp_message_to_client',
+  doesHe: 'שולח מיד הודעת וואטסאפ אחת בטקסט חופשי ללקוח, ומסיים את הריצה. אפשרי רק כשחלון 24 השעות פתוח.',
   sharedName: 'send_whatsapp_text',
   endsRun: true,
   description: `Send the one free-form WhatsApp message of this run (only while the 24h window is open) and END the run. The system sends it at once. ${ENDS_ALONE}`,
@@ -23,6 +24,7 @@ export const sendFreeText: StandaloneTool = {
 
 export const sendApprovedTemplate: StandaloneTool = {
   name: 'send_approved_whatsapp_template_to_client',
+  doesHe: 'שולח הודעת תבנית מאושרת אחת ללקוח, ומסיים את הריצה. המערכת בוחרת את שעת השליחה. זו הדרך היחידה לכתוב ללקוח מחוץ לחלון 24 השעות.',
   sharedName: 'send_whatsapp_template',
   endsRun: true,
   description: `Send the one approved WhatsApp template message of this run (the only option outside the 24h window) and END the run. The system picks the time: the next moment inside working hours. ${ENDS_ALONE}`,
@@ -38,6 +40,7 @@ export const sendApprovedTemplate: StandaloneTool = {
 
 export const askNextQuestion: StandaloneTool = {
   name: 'ask_next_questionnaire_question',
+  doesHe: 'שולח תשובה קצרה של הסוכן ואחריה את השאלה הבאה של השאלון, ומסיים את הריצה. המערכת בוחרת וכותבת את השאלה.',
   sharedName: 'ask_next_questionnaire_question',
   endsRun: true,
   description: `While the questionnaire is open: send your short reply and, in the same message, what the questionnaire sends next, and END the run. The system picks and writes the question with its buttons (the next open question, the same question again when it was not answered clearly, the question what to correct, or the summary). Never write or repeat the question yourself. First record every answer the client's message holds. ${ENDS_ALONE}`,
@@ -52,6 +55,7 @@ export const askNextQuestion: StandaloneTool = {
 
 export const finishCollection: StandaloneTool = {
   name: 'finish_collection_because_everything_is_settled',
+  doesHe: 'מסיים את הריצה כשהאיסוף הושלם: כל השאלות נענו וכל המסמכים ברשימה סגורים. המערכת שולחת ללקוח את הודעת הסיום הקבועה.',
   sharedName: 'goal_complete',
   endsRun: true,
   description: `END the run with the collection complete: the client approved the summary, every question is answered and every line of the list is approved or not required. No confirmation from the client is needed and none is asked for. The system sends the fixed closing message; send no message of your own. ${ENDS_ALONE}`,
@@ -61,6 +65,7 @@ export const finishCollection: StandaloneTool = {
 
 export const stopBecauseDeclined: StandaloneTool = {
   name: 'stop_collection_because_client_declined',
+  doesHe: 'מסיים את הריצה כשהלקוח סירב במילים לאיסוף בוואטסאפ. המערכת שולחת ללקוח הודעת אישור קבועה.',
   sharedName: 'client_declined',
   endsRun: true,
   description: `END the run: the client refused the WhatsApp collection in words. Only in a run that did nothing else — no file, no change of the list, no question to the office; the system sends the fixed acknowledgement. ${ENDS_ALONE}`,
@@ -70,6 +75,7 @@ export const stopBecauseDeclined: StandaloneTool = {
 
 export const endWithoutMessage: StandaloneTool = {
   name: 'end_run_without_sending_a_message',
+  doesHe: 'מסיים את הריצה בלי לשלוח הודעה, כשמה שהלקוח כתב לא צריך תשובה. התזכורות ממשיכות.',
   sharedName: 'wait',
   endsRun: true,
   description: `END the run with NO message: what the client wrote needs no answer (for example "ok" or "thanks"). It does not stop the reminders. Not in a run that asked the office, attached a file or changed the list: the client hears that first. Never when the client asked or sent something. ${ENDS_ALONE}`,

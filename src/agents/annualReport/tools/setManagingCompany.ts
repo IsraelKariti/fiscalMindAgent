@@ -7,6 +7,7 @@ import { attempt, type StandaloneTool } from './types.js';
 /** Names the company of a fund / account / policy line that names none (openspec `item-company-clarification`). */
 export const setManagingCompany: StandaloneTool = {
   name: 'set_managing_company_of_document',
+  doesHe: 'רושם את החברה שמנהלת קופה, חשבון או פוליסה, כשהחברה לא הייתה ידועה.',
   sharedName: 'set_company',
   endsRun: false,
   description:

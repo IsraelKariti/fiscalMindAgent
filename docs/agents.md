@@ -2853,6 +2853,28 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   both types. A new agent type with a collector profile gets the screen with
   no extra code. To add or move an input section: build it in `buildPrompt`
   and add or move its entry in `PLANNER_INPUT_LAYOUT`.
+- **Tools tab of the agent type screen** (openspec
+  `admin-agent-type-page`, "The screen has a tools tab"):
+  `#/agents/:agentType/tools` (`AgentTypeTools.tsx`,
+  `GET /api/admin/agent-types/:agentType/tools`,
+  `shared/agentTypeTools.ts` · `describeAgentTypeTools`). One card per
+  tool of the planner (`profile.tools`), in the order the request carries
+  them: one Hebrew line on what the tool does, the description and the
+  parameters as the model receives them, the code checks of the tool
+  (the planner checks of `describeAgentTypeChecks` that name it, each a
+  link to its card on the code checks tab) and the places of the
+  instructions that name it (a section of the system instructions or a
+  fixed input text that writes the name between backticks, each a link to
+  the prompt tab). The Hebrew line is the required field `doesHe` of the
+  tool definition (`DecisionTool`, in `decisionTools.ts` and
+  `annualReport/tools/*.ts`): a new tool without it does not compile. No
+  request carries it (`toolJsonSchemas` reads the name, the description
+  and the parameters only), and `tests/agentTypeTools.test.ts` pins the
+  tools of both agent types as they are sent with a hash: when a tool is
+  changed on purpose, replace the hash in the same commit. Every card has
+  an address, `#/agents/:agentType/tools/:toolName` (`routePaths.ts` ·
+  `toolHash`); a tool on a code check card and a tool card of the prompt
+  tab link to it. Read-only.
 - **Documents tab of the agent type screen** (openspec
   `admin-agent-type-page`, "The screen has a documents tab"):
   `#/agents/:agentType/documents` (`AgentTypeDocuments.tsx`,

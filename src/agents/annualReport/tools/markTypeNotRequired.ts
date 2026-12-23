@@ -10,6 +10,7 @@ import { attempt, clientQuote, refuse, text, type StandaloneTool } from './types
 /** Settles one open line: the client does not have this (openspec `annual-report-planner-tools`, "Marking a document type as not required is one call of its own"). */
 export const markTypeNotRequired: StandaloneTool = {
   name: 'mark_document_type_as_not_required',
+  doesHe: 'מסמן שורה פתוחה ברשימה כלא נדרשת, כי הלקוח אמר שאין לו את זה.',
   sharedName: 'set_required',
   endsRun: false,
   description:

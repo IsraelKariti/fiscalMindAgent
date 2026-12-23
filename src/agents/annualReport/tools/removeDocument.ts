@@ -11,6 +11,7 @@ import { attempt, clientQuote, refuse, text, type StandaloneTool } from './types
 /** Removes one document that is on the list and is not needed after all, on the client's words. */
 export const removeDocument: StandaloneTool = {
   name: 'remove_document_from_client_list',
+  doesHe: 'מסיר מהרשימה מסמך שכבר נמצא בה ולא נדרש יותר, לפי דברי הלקוח.',
   sharedName: 'retire_document',
   endsRun: false,
   description:

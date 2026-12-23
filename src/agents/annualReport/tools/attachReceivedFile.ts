@@ -16,6 +16,7 @@ import { accept, clientQuote, refuse, text, type StandaloneTool } from './types.
  */
 export const attachReceivedFile: StandaloneTool = {
   name: 'attach_received_file_to_required_document',
+  doesHe: 'מצרף קובץ שהתקבל למסמך ברשימה. המערכת בודקת את הקובץ מיד ומחזירה את התוצאה.',
   sharedName: 'tie_file',
   endsRun: false,
   description:

@@ -226,6 +226,30 @@ calls these files and writes no failure text of its own. A new check goes in
 its own file in a `checks/<stageKey>/` folder, with an entry in
 `codeCheckEntries/`; `tests/codeChecks.test.ts` fails until both exist.
 
+## Tool links
+
+When the user pastes a tool link
+(`<site>/#/agents/<agentType>/tools/<toolName>`), it names one tool the planner
+of an agent type offers to the model, as the tools tab of the agent type screen
+shows it. Read its definition directly; never fetch the link over HTTP (the
+site needs a login):
+
+- `declaration_of_capital` → the entry with that `name` in
+  `src/agents/declarationOfCapital/decisionTools.ts` (all its tools are in this
+  one file).
+- `annual_report_assistant` → the tool with that `name` in the files of
+  `src/agents/annualReport/tools/` (the list is `index.ts`; `names.ts` gives
+  the shared tool each name stands for). The file name is not the tool name:
+  grep the folder for the name.
+
+The definition holds the description and the parameters the model receives,
+and `doesHe`: the Hebrew line the card shows, which no request carries. The
+code checks of a tool are the entries of `src/agents/shared/codeCheckEntries/`
+whose `tools` name its shared tool (see "Code check links"). The same tool name
+can exist in one agent type only, so always take the agent type from the link.
+The tool names are stored in the audit rows: do not rename a tool unless the
+user asks.
+
 ## Production problems
 
 Production data IS readable from this machine. Never say "I cannot read

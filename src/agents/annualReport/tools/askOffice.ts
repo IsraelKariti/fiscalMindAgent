@@ -5,6 +5,7 @@ import { toAction, type StandaloneTool } from './types.js';
 /** One question to the client's team member at the office (openspec `team-questions`). */
 export const askOffice: StandaloneTool = {
   name: 'ask_office_team_a_question',
+  doesHe: 'שואל את איש הצוות של הלקוח במשרד שאלה אחת שהסוכן לא יכול להכריע בה בעצמו.',
   sharedName: 'ask_team',
   endsRun: false,
   description:

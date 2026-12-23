@@ -2835,11 +2835,28 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   both types. A new agent type with a collector profile gets the screen with
   no extra code. To add or move an input section: build it in `buildPrompt`
   and add or move its entry in `PLANNER_INPUT_LAYOUT`.
+- **Documents tab of the agent type screen** (openspec
+  `admin-agent-type-page`, "The screen has a documents tab"):
+  `#/agents/:agentType/documents` (`AgentTypeDocuments.tsx`,
+  `GET /api/admin/agent-types/:agentType/documents`,
+  `shared/agentTypeDocuments.ts` · `describeAgentTypeDocuments`). One card
+  per type of the agent type's catalog, then one card for the shared
+  instructions (`documentTypes/generic.ts`). A card shows the catalog texts
+  of the type (item name, description, recognition guidance, papers), the
+  full unfilled system prompt of its `file_content_extraction` call
+  (`documentTypes/<type>.ts` · `prompt`) and its own fields. A type with no
+  module (every annual report type) links to the shared card instead. Every
+  card has an address, `#/agents/:agentType/documents/:typeKey`
+  (`routePaths.ts` · `documentHash`). The meanings of the prompt
+  placeholders are `EXTRACTION_PLACEHOLDER_MEANINGS`
+  (`documentTypes/types.ts`); `tests/agentTypeDocuments.test.ts` fails when
+  a module prompt holds a placeholder with no meaning. Read-only.
 - **Models per agent type** (openspec `agent-type-model-settings`,
   migration 097): each agent type has its own model and backup model per LLM
   stage and its own Anthropic cache lifetime. The screen
-  `#/agents/:agentType` has two tabs: "prompt" (all of the above) and
-  "models" (`#/agents/:agentType/models`, `AgentTypeModels.tsx`,
+  `#/agents/:agentType` has the tabs "prompt", "variables", "documents",
+  "models" and, for a type with question forms, "forms". The models tab is
+  `#/agents/:agentType/models` (`AgentTypeModels.tsx`,
   `GET/PUT /api/admin/agent-types/:agentType/models…`). The settings screen
   has no model section. Storage: `app_settings` keys
   `llm_model:<agentType>:<stage>`, `llm_backup_model:<agentType>:<stage>`,

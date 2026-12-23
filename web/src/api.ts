@@ -1429,6 +1429,35 @@ export interface AgentTypeDetails {
   documentTypes: { key: string; name: string }[];
 }
 
+/**
+ * One document type as the documents tab of the agent type screen shows it (openspec `admin-agent-type-page`,
+ * "A document type card shows every text of the type"). Every text is unfilled: a `{{name}}` stays as written.
+ */
+export interface AgentTypeDocumentType {
+  key: string;
+  name: string;
+  /** The name of the list item of this type, as the catalog writes it. */
+  itemName: string;
+  description: string;
+  /** The guidance for recognising a file of this type; absent when the catalog has none. */
+  hint?: string;
+  papers: { key: string; name: string; hint?: string }[];
+  /** The system instructions of the file check for this type; null = the type uses the shared instructions. */
+  prompt: string | null;
+  fields: { key: string; label: string; kind: 'text' | 'number' | 'date' | 'year'; required: boolean; min?: number }[];
+}
+
+/** The document types of one agent type (GET /admin/agent-types/:agentType/documents). */
+export interface AgentTypeDocuments {
+  agentType: string;
+  /** The `{{name}}` variables the texts hold, with a Hebrew meaning. */
+  variables: { name: string; meaning: string }[];
+  /** In catalog order. */
+  types: AgentTypeDocumentType[];
+  /** The instructions of a list item with no catalog type, and of a type with none of its own; `key` is `generic`. */
+  shared: { key: string; prompt: string };
+}
+
 /** One WhatsApp form of an agent type's questions (GET /admin/agent-types/:agentType/question-forms, openspec `whatsapp-question-forms`). */
 export interface QuestionForm {
   formKey: string;
@@ -2068,6 +2097,7 @@ export const api = {
   },
   adminListLlmStages: () => request<{ stages: LlmStage[] }>('/admin/llm-stages'),
   adminGetAgentType: (agentType: string) => request<AgentTypeDetails>(`/admin/agent-types/${encodeURIComponent(agentType)}`),
+  adminGetAgentTypeDocuments: (agentType: string) => request<AgentTypeDocuments>(`/admin/agent-types/${encodeURIComponent(agentType)}/documents`),
   adminGetLlmCall: (id: string) => request<{ call: LlmCallDetail }>(`/admin/llm-calls/${id}`),
   /** The raw request bodies of a planner call, loaded when the modal's raw-request section opens. */
   adminGetLlmCallPayload: (id: string) => request<LlmCallPayload>(`/admin/llm-calls/${id}/payload`),

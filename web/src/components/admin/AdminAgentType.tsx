@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
 import { SchemaBlock } from './AdminLlmStages';
+import { AgentTypeDocuments } from './AgentTypeDocuments';
 import { AgentTypeForms } from './AgentTypeForms';
 import { AgentTypeModels } from './AgentTypeModels';
 import { AGENT_TYPE_TABS, sectionHash, type AgentTypeTab } from './route';
@@ -14,7 +15,10 @@ interface Props {
   /** The open tab; it is part of the address (openspec `admin-agent-type-page`, "The screen has tabs"). */
   tab: AgentTypeTab;
   onTab: (tab: AgentTypeTab) => void;
-  /** The section the address names (`#/agents/<agentType>/prompt/<section>`), or the input block with that id: opened, scrolled into view and marked. */
+  /**
+   * The section the address names (`#/agents/<agentType>/prompt/<section>`), or the input block with that id: opened, scrolled into view and marked.
+   * On the documents tab it is the key of the document type the address names (`#/agents/<agentType>/documents/<typeKey>`).
+   */
   section?: string;
   /** Back to the list of agent types. */
   onBack: () => void;
@@ -116,7 +120,7 @@ function CacheMark({ kind, num }: { kind: CacheMarkKind; num: number }) {
  * click on its top (name and note), with no separate button. A click inside
  * the open body does not close it, so the text can be selected.
  */
-function FoldCard({
+export function FoldCard({
   head,
   note,
   defaultOpen,
@@ -184,10 +188,15 @@ const linkIcon = (
  * stop here: the row does not open or close.
  */
 function SectionLink({ agentType, sectionId }: { agentType: string; sectionId: string }) {
+  return <CopyLink hash={sectionHash(agentType, sectionId)} id={sectionId} />;
+}
+
+/** The copy-link control of any card or row that has its own address: `hash` is that address, `id` names the item it belongs to. */
+export function CopyLink({ hash, id }: { hash: string; id: string }) {
   const { t } = useT();
-  const address = `${window.location.origin}${window.location.pathname}${window.location.search}${sectionHash(agentType, sectionId)}`;
+  const address = `${window.location.origin}${window.location.pathname}${window.location.search}${hash}`;
   return (
-    <span className="agent-type-section-link" data-section-link={sectionId} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+    <span className="agent-type-section-link" data-section-link={id} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <CopyButton text={address} title={t.agentTypeCopyLink} icon={linkIcon} />
     </span>
   );
@@ -446,7 +455,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
         {ui && <p className="muted">{t[ui.descriptionKey]}</p>}
       </section>
 
-      {/* The tabs: the prompt as it is sent, the variables of its fixed texts, the models of this agent type, and the WhatsApp forms of its questions when it has any. */}
+      {/* The tabs: the prompt as it is sent, the variables of its fixed texts, its document types, the models of this agent type, and the WhatsApp forms of its questions when it has any. */}
       <div className="client-tabs" role="tablist" aria-label={ui ? t[ui.nameKey] : agentType}>
         {AGENT_TYPE_TABS.filter((key) => key !== 'forms' || details?.hasQuestionForms || tab === 'forms').map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={`client-tab ${tab === key ? 'active' : ''}`} onClick={() => onTab(key)}>
@@ -455,6 +464,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
         ))}
       </div>
 
+      {tab === 'documents' && state === 'ready' && <AgentTypeDocuments agentType={agentType} typeKey={section} />}
       {tab === 'models' && state === 'ready' && <AgentTypeModels agentType={agentType} />}
       {tab === 'forms' && state === 'ready' && <AgentTypeForms agentType={agentType} />}
 

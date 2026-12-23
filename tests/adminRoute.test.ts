@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { parseHash, routeHash, sectionHash } from '../web/src/components/admin/routePaths.js';
+import { AGENT_TYPE_TABS, documentHash, parseHash, routeHash, sectionHash } from '../web/src/components/admin/routePaths.js';
 
 // openspec `agent-type-model-settings`: the open tab of the agent type screen is part of the address.
 
@@ -45,6 +45,23 @@ test('the variables tab has its own address, and a refresh lands on it', () => {
   assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'declaration_of_capital', tab: 'variables' });
   // A section belongs to the prompt tab only.
   assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'variables', section: 'goal' }), '#/agents/x/variables');
+});
+
+// "The screen has tabs" and "Every document type card has its own address".
+test('the documents tab is the third tab and has its own address, with and without a document type', () => {
+  assert.deepEqual([...AGENT_TYPE_TABS], ['prompt', 'variables', 'documents', 'models', 'forms']);
+  const hash = routeHash({ screen: 'agentType', agentType: 'declaration_of_capital', tab: 'documents' });
+  assert.equal(hash, '#/agents/declaration_of_capital/documents');
+  assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'declaration_of_capital', tab: 'documents' });
+  // One card: the key of the document type, or `generic` for the shared instructions.
+  const card = documentHash('declaration_of_capital', 'mortgage_balance');
+  assert.equal(card, '#/agents/declaration_of_capital/documents/mortgage_balance');
+  assert.deepEqual(parseHash(card), { screen: 'agentType', agentType: 'declaration_of_capital', tab: 'documents', section: 'mortgage_balance' });
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'declaration_of_capital', tab: 'documents', section: 'mortgage_balance' }), card);
+  assert.equal(documentHash('annual_report_assistant', 'generic'), '#/agents/annual_report_assistant/documents/generic');
+  // A document type belongs to the documents tab only: another tab drops it, and a section link is as before.
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'models', section: 'mortgage_balance' }), '#/agents/x/models');
+  assert.deepEqual(parseHash('#/agents/x/prompt/goal'), { screen: 'agentType', agentType: 'x', section: 'goal' });
 });
 
 // "The RUN CONTEXT block is a fixed text with variables": the block shares the section address.

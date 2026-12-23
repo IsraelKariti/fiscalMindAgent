@@ -1042,6 +1042,7 @@ const he = {
   agentTypeTabs: {
     prompt: 'פרומפט',
     variables: 'משתנים',
+    documents: 'מסמכים',
     models: 'מודלים',
     forms: 'טפסי וואטסאפ',
   } as Record<string, string>,
@@ -1134,6 +1135,34 @@ const he = {
   // Every section has its own address (openspec `admin-agent-type-page`).
   agentTypeCopyLink: 'העתקת קישור',
   agentTypeSectionNotFound: 'הקישור מפנה לחלק שלא קיים בהנחיות של סוג הסוכן הזה:',
+  // The documents tab (openspec `admin-agent-type-page`, "The screen has a documents tab").
+  agentTypeDocumentsIntro:
+    'כל מה שהמודלים יודעים על כל סוג מסמך של הסוכן הזה: התיאור שלו, ההנחיה לזיהוי קובץ מהסוג הזה, וההוראות המלאות של בדיקת הקובץ, שקובעות אם קובץ מתקבל. כרטיס לכל סוג מסמך, לפי סדר הקטלוג. לקריאה בלבד.',
+  agentTypeDocumentsLoadFailed: 'טעינת סוגי המסמכים נכשלה.',
+  agentTypeDocumentsVariablesTitle: 'המשתנים בטקסטים',
+  agentTypeDocumentsVariablesDesc: 'כל מקום שמסומן בצהוב מתמלא בזמן בדיקת הקובץ, לפי הפריט ברשימת המסמכים של הלקוח.',
+  agentTypeDocumentItemName: 'שם הפריט ברשימה',
+  agentTypeDocumentDescription: 'תיאור',
+  agentTypeDocumentHint: 'הנחיה לזיהוי הקובץ',
+  agentTypeDocumentPapers: 'ניירות',
+  agentTypeDocumentPrompt: 'הוראות בדיקת הקובץ',
+  agentTypeDocumentPromptNote: 'ההנחיות המלאות שנשלחות למודל שקורא קובץ מהסוג הזה. המשתנים המסומנים בצהוב מתמלאים לפי הפריט ברשימה.',
+  agentTypeDocumentCopyPrompt: 'העתקת ההוראות',
+  agentTypeDocumentFields: 'שדות שהמודל קורא מהקובץ',
+  agentTypeDocumentFieldKinds: {
+    text: 'טקסט',
+    number: 'מספר',
+    date: 'תאריך',
+    year: 'שנה',
+  } as Record<string, string>,
+  agentTypeDocumentFieldRequired: 'חובה: בלי ערך הבדיקה נכשלת',
+  agentTypeDocumentFieldOptional: 'לא חובה',
+  agentTypeDocumentFieldMin: 'ערך מינימלי',
+  agentTypeDocumentSharedName: 'הוראות משותפות',
+  agentTypeDocumentSharedNote: 'ההוראות של בדיקת קובץ לפריט שאין לו סוג בקטלוג, ולסוג מסמך שאין לו הוראות משלו.',
+  agentTypeDocumentUsesShared: 'לסוג הזה אין הוראות משלו. הקובץ נבדק לפי ההוראות המשותפות.',
+  agentTypeDocumentSharedLink: 'להוראות המשותפות',
+  agentTypeDocumentNotFound: 'הקישור מפנה לסוג מסמך שלא קיים אצל סוג הסוכן הזה:',
 
   // Admin usage analytics (#/usage)
   adminUsageTab: 'עלויות',

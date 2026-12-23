@@ -131,6 +131,25 @@ text, so always take the folder from the link. The order of the sections is
 the list in `src/agents/<folder>/prompt/index.ts`. Section ids are stable:
 do not rename a section file unless the user asks.
 
+## Document type links
+
+When the user pastes a document type link
+(`<site>/#/agents/<agentType>/documents/<typeKey>`), it names one document
+type of an agent type, as the documents tab of the agent type screen shows
+it. Read its files directly; never fetch the link over HTTP (the site needs a
+login):
+
+- The instructions of the file check (the system prompt of the
+  `file_content_extraction` call) and the type's own fields →
+  `src/agents/declarationOfCapital/documentTypes/<typeKey in camelCase>.ts`
+  (`mortgage_balance` → `mortgageBalance.ts`).
+- Its other texts (item name, description, recognition guidance, papers) →
+  the entry with that key in `src/agents/declarationOfCapital/catalog.ts`.
+- A key that starts with `ar_` is an annual report type: its entry is in
+  `src/agents/annualReport/catalog.ts`, and it has no file of its own in
+  `documentTypes/`. Its file check uses the shared instructions.
+- `generic` is the shared instructions → `documentTypes/generic.ts`.
+
 ## Production problems
 
 Production data IS readable from this machine. Never say "I cannot read

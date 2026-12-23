@@ -11,6 +11,8 @@
  *   #/agents                             the agent types
  *   #/agents/:agentType                  one agent type, prompt tab: its prompt, input sections and tools
  *   #/agents/:agentType/variables        one agent type, variables tab: the {{name}} variables of its prompt
+ *   #/agents/:agentType/documents        one agent type, documents tab: what the models are told about each document type
+ *   #/agents/:agentType/documents/:type  one agent type, documents tab, opened on one document type (`generic` = the shared instructions)
  *   #/agents/:agentType/models           one agent type, models tab: the model of each stage
  *   #/agents/:agentType/forms            one agent type, forms tab: the WhatsApp forms of its questions
  *   #/agents/:agentType/prompt/:section  one agent type, prompt tab, opened on one section of the system instructions
@@ -52,7 +54,7 @@ export type AdminRoute =
   | { screen: 'settings' };
 
 /** The tabs of the agent type screen, in the order the screen shows them (openspec `admin-agent-type-page`, "The screen has tabs"); no tab in the address = the prompt tab. */
-export const AGENT_TYPE_TABS = ['prompt', 'variables', 'models', 'forms'] as const;
+export const AGENT_TYPE_TABS = ['prompt', 'variables', 'documents', 'models', 'forms'] as const;
 export type AgentTypeTab = (typeof AGENT_TYPE_TABS)[number];
 
 /**
@@ -63,6 +65,15 @@ export type AgentTypeTab = (typeof AGENT_TYPE_TABS)[number];
  */
 export function sectionHash(agentType: string, sectionId: string): string {
   return `#/agents/${encodeURIComponent(agentType)}/prompt/${encodeURIComponent(sectionId)}`;
+}
+
+/**
+ * The address of one card of the documents tab (openspec `admin-agent-type-page`,
+ * "Every document type card has its own address"): the key of the document
+ * type, or `generic` for the shared instructions (CLAUDE.md, "Document type links").
+ */
+export function documentHash(agentType: string, typeKey: string): string {
+  return `#/agents/${encodeURIComponent(agentType)}/documents/${encodeURIComponent(typeKey)}`;
 }
 
 export function routeHash(route: AdminRoute): string {
@@ -78,8 +89,9 @@ export function routeHash(route: AdminRoute): string {
     case 'agents':
       return '#/agents';
     case 'agentType':
-      // A section belongs to the prompt tab: another tab drops it.
+      // A section belongs to the prompt tab, a document type to the documents tab: another tab drops it.
       if (route.section && (route.tab ?? 'prompt') === 'prompt') return sectionHash(route.agentType, route.section);
+      if (route.section && route.tab === 'documents') return documentHash(route.agentType, route.section);
       return `#/agents/${encodeURIComponent(route.agentType)}${route.tab && route.tab !== 'prompt' ? `/${route.tab}` : ''}`;
     case 'usage':
       return '#/usage';
@@ -145,6 +157,7 @@ export function parseHash(hash: string): AdminRoute {
     if (!parts[1]) return { screen: 'agents' };
     if (parts[2] === 'models' || parts[2] === 'variables' || parts[2] === 'forms') return { screen: 'agentType', agentType: parts[1], tab: parts[2] };
     if (parts[2] === 'prompt' && parts[3]) return { screen: 'agentType', agentType: parts[1], section: parts[3] };
+    if (parts[2] === 'documents') return { screen: 'agentType', agentType: parts[1], tab: 'documents', ...(parts[3] ? { section: parts[3] } : {}) };
     return { screen: 'agentType', agentType: parts[1] };
   }
   // A workspace deep link (#/as/:email/agents/:instanceId/clients/:clientId)

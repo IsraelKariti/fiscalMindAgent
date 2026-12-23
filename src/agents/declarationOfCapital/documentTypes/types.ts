@@ -66,6 +66,19 @@ export interface DocumentTypeSpec {
   verify(answer: ExtractedAnswer, ctx: CheckContext): ChecksVerdict;
 }
 
+/**
+ * What each placeholder of a module's prompt stands for, in Hebrew, as the
+ * documents tab of the admin's agent type screen explains it (openspec
+ * `admin-agent-type-page`, "The screen has a documents tab"). Every `{{name}}`
+ * a module prompt holds must have an entry (tests/agentTypeDocuments.test.ts).
+ */
+export const EXTRACTION_PLACEHOLDER_MEANINGS: Readonly<Record<string, string>> = {
+  expected_name: 'שם הפריט ברשימת המסמכים של הלקוח שהקובץ נבדק מולו (למשל "אישור יתרת משכנתא בנק דיסקונט ליום 31.12.2025").',
+  expected_description: 'התיאור של אותו פריט ברשימה: מה בדיוק המשרד מבקש. כשלפריט אין תיאור נכתב "(ללא תיאור)".',
+  paper_context: 'הנייר שהפריט מייצג, עם ההנחיה לזיהוי שלו - רק בסוג מסמך שיש לו ניירות (למשל חוזה רכישה של דירה). בפריט בלי נייר לא נכתב כאן דבר.',
+  tax_year: 'שנת המס של הסוכן של רואה החשבון.',
+};
+
 /** JSON schema for the model (`$schema` removed), from the module's zod object. */
 export function jsonSchemaOf(schema: z.ZodTypeAny): Record<string, unknown> {
   const json = zodToJsonSchema(schema) as Record<string, unknown>;

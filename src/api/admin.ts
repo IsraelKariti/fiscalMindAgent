@@ -12,6 +12,7 @@ import * as whitelist from '../db/queries/whitelist.js';
 import { getAgentType, getAgentTypeIfKnown, listAgentTypes } from '../agents/registry.js';
 import { getKillSwitchState, setKillSwitch } from '../agents/killSwitch.js';
 import { describeAgentType } from '../agents/shared/agentTypeDescription.js';
+import { describeAgentTypeDocuments } from '../agents/shared/agentTypeDocuments.js';
 import { llmStagesOfAgentType } from '../agents/shared/collectorProfile.js';
 import * as clients from '../db/queries/clients.js';
 import { getHoldsFresh } from '../llm/providerOutage.js';
@@ -351,6 +352,21 @@ export const adminGetAgentType: RequestHandler = async (req, res) => {
     return;
   }
   res.json(description);
+};
+
+/**
+ * GET /api/admin/agent-types/:agentType/documents — what the models are told
+ * about each document type of one agent type: its catalog texts, the
+ * instructions of the file check and its own fields (openspec
+ * `admin-agent-type-page`, "The screen has a documents tab"). Read-only.
+ */
+export const adminGetAgentTypeDocuments: RequestHandler = (req, res) => {
+  const documents = describeAgentTypeDocuments(String(req.params.agentType));
+  if (!documents) {
+    res.status(404).json({ error: 'Agent type not found.' });
+    return;
+  }
+  res.json(documents);
 };
 
 export const adminEnableAgent: RequestHandler = async (req, res) => {

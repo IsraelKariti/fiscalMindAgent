@@ -54,6 +54,7 @@ import {
   adminSetKillSwitch,
   adminSetLlmBudget,
   adminGetAgentType,
+  adminGetAgentTypeDocuments,
   adminGetMessageTiming,
   adminSetMessageTiming,
   adminGetTiedRowsRepair,
@@ -265,6 +266,7 @@ apiRouter.get('/admin/llm-calls/:id/file/view', wrap(requireAdmin), wrap(adminSe
 apiRouter.get('/admin/llm-calls/:id/file/download', wrap(requireAdmin), wrap(adminServeCallFile('attachment')));
 apiRouter.get('/admin/llm-stages', wrap(requireAdmin), wrap(adminListLlmStages));
 apiRouter.get('/admin/agent-types/:agentType', wrap(requireAdmin), wrap(adminGetAgentType));
+apiRouter.get('/admin/agent-types/:agentType/documents', wrap(requireAdmin), wrap(adminGetAgentTypeDocuments));
 apiRouter.get('/admin/agent-types/:agentType/models', wrap(requireAdmin), wrap(adminGetAgentTypeModels));
 apiRouter.put('/admin/agent-types/:agentType/models/purpose', wrap(requireAdmin), wrap(adminSetAgentTypePurposeModel));
 apiRouter.put('/admin/agent-types/:agentType/models/purpose/backup', wrap(requireAdmin), wrap(adminSetAgentTypePurposeBackupModel));

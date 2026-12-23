@@ -1,7 +1,7 @@
 ## 1. List and tests
 
-- [ ] 1.1 Add `src/agents/shared/codeChecks.ts`: the entry type, the outcome kinds, the path of a check file built from `home`, `stage` and the id in camelCase, the loading of the file text, and an empty `CODE_CHECKS` list; verify `npm run typecheck` passes and a unit test shows `set_company_in_quote` gives a path that ends in `checks/planner/setCompanyInQuote.ts`
-- [ ] 1.2 Add `tests/codeChecks.test.ts` with the rules of design decision 4, and add it and the other new test files to the `test` script of `package.json`; verify `npm test` runs them, and that the "failure text outside a check file" rule lists the places that still wait (the number is printed and goes down to zero in group 3)
+- [x] 1.1 Add `src/agents/shared/codeChecks.ts`: the entry type, the outcome kinds, the path of a check file built from `home`, `stage` and the id in camelCase, the loading of the file text, and an empty `CODE_CHECKS` list; verify `npm run typecheck` passes and a unit test shows `set_company_in_quote` gives a path that ends in `checks/planner/setCompanyInQuote.ts`
+- [x] 1.2 Add `tests/codeChecks.test.ts` with the rules of design decision 4, and add it and the other new test files to the `test` script of `package.json`; verify `npm test` runs them, and that the "failure text outside a check file" rule lists the places that still wait (the number is printed and goes down to zero in group 3)
 
 ## 2. Pin the texts before any rule moves
 
@@ -17,8 +17,8 @@ For every task of this group: the new cases compare the full refusal text with a
 
 For every task of this group: each rule becomes one function in its own file under the right `checks` folder, the old place calls it, the entry is added to `CODE_CHECKS` with its Hebrew name, line and outcome, the pinned tests of group 2 pass with no edit, and `tests/codeChecks.test.ts` counts no waiting place in the files of the task.
 
-- [ ] 3.1 `injectionScanRules.ts` → `src/agents/shared/checks/injection_detection_llm/`; `splitFileRules.ts` and `analyzeFileRules.ts` → `declarationOfCapital/checks/file_splitting/` and `checks/file_classification/`; verify as stated above
-- [ ] 3.2 `formIntakeRules.ts` → `checks/questionnaire_schema_mapping/`, one file per drop reason; verify as stated above
+- [x] 3.1 `injectionScanRules.ts` → `src/agents/shared/checks/injection_detection_llm/`; `splitFileRules.ts` and `analyzeFileRules.ts` → `declarationOfCapital/checks/file_splitting/` and `checks/file_classification/`; verify as stated above
+- [x] 3.2 `formIntakeRules.ts` → `checks/questionnaire_schema_mapping/`, one file per drop reason; verify as stated above
 - [ ] 3.3 The file check (`verifyChecks.ts`, `spouseIdentity.ts`, the checks of the `documentTypes/` modules) → `checks/file_content_extraction/`, one file per check key, with `info_only` for `spouse_adopted` and `co_owners`; the skip notes stay in the code that runs the checks; verify as stated above
 - [ ] 3.4 `decisionSchema.ts`, first half (message, website download, evidence, proof by file, resolutions, instances) → `checks/planner/`; verify as stated above
 - [ ] 3.5 `decisionSchema.ts`, second half (company, stated cost, stated vehicle, added instances, retirements, team question) and `vehicleDeclaration.ts` → `checks/planner/`, keeping the existing keys as ids; verify as stated above

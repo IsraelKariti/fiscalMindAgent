@@ -17,6 +17,9 @@
  * the hit quoted something and the reviewed text was readable.
  */
 
+import { cleanWithoutEvidence } from './checks/injection_detection_llm/cleanWithoutEvidence.js';
+import { evidenceVerbatim } from './checks/injection_detection_llm/evidenceVerbatim.js';
+import { hitHasEvidence } from './checks/injection_detection_llm/hitHasEvidence.js';
 import { check, type GateCheck } from './gateChecks.js';
 
 export interface InjectionScanRaw {
@@ -37,8 +40,6 @@ export interface InjectionScanGateResult {
   checks: GateCheck[];
 }
 
-const norm = (s: string): string => s.replace(/\s+/g, ' ').trim();
-
 /**
  * @param text the exact text the scan reviewed, or null when code could not
  *   read it (an image, a PDF without a usable text layer) — then a quote is
@@ -50,7 +51,7 @@ export function validateInjectionScan(raw: InjectionScanRaw, text: string | null
   // What every check looked at: the model's quote (null when it quoted nothing).
   const observed = evidence === '' ? null : evidence.slice(0, 300);
   if (!raw.suspected_injection) {
-    const reason = evidence === '' ? null : 'clean verdict carries evidence';
+    const reason = cleanWithoutEvidence(evidence);
     return {
       suspected: false,
       evidence: null,
@@ -60,8 +61,9 @@ export function validateInjectionScan(raw: InjectionScanRaw, text: string | null
       checks: [check('clean_without_evidence', reason === null, reason, { observed })],
     };
   }
-  if (evidence === '') {
-    const reason = 'hit without evidence';
+  const noEvidence = hitHasEvidence(evidence);
+  if (noEvidence) {
+    const reason = noEvidence;
     return {
       suspected: true,
       evidence: null,
@@ -72,8 +74,9 @@ export function validateInjectionScan(raw: InjectionScanRaw, text: string | null
     };
   }
   const checks = [check('hit_has_evidence', true, null, { observed })];
-  if (text !== null && !norm(text).includes(norm(evidence))) {
-    const reason = 'evidence not found verbatim in the text under review';
+  const notVerbatim = text !== null ? evidenceVerbatim(text, evidence) : null;
+  if (notVerbatim) {
+    const reason = notVerbatim;
     checks.push(check('evidence_verbatim', false, reason, { observed }));
     return { suspected: true, evidence: null, result: false, reason, verbatimChecked, checks };
   }

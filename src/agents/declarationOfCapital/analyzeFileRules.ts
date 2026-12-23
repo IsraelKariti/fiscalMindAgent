@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { CAPITAL_DOCUMENT_CATALOG, CAPITAL_DOCUMENT_PAPER_VALUES, isEmployerBound, isInstitutionBound, paperBelongsToType } from './catalog.js';
-import { compareCompanies, institutionLabel, tieAllowedByCompany, type Institution } from './institutions.js';
+import { compareCompanies, institutionLabel, type Institution } from './institutions.js';
+import { issuerMatchesItem } from './checks/file_classification/issuerMatchesItem.js';
+import { legible } from './checks/file_classification/legible.js';
+import { matchedIdKnown } from './checks/file_classification/matchedIdKnown.js';
+import { matchedPaperAgrees } from './checks/file_classification/matchedPaperAgrees.js';
+import { matchedTypeAgrees } from './checks/file_classification/matchedTypeAgrees.js';
+import { notInjectionSuspected } from './checks/file_classification/notInjectionSuspected.js';
 import { check, type GateCheck } from '../shared/gateChecks.js';
 
 /**
@@ -204,53 +210,46 @@ export function validateClassification(
   if (analysis.matched_document_id !== null) {
     const row = requiredDocuments.find((d) => d.id === analysis.matched_document_id);
     const proposedId = analysis.matched_document_id;
-    if (!row) {
+    const unknownId = matchedIdKnown(proposedId, row !== undefined);
+    if (!row || unknownId) {
       result = false;
       rejectedId = proposedId;
-      reason = `matched id "${rejectedId}" is not in the required-documents list`;
+      reason = unknownId;
       analysis.matched_document_id = null;
       checks.push(check('matched_id_known', false, reason, { observed: proposedId }));
     } else {
       checks.push(check('matched_id_known', true, null, { observed: proposedId }));
       if (analysis.document_type !== undefined && row.type_key !== null) {
-        const agrees = row.type_key === analysis.document_type;
-        if (!agrees) {
+        const typeDiffers = matchedTypeAgrees(proposedId, row, analysis);
+        if (typeDiffers) {
           result = false;
           rejectedId = proposedId;
-          reason = `matched id "${rejectedId}" is of type "${row.type_key}" but the file was classified as "${analysis.document_type}"`;
+          reason = typeDiffers;
           analysis.matched_document_id = null;
         }
-        checks.push(check('matched_type_agrees', agrees, reason, { observed: analysis.document_type, expected: row.type_key }));
+        checks.push(check('matched_type_agrees', typeDiffers === null, reason, { observed: analysis.document_type, expected: row.type_key }));
       }
       // A row that stands for one paper takes only a file of that paper
       // (openspec `document-papers`); a file with no paper is not it either.
       if (analysis.matched_document_id !== null && row.paper_key) {
         const filePaper = analysis.document_paper ?? null;
-        const agrees = filePaper === row.paper_key;
-        let note: string | null = null;
-        if (!agrees) {
-          note = filePaper === null ? 'file paper not identified' : `papers differ: the file is "${filePaper}", the item is "${row.paper_key}"`;
+        const note = matchedPaperAgrees(filePaper, row);
+        if (note) {
           result = false;
           rejectedId = proposedId;
           reason = `matched id "${proposedId}" dropped — ${note}`;
           analysis.matched_document_id = null;
           analysis.match_dropped = note;
         }
-        checks.push(check('matched_paper_agrees', agrees, note, { observed: filePaper ?? 'not identified', expected: row.paper_key }));
+        checks.push(check('matched_paper_agrees', note === null, note, { observed: filePaper ?? 'not identified', expected: row.paper_key }));
       }
       if (analysis.matched_document_id !== null && isInstitutionBound(row.type_key)) {
         const comparison = compareCompanies(analysis.issuer_name, row.name, institutions);
-        // The gate never has the client's words: a file of an unidentified company is dropped.
-        const allowed = tieAllowedByCompany(comparison, false);
         // An item that names no company keeps the match on the type agreement
         // checked above; the step detail shows the one-sided comparison as
         // expected "not identified" next to a passed check.
-        let note: string | null = null;
-        if (!allowed) {
-          note =
-            comparison.verdict === 'different'
-              ? `companies differ: the file is from ${institutionLabel(comparison.fileKey, institutions)}, the item names ${institutionLabel(comparison.itemKey, institutions)}`
-              : 'file company not identified';
+        const note = issuerMatchesItem(comparison, institutions);
+        if (note) {
           result = false;
           rejectedId = proposedId;
           reason = `matched id "${proposedId}" dropped — ${note}`;
@@ -258,7 +257,7 @@ export function validateClassification(
           analysis.match_dropped = note;
         }
         checks.push(
-          check('issuer_matches_item', allowed, note, {
+          check('issuer_matches_item', note === null, note, {
             observed: comparison.fileKey ? institutionLabel(comparison.fileKey, institutions) : (analysis.issuer_name ?? 'none'),
             expected: comparison.itemKey ? institutionLabel(comparison.itemKey, institutions) : 'not identified',
           }),
@@ -267,14 +266,16 @@ export function validateClassification(
     }
   }
   const quarantined = classificationQuarantined(analysis);
-  const quarantineReason = !quarantined ? null : analysis.injection_suspected ? 'injection suspected' : 'illegible';
+  const injectionNote = notInjectionSuspected(analysis);
+  const illegibleNote = legible(analysis);
+  const quarantineReason = !quarantined ? null : (injectionNote ?? illegibleNote);
   checks.push(
-    check('not_injection_suspected', analysis.injection_suspected !== true, 'injection suspected', {
+    check('not_injection_suspected', injectionNote === null, injectionNote, {
       observed: analysis.injection_suspected === true ? 'injection_suspected: true' : 'injection_suspected: false',
     }),
   );
   checks.push(
-    check('legible', analysis.legible !== false, 'illegible', {
+    check('legible', illegibleNote === null, illegibleNote, {
       observed: analysis.legible === false ? 'legible: false' : 'legible: true',
     }),
   );

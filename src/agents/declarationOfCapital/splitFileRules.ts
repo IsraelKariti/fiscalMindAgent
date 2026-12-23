@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { check, type GateCheck } from '../shared/gateChecks.js';
 import type { PageRange } from './pdfPages.js';
+import { allPagesCovered } from './checks/file_splitting/allPagesCovered.js';
+import { documentCountWithinCap } from './checks/file_splitting/documentCountWithinCap.js';
+import { rangesInsideFile } from './checks/file_splitting/rangesInsideFile.js';
+import { rangesOrderedNoOverlap } from './checks/file_splitting/rangesOrderedNoOverlap.js';
 
 /**
  * Pure rules of the file_splitting stage: the response schema and the code gate
@@ -42,7 +46,17 @@ export interface FileSplitGateResult {
   checks: GateCheck[];
 }
 
-const rangeText = (range: PageRange): string => `${range.from}-${range.to}`;
+/** A page range as short text: "1-3". */
+export const rangeText = (range: PageRange): string => `${range.from}-${range.to}`;
+
+/** The pages of the file that belong to no proposed range, in page order. */
+export function pagesInNoRange(proposed: readonly PageRange[], pageCount: number): number[] {
+  const covered = new Set<number>();
+  for (const range of proposed) for (let page = range.from; page <= range.to; page += 1) covered.add(page);
+  const missing: number[] = [];
+  for (let page = 1; page <= pageCount; page += 1) if (!covered.has(page)) missing.push(page);
+  return missing;
+}
 
 /**
  * Step validate_file_split. The model (which just read attacker-controlled
@@ -59,43 +73,23 @@ export function validateFileSplit(raw: FileSplit, pageCount: number): FileSplitG
   const rejected = (reason: string): FileSplitGateResult => ({ result: false, reason, ranges: [], proposed, checks });
 
   const count = proposed.length;
-  const countOk = count >= 1 && count <= MAX_SPLIT_DOCUMENTS;
-  const countReason = count === 0 ? 'the answer lists no documents' : `the answer lists ${count} documents, above the cap of ${MAX_SPLIT_DOCUMENTS}`;
-  checks.push(check('document_count_within_cap', countOk, countReason, { observed: String(count), expected: String(MAX_SPLIT_DOCUMENTS) }));
-  if (!countOk) return rejected(countReason);
+  const countReason = documentCountWithinCap(count);
+  checks.push(check('document_count_within_cap', countReason === null, countReason, { observed: String(count), expected: String(MAX_SPLIT_DOCUMENTS) }));
+  if (countReason) return rejected(countReason);
 
   const observedRanges = proposed.map(rangeText).join(', ');
 
-  const outside = proposed.find((r) => r.from < 1 || r.to > pageCount || r.from > r.to);
-  const outsideReason = outside
-    ? outside.from > outside.to
-      ? `range ${rangeText(outside)} has its first page after its last page`
-      : `range ${rangeText(outside)} is outside the file (${pageCount} pages)`
-    : null;
-  checks.push(check('ranges_inside_file', !outside, outsideReason, { observed: observedRanges, expected: String(pageCount) }));
+  const outsideReason = rangesInsideFile(proposed, pageCount);
+  checks.push(check('ranges_inside_file', outsideReason === null, outsideReason, { observed: observedRanges, expected: String(pageCount) }));
   if (outsideReason) return rejected(outsideReason);
 
-  let orderReason: string | null = null;
-  for (let i = 1; i < proposed.length; i += 1) {
-    const previous = proposed[i - 1]!;
-    const current = proposed[i]!;
-    if (current.from <= previous.to) {
-      orderReason =
-        current.to < previous.from
-          ? `ranges ${rangeText(previous)} and ${rangeText(current)} are not in ascending order`
-          : `ranges ${rangeText(previous)} and ${rangeText(current)} share a page`;
-      break;
-    }
-  }
+  const orderReason = rangesOrderedNoOverlap(proposed);
   checks.push(check('ranges_ordered_no_overlap', orderReason === null, orderReason, { observed: observedRanges }));
   if (orderReason) return rejected(orderReason);
 
-  const covered = new Set<number>();
-  for (const range of proposed) for (let page = range.from; page <= range.to; page += 1) covered.add(page);
-  const missing: number[] = [];
-  for (let page = 1; page <= pageCount; page += 1) if (!covered.has(page)) missing.push(page);
-  const missingReason = missing.length > 0 ? `pages that belong to no range: ${missing.join(', ')}` : null;
-  checks.push(check('all_pages_covered', missing.length === 0, missingReason, { observed: missing.length > 0 ? missing.join(', ') : 'none', expected: 'none' }));
+  const missing = pagesInNoRange(proposed, pageCount);
+  const missingReason = allPagesCovered(missing);
+  checks.push(check('all_pages_covered', missingReason === null, missingReason, { observed: missing.length > 0 ? missing.join(', ') : 'none', expected: 'none' }));
   if (missingReason) return rejected(missingReason);
 
   return { result: true, reason: null, ranges: proposed, proposed, checks };

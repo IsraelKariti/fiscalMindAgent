@@ -1,6 +1,16 @@
 import { z } from 'zod';
 import { check, type GateCheck } from '../shared/gateChecks.js';
-import { CAPITAL_DOCUMENT_PAPER_VALUES, instancePaperFault } from './catalog.js';
+import { CAPITAL_DOCUMENT_PAPER_VALUES } from './catalog.js';
+import { formEmptyQuestionWasEmpty } from './checks/questionnaire_schema_mapping/formEmptyQuestionWasEmpty.js';
+import { formInstanceNameLength } from './checks/questionnaire_schema_mapping/formInstanceNameLength.js';
+import { formInstancePaper } from './checks/questionnaire_schema_mapping/formInstancePaper.js';
+import { formInstancesWithinCap } from './checks/questionnaire_schema_mapping/formInstancesWithinCap.js';
+import { formNotRequiredHasEvidence } from './checks/questionnaire_schema_mapping/formNotRequiredHasEvidence.js';
+import { formNotRequiredHasQuestion } from './checks/questionnaire_schema_mapping/formNotRequiredHasQuestion.js';
+import { formQuoteInAnswers } from './checks/questionnaire_schema_mapping/formQuoteInAnswers.js';
+import { formRequiredHasInstances } from './checks/questionnaire_schema_mapping/formRequiredHasInstances.js';
+import { formSingleInstanceType } from './checks/questionnaire_schema_mapping/formSingleInstanceType.js';
+import { formTypeIsOpenRow } from './checks/questionnaire_schema_mapping/formTypeIsOpenRow.js';
 
 /**
  * The pure contract of the form pre-resolution (formIntake.ts): the model's
@@ -61,7 +71,7 @@ export interface FormIntakeResponse {
 export const MAX_FORM_INSTANCES = 10;
 
 /** Whitespace-insensitive containment (the same rule the interview evidence uses). */
-function quoteAppearsIn(quote: string, text: string): boolean {
+export function quoteAppearsIn(quote: string, text: string): boolean {
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
   const q = norm(quote);
   return q.length > 0 && norm(text).includes(q);
@@ -119,8 +129,9 @@ export function validateFormResolutions(
 
   for (const [typeKey, verdict] of Object.entries(raw.verdicts)) {
     const row = byTypeKey.get(typeKey);
-    if (!row) {
-      dropped.push(`${typeKey}: not an unresolved catalog row of this client`);
+    const notOpen = formTypeIsOpenRow(typeKey, row);
+    if (!row || notOpen) {
+      dropped.push(notOpen!);
       continue;
     }
     if (verdict === 'unclear') {
@@ -130,21 +141,24 @@ export function validateFormResolutions(
 
     if (verdict === 'not_required') {
       const proof = raw.evidence.find((e) => e.type_key === typeKey);
-      if (!proof) {
-        dropped.push(`${typeKey}: not_required without an evidence row`);
+      const noProof = formNotRequiredHasEvidence(typeKey, proof);
+      if (!proof || noProof) {
+        dropped.push(noProof!);
         continue;
       }
       const question = proof.question.trim();
-      if (question === '') {
-        dropped.push(`${typeKey}: not_required without a question`);
+      const noQuestion = formNotRequiredHasQuestion(typeKey, question);
+      if (noQuestion) {
+        dropped.push(noQuestion);
         continue;
       }
       const quote = proof.quote.trim();
       if (quote === '') {
         // Quote-less resolution: valid only when the named question really was
         // left empty on the form (empty cell = the client doesn't have this).
-        if (!emptyQuestions.has(norm(question))) {
-          dropped.push(`${typeKey}: quote-less not_required but the question was not left empty`);
+        const notEmpty = formEmptyQuestionWasEmpty(typeKey, emptyQuestions.has(norm(question)));
+        if (notEmpty) {
+          dropped.push(notEmpty);
           continue;
         }
         valid.push({
@@ -155,8 +169,9 @@ export function validateFormResolutions(
         });
         continue;
       }
-      if (!quoteAppearsIn(quote, allAnswersText)) {
-        dropped.push(`${typeKey}: quote not found verbatim in the form answers`);
+      const notQuoted = formQuoteInAnswers(typeKey, quote, allAnswersText);
+      if (notQuoted) {
+        dropped.push(notQuoted);
         continue;
       }
       valid.push({
@@ -175,26 +190,16 @@ export function validateFormResolutions(
         description: i.description.trim() || null,
         paperKey: i.paper_key.trim() || null,
       }));
-    if (instances.length === 0) {
-      dropped.push(`${typeKey}: required without instances`);
-      continue;
-    }
-    if (instances.some((i) => i.name.length === 0 || i.name.length > 200)) {
-      dropped.push(`${typeKey}: instance name out of 1-200 chars`);
-      continue;
-    }
+    // The checks of a "required" verdict, in order; the first that fails drops the verdict.
     // A type with papers: every instance stands for one of its papers (openspec `document-papers`).
-    const paperFault = instances.map((i) => instancePaperFault(i.paperKey, typeKey)).find((f) => f !== null);
-    if (paperFault) {
-      dropped.push(`${typeKey}: ${paperFault}`);
-      continue;
-    }
-    if (instances.length > 1 && !row.multiInstance) {
-      dropped.push(`${typeKey}: multiple instances on a single-instance type`);
-      continue;
-    }
-    if (instances.length > MAX_FORM_INSTANCES) {
-      dropped.push(`${typeKey}: more than ${MAX_FORM_INSTANCES} instances`);
+    const instanceFault =
+      formRequiredHasInstances(typeKey, instances) ??
+      formInstanceNameLength(typeKey, instances) ??
+      formInstancePaper(typeKey, instances) ??
+      formSingleInstanceType(typeKey, instances, row) ??
+      formInstancesWithinCap(typeKey, instances);
+    if (instanceFault) {
+      dropped.push(instanceFault);
       continue;
     }
     valid.push({ documentId: row.id, typeKey: row.typeKey, resolution: 'required', instances });

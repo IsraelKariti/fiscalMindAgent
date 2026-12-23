@@ -24,7 +24,7 @@ For every task of this group: each rule becomes one function in its own file und
 - [ ] 3.5 `decisionSchema.ts`, second half (company, stated cost, stated vehicle, added instances, retirements, team question) and `vehicleDeclaration.ts` → `checks/planner/`, keeping the existing keys as ids; verify as stated above
 - [ ] 3.6 `decisionJudge.ts` → `checks/planner/`; verify as stated above
 - [ ] 3.7 `fileTies.ts` (ids `tie_<code>`), `standaloneStep.ts` and the `tool_calls` and `ending` checks of `plan.ts` → `checks/planner/`; put `// not a check` on the programming-error throws; verify as stated above
-- [ ] 3.8 `annualReport/tools/*.ts` → `src/agents/annualReport/checks/planner/`; verify as stated above
+- [x] 3.8 `annualReport/tools/*.ts` → `src/agents/annualReport/checks/planner/`; verify as stated above
 - [ ] 3.9 Go over the engine checks and set `agentTypes` on each check that only one agent type reaches, by reading its callers; verify with the test that every tool an entry names exists for each agent type the entry applies to
 - [ ] 3.10 Verify the whole group: `npm run typecheck` and `npm test` pass, `tests/codeChecks.test.ts` finds no waiting place, no file without an entry and no file that nobody calls, and the test files of group 2 show no edit since their commit (`git diff` on them is empty)
 

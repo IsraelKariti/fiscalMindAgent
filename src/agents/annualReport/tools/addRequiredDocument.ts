@@ -1,15 +1,14 @@
 import { z } from 'zod';
 import { emptyChanges, instancesOnSelfEvidentFile, validateProvenByFile, type ResolvedInstance } from '../../declarationOfCapital/decisionSchema.js';
 import { calledName, EVIDENCE_PARAMS, evidenceOf } from '../../declarationOfCapital/decisionTools.js';
+import { annualAddClientHasDocumentList } from '../checks/planner/annualAddClientHasDocumentList.js';
+import { annualAddDocumentIdOnList } from '../checks/planner/annualAddDocumentIdOnList.js';
+import { annualAddFileProvesDocumentType } from '../checks/planner/annualAddFileProvesDocumentType.js';
+import { annualAddLineHasDocumentType } from '../checks/planner/annualAddLineHasDocumentType.js';
+import { annualAddNameLength } from '../checks/planner/annualAddNameLength.js';
+import { annualAddNameNotOnList } from '../checks/planner/annualAddNameNotOnList.js';
+import { annualAddOneDocumentPerType } from '../checks/planner/annualAddOneDocumentPerType.js';
 import { attempt, clientQuote, refuse, text, type ListLine, type StandaloneTool } from './types.js';
-
-const MAX_NAME = 200;
-
-/** Two names that differ only in letter case or spaces are the same name. */
-const sameName = (a: string, b: string): boolean => {
-  const plain = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
-  return plain(a) === plain(b);
-};
 
 const isOpen = (line: ListLine): boolean => line.status === 'unresolved' || line.status === 'not_required';
 
@@ -41,20 +40,22 @@ export const addRequiredDocument: StandaloneTool = {
     const tool = calledName(call);
     const { ctx, lines } = view;
     const intake = ctx.intake;
-    if (!intake) return refuse(`${tool}: this client has no document list`);
+    const noList = annualAddClientHasDocumentList(tool, intake);
+    if (!intake || noList) return refuse(noList!);
     const documentId = text(call, 'document_id');
     const line = lines.find((l) => l.id === documentId);
-    if (!line) return refuse(`${tool}: document ${documentId} is not a line of this client's list — give the id of a line of the document type`);
-    if (line.typeKey === null) return refuse(`${tool}: "${line.name}" belongs to no document type — give the id of a line of the document type`);
+    const unknownLine = annualAddDocumentIdOnList(tool, documentId, line);
+    if (!line || unknownLine) return refuse(unknownLine!);
+    const noType = annualAddLineHasDocumentType(tool, line);
+    if (noType) return refuse(noType);
     const name = text(call, 'name');
-    if (name === '') return refuse(`${tool}: the name is empty — name the concrete document, with the employer or the company`);
-    if (name.length > MAX_NAME) return refuse(`${tool}: the name has ${name.length} characters — give at most ${MAX_NAME}`);
+    const badName = annualAddNameLength(tool, name);
+    if (badName) return refuse(badName);
     const ofType = lines.filter((l) => l.typeKey === line.typeKey);
     const documents = ofType.filter((l) => !isOpen(l) && l.status !== 'retired');
     const open = isOpen(line) ? line : ofType.find(isOpen);
-    if (!line.multiInstance && documents.length > 0) {
-      return refuse(`${tool}: this document type allows one document only, and the list already has it: "${documents[0]!.name}", id ${documents[0]!.id}`);
-    }
+    const oneOnly = annualAddOneDocumentPerType(tool, line.multiInstance, documents);
+    if (oneOnly) return refuse(oneOnly);
     return attempt(() => {
       const what = `${tool} "${name.slice(0, 80)}"`;
       const provenBy = text(call, 'proven_by_file_id');
@@ -79,13 +80,13 @@ export const addRequiredDocument: StandaloneTool = {
               what,
             )
           : clientQuote(call, view, what);
-      if ('source' in proof && proof.source !== 'self_evident_file') throw new Error(`${what}: file ${provenBy} proves no document of this type — quote the client instead`);
+      const wrongProof = annualAddFileProvesDocumentType(what, provenBy, 'source' in proof ? proof.source : null);
+      // The first half repeats the check for the compiler only: past this line the proof is a quote or a self-evident file.
+      if (('source' in proof && proof.source !== 'self_evident_file') || wrongProof) throw new Error(wrongProof!);
       // The document of a self-evident file takes the company its file names.
       const instances = instancesOnSelfEvidentFile(asked, proof, intake);
-      const twin = documents.find((d) => sameName(d.name, instances[0]!.name));
-      if (twin) {
-        throw new Error(`${tool}: the list already has "${twin.name}", id ${twin.id} — use that id; add another document only under a name that tells the two apart`);
-      }
+      const sameNameOnList = annualAddNameNotOnList(tool, instances[0]!.name, documents);
+      if (sameNameOnList) throw new Error(sameNameOnList);
       const changes = emptyChanges();
       if (open) changes.resolutions.push({ documentId: open.id, resolution: 'required', instances, evidence: proof });
       else changes.addedInstances.push({ anchorDocumentId: line.id, instances, evidence: proof });

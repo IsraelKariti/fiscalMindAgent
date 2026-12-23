@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { emptyChanges } from '../../declarationOfCapital/decisionSchema.js';
 import { calledName, EVIDENCE_PARAMS } from '../../declarationOfCapital/decisionTools.js';
+import { annualDocumentIdOnList } from '../checks/planner/annualDocumentIdOnList.js';
+import { annualLineNotAlreadyNotRequired } from '../checks/planner/annualLineNotAlreadyNotRequired.js';
+import { annualNotRequiredLineIsOpen } from '../checks/planner/annualNotRequiredLineIsOpen.js';
+import { annualNotRequiredLineNotRemoved } from '../checks/planner/annualNotRequiredLineNotRemoved.js';
 import { attempt, clientQuote, refuse, text, type StandaloneTool } from './types.js';
 
 /** Settles one open line: the client does not have this (openspec `annual-report-planner-tools`, "Marking a document type as not required is one call of its own"). */
@@ -15,12 +19,10 @@ export const markTypeNotRequired: StandaloneTool = {
     const tool = calledName(call);
     const documentId = text(call, 'document_id');
     const line = view.lines.find((l) => l.id === documentId);
-    if (!line) return refuse(`${tool}: document ${documentId} is not a line of this client's list`);
-    if (line.status === 'not_required') return refuse(`${tool}: "${line.name}" is already marked not required — nothing to do`);
-    if (line.status === 'retired') return refuse(`${tool}: "${line.name}" was already removed from the list — nothing to do`);
-    if (line.status !== 'unresolved') {
-      return refuse(`${tool}: "${line.name}" is not an open line, it is a document of the list (${line.status}) — a document is removed with remove_document_from_client_list`);
-    }
+    const unknownLine = annualDocumentIdOnList(tool, documentId, line);
+    if (!line || unknownLine) return refuse(unknownLine!);
+    const fault = annualLineNotAlreadyNotRequired(tool, line) ?? annualNotRequiredLineNotRemoved(tool, line) ?? annualNotRequiredLineIsOpen(tool, line);
+    if (fault) return refuse(fault);
     return attempt(() => {
       const changes = emptyChanges();
       changes.resolutions.push({ documentId, resolution: 'not_required', evidence: clientQuote(call, view, `${tool} of "${line.name}"`) });

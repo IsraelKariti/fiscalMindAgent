@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { calledName, EVIDENCE_PARAMS, evidenceOf } from '../../declarationOfCapital/decisionTools.js';
 import type { EvidenceRef } from '../../declarationOfCapital/decisionSchema.js';
-import { isQuarantined, isSplitParent } from '../../shared/fileEvidence.js';
+import { annualAttachFileIsReceived } from '../checks/planner/annualAttachFileIsReceived.js';
+import { annualAttachFileNotCut } from '../checks/planner/annualAttachFileNotCut.js';
+import { annualAttachFileReadable } from '../checks/planner/annualAttachFileReadable.js';
+import { annualAttachLineIsDocument } from '../checks/planner/annualAttachLineIsDocument.js';
+import { annualDocumentIdOnList } from '../checks/planner/annualDocumentIdOnList.js';
 import { accept, clientQuote, refuse, text, type StandaloneTool } from './types.js';
 
 /**
@@ -22,15 +26,15 @@ export const attachReceivedFile: StandaloneTool = {
     const fileId = text(call, 'file_id');
     const documentId = text(call, 'document_id');
     const file = view.files.find((f) => f.id === fileId);
-    if (!file) return refuse(`${tool}: file ${fileId} is not a received file of this client`);
-    if (isSplitParent(file)) return refuse(`${tool}: file ${fileId} holds several documents and was cut into parts — attach each part on its own`);
-    if (isQuarantined(file)) return refuse(`${tool}: file ${fileId} could not be read safely, so it counts as no document — ask the client to send it again`);
+    const unknownFile = annualAttachFileIsReceived(tool, fileId, file);
+    if (!file || unknownFile) return refuse(unknownFile!);
+    const badFile = annualAttachFileNotCut(tool, fileId, file) ?? annualAttachFileReadable(tool, fileId, file);
+    if (badFile) return refuse(badFile);
     const line = view.lines.find((l) => l.id === documentId);
-    if (!line) return refuse(`${tool}: document ${documentId} is not a line of this client's list`);
-    if (line.status === 'unresolved' || line.status === 'not_required') {
-      const why = line.status === 'unresolved' ? 'the line is still open' : 'it is marked not required';
-      return refuse(`${tool}: "${line.name}" is not a document the client was asked for (${why}) — add the document with add_required_document_to_client_list and name this file in file_ids`);
-    }
+    const unknownLine = annualDocumentIdOnList(tool, documentId, line);
+    if (!line || unknownLine) return refuse(unknownLine!);
+    const notDocument = annualAttachLineIsDocument(tool, line);
+    if (notDocument) return refuse(notDocument);
     // A quote that is not the client's is no evidence; the company check then decides without it.
     let evidence: EvidenceRef | null = null;
     if (evidenceOf(call.args) !== null) {

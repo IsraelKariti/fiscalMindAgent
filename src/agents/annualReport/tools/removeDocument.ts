@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { emptyChanges } from '../../declarationOfCapital/decisionSchema.js';
 import { calledName, EVIDENCE_PARAMS } from '../../declarationOfCapital/decisionTools.js';
+import { annualDocumentIdOnList } from '../checks/planner/annualDocumentIdOnList.js';
+import { annualLineNotAlreadyNotRequired } from '../checks/planner/annualLineNotAlreadyNotRequired.js';
+import { annualRemoveDocumentNotRemoved } from '../checks/planner/annualRemoveDocumentNotRemoved.js';
+import { annualRemoveLineHasDocumentType } from '../checks/planner/annualRemoveLineHasDocumentType.js';
+import { annualRemoveLineIsDocument } from '../checks/planner/annualRemoveLineIsDocument.js';
 import { attempt, clientQuote, refuse, text, type StandaloneTool } from './types.js';
 
 /** Removes one document that is on the list and is not needed after all, on the client's words. */
@@ -15,11 +20,14 @@ export const removeDocument: StandaloneTool = {
     const tool = calledName(call);
     const documentId = text(call, 'document_id');
     const line = view.lines.find((l) => l.id === documentId);
-    if (!line) return refuse(`${tool}: document ${documentId} is not a line of this client's list`);
-    if (line.typeKey === null) return refuse(`${tool}: "${line.name}" belongs to no document type, the office added it — only the office removes it`);
-    if (line.status === 'unresolved') return refuse(`${tool}: "${line.name}" is an open line, not a document — settle it with mark_document_type_as_not_required`);
-    if (line.status === 'not_required') return refuse(`${tool}: "${line.name}" is already marked not required — nothing to do`);
-    if (line.status === 'retired') return refuse(`${tool}: "${line.name}" was already removed — nothing to do`);
+    const unknownLine = annualDocumentIdOnList(tool, documentId, line);
+    if (!line || unknownLine) return refuse(unknownLine!);
+    const fault =
+      annualRemoveLineHasDocumentType(tool, line) ??
+      annualRemoveLineIsDocument(tool, line) ??
+      annualLineNotAlreadyNotRequired(tool, line) ??
+      annualRemoveDocumentNotRemoved(tool, line);
+    if (fault) return refuse(fault);
     return attempt(() => {
       const changes = emptyChanges();
       changes.retired.push({ documentId, evidence: clientQuote(call, view, `${tool} of "${line.name}"`) });

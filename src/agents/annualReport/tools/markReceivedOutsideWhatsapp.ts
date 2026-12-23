@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { calledName } from '../../declarationOfCapital/decisionTools.js';
+import { annualDocumentIdOnList } from '../checks/planner/annualDocumentIdOnList.js';
+import { annualOutsideDocumentWaitsForClient } from '../checks/planner/annualOutsideDocumentWaitsForClient.js';
+import { annualOutsideLineIsDocument } from '../checks/planner/annualOutsideLineIsDocument.js';
 import { accept, refuse, text, type StandaloneTool } from './types.js';
 
 /** The client says the office got this document another way: it waits for the accountant as claimed. */
@@ -14,11 +17,10 @@ export const markReceivedOutsideWhatsapp: StandaloneTool = {
     const tool = calledName(call);
     const documentId = text(call, 'document_id');
     const line = view.lines.find((l) => l.id === documentId);
-    if (!line) return refuse(`${tool}: document ${documentId} is not a line of this client's list`);
-    if (line.status === 'unresolved' || line.status === 'not_required') {
-      return refuse(`${tool}: "${line.name}" is not a document the client was asked for — add it with add_required_document_to_client_list and already_provided true`);
-    }
-    if (line.status !== 'pending') return refuse(`${tool}: "${line.name}" does not wait for the client (${line.status}) — nothing to mark`);
+    const unknownLine = annualDocumentIdOnList(tool, documentId, line);
+    if (!line || unknownLine) return refuse(unknownLine!);
+    const fault = annualOutsideLineIsDocument(tool, line) ?? annualOutsideDocumentWaitsForClient(tool, line);
+    if (fault) return refuse(fault);
     return accept({ kind: 'receive', file: null, outsideDocumentId: documentId });
   },
 };

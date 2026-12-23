@@ -3047,6 +3047,14 @@ textarea {
 .llm-pane-wrap.llm-pane-copy-right > .icon-btn {
   right: 8px;
 }
+/* Room for the copy button, so it never covers the text: a pane that picks its
+   own direction (`dir="auto"`) can start its text in the button's corner. */
+.llm-pane-wrap.llm-pane-copy-left:has(> .icon-btn) > .llm-pane {
+  padding-left: 48px;
+}
+.llm-pane-wrap.llm-pane-copy-right:has(> .icon-btn) > .llm-pane {
+  padding-right: 48px;
+}
 .llm-pane {
   margin: 0;
   padding: 12px 14px;

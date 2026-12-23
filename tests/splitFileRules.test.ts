@@ -124,3 +124,20 @@ test('exactly the cap is accepted (boundary)', () => {
 test('the schema rejects page numbers that are not whole numbers', () => {
   assert.throws(() => FileSplitSchema.parse({ documents: [{ first_page: 1.5, last_page: 2, kind: 'x' }] }));
 });
+
+// Every failure text of the gate, pinned in full (openspec `code-gates`, "Every code check is its own file"):
+// the checks moved to their own files, and no text may change on the way.
+test('pinned failure texts of validate_file_split', () => {
+  const note = (gate: ReturnType<typeof validateFileSplit>, key: string) => gate.checks.find((c) => c.key === key)?.note;
+  assert.equal(note(validateFileSplit(split(), 5), 'document_count_within_cap'), 'the answer lists no documents');
+  const many = validateFileSplit(split(...Array.from({ length: 21 }, (_, i): [number, number] => [i + 1, i + 1])), 21);
+  assert.equal(note(many, 'document_count_within_cap'), 'the answer lists 21 documents, above the cap of 20');
+  assert.equal(many.reason, 'the answer lists 21 documents, above the cap of 20');
+  assert.equal(note(validateFileSplit(split([3, 2], [4, 5]), 5), 'ranges_inside_file'), 'range 3-2 has its first page after its last page');
+  assert.equal(note(validateFileSplit(split([1, 3], [4, 7]), 5), 'ranges_inside_file'), 'range 4-7 is outside the file (5 pages)');
+  assert.equal(note(validateFileSplit(split([4, 5], [1, 3]), 5), 'ranges_ordered_no_overlap'), 'ranges 4-5 and 1-3 are not in ascending order');
+  assert.equal(note(validateFileSplit(split([1, 3], [3, 5]), 5), 'ranges_ordered_no_overlap'), 'ranges 1-3 and 3-5 share a page');
+  assert.equal(note(validateFileSplit(split([1, 2], [4, 5]), 5), 'all_pages_covered'), 'pages that belong to no range: 3');
+  // A range that is both reversed and outside the file is reported as reversed: that wording comes first.
+  assert.equal(validateFileSplit(split([9, 7]), 5).reason, 'range 9-7 has its first page after its last page');
+});

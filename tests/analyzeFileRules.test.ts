@@ -373,3 +373,49 @@ describe('validate_classification (validateClassification)', () => {
     );
   });
 });
+
+// Every failure text of the gate, pinned in full (openspec `code-gates`, "Every code check is its own file"):
+// the checks moved to their own files, and no text may change on the way.
+describe('pinned failure texts of validate_classification', () => {
+  const noteOf = (g: ReturnType<typeof validate>, key: string) => g.checks.find((c) => c.key === key)?.note;
+
+  it('matched_id_known', () => {
+    const g = validate(raw({ matched_document_id: 'doc-99' }), rows);
+    assert.equal(noteOf(g, 'matched_id_known'), 'matched id "doc-99" is not in the required-documents list');
+    assert.equal(g.reason, 'matched id "doc-99" is not in the required-documents list');
+  });
+
+  it('matched_type_agrees', () => {
+    const g = validate(raw({ matched_document_id: 'doc-2', document_type: 'bank_balance' }), rows);
+    assert.equal(noteOf(g, 'matched_type_agrees'), 'matched id "doc-2" is of type "study_fund" but the file was classified as "bank_balance"');
+    assert.equal(g.reason, 'matched id "doc-2" is of type "study_fund" but the file was classified as "bank_balance"');
+  });
+
+  it('matched_paper_agrees: both wordings', () => {
+    const contract = { id: 'doc-re-1', name: 'חוזה רכישה — דינוביץ 47', type_key: 'real_estate', paper_key: 'purchase_contract' };
+    const re = (paper: string | null) => validate(raw({ document_type: 'real_estate', issuer_name: null, matched_document_id: 'doc-re-1', document_paper: paper }), [...rows, contract]);
+    assert.equal(noteOf(re('tabu_extract'), 'matched_paper_agrees'), 'papers differ: the file is "tabu_extract", the item is "purchase_contract"');
+    assert.equal(re('tabu_extract').reason, 'matched id "doc-re-1" dropped — papers differ: the file is "tabu_extract", the item is "purchase_contract"');
+    assert.equal(noteOf(re(null), 'matched_paper_agrees'), 'file paper not identified');
+    assert.equal(re(null).reason, 'matched id "doc-re-1" dropped — file paper not identified');
+  });
+
+  it('issuer_matches_item: both wordings', () => {
+    const other = validate(raw({ matched_document_id: 'doc-2', document_type: 'study_fund', issuer_name: 'הראל' }), rows);
+    assert.equal(noteOf(other, 'issuer_matches_item'), 'companies differ: the file is from Harel, the item names Altshuler Shaham');
+    assert.equal(other.reason, 'matched id "doc-2" dropped — companies differ: the file is from Harel, the item names Altshuler Shaham');
+    const unknown = validate(raw({ issuer_name: 'גוף לא מוכר' }), rows);
+    assert.equal(noteOf(unknown, 'issuer_matches_item'), 'file company not identified');
+    assert.equal(unknown.reason, 'matched id "doc-1" dropped — file company not identified');
+  });
+
+  it('not_injection_suspected and legible', () => {
+    assert.equal(noteOf(validate(raw({ injection_suspected: true }), rows), 'not_injection_suspected'), 'injection suspected');
+    assert.equal(noteOf(validate(raw({ legible: false }), rows), 'legible'), 'illegible');
+  });
+
+  it('the type check answers before the paper and the company checks', () => {
+    const g = validate(raw({ matched_document_id: 'doc-2', document_type: 'bank_balance', issuer_name: 'הראל' }), rows);
+    assert.deepEqual(g.checks.filter((c) => c.passed === false).map((c) => c.key), ['matched_type_agrees']);
+  });
+});

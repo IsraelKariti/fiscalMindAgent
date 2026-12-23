@@ -268,3 +268,56 @@ describe('form-intake resolution validation', () => {
     }
   });
 });
+
+// Every drop reason of the gate, pinned in full (openspec `code-gates`, "Every code check is its own file"):
+// the checks moved to their own files, and no text may change on the way.
+describe('pinned drop reasons of validate_form_resolutions', () => {
+  const rowsWithProperty: FormResolvableRow[] = [...rows, { id: 'doc-re', typeKey: 'real_estate', multiInstance: true }];
+  const instance = (type_key: string, name: string, paper_key = '') => ({ type_key, name, description: '', paper_key });
+  const dropOf = (parts: Partial<FormIntakeResponse>, withRows: FormResolvableRow[] = rows) => validateFormResolutions(raw(parts), withRows, answers).dropped;
+
+  it('a verdict on a type that is not an open row', () => {
+    assert.deepEqual(dropOf({ verdicts: { vehicle: 'required' } }), ['vehicle: not an unresolved catalog row of this client']);
+  });
+
+  it('not_required: no evidence row, no question, a quote-less one on an answered question, a quote that is not in the answers', () => {
+    assert.deepEqual(dropOf({ verdicts: { crypto: 'not_required' } }), ['crypto: not_required without an evidence row']);
+    assert.deepEqual(dropOf({ verdicts: { crypto: 'not_required' }, evidence: [{ type_key: 'crypto', question: ' ', quote: 'לא' }] }), ['crypto: not_required without a question']);
+    assert.deepEqual(dropOf({ verdicts: { crypto: 'not_required' }, evidence: [{ type_key: 'crypto', question: 'מטבעות דיגיטליים', quote: '' }] }), [
+      'crypto: quote-less not_required but the question was not left empty',
+    ]);
+    assert.deepEqual(dropOf({ verdicts: { crypto: 'not_required' }, evidence: [{ type_key: 'crypto', question: 'מטבעות דיגיטליים', quote: 'אין לי' }] }), [
+      'crypto: quote not found verbatim in the form answers',
+    ]);
+  });
+
+  it('required: no instance, a name out of length, a second instance on a single-instance type, too many instances', () => {
+    assert.deepEqual(dropOf({ verdicts: { bank_balance: 'required' } }), ['bank_balance: required without instances']);
+    assert.deepEqual(dropOf({ verdicts: { bank_balance: 'required' }, instances: [instance('bank_balance', ' ')] }), ['bank_balance: instance name out of 1-200 chars']);
+    assert.deepEqual(dropOf({ verdicts: { bank_balance: 'required' }, instances: [instance('bank_balance', 'x'.repeat(201))] }), ['bank_balance: instance name out of 1-200 chars']);
+    assert.deepEqual(dropOf({ verdicts: { prior_declaration: 'required' }, instances: [instance('prior_declaration', 'א'), instance('prior_declaration', 'ב')] }), [
+      'prior_declaration: multiple instances on a single-instance type',
+    ]);
+    assert.deepEqual(dropOf({ verdicts: { bank_balance: 'required' }, instances: Array.from({ length: 11 }, (_, i) => instance('bank_balance', `חשבון ${i}`)) }), [
+      'bank_balance: more than 10 instances',
+    ]);
+  });
+
+  it('required: the three paper faults', () => {
+    const papers = CAPITAL_DOCUMENT_CATALOG.find((t) => t.key === 'real_estate')!.papers!.map((p) => p.key).join(', ');
+    assert.deepEqual(dropOf({ verdicts: { real_estate: 'required' }, instances: [instance('real_estate', 'חוזה')] }, rowsWithProperty), [`real_estate: instance names no paper (one of: ${papers})`]);
+    assert.deepEqual(dropOf({ verdicts: { real_estate: 'required' }, instances: [instance('real_estate', 'חוזה', 'no_such_paper')] }, rowsWithProperty), [
+      'real_estate: paper "no_such_paper" is not a paper of type "real_estate"',
+    ]);
+    assert.deepEqual(dropOf({ verdicts: { bank_balance: 'required' }, instances: [instance('bank_balance', 'אישור', 'tabu_extract')] }), [
+      'bank_balance: paper "tabu_extract" on a type without papers',
+    ]);
+  });
+
+  it('the first fault answers: a name fault before a paper fault, a paper fault before the instance count', () => {
+    assert.deepEqual(dropOf({ verdicts: { real_estate: 'required' }, instances: [instance('real_estate', ' ')] }, rowsWithProperty), ['real_estate: instance name out of 1-200 chars']);
+    assert.deepEqual(dropOf({ verdicts: { prior_declaration: 'required' }, instances: [instance('prior_declaration', 'א', 'tabu_extract'), instance('prior_declaration', 'ב')] }), [
+      'prior_declaration: paper "tabu_extract" on a type without papers',
+    ]);
+  });
+});

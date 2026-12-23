@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { AGENT_TYPE_TABS, documentHash, functionHash, parseHash, routeHash, sectionHash, stageHash } from '../web/src/components/admin/routePaths.js';
+import { AGENT_TYPE_TABS, checkHash, documentHash, functionHash, parseHash, routeHash, sectionHash, stageHash } from '../web/src/components/admin/routePaths.js';
 
 // openspec `agent-type-model-settings`: the open tab of the agent type screen is part of the address.
 
@@ -49,7 +49,7 @@ test('the variables tab has its own address, and a refresh lands on it', () => {
 
 // "The screen has tabs" and "Every document type card has its own address".
 test('the documents tab is the third tab and has its own address, with and without a document type', () => {
-  assert.deepEqual([...AGENT_TYPE_TABS], ['prompt', 'variables', 'documents', 'stages', 'functions', 'models', 'forms']);
+  assert.deepEqual([...AGENT_TYPE_TABS], ['prompt', 'variables', 'documents', 'stages', 'checks', 'functions', 'models', 'forms']);
   const hash = routeHash({ screen: 'agentType', agentType: 'declaration_of_capital', tab: 'documents' });
   assert.equal(hash, '#/agents/declaration_of_capital/documents');
   assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'declaration_of_capital', tab: 'documents' });
@@ -83,8 +83,27 @@ test('the stages tab is the fourth tab and has its own address, with and without
 });
 
 // openspec `admin-agent-type-page`, "The screen has tabs" and "Every function card has its own address".
-test('the functions tab is between the stages tab and the models tab and has its own address, with and without a function', () => {
-  assert.equal(AGENT_TYPE_TABS.indexOf('functions'), AGENT_TYPE_TABS.indexOf('stages') + 1);
+// "The screen has a code checks tab" and "Every code check card has its own address".
+test('the code checks tab is after the stages tab and has its own address, with a check, with a stage and with none', () => {
+  assert.equal(AGENT_TYPE_TABS.indexOf('checks'), AGENT_TYPE_TABS.indexOf('stages') + 1);
+  const hash = routeHash({ screen: 'agentType', agentType: 'annual_report_assistant', tab: 'checks' });
+  assert.equal(hash, '#/agents/annual_report_assistant/checks');
+  assert.deepEqual(parseHash(hash), { screen: 'agentType', agentType: 'annual_report_assistant', tab: 'checks' });
+  // One card: the id of the check.
+  const card = checkHash('declaration_of_capital', 'set_company_in_quote');
+  assert.equal(card, '#/agents/declaration_of_capital/checks/set_company_in_quote');
+  assert.deepEqual(parseHash(card), { screen: 'agentType', agentType: 'declaration_of_capital', tab: 'checks', section: 'set_company_in_quote' });
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'declaration_of_capital', tab: 'checks', section: 'set_company_in_quote' }), card);
+  // One group: the key of its stage.
+  const group = checkHash('annual_report_assistant', 'file_classification');
+  assert.equal(group, '#/agents/annual_report_assistant/checks/file_classification');
+  assert.equal(routeHash(parseHash(group)), group);
+  // A check belongs to the code checks tab only: another tab drops it.
+  assert.equal(routeHash({ screen: 'agentType', agentType: 'x', tab: 'models', section: 'set_company_in_quote' }), '#/agents/x/models');
+});
+
+test('the functions tab is between the code checks tab and the models tab and has its own address, with and without a function', () => {
+  assert.equal(AGENT_TYPE_TABS.indexOf('functions'), AGENT_TYPE_TABS.indexOf('checks') + 1);
   assert.equal(AGENT_TYPE_TABS.indexOf('models'), AGENT_TYPE_TABS.indexOf('functions') + 1);
   const hash = routeHash({ screen: 'agentType', agentType: 'annual_report_assistant', tab: 'functions' });
   assert.equal(hash, '#/agents/annual_report_assistant/functions');

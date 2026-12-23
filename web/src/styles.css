@@ -7898,6 +7898,31 @@ div.llm-query-item > .llm-query-item-text {
 .agent-type-uses-shared {
   margin: 0 0 12px;
 }
+/* The code checks tab: the name of the stage on a group header is a link, the tools of a check sit in one wrapping row. */
+.agent-type-check-stage {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--part-color) 55%, transparent);
+  text-underline-offset: 4px;
+}
+.agent-type-check-stage:hover {
+  text-decoration-color: currentColor;
+}
+.agent-type-check-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.agent-type-check-picker {
+  margin: 0;
+}
+/* The stages tab: the key of the code check of a stage is a link to its checks. */
+.agent-type-gate-link {
+  text-decoration: none;
+}
+.agent-type-gate-link:hover .badge {
+  border-color: var(--primary-2);
+}
 /* The functions tab: the name of a function as the code writes it, and the parts of its card. */
 .agent-type-function-name {
   unicode-bidi: isolate;

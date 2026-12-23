@@ -1548,6 +1548,44 @@ export interface AgentTypeFunctions {
   functions: AgentTypeFunction[];
 }
 
+/** One code check of a model answer, as the code checks tab shows it (openspec `admin-agent-type-page`, "A code check card shows what the check does"). */
+export interface AgentTypeCheck {
+  /** The id of the check: the key of its card and of its address. */
+  id: string;
+  /** Hebrew: a short name of what must hold. */
+  name: string;
+  /** Hebrew: one line on what the check checks. */
+  checks: string;
+  /** Planner only: the tools the check applies to, by the names this agent type offers them under. */
+  tools: string[];
+  outcome: { key: 'refuse_call' | 'drop' | 'reject_file' | 'answer_not_used' | 'info_only'; label: string };
+  reader: { key: 'model' | 'planner_and_client' | 'trace'; label: string };
+  /** The key the conversation trace lists the check under; null when it lists it under no key. */
+  traceKey: string | null;
+  fn: string;
+  /** The path of the file of the check in the repository. */
+  file: string;
+  /** The text of that file, as it is written. */
+  code: string;
+}
+
+/** The checks of one stage of an agent type. */
+export interface AgentTypeCheckGroup {
+  stage: string;
+  stageName: string;
+  /** The key of the code check of the stage (validate_… / verify_…). */
+  gate: string;
+  /** Planner only: the tools of this agent type that a check of the group names, in the order they are offered. */
+  tools: string[];
+  checks: AgentTypeCheck[];
+}
+
+/** The code checks of one agent type (GET /admin/agent-types/:agentType/checks), a group per stage in the order of the stages tab. */
+export interface AgentTypeChecks {
+  agentType: string;
+  groups: AgentTypeCheckGroup[];
+}
+
 /** One WhatsApp form of an agent type's questions (GET /admin/agent-types/:agentType/question-forms, openspec `whatsapp-question-forms`). */
 export interface QuestionForm {
   formKey: string;
@@ -2190,6 +2228,7 @@ export const api = {
   adminGetAgentTypeDocuments: (agentType: string) => request<AgentTypeDocuments>(`/admin/agent-types/${encodeURIComponent(agentType)}/documents`),
   adminGetAgentTypeStages: (agentType: string) => request<AgentTypeStages>(`/admin/agent-types/${encodeURIComponent(agentType)}/stages`),
   adminGetAgentTypeFunctions: (agentType: string) => request<AgentTypeFunctions>(`/admin/agent-types/${encodeURIComponent(agentType)}/functions`),
+  adminGetAgentTypeChecks: (agentType: string) => request<AgentTypeChecks>(`/admin/agent-types/${encodeURIComponent(agentType)}/checks`),
   adminGetLlmCall: (id: string) => request<{ call: LlmCallDetail }>(`/admin/llm-calls/${id}`),
   /** The raw request bodies of a planner call, loaded when the modal's raw-request section opens. */
   adminGetLlmCallPayload: (id: string) => request<LlmCallPayload>(`/admin/llm-calls/${id}/payload`),

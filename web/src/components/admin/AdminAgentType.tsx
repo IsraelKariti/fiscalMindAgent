@@ -6,6 +6,7 @@ import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
 import { SchemaBlock } from './AdminLlmStages';
 import { AgentTypeDocuments } from './AgentTypeDocuments';
+import { AgentTypeChecks } from './AgentTypeChecks';
 import { AgentTypeFunctions } from './AgentTypeFunctions';
 import { AgentTypeForms } from './AgentTypeForms';
 import { AgentTypeModels } from './AgentTypeModels';
@@ -42,7 +43,7 @@ function GroupHead({ title, desc, count }: { title: string; desc: string; count?
 }
 
 /** The open/closed sign of a card or a row: points to the side when closed, down when open. */
-const chevron = (
+export const chevron = (
   <svg className="agent-type-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M15 6l-6 6 6 6" />
   </svg>
@@ -470,6 +471,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
 
       {tab === 'documents' && state === 'ready' && <AgentTypeDocuments agentType={agentType} typeKey={section} />}
       {tab === 'stages' && state === 'ready' && <AgentTypeStages agentType={agentType} stageKey={section} />}
+      {tab === 'checks' && state === 'ready' && <AgentTypeChecks agentType={agentType} checkId={section} />}
       {tab === 'functions' && state === 'ready' && <AgentTypeFunctions agentType={agentType} functionName={section} />}
       {tab === 'models' && state === 'ready' && <AgentTypeModels agentType={agentType} />}
       {tab === 'forms' && state === 'ready' && <AgentTypeForms agentType={agentType} />}

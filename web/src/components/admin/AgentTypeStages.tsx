@@ -5,7 +5,7 @@ import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
 import { CopyLink, FoldCard } from './AdminAgentType';
 import { Pane, SchemaBlock } from './AdminLlmStages';
-import { documentHash, functionHash, routeHash, stageHash } from './route';
+import { checkHash, documentHash, functionHash, routeHash, stageHash } from './route';
 import { MODEL_LABELS } from './shared';
 
 interface Props {
@@ -203,7 +203,10 @@ function StageFacts({ agentType, stage }: { agentType: string; stage: AgentTypeS
       <dd data-stage-runs-when>{stage.runsWhen}</dd>
       <dt>{t.agentTypeStageGate}</dt>
       <dd>
-        <Key value={stage.gate} />
+        {/* The key of the code check leads to the group of this stage on the code checks tab. */}
+        <a className="agent-type-gate-link" href={checkHash(agentType, stage.purpose)} title={t.agentTypeStageGateLink} data-stage-gate-link={stage.purpose}>
+          <Key value={stage.gate} />
+        </a>
       </dd>
       <dt>{t.agentTypeStageTemperature}</dt>
       <dd>

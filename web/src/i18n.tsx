@@ -1044,6 +1044,7 @@ const he = {
     variables: 'משתנים',
     documents: 'מסמכים',
     stages: 'שלבים',
+    checks: 'בדיקות קוד',
     functions: 'פונקציות',
     models: 'מודלים',
     forms: 'טפסי וואטסאפ',
@@ -1211,6 +1212,23 @@ const he = {
   agentTypeStageDocumentTypeNote: 'לשלב הזה יש הנחיות נפרדות לכל סוג מסמך. בחרו סוג מסמך כדי לראות את ההנחיות, המשתנים והתשובה שלו. המשתנים המסומנים בצהוב מתמלאים בכל קריאה.',
   agentTypeStageUsesShared: 'לסוג הזה אין הוראות משלו. מוצגות ההוראות המשותפות, שלפיהן הקובץ נבדק.',
   agentTypeStageDocumentLink: 'לכרטיס של סוג המסמך',
+  // The code checks tab (openspec `admin-agent-type-page`, "The screen has a code checks tab").
+  agentTypeChecksIntro:
+    'הבדיקות שהקוד מריץ על תשובה של מודל לפני שמשתמשים בה. קבוצה לכל שלב, וכרטיס לכל בדיקה: מה היא בודקת, מה קורה כשהיא נכשלת, והקוד שלה. כל בדיקה היא קובץ אחד, והכרטיס מציג את הקובץ כמו שהוא. בדיקות של טקסט שהגיע מהלקוח ולא ממודל לא מוצגות כאן. לקריאה בלבד.',
+  agentTypeChecksLoadFailed: 'טעינת הבדיקות נכשלה.',
+  agentTypeCheckNotFound: 'הקישור מפנה לבדיקה שלא קיימת אצל סוג הסוכן הזה:',
+  agentTypeCheckGate: 'בדיקת הקוד של השלב:',
+  agentTypeCheckStageLink: 'לכרטיס של השלב',
+  agentTypeCheckToolPicker: 'הצגת הבדיקות של כלי',
+  agentTypeCheckAllTools: 'כל הכלים',
+  agentTypeCheckTools: 'הכלים שהבדיקה חלה עליהם',
+  agentTypeCheckOutcome: 'מה קורה כשהבדיקה נכשלת',
+  agentTypeCheckReader: 'מי קורא את טקסט הכישלון',
+  agentTypeCheckTraceKey: 'השם של הבדיקה במעקב השיחה',
+  agentTypeCheckCode: 'הקוד של הבדיקה',
+  agentTypeCheckFile: 'הקובץ:',
+  agentTypeCheckCopyCode: 'העתקת הקוד',
+  agentTypeStageGateLink: 'לבדיקות של השלב',
   // The functions tab (openspec `admin-agent-type-page`, "The screen has a functions tab").
   agentTypeFunctionsIntro:
     'הפונקציות בקוד שבונות ערכים של משתנים בהנחיות של השלבים. כרטיס לכל פונקציה: מי משתמש בה, מה היא קוראת, דוגמה לערך שהיא מחזירה, והקוד שלה. הפונקציות של מתכנן השיחה עדיין לא מוצגות כאן. לקריאה בלבד.',

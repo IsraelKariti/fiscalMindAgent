@@ -32,16 +32,16 @@ For every task of this group: each rule becomes one function in its own file und
 
 - [x] 4.1 Add `src/agents/shared/agentTypeChecks.ts` (`describeAgentTypeChecks`) as in design decision 6; verify with `tests/agentTypeChecks.test.ts`: six groups for the capital type and five for the annual report type, tool names of each type, no stated-cost check on the annual report type, the code of `set_company_in_quote` holds both of its texts, `set_company_recognised` has the outcome "never fails"
 - [x] 4.2 Add `GET /api/admin/agent-types/:agentType/checks` (`src/api/admin.ts`, `src/api/router.ts`) behind `requireAdmin`; verify that an admin gets the groups, a non-admin is refused and `no_such_type` is answered 404
-- [ ] 4.3 Extend `scripts/copyPromptAssets.mjs` to copy the three `checks` folders; verify by running `npm run build` and reading the checks through `dist/` (the code of a check equals the one of the development run)
+- [x] 4.3 Extend `scripts/copyPromptAssets.mjs` to copy the three `checks` folders; verify by running `npm run build` and reading the checks through `dist/` (the code of a check equals the one of the development run)
 
 ## 5. The tab
 
-- [ ] 5.1 `web/src/components/admin/routePaths.ts`: add `checks` to `AGENT_TYPE_TABS` after `stages`, add `checkHash`, parse and write `#/agents/<type>/checks[/<id>]`; verify with new cases in `tests/adminRoute.test.ts`
-- [ ] 5.2 `web/src/api.ts` and `web/src/i18n.tsx`: the types, the request and the Hebrew texts of the tab (tab name "בדיקות קוד", opening note, labels, the "not found" note); verify `npm run typecheck` and `npm run build:gui` pass
-- [ ] 5.3 Add `web/src/components/admin/AgentTypeChecks.tsx`: the groups with their headers, the cards with the code of the file and its path, the tool picker of the planner group, the copy and copy-link controls; wire it in `AdminAgentType.tsx`; verify in a browser on both agent types: groups closed at first, a group opens, a card opens and shows every part, the picker narrows the planner group
-- [ ] 5.4 Addresses: a check id opens its group and its card, scrolled into view and marked; a stage key opens its group; an unknown id shows the "not found" note; leaving the tab drops the id; verify each in a browser, with a refresh
-- [ ] 5.5 `AgentTypeStages.tsx`: make the code check key a link to the group of the stage on the new tab; verify in a browser that `validate_file_split` opens `#/agents/declaration_of_capital/checks/file_splitting`
-- [ ] 5.6 Check the tab in a 1440 pixel window and a 1920 pixel window, in Hebrew, right to left, with the code left to right; verify the tab row with seven tabs (eight on the annual report type) still fits (`tests/tabFit.test.ts` passes)
+- [x] 5.1 `web/src/components/admin/routePaths.ts`: add `checks` to `AGENT_TYPE_TABS` after `stages`, add `checkHash`, parse and write `#/agents/<type>/checks[/<id>]`; verify with new cases in `tests/adminRoute.test.ts`
+- [x] 5.2 `web/src/api.ts` and `web/src/i18n.tsx`: the types, the request and the Hebrew texts of the tab (tab name "בדיקות קוד", opening note, labels, the "not found" note); verify `npm run typecheck` and `npm run build:gui` pass
+- [x] 5.3 Add `web/src/components/admin/AgentTypeChecks.tsx`: the groups with their headers, the cards with the code of the file and its path, the tool picker of the planner group, the copy and copy-link controls; wire it in `AdminAgentType.tsx`; verify in a browser on both agent types: groups closed at first, a group opens, a card opens and shows every part, the picker narrows the planner group
+- [x] 5.4 Addresses: a check id opens its group and its card, scrolled into view and marked; a stage key opens its group; an unknown id shows the "not found" note; leaving the tab drops the id; verify each in a browser, with a refresh
+- [x] 5.5 `AgentTypeStages.tsx`: make the code check key a link to the group of the stage on the new tab; verify in a browser that `validate_file_split` opens `#/agents/declaration_of_capital/checks/file_splitting`
+- [x] 5.6 Check the tab in a 1440 pixel window and a 1920 pixel window, in Hebrew, right to left, with the code left to right; verify the tab row with seven tabs (eight on the annual report type) still fits (`tests/tabFit.test.ts` passes)
 
 ## 6. Docs and final checks
 

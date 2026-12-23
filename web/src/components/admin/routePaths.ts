@@ -15,6 +15,9 @@
  *   #/agents/:agentType/documents/:type  one agent type, documents tab, opened on one document type (`generic` = the shared instructions)
  *   #/agents/:agentType/stages           one agent type, stages tab: every kind of request it sends to a model
  *   #/agents/:agentType/stages/:stage    one agent type, stages tab, opened on one stage (its key, for example `file_classification`)
+ *   #/agents/:agentType/checks           one agent type, code checks tab: the code checks of the model answers, a group per stage
+ *   #/agents/:agentType/checks/:id       one agent type, code checks tab, opened on one check (its id, for example `set_company_in_quote`)
+ *                                        or on the group of one stage (its key, for example `file_classification`)
  *   #/agents/:agentType/functions        one agent type, functions tab: the functions that build the values of the stage variables
  *   #/agents/:agentType/functions/:name  one agent type, functions tab, opened on one function (its name, for example `catalogLines`)
  *   #/agents/:agentType/models           one agent type, models tab: the model of each stage
@@ -58,7 +61,7 @@ export type AdminRoute =
   | { screen: 'settings' };
 
 /** The tabs of the agent type screen, in the order the screen shows them (openspec `admin-agent-type-page`, "The screen has tabs"); no tab in the address = the prompt tab. */
-export const AGENT_TYPE_TABS = ['prompt', 'variables', 'documents', 'stages', 'functions', 'models', 'forms'] as const;
+export const AGENT_TYPE_TABS = ['prompt', 'variables', 'documents', 'stages', 'checks', 'functions', 'models', 'forms'] as const;
 export type AgentTypeTab = (typeof AGENT_TYPE_TABS)[number];
 
 /**
@@ -90,6 +93,16 @@ export function stageHash(agentType: string, stageKey: string): string {
 }
 
 /**
+ * The address of one card of the code checks tab (openspec `admin-agent-type-page`,
+ * "Every code check card has its own address"): the id of the check, which also
+ * names its file (CLAUDE.md, "Code check links"). The key of a stage in place
+ * of a check id is the address of the group of that stage.
+ */
+export function checkHash(agentType: string, checkId: string): string {
+  return `#/agents/${encodeURIComponent(agentType)}/checks/${encodeURIComponent(checkId)}`;
+}
+
+/**
  * The address of one card of the functions tab (openspec `admin-agent-type-page`,
  * "Every function card has its own address"): the name of the function as the
  * code writes it, which is also the name of its file (CLAUDE.md, "Function links").
@@ -111,10 +124,11 @@ export function routeHash(route: AdminRoute): string {
     case 'agents':
       return '#/agents';
     case 'agentType':
-      // A section belongs to the prompt tab, a document type to the documents tab, a stage to the stages tab, a function to the functions tab: another tab drops it.
+      // A section belongs to the prompt tab, a document type to the documents tab, a stage to the stages tab, a check to the code checks tab, a function to the functions tab: another tab drops it.
       if (route.section && (route.tab ?? 'prompt') === 'prompt') return sectionHash(route.agentType, route.section);
       if (route.section && route.tab === 'documents') return documentHash(route.agentType, route.section);
       if (route.section && route.tab === 'stages') return stageHash(route.agentType, route.section);
+      if (route.section && route.tab === 'checks') return checkHash(route.agentType, route.section);
       if (route.section && route.tab === 'functions') return functionHash(route.agentType, route.section);
       return `#/agents/${encodeURIComponent(route.agentType)}${route.tab && route.tab !== 'prompt' ? `/${route.tab}` : ''}`;
     case 'usage':
@@ -181,7 +195,7 @@ export function parseHash(hash: string): AdminRoute {
     if (!parts[1]) return { screen: 'agents' };
     if (parts[2] === 'models' || parts[2] === 'variables' || parts[2] === 'forms') return { screen: 'agentType', agentType: parts[1], tab: parts[2] };
     if (parts[2] === 'prompt' && parts[3]) return { screen: 'agentType', agentType: parts[1], section: parts[3] };
-    if (parts[2] === 'documents' || parts[2] === 'stages' || parts[2] === 'functions') return { screen: 'agentType', agentType: parts[1], tab: parts[2], ...(parts[3] ? { section: parts[3] } : {}) };
+    if (parts[2] === 'documents' || parts[2] === 'stages' || parts[2] === 'checks' || parts[2] === 'functions') return { screen: 'agentType', agentType: parts[1], tab: parts[2], ...(parts[3] ? { section: parts[3] } : {}) };
     return { screen: 'agentType', agentType: parts[1] };
   }
   // A workspace deep link (#/as/:email/agents/:instanceId/clients/:clientId)

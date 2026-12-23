@@ -243,7 +243,7 @@ The server SHALL return the document only when the step is about a received file
 - **THEN** the server sends it as a download, never inline
 
 ### Requirement: Per-file LLM call rows name their file
-Every LLM call that reads one received file (today: the file-splitting, file-classification and document-extraction stages) SHALL record which file it read, as the file's id, alongside the call. An LLM call that reads no single file (for example the message-drafting or questionnaire stages) SHALL record no file.
+Every LLM call that reads one received file (today: the file-splitting, file-classification and document-extraction stages, and the injection-detection stage when it screens a file) SHALL record which file it read, as the file's id, alongside the call. An LLM call that reads no single file (for example the message-drafting or questionnaire stages, and the injection-detection stage when it screens the text of a message or of a form) SHALL record no file.
 
 In the trace (the workspace conversation tab under impersonation, with the LLM-calls toggle on), the stage chip of a call that recorded a file SHALL show, after the stage name, the label of that file as the timeline labels the same file's attachment chip: the file's display name when it has one, otherwise its original name, and for a child cut out of a multi-document PDF the original's label followed by the page range (for example "Extract Document · scan.pdf · pages 3-5"). When the recorded file no longer exists in the client's files, the chip SHALL show the file's stored name if the server still has it, otherwise the plain stage name. Clicking the chip SHALL still open the same call detail modal as today.
 
@@ -262,6 +262,14 @@ The file name adds no new audience: it is served only through the admin-only con
 #### Scenario: Labelled child
 - **WHEN** a split child later receives the display name "אישור יתרות - בנק לאומי" and the admin reopens the trace
 - **THEN** the child's `Extract Document` chip reads the display name, then the original's name and page range, like the child's attachment chip
+
+#### Scenario: File screen call
+- **WHEN** a client sends "harel.pdf" and the injection-detection stage screens that file
+- **THEN** that call's chip reads "Injection Detection LLM · harel.pdf", and the call detail modal shows the file beside the details
+
+#### Scenario: Message screen call
+- **WHEN** the injection-detection stage screens the text of a client's WhatsApp message
+- **THEN** that call's chip shows only the stage name
 
 #### Scenario: Call without a file
 - **WHEN** the admin views a `Planner` chip
@@ -1262,3 +1270,24 @@ A planner call recorded before this change still holds a `FILES` section; it SHA
 #### Scenario: Older recorded call
 - **WHEN** a planner call recorded before this change is opened
 - **THEN** its `FILES` section shows a card per message with inner cards per file, as before
+
+### Requirement: The adapter steps of a per-file call record that file
+The code steps that the call path records around one LLM call (`translate_request`, `restore_answer`, `fallback_model` and `api_key_switch`) SHALL record, as their target, the received file the call reads, when the call reads one received file. The adapter steps of a call that reads no single file SHALL record no target, as today. What each step records in its details SHALL NOT change. Steps recorded before this requirement existed are not rewritten and keep no target.
+
+Such a step is then a step about a received file: its step detail modal SHALL show the document beside the details, as for every other file step.
+
+#### Scenario: Classification call
+- **WHEN** the file-classification stage reads "harel.pdf" on a provider whose adapter changes the request and the answer
+- **THEN** the `translate_request` step before the call and the `restore_answer` step after it both have "harel.pdf" as their target
+
+#### Scenario: Backup model
+- **WHEN** the document-extraction call of "harel.pdf" fails on the primary model and goes to the backup
+- **THEN** the `fallback_model` step has "harel.pdf" as its target
+
+#### Scenario: Planner call
+- **WHEN** the planner stage runs, with its own `translate_request` step
+- **THEN** that step has no target
+
+#### Scenario: Old step
+- **WHEN** the admin opens a `translate_request` step of a classification call recorded before this change
+- **THEN** the step has no target and its modal shows the details alone

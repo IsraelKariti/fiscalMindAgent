@@ -11,7 +11,7 @@ For every task of this group: the new cases compare the full refusal text with a
 - [x] 2.2 Pin every rule of the file check (`verifyChecks.ts`, `spouseIdentity.ts`, the `documentTypes/` modules) in `tests/verifyChecks.test.ts` and `tests/spouseIdentity.test.ts`; verify the same
 - [ ] 2.3 Pin every rule of `decisionSchema.ts` and `vehicleDeclaration.ts`, and for each tool one case with two broken rules that pins which rule answers; verify the same
 - [ ] 2.4 Pin every rule of `decisionJudge.ts`, `fileTies.ts`, `standaloneStep.ts` and the `tool_calls` and `ending` texts of `plan.ts`; verify the same
-- [ ] 2.5 Pin every rule of `annualReport/tools/*.ts` in `tests/annualReportTools.test.ts`, with one two-rule case per tool; verify the same
+- [x] 2.5 Pin every rule of `annualReport/tools/*.ts` in `tests/annualReportTools.test.ts`, with one two-rule case per tool; verify the same
 
 ## 3. Move every check to its own file (no behavior change)
 

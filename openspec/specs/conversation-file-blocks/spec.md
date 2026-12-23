@@ -11,6 +11,8 @@ A trace row of the conversation timeline (an LLM call row or a code step row) SH
 - a code step row belongs to the file that is its recorded target;
 - a code step row whose recorded target is a document list item belongs to the one received file its recorded details name (today: `verify_extraction`, `document.verified`, `document.verification_failed` after a failed check, `client.spouse_inferred`).
 
+One kind of row is an exception: a tool-call step (a step named after a planner tool, for example `tie_file`) that recorded a planner run SHALL belong to no file. It belongs to its run (capability `conversation-step-blocks`). A tool-call step that recorded no run, as every such step recorded before runs were recorded, SHALL belong to its file as above.
+
 A row SHALL belong to a file only when that file is one of the client's files that the timeline knows. A row that recorded no file, or a file the timeline does not know, SHALL belong to no file. A message bubble and a discarded draft SHALL belong to no file. The timeline SHALL never guess the file of a row from its time or from the rows around it.
 
 #### Scenario: Per-file call
@@ -18,8 +20,16 @@ A row SHALL belong to a file only when that file is one of the client's files th
 - **THEN** its row belongs to "harel.pdf"
 
 #### Scenario: Step with a file target
-- **WHEN** a `validate_classification` step and a `tie_file` step have the file "harel.pdf" as their target
-- **THEN** both rows belong to "harel.pdf"
+- **WHEN** a `validate_classification` step has the file "harel.pdf" as its target
+- **THEN** its row belongs to "harel.pdf"
+
+#### Scenario: Tool-call step of a run
+- **WHEN** a `tie_file` step has the file "harel.pdf" as its target and recorded its planner run
+- **THEN** its row belongs to no file
+
+#### Scenario: Old tool-call step
+- **WHEN** a `tie_file` step has the file "harel.pdf" as its target and was recorded before steps recorded their run
+- **THEN** its row belongs to "harel.pdf"
 
 #### Scenario: Verification step
 - **WHEN** a `verify_extraction` step has a document list item as its target and its details name the file "harel.pdf"
@@ -38,14 +48,14 @@ A row SHALL belong to a file only when that file is one of the client's files th
 - **THEN** its row belongs to no file
 
 ### Requirement: The rows of a file are shown in the file's block
-While the **by file** toggle is on, the timeline SHALL show every trace row that belongs to a file inside that file's block, and SHALL NOT show that row in the main list. A file block is one bordered card, visually separate from the rows around it. Inside a block the rows SHALL be in time order, by the same ordering rule as the main list, and each row SHALL look and behave exactly as it does in the main list: the same chip or step row, the same modal on click, the same cost pill, the same warning and error styles, the same chips of cut-out files under a `validate_file_split` row.
+While the **grouped** toggle is on, the timeline SHALL show every trace row that belongs to a file inside that file's block, and SHALL NOT show that row in the main list. A file block is one bordered card, visually separate from the rows around it. Inside a block the rows SHALL be in time order, by the same ordering rule as the main list, and each row SHALL look and behave exactly as it does in the main list: the same chip or step row, the same modal on click, the same cost pill, the same warning and error styles, the same chips of cut-out files under a `validate_file_split` row. The adapter steps of a call of the block are held under the call's row, as the capability `conversation-step-blocks` says.
 
 A block SHALL hold only the rows the trace toggles show. With the **LLM calls** toggle off, a block holds no call rows; with the **code steps** toggle off, it holds no step rows. A file whose rows are all hidden by the toggles SHALL have no block, except as the next requirement says for a split file.
 
-The block of a file SHALL sit in the main list at the place of the earliest row shown in it, or in a block inside it. Every row that belongs to no file SHALL stay in the main list, in time order, as today. Message bubbles, their attachment chips, the message count and the "copy conversation" text SHALL NOT change.
+The block of a file SHALL sit in the main list at the place of the earliest row shown in it, or in a block inside it. A row that belongs to no file SHALL NOT be in a file block; where it shows is set by the capability `conversation-step-blocks`. Message bubbles, their attachment chips, the message count and the "copy conversation" text SHALL NOT change.
 
 #### Scenario: Two files processed at the same time
-- **WHEN** a client sends "leumi.pdf" and "harel.pdf" in one turn, their rows are recorded mixed in time, and the admin has the LLM calls, code steps and by file toggles on
+- **WHEN** a client sends "leumi.pdf" and "harel.pdf" in one turn, their rows are recorded mixed in time, and the admin has the LLM calls, code steps and grouped toggles on
 - **THEN** the timeline shows the client's message, then one block "leumi.pdf" with all rows of that file, then one block "harel.pdf" with all rows of that file, and no row of either file outside its block
 
 #### Scenario: A file sent while another is still processed
@@ -54,11 +64,11 @@ The block of a file SHALL sit in the main list at the place of the earliest row 
 
 #### Scenario: Rows from a later run
 - **WHEN** the planner ties "harel.pdf" to a list item in a run two minutes after the file was classified, and the file's content is then read and checked
-- **THEN** the `tie_file` row, the `File Content Extraction` call and the `verify_extraction` row are inside the "harel.pdf" block, after the classification rows
+- **THEN** the `File Content Extraction` call and the `verify_extraction` row are inside the "harel.pdf" block, after the classification rows, and the `tie_file` row is inside the block of its run
 
 #### Scenario: Rows about no file stay
 - **WHEN** the same turn recorded a `Planner` call and a `validate_message` step
-- **THEN** both show in the main list, at their time, outside every block
+- **THEN** both stay outside every file block; they show in the block of their run
 
 #### Scenario: Only code steps shown
 - **WHEN** the code steps toggle is on and the LLM calls toggle is off
@@ -77,7 +87,7 @@ When a part has a shown row and the original has none, the original's block SHAL
 
 #### Scenario: Split into three parts
 - **WHEN** "scan.pdf" was split into three parts, each part was classified, and one part was tied, read and checked
-- **THEN** the timeline shows one block "scan.pdf" that holds the screen rows, the `File Splitting` call and the `validate_file_split` row with its three chips, and then three blocks, one per part, each with the classification rows of that part; the tied part's block also holds its `tie_file`, `File Content Extraction` and `verify_extraction` rows
+- **THEN** the timeline shows one block "scan.pdf" that holds the screen rows, the `File Splitting` call and the `validate_file_split` row with its three chips, and then three blocks, one per part, each with the classification rows of that part; the tied part's block also holds its `File Content Extraction` and `verify_extraction` rows, and the `tie_file` row is in the block of its run
 
 #### Scenario: Classification rows of the parts do not mix
 - **WHEN** the three parts were classified one after another
@@ -124,26 +134,30 @@ The top line SHALL also carry a control that opens the file in the file viewer t
 - **WHEN** the admin moves focus to the top line of a block and presses Enter
 - **THEN** the block closes or opens
 
-### Requirement: A by file toggle turns the blocks on and off
-The trace toolbar of the workspace conversation tab SHALL show a toggle labelled "לפי קובץ", beside the other trace toggles, while the **LLM calls** toggle or the **code steps** toggle is on. It SHALL be on the first time an admin opens the trace in a browser, and its last position SHALL be remembered per browser, as the other trace toggles are.
+### Requirement: A grouped toggle turns the blocks on and off
+The trace toolbar of the workspace conversation tab SHALL show one toggle labelled "מקובץ", beside the other trace toggles, while the **LLM calls** toggle or the **code steps** toggle is on. It is the one toggle of every kind of block: the file blocks of this capability, and the message blocks, the run blocks and the held adapter steps of the capability `conversation-step-blocks`. It SHALL be on the first time an admin opens the trace in a browser, and its last position SHALL be remembered per browser, as the other trace toggles are. A browser that stored a position for the earlier "לפי קובץ" toggle SHALL keep that position for this toggle.
 
-With the toggle off, the timeline SHALL show no file block and every trace row SHALL show in the main list in time order, exactly as before this capability existed. The toggle SHALL NOT change which rows are shown, only where they are shown.
+With the toggle off, the timeline SHALL show no block of any kind and every trace row SHALL show in the main list in time order, exactly as before blocks existed. The toggle SHALL NOT change which rows are shown, only where they are shown.
 
 #### Scenario: First time on
-- **WHEN** an admin opens the trace in a browser that never stored a by file choice, with the code steps toggle on
-- **THEN** the by file toggle is shown and is on, and the rows of each file are in blocks
+- **WHEN** an admin opens the trace in a browser that never stored a grouped choice, with the code steps toggle on
+- **THEN** the grouped toggle is shown and is on, and the rows of each file are in blocks
 
 #### Scenario: Turned off
-- **WHEN** the admin turns the by file toggle off
+- **WHEN** the admin turns the grouped toggle off
 - **THEN** every trace row shows in the main list in time order, and no block is shown
 
 #### Scenario: Remembered position
-- **WHEN** the admin turns the by file toggle off, reloads the page and reopens a client's conversation tab
-- **THEN** the by file toggle is still off
+- **WHEN** the admin turns the grouped toggle off, reloads the page and reopens a client's conversation tab
+- **THEN** the grouped toggle is still off
+
+#### Scenario: Earlier choice kept
+- **WHEN** an admin turned the "לפי קובץ" toggle off before this change, and opens the trace after it
+- **THEN** the grouped toggle is off
 
 #### Scenario: Only planner calls shown
 - **WHEN** the planner calls toggle is on and the LLM calls and code steps toggles are off
-- **THEN** the by file toggle is not shown
+- **THEN** the grouped toggle is not shown
 
 ### Requirement: A jump to a file opens the blocks that hide it
 When "show in conversation" targets a file whose place in the timeline is inside a closed block (the chip of a cut-out part under the `validate_file_split` row), the timeline SHALL open that block, and every closed block around it, before it scrolls to the place and highlights it.
@@ -153,8 +167,8 @@ When "show in conversation" targets a file whose place in the timeline is inside
 - **THEN** the "scan.pdf" block opens, the timeline scrolls to the part's chip under the `validate_file_split` row, and the chip is highlighted for about two seconds
 
 ### Requirement: File blocks are shown to admins only
-File blocks and the by file toggle SHALL exist only where the trace exists today: for an admin viewing the workspace conversation tab. An accountant's session, and a staff member's session of an accountant, SHALL never see a file block or the toggle, and SHALL receive no new data because of this capability.
+File blocks and the grouped toggle SHALL exist only where the trace exists today: for an admin viewing the workspace conversation tab. An accountant's session, and a staff member's session of an accountant, SHALL never see a file block or the toggle, and SHALL receive no new data because of this capability.
 
 #### Scenario: Accountant
 - **WHEN** an accountant or one of their staff opens a client's conversation tab
-- **THEN** no file block and no by file toggle are shown, and the conversation looks as it does today
+- **THEN** no file block and no grouped toggle are shown, and the conversation looks as it does today

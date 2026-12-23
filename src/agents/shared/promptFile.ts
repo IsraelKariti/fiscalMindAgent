@@ -15,6 +15,20 @@ export function loadPrompt(url: URL): string {
 }
 
 /**
+ * Loads the source text of one function that builds the value of a stage
+ * variable (openspec `admin-agent-type-page`, "Every function that builds a
+ * variable value is its own file"): the `.ts` file of a `promptValues` folder,
+ * as it is written, for the functions tab of the admin's agent type screen.
+ * Dev (tsx) resolves into src/; production resolves into dist/src, where the
+ * build's copy step (scripts/copyPromptAssets.mjs) placed the file next to its
+ * compiled module. Read at module load by the registry
+ * (shared/stageVariables.ts), so a missing file stops the boot.
+ */
+export function loadValueSource(url: URL): string {
+  return readFileSync(url, 'utf8').replace(/\r\n/g, '\n').trimEnd();
+}
+
+/**
  * One section of the system instructions (openspec `admin-agent-type-page`,
  * "Every section of the system instructions is its own file"): the text of one
  * .md file. The id is the file name without `.md`; the admin's section links

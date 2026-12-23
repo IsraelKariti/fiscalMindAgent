@@ -1044,6 +1044,7 @@ const he = {
     variables: 'משתנים',
     documents: 'מסמכים',
     stages: 'שלבים',
+    functions: 'פונקציות',
     models: 'מודלים',
     forms: 'טפסי וואטסאפ',
   } as Record<string, string>,
@@ -1164,6 +1165,12 @@ const he = {
   agentTypeDocumentUsesShared: 'לסוג הזה אין הוראות משלו. הקובץ נבדק לפי ההוראות המשותפות.',
   agentTypeDocumentSharedLink: 'להוראות המשותפות',
   agentTypeDocumentNotFound: 'הקישור מפנה לסוג מסמך שלא קיים אצל סוג הסוכן הזה:',
+  // Who reads a catalog text (openspec `admin-agent-type-page`, "A catalog text names who reads it").
+  agentTypeDocumentReaders: 'מי קורא את הטקסט',
+  agentTypeDocumentPapersReaders: 'מי קורא את שמות הניירות ואת ההנחיות שלהם',
+  agentTypeDocumentReaderSection: 'קטע הקלט',
+  agentTypeDocumentFixedCopy: 'ההוראות של בדיקת הקובץ של הסוג הזה מכילות עותק קבוע של הטקסט הזה.',
+  agentTypeDocumentNoReaders: 'אף שלב ואף קוד לא קוראים את הטקסט הזה מהקטלוג.',
   // The stages tab (openspec `admin-agent-type-page`, "The screen has a stages tab").
   agentTypeStagesIntro:
     'כל סוגי הבקשות שהסוכן הזה שולח למודל. כרטיס לכל שלב: מתי הוא רץ, על איזה מודל, מה ההנחיות שלו ומה המודל צריך להחזיר. לקריאה בלבד.',
@@ -1184,13 +1191,39 @@ const he = {
   agentTypeStageAnswer: 'התשובה שהמודל מחזיר',
   agentTypeStageShownOn: {
     prompt: 'ההנחיות, הכלים והקלט של השלב הזה מוצגים במלואם בלשונית הפרומפט.',
-    documents: 'ההוראות והשדות של השלב הזה מוצגים בלשונית המסמכים, כרטיס לכל סוג מסמך.',
   } as Record<string, string>,
   agentTypeStageShownOnLink: {
     prompt: 'ללשונית הפרומפט',
-    documents: 'ללשונית המסמכים',
   } as Record<string, string>,
   agentTypeStageNotFound: 'הקישור מפנה לשלב שלא קיים אצל סוג הסוכן הזה:',
+  // A variable of a stage: where its value comes from and an example (openspec `admin-agent-type-page`).
+  agentTypeStageVariableOrigin: 'מקור הערך',
+  agentTypeStageVariableFunction: 'הפונקציה שבונה את הערך',
+  agentTypeStageExampleShow: 'הצגת דוגמה לערך',
+  agentTypeStageExampleHide: 'הסתרת הדוגמה',
+  agentTypeStageExampleEmpty: 'הערך ריק.',
+  agentTypeStageExampleEmptyForType: 'הערך ריק לסוג המסמך הזה.',
+  agentTypeExamplesFrom: 'הדוגמאות נבנו ללקוח חדש של סוג הסוכן הזה, עם רשימת המסמכים הראשונה שלו, לשנת המס',
+  agentTypeExampleRandom: 'ערך אקראי: משתנה בכל קריאה.',
+  agentTypeCopyExample: 'העתקת הדוגמה',
+  // The document type picker of the file check card.
+  agentTypeStageDocumentType: 'סוג המסמך',
+  agentTypeStageDocumentTypeNote: 'לשלב הזה יש הנחיות נפרדות לכל סוג מסמך. בחרו סוג מסמך כדי לראות את ההנחיות, המשתנים והתשובה שלו. המשתנים המסומנים בצהוב מתמלאים בכל קריאה.',
+  agentTypeStageUsesShared: 'לסוג הזה אין הוראות משלו. מוצגות ההוראות המשותפות, שלפיהן הקובץ נבדק.',
+  agentTypeStageDocumentLink: 'לכרטיס של סוג המסמך',
+  // The functions tab (openspec `admin-agent-type-page`, "The screen has a functions tab").
+  agentTypeFunctionsIntro:
+    'הפונקציות בקוד שבונות ערכים של משתנים בהנחיות של השלבים. כרטיס לכל פונקציה: מי משתמש בה, מה היא קוראת, דוגמה לערך שהיא מחזירה, והקוד שלה. הפונקציות של מתכנן השיחה עדיין לא מוצגות כאן. לקריאה בלבד.',
+  agentTypeFunctionsLoadFailed: 'טעינת הפונקציות נכשלה.',
+  agentTypeFunctionNotFound: 'הקישור מפנה לפונקציה שלא קיימת אצל סוג הסוכן הזה:',
+  agentTypeFunctionUsedBy: 'מי משתמש בפונקציה',
+  agentTypeFunctionReads: 'מה הפונקציה קוראת',
+  agentTypeFunctionExample: 'דוגמה לערך שהפונקציה מחזירה',
+  agentTypeFunctionExampleType: 'הדוגמה היא לסוג המסמך',
+  agentTypeFunctionExampleNone: 'אצל סוג הסוכן הזה אין סוג מסמך שנותן ערך: הערך תמיד ריק.',
+  agentTypeFunctionCode: 'הקוד של הפונקציה',
+  agentTypeFunctionFile: 'הקובץ:',
+  agentTypeFunctionCopyCode: 'העתקת הקוד',
 
   // Admin usage analytics (#/usage)
   adminUsageTab: 'עלויות',

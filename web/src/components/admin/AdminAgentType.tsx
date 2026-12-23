@@ -6,6 +6,7 @@ import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
 import { SchemaBlock } from './AdminLlmStages';
 import { AgentTypeDocuments } from './AgentTypeDocuments';
+import { AgentTypeFunctions } from './AgentTypeFunctions';
 import { AgentTypeForms } from './AgentTypeForms';
 import { AgentTypeModels } from './AgentTypeModels';
 import { AgentTypeStages } from './AgentTypeStages';
@@ -20,6 +21,7 @@ interface Props {
    * The section the address names (`#/agents/<agentType>/prompt/<section>`), or the input block with that id: opened, scrolled into view and marked.
    * On the documents tab it is the key of the document type the address names (`#/agents/<agentType>/documents/<typeKey>`).
    * On the stages tab it is the key of the stage the address names (`#/agents/<agentType>/stages/<stageKey>`).
+   * On the functions tab it is the name of the function the address names (`#/agents/<agentType>/functions/<functionName>`).
    */
   section?: string;
   /** Back to the list of agent types. */
@@ -457,7 +459,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
         {ui && <p className="muted">{t[ui.descriptionKey]}</p>}
       </section>
 
-      {/* The tabs: the prompt as it is sent, the variables of its fixed texts, its document types, its LLM stages, the models of this agent type, and the WhatsApp forms of its questions when it has any. */}
+      {/* The tabs: the prompt as it is sent, the variables of its fixed texts, its document types, its LLM stages, the functions that build the values of the stage variables, the models of this agent type, and the WhatsApp forms of its questions when it has any. */}
       <div className="client-tabs" role="tablist" aria-label={ui ? t[ui.nameKey] : agentType}>
         {AGENT_TYPE_TABS.filter((key) => key !== 'forms' || details?.hasQuestionForms || tab === 'forms').map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={`client-tab ${tab === key ? 'active' : ''}`} onClick={() => onTab(key)}>
@@ -468,6 +470,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
 
       {tab === 'documents' && state === 'ready' && <AgentTypeDocuments agentType={agentType} typeKey={section} />}
       {tab === 'stages' && state === 'ready' && <AgentTypeStages agentType={agentType} stageKey={section} />}
+      {tab === 'functions' && state === 'ready' && <AgentTypeFunctions agentType={agentType} functionName={section} />}
       {tab === 'models' && state === 'ready' && <AgentTypeModels agentType={agentType} />}
       {tab === 'forms' && state === 'ready' && <AgentTypeForms agentType={agentType} />}
 

@@ -1,7 +1,7 @@
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { LlmCallSpec } from '../../llm/llmCall.js';
 import { endFence, fence, makeFenceToken } from '../shared/promptSafety.js';
-import { getCatalogType } from './catalog.js';
+import { catalogLines } from './promptValues/catalogLines.js';
 import { buildFormIntakeSchema, type FormAnswer, type FormResolvableRow } from './formIntakeRules.js';
 
 /**
@@ -44,21 +44,8 @@ export const FORM_INTAKE_PROMPT = `אתה מנתח שאלון הצהרת הון 
 
 השב אך ורק לפי הסכמה שסופקה.`;
 
-/** The catalog lines the prompt shows — only rows still unresolved for this client. */
-export function catalogLines(rows: FormResolvableRow[], taxYear: number): string {
-  const year = String(taxYear);
-  return rows
-    .map((row) => {
-      const t = getCatalogType(row.typeKey);
-      if (!t) return `- ${row.typeKey}`;
-      const name = t.nameHe.replaceAll('{{tax_year}}', year);
-      const description = t.descriptionHe.replaceAll('{{tax_year}}', year);
-      // The papers of the type (openspec `document-papers`): the closed list an instance's paper_key comes from.
-      const papers = t.papers?.length ? `\n  ניירות (paper_key): ${t.papers.map((p) => `${p.key} = ${p.shortNameHe}`).join('; ')}` : '';
-      return `- ${t.key}: ${name} — ${description}${t.multiInstance ? '' : ' (מופע יחיד)'}${papers}`;
-    })
-    .join('\n');
-}
+// The catalog lines the prompt shows — only rows still unresolved for this client. Its own file: promptValues/catalogLines.ts.
+export { catalogLines };
 
 export interface FormIntakeCallInput {
   /** Sanitized question/answer pairs the client filled. */

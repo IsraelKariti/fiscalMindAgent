@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import { api, type AgentTypeDocumentType, type AgentTypeDocuments as AgentTypeDocumentsData } from '../../api';
+import { api, type AgentTypeDocumentReader, type AgentTypeDocumentType, type AgentTypeDocuments as AgentTypeDocumentsData } from '../../api';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
 import { CopyLink, FoldCard } from './AdminAgentType';
-import { documentHash } from './route';
+import { documentHash, stageHash } from './route';
 
 interface Props {
   agentType: string;
@@ -46,20 +46,75 @@ function Instructions({ text }: { text: string }) {
   );
 }
 
-/** The open body of one document type card: every text the models are told about the type. A part the type does not have is left out. */
-function TypeBody({ agentType, type }: { agentType: string; type: AgentTypeDocumentType }) {
+/**
+ * Under a catalog text, everything that reads it (openspec `admin-agent-type-page`, "A catalog text names who reads it"):
+ * every stage that gets the text from the catalog, as a link to its card on the stages tab, with the variable or the
+ * input section that carries the text; every code step that copies the text into a list item; and a note when the
+ * file check instructions of the type hold a fixed copy of the text.
+ */
+function Readers({ agentType, text, label, readers, fixedCopy }: { agentType: string; text: string; label?: string; readers: AgentTypeDocumentReader[]; fixedCopy?: boolean }) {
+  const { t } = useT();
+  return (
+    <div className="agent-type-readers" data-readers={text}>
+      <span className="agent-type-readers-label">{label ?? t.agentTypeDocumentReaders}:</span>
+      {readers.length === 0 && !fixedCopy && <span data-readers-none>{t.agentTypeDocumentNoReaders}</span>}
+      {readers.map((reader, i) =>
+        reader.kind === 'stage' ? (
+          <span key={i} className="agent-type-reader" data-reader={`${reader.purpose} ${reader.via}`}>
+            <a className="agent-type-place" href={stageHash(agentType, reader.purpose)}>
+              {reader.name}
+            </a>
+            {reader.via.startsWith('{{') ? (
+              <mark className="llm-placeholder" dir="ltr">
+                {reader.via}
+              </mark>
+            ) : (
+              <span>
+                {t.agentTypeDocumentReaderSection}{' '}
+                <span className="mono" dir="ltr">
+                  {reader.via}
+                </span>
+              </span>
+            )}
+          </span>
+        ) : (
+          <span key={i} className="agent-type-reader" data-reader="code">
+            {reader.label}
+          </span>
+        ),
+      )}
+      {fixedCopy && (
+        <span className="agent-type-readers-note" data-readers-fixed-copy>
+          {t.agentTypeDocumentFixedCopy}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The open body of one document type card: every text the models are told about the type, each with who reads it. A part the type does not have is left out. */
+function TypeBody({ agentType, type, readers }: { agentType: string; type: AgentTypeDocumentType; readers: AgentTypeDocumentsData['readers'] }) {
   const { t } = useT();
   return (
     <>
       <dl className="agent-type-facts">
         <dt>{t.agentTypeDocumentItemName}</dt>
-        <dd>{withVariables(type.itemName)}</dd>
+        <dd>
+          {withVariables(type.itemName)}
+          <Readers agentType={agentType} text="itemName" readers={readers.itemName} />
+        </dd>
         <dt>{t.agentTypeDocumentDescription}</dt>
-        <dd>{withVariables(type.description)}</dd>
+        <dd>
+          {withVariables(type.description)}
+          <Readers agentType={agentType} text="description" readers={readers.description} fixedCopy={type.fixedCopy.description} />
+        </dd>
         {type.hint && (
           <>
             <dt>{t.agentTypeDocumentHint}</dt>
-            <dd data-document-hint>{withVariables(type.hint)}</dd>
+            <dd data-document-hint>
+              {withVariables(type.hint)}
+              <Readers agentType={agentType} text="hint" readers={readers.hint} fixedCopy={type.fixedCopy.hint} />
+            </dd>
           </>
         )}
       </dl>
@@ -71,6 +126,9 @@ function TypeBody({ agentType, type }: { agentType: string; type: AgentTypeDocum
               {t.agentTypeDocumentPapers}
               <span className="agent-type-count">{type.papers.length}</span>
             </span>
+          </div>
+          <div className="agent-type-papers-readers">
+            <Readers agentType={agentType} text="papers" label={t.agentTypeDocumentPapersReaders} readers={readers.papers} />
           </div>
           <div className="agent-type-parts-list">
             {type.papers.map((paper) => (
@@ -239,7 +297,7 @@ export function AgentTypeDocuments({ agentType, typeKey }: Props) {
         {documents.types.map((type) => (
           <div key={type.key} data-document-type={type.key}>
             <FoldCard head={head(type.name, type.key)} sectionId={type.key} linked={type.key === linkedKey} openNow={type.key === linkedKey}>
-              <TypeBody agentType={agentType} type={type} />
+              <TypeBody agentType={agentType} type={type} readers={documents.readers} />
             </FoldCard>
           </div>
         ))}

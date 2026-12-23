@@ -61,8 +61,14 @@ Study `src/agents/declarationOfCapital/analyzeFile.ts` + `analyzeFileRules.ts` f
    The entry also needs its Hebrew for the stages tab of the agent type screen: `nameHe`,
    `noteHe` (one line on what the stage does) and `runsWhenHe` (when it runs), and a Hebrew
    meaning in `STAGE_PLACEHOLDER_MEANINGS` for every new `{{name}}` variable of its prompt
-   (`tests/agentTypeStages.test.ts` fails without it). The tab then shows the stage with no
-   frontend edit. A prompt text that differs per agent type goes through `TEXT_OF_AGENT_TYPE`
+   (`tests/agentTypeStages.test.ts` fails without it). Every new variable also needs an entry in
+   `STAGE_VARIABLES` (`src/agents/shared/stageVariables.ts`): a Hebrew line on where its value
+   comes from and how to build an example. When code builds the value, put that code in its own
+   file in a `promptValues` folder (one function per file, the file name is the function name),
+   call it from the request builder, and name it in the entry with its Hebrew note and its
+   `reads` list (`tests/stageVariables.test.ts` checks the list against what the function
+   returns; add the function to `VALUES` in that test). The stages tab and the functions tab
+   then show the stage and the function with no frontend edit. A prompt text that differs per agent type goes through `TEXT_OF_AGENT_TYPE`
    (`src/agents/shared/agentTypeStages.ts`), with the function the call site itself calls.
 6. **Injection layers for new untrusted input.** New attacker-controlled content passes the same
    three steps first: `runInjectionRegexStep` (`agents/shared/injectionScreen.ts`), the dedicated

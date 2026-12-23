@@ -69,8 +69,8 @@ export interface LlmStageDescription {
   nameHe: string;
   noteHe: string;
   runsWhenHe: string;
-  /** The tab of the agent type screen that already shows the instructions of this stage whole; the stages tab links there and shows no copy. */
-  shownOn?: 'prompt' | 'documents';
+  /** The tab of the agent type screen that already shows the instructions of this stage whole (the planner: the prompt tab); the stages tab links there and shows no copy. */
+  shownOn?: 'prompt';
   /** Where the call site lives. */
   file: string;
   /** The code gate that checks this stage's answer before anything uses it. */
@@ -238,7 +238,6 @@ const STAGES: StageStatic[] = [
     nameHe: 'בדיקת תוכן הקובץ',
     noteHe: 'קורא מהקובץ את הנתונים של סוג המסמך, כדי שהקוד יבדוק אם הקובץ מתאים לפריט.',
     runsWhenHe: 'אחרי שהמתכנן קשר קובץ לפריט ברשימה, ואחרי שמסמך הורד מאתר. קריאה אחת לכל קובץ שנקשר.',
-    shownOn: 'documents',
     file: 'src/agents/declarationOfCapital/verifyDocument.ts · verifyCollectedDocument, run per batch by verifyBatch — inline in the collecting planner cycle, or after a fetch delivery; one follow-up planner per batch (prompt + schema: documentTypes/<type>.ts, filled by extractionCall.ts)',
     gate: 'verify_extraction',
     // One variant per document type, each with its own answer schema; the generic one (ad-hoc rows) last.
@@ -252,8 +251,10 @@ const STAGES: StageStatic[] = [
  * What each `{{name}}` variable of the stage instructions stands for, in Hebrew,
  * as the stages tab of the agent type screen explains it (openspec
  * `admin-agent-type-page`, "A stage card shows what the stage sends"). The
- * variables of the planner and of the file check are explained on their own
- * tabs. A variable with no meaning here fails tests/agentTypeStages.test.ts.
+ * variables of the planner are explained on the variables tab, and those of
+ * the file check in EXTRACTION_PLACEHOLDER_MEANINGS (documentTypes/types.ts).
+ * Where the value of a variable comes from is in agents/shared/stageVariables.ts.
+ * A variable with no meaning here fails tests/agentTypeStages.test.ts.
  */
 export const STAGE_PLACEHOLDER_MEANINGS: Readonly<Record<string, string>> = {
   token: 'קוד אקראי שהקוד יוצר לכל קריאה. הוא מסמן איפה מתחיל ואיפה נגמר הטקסט שהגיע מהלקוח, כדי שהמודל יתייחס אליו כנתונים ולא כהוראות.',

@@ -7842,6 +7842,115 @@ div.llm-query-item > .llm-query-item-text {
 .agent-type-stage-shown-on {
   margin: 0;
 }
+/* One variable of a stage: its own small card, with its meaning, where its value comes from and its example. */
+.agent-type-stage-variable {
+  padding: 12px 14px;
+}
+.agent-type-stage-variable-name {
+  font-weight: 700;
+}
+.agent-type-stage-variable-meaning {
+  margin-block-start: 8px;
+}
+.agent-type-stage-variable-facts {
+  margin: 10px 0 0;
+  padding-block-start: 10px;
+  align-items: baseline;
+}
+.agent-type-stage-variable-example {
+  margin: 8px 0 0;
+}
+.agent-type-examples-note {
+  margin: 0 0 12px;
+}
+/* An example value: the text as the model receives it, in a box that scrolls. */
+.agent-type-page .agent-type-example-pane {
+  margin: 8px 0 0;
+}
+.agent-type-page .agent-type-example-pane > .llm-pane {
+  max-height: 45vh;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The document type picker of the file check card: the label, the list and the link to the type, in one row. */
+.agent-type-type-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+.agent-type-type-picker-label {
+  font-weight: 600;
+}
+.agent-type-type-picker select {
+  min-width: 260px;
+  max-width: 100%;
+}
+.agent-type-uses-shared {
+  margin: 0 0 12px;
+}
+/* The functions tab: the name of a function as the code writes it, and the parts of its card. */
+.agent-type-function-name {
+  unicode-bidi: isolate;
+}
+.agent-type-function-first-label {
+  margin-block-start: 0;
+}
+.agent-type-function-user {
+  gap: 8px;
+}
+.agent-type-reads {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+.agent-type-reads li + li {
+  margin-block-start: 4px;
+}
+.agent-type-page .agent-type-code-pane > .llm-pane {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88rem;
+  white-space: pre;
+  overflow-x: auto;
+}
+/* The documents tab: under a catalog text, who reads it. */
+.agent-type-readers {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-block-start: 8px;
+  font-size: 0.92em;
+}
+.agent-type-readers-label {
+  color: var(--text-muted);
+}
+.agent-type-reader {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--at-line-soft);
+  border-radius: 999px;
+  background: var(--bg-soft);
+}
+.agent-type-reader .agent-type-place {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: inherit;
+}
+.agent-type-reader .agent-type-place:hover {
+  text-decoration: underline;
+}
+.agent-type-readers-note {
+  flex-basis: 100%;
+  color: var(--text-muted);
+}
+.agent-type-papers-readers {
+  margin: 0 0 12px;
+}
 /* A variable inside a Hebrew line of the instructions: read left to right as one unit, so its brackets stay around its name. */
 .agent-type-doc-list .llm-placeholder {
   direction: ltr;

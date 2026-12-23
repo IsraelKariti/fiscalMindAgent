@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { injectionRegexLabels } from './injectionRegex.js';
 import { renderTemplate } from './promptFile.js';
 import { SHARED_PROMPT_TEXT } from './prompt/index.js';
@@ -56,10 +56,8 @@ export function sanitizeInline(text: string, maxLen = 300): string {
   return out;
 }
 
-/** Per-prompt random fence token; content can't forge a boundary it can't predict. */
-export function makeFenceToken(): string {
-  return randomBytes(4).toString('hex');
-}
+// Per-prompt random fence token; content can't forge a boundary it can't predict. Its own file: promptValues/makeFenceToken.ts.
+export { makeFenceToken } from './promptValues/makeFenceToken.js';
 
 /**
  * The planner's fence token of one client (openspec `planner-prompt-caching`):

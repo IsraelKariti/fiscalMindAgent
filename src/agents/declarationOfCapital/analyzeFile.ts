@@ -4,7 +4,11 @@ import type { GeminiUsage, LlmCallLogContext } from '../../llm/generate.js';
 import { runLlmCall, type LlmCallSpec } from '../../llm/llmCall.js';
 import { sanitizeInline } from '../shared/promptSafety.js';
 import { isSpreadsheetType } from '../shared/spreadsheetText.js';
-import { CAPITAL_DOCUMENT_CATALOG, getCatalogPaper, getCatalogType, isEmployerBound, isInstitutionBound } from './catalog.js';
+import { CAPITAL_DOCUMENT_CATALOG } from './catalog.js';
+import { classificationDocumentLines } from './promptValues/classificationDocumentLines.js';
+import { documentTypesBlock } from './promptValues/documentTypesBlock.js';
+import { employerBoundTypeKeys } from './promptValues/employerBoundTypeKeys.js';
+import { institutionBoundTypeKeys } from './promptValues/institutionBoundTypeKeys.js';
 import {
   CAPITAL_DOCUMENT_TYPE_VALUES,
   CapitalFileAnalysisSchema,
@@ -137,44 +141,16 @@ export interface AnalysisCallInput {
 
 /** The exact file_classification request — shared with the evals harness so it tests what the app sends. */
 export function buildAnalysisCall({ bytes, contentType, filename, requiredDocuments, taxYear, profile = CAPITAL_ANALYSIS_PROFILE }: AnalysisCallInput): LlmCallSpec {
-  const documentLines =
-    requiredDocuments.length > 0
-      ? requiredDocuments
-          .map((doc) => {
-            // Catalog rows carry an explicit valuation-date rule so date-dependent
-            // matching is judged per row, not only by the global year_context
-            // framing.
-            const catalogType = doc.type_key ? getCatalogType(doc.type_key) : undefined;
-            const dateRule = catalogType
-              ? catalogType.dateDependent
-                ? ` (${profile.dateRuleHe.replace('{{tax_year}}', String(taxYear))})`
-                : ' (אינו תלוי-תאריך)'
-              : '';
-            // Resolved catalog rows carry instance names/descriptions; restate
-            // the type's accepted document forms so matching recognizes every
-            // form the office accepts, not just the instance's wording.
-            const typeDescription = catalogType ? catalogType.descriptionHe.replaceAll('{{tax_year}}', String(taxYear)) : null;
-            const typeRule = typeDescription && typeDescription !== doc.description ? ` (מסמכים קבילים לסוג זה: ${typeDescription})` : '';
-            // Anatomy/lookalike hint (e.g. the vehicle-license field map) so
-            // classification recognizes the real document and rejects lookalikes.
-            const typeHint = catalogType?.analysisHintHe ? ` (${catalogType.analysisHintHe})` : '';
-            // The paper the item stands for (openspec `document-papers`), with
-            // the paper's own anatomy so a lookalike paper is not matched to it.
-            const paper = getCatalogPaper(doc.paper_key);
-            const paperRule = paper ? ` (נייר: ${paper.shortNameHe} — document_paper "${paper.key}"${paper.analysisHintHe ? `; ${paper.analysisHintHe}` : ''})` : '';
-            return `[id: ${doc.id}] ${doc.name}${doc.description ? ` — ${doc.description}` : ''}${paperRule}${typeRule}${typeHint}${dateRule}`;
-          })
-          .join('\n')
-      : '(אין מסמכים מוגדרים)';
   // Instructions + the required list (trusted) in the system turn; only the
   // bytes and the (untrusted) filename in the user turn.
   const systemInstruction = analysisPromptFor(profile)
-    .replace('{{documents}}', documentLines)
+    .replace('{{documents}}', classificationDocumentLines(requiredDocuments, taxYear, profile.dateRuleHe))
+    // A blank line before and after: the list stands as its own paragraph in the instructions.
     .replace('{{document_types}}', `\n${documentTypesBlock(profile.catalog, taxYear)}\n`)
     // The institution-bound types, from the catalog, so the prompt and the gate's filter cannot drift.
-    .replace('{{holdings_types}}', profile.catalog.filter((t) => isInstitutionBound(t.key)).map((t) => `"${t.key}"`).join(', '))
+    .replace('{{holdings_types}}', institutionBoundTypeKeys(profile.catalog))
     // The employer-bound types (funds opened per employer), from the catalog too.
-    .replace('{{employer_types}}', profile.catalog.filter((t) => isEmployerBound(t.key)).map((t) => `"${t.key}"`).join(', '))
+    .replace('{{employer_types}}', employerBoundTypeKeys(profile.catalog))
     .replace('{{tax_year}}', String(taxYear));
   return {
     purpose: 'file_classification',
@@ -191,22 +167,6 @@ export function buildAnalysisCall({ bytes, contentType, filename, requiredDocume
     responseJsonSchema: analysisJsonSchemaFor(profile.catalog),
     temperature: 0.1,
   };
-}
-
-/**
- * Files are also classified into a closed type (CAPITAL_DOCUMENT_TYPE_VALUES)
- * independent of the checklist, so the gate can reject a match to a row of a
- * different type.
- */
-function documentTypesBlock(catalog: AnalysisProfile['catalog'], taxYear: number): string {
-  const lines = catalog.map((t) => {
-    const name = t.nameHe.replaceAll('{{tax_year}}', String(taxYear));
-    // The papers of the type (openspec `document-papers`): the closed list document_paper comes from.
-    const papers = t.papers?.length ? `\n  ניירות (document_paper): ${t.papers.map((p) => `"${p.key}" = ${p.shortNameHe}`).join('; ')}` : '';
-    return `- "${t.key}": ${name}${papers}`;
-  });
-  lines.push('- "other": אף אחד מהסוגים שלמעלה');
-  return `סוגי המסמכים (document_type — השתמש אך ורק במפתחות אלה):\n${lines.join('\n')}\n\n- document_type: המפתח מהרשימה שמתאר מהו המסמך בפועל לפי תוכנו — בלי קשר לשאלה אם הוא נדרש. המסמך הנדרש שתתאים (matched_document_id) חייב להיות מאותו סוג.\n- document_paper: לסוג שמפורטים לו "ניירות" — מפתח הנייר שהקובץ הוא בפועל, מתוך ניירות אותו סוג בלבד (למשל נסח טאבו הוא "tabu_extract", לא "purchase_contract"). לסוג ללא ניירות, או כשהקובץ אינו אף אחד מניירות הסוג — null. שורה ברשימה שמצוין בה "נייר" מייצגת נייר אחד בלבד: קובץ שהוא נייר אחר של אותו נכס אינו תואם לה (matched_document_id: null).`;
 }
 
 export { CAPITAL_DOCUMENT_TYPE_VALUES };

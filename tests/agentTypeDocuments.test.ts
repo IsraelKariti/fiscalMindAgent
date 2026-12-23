@@ -110,6 +110,46 @@ describe('describeAgentTypeDocuments', () => {
     assert.equal(call.systemInstruction, filled);
   });
 
+  it('the mortgage entry: who reads its description and its recognition guidance', () => {
+    const stagesOf = (readers: typeof capital.readers.description) => readers.flatMap((r) => (r.kind === 'stage' ? [`${r.purpose} ${r.via}`] : []));
+    const codeSteps = (readers: typeof capital.readers.description) => readers.filter((r) => r.kind === 'code');
+    assert.deepEqual(stagesOf(capital.readers.description), ['questionnaire_schema_mapping {{catalog}}', 'file_classification {{documents}}', 'planner DOCUMENT TYPE REQUIREMENTS']);
+    assert.equal(codeSteps(capital.readers.description).length, 2);
+    for (const step of codeSteps(capital.readers.description)) assert.ok(step.kind === 'code' && step.label.length > 10);
+    assert.deepEqual(stagesOf(capital.readers.hint), ['file_classification {{documents}}']);
+    assert.equal(codeSteps(capital.readers.hint).length, 0);
+    assert.deepEqual(stagesOf(capital.readers.itemName), ['questionnaire_schema_mapping {{catalog}}', 'file_classification {{document_types}}']);
+    // Every stage reader carries the Hebrew name of its stage.
+    const first = capital.readers.description[0]!;
+    assert.ok(first.kind === 'stage' && first.name === 'מיפוי השאלון לרשימת המסמכים');
+    // The file check instructions of the mortgage type hold the whole description as fixed text, not the whole guidance.
+    const mortgage = capital.types.find((t) => t.key === 'mortgage_balance')!;
+    assert.deepEqual(mortgage.fixedCopy, { description: true, hint: false });
+    assert.ok(mortgage.prompt!.includes(mortgage.description));
+  });
+
+  it('the papers of a type: read by the questionnaire mapping, the file classification, the file check and the planner list, each once', () => {
+    const readers = capital.readers.papers.map((r) => (r.kind === 'stage' ? `${r.purpose} ${r.via}` : 'code'));
+    assert.deepEqual(readers, [
+      'questionnaire_schema_mapping {{catalog}}',
+      'file_classification {{documents}}',
+      'file_classification {{document_types}}',
+      'file_content_extraction {{paper_context}}',
+      'planner REQUIRED DOCUMENTS',
+    ]);
+  });
+
+  it('the annual report: no reader is the questionnaire mapping, and no type has a fixed copy', () => {
+    for (const readers of Object.values(annual.readers)) {
+      assert.ok(!readers.some((r) => r.kind === 'stage' && r.purpose === 'questionnaire_schema_mapping'));
+    }
+    assert.deepEqual(
+      annual.readers.description.flatMap((r) => (r.kind === 'stage' ? [`${r.purpose} ${r.via}`] : [])),
+      ['file_classification {{documents}}', 'planner DOCUMENT TYPE REQUIREMENTS'],
+    );
+    for (const type of annual.types) assert.deepEqual(type.fixedCopy, { description: false, hint: false }, type.key);
+  });
+
   it('every variable of every module prompt has a meaning', () => {
     for (const spec of [...DOCUMENT_TYPES, GENERIC_DOCUMENT_TYPE]) {
       for (const name of namesIn(spec.prompt)) assert.ok(EXTRACTION_PLACEHOLDER_MEANINGS[name], `${spec.key}: {{${name}}} has no meaning`);

@@ -1445,7 +1445,15 @@ export interface AgentTypeDocumentType {
   /** The system instructions of the file check for this type; null = the type uses the shared instructions. */
   prompt: string | null;
   fields: { key: string; label: string; kind: 'text' | 'number' | 'date' | 'year'; required: boolean; min?: number }[];
+  /** Whether the file check instructions of this type hold the whole description / the whole recognition guidance as fixed text. */
+  fixedCopy: { description: boolean; hint: boolean };
 }
+
+/**
+ * One reader of a catalog text (openspec `admin-agent-type-page`, "A catalog text names who reads it"): a stage, with the
+ * variable (`{{catalog}}`) or the input section that carries the text, or a code step that copies the text into a list item.
+ */
+export type AgentTypeDocumentReader = { kind: 'stage'; purpose: LlmCallPurpose; name: string; via: string } | { kind: 'code'; label: string };
 
 /** The document types of one agent type (GET /admin/agent-types/:agentType/documents). */
 export interface AgentTypeDocuments {
@@ -1456,6 +1464,8 @@ export interface AgentTypeDocuments {
   types: AgentTypeDocumentType[];
   /** The instructions of a list item with no catalog type, and of a type with none of its own; `key` is `generic`. */
   shared: { key: string; prompt: string };
+  /** Everything that reads each catalog text of a document type of this agent type; the same for every type. */
+  readers: { itemName: AgentTypeDocumentReader[]; description: AgentTypeDocumentReader[]; hint: AgentTypeDocumentReader[]; papers: AgentTypeDocumentReader[] };
 }
 
 /** One LLM stage of an agent type as the stages tab of its screen shows it (openspec `admin-agent-type-page`, "The screen has a stages tab"). */
@@ -1473,13 +1483,34 @@ export interface AgentTypeStage {
   provider: string;
   backupModel: string | null;
   backupProvider: string | null;
-  /** The tab that already shows the instructions whole; then `texts` and `variables` are empty and `schema` is absent. */
-  shownOn?: 'prompt' | 'documents';
-  /** The instructions of the stage for this agent type, unfilled; `title` (Hebrew) is set when the stage has more than one text; `query` is the build of the user message. */
-  texts: { id: string; title?: string; systemPrompt: string; query: { kind: 'text' | 'binary'; body: string }[] }[];
-  /** The `{{name}}` variables of the texts, each with a Hebrew meaning. */
-  variables: { name: string; meaning: string }[];
-  /** The answer form of a stage that answers with one JSON object. */
+  /** The tab that already shows the instructions whole (the planner: the prompt tab); then `texts` and `variables` are empty and `schema` is absent. */
+  shownOn?: 'prompt';
+  /** Set when the texts are alternatives and the card shows one at a time: one text per document type of the catalog, then the shared instructions. */
+  textChoice?: 'documentType';
+  /**
+   * The instructions of the stage for this agent type, unfilled. `id` is `default`, the key of the text among the texts of its stage, or
+   * the key of its document type (`generic` = the shared instructions); `title` (Hebrew) is set when the stage has more than one text;
+   * `query` is the build of the user message; `examples` holds an example of the value of every variable of the text (null = empty for
+   * this text); `schema` is the answer form of this text, when the stage has one per text; `usesShared` = the document type has no
+   * instructions of its own.
+   */
+  texts: {
+    id: string;
+    title?: string;
+    systemPrompt: string;
+    query: { kind: 'text' | 'binary'; body: string }[];
+    examples: Record<string, string | null>;
+    schema?: Record<string, unknown>;
+    usesShared?: boolean;
+  }[];
+  /**
+   * The `{{name}}` variables of the texts: the Hebrew meaning, one Hebrew line on where the value comes from, the name of the function
+   * that builds it (the key of its card on the functions tab; absent = the code passes the value as it is), and whether the value is random.
+   */
+  variables: { name: string; meaning: string; origin: string; fn?: string; random?: boolean }[];
+  /** The tax year the examples were built for: the last year that ended. */
+  exampleTaxYear: number;
+  /** The answer form of a stage that answers with one JSON object; absent when every text has its own. */
   schema?: Record<string, unknown>;
 }
 
@@ -1487,6 +1518,34 @@ export interface AgentTypeStage {
 export interface AgentTypeStages {
   agentType: string;
   stages: AgentTypeStage[];
+}
+
+/** One function that builds the value of a stage variable, as the functions tab shows it (openspec `admin-agent-type-page`, "The screen has a functions tab"). */
+export interface AgentTypeFunction {
+  /** The name of the function as the code writes it: the key of its card and of its address. */
+  name: string;
+  /** The path of its file in the repository. */
+  file: string;
+  /** One Hebrew line: what the function does. */
+  note: string;
+  usedBy: { purpose: LlmCallPurpose; stageName: string; variable: string }[];
+  /** What the function reads, each with its Hebrew. */
+  reads: { key: string; label: string }[];
+  /** What the function returns for the example input of this agent type; null = no document type gives a value. */
+  example: string | null;
+  /** The document type the example was built for, when the value depends on the document type. */
+  exampleType?: { key: string; name: string };
+  random?: boolean;
+  /** The text of the file of the function, as it is written. */
+  code: string;
+}
+
+/** The functions of one agent type (GET /admin/agent-types/:agentType/functions), in the order of the stages and of their variables. */
+export interface AgentTypeFunctions {
+  agentType: string;
+  /** The tax year the examples were built for. */
+  exampleTaxYear: number;
+  functions: AgentTypeFunction[];
 }
 
 /** One WhatsApp form of an agent type's questions (GET /admin/agent-types/:agentType/question-forms, openspec `whatsapp-question-forms`). */
@@ -2130,6 +2189,7 @@ export const api = {
   adminGetAgentType: (agentType: string) => request<AgentTypeDetails>(`/admin/agent-types/${encodeURIComponent(agentType)}`),
   adminGetAgentTypeDocuments: (agentType: string) => request<AgentTypeDocuments>(`/admin/agent-types/${encodeURIComponent(agentType)}/documents`),
   adminGetAgentTypeStages: (agentType: string) => request<AgentTypeStages>(`/admin/agent-types/${encodeURIComponent(agentType)}/stages`),
+  adminGetAgentTypeFunctions: (agentType: string) => request<AgentTypeFunctions>(`/admin/agent-types/${encodeURIComponent(agentType)}/functions`),
   adminGetLlmCall: (id: string) => request<{ call: LlmCallDetail }>(`/admin/llm-calls/${id}`),
   /** The raw request bodies of a planner call, loaded when the modal's raw-request section opens. */
   adminGetLlmCallPayload: (id: string) => request<LlmCallPayload>(`/admin/llm-calls/${id}/payload`),

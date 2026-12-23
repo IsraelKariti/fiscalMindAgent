@@ -1,7 +1,8 @@
 import type { Buffer } from 'node:buffer';
 import type { LlmCallSpec } from '../../llm/llmCall.js';
 import { sanitizeInline } from '../shared/promptSafety.js';
-import { getCatalogPaper } from './catalog.js';
+import { expectedDescription } from './promptValues/expectedDescription.js';
+import { paperContext } from './promptValues/paperContext.js';
 import { documentTypeSpec, type DocumentTypeSpec } from './documentTypes/index.js';
 
 /**
@@ -34,23 +35,14 @@ export interface ExtractionCallInput {
   taxYear: number;
 }
 
-/**
- * The paper the item stands for (openspec `document-papers`): named beside the
- * item, with its own anatomy, so is_expected_type judges the paper and not
- * only the type (a registry extract is not the contract). '' for an item
- * without a paper.
- */
-export function paperContext(paperKey: string | null | undefined): string {
-  const paper = getCatalogPaper(paperKey);
-  if (!paper) return '';
-  return `הנייר המצופה: ${paper.shortNameHe} — הקובץ חייב להיות נייר זה בדיוק, לא נייר אחר של אותו נכס.\n${paper.analysisHintHe ? `${paper.analysisHintHe}\n` : ''}`;
-}
+// The paper the item stands for (openspec `document-papers`). Its own file: promptValues/paperContext.ts.
+export { paperContext };
 
 /** The type's prompt with the per-row placeholders filled — the exact system instruction the model receives. */
 export function fillExtractionPrompt(spec: DocumentTypeSpec, doc: ExtractableDocument, taxYear: number): string {
   return spec.prompt
     .replace('{{expected_name}}', doc.name)
-    .replace('{{expected_description}}', doc.description ?? '(ללא תיאור)')
+    .replace('{{expected_description}}', expectedDescription(doc))
     .replace('{{paper_context}}', paperContext(doc.paper_key))
     .replaceAll('{{tax_year}}', String(taxYear))
     .trimEnd();

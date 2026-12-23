@@ -174,7 +174,28 @@ files directly; never fetch the link over HTTP (the site needs a login):
   links").
 
 The Hebrew name of a stage, the line on what it does, when it runs and its
-code check are in its entry in `src/llm/llmStages.ts` (`STAGES`).
+code check are in its entry in `src/llm/llmStages.ts` (`STAGES`). Where the
+value of each `{{variable}}` of a stage's instructions comes from is in
+`src/agents/shared/stageVariables.ts` (`STAGE_VARIABLES`).
+
+## Function links
+
+When the user pastes a function link
+(`<site>/#/agents/<agentType>/functions/<functionName>`), it names one
+function that builds the value of a variable of a stage's instructions, as
+the functions tab of the agent type screen shows it. The function is one
+file, and the file name is the function name. Read that file directly;
+never fetch the link over HTTP (the site needs a login):
+
+- `makeFenceToken` → `src/agents/shared/promptValues/makeFenceToken.ts`.
+- any other `<functionName>` →
+  `src/agents/declarationOfCapital/promptValues/<functionName>.ts` (the same
+  file for both agent types: the annual report agent runs on the same
+  engine).
+
+Which stage and which variable use the function, and what it reads, are in
+its entry in `src/agents/shared/stageVariables.ts`. A new function that
+builds a variable value goes in its own file in a `promptValues` folder.
 
 ## Production problems
 

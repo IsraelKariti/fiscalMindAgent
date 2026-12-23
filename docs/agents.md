@@ -2850,7 +2850,15 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   (`routePaths.ts` · `documentHash`). The meanings of the prompt
   placeholders are `EXTRACTION_PLACEHOLDER_MEANINGS`
   (`documentTypes/types.ts`); `tests/agentTypeDocuments.test.ts` fails when
-  a module prompt holds a placeholder with no meaning. Read-only.
+  a module prompt holds a placeholder with no meaning. Under every catalog
+  text (item name, description, recognition guidance, papers) the card
+  names who reads it (`readers` of the answer): the stages whose variable
+  is built from that text (`catalogTextReaders` in
+  `shared/stageVariables.ts`, read from the same `reads` lists the
+  functions tab shows), the planner input sections and the code steps
+  (`OTHER_CATALOG_READERS`), and a note when the file check instructions
+  of the type hold a fixed copy of the text (`fixedCopy`, decided from the
+  instructions themselves). Read-only.
 - **Stages tab of the agent type screen** (openspec
   `admin-agent-type-page`, "The screen has a stages tab"):
   `#/agents/:agentType/stages` (`AgentTypeStages.tsx`,
@@ -2860,9 +2868,17 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `STAGES` (`llm/llmStages.ts`). A card shows when the stage runs, its code
   check, the model and backup model of this agent type, the full unfilled
   instructions, their variables, the build of the user message and the
-  answer form. The `planner` card links to the prompt tab and the
-  `file_content_extraction` card to the documents tab (`shownOn` of the
-  stage entry): those tabs already show the instructions whole. The Hebrew
+  answer form. Every variable is its own small card: its meaning, where
+  its value comes from (`origin`), the function that builds it as a link
+  to the functions tab (`fn`), and an example value that opens on a click
+  (`texts[].examples`, built by the real function for a new client of the
+  agent type and the last tax year that ended). The `planner` card links
+  to the prompt tab (`shownOn` of the stage entry), which already shows
+  its instructions whole. The `file_content_extraction` card has one text
+  per document type of the catalog and the shared instructions last
+  (`textChoice: 'documentType'`): a picker chooses the type, and the card
+  shows its instructions, its variables with the examples of that type,
+  and its own answer form. The Hebrew
   of a stage (`nameHe`, `noteHe`, `runsWhenHe`, `titleHe` of a text) and the
   meanings of the variables (`STAGE_PLACEHOLDER_MEANINGS`) live in
   `llm/llmStages.ts`, beside the stage entry. A text that differs per agent
@@ -2870,14 +2886,47 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `file_classification` text is `analyzeFile.ts` · `analysisPromptFor(profile)`
   (`TEXT_OF_AGENT_TYPE` in `agentTypeStages.ts`).
   `tests/agentTypeStages.test.ts` fails when a text of the tab is not the
-  text the call sends, or when a variable has no meaning. Every card has an
-  address, `#/agents/:agentType/stages/:stageKey` (`routePaths.ts` ·
-  `stageHash`). The global `#/llm-stages` screen is unchanged. Read-only.
+  text the call sends, or when a variable has no meaning or no source.
+  Every card has an address, `#/agents/:agentType/stages/:stageKey`
+  (`routePaths.ts` · `stageHash`). The global `#/llm-stages` screen is
+  unchanged. Read-only.
+- **Functions tab of the agent type screen, and the variable sources**
+  (openspec `admin-agent-type-page`, "The screen has a functions tab"):
+  `#/agents/:agentType/functions` (`AgentTypeFunctions.tsx`,
+  `GET /api/admin/agent-types/:agentType/functions`,
+  `shared/agentTypeFunctions.ts` · `describeAgentTypeFunctions`). One card
+  per function that builds the value of a variable of a stage's
+  instructions, for the stages the agent type runs (the planner is not
+  part of it yet): who uses it, what it reads, an example value and its
+  code. Every such function is one file of a `promptValues` folder, and
+  the file name is the function name:
+  `src/agents/shared/promptValues/makeFenceToken.ts`, and in
+  `src/agents/declarationOfCapital/promptValues/` `catalogLines.ts`,
+  `classificationDocumentLines.ts`, `documentTypesBlock.ts`,
+  `institutionBoundTypeKeys.ts`, `employerBoundTypeKeys.ts`,
+  `expectedDescription.ts` and `paperContext.ts`. The request builders
+  call these functions, and the tab shows the file as it is written
+  (`shared/promptFile.ts` · `loadValueSource`; the build copies the `.ts`
+  files of every `promptValues` folder into `dist/src`,
+  `scripts/copyPromptAssets.mjs`). The list that ties a variable to its
+  function is `STAGE_VARIABLES` in `shared/stageVariables.ts`: per
+  variable a Hebrew source line, and for a built value the function, its
+  Hebrew note, what it reads (`reads`) and how to build its example. The
+  stages tab, the functions tab and the readers lines of the documents
+  tab all read this one list. `tests/stageVariables.test.ts` fails when a
+  shown variable has no entry, when an example leaves a `{{name}}` in its
+  text, or when a `reads` list does not match what the function returns.
+  To add a variable to a stage's instructions: add its meaning
+  (`STAGE_PLACEHOLDER_MEANINGS`) and its entry in `STAGE_VARIABLES`; when
+  code builds the value, put that code in its own `promptValues` file and
+  call it from the request builder. Every card has an address,
+  `#/agents/:agentType/functions/:functionName` (`routePaths.ts` ·
+  `functionHash`). Read-only.
 - **Models per agent type** (openspec `agent-type-model-settings`,
   migration 097): each agent type has its own model and backup model per LLM
   stage and its own Anthropic cache lifetime. The screen
   `#/agents/:agentType` has the tabs "prompt", "variables", "documents",
-  "stages", "models" and, for a type with question forms, "forms". The models tab is
+  "stages", "functions", "models" and, for a type with question forms, "forms". The models tab is
   `#/agents/:agentType/models` (`AgentTypeModels.tsx`,
   `GET/PUT /api/admin/agent-types/:agentType/models…`). The settings screen
   has no model section. Storage: `app_settings` keys

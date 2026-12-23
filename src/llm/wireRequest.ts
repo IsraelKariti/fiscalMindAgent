@@ -345,6 +345,8 @@ export interface TraceStepLog {
   clientId: string | null;
   sink?: 'db' | { file: string };
   clientFileId?: string | null;
+  /** The id of the call's llm_calls row, made before the call is sent. */
+  callId?: string | null;
 }
 
 /**
@@ -356,6 +358,21 @@ export interface TraceStepLog {
  */
 export function traceStepTargetOf(log: Pick<TraceStepLog, 'clientFileId'> | undefined): { targetType: 'document_file'; targetId: string } | Record<string, never> {
   return log?.clientFileId ? { targetType: 'document_file', targetId: log.clientFileId } : {};
+}
+
+/**
+ * What a code step recorded around one call says about where it belongs
+ * (openspec `conversation-trace`, "the adapter steps record their LLM call"):
+ * the file target of traceStepTargetOf, plus the id of the call's row, so the
+ * admin trace can hold the step under the row of its call. `callId` names
+ * another call than the log's own: the `fallback_model` step is written from
+ * the primary's log and belongs to the backup's call.
+ */
+export function traceStepLinksOf(
+  log: Pick<TraceStepLog, 'clientFileId' | 'callId'> | undefined,
+  callId: string | null | undefined = log?.callId,
+): { targetType?: 'document_file'; targetId?: string; llmCallId?: string } {
+  return { ...traceStepTargetOf(log), ...(callId ? { llmCallId: callId } : {}) };
 }
 
 /**

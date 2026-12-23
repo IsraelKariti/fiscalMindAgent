@@ -134,17 +134,23 @@ export interface InjectionScreenVerdict {
 /**
  * The log context of the screen's LLM call. The file variant names the file
  * it reads (openspec `conversation-trace`, "per-file LLM call rows name their
- * file"), so the admin trace shows the call in that file's block; the text
- * variant reads no single file and names none.
+ * file"), so the admin trace shows the call in that file's block. The screen
+ * of a client message names that message ("the screen call of a client
+ * message records the message"), so the call shows in the message's block.
+ * The screen of the intake form's answers names neither.
  */
 export function screenCallLog(ctx: InjectionScreenContext): {
   userId: string | null;
   agentInstanceId: string | null;
   clientId: string | null;
   clientFileId?: string;
+  messageId?: string;
 } {
   const log = { userId: ctx.userId, agentInstanceId: ctx.agentInstanceId, clientId: ctx.clientId };
-  return ctx.source === 'inbound_file' && ctx.targetId ? { ...log, clientFileId: ctx.targetId } : log;
+  if (!ctx.targetId) return log;
+  if (ctx.source === 'inbound_file') return { ...log, clientFileId: ctx.targetId };
+  if (ctx.source === 'inbound_message') return { ...log, messageId: ctx.targetId };
+  return log;
 }
 
 /**
@@ -208,9 +214,7 @@ export async function screenForInjection(snippets: string[], ctx: InjectionScree
   const content = joinSnippets(snippets);
   if (content === '') return { suspected: false, evidence: null };
 
-  const { text, usage, model } = await runLlmCall(buildInjectionScreenCall(content), {
-    log: { userId: ctx.userId, agentInstanceId: ctx.agentInstanceId, clientId: ctx.clientId },
-  });
+  const { text, usage, model } = await runLlmCall(buildInjectionScreenCall(content), { log: screenCallLog(ctx) });
   if (ctx.userId) {
     await llmUsage.add(ctx.userId, ctx.agentInstanceId, model, usage);
   }

@@ -27,7 +27,7 @@ type MessageRow = import('../src/db/types.js').MessageRow;
 
 const held = new ProviderHeldError('anthropic', 'billing', 'credit balance is too low');
 
-// openspec `conversation-trace`: the screen call of a file records that file; a text screen records none.
+// openspec `conversation-trace`: the screen call of a file records that file; the screen call of a client message records that message; the form screen records neither.
 describe('screenCallLog', () => {
   const who = { userId: 'u1', agentInstanceId: 'a1', clientId: 'c1' };
 
@@ -35,9 +35,14 @@ describe('screenCallLog', () => {
     assert.deepEqual(screenCallLog({ ...who, source: 'inbound_file', targetId: 'f1' }), { ...who, clientFileId: 'f1' });
   });
 
-  it('a message or form screen names no file, whatever its target', () => {
-    assert.deepEqual(screenCallLog({ ...who, source: 'inbound_message', targetId: 'm1' }), who);
+  it('a message screen names the message it reads, and no file', () => {
+    assert.deepEqual(screenCallLog({ ...who, source: 'inbound_message', targetId: 'm1' }), { ...who, messageId: 'm1' });
+    assert.deepEqual(screenCallLog({ ...who, source: 'inbound_message', targetId: null }), who);
+  });
+
+  it('a form screen names no file and no message, whatever its target', () => {
     assert.deepEqual(screenCallLog({ ...who, source: 'form_intake' }), who);
+    assert.deepEqual(screenCallLog({ ...who, source: 'form_intake', targetId: 'x1' }), who);
   });
 
   it('a file screen without a file id names none', () => {

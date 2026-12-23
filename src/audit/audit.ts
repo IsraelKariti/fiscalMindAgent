@@ -3,6 +3,7 @@ import type { AuditActorType, AuditSeverity } from '../db/queries/auditEvents.js
 import type { AnnualReportToolName } from '../agents/annualReport/tools/names.js';
 import { raiseAlert } from '../alerts/raiseAlert.js';
 import { logger } from '../util/logger.js';
+import { currentPlanRunId } from './planRunScope.js';
 
 /**
  * Every action the platform audits. Dot-namespaced; extend this union when
@@ -198,6 +199,14 @@ export interface AuditEvent {
   suspectedInjection?: boolean;
   /** Human-readable context (client name, subject, counts). FKs SET NULL on delete — labels here keep the row meaningful. */
   detail?: Record<string, unknown>;
+  /**
+   * The planner run the step belongs to (openspec `conversation-step-blocks`).
+   * Leave it out: a step written while a run executes takes the run from the
+   * scope (planRunScope.ts). Name it only to override the scope.
+   */
+  planRunId?: string | null;
+  /** The LLM call an adapter step belongs to (`translate_request`, `restore_answer`, `fallback_model`, `api_key_switch`): the id of that call's row. */
+  llmCallId?: string | null;
 }
 
 /**
@@ -211,6 +220,8 @@ export interface AuditEvent {
  */
 export function recordAudit(e: AuditEvent): void {
   const severity = e.severity ?? 'info';
+  // Read now, in the caller's context: the insert below runs later, on its own.
+  const planRunId = e.planRunId === undefined ? currentPlanRunId() : e.planRunId;
   void (async () => {
     await auditEvents.insert({
       actorType: e.actorType,
@@ -223,6 +234,8 @@ export function recordAudit(e: AuditEvent): void {
       severity,
       suspectedInjection: e.suspectedInjection ?? false,
       detail: e.detail ?? {},
+      planRunId,
+      llmCallId: e.llmCallId ?? null,
     });
     if (severity === 'critical') {
       await raiseAlert({

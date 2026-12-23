@@ -14,6 +14,10 @@ export interface AuditEventInsert {
   severity: AuditSeverity;
   suspectedInjection: boolean;
   detail: Record<string, unknown>;
+  /** The planner run the step was written in (migration 113, openspec `conversation-step-blocks`); null outside a run. */
+  planRunId?: string | null;
+  /** The LLM call an adapter step belongs to (migration 113); null on every other step. */
+  llmCallId?: string | null;
 }
 
 /** One row of the admin audit page, with the joins resolved to labels. */
@@ -34,6 +38,10 @@ export interface AuditEventListRow {
   severity: AuditSeverity;
   suspected_injection: boolean;
   detail: Record<string, unknown>;
+  /** The planner run the step was written in (113); NULL outside a run and on older rows. */
+  plan_run_id: string | null;
+  /** The LLM call an adapter step belongs to (113); NULL on other steps and on older rows. */
+  llm_call_id: string | null;
 }
 
 // This module is deliberately insert + read only — audit_events is append-only
@@ -43,8 +51,9 @@ export async function insert(e: AuditEventInsert): Promise<void> {
   await pool.query(
     `INSERT INTO audit_events
        (actor_type, actor_user_id, agent_instance_id, client_id, action,
-        target_type, target_id, severity, suspected_injection, detail)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        target_type, target_id, severity, suspected_injection, detail,
+        plan_run_id, llm_call_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       e.actorType,
       e.actorUserId,
@@ -56,6 +65,8 @@ export async function insert(e: AuditEventInsert): Promise<void> {
       e.severity,
       e.suspectedInjection,
       JSON.stringify(e.detail),
+      e.planRunId ?? null,
+      e.llmCallId ?? null,
     ],
   );
 }
@@ -70,7 +81,8 @@ export async function listSince(since: Date, limit: number): Promise<AuditEventL
     `SELECT e.id, e.occurred_at, e.actor_type, e.actor_user_id, u.email AS actor_email,
             e.agent_instance_id, ai.agent_type, ai.name AS instance_name,
             e.client_id, c.name AS client_name,
-            e.action, e.target_type, e.target_id, e.severity, e.suspected_injection, e.detail
+            e.action, e.target_type, e.target_id, e.severity, e.suspected_injection, e.detail,
+            e.plan_run_id, e.llm_call_id
      FROM audit_events e
      LEFT JOIN users u            ON u.id = e.actor_user_id
      LEFT JOIN agent_instances ai ON ai.id = e.agent_instance_id
@@ -93,7 +105,8 @@ export async function listForClient(clientId: string, limit?: number): Promise<A
     `SELECT e.id, e.occurred_at, e.actor_type, e.actor_user_id, u.email AS actor_email,
             e.agent_instance_id, ai.agent_type, ai.name AS instance_name,
             e.client_id, c.name AS client_name,
-            e.action, e.target_type, e.target_id, e.severity, e.suspected_injection, e.detail
+            e.action, e.target_type, e.target_id, e.severity, e.suspected_injection, e.detail,
+            e.plan_run_id, e.llm_call_id
      FROM audit_events e
      LEFT JOIN users u            ON u.id = e.actor_user_id
      LEFT JOIN agent_instances ai ON ai.id = e.agent_instance_id
@@ -126,7 +139,8 @@ export async function getById(id: string): Promise<AuditEventListRow | null> {
     `SELECT e.id, e.occurred_at, e.actor_type, e.actor_user_id, u.email AS actor_email,
             e.agent_instance_id, ai.agent_type, ai.name AS instance_name,
             e.client_id, c.name AS client_name,
-            e.action, e.target_type, e.target_id, e.severity, e.suspected_injection, e.detail
+            e.action, e.target_type, e.target_id, e.severity, e.suspected_injection, e.detail,
+            e.plan_run_id, e.llm_call_id
      FROM audit_events e
      LEFT JOIN users u            ON u.id = e.actor_user_id
      LEFT JOIN agent_instances ai ON ai.id = e.agent_instance_id

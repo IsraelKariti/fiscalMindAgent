@@ -10,6 +10,7 @@ import {
   rawUsageOf,
   recordLlmCall,
   usageFromResponse,
+  withCallId,
   type GeminiUsage,
   type LlmCallLogContext,
   type LlmRequest,
@@ -18,11 +19,12 @@ import {
 import { sentBodiesOf, sentBodyOfError, toolCallsOf, type LoggedToolCall } from './requestLog.js';
 import { MAX_TOOL_TURNS, runToolLoop, type LoopEnding, type TranscriptCall, type TranscriptItem, type TurnAnswer, type TurnExecutor } from './toolLoop.js';
 import { callsFromGeminiParts, toolRequestConfig, type LlmToolSpec } from './toolTransport.js';
-import { fallbackLogOf, fallbackStepOf, traceStepsEnabled, traceStepTargetOf, translationOf, type InputBlocks } from './wireRequest.js';
+import { fallbackLogOf, fallbackStepOf, traceStepLinksOf, traceStepsEnabled, translationOf, type InputBlocks } from './wireRequest.js';
 import { getHolds, isAccountantKeysHeld, openHold, ProviderHeldError } from './providerOutage.js';
 import { holdsAfterFailures, holdsForCaller, isKeyHeld, routeUnderHold, type CallFailure } from './outageRules.js';
 import { recordAudit } from '../audit/audit.js';
 import { logger } from '../util/logger.js';
+import { randomUUID } from 'node:crypto';
 
 type GeminiRequest = Parameters<typeof genaiClient.models.generateContent>[0];
 
@@ -209,13 +211,15 @@ export async function runLlmCall(spec: LlmCallSpec, opts: RunLlmCallOptions = {}
         kind: hold?.kind,
         clientId: log?.clientId ?? null,
       });
+      // The id of the backup's call, made now: the fallback step belongs to that call (openspec `conversation-trace`).
+      const backupCallId = randomUUID();
       if (traceStepsEnabled(log)) {
         recordAudit({
           actorType: 'system',
           severity: 'warning',
           agentInstanceId: log!.agentInstanceId,
           clientId: log!.clientId,
-          ...traceStepTargetOf(log),
+          ...traceStepLinksOf(log, backupCallId),
           ...fallbackStepOf(spec.purpose, from, reason, to),
         });
       }
@@ -223,6 +227,7 @@ export async function runLlmCall(spec: LlmCallSpec, opts: RunLlmCallOptions = {}
       backup = null;
       // The backup's row carries the fallback mark (openspec `fallbacks-dashboard`).
       log = fallbackLogOf(log, from, reason);
+      if (log) log = withCallId(log, backupCallId);
     }
   }
   if (spec.execute) return runToolCallLoop(spec, request, backup, log, opts);
@@ -263,6 +268,8 @@ async function runToolCallLoop(
   opts: RunLlmCallOptions,
 ): Promise<LlmCallResult> {
   const startedAt = Date.now();
+  // One row for the whole loop, so one call id: the adapter steps of every turn name it.
+  if (log) log = withCallId(log);
   const failures: CallFailure[] = [];
   let served: { model: string; log: LlmCallLogContext | undefined } | null = null;
   // The dedicated key of the newest turn (openspec `accountant-anthropic-key`): the row names the key of its last turn.
@@ -395,18 +402,25 @@ async function runWithBackup(
     const from = { model: request.model, provider: providerForModel(request.model) };
     const to = { model: backup, provider: providerForModel(backup) };
     logger.warn('LLM call fell back to backup model', { purpose, from, to, reason: reason.kind, clientId: log?.clientId ?? null });
+    // The call the backup serves, named before it is sent so the fallback
+    // step can record it (openspec `conversation-trace`). A tool loop writes
+    // one row for the primary and the backup together (no row of the
+    // primary's own), so there the backup keeps the loop's id; everywhere
+    // else the failed primary has its own row and the backup gets a new id.
+    const backupCallId = retry.record === false && log?.callId ? log.callId : randomUUID();
     if (traceStepsEnabled(log)) {
       recordAudit({
         actorType: 'system',
         severity: 'warning',
         agentInstanceId: log!.agentInstanceId,
         clientId: log!.clientId,
-        ...traceStepTargetOf(log),
+        ...traceStepLinksOf(log, backupCallId),
         ...fallbackStepOf(purpose, from, reason, to),
       });
     }
     // The backup's row carries the fallback mark (openspec `fallbacks-dashboard`); the primary's row stays unmarked.
-    const backupLog = fallbackLogOf(log, from, reason);
+    const marked = fallbackLogOf(log, from, reason);
+    const backupLog = marked ? withCallId(marked, backupCallId) : marked;
     try {
       const { response, attempts, keyHint } = await generateWithRetryDetailed({ ...request, model: backup }, backupLog, undefined, retry);
       return { response, attempts, model: backup, log: backupLog, keyHint };

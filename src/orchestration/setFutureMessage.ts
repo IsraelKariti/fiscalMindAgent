@@ -7,6 +7,7 @@ import { isHeldFirstMessageClient } from './heldFirstMessage.js';
 import { publishClientUpdated } from '../events/clientEvents.js';
 import { holdClientForOutage, isProviderHeld } from './outageHold.js';
 import { logger } from '../util/logger.js';
+import { runInPlanRun } from '../audit/planRunScope.js';
 import type { PlanHints } from '../agents/types.js';
 import type { PlanTrigger } from '../db/types.js';
 
@@ -19,7 +20,8 @@ import type { PlanTrigger } from '../db/types.js';
  * records (openspec `discarded-message-analytics`).
  */
 export async function setFutureMessage(clientId: string, trigger: PlanTrigger, hints?: PlanHints): Promise<void> {
-  hints = { ...hints, trigger, planRunId: randomUUID() };
+  const planRunId = randomUUID();
+  hints = { ...hints, trigger, planRunId };
   const client = await clients.getById(clientId);
   if (!client) {
     // No live client: deleted meanwhile (openspec `soft-delete-clients`) or
@@ -57,7 +59,8 @@ export async function setFutureMessage(clientId: string, trigger: PlanTrigger, h
   await clients.markDraftingStarted(clientId);
   try {
     const agent = await loadAgentContext(client);
-    await agent.definition.planNextAction({ ...agent, hints });
+    // Every code step the run writes records the run's id (openspec `conversation-step-blocks`).
+    await runInPlanRun(planRunId, () => agent.definition.planNextAction({ ...agent, hints }));
     await clients.clearDraftingState(clientId);
   } catch (err) {
     // The planner's provider is held (openspec `llm-provider-outage`): the

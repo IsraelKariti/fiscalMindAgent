@@ -85,6 +85,8 @@ function toAdminMessage(m: MessageRow) {
     heldAt: m.held_at,
     sentAt: m.sent_at,
     createdAt: m.created_at,
+    // The planner run that wrote the draft: the trace shows a discarded draft in that run's block (openspec `conversation-step-blocks`).
+    planRunId: m.plan_run_id,
   };
 }
 
@@ -216,6 +218,9 @@ function toAdminStep(e: auditEvents.AuditEventListRow) {
     severity: e.severity,
     suspectedInjection: e.suspected_injection,
     detail: e.detail,
+    // What the trace groups the step by (openspec `conversation-step-blocks`): its planner run, and for an adapter step its LLM call.
+    planRunId: e.plan_run_id,
+    llmCallId: e.llm_call_id,
   };
 }
 
@@ -349,6 +354,9 @@ function toAdminCall(r: Omit<llmCalls.LlmCallRow, 'request' | 'response' | 'raw_
     clientName: 'client_name' in r ? (r.client_name ?? null) : null,
     clientFileId: r.client_file_id,
     clientFileName: r.client_filename,
+    // What the trace groups the call by (openspec `conversation-step-blocks`): the planner run of a planner call, the client message of a screen call.
+    planRunId: r.plan_run_id,
+    messageId: r.message_id,
     purpose: r.purpose,
     provider: r.provider,
     model: r.model,

@@ -3008,8 +3008,10 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `visibleMessages`, so the message count and the "no messages" notice ignore
   them; the channel filter applies to them like to messages.
 - **File blocks** (openspec `conversation-file-blocks`, 2026-12-23): with
-  the "לפי קובץ" toggle on (key `fm.conversationTrace.byFile`, default on,
-  shown while the LLM calls or the code steps toggle is on), `Timeline` runs
+  the grouped toggle "מקובץ" on (named "לפי קובץ" until 2026-12-24; key
+  `fm.conversationTrace.byFile`, default on, shown while the LLM calls or
+  the code steps toggle is on; it is the one toggle of every kind of block,
+  see the next item), `Timeline` runs
   the output of `mergeTrace` through `groupByFile`
   (`web/src/components/fileBlocks.ts`, unit-tested in
   `tests/fileBlocks.test.ts`): every trace row of one received file moves
@@ -3031,6 +3033,49 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `client_file_id`). Closed blocks are view state of `Timeline`; a
   "show in conversation" jump opens the blocks around its target first
   (`enclosingFileIds`).
+- **Message blocks, run blocks, adapter steps under their call** (openspec
+  `conversation-step-blocks`, 2026-12-24): with the grouped toggle on, the
+  rows that are not about a file are grouped too. `Timeline` runs
+  `mergeTrace` → `holdAdapterSteps` → `groupByFile` →
+  `groupByMessageAndRun` (`web/src/components/stepBlocks.ts`, unit-tested in
+  `tests/stepBlocks.test.ts`); with the toggle off only `mergeTrace` runs.
+  - A **message block** (`MessageBlockRow`, blue-grey card, "עיבוד ההודעה")
+    sits directly under the bubble of a client message and holds the rows
+    of that message's screen: `injection_detection_regex`, the
+    `injection_detection_llm` call, `validate_injection_scan`,
+    `injection.cycle_suppressed`, `file.ingest_failed`.
+  - A **run block** (`RunBlockRow`, purple card, "ריצת מתכנן") holds every
+    row of one planner run: the `planner` call, `validate_message` of every
+    turn, the tool-call steps, the state changes the run wrote, `conclude`,
+    and a discarded draft of the run. Its top line shows the `reason` of the
+    run's `conclude` step; a line "תור N" names each turn when the run took
+    more than one.
+  - The **adapter steps** of a call (`translate_request`, `restore_answer`,
+    `fallback_model`, `api_key_switch`) are not rows: the call's row shows a
+    control with their count, and a click shows them under the call. With
+    the LLM calls toggle off they are rows of the block their call belongs
+    to.
+  The rule is the same as for file blocks: **a row joins a block only by an
+  id it recorded**, never by its time. Three links are recorded for this
+  (migration 113): `llm_calls.message_id` (the screen call of a client
+  message, set by `screenCallLog`); `audit_events.plan_run_id` (every code
+  step written while a planner run executes: `setFutureMessage` opens
+  `runInPlanRun` around `planNextAction`, and `recordAudit` reads
+  `currentPlanRunId()`, `src/audit/planRunScope.ts`); and
+  `audit_events.llm_call_id` (the adapter steps: the call path makes the id
+  of the call's row before the call is sent, `withCallId` in `generate.ts`,
+  and `traceStepLinksOf` in `wireRequest.ts` writes it on the steps; a
+  `fallback_model` step names the backup's call). `llm_calls.plan_run_id`
+  keeps its meaning, planner calls only, so the cost screens do not move.
+  Where a row sits, in order: a tool-call step (`detail.tool`) that recorded
+  a run → its run block; else a row with a file → the file block; else a
+  row with a client message → the message block; else a row with a run →
+  the run block; else the main list. So `tie_file` of a new run is in the
+  run block, and the file reading it caused stays in the file block. Rows
+  recorded before migration 113 keep what they recorded: the old screen
+  steps of a message still join its block (they always recorded the
+  message as target), an old `planner` call sits alone in its run block,
+  and every other old row stays in the main list.
 - **Apply phase** (openspec `conversation-trace`, 2026-11-11): after the
   gate accepts the answer, `plan.ts` executes the tool calls in a fixed
   order and records ONE step per accepted call, named after the tool

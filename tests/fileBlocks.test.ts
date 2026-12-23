@@ -68,6 +68,26 @@ test('traceFileIdOf: rows about no file, a file that is gone, a message', () => 
   assert.equal(traceFileIdOf(message(1, 'm1'), FILES), null);
 });
 
+// openspec `conversation-step-blocks`: two kinds of step follow another recorded link before the file.
+test('traceFileIdOf: a tool-call step that recorded its planner run belongs to no file; an old one keeps its file', () => {
+  const RUN = uuid(70);
+  assert.equal(traceFileIdOf(step(1, 'tie_file', HAREL, { detail: { tool: 'tie_file', turn: 1 }, planRunId: RUN }), FILES), null);
+  assert.equal(traceFileIdOf(step(1, 'tie_file', HAREL, { detail: { tool: 'tie_file', turn: 1 } }), FILES), HAREL);
+  // A step of the run that is not a tool call (the gate of a file) keeps its file.
+  assert.equal(traceFileIdOf(step(1, 'validate_classification', HAREL, { planRunId: RUN }), FILES), HAREL);
+});
+
+test('traceFileIdOf: an adapter step that recorded its call takes the file of that call', () => {
+  const read = call(1, 'file_classification', HAREL);
+  const planner = call(2, 'planner', null);
+  assert.ok(read.kind === 'call' && planner.kind === 'call');
+  const calls = new Map([read.call, planner.call].map((c) => [c.id, c]));
+  assert.equal(traceFileIdOf(step(1, 'translate_request', null, { llmCallId: read.call.id }), FILES, calls), HAREL);
+  assert.equal(traceFileIdOf(step(1, 'translate_request', null, { llmCallId: planner.call.id }), FILES, calls), null);
+  // A call the timeline does not know: the step is placed by its own target, as before.
+  assert.equal(traceFileIdOf(step(1, 'translate_request', LEUMI, { llmCallId: 'call-gone' }), FILES, calls), LEUMI);
+});
+
 test('two files processed at the same time: one block each, no row of a file outside its block', () => {
   const rows = [
     message(0, 'm1'),

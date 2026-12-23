@@ -4,7 +4,7 @@ import { describeLlmStagesStatic } from '../src/llm/llmStages.js';
 import { emptySchemaChanges, restoreOmittedNulls, toAnthropicSchema } from '../src/llm/anthropicSchema.js';
 import { toAnthropicTools, toOpenAiTools } from '../src/llm/toolTransport.js';
 import { requestForLog, type DeclaredTool } from '../src/llm/requestLog.js';
-import { fallbackStepOf, restoredFieldsOf, sentRequestOf, traceStepsOf, traceStepTargetOf, translationOf, translationStepDetail } from '../src/llm/wireRequest.js';
+import { fallbackStepOf, restoredFieldsOf, sentRequestOf, traceStepLinksOf, traceStepsOf, traceStepTargetOf, translationOf, translationStepDetail } from '../src/llm/wireRequest.js';
 
 // openspec `conversation-trace` (adapter-translation-visible): the translators
 // report what they changed, the sent copy is computed from the same
@@ -292,6 +292,31 @@ describe('traceStepTargetOf (openspec conversation-trace: the adapter steps of a
     assert.deepEqual(traceStepTargetOf({}), {});
     assert.deepEqual(traceStepTargetOf({ clientFileId: null }), {});
     assert.deepEqual(traceStepTargetOf(undefined), {});
+  });
+});
+
+describe('traceStepLinksOf (openspec conversation-trace: the adapter steps record their LLM call)', () => {
+  const FILE = '0b618c2d-7ff9-4dfc-b91f-60fb095f2dfa';
+  const CALL = '5d0e7c1a-3a55-4f0e-9d0b-1f6f2f4f8a11';
+  const BACKUP = '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
+
+  it('a call that reads one received file: the file target and the call id', () => {
+    assert.deepEqual(traceStepLinksOf({ clientFileId: FILE, callId: CALL }), { targetType: 'document_file', targetId: FILE, llmCallId: CALL });
+  });
+
+  it('a call that reads no single file (the planner, a text screen): the call id and no target', () => {
+    assert.deepEqual(traceStepLinksOf({ callId: CALL }), { llmCallId: CALL });
+  });
+
+  it('the fallback step is written from the primary log and names the backup call', () => {
+    assert.deepEqual(traceStepLinksOf({ clientFileId: FILE, callId: CALL }, BACKUP), { targetType: 'document_file', targetId: FILE, llmCallId: BACKUP });
+    assert.deepEqual(traceStepLinksOf({}, BACKUP), { llmCallId: BACKUP });
+  });
+
+  it('no call id known, or an unlogged call: no call link', () => {
+    assert.deepEqual(traceStepLinksOf({ clientFileId: FILE }), { targetType: 'document_file', targetId: FILE });
+    assert.deepEqual(traceStepLinksOf({}), {});
+    assert.deepEqual(traceStepLinksOf(undefined), {});
   });
 });
 

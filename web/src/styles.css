@@ -5480,6 +5480,92 @@ button.meta-chip:hover {
   }
 }
 
+/* The blocks of a client message and of a planner run (openspec
+   `conversation-step-blocks`) use the file block's card and top line, each in
+   its own colour: a client message is blue-grey, a planner run is the purple
+   of the Planner chip. */
+.timeline-block-message > .timeline-file-block-card {
+  border-color: rgba(148, 163, 184, 0.5);
+  background: rgba(148, 163, 184, 0.05);
+}
+.timeline-block-message > .timeline-file-block-card > .timeline-file-block-top {
+  background: rgba(148, 163, 184, 0.14);
+}
+.timeline-block-message > .timeline-file-block-card > .timeline-file-block-top .timeline-file-block-icon {
+  color: #cbd5e1;
+}
+.timeline-block-run > .timeline-file-block-card {
+  border-color: rgba(139, 92, 246, 0.5);
+  background: rgba(139, 92, 246, 0.05);
+}
+.timeline-block-run > .timeline-file-block-card > .timeline-file-block-top {
+  background: rgba(139, 92, 246, 0.16);
+}
+.timeline-block-run > .timeline-file-block-card > .timeline-file-block-top .timeline-file-block-icon {
+  color: #c4b5fd;
+}
+/* How a planner run ended, after the block's label: one line, clipped. */
+.timeline-block-note {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 400;
+  unicode-bidi: plaintext;
+}
+/* The line that names a turn inside a planner run's block. */
+.timeline-block-turn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+}
+.timeline-block-turn::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed rgba(139, 92, 246, 0.35);
+}
+/* The control on a call's row that shows and hides the adapter steps the row holds. */
+.timeline-trace-adapter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #d0d4dc);
+  background: none;
+  color: var(--text-muted, #6b7280);
+  font: inherit;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.timeline-trace-adapter:hover,
+.timeline-trace-adapter:focus-visible,
+.timeline-trace-adapter[aria-expanded='true'] {
+  color: inherit;
+  background: rgba(255, 255, 255, 0.06);
+}
+.timeline-trace-adapter-warning {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+/* The held adapter steps, under the call's row and set in from it. */
+.timeline-trace-held {
+  flex-basis: 100%;
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 /* LLM call chip in the admin trace: the stage name only, click → drill-down. */
 .timeline-trace-chip {
   display: inline-flex;

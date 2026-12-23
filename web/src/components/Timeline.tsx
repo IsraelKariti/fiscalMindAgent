@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   api,
   ApiError,
@@ -24,7 +24,8 @@ import { ConfirmModal } from './ConfirmModal';
 import { FileViewModal } from './FileViewModal';
 import { pausedLine } from './pausedView';
 import { ResumePreviewModal } from './ResumePreviewModal';
-import { enclosingFileIds, groupByFile, type FileBlock, type GroupedRow } from './fileBlocks';
+import { enclosingFileIds, groupByFile, isFailedTraceRow, type FileBlock, type HeldSteps } from './fileBlocks';
+import { groupByMessageAndRun, holdAdapterSteps, type BlockedRow, type MessageBlock, type RunBlock, type TraceLinks } from './stepBlocks';
 import { fileOriginSelector, fileOriginTargets } from './fileOrigin';
 import { isAccountantEmailStep } from './stepLink';
 import { StepDetailModal, gateReasonOf, gateResultOf } from './StepDetailModal';
@@ -64,8 +65,12 @@ function hasSyntheticName(file: ClientFile): boolean {
 // `admin-llm-call-costs`) and the by file toggle (openspec
 // `conversation-file-blocks`) start ON; the others start off. The planner calls
 // toggle (openspec `trace-planner-calls-toggle`) shows the planner's call rows
-// on their own, with the LLM calls toggle off. The by file toggle changes only
-// WHERE the trace rows show: in one block per file, or in the flat time order.
+// on their own, with the LLM calls toggle off. The by file toggle is the
+// grouped toggle of every kind of block (openspec `conversation-step-blocks`;
+// it keeps its first storage key, so an earlier choice survives). It changes
+// only WHERE the trace rows show: in the blocks of their file, their client
+// message and their planner run, with the adapter steps of a call under the
+// call's row — or in the flat time order.
 const TRACE_KEYS = {
   calls: 'fm.conversationTrace.calls',
   plannerCalls: 'fm.conversationTrace.plannerCalls',
@@ -93,9 +98,23 @@ function readTraceToggle(kind: TraceKind): boolean {
  * with the costs toggle on, the call-time cost also sits in a pill to the right
  * of the chip (openspec `admin-llm-call-costs`).
  */
-function CallChip({ call, files, showCost }: { call: LlmCallSummary; files: StepFilesProps; showCost: boolean }) {
+function CallChip({
+  call,
+  files,
+  showCost,
+  heldSteps,
+}: {
+  call: LlmCallSummary;
+  files: StepFilesProps;
+  showCost: boolean;
+  /** The adapter steps the call's row holds (openspec `conversation-step-blocks`); none with the grouped toggle off. */
+  heldSteps: readonly StepTraceRow[];
+}) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
+  // The held steps start hidden; the control beside the chip shows and hides them.
+  const [showHeld, setShowHeld] = useState(false);
+  const heldWarning = heldSteps.some(isFailedTraceRow);
   // The human label; the technical stage key lives inside the modal.
   const label = t.llmPurposeLabels[call.purpose] ?? humanizePurpose(call.purpose);
   // The file's label as its attachment chip shows it (display name, split page
@@ -144,6 +163,28 @@ function CallChip({ call, files, showCost }: { call: LlmCallSummary; files: Step
             {formatUsd(call.cost)}
           </span>
         ))}
+      {/* Its own button: it never opens the call's modal. */}
+      {heldSteps.length > 0 && (
+        <button
+          type="button"
+          className={`timeline-trace-adapter ${heldWarning ? 'timeline-trace-adapter-warning' : ''}`}
+          aria-expanded={showHeld}
+          aria-label={`${t.callAdapterSteps}: ${heldSteps.length}`}
+          title={t.callAdapterSteps}
+          onClick={() => setShowHeld((shown) => !shown)}
+        >
+          {icon.adapter}
+          <span className="mono">{heldSteps.length}</span>
+          {heldWarning && icon.warning}
+        </button>
+      )}
+      {showHeld && heldSteps.length > 0 && (
+        <ol className="timeline-trace-held">
+          {heldSteps.map((held) => (
+            <StepRow key={held.step.id} step={held.step} files={files} />
+          ))}
+        </ol>
+      )}
       {open && <CallDetailModal callId={call.id} onClose={() => setOpen(false)} />}
     </li>
   );
@@ -171,18 +212,28 @@ interface DraftRowProps {
   channelLabel: (channel: MessageChannel) => string;
 }
 
+type StepTraceRow = Extract<TraceEntry, { kind: 'step' }>;
+const NO_HELD_STEPS: readonly StepTraceRow[] = [];
+const NO_HELD: HeldSteps = new Map();
+
+const traceRowKey = (entry: TraceEntry): string =>
+  `${entry.kind}-${entry.kind === 'call' ? entry.call.id : entry.kind === 'draft' ? entry.message.id : entry.step.id}`;
+
 function TraceRow({
   entry,
   files,
   draft,
   showCost,
+  held,
 }: {
   entry: TraceEntry;
   files: StepFilesProps;
   draft: DraftRowProps;
   showCost: boolean;
+  /** The adapter steps each shown call holds under its row, by call id. */
+  held: HeldSteps;
 }) {
-  if (entry.kind === 'call') return <CallChip call={entry.call} files={files} showCost={showCost} />;
+  if (entry.kind === 'call') return <CallChip call={entry.call} files={files} showCost={showCost} heldSteps={held.get(entry.call.id) ?? NO_HELD_STEPS} />;
   if (entry.kind === 'draft') return <DiscardedDraftRow message={entry.message} {...draft} />;
   return <StepRow step={entry.step} files={files} />;
 }
@@ -281,22 +332,128 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
  * (its own colour, a dashed border, a scissors icon) so the two levels are
  * told apart without reading the labels.
  */
-function FileBlockRow({
-  block,
-  files,
-  draft,
-  showCost,
-  closed,
+/**
+ * The top line of a block of the trace — a file's, a client message's or a
+ * planner run's: the open/close control (no separate expand button), with
+ * the block's icon, its label, the warning mark when a row inside failed and
+ * the time of the block's earliest row.
+ */
+function BlockTop({
+  open,
   onToggle,
+  glyph,
+  label,
+  note,
+  failed,
+  at,
 }: {
-  block: FileBlock;
+  open: boolean;
+  onToggle: () => void;
+  glyph: ReactNode;
+  label: string;
+  /** A short text after the label: how a planner run ended. */
+  note?: string | null;
+  failed: boolean;
+  at: number;
+}) {
+  const { t } = useT();
+  return (
+    <button type="button" className="timeline-file-block-toggle" aria-expanded={open} onClick={onToggle}>
+      <span className={`timeline-file-block-chevron ${open ? '' : 'timeline-file-block-chevron-closed'}`}>{icon.chevron}</span>
+      <span className="timeline-file-block-icon">{glyph}</span>
+      <span className="timeline-file-block-name" dir="auto">
+        {label}
+      </span>
+      {note && (
+        <span className="timeline-block-note muted" dir="auto">
+          {note}
+        </span>
+      )}
+      {failed && (
+        <span className="timeline-file-block-failed">
+          {icon.warning}
+          {t.fileBlockFailed}
+        </span>
+      )}
+      <span className="timeline-file-block-time muted">{formatTimestamp(new Date(at).toISOString())}</span>
+    </button>
+  );
+}
+
+/** What every block of the trace needs to draw its rows and to open and close. */
+interface BlockRowProps {
   files: StepFilesProps;
   draft: DraftRowProps;
   showCost: boolean;
-  /** The ids of the files whose blocks are closed. */
+  held: HeldSteps;
+  /** The keys of the closed blocks: a file's id, `message:<id>`, `run:<id>`. */
   closed: ReadonlySet<string>;
-  onToggle: (fileId: string) => void;
-}) {
+  onToggle: (key: string) => void;
+}
+
+/**
+ * One client message's block (openspec `conversation-step-blocks`): the rows
+ * of that message's injection screen in one card, directly under the
+ * message's bubble.
+ */
+function MessageBlockRow({ block, files, draft, showCost, held, closed, onToggle }: { block: MessageBlock } & BlockRowProps) {
+  const { t } = useT();
+  const key = `message:${block.messageId}`;
+  const open = !closed.has(key);
+  return (
+    <li className="timeline-file-block timeline-block-message" data-message-block={block.messageId}>
+      <div className="timeline-file-block-card" role="group" aria-label={t.messageBlockLabel}>
+        <div className="timeline-file-block-top">
+          <BlockTop open={open} onToggle={() => onToggle(key)} glyph={icon.shield} label={t.messageBlockLabel} failed={block.failed} at={block.at} />
+        </div>
+        {open && (
+          <ol className="timeline-file-block-rows">
+            {block.items.map((item) => (
+              <TraceRow key={traceRowKey(item)} entry={item} files={files} draft={draft} showCost={showCost} held={held} />
+            ))}
+          </ol>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * One planner run's block (openspec `conversation-step-blocks`): the run's
+ * planner call, the check of every turn, its tool calls, the state changes it
+ * wrote, `conclude` and a draft of the run that was thrown away, in time
+ * order. The top line says how the run ended; a small line names each turn
+ * when the run took more than one.
+ */
+function RunBlockRow({ block, files, draft, showCost, held, closed, onToggle }: { block: RunBlock } & BlockRowProps) {
+  const { t } = useT();
+  const key = `run:${block.runId}`;
+  const open = !closed.has(key);
+  return (
+    <li className="timeline-file-block timeline-block-run" data-run-block={block.runId}>
+      <div className="timeline-file-block-card" role="group" aria-label={t.runBlockLabel}>
+        <div className="timeline-file-block-top">
+          <BlockTop open={open} onToggle={() => onToggle(key)} glyph={icon.run} label={t.runBlockLabel} note={block.outcome} failed={block.failed} at={block.at} />
+        </div>
+        {open && (
+          <ol className="timeline-file-block-rows">
+            {block.items.map((item) =>
+              item.kind === 'turnLine' ? (
+                <li key={`turn-${item.turn}`} className="timeline-block-turn muted">
+                  {t.runBlockTurn} {item.turn}
+                </li>
+              ) : (
+                <TraceRow key={traceRowKey(item)} entry={item} files={files} draft={draft} showCost={showCost} held={held} />
+              ),
+            )}
+          </ol>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function FileBlockRow({ block, files, draft, showCost, held, closed, onToggle }: { block: FileBlock } & BlockRowProps) {
   const { t } = useT();
   const { file } = block;
   const open = !closed.has(file.id);
@@ -306,20 +463,7 @@ function FileBlockRow({
     <li className={`timeline-file-block ${part ? 'timeline-file-block-part' : ''}`} data-file-block={file.id}>
       <div className="timeline-file-block-card" role="group" aria-label={label}>
         <div className="timeline-file-block-top">
-          <button type="button" className="timeline-file-block-toggle" aria-expanded={open} onClick={() => onToggle(file.id)}>
-            <span className={`timeline-file-block-chevron ${open ? '' : 'timeline-file-block-chevron-closed'}`}>{icon.chevron}</span>
-            <span className="timeline-file-block-icon">{part ? icon.scissors : icon.file}</span>
-            <span className="timeline-file-block-name" dir="auto">
-              {label}
-            </span>
-            {block.failed && (
-              <span className="timeline-file-block-failed">
-                {icon.warning}
-                {t.fileBlockFailed}
-              </span>
-            )}
-            <span className="timeline-file-block-time muted">{formatTimestamp(new Date(block.at).toISOString())}</span>
-          </button>
+          <BlockTop open={open} onToggle={() => onToggle(file.id)} glyph={part ? icon.scissors : icon.file} label={label} failed={block.failed} at={block.at} />
           <button
             type="button"
             className="timeline-file-block-open"
@@ -334,9 +478,9 @@ function FileBlockRow({
           <ol className="timeline-file-block-rows">
             {block.items.map((item) =>
               item.kind === 'fileBlock' ? (
-                <FileBlockRow key={`block-${item.file.id}`} block={item} files={files} draft={draft} showCost={showCost} closed={closed} onToggle={onToggle} />
+                <FileBlockRow key={`block-${item.file.id}`} block={item} files={files} draft={draft} showCost={showCost} held={held} closed={closed} onToggle={onToggle} />
               ) : (
-                <TraceRow key={`${item.kind}-${item.kind === 'call' ? item.call.id : item.step.id}`} entry={item} files={files} draft={draft} showCost={showCost} />
+                <TraceRow key={traceRowKey(item)} entry={item} files={files} draft={draft} showCost={showCost} held={held} />
               ),
             )}
           </ol>
@@ -456,6 +600,28 @@ function AttachmentChip({
 }
 
 const icon = {
+  // A client message's block: the screen of the message.
+  shield: (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+    </svg>
+  ),
+  // A planner run's block: one step leading to the next.
+  run: (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="8" height="8" rx="2" />
+      <path d="M7 11v4a2 2 0 0 0 2 2h4" />
+      <rect x="13" y="13" width="8" height="8" rx="2" />
+    </svg>
+  ),
+  // The adapter steps a call row holds.
+  adapter: (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 7h-9M14 17H5" />
+      <circle cx="17" cy="17" r="3" />
+      <circle cx="7" cy="7" r="3" />
+    </svg>
+  ),
   chevron: (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="m6 9 6 6 6-6" />
@@ -676,13 +842,14 @@ export function Timeline({
   const [showSteps, setShowSteps] = useState<boolean>(() => readTraceToggle('steps'));
   const [showCosts, setShowCosts] = useState<boolean>(() => readTraceToggle('costs'));
   const [showByFile, setShowByFile] = useState<boolean>(() => readTraceToggle('byFile'));
-  // The file blocks the admin closed (openspec `conversation-file-blocks`).
+  // The blocks the admin closed (openspec `conversation-file-blocks`,
+  // `conversation-step-blocks`), by key: a file's id, `message:<id>`, `run:<id>`.
   // View state only: every block is open again when the conversation is reopened.
   const [closedBlocks, setClosedBlocks] = useState<ReadonlySet<string>>(() => new Set());
-  const toggleBlock = useCallback((fileId: string) => {
+  const toggleBlock = useCallback((key: string) => {
     setClosedBlocks((prev) => {
       const next = new Set(prev);
-      if (!next.delete(fileId)) next.add(fileId);
+      if (!next.delete(key)) next.add(key);
       return next;
     });
   }, []);
@@ -833,6 +1000,21 @@ export function Timeline({
   }, [files]);
 
   const filesById = useMemo(() => new Map(files.map((file) => [file.id, file])), [files]);
+
+  // What the blocks of a client message and of a planner run are built from
+  // (openspec `conversation-step-blocks`): every call and step the endpoint
+  // sent, the ones a toggle hides included, and which messages the client sent.
+  const traceLinks = useMemo<TraceLinks | null>(
+    () =>
+      trace
+        ? {
+            calls: new Map(trace.calls.map((call) => [call.id, call])),
+            inboundMessageIds: new Set(messages.filter((m) => m.direction === 'inbound').map((m) => m.id)),
+            steps: trace.steps,
+          }
+        : null,
+    [trace, messages],
+  );
 
   const childrenByParent = useMemo(() => {
     const map = new Map<string, ClientFile[]>();
@@ -1066,12 +1248,21 @@ export function Timeline({
   };
 
   // The rows of the list: the thread with the trace rows the toggles ask for,
-  // and — with the by file toggle on — the rows of each received file gathered
-  // in that file's block (openspec `conversation-file-blocks`).
+  // and — with the grouped toggle on — the adapter steps held under their
+  // call's row, the rows of each received file gathered in that file's block
+  // (openspec `conversation-file-blocks`), and the rows of each client message
+  // and of each planner run gathered in theirs (openspec
+  // `conversation-step-blocks`). The toggle is offered only while the LLM calls
+  // or the code steps are shown; with the planner calls alone the list is flat.
   const mergedRows = mergeTrace(visibleMessages, traceOn ? visibleTrace : null, { calls: showCalls, steps: showSteps, plannerCalls: showPlannerCalls });
-  const timelineRows: GroupedRow[] = traceOn && showByFile ? groupByFile(mergedRows, filesById) : mergedRows;
+  const grouped = traceOn && showByFile && (showCalls || showSteps) && trace !== null;
+  const heldRows = grouped ? holdAdapterSteps(mergedRows) : null;
+  const heldSteps: HeldSteps = heldRows?.held ?? NO_HELD;
+  const timelineRows: BlockedRow[] =
+    heldRows && traceLinks ? groupByMessageAndRun(groupByFile(heldRows.rows, filesById, traceLinks.calls, heldSteps), traceLinks, heldSteps) : mergedRows;
   const traceFiles: StepFilesProps = { byId: filesById, childrenByParent, attachmentLabel, onOpenFile: setViewingFile, highlightedFileId };
   const traceDraft: DraftRowProps = { showChannelBadge: showChannelBadges, channelLabel };
+  const blockProps: BlockRowProps = { files: traceFiles, draft: traceDraft, showCost: showCosts, held: heldSteps, closed: closedBlocks, onToggle: toggleBlock };
 
   return (
     <section className="card panel">
@@ -1187,29 +1378,11 @@ export function Timeline({
         {traceError && traceOn && <div className="error-banner">{traceError}</div>}
         <ol className="timeline" ref={listRef}>
           {timelineRows.map((row) => {
-            if (row.kind === 'fileBlock') {
-              return (
-                <FileBlockRow
-                  key={`block-${row.file.id}`}
-                  block={row}
-                  files={traceFiles}
-                  draft={traceDraft}
-                  showCost={showCosts}
-                  closed={closedBlocks}
-                  onToggle={toggleBlock}
-                />
-              );
-            }
+            if (row.kind === 'fileBlock') return <FileBlockRow key={`block-${row.file.id}`} block={row} {...blockProps} />;
+            if (row.kind === 'messageBlock') return <MessageBlockRow key={`message-block-${row.messageId}`} block={row} {...blockProps} />;
+            if (row.kind === 'runBlock') return <RunBlockRow key={`run-block-${row.runId}`} block={row} {...blockProps} />;
             if (row.kind !== 'message') {
-              return (
-                <TraceRow
-                  key={`${row.kind}-${row.kind === 'call' ? row.call.id : row.kind === 'draft' ? row.message.id : row.step.id}`}
-                  entry={row}
-                  files={traceFiles}
-                  draft={traceDraft}
-                  showCost={showCosts}
-                />
-              );
+              return <TraceRow key={traceRowKey(row)} entry={row} files={traceFiles} draft={traceDraft} showCost={showCosts} held={heldSteps} />;
             }
             const { message, index: i } = row;
             const outbound = message.direction === 'outbound';

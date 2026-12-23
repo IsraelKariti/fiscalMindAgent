@@ -11,7 +11,7 @@ import { generateContentAnthropic } from './anthropic.js';
 import { generateContentOpenAI, OpenAiApiError } from './openai.js';
 import * as llmCalls from '../db/queries/llmCalls.js';
 import { assertWithinBudget, LlmBudgetExceededError, noteSpend } from './budget.js';
-import { restoreStepOf, sentCacheTtlOf, traceStepsEnabled, traceStepTargetOf, translateStepOf, translationOf, type InputBlocks, type Translation } from './wireRequest.js';
+import { restoreStepOf, sentCacheTtlOf, traceStepLinksOf, traceStepsEnabled, translateStepOf, translationOf, type InputBlocks, type Translation } from './wireRequest.js';
 import { recordAudit } from '../audit/audit.js';
 import { resolveAnthropicKeys, setKeyAside } from './anthropicKeys.js';
 import { requestCacheBlockMap } from './cacheBlockMapRequest.js';
@@ -20,6 +20,7 @@ import { dedicatedKeyRejectionOf, isKeyHeld, keyHoldReason, type AccountantKeySt
 import { ProviderHeldError } from './providerOutage.js';
 import { keySwitchStepOf } from './wireRequest.js';
 import { appendFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { logger } from '../util/logger.js';
 
 // Transient LLM-API failures: rate limit, server error, overloaded ("high demand"),
@@ -109,6 +110,20 @@ export interface LlmCallLogContext {
    * same id, so a draft's cost is the sum of its cycle's rows. Planner only.
    */
   planRunId?: string | null;
+  /**
+   * The client message the call reads, when it screens one (the
+   * `injection_detection_llm` call on a message's text) — the admin trace
+   * shows the call in that message's block (openspec
+   * `conversation-step-blocks`). Omit for every other call.
+   */
+  messageId?: string | null;
+  /**
+   * The id of the call's llm_calls row. Callers leave it out: the call path
+   * makes it before the request is sent (withCallId), so the code steps it
+   * records around the call (`translate_request`, `restore_answer`,
+   * `fallback_model`, `api_key_switch`) can name the call they belong to.
+   */
+  callId?: string;
   /** e.g. 'planner' | 'questionnaire_schema_mapping' | 'file_content_extraction' | 'file_classification'. */
   purpose: string;
   /**
@@ -126,6 +141,16 @@ export interface LlmCallLogContext {
    * production observability.
    */
   sink?: 'db' | { file: string };
+}
+
+/**
+ * The log of one call with the id of its row set: the given id, else the one
+ * the log already carries (a tool loop's later turns, a backup the loop
+ * serves), else a fresh one. Never changes the caller's object.
+ */
+export function withCallId<L extends LlmCallLogContext>(log: L, callId?: string): L {
+  if (callId) return { ...log, callId };
+  return log.callId ? log : { ...log, callId: randomUUID() };
 }
 
 /** One llm_calls row as written to a file sink (the DB columns, camelCase). */
@@ -162,6 +187,8 @@ export async function recordLlmCall(
       clientId: log.clientId,
       clientFileId: log.clientFileId ?? null,
       planRunId: log.planRunId ?? null,
+      // Only a screen call of a client message names one; the key is left out of every other row.
+      ...(log.messageId ? { messageId: log.messageId } : {}),
       appVersion: APP_VERSION,
       purpose: log.purpose,
       provider,
@@ -201,14 +228,15 @@ export async function recordLlmCall(
       return;
     }
     noteSpend(log.agentInstanceId, row.cost);
-    const callId = await llmCalls.insert(row);
+    // The row takes the id the call path made before the call, so the code steps recorded around the call already name it.
+    const callId = await llmCalls.insert(row, log.callId);
     // The cache map of the call is worked out in the background (openspec `planner-cache-block-map`); this never throws and is not awaited.
     void requestCacheBlockMap(callId, row);
     // The adapter put nulls back into the answer (Anthropic, schema stages):
     // the second code step of the translation, timestamped after the call row.
     const restoreStep = 'response' in outcome && outcome.traceSteps ? restoreStepOf(outcome.response, provider, log.purpose, request.model) : null;
     if (restoreStep) {
-      recordAudit({ actorType: 'system', severity: 'info', agentInstanceId: log.agentInstanceId, clientId: log.clientId, ...traceStepTargetOf(log), ...restoreStep });
+      recordAudit({ actorType: 'system', severity: 'info', agentInstanceId: log.agentInstanceId, clientId: log.clientId, ...traceStepLinksOf(log, callId), ...restoreStep });
     }
   } catch (err) {
     logger.error('llm call logging failed', err, { purpose: log.purpose, clientId: log.clientId });
@@ -292,6 +320,8 @@ export async function generateWithRetryDetailed(
   opts: RetryOptions = {},
 ): Promise<{ response: GenerateContentResponse; attempts: number; provider: string; keyHint: string | null }> {
   const record = opts.record !== false;
+  // The id of the call's row, made now: the steps below are written before the row exists.
+  if (log) log = withCallId(log);
   const timedRequest: LlmRequest = {
     ...request,
     config: {
@@ -328,7 +358,7 @@ export async function generateWithRetryDetailed(
   const traceSteps = traceStepsEnabled(log);
   const translateStep = traceSteps && opts.translateStep !== false ? translateStepOf(translation, log!.purpose, timedRequest.model) : null;
   if (translateStep) {
-    recordAudit({ actorType: 'system', severity: 'info', agentInstanceId: log!.agentInstanceId, clientId: log!.clientId, ...traceStepTargetOf(log), ...translateStep });
+    recordAudit({ actorType: 'system', severity: 'info', agentInstanceId: log!.agentInstanceId, clientId: log!.clientId, ...traceStepLinksOf(log), ...translateStep });
   }
   const startedAt = Date.now();
   const statusOf = (err: unknown): number | null =>
@@ -384,7 +414,7 @@ export async function generateWithRetryDetailed(
           severity: 'warning',
           agentInstanceId: log!.agentInstanceId,
           clientId: log!.clientId,
-          ...traceStepTargetOf(log),
+          ...traceStepLinksOf(log),
           ...keySwitchStepOf(log!.purpose, timedRequest.model, from, to, kind, message),
         });
       }

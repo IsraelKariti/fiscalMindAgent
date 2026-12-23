@@ -686,6 +686,8 @@ export interface AdminConversationMessage {
   createdAt: string;
   /** An unsent draft a replan threw away (never the live scheduled one). */
   discarded?: boolean;
+  /** The planner run that wrote the draft; null on an inbound row and on drafts older than migration 076. Absent on answers of an older server. */
+  planRunId?: string | null;
 }
 
 /** The full thread the agent is having with one client (GET /admin/clients/:id/conversation). */
@@ -725,6 +727,10 @@ export interface AdminConversationStep {
   detail: Record<string, unknown>;
   /** send_reply of a draft a replan discarded — the conversation endpoint flags it. */
   discarded?: boolean;
+  /** The planner run the step was written in (openspec `conversation-step-blocks`); null outside a run and on steps older than migration 113. Absent on answers of an older server. */
+  planRunId?: string | null;
+  /** The LLM call an adapter step belongs to (`translate_request`, `restore_answer`, `fallback_model`, `api_key_switch`); null on every other step and on older ones. */
+  llmCallId?: string | null;
 }
 
 /** The received file a code step is about — what the step detail modal's document pane shows. */
@@ -906,6 +912,10 @@ export interface LlmCallSummary {
   clientFileId: string | null;
   /** That file's stored name; null when the call read no file or the file is gone. */
   clientFileName: string | null;
+  /** The planner run of a planner call; null for other calls. Absent on answers of an older server. */
+  planRunId?: string | null;
+  /** The client message a screen call read (openspec `conversation-step-blocks`); null for other calls and rows older than migration 113. */
+  messageId?: string | null;
   purpose: string;
   provider: string;
   model: string;

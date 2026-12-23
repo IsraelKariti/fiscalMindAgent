@@ -4,7 +4,7 @@ import { describeLlmStagesStatic } from '../src/llm/llmStages.js';
 import { emptySchemaChanges, restoreOmittedNulls, toAnthropicSchema } from '../src/llm/anthropicSchema.js';
 import { toAnthropicTools, toOpenAiTools } from '../src/llm/toolTransport.js';
 import { requestForLog, type DeclaredTool } from '../src/llm/requestLog.js';
-import { fallbackStepOf, restoredFieldsOf, sentRequestOf, traceStepsOf, translationOf, translationStepDetail } from '../src/llm/wireRequest.js';
+import { fallbackStepOf, restoredFieldsOf, sentRequestOf, traceStepsOf, traceStepTargetOf, translationOf, translationStepDetail } from '../src/llm/wireRequest.js';
 
 // openspec `conversation-trace` (adapter-translation-visible): the translators
 // report what they changed, the sent copy is computed from the same
@@ -278,6 +278,20 @@ describe('the trace steps per provider', () => {
     assert.equal(restoredFieldsOf(null), null);
     const detail = translationStepDetail(translationOf('openai', schemaRequest(injection))!, 'p', 'm');
     assert.equal(detail.schema_changed, false);
+  });
+});
+
+describe('traceStepTargetOf (openspec conversation-trace: the adapter steps of a per-file call record that file)', () => {
+  const FILE = '0b618c2d-7ff9-4dfc-b91f-60fb095f2dfa';
+
+  it('a call that reads one received file: the file is the target', () => {
+    assert.deepEqual(traceStepTargetOf({ clientFileId: FILE }), { targetType: 'document_file', targetId: FILE });
+  });
+
+  it('a call that reads no single file (the planner, a text screen), or an unlogged call: no target', () => {
+    assert.deepEqual(traceStepTargetOf({}), {});
+    assert.deepEqual(traceStepTargetOf({ clientFileId: null }), {});
+    assert.deepEqual(traceStepTargetOf(undefined), {});
   });
 });
 

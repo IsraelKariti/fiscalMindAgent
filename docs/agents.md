@@ -2876,6 +2876,30 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   code steps toggle is on as well. Discarded drafts never enter
   `visibleMessages`, so the message count and the "no messages" notice ignore
   them; the channel filter applies to them like to messages.
+- **File blocks** (openspec `conversation-file-blocks`, 2026-12-23): with
+  the "לפי קובץ" toggle on (key `fm.conversationTrace.byFile`, default on,
+  shown while the LLM calls or the code steps toggle is on), `Timeline` runs
+  the output of `mergeTrace` through `groupByFile`
+  (`web/src/components/fileBlocks.ts`, unit-tested in
+  `tests/fileBlocks.test.ts`): every trace row of one received file moves
+  into that file's block (`FileBlockRow`), which takes the place of the
+  file's earliest row; a part cut out of a file has its own block inside the
+  original's block (indigo solid card for an original, teal dashed card for
+  a part). The rule is strict: **a row joins a block only by a recorded
+  file** — a call's `clientFileId`, a step's `document_file` target, or the
+  `detail.fileId` of a list-item step (`stepFileIdOf` in `stepLink.ts`,
+  mirror of `src/api/stepFile.ts`). Nothing is guessed from the time of a
+  row, so a row that recorded no file stays in the main list. Two links are
+  recorded for this: the file screen call logs its file
+  (`screenCallLog` in `injectionScreen.ts`), and the adapter steps of a
+  per-file call (`translate_request`, `restore_answer`, `fallback_model`,
+  `api_key_switch`) take the file as their target (`traceStepTargetOf` in
+  `wireRequest.ts`). Rows recorded before that have no link and stay
+  outside the blocks. Side effect: the document cost tab counts a file
+  screen call as file-reading cost (it sums the calls with a
+  `client_file_id`). Closed blocks are view state of `Timeline`; a
+  "show in conversation" jump opens the blocks around its target first
+  (`enclosingFileIds`).
 - **Apply phase** (openspec `conversation-trace`, 2026-11-11): after the
   gate accepts the answer, `plan.ts` executes the tool calls in a fixed
   order and records ONE step per accepted call, named after the tool

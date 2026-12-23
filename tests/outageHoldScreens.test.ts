@@ -20,12 +20,30 @@ for (const [key, value] of Object.entries({
   process.env[key] ??= value;
 }
 
-const { screenFailureHandling } = await import('../src/agents/shared/injectionScreen.js');
+const { screenCallLog, screenFailureHandling } = await import('../src/agents/shared/injectionScreen.js');
 const { ProviderHeldError } = await import('../src/llm/providerOutage.js');
 const { renderThreadMessage } = await import('../src/agents/declarationOfCapital/prompt.js');
 type MessageRow = import('../src/db/types.js').MessageRow;
 
 const held = new ProviderHeldError('anthropic', 'billing', 'credit balance is too low');
+
+// openspec `conversation-trace`: the screen call of a file records that file; a text screen records none.
+describe('screenCallLog', () => {
+  const who = { userId: 'u1', agentInstanceId: 'a1', clientId: 'c1' };
+
+  it('a file screen names the file it reads', () => {
+    assert.deepEqual(screenCallLog({ ...who, source: 'inbound_file', targetId: 'f1' }), { ...who, clientFileId: 'f1' });
+  });
+
+  it('a message or form screen names no file, whatever its target', () => {
+    assert.deepEqual(screenCallLog({ ...who, source: 'inbound_message', targetId: 'm1' }), who);
+    assert.deepEqual(screenCallLog({ ...who, source: 'form_intake' }), who);
+  });
+
+  it('a file screen without a file id names none', () => {
+    assert.deepEqual(screenCallLog({ ...who, source: 'inbound_file', targetId: null }), who);
+  });
+});
 
 describe('screenFailureHandling', () => {
   it('a held provider always propagates, in both modes', () => {

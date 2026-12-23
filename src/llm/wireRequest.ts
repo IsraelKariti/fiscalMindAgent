@@ -340,10 +340,22 @@ export function fallbackLogOf<L extends { fallbackFrom?: FallbackMark | null }>(
   return { ...log, fallbackFrom: { model: from.model, provider: from.provider, reason: failureReasonLabel(reason) } };
 }
 
-/** What the retry loop knows about the call's logging: the client and the sink. */
+/** What the retry loop knows about the call's logging: the client, the sink and the file the call reads. */
 export interface TraceStepLog {
   clientId: string | null;
   sink?: 'db' | { file: string };
+  clientFileId?: string | null;
+}
+
+/**
+ * The audit target of the code steps recorded around one call
+ * (`translate_request`, `restore_answer`, `fallback_model`,
+ * `api_key_switch`): the received file the call reads, when it reads one
+ * (openspec `conversation-trace`, "the adapter steps of a per-file call
+ * record that file"). A call that reads no single file gives no target.
+ */
+export function traceStepTargetOf(log: Pick<TraceStepLog, 'clientFileId'> | undefined): { targetType: 'document_file'; targetId: string } | Record<string, never> {
+  return log?.clientFileId ? { targetType: 'document_file', targetId: log.clientFileId } : {};
 }
 
 /**

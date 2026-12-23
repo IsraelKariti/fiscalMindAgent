@@ -18,7 +18,7 @@ import {
 import { sentBodiesOf, sentBodyOfError, toolCallsOf, type LoggedToolCall } from './requestLog.js';
 import { MAX_TOOL_TURNS, runToolLoop, type LoopEnding, type TranscriptCall, type TranscriptItem, type TurnAnswer, type TurnExecutor } from './toolLoop.js';
 import { callsFromGeminiParts, toolRequestConfig, type LlmToolSpec } from './toolTransport.js';
-import { fallbackLogOf, fallbackStepOf, traceStepsEnabled, translationOf, type InputBlocks } from './wireRequest.js';
+import { fallbackLogOf, fallbackStepOf, traceStepsEnabled, traceStepTargetOf, translationOf, type InputBlocks } from './wireRequest.js';
 import { getHolds, isAccountantKeysHeld, openHold, ProviderHeldError } from './providerOutage.js';
 import { holdsAfterFailures, holdsForCaller, isKeyHeld, routeUnderHold, type CallFailure } from './outageRules.js';
 import { recordAudit } from '../audit/audit.js';
@@ -215,6 +215,7 @@ export async function runLlmCall(spec: LlmCallSpec, opts: RunLlmCallOptions = {}
           severity: 'warning',
           agentInstanceId: log!.agentInstanceId,
           clientId: log!.clientId,
+          ...traceStepTargetOf(log),
           ...fallbackStepOf(spec.purpose, from, reason, to),
         });
       }
@@ -400,6 +401,7 @@ async function runWithBackup(
         severity: 'warning',
         agentInstanceId: log!.agentInstanceId,
         clientId: log!.clientId,
+        ...traceStepTargetOf(log),
         ...fallbackStepOf(purpose, from, reason, to),
       });
     }

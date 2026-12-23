@@ -5297,6 +5297,142 @@ button.meta-chip:hover {
   margin-top: 0;
   direction: ltr;
 }
+/* The chips there are always parts cut out of a file: the colour of the parts' blocks below. */
+.timeline-trace-attachments .attachment-chip {
+  border: 1px dashed rgba(45, 212, 191, 0.6);
+  background: rgba(20, 184, 166, 0.1);
+}
+.timeline-trace-attachments .attachment-chip:hover {
+  border-color: #5eead4;
+  background: rgba(20, 184, 166, 0.18);
+}
+.timeline-trace-attachments .attachment-chip .attachment-chip-icon {
+  color: #5eead4;
+}
+.timeline-trace-attachments .attachment-chip-danger {
+  border-color: var(--error);
+}
+
+/* File blocks of the admin trace (openspec `conversation-file-blocks`): the
+   trace rows of one received file in one card. An original file is indigo with
+   a solid border; a part cut out of it is teal with a dashed border, so the
+   two levels are told apart at a glance. */
+.timeline-file-block {
+  align-self: stretch;
+  max-width: 100%;
+}
+.timeline-file-block-card {
+  border: 1px solid rgba(129, 140, 248, 0.5);
+  border-radius: 12px;
+  background: rgba(99, 102, 241, 0.05);
+  overflow: hidden;
+}
+.timeline-file-block-top {
+  display: flex;
+  align-items: stretch;
+  background: rgba(99, 102, 241, 0.16);
+}
+.timeline-file-block-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+.timeline-file-block-toggle:hover,
+.timeline-file-block-toggle:focus-visible,
+.timeline-file-block-open:hover,
+.timeline-file-block-open:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+}
+.timeline-file-block-chevron {
+  display: inline-flex;
+  color: var(--text-muted);
+  transition: transform var(--speed) ease;
+}
+/* Closed: the chevron points to the side the text runs to (left in the right-to-left page). */
+.timeline-file-block-chevron-closed {
+  transform: rotate(90deg);
+}
+.timeline-file-block-icon {
+  display: inline-flex;
+  color: #a5b4fc;
+}
+.timeline-file-block-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.timeline-file-block-failed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.timeline-file-block-time {
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.timeline-file-block-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  flex-shrink: 0;
+  border: 0;
+  border-inline-start: 1px solid rgba(129, 140, 248, 0.3);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.timeline-file-block-open:hover,
+.timeline-file-block-open:focus-visible {
+  color: inherit;
+}
+.timeline-file-block-rows {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.timeline-file-block-part > .timeline-file-block-card {
+  border: 1.5px dashed rgba(45, 212, 191, 0.6);
+  background: rgba(20, 184, 166, 0.07);
+}
+.timeline-file-block-part > .timeline-file-block-card > .timeline-file-block-top {
+  background: rgba(20, 184, 166, 0.16);
+}
+.timeline-file-block-part > .timeline-file-block-card > .timeline-file-block-top .timeline-file-block-icon {
+  color: #5eead4;
+}
+.timeline-file-block-part > .timeline-file-block-card > .timeline-file-block-top .timeline-file-block-open {
+  border-inline-start-color: rgba(45, 212, 191, 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  .timeline-file-block-chevron {
+    transition: none;
+  }
+}
 
 /* LLM call chip in the admin trace: the stage name only, click → drill-down. */
 .timeline-trace-chip {

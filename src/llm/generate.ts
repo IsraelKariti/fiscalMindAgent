@@ -11,7 +11,7 @@ import { generateContentAnthropic } from './anthropic.js';
 import { generateContentOpenAI, OpenAiApiError } from './openai.js';
 import * as llmCalls from '../db/queries/llmCalls.js';
 import { assertWithinBudget, LlmBudgetExceededError, noteSpend } from './budget.js';
-import { restoreStepOf, sentCacheTtlOf, traceStepsEnabled, translateStepOf, translationOf, type InputBlocks, type Translation } from './wireRequest.js';
+import { restoreStepOf, sentCacheTtlOf, traceStepsEnabled, traceStepTargetOf, translateStepOf, translationOf, type InputBlocks, type Translation } from './wireRequest.js';
 import { recordAudit } from '../audit/audit.js';
 import { resolveAnthropicKeys, setKeyAside } from './anthropicKeys.js';
 import { requestCacheBlockMap } from './cacheBlockMapRequest.js';
@@ -208,7 +208,7 @@ export async function recordLlmCall(
     // the second code step of the translation, timestamped after the call row.
     const restoreStep = 'response' in outcome && outcome.traceSteps ? restoreStepOf(outcome.response, provider, log.purpose, request.model) : null;
     if (restoreStep) {
-      recordAudit({ actorType: 'system', severity: 'info', agentInstanceId: log.agentInstanceId, clientId: log.clientId, ...restoreStep });
+      recordAudit({ actorType: 'system', severity: 'info', agentInstanceId: log.agentInstanceId, clientId: log.clientId, ...traceStepTargetOf(log), ...restoreStep });
     }
   } catch (err) {
     logger.error('llm call logging failed', err, { purpose: log.purpose, clientId: log.clientId });
@@ -328,7 +328,7 @@ export async function generateWithRetryDetailed(
   const traceSteps = traceStepsEnabled(log);
   const translateStep = traceSteps && opts.translateStep !== false ? translateStepOf(translation, log!.purpose, timedRequest.model) : null;
   if (translateStep) {
-    recordAudit({ actorType: 'system', severity: 'info', agentInstanceId: log!.agentInstanceId, clientId: log!.clientId, ...translateStep });
+    recordAudit({ actorType: 'system', severity: 'info', agentInstanceId: log!.agentInstanceId, clientId: log!.clientId, ...traceStepTargetOf(log), ...translateStep });
   }
   const startedAt = Date.now();
   const statusOf = (err: unknown): number | null =>
@@ -384,6 +384,7 @@ export async function generateWithRetryDetailed(
           severity: 'warning',
           agentInstanceId: log!.agentInstanceId,
           clientId: log!.clientId,
+          ...traceStepTargetOf(log),
           ...keySwitchStepOf(log!.purpose, timedRequest.model, from, to, kind, message),
         });
       }

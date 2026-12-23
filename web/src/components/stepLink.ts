@@ -30,19 +30,24 @@ export function isAccountantEmailStep(step: Pick<StepLinkStep, 'action'>): boole
 }
 
 /**
- * True when a step is about one received file, so the step detail modal asks
- * the server for its document (by step id): the step's target is a received
- * file, or its target is a list item and its detail names the one file it
- * checked (`fileId` — the verification steps). Mirrors the server's
- * `stepFileIdOf` (src/api/stepFile.ts); keep the two rules in step.
+ * The received file a step is about, or null: the step's target is a
+ * received file, or its target is a list item and its detail names the one
+ * file it checked (`fileId` — the verification steps). Mirrors the server's
+ * `stepFileIdOf` (src/api/stepFile.ts); keep the two rules in step. The
+ * timeline's file blocks (fileBlocks.ts) group the trace rows by this id.
  */
-export function isFileStep(step: Pick<StepLinkStep, 'targetType' | 'targetId' | 'detail'>): boolean {
-  if (step.targetType === 'document_file') return step.targetId !== null && UUID.test(step.targetId);
+export function stepFileIdOf(step: Pick<StepLinkStep, 'targetType' | 'targetId' | 'detail'>): string | null {
+  if (step.targetType === 'document_file') return step.targetId !== null && UUID.test(step.targetId) ? step.targetId : null;
   if (step.targetType === 'client_document') {
     const fileId = step.detail['fileId'];
-    return typeof fileId === 'string' && UUID.test(fileId);
+    return typeof fileId === 'string' && UUID.test(fileId) ? fileId : null;
   }
-  return false;
+  return null;
+}
+
+/** True when a step is about one received file, so the step detail modal asks the server for its document (by step id). */
+export function isFileStep(step: Pick<StepLinkStep, 'targetType' | 'targetId' | 'detail'>): boolean {
+  return stepFileIdOf(step) !== null;
 }
 
 /** True when the hash is in the step-link namespace, whatever follows it. */

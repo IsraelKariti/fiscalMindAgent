@@ -132,6 +132,22 @@ export interface InjectionScreenVerdict {
 }
 
 /**
+ * The log context of the screen's LLM call. The file variant names the file
+ * it reads (openspec `conversation-trace`, "per-file LLM call rows name their
+ * file"), so the admin trace shows the call in that file's block; the text
+ * variant reads no single file and names none.
+ */
+export function screenCallLog(ctx: InjectionScreenContext): {
+  userId: string | null;
+  agentInstanceId: string | null;
+  clientId: string | null;
+  clientFileId?: string;
+} {
+  const log = { userId: ctx.userId, agentInstanceId: ctx.agentInstanceId, clientId: ctx.clientId };
+  return ctx.source === 'inbound_file' && ctx.targetId ? { ...log, clientFileId: ctx.targetId } : log;
+}
+
+/**
  * Step 1, injection_detection_regex: audited with a true/false result; a hit
  * carries the pattern and its verbatim match. Returns the hit (or null).
  */
@@ -219,9 +235,7 @@ export async function screenFileForInjection(
   input: FileScreenInput & { text: string },
   ctx: InjectionScreenContext,
 ): Promise<InjectionScreenVerdict> {
-  const { text, usage, model } = await runLlmCall(buildFileScreenCall(input), {
-    log: { userId: ctx.userId, agentInstanceId: ctx.agentInstanceId, clientId: ctx.clientId },
-  });
+  const { text, usage, model } = await runLlmCall(buildFileScreenCall(input), { log: screenCallLog(ctx) });
   if (ctx.userId) {
     await llmUsage.add(ctx.userId, ctx.agentInstanceId, model, usage);
   }

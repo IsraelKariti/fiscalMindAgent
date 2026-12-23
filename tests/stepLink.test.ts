@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { isFileStep, isStepHash, parseStepHash, stepDetailsText, stepLinkOf } from '../web/src/components/stepLink.js';
+import { isFileStep, isStepHash, parseStepHash, stepDetailsText, stepFileIdOf, stepLinkOf } from '../web/src/components/stepLink.js';
 
 const ID = '3fc3a3c6-0c0b-4721-ba3b-45126f978a9d';
 const ORIGIN = 'https://agent.fiscalmind.app';
@@ -104,4 +104,13 @@ test('isFileStep: a received-file target, or a list-item target whose detail nam
   assert.equal(isFileStep({ targetType: 'client_document', targetId: ID, detail: { documents: [{ fileId: FILE }] } }), false);
   assert.equal(isFileStep({ targetType: 'client_document', targetId: ID, detail: { fileId: 'nope' } }), false);
   assert.equal(isFileStep({ targetType: null, targetId: null, detail: { fileId: FILE } }), false);
+});
+
+test('stepFileIdOf: the file id itself, from the target or from the detail of a list-item step', () => {
+  const FILE = '0b618c2d-7ff9-4dfc-b91f-60fb095f2dfa';
+  assert.equal(stepFileIdOf({ targetType: 'document_file', targetId: FILE, detail: {} }), FILE);
+  assert.equal(stepFileIdOf({ targetType: 'client_document', targetId: ID, detail: { fileId: FILE } }), FILE);
+  assert.equal(stepFileIdOf({ targetType: 'document_file', targetId: 'nope', detail: {} }), null);
+  assert.equal(stepFileIdOf({ targetType: 'client_document', targetId: ID, detail: {} }), null);
+  assert.equal(stepFileIdOf({ targetType: 'email', targetId: ID, detail: { fileId: FILE } }), null);
 });

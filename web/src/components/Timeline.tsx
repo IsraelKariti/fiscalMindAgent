@@ -22,6 +22,7 @@ import { CallDetailModal } from './admin/AdminLlmCalls';
 import { stepGlyph } from './stepGlyph';
 import { ConfirmModal } from './ConfirmModal';
 import { FileViewModal } from './FileViewModal';
+import { enclosingFileIds, groupByFile, type FileBlock, type GroupedRow } from './fileBlocks';
 import { fileOriginSelector, fileOriginTargets } from './fileOrigin';
 import { isAccountantEmailStep } from './stepLink';
 import { StepDetailModal, gateReasonOf, gateResultOf } from './StepDetailModal';
@@ -56,19 +57,22 @@ function hasSyntheticName(file: ClientFile): boolean {
   return /^whatsapp-media-[\d-]+\./.test(file.filename);
 }
 
-// Four independent toggles (LLM calls / planner calls / code steps / costs),
-// each remembered per browser. The costs toggle (openspec
-// `admin-llm-call-costs`) starts ON; the others start off. The planner calls
+// Five independent toggles (LLM calls / planner calls / code steps / costs /
+// by file), each remembered per browser. The costs toggle (openspec
+// `admin-llm-call-costs`) and the by file toggle (openspec
+// `conversation-file-blocks`) start ON; the others start off. The planner calls
 // toggle (openspec `trace-planner-calls-toggle`) shows the planner's call rows
-// on their own, with the LLM calls toggle off.
+// on their own, with the LLM calls toggle off. The by file toggle changes only
+// WHERE the trace rows show: in one block per file, or in the flat time order.
 const TRACE_KEYS = {
   calls: 'fm.conversationTrace.calls',
   plannerCalls: 'fm.conversationTrace.plannerCalls',
   steps: 'fm.conversationTrace.steps',
   costs: 'fm.conversationTrace.costs',
+  byFile: 'fm.conversationTrace.byFile',
 } as const;
 type TraceKind = keyof typeof TRACE_KEYS;
-const TRACE_DEFAULTS: Record<TraceKind, boolean> = { calls: false, plannerCalls: false, steps: false, costs: true };
+const TRACE_DEFAULTS: Record<TraceKind, boolean> = { calls: false, plannerCalls: false, steps: false, costs: true, byFile: true };
 
 function readTraceToggle(kind: TraceKind): boolean {
   try {
@@ -267,6 +271,80 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
 }
 
 /**
+ * One file's block (openspec `conversation-file-blocks`): every trace row of
+ * one received file in one card, in time order, with the blocks of the parts
+ * cut out of it inside. The top line is the open/close control (no separate
+ * expand button); the open-file control beside it is its own button, so it
+ * never toggles the block. A part's block looks different from an original's
+ * (its own colour, a dashed border, a scissors icon) so the two levels are
+ * told apart without reading the labels.
+ */
+function FileBlockRow({
+  block,
+  files,
+  draft,
+  showCost,
+  closed,
+  onToggle,
+}: {
+  block: FileBlock;
+  files: StepFilesProps;
+  draft: DraftRowProps;
+  showCost: boolean;
+  /** The ids of the files whose blocks are closed. */
+  closed: ReadonlySet<string>;
+  onToggle: (fileId: string) => void;
+}) {
+  const { t } = useT();
+  const { file } = block;
+  const open = !closed.has(file.id);
+  const part = file.parent_file_id != null;
+  const label = files.attachmentLabel(file);
+  return (
+    <li className={`timeline-file-block ${part ? 'timeline-file-block-part' : ''}`} data-file-block={file.id}>
+      <div className="timeline-file-block-card" role="group" aria-label={label}>
+        <div className="timeline-file-block-top">
+          <button type="button" className="timeline-file-block-toggle" aria-expanded={open} onClick={() => onToggle(file.id)}>
+            <span className={`timeline-file-block-chevron ${open ? '' : 'timeline-file-block-chevron-closed'}`}>{icon.chevron}</span>
+            <span className="timeline-file-block-icon">{part ? icon.scissors : icon.file}</span>
+            <span className="timeline-file-block-name" dir="auto">
+              {label}
+            </span>
+            {block.failed && (
+              <span className="timeline-file-block-failed">
+                {icon.warning}
+                {t.fileBlockFailed}
+              </span>
+            )}
+            <span className="timeline-file-block-time muted">{formatTimestamp(new Date(block.at).toISOString())}</span>
+          </button>
+          <button
+            type="button"
+            className="timeline-file-block-open"
+            title={t.fileBlockOpenFile}
+            aria-label={`${t.fileBlockOpenFile}: ${label}`}
+            onClick={() => files.onOpenFile(file)}
+          >
+            {icon.external}
+          </button>
+        </div>
+        {open && (
+          <ol className="timeline-file-block-rows">
+            {block.items.map((item) =>
+              item.kind === 'fileBlock' ? (
+                <FileBlockRow key={`block-${item.file.id}`} block={item} files={files} draft={draft} showCost={showCost} closed={closed} onToggle={onToggle} />
+              ) : (
+                <TraceRow key={`${item.kind}-${item.kind === 'call' ? item.call.id : item.step.id}`} entry={item} files={files} draft={draft} showCost={showCost} />
+              ),
+            )}
+          </ol>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/**
  * The picture inside an attachment chip (openspec `conversation-attachments`):
  * the image itself, or the first page of a PDF drawn in the browser. Nothing is
  * fetched until the chip is near the visible part of the timeline, and a
@@ -376,6 +454,29 @@ function AttachmentChip({
 }
 
 const icon = {
+  chevron: (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  ),
+  scissors: (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" />
+    </svg>
+  ),
+  warning: (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+      <path d="M12 9v4M12 17h.01" />
+    </svg>
+  ),
+  external: (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    </svg>
+  ),
   copy: (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="9" y="9" width="13" height="13" rx="2" />
@@ -571,6 +672,17 @@ export function Timeline({
   const [showPlannerCalls, setShowPlannerCalls] = useState<boolean>(() => readTraceToggle('plannerCalls'));
   const [showSteps, setShowSteps] = useState<boolean>(() => readTraceToggle('steps'));
   const [showCosts, setShowCosts] = useState<boolean>(() => readTraceToggle('costs'));
+  const [showByFile, setShowByFile] = useState<boolean>(() => readTraceToggle('byFile'));
+  // The file blocks the admin closed (openspec `conversation-file-blocks`).
+  // View state only: every block is open again when the conversation is reopened.
+  const [closedBlocks, setClosedBlocks] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleBlock = useCallback((fileId: string) => {
+    setClosedBlocks((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(fileId)) next.add(fileId);
+      return next;
+    });
+  }, []);
   const [trace, setTrace] = useState<AdminConversation | null>(null);
   const [traceError, setTraceError] = useState<string | null>(null);
   // Some call rows are on screen: all of them, or the planner's alone.
@@ -664,6 +776,7 @@ export function Timeline({
     plannerCalls: setShowPlannerCalls,
     steps: setShowSteps,
     costs: setShowCosts,
+    byFile: setShowByFile,
   };
   const toggleTrace = (kind: TraceKind, on: boolean) => {
     traceSetters[kind](on);
@@ -741,6 +854,18 @@ export function Timeline({
     if (!focusedFileId) return;
     const file = files.find((f) => f.id === focusedFileId);
     if (file?.parent_file_id && traceRowsDue) return;
+    // A part's chip sits under the split step row inside its original's block
+    // (openspec `conversation-file-blocks`): open the closed blocks around it
+    // first. The request stays, so this effect runs again once they are open.
+    const hidden = file ? enclosingFileIds(file, filesById).filter((id) => closedBlocks.has(id)) : [];
+    if (hidden.length > 0) {
+      setClosedBlocks((prev) => {
+        const next = new Set(prev);
+        for (const id of hidden) next.delete(id);
+        return next;
+      });
+      return;
+    }
     const target = file ? fileOriginTargets(file, files).find((candidate) => showInView(fileOriginSelector(candidate))) : undefined;
     if (target?.kind === 'chip') {
       const fileId = target.fileId;
@@ -753,7 +878,7 @@ export function Timeline({
     }
     // As for a message request: the caller clears it, the timers outlive the re-run.
     onFocusedMessageShown?.();
-  }, [focusedFileId, files, traceRowsDue, onFocusedMessageShown, showInView]);
+  }, [focusedFileId, files, filesById, closedBlocks, traceRowsDue, onFocusedMessageShown, showInView]);
 
   const attachmentLabel = (file: ClientFile): string => {
     // A child cut out of a multi-document PDF: the original's name plus its pages,
@@ -929,6 +1054,14 @@ export function Timeline({
     copyResetTimer.current = setTimeout(() => setCopied(false), 1600);
   };
 
+  // The rows of the list: the thread with the trace rows the toggles ask for,
+  // and — with the by file toggle on — the rows of each received file gathered
+  // in that file's block (openspec `conversation-file-blocks`).
+  const mergedRows = mergeTrace(visibleMessages, traceOn ? visibleTrace : null, { calls: showCalls, steps: showSteps, plannerCalls: showPlannerCalls });
+  const timelineRows: GroupedRow[] = traceOn && showByFile ? groupByFile(mergedRows, filesById) : mergedRows;
+  const traceFiles: StepFilesProps = { byId: filesById, childrenByParent, attachmentLabel, onOpenFile: setViewingFile, highlightedFileId };
+  const traceDraft: DraftRowProps = { showChannelBadge: showChannelBadges, channelLabel };
+
   return (
     <section className="card panel">
       <div className="panel-header">
@@ -974,6 +1107,13 @@ export function Timeline({
                 <input id="conversation-trace-steps" type="checkbox" checked={showSteps} onChange={(e) => toggleTrace('steps', e.target.checked)} />
                 {t.conversationTraceSteps}
               </label>
+              {/* Only the rows of the LLM calls and code steps toggles belong to a file; the stored choice survives while hidden. */}
+              {(showCalls || showSteps) && (
+                <label className="muted timeline-trace-toggle" title={t.conversationTraceByFileTitle}>
+                  <input id="conversation-trace-by-file" type="checkbox" checked={showByFile} onChange={(e) => toggleTrace('byFile', e.target.checked)} />
+                  {t.conversationTraceByFile}
+                </label>
+              )}
               {/* Only meaningful while call rows are shown; the stored choice survives while hidden. */}
               {showAnyCalls && (
                 <label className="muted timeline-trace-toggle" title={t.conversationTraceCostsTitle}>
@@ -1035,14 +1175,27 @@ export function Timeline({
         )}
         {traceError && traceOn && <div className="error-banner">{traceError}</div>}
         <ol className="timeline" ref={listRef}>
-          {mergeTrace(visibleMessages, traceOn ? visibleTrace : null, { calls: showCalls, steps: showSteps, plannerCalls: showPlannerCalls }).map((row) => {
+          {timelineRows.map((row) => {
+            if (row.kind === 'fileBlock') {
+              return (
+                <FileBlockRow
+                  key={`block-${row.file.id}`}
+                  block={row}
+                  files={traceFiles}
+                  draft={traceDraft}
+                  showCost={showCosts}
+                  closed={closedBlocks}
+                  onToggle={toggleBlock}
+                />
+              );
+            }
             if (row.kind !== 'message') {
               return (
                 <TraceRow
                   key={`${row.kind}-${row.kind === 'call' ? row.call.id : row.kind === 'draft' ? row.message.id : row.step.id}`}
                   entry={row}
-                  files={{ byId: filesById, childrenByParent, attachmentLabel, onOpenFile: setViewingFile, highlightedFileId }}
-                  draft={{ showChannelBadge: showChannelBadges, channelLabel }}
+                  files={traceFiles}
+                  draft={traceDraft}
                   showCost={showCosts}
                 />
               );

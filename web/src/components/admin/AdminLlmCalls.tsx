@@ -222,8 +222,8 @@ function QueryPane({ text }: { text: string }) {
  * is open; `action` sits at the end of the title row and its click does not
  * toggle the box.
  */
-function ModalSection({ title, defaultOpen = false, action, children }: { title: ReactNode; defaultOpen?: boolean; action?: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(defaultOpen);
+function ModalSection({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
     <details className="llm-modal-section" open={open}>
       {/* The open state lives in React, like the query sections: the native toggle is cancelled. */}
@@ -666,7 +666,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
 
               {/* Which parts of the first turn were read from the prompt cache (openspec `planner-cache-block-map`). */}
               {call.cacheMap && (
-                <ModalSection title={t.cacheMapTitle} defaultOpen>
+                <ModalSection title={t.cacheMapTitle}>
                   <CacheMapSection map={call.cacheMap} />
                 </ModalSection>
               )}
@@ -718,7 +718,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
 
               {/* A call of several turns shows the prompt as the query of turn 1, below. */}
               {!byTurn && (
-                <ModalSection title={t.adminLlmCallQuery} defaultOpen>
+                <ModalSection title={t.adminLlmCallQuery}>
                   <QueryPane text={query} />
                 </ModalSection>
               )}
@@ -776,7 +776,6 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
               )}
 
               <ModalSection
-                defaultOpen
                 title={
                   <>
                     {toolCalls ? t.adminLlmCallToolCalls : t.adminLlmCallResponse}

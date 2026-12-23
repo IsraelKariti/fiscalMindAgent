@@ -1091,7 +1091,7 @@ No character of a line SHALL be added, removed or replaced by this layout, and t
 
 The call detail modal SHALL show each of these parts as its own box with a title row: the provider's raw usage report, the system instruction, the earlier messages of the request, the query, the answer schema, the offered tools, and the answer. A click on the title row SHALL open a closed box and close an open box. The title row SHALL show an arrow that tells whether the box is open, the same way a query section does.
 
-When the modal opens, the raw usage report, the system instruction, the earlier messages, the answer schema and the offered tools SHALL be closed, and the query and the answer SHALL be open. Opening the modal on another call SHALL put every box back in this starting state.
+When the modal opens, every box SHALL be closed: the raw usage report, the system instruction, the earlier messages, the query, the answer schema, the offered tools and the answer. Any other box the modal shows with a title row (for example the cache map) SHALL be closed too. Opening the modal on another call SHALL put every box back in this starting state.
 
 A part that the modal does not show today for a call (for example the system instruction of a call that has none, or the query title of a call of several turns) SHALL NOT get a box.
 
@@ -1101,10 +1101,10 @@ The title row of the system instruction box SHALL carry a copy button that copie
 
 The token tiles, the call's header fields, the error banner and the "copy details" text SHALL NOT change.
 
-#### Scenario: The modal opens with the long parts closed
+#### Scenario: The modal opens with every part closed
 
 - **WHEN** an admin opens the call modal of a one-turn planner call
-- **THEN** the raw usage report, the system instruction and the offered tools show their title row only, and the query and the answer are open
+- **THEN** the raw usage report, the system instruction, the offered tools, the query and the answer show their title row only
 
 #### Scenario: Opening the system instruction
 

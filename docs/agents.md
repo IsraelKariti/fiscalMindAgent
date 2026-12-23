@@ -151,11 +151,14 @@ Since 2026-10-11 the kickoff **does not unpause** the client (openspec
 derived in `setFutureMessage` from paused + manual-kickoff + no sent/received
 message), `scheduleDraftMessage` stores the draft and mirrors its planned time
 in `scheduled_jobs` but queues no send — the exact state a pause leaves behind,
-so the timeline shows the text with the paused note and a Resume button. The
-accountant's Resume is the approval: `resumeFutureMessage` restores the same
-draft for its planned time, or — when that time passed — sends the same draft
-immediately (the workspace warns in an in-app modal first; this late-resume
-rule applies to every preserved draft, not only the first). A draft held for
+so the timeline shows the paused line (the word "מושהה" and a Resume button) and
+nothing of the draft: a paused client's preserved text and planned time are not
+on the timeline (openspec `conversation-pause`). Resume opens a modal that shows
+the text and its timing, and its confirm is the approval: `resumeFutureMessage`
+restores the same draft for its planned time, or — when that time passed — sends
+the same draft immediately (the modal warns about that before the confirm; the
+modal and this late-resume rule apply to every preserved draft, not only the
+first). A draft held for
 admin review (048) stays held on resume — the admin's approval sends it. Only
 when nothing is preserved does a resume redraft. A reply arriving while held re-drafts the
 held message (still paused, nothing sent). Nothing changes on the monday board.

@@ -1357,6 +1357,49 @@ textarea {
     var(--gradient) border-box;
 }
 
+/* Resume preview (openspec `conversation-pause`): the preserved message of a
+   paused client and when it goes out, shown before the resume. */
+.modal-resume-preview {
+  width: 520px;
+  max-width: calc(100vw - 32px);
+}
+
+.resume-preview-label {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* A long message scrolls inside its box, so the timing and the buttons stay in view. */
+.resume-preview-message {
+  max-height: 42vh;
+  overflow-y: auto;
+}
+
+.resume-preview-timing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pending);
+  font-size: 14px;
+}
+
+.resume-preview-timing svg {
+  flex-shrink: 0;
+}
+
+.resume-preview-warning {
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: #fbbf24;
+  background: rgba(251, 146, 60, 0.12);
+  border: 1px solid rgba(251, 146, 60, 0.4);
+}
+
+.resume-preview-warning svg {
+  margin-top: 3px;
+}
+
 /* View-as session ended: two long button labels side by side */
 .modal-view-as-ended {
   width: 460px;
@@ -1630,11 +1673,6 @@ textarea {
 
 .discarded-draft-badge {
   align-self: center;
-}
-
-/* A paused scheduled message keeps its bubble but reads as inactive. */
-.timeline-item.paused .bubble-scheduled {
-  opacity: 0.6;
 }
 
 /* Paused notice: same pending grammar as the drafting placeholder, but static. */

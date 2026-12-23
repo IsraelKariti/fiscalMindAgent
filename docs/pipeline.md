@@ -90,7 +90,8 @@ Paths are relative to `src/`. `DOC` = `agents/declarationOfCapital/`,
 | Send now: refuse a draft that awaits admin review (409, nothing moves) / promote the queued job | `orchestration/sendFutureMessageNow.ts` · `sendFutureMessageNow` (`orchestration/reviewWait.ts` · `awaitsAdminReview`) |
 | Send now, after waiting for the client lock: is the scheduled message still the one the click meant? If it left meanwhile, nothing is promoted (the next message, such as the weekly reminder, keeps its time) | `orchestration/sendNowTarget.ts` · `sendNowTarget` |
 | The scheduled message's review state for every viewer (`nextScheduled.reviewPending`, `heldAt`) | `api/workspace.ts` · client read handler → `orchestration/reviewWait.ts` · `reviewWaitState` |
-| Past-due warning before the resume (workspace, click time) | `web/src/components/Timeline.tsx` · `requestResume` |
+| What a paused client's timeline shows: one paused line, nothing of the preserved message | `web/src/components/pausedView.ts` · `pausedLine` |
+| Resume of a preserved message: the modal shows its text and timing first (planned time / sent immediately / waits for the admin), checked against the clock at open, while open and at the confirm press | `web/src/components/Timeline.tsx` · `requestResume` → `web/src/components/ResumePreviewModal.tsx` · `ResumePreviewModal` → `web/src/components/pausedView.ts` · `resumeTiming` |
 | Retry of a failed held first draft | `api/workspace.ts` · redraft route handler |
 
 ## D. The planner (one cycle)

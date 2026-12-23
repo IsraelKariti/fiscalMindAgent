@@ -8,6 +8,8 @@ interface Props {
   messages: Message[];
   nextScheduled: NextScheduled | null;
   goalStatus: GoalStatus;
+  /** The client is paused: the follow-up tile says so and shows no planned date or hour (openspec `conversation-pause`). */
+  paused?: boolean;
   /** Doc collector: the collection due date ("YYYY-MM-DD"), shown on the follow-up tile. */
   dueDate?: string | null;
   /** Doc collector: the agent stopped because the due date passed — flag the follow-up tile. */
@@ -18,7 +20,7 @@ interface Props {
 
 const STALE_REPLY_DAYS = 7;
 
-export function StatTiles({ documents, messages: messages, nextScheduled, goalStatus, dueDate = null, overdueStopped = false, declined = false }: Props) {
+export function StatTiles({ documents, messages: messages, nextScheduled, goalStatus, paused = false, dueDate = null, overdueStopped = false, declined = false }: Props) {
   const { t } = useT();
   const stats = useMemo(() => {
     // 'approved' (capital declaration: verified) counts as done; 'not_required'
@@ -42,7 +44,10 @@ export function StatTiles({ documents, messages: messages, nextScheduled, goalSt
     return { collected, total, sent, received, lastReplyAt, replyDays };
   }, [documents, messages]);
 
-  const followUpDate = nextScheduled ? new Date(nextScheduled.scheduledFor) : null;
+  // A paused client's preserved message is going nowhere until a resume: a date
+  // and an hour on this tile would read as "it will be sent then".
+  const pausedTile = paused && goalStatus === 'pending';
+  const followUpDate = nextScheduled && !pausedTile ? new Date(nextScheduled.scheduledFor) : null;
 
   return (
     <div className="stat-row">
@@ -105,18 +110,22 @@ export function StatTiles({ documents, messages: messages, nextScheduled, goalSt
       <div className="card stat-tile">
         <span className="stat-label">{t.nextFollowUpLabel}</span>
         <span className="stat-value">
-          {followUpDate
-            ? followUpDate.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' })
-            : goalStatus === 'complete'
-              ? t.doneLabel
-              : '—'}
+          {pausedTile
+            ? t.pausedLine
+            : followUpDate
+              ? followUpDate.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' })
+              : goalStatus === 'complete'
+                ? t.doneLabel
+                : '—'}
         </span>
         <span className="stat-context">
-          {followUpDate
-            ? t.atTime(followUpDate.toLocaleTimeString(LOCALE, { timeStyle: 'short' }))
-            : goalStatus === 'complete'
-              ? t.noFurtherFollowUps
-              : t.notScheduled}
+          {pausedTile
+            ? t.notScheduled
+            : followUpDate
+              ? t.atTime(followUpDate.toLocaleTimeString(LOCALE, { timeStyle: 'short' }))
+              : goalStatus === 'complete'
+                ? t.noFurtherFollowUps
+                : t.notScheduled}
           {dueDate && goalStatus === 'pending' && (
             <>
               {' · '}

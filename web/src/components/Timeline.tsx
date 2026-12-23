@@ -22,6 +22,8 @@ import { CallDetailModal } from './admin/AdminLlmCalls';
 import { stepGlyph } from './stepGlyph';
 import { ConfirmModal } from './ConfirmModal';
 import { FileViewModal } from './FileViewModal';
+import { pausedLine } from './pausedView';
+import { ResumePreviewModal } from './ResumePreviewModal';
 import { enclosingFileIds, groupByFile, type FileBlock, type GroupedRow } from './fileBlocks';
 import { fileOriginSelector, fileOriginTargets } from './fileOrigin';
 import { isAccountantEmailStep } from './stepLink';
@@ -600,17 +602,18 @@ export function Timeline({
   hideStatusFooter?: boolean;
   /**
    * A deleted client under admin view-as (openspec `soft-delete-clients`): the
-   * thread and a preserved draft show as recorded, with no action button and
-   * none of the "drafting…" / paused / retry placeholders.
+   * thread shows as recorded, with no action button and none of the
+   * "drafting…" / retry placeholders. A paused one keeps its paused line,
+   * without Resume (openspec `conversation-pause`).
    */
   readOnly?: boolean;
 }) {
   const { t } = useT();
   const [copied, setCopied] = useState(false);
   const [confirmingSendNow, setConfirmingSendNow] = useState(false);
-  // Resume of a preserved draft whose planned time passed: warn first — the
-  // same text goes out immediately on resume (openspec `first-message-approval`).
-  const [confirmingResume, setConfirmingResume] = useState(false);
+  // Resume of a client with a preserved message: the modal shows its text and
+  // timing first, and only its confirm resumes (openspec `conversation-pause`).
+  const [previewingResume, setPreviewingResume] = useState(false);
   const [viewingFile, setViewingFile] = useState<ClientFile | null>(null);
   const [pauseBusy, setPauseBusy] = useState(false);
   const [pauseError, setPauseError] = useState<string | null>(null);
@@ -802,12 +805,14 @@ export function Timeline({
     () => (trace && filter !== 'all' ? { ...trace, messages: trace.messages.filter((m) => m.channel === filter) } : trace),
     [trace, filter],
   );
-  // Pausing preserves the draft and its time, so the bubble stays visible while
-  // paused — just with a paused note and a Resume button instead of Send now.
-  const showScheduled = nextScheduled !== null && (filter === 'all' || nextScheduled.channel === filter);
+  // Pausing preserves the draft and its time, but a paused client shows no
+  // scheduled bubble: nothing of its preserved message is on the timeline, only
+  // the paused line (openspec `conversation-pause`).
+  const showScheduled = !paused && nextScheduled !== null && (filter === 'all' || nextScheduled.channel === filter);
+  const pausedKind = pausedLine({ paused, goalStatus, activity, overdueStopped, declined });
   // The scheduled send's last attempt threw: the bubble stays (same draft) but
-  // flips to error styling with Retry instead of Send now. The paused treatment
-  // wins — a paused row's send isn't going anywhere regardless.
+  // flips to error styling with Retry instead of Send now. A paused client has
+  // no bubble — its send isn't going anywhere regardless.
   const sendFailed = !paused && nextScheduled?.sendFailedAt != null;
   const channelLabel = (channel: MessageChannel) => (channel === 'whatsapp' ? t.channelWhatsApp : t.channelEmail);
 
@@ -998,15 +1003,21 @@ export function Timeline({
     }
   };
 
-  // The scheduled bubble's Resume: past-due check at click time, like the admin
-  // approve control — a future time resumes straight away.
+  // The paused line's Resume: a preserved message is shown in the modal before
+  // anything can go out; the modal decides the timing wording from the clock.
   const requestResume = () => {
-    if (nextScheduled && Date.parse(nextScheduled.scheduledFor) <= Date.now()) {
-      setConfirmingResume(true);
+    if (nextScheduled) {
+      setPreviewingResume(true);
       return;
     }
+    // Nothing preserved: nothing to show, the agent plans again.
     void togglePause(false);
   };
+  // The modal lives only while there is a preserved message of a paused client
+  // to show. Without this, a draft that disappeared and came back would reopen it.
+  useEffect(() => {
+    if (!paused || !nextScheduled) setPreviewingResume(false);
+  }, [paused, nextScheduled]);
 
   const togglePause = async (next: boolean) => {
     setPauseBusy(true);
@@ -1266,28 +1277,15 @@ export function Timeline({
             </li>
           )}
           {showScheduled && nextScheduled && (
-            <li className={`timeline-item outbound scheduled ${paused ? 'paused' : ''} ${sendFailed ? 'send-failed' : ''}`}>
+            <li className={`timeline-item outbound scheduled ${sendFailed ? 'send-failed' : ''}`}>
               <div className="timeline-meta">
-                {paused && (
-                  <span className="timeline-author">
-                    <span className="paused-icon">{icon.pause}</span>
-                  </span>
-                )}
                 {showChannelBadges && (
                   <span className={`channel-badge channel-${nextScheduled.channel}`}>
                     {channelLabel(nextScheduled.channel)}
                   </span>
                 )}
                 <span className={`scheduled-note ${sendFailed ? 'scheduled-note-failed' : ''}`}>
-                  {paused ? (
-                    declined ? (
-                      t.declinedScheduledNote(formatTimestamp(nextScheduled.scheduledFor))
-                    ) : overdueStopped ? (
-                      t.overdueScheduledNote(formatTimestamp(nextScheduled.scheduledFor))
-                    ) : (
-                      t.pausedScheduledNote(formatTimestamp(nextScheduled.scheduledFor))
-                    )
-                  ) : sendFailed ? (
+                  {sendFailed ? (
                     <>
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
@@ -1316,7 +1314,7 @@ export function Timeline({
                 {nextScheduled.reviewPending && (
                   <span className="badge badge-pending review-pending-badge">{t.reviewWaitBadge}</span>
                 )}
-                {!readOnly && pendingReview && !paused && (
+                {!readOnly && pendingReview && (
                   <button
                     type="button"
                     className="btn btn-primary btn-small approve-draft-btn"
@@ -1326,16 +1324,7 @@ export function Timeline({
                     {approveBusy ? t.approvingDraft : t.reviewApprove}
                   </button>
                 )}
-                {readOnly ? null : paused ? (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-small resume-btn"
-                    onClick={requestResume}
-                    disabled={pauseBusy}
-                  >
-                    {pauseBusy ? t.resuming : t.resumeSchedule}
-                  </button>
-                ) : sendFailed ? (
+                {readOnly ? null : sendFailed ? (
                   <>
                     <button
                       type="button"
@@ -1410,22 +1399,27 @@ export function Timeline({
               </div>
             </li>
           )}
-          {/* Paused with no preserved draft (a reply obsoleted it while paused, or the
-              pause landed mid-redraft): nothing is scheduled and nothing will be until
-              the accountant resumes, which has the agent redraft. */}
-          {!readOnly && paused && !nextScheduled && goalStatus === 'pending' && activity == null && (
+          {/* Paused (openspec `conversation-pause`): one line, with or without a
+              preserved message. Nothing of that message is shown here — a text and
+              a time on screen read as "this will be sent". Resume shows them in a
+              modal first; with nothing preserved it has the agent plan again. */}
+          {pausedKind && (
             <li className="timeline-item outbound scheduled">
               <div className="bubble bubble-scheduled bubble-paused">
                 <span className="paused-icon">{icon.pause}</span>
-                <span>{declined ? t.declinedNotice : overdueStopped ? t.overdueNotice : t.pausedNotice}</span>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-small resume-btn"
-                  onClick={() => togglePause(false)}
-                  disabled={pauseBusy}
-                >
-                  {pauseBusy ? t.resuming : t.resumeSchedule}
-                </button>
+                <span>
+                  {pausedKind === 'declined' ? t.declinedNotice : pausedKind === 'overdue' ? t.overdueNotice : t.pausedLine}
+                </span>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-small resume-btn"
+                    onClick={requestResume}
+                    disabled={pauseBusy}
+                  >
+                    {pauseBusy ? t.resuming : t.resumeSchedule}
+                  </button>
+                )}
               </div>
             </li>
           )}
@@ -1566,14 +1560,11 @@ export function Timeline({
           onClose={() => setConfirmingApprove(null)}
         />
       )}
-      {confirmingResume && nextScheduled && (
-        <ConfirmModal
-          warning
-          title={t.resumePastDueTitle}
-          note={t.resumePastDueNote}
-          confirmLabel={t.resumePastDueConfirm}
+      {previewingResume && paused && nextScheduled && (
+        <ResumePreviewModal
+          message={nextScheduled}
           onConfirm={() => void togglePause(false)}
-          onClose={() => setConfirmingResume(false)}
+          onClose={() => setPreviewingResume(false)}
         />
       )}
       {confirmingSendNow && nextScheduled && (

@@ -785,11 +785,16 @@ const he = {
   pauseConversationTitle: 'השהיית הסוכן — שום הודעה לא תישלח ללקוח ותשובות הלקוח לא ייענו עד לחידוש השיחה',
   resumeSchedule: 'חידוש השיחה',
   resuming: 'מחדש…',
-  pausedScheduledNote: (ts: string) => `מושהה — מתוזמן ל־${ts}`,
-  pausedNotice: 'המעקבים מושהים — שום הודעה לא תישלח ללקוח עד לחידוש.',
-  overdueScheduledNote: (ts: string) => `תאריך היעד עבר — הסוכן עצר (היה מתוזמן ל־${ts})`,
+  // A paused client shows one line and nothing of its preserved message (openspec `conversation-pause`).
+  pausedLine: 'מושהה',
+  // The modal that Resume opens: the preserved message and when it goes out.
+  resumePreviewTitle: 'חידוש השיחה',
+  resumePreviewMessageLabel: 'ההודעה שממתינה ללקוח:',
+  resumePreviewUnavailable: 'אי אפשר להציג את נוסח ההודעה.',
+  resumePreviewScheduled: (ts: string) => `ההודעה תישלח ב־${ts}.`,
+  resumePreviewPastDue: (ts: string) => `מועד השליחה המתוכנן (${ts}) עבר — ההודעה תישלח ללקוח מיד עם חידוש השיחה.`,
+  resumePreviewAwaiting: 'ההודעה תישלח רק אחרי שהמנהל יאשר אותה.',
   overdueNotice: 'תאריך היעד לאיסוף עבר — הסוכן הפסיק לשלוח תזכורות והלקוח בטיפולך. חידוש השיחה יחזיר את הסוכן לפעולה.',
-  declinedScheduledNote: (ts: string) => `הלקוח סירב — הסוכן עצר (היה מתוזמן ל־${ts})`,
   declinedNotice: 'הלקוח ביקש להעביר את המסמכים למשרד בעצמו — הסוכן הפסיק לשלוח הודעות והתיק בטיפולך. חידוש השיחה יחזיר את הסוכן לפעולה.',
   pauseFailed: 'עדכון ההשהיה נכשל.',
   scheduledDraftUnavailable: 'מעקב מתוזמן (הטיוטה אינה זמינה)',
@@ -1359,8 +1364,6 @@ const he = {
   approveDraftNowConfirm: 'אישור ושליחה מיד',
   // Resuming a paused client whose preserved message is past its planned time
   // (openspec `first-message-approval`): the same text goes out immediately.
-  resumePastDueTitle: 'ההודעה תישלח מיד',
-  resumePastDueNote: 'מועד השליחה המתוכנן כבר עבר. חידוש השיחה ישלח את ההודעה ללקוח באופן מיידי, לא במועד המתוכנן. לחדש ולשלוח עכשיו?',
   resumePastDueConfirm: 'חידוש ושליחה מיד',
   approveDraftSentNow: 'ההודעה אושרה ונשלחה ללקוח מיד.',
   dismiss: 'סגירה',

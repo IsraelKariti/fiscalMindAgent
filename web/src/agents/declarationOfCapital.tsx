@@ -78,6 +78,7 @@ export const clientTabs: ClientTab[] = [
           messages={ctx.messages}
           nextScheduled={ctx.nextScheduled}
           goalStatus={ctx.client.goal_status}
+          paused={ctx.client.paused}
           dueDate={ctx.client.agent_fields?.due_date ?? null}
           overdueStopped={isOverdueStopped(ctx.client)}
           declined={isDeclined(ctx.client)}

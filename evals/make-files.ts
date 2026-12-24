@@ -278,6 +278,38 @@ const DOCS: Record<string, string> = {
      <div class="sig">Harel Pension & Gemel Ltd.<br><span class="stamp">הראל פנסיה וגמל</span></div>`,
     'rtl',
   ),
+  // openspec phoenix-provident-fund-kind (production 2026-12-24): Phoenix lists provident funds and
+  // study funds in one sector, so the product of a downloaded file is read in code from the title
+  // of its tax certificate. Laid out like the real short annual report: the product is named in the
+  // title ("אישור מס עבור קופת גמל להשקעה") and in the fund name; the company name ("הפניקס פנסיה
+  // וגמל בע"מ") and the words "קופת הגמל" appear as in every Phoenix report, study funds included;
+  // the word "השתלמות" never appears.
+  'phoenix_provident_fund_2025.pdf': page(
+    'Phoenix investment provident fund short annual report',
+    `<div class="letterhead"><div class="logo" style="color:#e4002b">The Phoenix</div><div class="he"><div class="logo" style="color:#e4002b">הפניקס השקעות, ביטוח, אשראי</div></div></div>
+     <p class="he muted">הפניקס פנסיה וגמל בע"מ</p>
+     <h1 class="he">דוח שנתי מקוצר לשנת 2025</h1>
+     <h2 class="he">א. תשלומים צפויים מקופת הגמל</h2>
+     <table class="he">
+       <tr><th>יתרת הכספים בחשבונך נכון ל-31/12/2025</th><td>41,275.18</td></tr>
+       <tr><th>מסלול ההשקעה</th><td>הפניקס גמל להשקעה מחקה מדד</td></tr>
+       <tr><th>דמי ניהול מהחיסכון</th><td>0.60%</td></tr>
+     </table>
+     <p class="he muted">את הדוח השנתי המפורט אפשר למצוא באתר האינטרנט של קופת הגמל בכתובת www.fnx.co.il</p>
+     <h1 class="he">אישור מס עבור קופת גמל להשקעה:</h1>
+     <h1 class="he">אישור מס להצהרת הון:</h1>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>שם קופת גמל להשקעה</th><td>הפניקס גמל להשקעה</td></tr>
+       <tr><th>מספר חשבון</th><td>570-219-600001-000</td></tr>
+       <tr><th>מספר תיק ניכויים</th><td>937455120</td></tr>
+     </table>
+     <p class="he">הרינו לאשר כי סך ההפקדות המוטבות לקופת גמל להשקעה, לרבות העברות מקרנות אחרות ובניכוי משיכות והעברות, מיום ההפקדה הראשונה ועד ליום 31.12.2025 הוא 38,900.00 ש"ח.</p>
+     <p class="muted he">האישור מיועד להצהרת הון המוגשת לרשות המסים ומאשר הפקדות מצטברות, לא את היתרה הצבורה.</p>
+     <div class="sig"><span class="stamp">הפניקס פנסיה וגמל בע"מ</span></div>`,
+    'rtl',
+  ),
   // openspec confirm-file-findings: one report, two policies, two holders — the file check must list both.
   'clal_insurance_two_holders_2025.pdf': page(
     'Clal Insurance annual report — two policies',

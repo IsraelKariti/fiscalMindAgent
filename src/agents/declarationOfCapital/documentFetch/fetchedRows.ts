@@ -133,6 +133,45 @@ export function fetchedTargetRow<Row extends Pick<ClientDocumentRow, 'name' | 's
   return matching[0]!;
 }
 
+/** A name with its runs of spaces made one space, for a word comparison. */
+const oneSpaced = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+/**
+ * The list item the product read of a downloaded file named (openspec
+ * `document-fetch`, "A downloaded file whose product was read goes to the list
+ * item the read named"). Two items of one kind can sit at the same site (a
+ * pension fund and a קופת גמל להשקעה at Phoenix), and the kind alone cannot
+ * choose between them; the read can.
+ *
+ * Only a live item (not replaced, not marked as not needed) that names the
+ * site and is of the file's kind can be named — `type` is the provider's
+ * document type that owns the file after its kind was corrected, and its
+ * `matchesRequiredDocument` is that one test.
+ *
+ * - A read from the text of the file names the item whose name holds the
+ *   product words of the title ("קופת גמל להשקעה"), when exactly one does.
+ * - A read by a model call names the item the call matched.
+ *
+ * Null in every other case: the caller then chooses as without this rule
+ * (`fetchedTargetRow`). Pure; never changes the list.
+ */
+export function readNamedRow<Row extends Pick<ClientDocumentRow, 'id' | 'name' | 'status'>>(
+  type: Pick<FetchDocumentType, 'matchesRequiredDocument'>,
+  doc: Pick<FetchedDocument, 'productRead'>,
+  clientDocs: readonly Row[],
+): Row | null {
+  const read = doc.productRead;
+  if (!read) return null;
+  const candidates = clientDocs.filter((row) => !DEAD.has(row.status) && type.matchesRequiredDocument(row));
+  if (read.source === 'model') {
+    return read.matchedDocumentId ? (candidates.find((row) => row.id === read.matchedDocumentId) ?? null) : null;
+  }
+  const title = read.title ? oneSpaced(read.title) : '';
+  if (!title) return null;
+  const holding = candidates.filter((row) => oneSpaced(row.name).includes(title));
+  return holding.length === 1 ? holding[0]! : null;
+}
+
 /**
  * The document-type keys a fetch will actually cover: the client-agreed set
  * (per-document consent) intersected with what is still pending; falls back to

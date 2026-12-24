@@ -2,6 +2,7 @@ import * as clientPortalCredentials from '../../../db/queries/clientPortalCreden
 import type { ClientRow } from '../../../db/types.js';
 import { clientIdNumber } from './clientId.js';
 import { normalizeIdNumber } from '../verifyChecks.js';
+import { fundProductOfTitle } from './fundProductTitle.js';
 import type { FetchedDocument, PortalCredentials } from './types.js';
 
 /**
@@ -35,6 +36,14 @@ export interface FetchDocumentType {
    * `harel-provident-fund-kind`). Default false: the kind the runner gave stands.
    */
   productReadFromFile?: boolean;
+  /**
+   * The code rule of that read (openspec `phoenix-provident-fund-kind`): given
+   * the text of a downloaded file, the kind of this provider the file is and
+   * the title that says so, or null when the text gives no answer. When set,
+   * the delivery asks it first and calls the model only for a file it could
+   * not decide. Only read on a type with `productReadFromFile`.
+   */
+  productFromText?(text: string): { kind: string; title: string } | null;
 }
 
 /**
@@ -326,7 +335,10 @@ function harelDocName(doc: FetchedDocument): string {
  * everything it finds: a kind the list lacks gets its own row at delivery.
  * The גמל והשתלמות group holds provident funds too, so the delivery reads the
  * product of each of its accounts from the files before it files them
- * (`productReadFromFile`, openspec `harel-provident-fund-kind`).
+ * (`productReadFromFile`, openspec `harel-provident-fund-kind`): in code, from
+ * the title of the account's tax certificate (`productFromText`, openspec
+ * `phoenix-provident-fund-kind`), and with a model call only for an account
+ * none of whose files holds that title.
  */
 const harelSpec: FetchProviderSpec = {
   id: 'harel',
@@ -353,6 +365,9 @@ const harelSpec: FetchProviderSpec = {
       // group ("גמל והשתלמות") with no product per row, so a file of this
       // round may be a provident fund (openspec `harel-provident-fund-kind`).
       productReadFromFile: true,
+      // The account's tax certificate names the product in its title; the
+      // short report does not (real files, 2026-12-24).
+      productFromText: fundProductOfTitle,
     },
   ],
 
@@ -424,14 +439,33 @@ const harelSpec: FetchProviderSpec = {
 /** A required-document name that mentions Phoenix (any spelling the catalog or the planner uses). */
 const PHOENIX_NAME = /פניקס|phoenix/i;
 
-/** Human product noun per Phoenix document kind, for delivery wording. */
-function phoenixProductNoun(kind: string | null | undefined): string {
-  return kind === 'study_fund_annual' ? 'קרן ההשתלמות' : 'הפנסיה';
+/**
+ * Human product noun of a fetched Phoenix file, for delivery wording. A file
+ * of the pension / provident kind whose product was read from its content came
+ * from the sector "גמל והשתלמות" and is not a study fund, so it is a provident
+ * fund; pension funds sit under the pension sector and are never read
+ * (openspec `phoenix-provident-fund-kind`).
+ */
+function phoenixProductNoun(doc: Pick<FetchedDocument, 'kind' | 'productRead'>): string {
+  if (doc.kind === 'study_fund_annual') return 'קרן ההשתלמות';
+  return doc.productRead ? 'קופת הגמל' : 'הפנסיה';
 }
 
 /** The product nouns of a delivery, each once, in document order. */
 function phoenixProducts(docs: FetchedDocument[]): string {
-  return joinHe([...new Set(docs.map((d) => phoenixProductNoun(d.kind)))]);
+  return joinHe([...new Set(docs.map((d) => phoenixProductNoun(d)))]);
+}
+
+/** The product nouns of the delivery's files of one kind, for the "also found" sentence. */
+function phoenixProductsOfKind(docs: FetchedDocument[], kind: string): string {
+  const ofKind = docs.filter((d) => d.kind === kind);
+  return ofKind.length > 0 ? phoenixProducts(ofKind) : phoenixProductNoun({ kind });
+}
+
+/** The same products without the article, for the email subject. */
+function phoenixSubjectProduct(doc: FetchedDocument): string {
+  if (doc.kind === 'study_fund_annual') return 'קרן השתלמות';
+  return doc.productRead ? 'קופת גמל' : 'פנסיה';
 }
 
 /**
@@ -442,7 +476,11 @@ function phoenixProducts(docs: FetchedDocument[]): string {
  * NAME carries the tax year and is neither a quarterly nor a detailed report
  * ("דוח מפורט …" / "דוח שנתי מלא …" are never downloaded; openspec
  * `phoenix-fetch`); a client can hold several policies with the same report
- * name, so each file carries its on-site row title.
+ * name, so each file carries its on-site row title. The sector גמל והשתלמות
+ * holds provident funds too, so the delivery reads the product of each of its
+ * files before it files them: in code, from the title of the file's tax
+ * certificate, and with a model call only for a file with no such title
+ * (openspec `phoenix-provident-fund-kind`).
  */
 const phoenixSpec: FetchProviderSpec = {
   id: 'phoenix',
@@ -464,6 +502,11 @@ const phoenixSpec: FetchProviderSpec = {
       documentDescriptionHe: 'דוח שנתי ואישורי מס — קרן השתלמות (כל הדוחות השנתיים אם יש כמה)',
       matchesRequiredDocument: (doc) => PHOENIX_NAME.test(doc.name) && /השתלמות/.test(doc.name),
       catalogTypeKey: 'study_fund',
+      // The runner gives this kind to every row of the sector "גמל והשתלמות",
+      // and a row names no product, so a file of this kind may be a provident
+      // fund (production 2026-12-24, openspec `phoenix-provident-fund-kind`).
+      productReadFromFile: true,
+      productFromText: fundProductOfTitle,
     },
   ],
 
@@ -503,13 +546,13 @@ const phoenixSpec: FetchProviderSpec = {
           : 'המסמכים נשמרו והועברו לרואה החשבון.';
       // A kind the list did not expect: told after the fact (openspec `phoenix-fetch`).
       const alsoFound = createdKinds.map(
-        (kind) => ` מצאתי שם גם את ${phoenixProductNoun(kind)} שלך — הוספתי אותה לרשימת המסמכים.`,
+        (kind) => ` מצאתי שם גם את ${phoenixProductsOfKind(docs, kind)} שלך — הוספתי אותה לרשימת המסמכים.`,
       );
       return `הצלחתי למשוך ${fetchedWhat} מהפניקס 🎉 ${tail}${alsoFound.join('')}`;
     },
 
     emailSubject(docs: FetchedDocument[], taxYear: number): string {
-      const products = joinHe([...new Set(docs.map((d) => (d.kind === 'study_fund_annual' ? 'קרן השתלמות' : 'פנסיה')))]);
+      const products = joinHe([...new Set(docs.map((d) => phoenixSubjectProduct(d)))]);
       return docs.length > 1
         ? `דוחות שנתיים ואישורי מס (${products}) - הפניקס - ${taxYear}`
         : `דוח שנתי ואישורי מס (${products}) - הפניקס - ${taxYear}`;
@@ -520,7 +563,7 @@ const phoenixSpec: FetchProviderSpec = {
         docs.length === 1
           ? `מצורף הדוח השנתי של ${phoenixProducts(docs)} שלך לשנת ${taxYear}, שנמשך עבורך מהפניקס.`
           : `מצורפים ${docs.length} הדוחות השנתיים של ${phoenixProducts(docs)} שלך לשנת ${taxYear}, שנמשכו עבורך מהפניקס:`,
-        ...(docs.length > 1 ? ['', ...docs.map((d) => `• ${d.title ?? 'דוח שנתי'} — ${phoenixProductNoun(d.kind)}`)] : []),
+        ...(docs.length > 1 ? ['', ...docs.map((d) => `• ${d.title ?? 'דוח שנתי'} — ${phoenixProductNoun(d)}`)] : []),
       ];
     },
 

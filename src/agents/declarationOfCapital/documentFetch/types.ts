@@ -5,6 +5,34 @@
  * comes back is data to validate, not objects to trust.
  */
 
+/**
+ * What the product read of a download found for a file (openspec
+ * `phoenix-provident-fund-kind`). Worker-side only: the runner never sends it
+ * and the response schema of fetchClient.ts does not carry it.
+ */
+export interface FetchedProductRead {
+  /** How the product was decided: by code from the text of the file, or by a `file_classification` call. */
+  source: 'file_text' | 'model';
+  /** The product words of the tax certificate title the code found (for example "קופת גמל להשקעה"); null for a model read. */
+  title: string | null;
+  /** The list item the model call matched the file to; null for a read from the text, or when the call matched none. */
+  matchedDocumentId: string | null;
+}
+
+/**
+ * What the product read of a download found for a file (openspec
+ * `phoenix-provident-fund-kind`). Worker-side only: the runner never sends it
+ * and the response schema of fetchClient.ts does not carry it.
+ */
+export interface FetchedProductRead {
+  /** How the product was decided: by code from the text of the file, or by a `file_classification` call. */
+  source: 'file_text' | 'model';
+  /** The product words of the tax certificate title the code found (for example "קופת גמל להשקעה"); null for a model read. */
+  title: string | null;
+  /** The list item the model call matched the file to; null for a read from the text, or when the call matched none. */
+  matchedDocumentId: string | null;
+}
+
 export interface FetchedDocument {
   buffer: Buffer;
   filename: string;
@@ -28,6 +56,12 @@ export interface FetchedDocument {
    * the product once per account (openspec `harel-provident-fund-kind`).
    */
   accountNumber?: string | null;
+  /**
+   * Set by the delivery (fetchedKinds.ts · resolveFetchedKinds) on a file whose
+   * product was read from its content; unset on every other file. The item
+   * choice (fetchedRows.ts · readNamedRow) and the client wording read it.
+   */
+  productRead?: FetchedProductRead | null;
 }
 
 /**

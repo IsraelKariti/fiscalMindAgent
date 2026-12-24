@@ -1,25 +1,45 @@
 import type { FetchDocumentType, FetchProviderSpec } from './providers.js';
-import type { FetchedDocument } from './types.js';
+import type { FetchedDocument, FetchedProductRead } from './types.js';
 
 /**
- * The product read of a download (openspec `harel-provident-fund-kind`).
+ * The product read of a download (openspec `harel-provident-fund-kind`,
+ * `phoenix-provident-fund-kind`).
  *
- * Some sites list two products in one group: Harel's reports page shows
- * provident funds (קופת גמל) and study funds (קרן השתלמות) under "גמל והשתלמות"
- * and names no product per row. The runner can only tag such a file with the
- * group's kind, so before the delivery chooses a list item the product is read
- * from the file itself, once per account, and the kind is corrected.
+ * Some sites list two products in one group: the reports pages of Harel and
+ * Phoenix show provident funds (קופת גמל) and study funds (קרן השתלמות) under
+ * "גמל והשתלמות" and name no product per row. The runner can only tag such a
+ * file with the group's kind, so before the delivery chooses a list item the
+ * product is read from the file itself, once per account, and the kind is
+ * corrected.
  *
- * No imports of llm/db/audit: the reader is a parameter, so the tests run it
- * with a fake reader (tests/fetchedKinds.test.ts).
+ * Two ways to read, in this order: code, from the text of the file (the
+ * provider's `productFromText` rule — no model, the same answer every time),
+ * and only when that gives nothing, one `file_classification` call per file.
+ *
+ * No imports of llm/db/audit or of a PDF reader: both readers are parameters,
+ * so the tests run with fake readers (tests/fetchedKinds.test.ts).
  */
 
+/** What one `file_classification` read of a downloaded file answered. */
+export interface FetchedProductAnswer {
+  /** The catalog type the file is (a type key of the client's own catalog); null when the call named none. */
+  documentType: string | null;
+  /** The list item the call matched the file to, after its own checks; null when it matched none. */
+  matchedDocumentId: string | null;
+}
+
 /**
- * Reads one downloaded file and answers the catalog type it is (a type key of
- * the client's own catalog), or null when the read gave no answer. May throw:
- * a failed read counts as no answer.
+ * Reads one downloaded file with a model call, or answers null when the read
+ * gave no answer. May throw: a failed read counts as no answer.
  */
-export type FetchedProductReader = (doc: FetchedDocument) => Promise<string | null>;
+export type FetchedProductReader = (doc: FetchedDocument) => Promise<FetchedProductAnswer | null>;
+
+/**
+ * Returns the text of one downloaded file, for the provider's text rule. May
+ * throw (not a PDF, no text layer, a file the reader cannot parse): a failed
+ * read counts as no answer.
+ */
+export type FetchedTextReader = (doc: FetchedDocument) => Promise<string>;
 
 /** What the read decided for one account of a shared group; one entry of the trace step. */
 export interface AccountProductRead {
@@ -35,6 +55,12 @@ export interface AccountProductRead {
   kind: string;
   /** True when the product was read from a file; false when the runner's kind was kept because nothing could be read. */
   read: boolean;
+  /** How the product was decided: by code from the text of the file, by a model call, or null when nothing was read. */
+  decidedFrom: FetchedProductRead['source'] | null;
+  /** The product words of the tax certificate title the code found (for example "קופת גמל להשקעה"); null otherwise. */
+  title: string | null;
+  /** The list item the model call matched the deciding file to; null otherwise. */
+  matchedDocumentId: string | null;
 }
 
 export interface ResolvedFetchedKinds {
@@ -86,19 +112,91 @@ export function accountsNeedingRead(
 }
 
 /**
+ * The text round of one account: the files are read as text one by one, in
+ * download order, until the provider's rule finds a product in one of them.
+ * True when a file decided. The whole account is tried before any model call:
+ * the title often sits in one file of the account only (Harel's tax
+ * certificate has it, its short report does not).
+ */
+async function decideFromText(
+  spec: Pick<FetchProviderSpec, 'documents'>,
+  rule: NonNullable<FetchDocumentType['productFromText']>,
+  docs: readonly FetchedDocument[],
+  docIndexes: readonly number[],
+  entry: AccountProductRead,
+  readText: FetchedTextReader,
+): Promise<boolean> {
+  for (const i of docIndexes) {
+    const doc = docs[i]!;
+    let found: ReturnType<typeof rule> = null;
+    try {
+      found = rule(await readText(doc));
+    } catch {
+      found = null;
+    }
+    // A rule may only name a kind of its own provider.
+    if (!found || !typeOfKind(spec, found.kind)) continue;
+    entry.decidedBy = doc.filename;
+    entry.kind = found.kind;
+    entry.read = true;
+    entry.decidedFrom = 'file_text';
+    entry.title = found.title;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The model round of one account: one `file_classification` read per file, in
+ * download order, until one answer is a product of the provider.
+ */
+async function decideFromModel(
+  spec: Pick<FetchProviderSpec, 'documents'>,
+  docs: readonly FetchedDocument[],
+  docIndexes: readonly number[],
+  entry: AccountProductRead,
+  readDocumentType: FetchedProductReader,
+  fetchTypeKey: (capitalTypeKey: string) => string,
+): Promise<boolean> {
+  for (const i of docIndexes) {
+    const doc = docs[i]!;
+    let answer: FetchedProductAnswer | null = null;
+    try {
+      answer = await readDocumentType(doc);
+    } catch {
+      answer = null;
+    }
+    const documentType = answer?.documentType ?? null;
+    if (documentType) entry.documentType = documentType;
+    const kind = kindOfReadType(spec, documentType, fetchTypeKey);
+    if (!kind) continue;
+    entry.decidedBy = doc.filename;
+    entry.documentType = documentType;
+    entry.kind = kind;
+    entry.read = true;
+    entry.decidedFrom = 'model';
+    entry.matchedDocumentId = answer?.matchedDocumentId ?? null;
+    return true;
+  }
+  return false;
+}
+
+/**
  * Corrects the kinds of the documents a shared group produced.
  *
- * Per account, the files are read one by one, in download order, until one
- * answer is a product of the provider; every file of the account then carries
- * that product's kind. An account no file decides (the read fails, or every
- * answer is another document type) keeps the kind the runner gave. Reader
- * errors never leave this function: a delivery must not fail on the read.
+ * Per account: first the text round (when the provider's type has a text rule
+ * and a text reader was given), then, only when it decided nothing, the model
+ * round. Every file of the account then carries the decided product's kind
+ * and what the read found (`productRead`). An account neither round decides
+ * keeps the kind the runner gave. Reader errors never leave this function: a
+ * delivery must not fail on the read.
  */
 export async function resolveFetchedKinds(
   spec: Pick<FetchProviderSpec, 'documents'>,
   docs: readonly FetchedDocument[],
   readDocumentType: FetchedProductReader,
   fetchTypeKey: (capitalTypeKey: string) => string = (key) => key,
+  readText?: FetchedTextReader,
 ): Promise<ResolvedFetchedKinds> {
   const resolved = docs.map((doc) => ({ ...doc }));
   const accounts: AccountProductRead[] = [];
@@ -111,40 +209,58 @@ export async function resolveFetchedKinds(
       documentType: null,
       kind: first.kind!,
       read: false,
+      decidedFrom: null,
+      title: null,
+      matchedDocumentId: null,
     };
-    for (const i of group.docIndexes) {
-      const doc = docs[i]!;
-      let documentType: string | null = null;
-      try {
-        documentType = await readDocumentType(doc);
-      } catch {
-        documentType = null;
+    const rule = typeOfKind(spec, first.kind)?.productFromText;
+    const decided =
+      (rule && readText ? await decideFromText(spec, rule, docs, group.docIndexes, entry, readText) : false) ||
+      (await decideFromModel(spec, docs, group.docIndexes, entry, readDocumentType, fetchTypeKey));
+    if (decided && entry.decidedFrom) {
+      const productRead: FetchedProductRead = {
+        source: entry.decidedFrom,
+        title: entry.title,
+        matchedDocumentId: entry.matchedDocumentId,
+      };
+      for (const i of group.docIndexes) {
+        resolved[i]!.kind = entry.kind;
+        resolved[i]!.productRead = productRead;
       }
-      if (documentType) entry.documentType = documentType;
-      const kind = kindOfReadType(spec, documentType, fetchTypeKey);
-      if (!kind) continue;
-      entry.decidedBy = doc.filename;
-      entry.documentType = documentType;
-      entry.kind = kind;
-      entry.read = true;
-      break;
     }
-    if (entry.read) for (const i of group.docIndexes) resolved[i]!.kind = entry.kind;
     accounts.push(entry);
   }
   return { docs: resolved, accounts };
 }
 
+/** One account of the `document_fetch.product_read` step: what the read decided, and the list item it named. */
+export type ProductReadStepAccount = Omit<AccountProductRead, 'matchedDocumentId'> & {
+  /** The name of the list item the read named (by the title, or by the model call); null when it named none. */
+  item: string | null;
+};
+
 /**
  * The detail of the `document_fetch.product_read` step: every account of a
- * shared group with the product decided and the file that decided it. Null
- * when no document of the delivery needed the read — no step is written then.
+ * shared group with the product decided, how it was decided, the file that
+ * decided it and the list item the read named. Null when no document of the
+ * delivery needed the read — no step is written then.
+ *
+ * `itemNameOf` answers the name of the list item an account's read named; the
+ * caller owns the client's list (deliver.ts, with fetchedRows.ts · readNamedRow).
  */
 export function productReadDetail(
   provider: string,
   clientName: string | null,
   accounts: readonly AccountProductRead[],
-): { clientName: string | null; provider: string; accounts: AccountProductRead[] } | null {
+  itemNameOf: (account: AccountProductRead) => string | null = () => null,
+): { clientName: string | null; provider: string; accounts: ProductReadStepAccount[] } | null {
   if (accounts.length === 0) return null;
-  return { clientName, provider, accounts: accounts.map((a) => ({ ...a })) };
+  return {
+    clientName,
+    provider,
+    accounts: accounts.map((account) => {
+      const { matchedDocumentId: _matched, ...rest } = account;
+      return { ...rest, item: itemNameOf(account) };
+    }),
+  };
 }

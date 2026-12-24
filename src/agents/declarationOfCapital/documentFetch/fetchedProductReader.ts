@@ -7,9 +7,11 @@ import { classifierCandidates } from '../analyzeFileRules.js';
 import type { FetchedProductReader } from './fetchedKinds.js';
 
 /**
- * The real reader of the product read (fetchedKinds.ts · resolveFetchedKinds,
+ * The model reader of the product read (fetchedKinds.ts · resolveFetchedKinds,
  * openspec `harel-provident-fund-kind`): one `file_classification` call on a
- * downloaded file, of which only the catalog type is used. The file is not
+ * downloaded file, of which the catalog type and the matched list item are
+ * used. It runs only for a file the code could not decide from its text
+ * (openspec `phoenix-provident-fund-kind`). The file is not
  * saved yet at this point, so the call is logged with the client and the file
  * name, without a file id; nothing of the answer is stored on the file, whose
  * analysis status stays "not needed" (openspec `document-fetch`).
@@ -40,7 +42,8 @@ export function fetchedProductReader(
       filename: doc.filename,
       accountNumber: doc.accountNumber ?? null,
       documentType: analysis.document_type ?? null,
+      matchedDocumentId: analysis.matched_document_id ?? null,
     });
-    return analysis.document_type ?? null;
+    return { documentType: analysis.document_type ?? null, matchedDocumentId: analysis.matched_document_id ?? null };
   };
 }

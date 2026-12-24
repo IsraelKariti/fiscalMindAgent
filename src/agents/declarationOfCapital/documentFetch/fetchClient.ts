@@ -416,13 +416,13 @@ const MOCK_PDF = Buffer.from(
 );
 
 /**
- * The mock's provident fund certificate: the synthetic eval document
+ * The mock's provident fund document of a site: the synthetic eval document
  * (evals/make-files.ts), read from the repo when the process runs there —
  * local dev only. Anywhere else the blank mock PDF stands in.
  */
-function mockProvidentFundPdf(): Buffer {
+function mockProvidentFundPdf(site: 'harel' | 'phoenix' = 'harel'): Buffer {
   try {
-    return readFileSync(path.resolve(process.cwd(), 'evals/files/harel_provident_fund_2025.pdf'));
+    return readFileSync(path.resolve(process.cwd(), `evals/files/${site}_provident_fund_2025.pdf`));
   } catch {
     return MOCK_PDF;
   }
@@ -495,16 +495,25 @@ class MockDocumentFetchClient implements DocumentFetchClient {
     // a short tax certificate, the study fund one short report with the
     // certificate — titled like the site names them, so plural labels and
     // texts are exercised.
+    //
+    // The study-fund sector is Phoenix's "גמל והשתלמות", which holds provident
+    // funds too (openspec `phoenix-provident-fund-kind`): its second file is a
+    // קופת גמל להשקעה report under the same report name, tagged as a study
+    // fund like the real walk tags it, so the product read is exercised. Its
+    // content is the synthetic eval PDF when the repo's evals folder is there
+    // (the title of its tax certificate then decides the product in code);
+    // the blank mock PDF otherwise (the read then decides nothing).
     if (provider === 'phoenix') {
-      const titlesByKey: Record<string, string[]> = {
-        pension_annual: [`דוח מקוצר לשנת ${opts.taxYear}`, `אישור מס ביטוח חיים מקוצר לשנת ${opts.taxYear}`],
-        study_fund_annual: [`דוח שנתי מקוצר ואישור מס ${opts.taxYear}`],
+      const sharedSectorReport = `דוח שנתי מקוצר ואישור מס ${opts.taxYear}`;
+      const rowsByKey: Record<string, Array<{ title: string; buffer?: Buffer }>> = {
+        pension_annual: [{ title: `דוח מקוצר לשנת ${opts.taxYear}` }, { title: `אישור מס ביטוח חיים מקוצר לשנת ${opts.taxYear}` }],
+        study_fund_annual: [{ title: sharedSectorReport }, { title: sharedSectorReport, buffer: mockProvidentFundPdf('phoenix') }],
       };
       return opts.documentKeys
-        .filter((key) => key in titlesByKey)
-        .flatMap((key) => titlesByKey[key]!.map((title) => ({ key, title })))
+        .filter((key) => key in rowsByKey)
+        .flatMap((key) => rowsByKey[key]!.map((row) => ({ key, ...row })))
         .map((d, i) => ({
-          buffer: MOCK_PDF,
+          buffer: d.buffer ?? MOCK_PDF,
           filename: `mock_phoenix_${opts.taxYear}_${i + 1}.pdf`,
           contentType: 'application/pdf',
           employerName: null,

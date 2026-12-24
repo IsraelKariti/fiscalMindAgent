@@ -344,19 +344,37 @@ MAPPINGS['team_question.closed'] = (d) => ({
   consumed: ['how'],
 });
 
-// The product read of a website download (openspec `harel-provident-fund-kind`):
-// one line per account of a site group that holds two products — the product
-// decided and the file that decided it, or that the product could not be read.
+// The product read of a website download (openspec `harel-provident-fund-kind`,
+// `phoenix-provident-fund-kind`): one line per account of a site group that
+// holds two products — the product decided, how it was decided (by code from
+// the title in the text of the file, or by a file_classification call), the
+// file that decided it and the list item the read named; or that the product
+// could not be read. A site that gives no account number (Phoenix) has one
+// line per file, labelled by the file name.
 const FETCH_KIND_HE: Record<string, string> = { pension_annual: 'קופת גמל / פנסיה', study_fund_annual: 'קרן השתלמות' };
 MAPPINGS['document_fetch.product_read'] = (d) => {
   const accounts = Array.isArray(d['accounts']) ? d['accounts'].filter(isRecord) : [];
   const items = accounts.map((a) => {
     const number = str(a['accountNumber']);
-    const account = number ? `חשבון ${number}` : 'קובץ ללא מספר חשבון';
+    const files = Array.isArray(a['files']) ? a['files'] : [];
+    const ownFile = str(files[0]);
+    const account = number ? `חשבון ${number}` : ownFile ? `הקובץ ${ownFile}` : 'קובץ ללא מספר חשבון';
     const kind = str(a['kind']);
     const product = (kind && FETCH_KIND_HE[kind]) ?? kind ?? '?';
     if (a['read'] !== true) return `${account} — נשאר ${product}: לא ניתן היה לקרוא את המוצר מהקבצים`;
-    return `${account} — ${product} · נקבע לפי הקובץ ${str(a['decidedBy']) ?? '?'}`;
+    const decidedBy = str(a['decidedBy']) ?? '?';
+    const decidedFrom = str(a['decidedFrom']);
+    // An account holds several files, so the line names the one that decided; a line of one file already names it.
+    const inFile = number ? ` בקובץ ${decidedBy}` : '';
+    const how =
+      decidedFrom === 'file_text'
+        ? `נקבע בקוד, לפי הכותרת "אישור מס עבור ${str(a['title']) ?? '?'}"${inFile}`
+        : decidedFrom === 'model'
+          ? `נקבע בקריאת מודל (file_classification)${number ? ` של הקובץ ${decidedBy}` : ''}`
+          : // A step recorded before the way of the read was stored: every read was a model call.
+            `נקבע לפי הקובץ ${decidedBy}`;
+    const item = str(a['item']);
+    return `${account} — ${product} · ${how}${item ? ` · פריט ברשימה: ${item}` : ''}`;
   });
   return { rows: list('product_read_accounts', items), consumed: ['accounts'] };
 };

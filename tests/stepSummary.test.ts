@@ -408,9 +408,62 @@ test('document_fetch.product_read: one line per account, read or kept (openspec 
       items: [
         'חשבון 167211295 — קופת גמל / פנסיה · נקבע לפי הקובץ a.pdf',
         'חשבון 222 — נשאר קרן השתלמות: לא ניתן היה לקרוא את המוצר מהקבצים',
-        'קובץ ללא מספר חשבון — קרן השתלמות · נקבע לפי הקובץ d.pdf',
+        'הקובץ d.pdf — קרן השתלמות · נקבע לפי הקובץ d.pdf',
       ],
     },
     { key: 'provider', value: 'harel' },
   ]);
+});
+
+test('document_fetch.product_read: how each account was decided and the item it named (openspec phoenix-provident-fund-kind)', () => {
+  // Harel: accounts with several files. One decided in code from the title of
+  // its tax certificate, one by a model call, one kept as before.
+  const harel = stepSummaryOf('document_fetch.product_read', {
+    clientName: 'דני',
+    provider: 'harel',
+    accounts: [
+      {
+        accountNumber: '167211295',
+        files: ['short.pdf', 'certificate.pdf'],
+        decidedBy: 'certificate.pdf',
+        documentType: null,
+        kind: 'pension_annual',
+        read: true,
+        decidedFrom: 'file_text',
+        title: 'קופת גמל',
+        item: 'הראל קופת גמל (…1295)',
+      },
+      { accountNumber: '333', files: ['x.pdf', 'y.pdf'], decidedBy: 'y.pdf', documentType: 'study_fund', kind: 'study_fund_annual', read: true, decidedFrom: 'model', title: null, item: null },
+      { accountNumber: '444', files: ['z.pdf'], decidedBy: null, documentType: null, kind: 'study_fund_annual', read: false, decidedFrom: null, title: null, item: null },
+    ],
+  });
+  assert.deepEqual(harel[0], {
+    key: 'product_read_accounts',
+    items: [
+      'חשבון 167211295 — קופת גמל / פנסיה · נקבע בקוד, לפי הכותרת "אישור מס עבור קופת גמל" בקובץ certificate.pdf · פריט ברשימה: הראל קופת גמל (…1295)',
+      'חשבון 333 — קרן השתלמות · נקבע בקריאת מודל (file_classification) של הקובץ y.pdf',
+      'חשבון 444 — נשאר קרן השתלמות: לא ניתן היה לקרוא את המוצר מהקבצים',
+    ],
+  });
+
+  // Phoenix: no account numbers, and two files of one download carry the same
+  // name — the product and the item tell the two lines apart.
+  const name = 'דוח שנתי מקוצר ואישור מס  2025.pdf';
+  const phoenix = stepSummaryOf('document_fetch.product_read', {
+    clientName: 'דני',
+    provider: 'phoenix',
+    accounts: [
+      { accountNumber: null, files: [name], decidedBy: name, documentType: null, kind: 'study_fund_annual', read: true, decidedFrom: 'file_text', title: 'קרן השתלמות', item: 'קרן השתלמות בהפניקס' },
+      { accountNumber: null, files: [name], decidedBy: name, documentType: 'pension_provident', kind: 'pension_annual', read: true, decidedFrom: 'model', title: null, item: 'קופת גמל להשקעה בהפניקס' },
+      { accountNumber: null, files: [name], decidedBy: null, documentType: null, kind: 'study_fund_annual', read: false, decidedFrom: null, title: null, item: null },
+    ],
+  });
+  assert.deepEqual(phoenix[0], {
+    key: 'product_read_accounts',
+    items: [
+      `הקובץ ${name} — קרן השתלמות · נקבע בקוד, לפי הכותרת "אישור מס עבור קרן השתלמות" · פריט ברשימה: קרן השתלמות בהפניקס`,
+      `הקובץ ${name} — קופת גמל / פנסיה · נקבע בקריאת מודל (file_classification) · פריט ברשימה: קופת גמל להשקעה בהפניקס`,
+      `הקובץ ${name} — נשאר קרן השתלמות: לא ניתן היה לקרוא את המוצר מהקבצים`,
+    ],
+  });
 });

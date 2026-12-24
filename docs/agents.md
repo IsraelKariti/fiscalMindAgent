@@ -1967,15 +1967,33 @@ capability** — there is no accountant button.
   per row, so the Harel study-fund type is flagged `productReadFromFile`:
   at the start of `deliver`, `resolveFetchedKinds` in
   `documentFetch/fetchedKinds.ts` reads the product of each account from its
-  files — one `file_classification` call per account, file by file until an
+  files, grouped by the `accountNumber` the runner returns per document, in
+  two rounds. First code, with no model: `pdfText`
+  (`src/agents/shared/pdfText.ts`, the `pdfjs-dist` library) gives the text of
+  each file of the account and the type's `productFromText` rule — the shared
+  pure `fundProductOfTitle` in `documentFetch/fundProductTitle.ts` — looks for
+  the tax certificate title "אישור מס עבור <product>:" ("השתלמות" in the title
+  = study fund, "גמל" = provident fund; words outside the title never decide,
+  and two titles that disagree give no answer). Only one file of an account
+  holds the title (the tax certificate; the short report does not), so every
+  file of the account is tried before any model call. Second, only for an
+  account no file decided: one `file_classification` call per file until an
   answer is a provident fund / pension or a study fund
-  (`documentFetch/fetchedProductReader.ts`), grouped by the `accountNumber`
-  the runner returns per document — and corrects the kind before any list
-  item is chosen, so a provident fund is filed as `pension_annual`; an
-  account nothing could be read for keeps the round's kind; the step
-  `document_fetch.product_read` lists every account with the product and the
-  deciding file; openspec `harel-provident-fund-kind`, tested in
-  `tests/fetchedKinds.test.ts`) and
+  (`documentFetch/fetchedProductReader.ts`). The kind is corrected before any
+  list item is chosen, so a provident fund is filed as `pension_annual`; an
+  account nothing could be read for keeps the round's kind. Each file of a
+  decided account carries what the read found (`productRead` on the
+  worker-side `FetchedDocument`), and `readNamedRow` in
+  `documentFetch/fetchedRows.ts` then picks the list item the read named —
+  the one live item of the site and kind whose name holds the words of the
+  title, or the item the model call matched — before the choice by kind
+  (`fetchedTargetRow`), so two items of one kind at the same site each get
+  their own file. The step `document_fetch.product_read` lists every account
+  with the product, how it was decided (code from the title, or the model
+  call), the deciding file and the item named; openspec
+  `harel-provident-fund-kind` and `phoenix-provident-fund-kind`, tested in
+  `tests/fetchedKinds.test.ts`, `tests/fundProductTitle.test.ts`,
+  `tests/pdfText.test.ts` and `tests/fetchedRows.test.ts`) and
   `phoenix` (pension + study fund in one SMS-OTP login, openspec
   `phoenix-fetch`: walks every page of my.fnx.co.il/mails/reports with the
   page-bar buttons only — never the site's filters — and takes rows whose
@@ -1987,7 +2005,15 @@ capability** — there is no accountant button.
   `document-fetch`); the date column is the publication date and is ignored;
   identical names are several policies and are all downloaded; selection is
   the pure `selectPhoenixRows` in `browserRunner/phoenix.ts`, tested in
-  `tests/phoenixSelect.test.ts`; a worker-side spec in `documentFetch/providers.ts`
+  `tests/phoenixSelect.test.ts`; the sector "גמל והשתלמות" holds provident
+  funds too (קופת גמל, קופת גמל להשקעה) and the runner tags all its rows as a
+  study fund, so the Phoenix study-fund type is flagged `productReadFromFile`
+  with the same `productFromText` rule as Harel above — Phoenix returns no
+  account number, so each file is decided on its own — and the client texts
+  name "קופת הגמל" for a file read as a provident fund, "הפנסיה" only for a
+  file of the pension sector, which is never read; openspec
+  `phoenix-provident-fund-kind`, tested in `tests/phoenixSpec.test.ts`; a
+  worker-side spec in `documentFetch/providers.ts`
   mirrors each provider). Phoenix (and Harel) is a `takesAllDocuments` provider: the
   client's consent is to the fetch itself, the session always covers both
   kinds (`effectiveFetchKeys` in `documentFetch/fetchedRows.ts`; the planner's

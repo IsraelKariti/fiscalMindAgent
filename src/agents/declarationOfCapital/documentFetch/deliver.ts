@@ -19,12 +19,13 @@ import { uploadBlob } from '../../../storage/blob.js';
 import { isSyntheticWaEmail } from '../../../util/syntheticEmail.js';
 import { sendWhatsAppTextAndRecord } from '../../../twilio/sendAndRecord.js';
 import { logger } from '../../../util/logger.js';
+import { pdfText } from '../../shared/pdfText.js';
 import type { AgentInstanceRow, ClientRow, ClientFileRow } from '../../../db/types.js';
 import { verifyBatchAndReplan } from '../../declarationOfCapital/verifyDocument.js';
 import type { VerificationTarget } from '../../declarationOfCapital/verifyBatchRules.js';
 import { productReadDetail, resolveFetchedKinds } from './fetchedKinds.js';
 import { fetchedProductReader } from './fetchedProductReader.js';
-import { fetchedTargetRow, planFetchedRows } from './fetchedRows.js';
+import { fetchedTargetRow, planFetchedRows, readNamedRow } from './fetchedRows.js';
 import { getProviderSpec, typeOwnsFetched } from './providers.js';
 import { sanitizeFilename, type FetchedDocument } from './types.js';
 import type { DocumentFetchSessionRow } from '../../../db/queries/documentFetchSessions.js';
@@ -67,19 +68,30 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   const clientDocs = await clientDocuments.listForClient(client.id);
   const profile = await profileOfClient(client);
 
-  // The product read (openspec `harel-provident-fund-kind`): a site group that
-  // holds two products (Harel's גמל והשתלמות) does not say which one a file
+  // The product read (openspec `harel-provident-fund-kind`,
+  // `phoenix-provident-fund-kind`): a site group that holds two products (the
+  // גמל והשתלמות group of Harel and of Phoenix) does not say which one a file
   // is, so the product of each of its accounts is read from the files and the
   // kinds corrected here — before any list item is chosen and before the
-  // confirmation names the products. A read that fails keeps the runner's kind.
+  // confirmation names the products. Code reads first, from the text of the
+  // file; a model call reads only what code could not decide. A read that
+  // fails keeps the runner's kind.
   const productRead = await resolveFetchedKinds(
     spec,
     fetched,
     fetchedProductReader(client, session.tax_year, clientDocs, profile),
     profile.fetchTypeKey,
+    (doc) => pdfText(doc.buffer),
   );
   const docs = productRead.docs;
-  const productReadStep = productReadDetail(spec.id, client.name, productRead.accounts);
+  const productReadStep = productReadDetail(spec.id, client.name, productRead.accounts, (account) => {
+    // The item the account's read named, by the same function that files its documents.
+    const type = spec.documents.find((t) => t.key === account.kind);
+    const read = account.decidedFrom
+      ? { source: account.decidedFrom, title: account.title, matchedDocumentId: account.matchedDocumentId }
+      : null;
+    return type ? (readNamedRow(type, { productRead: read }, clientDocs)?.name ?? null) : null;
+  });
   if (productReadStep) {
     recordAudit({
       actorType: 'system',
@@ -121,7 +133,9 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   const activeKeys = session.document_keys ?? spec.documents.map((t) => t.key);
   const targetDocIdFor = (doc: FetchedDocument): string | null => {
     const type = spec.documents.find((t) => activeKeys.includes(t.key) && typeOwnsFetched(t, doc));
-    const match = type ? fetchedTargetRow(type, doc, clientDocs) : null;
+    // The item the product read named comes first (two items of one kind at
+    // the same site); otherwise the choice by kind, as for every other file.
+    const match = type ? (readNamedRow(type, doc, clientDocs) ?? fetchedTargetRow(type, doc, clientDocs)) : null;
     return match?.id ?? session.client_document_id;
   };
   const collectedDocIds = new Set<string>();

@@ -22,11 +22,21 @@ describe('harel provider spec', () => {
     }
   });
 
-  // The group "גמל והשתלמות" holds provident funds too, so only that kind is
-  // read from the file (openspec `harel-provident-fund-kind`).
-  it('only the Harel study fund kind is read from the file', () => {
+  // The group "גמל והשתלמות" of Harel and of Phoenix holds provident funds
+  // too, so only that kind of these two sites is read from the file (openspec
+  // `harel-provident-fund-kind`, `phoenix-provident-fund-kind`).
+  it('only the study fund kind of Harel and of Phoenix is read from the file', () => {
     const flagged = listProviderSpecs().flatMap((s) => s.documents.filter((t) => t.productReadFromFile).map((t) => `${s.id}:${t.key}`));
-    assert.deepEqual(flagged, ['harel:study_fund_annual']);
+    assert.deepEqual(flagged.sort(), ['harel:study_fund_annual', 'phoenix:study_fund_annual']);
+  });
+
+  // Code reads first: both have the title rule, and no type has a rule without the flag.
+  it('both read kinds have the text rule, and nothing else has one', () => {
+    const withRule = listProviderSpecs().flatMap((s) => s.documents.filter((t) => t.productFromText).map((t) => `${s.id}:${t.key}`));
+    assert.deepEqual(withRule.sort(), ['harel:study_fund_annual', 'phoenix:study_fund_annual']);
+    const harelStudy = spec.documents.find((t) => t.key === 'study_fund_annual')!;
+    assert.deepEqual(harelStudy.productFromText?.('אישור מס עבור קופת גמל:'), { kind: 'pension_annual', title: 'קופת גמל' });
+    assert.equal(harelStudy.productFromText?.('דוח שנתי בקופת הגמל הראל קופת גמל לשנת 2025'), null);
   });
 
   it('a provident-fund-only delivery names no study fund', () => {

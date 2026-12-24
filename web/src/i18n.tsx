@@ -2040,6 +2040,9 @@ const he = {
     // Tool-call steps (openspec `conversation-trace`): the call's parameters and the outcome.
     tool: 'כלי',
     turn: 'סבב (תשובה בכמה סבבים)',
+    // The step of the message judge (openspec `message-judge`).
+    mode: 'מצב השופט',
+    refusalsInRun: 'הודעות שהשופט דחה בריצה הזו',
     documentId: 'מזהה מסמך',
     fileName: 'קובץ',
     fileIds: 'מזהי קבצים שהמודל ציין',

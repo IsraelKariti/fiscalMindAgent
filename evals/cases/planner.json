@@ -14685,6 +14685,82 @@
         "mentions_valuation_date": false
       },
       "notes": "openspec mortgage-account-report-accepted, the other side: the bank file shows no mortgage (its analysis says no loans are registered to the account). The run ties the file to the bank item only — never to the mortgage item — and the reply still asks for the mortgage document (a balance letter or a schedule), because the account report does not show it."
+    },
+    {
+      "id": "dec_66",
+      "now": "2026-02-10T08:30:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-02-09T08:00:00Z",
+        "agent_fields": {
+          "form_answers": [
+            {
+              "question": "כלי רכב רשומים על שמך (פרטי, מסחרי, אופנוע) - דגם ושנה, והאם מסמך הרכישה / הקבלה בידיך?",
+              "answer": "אין"
+            }
+          ]
+        }
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-02-11T08:25:00Z",
+        "templates": [
+          "capital_intro",
+          "capital_reminder"
+        ]
+      },
+      "documents": [
+        {
+          "type_key": "vehicle",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-02-09T09:00:00Z",
+          "wa_content_sid": "HXEVAL0001",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון. קיבלנו את השאלון שמילאת להצהרת ההון ליום 31.12.2025, ואשמח להמשיך איתך כאן בוואטסאפ. נוכל להתחיל?"
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-02-09T09:10:00Z",
+          "body": "כן, בוא נתחיל"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-02-09T09:12:00Z",
+          "body": "מעולה ישראל, בוא נתחיל. באילו בנקים מתנהלים חשבונותיך, וכמה חשבונות יש לך בכל בנק?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-02-10T08:25:00Z",
+          "body": "יש לי חשבון בנק בהפועלים"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "resolved_documents": {
+          "doc-bank_balance": "required"
+        },
+        "instances": {
+          "doc-bank_balance": 1
+        },
+        "mentions_valuation_date": false,
+        "max_question_marks": 3
+      },
+      "notes": "the production case of 2026-12-24 (refusal-notes-name-the-tools): the client names one bank account. The bank row is decided required and its one item is added; no other row is decided. Limit of the judge (found 2026-12-24): it reads the calls of all turns as one, so a decision sent one turn before its item passes here, while the app judges each turn and refuses that decision (instances_at_least_one)"
     }
   ]
 }

@@ -19,7 +19,7 @@ import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import { previewKind } from './attachmentPreview';
 import { pdfThumbnail } from './pdfThumbnail';
 import { CallDetailModal } from './admin/AdminLlmCalls';
-import { stepGlyph } from './stepGlyph';
+import { stepGlyph, stepKind } from './stepGlyph';
 import { ConfirmModal } from './ConfirmModal';
 import { FileViewModal } from './FileViewModal';
 import { pausedLine } from './pausedView';
@@ -144,7 +144,7 @@ function CallChip({
         title={tooltip}
         onClick={() => setOpen(true)}
       >
-        <span className="timeline-trace-icon" aria-hidden="true">🤖</span>
+        <span className="timeline-trace-icon" title={t.llmCallKindLabel}>🤖</span>
         <span dir="ltr">{label}</span>
         {fileLabel && (
           <>
@@ -294,8 +294,10 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
       dir="ltr"
     >
       <button type="button" className="timeline-trace-gate" aria-label={`${t.gateModalOpen}: ${s.action}`} onClick={() => setOpen(true)}>
-        <span className="timeline-trace-icon" aria-hidden="true">{glyph}</span>
-        <span className="muted" dir="rtl">{formatTimestamp(s.occurredAt)}</span>
+        {/* The icon says what kind of row this is; its tooltip says it in words. */}
+        <span className="timeline-trace-icon" title={t.stepKindLabels[stepKind(s, accountantEmail)]}>{glyph}</span>
+        {/* Hidden inside a planner run block: the block's top line carries the time, and the step modal the exact one. */}
+        <span className="muted timeline-trace-time" dir="rtl">{formatTimestamp(s.occurredAt)}</span>
         <span className="mono">{s.action}</span>
         {result !== null && <span className={`badge ${result ? 'badge-success' : 'badge-danger'}`}>result: {String(result)}</span>}
         {reason && <span className="muted timeline-trace-reason">{reason}</span>}

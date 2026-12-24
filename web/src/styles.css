@@ -8737,3 +8737,11 @@ div.llm-query-item > .llm-query-item-text {
 .agent-type-judge-links a:hover {
   color: var(--text);
 }
+/* A planner run block: its rows show no time. The top line of the block has the time, and the step details the exact one. */
+.timeline-block-run .timeline-trace-time {
+  display: none;
+}
+/* The icon of a trace row has a tooltip that names the kind of the row. */
+.timeline-trace-icon[title] {
+  cursor: help;
+}

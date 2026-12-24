@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { ANNUAL_REPORT_TOOL_STEPS, isPlannerToolStep, PLANNER_TOOL_STEP_LABELS, stepGlyph } from '../web/src/components/stepGlyph.js';
+import { ANNUAL_REPORT_TOOL_STEPS, isPlannerToolStep, PLANNER_TOOL_STEP_LABELS, stepGlyph, stepKind } from '../web/src/components/stepGlyph.js';
 import { stepSummaryOf } from '../web/src/components/stepSummary.js';
 import { ANNUAL_REPORT_TOOL_NAMES } from '../src/agents/annualReport/tools/names.js';
 import { ALL_TOOL_NAMES } from '../src/agents/declarationOfCapital/decisionTools.js';
@@ -20,6 +20,24 @@ test('tool-call steps get the tool icon; checks the shield; code-only and legacy
   assert.equal(stepGlyph({ action: 'withhold_reply', severity: 'info' }), '⚙️');
   for (const step of ['record_tapped_answer', 'send_questionnaire_message', 'approve_questionnaire']) assert.equal(stepGlyph({ action: step, severity: 'info' }), '⚙️', step);
   assert.equal(isPlannerToolStep('apply_collections'), false);
+});
+
+// The tooltip of the icon: a check and a recorded event share the shield, and the kind tells them apart.
+test('stepKind: a tool call, a check, a recorded event, a code action, an email, a critical row', () => {
+  assert.equal(stepKind({ action: 'set_required', severity: 'info', detail: { tool: 'set_required', turn: 1 } }), 'tool_call');
+  assert.equal(stepKind({ action: 'conclude', severity: 'info' }), 'tool_call');
+  assert.equal(stepKind({ action: 'validate_message', severity: 'warning', detail: { result: false } }), 'check');
+  assert.equal(stepKind({ action: 'validate_message_judge', severity: 'info', detail: { result: true } }), 'check');
+  assert.equal(stepKind({ action: 'injection_detection_regex', severity: 'info', detail: { result: true } }), 'check');
+  // A check row whose detail was not loaded is still a check, by its name.
+  assert.equal(stepKind({ action: 'verify_extraction', severity: 'info' }), 'check');
+  assert.equal(stepKind({ action: 'document.resolved', severity: 'info', detail: {} }), 'event');
+  assert.equal(stepKind({ action: 'wa.template_sent', severity: 'info' }), 'event');
+  assert.equal(stepKind({ action: 'send_closing', severity: 'info' }), 'code_action');
+  assert.equal(stepKind({ action: 'email.accountant_sent', severity: 'info' }, true), 'accountant_email');
+  assert.equal(stepKind({ action: 'tie_file', severity: 'critical' }), 'critical');
+  // The icon is the icon of the kind: a check and an event keep the shield.
+  assert.equal(stepGlyph({ action: 'document.resolved', severity: 'info' }), stepGlyph({ action: 'validate_message', severity: 'info' }));
 });
 
 test('a critical row and an accountant email keep their own marks', () => {

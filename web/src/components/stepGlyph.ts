@@ -77,10 +77,25 @@ export function isPlannerToolStep(action: string): boolean {
   return PLANNER_TOOL_STEPS.has(action);
 }
 
+/**
+ * What kind of row a code step is — the words the icon's tooltip shows. A
+ * check and a recorded event share the shield, so the tooltip tells them
+ * apart: a check carries a result (or is named validate_* / verify_*).
+ */
+export type StepKind = 'critical' | 'accountant_email' | 'tool_call' | 'code_action' | 'check' | 'event';
+
+const CHECK_STEP = /^(validate_|verify_|injection_detection_)/;
+
+export function stepKind(step: { action: string; severity: string; detail?: Record<string, unknown> | null }, accountantEmail = false): StepKind {
+  if (step.severity === 'critical') return 'critical';
+  if (accountantEmail) return 'accountant_email';
+  if (isPlannerToolStep(step.action)) return 'tool_call';
+  if (step.action.startsWith('apply_') || CODE_ACTION_STEPS.has(step.action)) return 'code_action';
+  return CHECK_STEP.test(step.action) || typeof step.detail?.['result'] === 'boolean' ? 'check' : 'event';
+}
+
+const KIND_GLYPHS: Record<StepKind, string> = { critical: '⛔', accountant_email: '✉️', tool_call: '🛠️', code_action: '⚙️', check: '🛡️', event: '🛡️' };
+
 export function stepGlyph(step: { action: string; severity: string }, accountantEmail = false): string {
-  if (step.severity === 'critical') return '⛔';
-  if (accountantEmail) return '✉️';
-  if (isPlannerToolStep(step.action)) return '🛠️';
-  if (step.action.startsWith('apply_') || CODE_ACTION_STEPS.has(step.action)) return '⚙️';
-  return '🛡️';
+  return KIND_GLYPHS[stepKind(step, accountantEmail)];
 }

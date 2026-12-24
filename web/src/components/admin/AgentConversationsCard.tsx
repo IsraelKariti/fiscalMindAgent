@@ -11,7 +11,7 @@ import {
 import { displayClientName, formatTimestamp, formatUsd, LOCALE } from '../../format';
 import { useT } from '../../i18n';
 import { StepDetailModal, gateReasonOf, gateResultOf } from '../StepDetailModal';
-import { stepGlyph } from '../stepGlyph';
+import { stepGlyph, stepKind } from '../stepGlyph';
 import { fullPriceInputTokens } from '../tokens';
 
 type TimelineEntry =
@@ -236,7 +236,7 @@ function AdminStepRow({ step: s }: { step: AdminConversationStep }) {
       style={{ textAlign: 'left', marginBottom: 6 }}
     >
       <button type="button" className="timeline-trace-gate" aria-label={`${t.gateModalOpen}: ${s.action}`} onClick={() => setOpen(true)}>
-        {stepGlyph(s)}{' '}
+        <span title={t.stepKindLabels[stepKind(s)]}>{stepGlyph(s)}</span>{' '}
         {formatTimestamp(s.occurredAt)} · <span className="mono">{s.action}</span>
         {result !== null && (
           <span className={`badge ${result ? 'badge-success' : 'badge-danger'}`} style={{ marginInlineStart: 6 }}>

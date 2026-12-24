@@ -1865,6 +1865,16 @@ const he = {
   gateModalSummaryEmpty: 'השלב לא רשם פרטים נוספים.',
   gateModalRawDetail: 'פרטים גולמיים (JSON)',
   gateModalOpen: 'הצגת פרטי השלב',
+  // The tooltip of a trace row's icon: what kind of row it is (stepGlyph.ts · stepKind).
+  stepKindLabels: {
+    tool_call: 'קריאה לכלי — פעולה שהמתכנן ביקש, והתשובה שהקוד החזיר לו',
+    check: 'בדיקת קוד — הקוד בדק את תשובת המודל',
+    event: 'אירוע שנרשם — שינוי שנשמר במערכת, לא בדיקה',
+    code_action: 'פעולת קוד — הקוד פעל בלי קריאה למודל',
+    accountant_email: 'מייל שהמערכת שלחה למשרד',
+    critical: 'אירוע קריטי',
+  } as Record<string, string>,
+  llmCallKindLabel: 'קריאה למודל שפה',
   stepCopyLink: 'העתקת קישור',
   stepCopyDetails: 'העתקת פרטים',
   stepNotFound: 'השלב לא נמצא',

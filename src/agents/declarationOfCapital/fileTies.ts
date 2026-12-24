@@ -61,6 +61,27 @@ export type TieRefusal =
   | 'row_not_pending';
 
 /**
+ * What the model is told after the code of a refused file attach (openspec
+ * `code-gates`, "A refused file attach says why in a sentence"): what is
+ * wrong and what it can do. The step keeps the code alone; only the text the
+ * model receives holds the sentence (toolStepDetails.ts, `refusedTieLine`).
+ * A new code without a sentence is a type error.
+ */
+export const TIE_REFUSAL_ADVICE: Record<TieRefusal, string> = {
+  unknown_file: 'this file id is not a file this client sent — use the id of a received file',
+  row_not_pending: 'the item does not wait for a file (it was added as already provided) — a file is attached only to an item that waits for its document',
+  split_parent: 'this file holds several documents and was cut into parts — attach the part that is this document, not the whole file',
+  not_verified_legible: 'this file could not be read safely, so it counts as no document — ask the client for a clear copy',
+  already_attached: 'this file is already attached to another item of the list — a file proves one item only',
+  type_differs: 'the document type that was read from the file differs from the type of the item — attach the file to an item of its own type',
+  paper_differs: 'the item stands for one specific paper and this file is not that paper — attach the file to the item of its own paper',
+  file_already_taken: 'this file was given to another new item of the same turn — a file goes to one item only',
+  companies_differ: "the company printed on the file is not the company of the item, and the client's words do not change this — attach the file to an item of its own company",
+  company_unidentified_no_client_quote:
+    "the company of the file was not recognised — this attach needs the client's own words that tie this file to this item: fill evidence_message_id and evidence_quote",
+};
+
+/**
  * The paper check of one tie (openspec `document-papers`): an item that stands
  * for one paper takes only a file of that paper; a file with no paper is not
  * it either. Items without a paper are never refused here.

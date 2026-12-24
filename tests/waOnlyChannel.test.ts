@@ -68,26 +68,26 @@ describe('one WhatsApp message per follow_up (normalizeFollowUpMessage)', () => 
           { whatsapp_text: 'היי!', whatsapp_template: { template_id: 'HX123', variables: ['א', 'ב'] } },
           waCtx({ windowOpen: true }),
         ),
-      /both whatsapp_text and whatsapp_template/,
+      /calls both send_whatsapp_text and send_whatsapp_template/,
     );
   });
 
   it('rejects an answer that fills neither message field', () => {
     assert.throws(
       () => normalizeFollowUpMessage({ whatsapp_text: null, whatsapp_template: null }, waCtx({ windowOpen: true })),
-      /exactly one WhatsApp message/,
+      /the message of the run is empty/,
     );
     // Whitespace-only text counts as empty.
     assert.throws(
       () => normalizeFollowUpMessage({ whatsapp_text: '   ', whatsapp_template: null }, waCtx({ windowOpen: true })),
-      /exactly one WhatsApp message/,
+      /the message of the run is empty/,
     );
   });
 
   it('rejects an unknown template and a wrong variable count', () => {
     assert.throws(
       () => normalizeFollowUpMessage({ whatsapp_text: null, whatsapp_template: { template_id: 'HX999', variables: [] } }, waCtx()),
-      /unknown whatsapp template/,
+      /template_id HX999 is not a template of this client/,
     );
     assert.throws(
       () => normalizeFollowUpMessage({ whatsapp_text: null, whatsapp_template: { template_id: 'HX123', variables: ['א'] } }, waCtx()),

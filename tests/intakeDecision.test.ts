@@ -63,12 +63,12 @@ describe('validate_message check list (the per-turn gate row)', () => {
       () => gateDecision(calls, ctx),
       (err: unknown) => {
         assert.ok(err instanceof DecisionRejectedError);
-        assert.match(err.message, /requires evidence/);
+        assert.match(err.message, /needs a client quote/);
         assert.deepEqual(
           err.checks.map((c) => [c.key, c.passed]),
           [['tool_calls', true], ['business_rules', false], ['business_rules', true], ['ending', true]],
         );
-        assert.match(err.checks[1]!.note ?? '', /requires evidence/);
+        assert.match(err.checks[1]!.note ?? '', /needs a client quote/);
         assert.equal(err.checks[1]!.observed, 'set_required — document_id: doc-vehicle, resolution: not_required');
         return true;
       },
@@ -153,7 +153,7 @@ describe('intake resolutions (normalizeDecision)', () => {
     const entry = { document_id: 'doc-vehicle', resolution: 'not_required' as const, instances: null };
     assert.throws(
       () => normalizeDecision(baseRaw({ resolved_documents: [{ ...entry, evidence: null }] }), ctxWith(baseIntake())),
-      /requires evidence/,
+      /needs a client quote/,
     );
     assert.throws(
       () =>
@@ -294,7 +294,7 @@ describe('intake resolutions (normalizeDecision)', () => {
       normalizeDecision(baseRaw({ resolved_documents: entries }), ctxWith(baseIntake()));
     assert.throws(
       () => on([{ document_id: 'doc-vehicle', resolution: 'required', instances: [], evidence: CASH_QUOTE }]),
-      /at least one item/,
+      /at least one concrete item/,
     );
     assert.throws(
       () =>
@@ -330,7 +330,7 @@ describe('intake resolutions (normalizeDecision)', () => {
       evidence: CASH_QUOTE,
     };
     assert.throws(() => on([entry, entry]), /twice/);
-    assert.throws(() => on([{ ...entry, document_id: 'doc-unknown' }]), /not a resolvable/);
+    assert.throws(() => on([{ ...entry, document_id: 'doc-unknown' }]), /doc-unknown is not a row this tool can decide/);
   });
 
   it('rejects any intake field for agents without intake context (the doc collector)', () => {
@@ -380,7 +380,7 @@ describe('ladder actions: added_instances + retired_documents (normalizeDecision
           baseRaw({ added_instances: [{ anchor_document_id: 'doc-vehicle', instances, evidence: CASH_QUOTE, proven_by_file_id: '' }] }),
           ctxWith(baseIntake()),
         ),
-      /not an already-resolved catalog row/,
+      /doc-vehicle is not marked required yet.*also call set_required with document_id = doc-vehicle and resolution "required"/,
     );
     assert.throws(
       () =>
@@ -414,7 +414,7 @@ describe('ladder actions: added_instances + retired_documents (normalizeDecision
   it('rejects retirements without evidence, with a fabricated quote, on unknown or already-retired rows', () => {
     const on = (entries: DecisionResponse['retired_documents']) =>
       normalizeDecision(baseRaw({ retired_documents: entries }), ctxWith(baseIntake()));
-    assert.throws(() => on([{ document_id: 'doc-contract', evidence: null, proven_by_file_id: '' }]), /requires evidence/);
+    assert.throws(() => on([{ document_id: 'doc-contract', evidence: null, proven_by_file_id: '' }]), /needs a client quote/);
     assert.throws(
       () => on([{ document_id: 'doc-contract', evidence: { message_id: 'msg-1', quote: 'טקסט שלא נכתב' }, proven_by_file_id: '' }]),
       /not contained verbatim/,
@@ -449,7 +449,7 @@ describe('a list item is created only on the client\'s quoted words (openspec un
     );
 
   it('rejects a needed resolution without evidence — a file alone never settles a question', () => {
-    assert.throws(() => required(null), /requires evidence/);
+    assert.throws(() => required(null), /needs a client quote/);
   });
 
   it('rejects evidence that cites a file-only message (empty text) or a message that is not the client\'s', () => {
@@ -543,7 +543,7 @@ describe('an approved property paper as evidence (proven_by_file_id, openspec re
       /proves nothing that calls for these instances/,
     );
     // Neither a quote nor a file: the plain evidence rule still applies.
-    assert.throws(() => normalizeDecision(baseRaw({ retired_documents: [{ document_id: 'doc-appendix', evidence: null, proven_by_file_id: '' }] }), ctxWith(withPapers(PRIVATE))), /requires evidence/);
+    assert.throws(() => normalizeDecision(baseRaw({ retired_documents: [{ document_id: 'doc-appendix', evidence: null, proven_by_file_id: '' }] }), ctxWith(withPapers(PRIVATE))), /needs a client quote/);
   });
 });
 

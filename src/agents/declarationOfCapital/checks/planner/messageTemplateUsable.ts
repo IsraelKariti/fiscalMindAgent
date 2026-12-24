@@ -7,10 +7,10 @@ import { failed } from '../../../shared/checkFailure.js';
  * type with that id that is not usable for this client, with the reason; the
  * text then names it, otherwise the template is unknown.
  */
-export function messageTemplateUsable(chosenId: string, template: object | undefined, hidden: { template: { name: string }; reason: string } | undefined): string | null {
+export function messageTemplateUsable(tool: string, chosenId: string, template: object | undefined, hidden: { template: { name: string }; reason: string } | undefined): string | null {
   if (template) return null;
   if (hidden) {
-    return failed('message_template_usable', `follow_up chose template ${hidden.template.name} (${chosenId}) which is not usable for this client: ${hidden.reason}`);
+    return failed('message_template_usable', `${tool}: template ${hidden.template.name} (${chosenId}) is not usable for this client: ${hidden.reason}`);
   }
-  return failed('message_template_usable', `follow_up chose unknown whatsapp template ${chosenId}`);
+  return failed('message_template_usable', `${tool}: template_id ${chosenId} is not a template of this client — use an id from the WHATSAPP TEMPLATES section`);
 }

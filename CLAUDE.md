@@ -229,6 +229,13 @@ check of the `planner` stage returns its failure through
 `failed('<its id>', text)` (`src/agents/shared/checkFailure.ts`): the step of
 the refused call then names the check (`refusedBy`), and the step modal shows
 its Hebrew line. The same test fails for a planner check file that does not.
+The text of a planner check is read by the model: it names a tool only by the
+name the caller passes in (`offeredName(shared, ctx.tools)`), a parameter by
+its name in the tool definition, and says what to send next. It never uses a
+field name of the old answer form (`resolved_documents`, `added_instances`,
+`follow_up`, ...); the same test fails for a name the tool definitions do not
+hold. A refused file attach returns a code; its sentence for the model is in
+`TIE_REFUSAL_ADVICE` (`src/agents/declarationOfCapital/fileTies.ts`).
 
 ## Judge links
 

@@ -29,6 +29,7 @@ const { DECISION_TOOLS, assembleCalls, calledName, endingCorrectionNote, offered
 );
 const { judgeChecklistUnits, judgeDecline, judgeWait, freshRunState } = await import('../src/agents/declarationOfCapital/decisionJudge.js');
 const { buildSystemPrompt } = await import('../src/agents/declarationOfCapital/prompt.js');
+const { checkOfRefusal } = await import('../src/agents/shared/checkFailure.js');
 const { describeAgentType } = await import('../src/agents/shared/agentTypeDescription.js');
 import type { DecisionContext } from '../src/agents/declarationOfCapital/decisionSchema.js';
 import type { ParsedToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
@@ -175,9 +176,54 @@ describe('a call of a declaration of capital client', () => {
     assert.equal(judged.accepted.length, 0);
     assert.equal(
       judged.refused[0]!.reason,
-      'required resolution of doc-bank needs at least one item — call add_required_document_to_client_list for each concrete item in the same turn, with anchor_document_id = this row',
+      'decide_if_document_type_is_required (resolution required) for document doc-bank was NOT applied: a required row needs at least one concrete item. Send this call again, and in the same turn call add_required_document_to_client_list once for each item with anchor_document_id = doc-bank',
     );
     assert.deepEqual(sharedNamesIn(judged.refused[0]!.reason), []);
+  });
+
+  // openspec `code-gates`, "A refusal that another call fixes names that call": the production case of two turns.
+  const ADD = (name: string) => ({
+    name: 'add_required_document_to_client_list',
+    args: { anchor_document_id: 'doc-bank', name, description: '', already_provided: false, file_ids: [], paper_key: '', ...EVIDENCE, proven_by_file_id: '' },
+  });
+  const DECIDE = { name: 'decide_if_document_type_is_required', args: { document_id: 'doc-bank', resolution: 'required', ...EVIDENCE, proven_by_file_id: '' } };
+
+  it('items added under a row that is not decided: every add call is told to send the decision call in the same turn', () => {
+    const { accepted, faults } = parseTurnCalls([ADD('חשבון בבנק הפועלים'), ADD('חשבון בבנק לאומי')], CTX);
+    assert.deepEqual(faults, []);
+    const judged = judgeChecklistUnits(accepted, CTX, { changesBefore: false });
+    assert.equal(judged.accepted.length, 0);
+    assert.equal(judged.refused.length, 2);
+    for (const refused of judged.refused) {
+      assert.equal(
+        refused.reason,
+        'add_required_document_to_client_list: document doc-bank is not marked required yet, so nothing was added. In the same turn as these calls, also call decide_if_document_type_is_required with document_id = doc-bank and resolution "required"',
+      );
+      assert.equal(checkOfRefusal(refused.reason), 'add_instance_anchor_is_resolved_row');
+      assert.deepEqual(sharedNamesIn(refused.reason), []);
+    }
+  });
+
+  it('an anchor that is no row of the client: no advice to send a decision call', () => {
+    const call = ADD('חשבון');
+    const { accepted } = parseTurnCalls([{ ...call, args: { ...call.args, anchor_document_id: 'doc-nope' } }], CTX);
+    const judged = judgeChecklistUnits(accepted, CTX, { changesBefore: false });
+    assert.equal(
+      judged.refused[0]!.reason,
+      'add_required_document_to_client_list: document doc-nope is not a catalog row of the list of this client — anchor_document_id must be the id of a row of the list that has a document type',
+    );
+    assert.equal(checkOfRefusal(judged.refused[0]!.reason), 'add_instance_anchor_is_resolved_row');
+  });
+
+  it('the decision call and its add calls in one turn are accepted', () => {
+    const { accepted, faults } = parseTurnCalls([DECIDE, ADD('חשבון בבנק הפועלים'), ADD('חשבון בבנק לאומי')], CTX);
+    assert.deepEqual(faults, []);
+    const judged = judgeChecklistUnits(accepted, CTX, { changesBefore: false });
+    assert.deepEqual(judged.refused, []);
+    // One unit: the decision with the two items under it.
+    assert.equal(judged.accepted.length, 1);
+    assert.equal(judged.accepted[0]!.calls.length, 3);
+    assert.equal(judged.merged.resolutions[0]!.resolution, 'required');
   });
 
   it('the refusals between the calls of one turn name the tools as they were called', () => {

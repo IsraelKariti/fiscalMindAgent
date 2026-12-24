@@ -26,6 +26,10 @@ const { CHECK_FOLDERS, CODE_CHECKS, checkFilePath, checkFunctionName } = await i
 const { LLM_CALL_PURPOSES } = await import('../src/llm/modelCatalog.js');
 const { DECISION_TOOLS } = await import('../src/agents/declarationOfCapital/decisionTools.js');
 const { ANNUAL_REPORT_TOOL_NAMES } = await import('../src/agents/annualReport/tools/names.js');
+const { toolJsonSchemas } = await import('../src/agents/declarationOfCapital/decisionTools.js');
+const { CAPITAL_TOOLS } = await import('../src/agents/declarationOfCapital/capitalTools.js');
+const { ANNUAL_REPORT_TOOLS } = await import('../src/agents/annualReport/tools/index.js');
+const { TIE_REFUSAL_ADVICE } = await import('../src/agents/declarationOfCapital/fileTies.js');
 
 const posix = (path: string): string => path.split(sep).join('/');
 
@@ -263,6 +267,77 @@ describe('a planner check marks its failure with its id', () => {
     }
     const shared = [...writers].filter(([, ids]) => ids.length > 1).map(([text, ids]) => `${ids.join(' + ')}: ${text.slice(0, 80)}`);
     assert.deepEqual(shared, []);
+  });
+});
+
+/** A word with an underscore: the shape of a tool name, a parameter name, a fixed value, and of a field of the retired answer form. */
+const NAME_WORD = /[a-z][a-z0-9]*(?:_[a-z0-9]+)+/g;
+
+/** The text of a failure as it is written in the file, without the `${…}` parts the code fills in. */
+function writtenText(source: string): string {
+  let out = '';
+  let depth = 0;
+  for (let i = 0; i < source.length; i += 1) {
+    if (depth === 0 && source[i] === '$' && source[i + 1] === '{') {
+      depth = 1;
+      i += 1;
+      out += ' ';
+    } else if (depth > 0) {
+      if (source[i] === '{') depth += 1;
+      else if (source[i] === '}') depth -= 1;
+    } else out += source[i];
+  }
+  return out;
+}
+
+/** The names a failure text writes that the model was never given. */
+function unknownNames(source: string, known: ReadonlySet<string>): string[] {
+  return [...new Set(writtenText(source).match(NAME_WORD) ?? [])].filter((word) => !known.has(word));
+}
+
+// openspec `code-gates`, "A refusal text of the planner stage uses only names the model was given".
+describe('a refusal text of the planner stage names only what the model was given', () => {
+  // Every word with an underscore in the tool definitions of the three tool lists: tool names, parameter names, fixed values, descriptions.
+  const known = new Set<string>();
+  const collect = (value: unknown): void => {
+    if (typeof value === 'string') for (const word of value.match(NAME_WORD) ?? []) known.add(word);
+    else if (Array.isArray(value)) value.forEach(collect);
+    else if (value && typeof value === 'object') {
+      for (const [key, inner] of Object.entries(value)) {
+        collect(key);
+        collect(inner);
+      }
+    }
+  };
+  for (const tools of [DECISION_TOOLS, CAPITAL_TOOLS, ANNUAL_REPORT_TOOLS]) collect(toolJsonSchemas(tools));
+  // The code of a refused file attach is not a sentence: the model receives it with the sentence of the code (fileTies.ts).
+  const tieCodes = new Set(Object.keys(TIE_REFUSAL_ADVICE));
+
+  it('no planner check file writes a name of the retired answer form, or any other name the tools do not hold', () => {
+    const faults: string[] = [];
+    for (const c of CODE_CHECKS.filter((check) => check.stage === 'planner')) {
+      for (const f of failuresOf(c.code, c.fn)) {
+        if (f.id === null || tieCodes.has(f.text.slice(1, -1))) continue;
+        for (const word of unknownNames(f.text, known)) faults.push(`${c.file}: "${word}" is not a name of the tool definitions`);
+      }
+    }
+    assert.deepEqual(faults, []);
+  });
+
+  it('the scan finds a name of the retired answer form, and reads no name out of a filled-in part', () => {
+    assert.deepEqual(unknownNames('`added_instances: document ${entry.anchor_document_id} goes through resolved_documents`', known), ['added_instances', 'resolved_documents']);
+    assert.deepEqual(unknownNames("'follow_up chose free-form whatsapp'", known), ['follow_up']);
+    assert.deepEqual(unknownNames('`${what}: evidence_message_id "${evidence.message_id}" is not a stored message, see ${rows.map((r) => `${r.some_key}`).join()}`', known), []);
+    assert.ok(known.has('anchor_document_id') && known.has('add_required_document_to_client_list') && known.has('not_required'));
+  });
+
+  it('every code of a refused file attach has its sentence', () => {
+    const codes = CODE_CHECKS.filter((check) => check.stage === 'planner')
+      .flatMap((c) => failuresOf(c.code, c.fn))
+      .filter((f) => /^'[a-z_]+'$/.test(f.text))
+      .map((f) => f.text.slice(1, -1));
+    assert.deepEqual([...new Set(codes)].sort(), [...tieCodes].sort());
+    for (const sentence of Object.values(TIE_REFUSAL_ADVICE)) assert.ok(sentence.length > 20);
   });
 });
 

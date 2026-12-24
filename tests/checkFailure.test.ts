@@ -60,10 +60,10 @@ describe('the check files mark their failure', () => {
   beforeEach(() => forgetCheckFailures());
 
   it('a check that writes a text', () => {
-    const text = instancesAtLeastOne('required resolution of doc-bank', [], 'add_required_document_to_client_list');
+    const text = instancesAtLeastOne('set_required (required) of doc-bank', [], 'add_required_document_to_client_list');
     assert.equal(checkOfRefusal(text!), 'instances_at_least_one');
     // The check passed: nothing to resolve.
-    assert.equal(instancesAtLeastOne('required resolution of doc-bank', [{}], 'add_required_document_to_client_list'), null);
+    assert.equal(instancesAtLeastOne('set_required (required) of doc-bank', [{}], 'add_required_document_to_client_list'), null);
   });
 
   it('a check that answers with a code', () => {

@@ -169,12 +169,12 @@ describe('pinned texts: the message of a follow_up (normalizeFollowUpMessage)', 
   it('both fields filled', () => {
     assert.equal(
       refusal(() => normalizeFollowUpMessage(pick('HX1', ['דנה'], 'שלום'), ctx)),
-      'follow_up filled both whatsapp_text and whatsapp_template — a follow_up carries exactly one WhatsApp message: {"whatsapp_text":"שלום","whatsapp_template":{"template_id":"HX1","variables":["דנה"]}}',
+      'the turn calls both send_whatsapp_text and send_whatsapp_template — a run sends exactly one WhatsApp message: call only one of the two',
     );
   });
 
   it('free text while the 24h window is closed', () => {
-    assert.equal(refusal(() => normalizeFollowUpMessage(text('שלום'), closed)), 'follow_up chose free-form whatsapp outside the 24h window: {"whatsapp_text":"שלום","whatsapp_template":null}');
+    assert.equal(refusal(() => normalizeFollowUpMessage(text('שלום'), closed)), 'send_whatsapp_text was called outside the 24h window, so a free text cannot be sent now — call send_whatsapp_template with an approved template instead');
   });
 
   it('the fence token in the text, and in a template variable', () => {
@@ -185,39 +185,39 @@ describe('pinned texts: the message of a follow_up (normalizeFollowUpMessage)', 
   it('a template that is not usable for this client, and an unknown template', () => {
     assert.equal(
       refusal(() => normalizeFollowUpMessage(pick('HX9', ['דנה']), ctx)),
-      'follow_up chose template intro_v3 (HX9) which is not usable for this client: the client already got a message',
+      'send_whatsapp_template: template intro_v3 (HX9) is not usable for this client: the client already got a message',
     );
-    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX404', ['דנה']), ctx)), 'follow_up chose unknown whatsapp template HX404');
-    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX9', ['דנה']), { windowOpen: true, templates: [template] })), 'follow_up chose unknown whatsapp template HX9');
+    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX404', ['דנה']), ctx)), 'send_whatsapp_template: template_id HX404 is not a template of this client — use an id from the WHATSAPP TEMPLATES section');
+    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX9', ['דנה']), { windowOpen: true, templates: [template] })), 'send_whatsapp_template: template_id HX9 is not a template of this client — use an id from the WHATSAPP TEMPLATES section');
   });
 
   it('the wrong number of template variables', () => {
-    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX1', ['דנה', 'כהן']), ctx)), 'follow_up template HX1 expects 1 variables, got 2');
-    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX1', []), ctx)), 'follow_up template HX1 expects 1 variables, got 0');
+    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX1', ['דנה', 'כהן']), ctx)), 'send_whatsapp_template: template HX1 expects 1 variables, got 2');
+    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX1', []), ctx)), 'send_whatsapp_template: template HX1 expects 1 variables, got 0');
   });
 
   it('neither field filled (a blank text counts as none)', () => {
     assert.equal(
       refusal(() => normalizeFollowUpMessage(text(null), ctx)),
-      'follow_up needs exactly one WhatsApp message but filled neither whatsapp_text nor whatsapp_template: {"whatsapp_text":null,"whatsapp_template":null}',
+      'the message of the run is empty — call send_whatsapp_text with a non-empty text, or send_whatsapp_template with a template_id',
     );
     assert.equal(
       refusal(() => normalizeFollowUpMessage(text('  '), ctx)),
-      'follow_up needs exactly one WhatsApp message but filled neither whatsapp_text nor whatsapp_template: {"whatsapp_text":"  ","whatsapp_template":null}',
+      'the message of the run is empty — call send_whatsapp_text with a non-empty text, or send_whatsapp_template with a template_id',
     );
   });
 
   it('the first fault answers: both fields before the window, the window before the fence token, the unknown template and the variable count before the fence token', () => {
     assert.equal(
       refusal(() => normalizeFollowUpMessage(pick('HX404', [], 'שלום a1b2c3d4'), closed)),
-      'follow_up filled both whatsapp_text and whatsapp_template — a follow_up carries exactly one WhatsApp message: {"whatsapp_text":"שלום a1b2c3d4","whatsapp_template":{"template_id":"HX404","variables":[]}}',
+      'the turn calls both send_whatsapp_text and send_whatsapp_template — a run sends exactly one WhatsApp message: call only one of the two',
     );
     assert.equal(
       refusal(() => normalizeFollowUpMessage(text('שלום a1b2c3d4'), closed)),
-      'follow_up chose free-form whatsapp outside the 24h window: {"whatsapp_text":"שלום a1b2c3d4","whatsapp_template":null}',
+      'send_whatsapp_text was called outside the 24h window, so a free text cannot be sent now — call send_whatsapp_template with an approved template instead',
     );
-    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX404', ['a1b2c3d4', 'x']), ctx)), 'follow_up chose unknown whatsapp template HX404');
-    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX1', ['a1b2c3d4', 'x']), ctx)), 'follow_up template HX1 expects 1 variables, got 2');
+    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX404', ['a1b2c3d4', 'x']), ctx)), 'send_whatsapp_template: template_id HX404 is not a template of this client — use an id from the WHATSAPP TEMPLATES section');
+    assert.equal(refusal(() => normalizeFollowUpMessage(pick('HX1', ['a1b2c3d4', 'x']), ctx)), 'send_whatsapp_template: template HX1 expects 1 variables, got 2');
   });
 });
 
@@ -324,14 +324,14 @@ describe('pinned texts: the client quote (validateEvidence)', () => {
   const texts = new Map([['msg-1', MSG_NO_CAR]]);
 
   it('no evidence, an unknown message, a quote that is not in the message', () => {
-    assert.equal(refusal(() => validateEvidence(null, texts, 'the change')), 'the change requires evidence ({message_id, quote}) and none was given');
-    assert.equal(refusal(() => validateEvidence(quote('msg-9', 'אין לי רכב'), texts, 'the change')), 'the change: evidence message_id "msg-9" is not a stored inbound message of this client');
-    assert.equal(refusal(() => validateEvidence(quote('msg-1', 'יש לי רכב'), texts, 'the change')), 'the change: evidence quote is not contained verbatim in message msg-1');
-    assert.equal(refusal(() => validateEvidence(quote('msg-1', '  '), texts, 'the change')), 'the change: evidence quote is not contained verbatim in message msg-1');
+    assert.equal(refusal(() => validateEvidence(null, texts, 'the change')), 'the change needs a client quote and none was given — fill evidence_message_id and evidence_quote');
+    assert.equal(refusal(() => validateEvidence(quote('msg-9', 'אין לי רכב'), texts, 'the change')), 'the change: evidence_message_id "msg-9" is not a stored inbound message of this client');
+    assert.equal(refusal(() => validateEvidence(quote('msg-1', 'יש לי רכב'), texts, 'the change')), 'the change: evidence_quote is not contained verbatim in message msg-1');
+    assert.equal(refusal(() => validateEvidence(quote('msg-1', '  '), texts, 'the change')), 'the change: evidence_quote is not contained verbatim in message msg-1');
   });
 
   it('the first fault answers: the unknown message before the quote', () => {
-    assert.equal(refusal(() => validateEvidence(quote('msg-9', 'יש לי רכב'), texts, 'the change')), 'the change: evidence message_id "msg-9" is not a stored inbound message of this client');
+    assert.equal(refusal(() => validateEvidence(quote('msg-9', 'יש לי רכב'), texts, 'the change')), 'the change: evidence_message_id "msg-9" is not a stored inbound message of this client');
   });
 });
 
@@ -343,113 +343,113 @@ describe('pinned texts: a file cited instead of a quote (validateProvenByFile)',
 
   it('a self-evident file: never a retirement, only its own type, exactly one instance', () => {
     assert.equal(
-      refusal(() => validateProvenByFile('f-se', { kind: 'retire', row: row('row-appendix') }, state, 'retirement of row-appendix')),
-      'retirement of row-appendix: the self-evident file f-se adds its own item; it proves nothing that retires a document — quote the client instead',
+      refusal(() => validateProvenByFile('f-se', { kind: 'retire', row: row('row-appendix') }, state, 'retire_document of row-appendix')),
+      'retire_document of row-appendix: the self-evident file f-se adds its own item; it proves nothing that retires a document — quote the client instead',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-se', { kind: 'resolve', row: open('doc-bank'), instances: [made('חשבון')] }, state, 'required resolution of doc-bank')),
-      'required resolution of doc-bank: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this bank_balance row',
+      refusal(() => validateProvenByFile('f-se', { kind: 'resolve', row: open('doc-bank'), instances: [made('חשבון')] }, state, 'set_required (required) of doc-bank')),
+      'set_required (required) of doc-bank: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this bank_balance row',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-se', { kind: 'resolve', row: open('doc-adhoc'), instances: [made('מסמך')] }, state, 'required resolution of doc-adhoc')),
-      'required resolution of doc-adhoc: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this ad-hoc row',
+      refusal(() => validateProvenByFile('f-se', { kind: 'resolve', row: open('doc-adhoc'), instances: [made('מסמך')] }, state, 'set_required (required) of doc-adhoc')),
+      'set_required (required) of doc-adhoc: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this ad-hoc row',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-se', { kind: 'add', anchor: row('row-bank'), instances: [made('חשבון')] }, state, 'added_instances for row-bank')),
-      'added_instances for row-bank: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this bank_balance row',
+      refusal(() => validateProvenByFile('f-se', { kind: 'add', anchor: row('row-bank'), instances: [made('חשבון')] }, state, 'add_instance under row-bank')),
+      'add_instance under row-bank: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this bank_balance row',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-se', { kind: 'resolve', row: open('doc-study'), instances: [made('קרן א'), made('קרן ב')] }, state, 'required resolution of doc-study')),
-      'required resolution of doc-study: the self-evident file f-se proves exactly one item — 2 instances were given; name one instance for the file',
+      refusal(() => validateProvenByFile('f-se', { kind: 'resolve', row: open('doc-study'), instances: [made('קרן א'), made('קרן ב')] }, state, 'set_required (required) of doc-study')),
+      'set_required (required) of doc-study: the self-evident file f-se proves exactly one item — 2 instances were given; name one instance for the file',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-se', { kind: 'resolve', row: open('doc-study'), instances: [] }, state, 'required resolution of doc-study')),
-      'required resolution of doc-study: the self-evident file f-se proves exactly one item — 0 instances were given; name one instance for the file',
+      refusal(() => validateProvenByFile('f-se', { kind: 'resolve', row: open('doc-study'), instances: [] }, state, 'set_required (required) of doc-study')),
+      'set_required (required) of doc-study: the self-evident file f-se proves exactly one item — 0 instances were given; name one instance for the file',
     );
   });
 
   it('a file that is not self-evident settles no row', () => {
     assert.equal(
-      refusal(() => validateProvenByFile('f-x', { kind: 'resolve', row: open('doc-bank'), instances: [made('חשבון')] }, state, 'required resolution of doc-bank')),
-      'required resolution of doc-bank: proven_by_file_id "f-x" is not a self-evident file of this client (a report of a known institution in the client\'s or spouse\'s name, marked "self-evident" in its content analysis) — a file alone settles no row; ask the client and quote their words',
+      refusal(() => validateProvenByFile('f-x', { kind: 'resolve', row: open('doc-bank'), instances: [made('חשבון')] }, state, 'set_required (required) of doc-bank')),
+      'set_required (required) of doc-bank: proven_by_file_id "f-x" is not a self-evident file of this client (a report of a known institution in the client\'s or spouse\'s name, marked "self-evident" in its content analysis) — a file alone settles no row; ask the client and quote their words',
     );
     // An approved property paper is no self-evident file either: it settles no row.
     assert.equal(
-      refusal(() => validateProvenByFile('f-private', { kind: 'resolve', row: open('doc-re'), instances: [made('חוזה', 'purchase_contract')] }, state, 'required resolution of doc-re')),
-      'required resolution of doc-re: proven_by_file_id "f-private" is not a self-evident file of this client (a report of a known institution in the client\'s or spouse\'s name, marked "self-evident" in its content analysis) — a file alone settles no row; ask the client and quote their words',
+      refusal(() => validateProvenByFile('f-private', { kind: 'resolve', row: open('doc-re'), instances: [made('חוזה', 'purchase_contract')] }, state, 'set_required (required) of doc-re')),
+      'set_required (required) of doc-re: proven_by_file_id "f-private" is not a self-evident file of this client (a report of a known institution in the client\'s or spouse\'s name, marked "self-evident" in its content analysis) — a file alone settles no row; ask the client and quote their words',
     );
   });
 
   it('a file on a row that is not a property paper', () => {
     assert.equal(
-      refusal(() => validateProvenByFile('f-x', { kind: 'retire', row: row('row-pension') }, state, 'retirement of row-pension')),
-      'retirement of row-pension: proven_by_file_id "f-x" is not a self-evident file of this client (marked "self-evident" in its content analysis), and a file may otherwise stand as evidence only for a property\'s payments appendix — this row is not a property paper; ask the client and quote their words',
+      refusal(() => validateProvenByFile('f-x', { kind: 'retire', row: row('row-pension') }, state, 'retire_document of row-pension')),
+      'retire_document of row-pension: proven_by_file_id "f-x" is not a self-evident file of this client (marked "self-evident" in its content analysis), and a file may otherwise stand as evidence only for a property\'s payments appendix — this row is not a property paper; ask the client and quote their words',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-private', { kind: 'add', anchor: row('row-bank'), instances: [made('חשבון')] }, state, 'added_instances for row-bank')),
-      'added_instances for row-bank: proven_by_file_id "f-private" is not a self-evident file of this client (marked "self-evident" in its content analysis), and a file may otherwise stand as evidence only for a property\'s payments appendix — this row is not a property paper; ask the client and quote their words',
+      refusal(() => validateProvenByFile('f-private', { kind: 'add', anchor: row('row-bank'), instances: [made('חשבון')] }, state, 'add_instance under row-bank')),
+      'add_instance under row-bank: proven_by_file_id "f-private" is not a self-evident file of this client (marked "self-evident" in its content analysis), and a file may otherwise stand as evidence only for a property\'s payments appendix — this row is not a property paper; ask the client and quote their words',
     );
   });
 
   it('a file that is not an approved property paper, and one that did not read the seller kind', () => {
     assert.equal(
-      refusal(() => validateProvenByFile('f-x', { kind: 'retire', row: row('row-appendix') }, state, 'retirement of row-appendix')),
-      'retirement of row-appendix: proven_by_file_id "f-x" is not an approved property paper of this client — only an APPROVED file may be cited; quote the client instead',
+      refusal(() => validateProvenByFile('f-x', { kind: 'retire', row: row('row-appendix') }, state, 'retire_document of row-appendix')),
+      'retire_document of row-appendix: proven_by_file_id "f-x" is not an approved property paper of this client — only an APPROVED file may be cited; quote the client instead',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-x', { kind: 'retire', row: row('row-appendix') }, intake({ approvedPropertyFiles: undefined }), 'retirement of row-appendix')),
-      'retirement of row-appendix: proven_by_file_id "f-x" is not an approved property paper of this client — only an APPROVED file may be cited; quote the client instead',
+      refusal(() => validateProvenByFile('f-x', { kind: 'retire', row: row('row-appendix') }, intake({ approvedPropertyFiles: undefined }), 'retire_document of row-appendix')),
+      'retire_document of row-appendix: proven_by_file_id "f-x" is not an approved property paper of this client — only an APPROVED file may be cited; quote the client instead',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-nokind', { kind: 'retire', row: row('row-appendix') }, state, 'retirement of row-appendix')),
-      'retirement of row-appendix: the approved file f-nokind did not read the seller kind, so it proves nothing about second hand or builder; quote the client instead',
+      refusal(() => validateProvenByFile('f-nokind', { kind: 'retire', row: row('row-appendix') }, state, 'retire_document of row-appendix')),
+      'retire_document of row-appendix: the approved file f-nokind did not read the seller kind, so it proves nothing about second hand or builder; quote the client instead',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-nokind', { kind: 'add', anchor: row('row-contract'), instances: [made('נספח', 'payments_appendix')] }, state, 'added_instances for row-contract')),
-      'added_instances for row-contract: the approved file f-nokind did not read the seller kind, so it proves nothing about second hand or builder; quote the client instead',
+      refusal(() => validateProvenByFile('f-nokind', { kind: 'add', anchor: row('row-contract'), instances: [made('נספח', 'payments_appendix')] }, state, 'add_instance under row-contract')),
+      'add_instance under row-contract: the approved file f-nokind did not read the seller kind, so it proves nothing about second hand or builder; quote the client instead',
     );
   });
 
   it('a retirement the approved file does not call for: a builder seller, a paper a private seller does not retire, a row with no paper', () => {
     assert.equal(
-      refusal(() => validateProvenByFile('f-builder', { kind: 'retire', row: row('row-appendix') }, state, 'retirement of row-appendix')),
-      'retirement of row-appendix: the approved file proves nothing that calls for retiring document row-appendix — a private seller retires only a payments appendix or a builder report',
+      refusal(() => validateProvenByFile('f-builder', { kind: 'retire', row: row('row-appendix') }, state, 'retire_document of row-appendix')),
+      'retire_document of row-appendix: the approved file proves nothing that calls for retiring document row-appendix — a private seller retires only a payments appendix or a builder report',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-private', { kind: 'retire', row: row('row-tabu') }, state, 'retirement of row-tabu')),
-      'retirement of row-tabu: the approved file proves nothing that calls for retiring document row-tabu — a private seller retires only a payments appendix or a builder report',
+      refusal(() => validateProvenByFile('f-private', { kind: 'retire', row: row('row-tabu') }, state, 'retire_document of row-tabu')),
+      'retire_document of row-tabu: the approved file proves nothing that calls for retiring document row-tabu — a private seller retires only a payments appendix or a builder report',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-private', { kind: 'retire', row: typed('row-nopaper', 'real_estate') }, state, 'retirement of row-nopaper')),
-      'retirement of row-nopaper: the approved file proves nothing that calls for retiring document row-nopaper — a private seller retires only a payments appendix or a builder report',
+      refusal(() => validateProvenByFile('f-private', { kind: 'retire', row: typed('row-nopaper', 'real_estate') }, state, 'retire_document of row-nopaper')),
+      'retire_document of row-nopaper: the approved file proves nothing that calls for retiring document row-nopaper — a private seller retires only a payments appendix or a builder report',
     );
   });
 
   it('an addition the approved file does not call for: a private seller, an instance that is not the payments appendix', () => {
     assert.equal(
-      refusal(() => validateProvenByFile('f-private', { kind: 'add', anchor: row('row-contract'), instances: [made('נספח', 'payments_appendix')] }, state, 'added_instances for row-contract')),
-      'added_instances for row-contract: the approved file proves nothing that calls for these instances — a builder seller adds only the payments appendix',
+      refusal(() => validateProvenByFile('f-private', { kind: 'add', anchor: row('row-contract'), instances: [made('נספח', 'payments_appendix')] }, state, 'add_instance under row-contract')),
+      'add_instance under row-contract: the approved file proves nothing that calls for these instances — a builder seller adds only the payments appendix',
     );
     assert.equal(
       refusal(() =>
-        validateProvenByFile('f-builder', { kind: 'add', anchor: row('row-contract'), instances: [made('נספח', 'payments_appendix'), made('נסח', 'tabu_extract')] }, state, 'added_instances for row-contract'),
+        validateProvenByFile('f-builder', { kind: 'add', anchor: row('row-contract'), instances: [made('נספח', 'payments_appendix'), made('נסח', 'tabu_extract')] }, state, 'add_instance under row-contract'),
       ),
-      'added_instances for row-contract: the approved file proves nothing that calls for these instances — a builder seller adds only the payments appendix',
+      'add_instance under row-contract: the approved file proves nothing that calls for these instances — a builder seller adds only the payments appendix',
     );
   });
 
   it('the first fault answers: the type of a self-evident file before its instance count, the row before the file, the file before the seller kind', () => {
     assert.equal(
-      refusal(() => validateProvenByFile('f-se', { kind: 'resolve', row: open('doc-bank'), instances: [made('א'), made('ב')] }, state, 'required resolution of doc-bank')),
-      'required resolution of doc-bank: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this bank_balance row',
+      refusal(() => validateProvenByFile('f-se', { kind: 'resolve', row: open('doc-bank'), instances: [made('א'), made('ב')] }, state, 'set_required (required) of doc-bank')),
+      'set_required (required) of doc-bank: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this bank_balance row',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-x', { kind: 'retire', row: row('row-bank') }, state, 'retirement of row-bank')),
-      'retirement of row-bank: proven_by_file_id "f-x" is not a self-evident file of this client (marked "self-evident" in its content analysis), and a file may otherwise stand as evidence only for a property\'s payments appendix — this row is not a property paper; ask the client and quote their words',
+      refusal(() => validateProvenByFile('f-x', { kind: 'retire', row: row('row-bank') }, state, 'retire_document of row-bank')),
+      'retire_document of row-bank: proven_by_file_id "f-x" is not a self-evident file of this client (marked "self-evident" in its content analysis), and a file may otherwise stand as evidence only for a property\'s payments appendix — this row is not a property paper; ask the client and quote their words',
     );
     assert.equal(
-      refusal(() => validateProvenByFile('f-nokind', { kind: 'retire', row: row('row-tabu') }, state, 'retirement of row-tabu')),
-      'retirement of row-tabu: the approved file f-nokind did not read the seller kind, so it proves nothing about second hand or builder; quote the client instead',
+      refusal(() => validateProvenByFile('f-nokind', { kind: 'retire', row: row('row-tabu') }, state, 'retire_document of row-tabu')),
+      'retire_document of row-tabu: the approved file f-nokind did not read the seller kind, so it proves nothing about second hand or builder; quote the client instead',
     );
   });
 });
@@ -484,108 +484,108 @@ describe('pinned texts: set_required (resolved_documents of normalizeChanges)', 
   });
 
   it('an agent type with no intake', () => {
-    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-bank')] }, NO_INTAKE), 'resolved_documents is not applicable to this agent — leave it null');
+    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-bank')] }, NO_INTAKE), 'set_required is not applicable to this agent: it has no document types to decide — do not call it');
   });
 
   it('the same row twice, a row that cannot be resolved, a row that is already not_required', () => {
-    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-bank'), notRequired('doc-bank')] }), 'resolved_documents targets document doc-bank twice');
-    assert.equal(refusalOf({ resolved_documents: [notRequired('row-tabu')] }), 'resolved_documents: document row-tabu is not a resolvable (unresolved/not_required) row of this client');
-    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-crypto')] }), 'resolved_documents: document doc-crypto is already not_required');
+    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-bank'), notRequired('doc-bank')] }), 'set_required: two calls of this turn decide document doc-bank — send one call per document');
+    assert.equal(refusalOf({ resolved_documents: [notRequired('row-tabu')] }), 'set_required: document row-tabu is not a row this tool can decide — it takes only an unresolved or not_required document type row of this client');
+    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-crypto')] }), 'set_required: document doc-crypto is already not_required — there is nothing to change');
   });
 
   it('not_required: a file instead of a quote, no evidence, an unknown message, a quote that is not in the message', () => {
     assert.equal(
       refusalOf({ resolved_documents: [notRequired('doc-bank', null, 'f-se')] }),
-      "not_required resolution of doc-bank: a file never settles a row as not needed — quote the client's own words",
+      "set_required (not_required) of doc-bank: a file never settles a row as not needed — quote the client's own words",
     );
-    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-bank', null)] }), 'not_required resolution of doc-bank requires evidence ({message_id, quote}) and none was given');
-    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-bank', null, '')] }), 'not_required resolution of doc-bank requires evidence ({message_id, quote}) and none was given');
+    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-bank', null)] }), 'set_required (not_required) of doc-bank needs a client quote and none was given — fill evidence_message_id and evidence_quote');
+    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-bank', null, '')] }), 'set_required (not_required) of doc-bank needs a client quote and none was given — fill evidence_message_id and evidence_quote');
     assert.equal(
       refusalOf({ resolved_documents: [notRequired('doc-bank', quote('msg-9', 'אין'))] }),
-      'not_required resolution of doc-bank: evidence message_id "msg-9" is not a stored inbound message of this client',
+      'set_required (not_required) of doc-bank: evidence_message_id "msg-9" is not a stored inbound message of this client',
     );
     assert.equal(
       refusalOf({ resolved_documents: [notRequired('doc-bank', quote('msg-1', 'אין לי חשבון'))] }),
-      'not_required resolution of doc-bank: evidence quote is not contained verbatim in message msg-1',
+      'set_required (not_required) of doc-bank: evidence_quote is not contained verbatim in message msg-1',
     );
   });
 
   it('required: no instance, a name out of length, a second instance on a single-instance type, too many instances', () => {
-    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', null)] }), 'required resolution of doc-bank needs at least one item — call add_instance for each concrete item in the same turn, with anchor_document_id = this row');
-    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [])] }), 'required resolution of doc-bank needs at least one item — call add_instance for each concrete item in the same turn, with anchor_document_id = this row');
-    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [instance(' ')])] }), 'required resolution of doc-bank: every instance needs a name of 1-200 characters');
-    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [instance('x'.repeat(201))])] }), 'required resolution of doc-bank: every instance needs a name of 1-200 characters');
+    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', null)] }), 'set_required (resolution required) for document doc-bank was NOT applied: a required row needs at least one concrete item. Send this call again, and in the same turn call add_instance once for each item with anchor_document_id = doc-bank');
+    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [])] }), 'set_required (resolution required) for document doc-bank was NOT applied: a required row needs at least one concrete item. Send this call again, and in the same turn call add_instance once for each item with anchor_document_id = doc-bank');
+    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [instance(' ')])] }), 'set_required (required) of doc-bank: every instance needs a name of 1-200 characters');
+    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [instance('x'.repeat(201))])] }), 'set_required (required) of doc-bank: every instance needs a name of 1-200 characters');
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-prior', [instance('א'), instance('ב')])] }),
-      'required resolution of doc-prior: this document type allows a single instance only',
+      'set_required (required) of doc-prior: this document type allows a single instance only',
     );
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-bank', Array.from({ length: 11 }, (_, i) => instance(`חשבון ${i}`)))] }),
-      'required resolution of doc-bank: at most 10 instances',
+      'set_required (required) of doc-bank: at most 10 instances',
     );
   });
 
   it('required: the three paper faults', () => {
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-bank', [instance('אישור', { paper_key: 'tabu_extract' })])] }),
-      'required resolution of doc-bank: paper "tabu_extract" on a type without papers',
+      'set_required (required) of doc-bank: paper "tabu_extract" on a type without papers',
     );
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-re', [instance('חוזה')])] }),
-      `required resolution of doc-re: instance names no paper (one of: ${REAL_ESTATE_PAPERS})`,
+      `set_required (required) of doc-re: instance names no paper (one of: ${REAL_ESTATE_PAPERS})`,
     );
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-re', [instance('חוזה', { paper_key: 'vehicle_license' })])] }),
-      'required resolution of doc-re: paper "vehicle_license" is not a paper of type "real_estate"',
+      'set_required (required) of doc-re: paper "vehicle_license" is not a paper of type "real_estate"',
     );
   });
 
   it('required: no evidence, an unknown message, a quote that is not in the message', () => {
-    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [instance('חשבון')], null)] }), 'required resolution of doc-bank requires evidence ({message_id, quote}) and none was given');
+    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [instance('חשבון')], null)] }), 'set_required (required) of doc-bank needs a client quote and none was given — fill evidence_message_id and evidence_quote');
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-bank', [instance('חשבון')], quote('msg-9', 'יש'))] }),
-      'required resolution of doc-bank: evidence message_id "msg-9" is not a stored inbound message of this client',
+      'set_required (required) of doc-bank: evidence_message_id "msg-9" is not a stored inbound message of this client',
     );
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-bank', [instance('חשבון')], quote('msg-1', 'יש לי חשבון'))] }),
-      'required resolution of doc-bank: evidence quote is not contained verbatim in message msg-1',
+      'set_required (required) of doc-bank: evidence_quote is not contained verbatim in message msg-1',
     );
   });
 
   it('required on a file: not self-evident, of another type, more than one instance', () => {
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-bank', [instance('חשבון')], null, 'f-x')] }),
-      'required resolution of doc-bank: proven_by_file_id "f-x" is not a self-evident file of this client (a report of a known institution in the client\'s or spouse\'s name, marked "self-evident" in its content analysis) — a file alone settles no row; ask the client and quote their words',
+      'set_required (required) of doc-bank: proven_by_file_id "f-x" is not a self-evident file of this client (a report of a known institution in the client\'s or spouse\'s name, marked "self-evident" in its content analysis) — a file alone settles no row; ask the client and quote their words',
     );
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-bank', [instance('חשבון')], null, 'f-se')] }),
-      'required resolution of doc-bank: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this bank_balance row',
+      'set_required (required) of doc-bank: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this bank_balance row',
     );
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-study', [instance('קרן א'), instance('קרן ב')], null, 'f-se')] }),
-      'required resolution of doc-study: the self-evident file f-se proves exactly one item — 2 instances were given; name one instance for the file',
+      'set_required (required) of doc-study: the self-evident file f-se proves exactly one item — 2 instances were given; name one instance for the file',
     );
   });
 
   it('the first fault answers', () => {
     // The second entry repeats the row and has no evidence: the repeat answers.
-    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-bank'), notRequired('doc-bank', null)] }), 'resolved_documents targets document doc-bank twice');
+    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-bank'), notRequired('doc-bank', null)] }), 'set_required: two calls of this turn decide document doc-bank — send one call per document');
     // Already not_required, and no evidence: the status answers.
-    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-crypto', null)] }), 'resolved_documents: document doc-crypto is already not_required');
+    assert.equal(refusalOf({ resolved_documents: [notRequired('doc-crypto', null)] }), 'set_required: document doc-crypto is already not_required — there is nothing to change');
     // A blank name, two instances on a single-instance type, no evidence: the name answers.
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-prior', [instance(' '), instance('ב')], null)] }),
-      'required resolution of doc-prior: every instance needs a name of 1-200 characters',
+      'set_required (required) of doc-prior: every instance needs a name of 1-200 characters',
     );
     // A paper fault, two instances on a single-instance type: the paper answers.
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-prior', [instance('א', { paper_key: 'tabu_extract' }), instance('ב')], null)] }),
-      'required resolution of doc-prior: paper "tabu_extract" on a type without papers',
+      'set_required (required) of doc-prior: paper "tabu_extract" on a type without papers',
     );
     // Two instances on a single-instance type, no evidence: the instance count answers.
     assert.equal(
       refusalOf({ resolved_documents: [required('doc-prior', [instance('א'), instance('ב')], null)] }),
-      'required resolution of doc-prior: this document type allows a single instance only',
+      'set_required (required) of doc-prior: this document type allows a single instance only',
     );
   });
 });
@@ -600,84 +600,84 @@ describe('pinned texts: add_instances (added_instances of normalizeChanges)', ()
   const appendix = () => instance('נספח תשלומים', { paper_key: 'payments_appendix' });
 
   it('an agent type with no intake', () => {
-    assert.equal(refusalOf({ added_instances: [added('row-contract', [appendix()])] }, NO_INTAKE), 'added_instances is not applicable to this agent — leave it null');
+    assert.equal(refusalOf({ added_instances: [added('row-contract', [appendix()])] }, NO_INTAKE), 'add_instance is not applicable to this agent: it has no document type rows to add an item under — do not call it');
   });
 
   it('the same anchor twice, an anchor that is not a resolved row, an anchor of a single-instance type', () => {
     assert.equal(
       refusalOf({ added_instances: [added('row-contract', [appendix()]), added('row-contract', [appendix()])] }),
-      'added_instances anchors on document row-contract twice — merge the entries',
+      'add_instance: document row-contract is the anchor of two groups of items in this turn — send the items of one document together',
     );
     assert.equal(
       refusalOf({ added_instances: [added('doc-bank', [instance('חשבון')])] }),
-      'added_instances: document doc-bank is not an already-resolved catalog row of this client — unresolved rows go through resolved_documents',
+      'add_instance: document doc-bank is not marked required yet, so nothing was added. In the same turn as these calls, also call set_required with document_id = doc-bank and resolution "required"',
     );
-    assert.equal(refusalOf({ added_instances: [added('row-single', [instance('פוליסה')])] }), 'added_instances: the type of document row-single allows a single instance only');
+    assert.equal(refusalOf({ added_instances: [added('row-single', [instance('פוליסה')])] }), 'add_instance: the type of document row-single allows a single instance only — no item can be added under it');
   });
 
   it('the instance faults: none, a name out of length, the three paper faults, too many', () => {
-    assert.equal(refusalOf({ added_instances: [added('row-contract', [])] }), 'added_instances for row-contract needs at least one item — call add_instance for each concrete item in the same turn, with anchor_document_id = this row');
-    assert.equal(refusalOf({ added_instances: [added('row-contract', [instance('')])] }), 'added_instances for row-contract: every instance needs a name of 1-200 characters');
+    assert.equal(refusalOf({ added_instances: [added('row-contract', [])] }), 'add_instance under row-contract needs at least one item');
+    assert.equal(refusalOf({ added_instances: [added('row-contract', [instance('')])] }), 'add_instance under row-contract: every instance needs a name of 1-200 characters');
     assert.equal(
       refusalOf({ added_instances: [added('row-bank', [instance('חשבון', { paper_key: 'tabu_extract' })])] }),
-      'added_instances for row-bank: paper "tabu_extract" on a type without papers',
+      'add_instance under row-bank: paper "tabu_extract" on a type without papers',
     );
     assert.equal(
       refusalOf({ added_instances: [added('row-contract', [instance('נספח')])] }),
-      `added_instances for row-contract: instance names no paper (one of: ${REAL_ESTATE_PAPERS})`,
+      `add_instance under row-contract: instance names no paper (one of: ${REAL_ESTATE_PAPERS})`,
     );
     assert.equal(
       refusalOf({ added_instances: [added('row-contract', [instance('נספח', { paper_key: 'vehicle_license' })])] }),
-      'added_instances for row-contract: paper "vehicle_license" is not a paper of type "real_estate"',
+      'add_instance under row-contract: paper "vehicle_license" is not a paper of type "real_estate"',
     );
     assert.equal(
       refusalOf({ added_instances: [added('row-bank', Array.from({ length: 11 }, (_, i) => instance(`חשבון ${i}`)))] }),
-      'added_instances for row-bank: at most 10 instances',
+      'add_instance under row-bank: at most 10 instances',
     );
   });
 
   it('the evidence faults: none, an unknown message, a quote that is not in the message', () => {
-    assert.equal(refusalOf({ added_instances: [added('row-contract', [appendix()], null)] }), 'added_instances for row-contract requires evidence ({message_id, quote}) and none was given');
+    assert.equal(refusalOf({ added_instances: [added('row-contract', [appendix()], null)] }), 'add_instance under row-contract needs a client quote and none was given — fill evidence_message_id and evidence_quote');
     assert.equal(
       refusalOf({ added_instances: [added('row-contract', [appendix()], quote('msg-9', 'יש'))] }),
-      'added_instances for row-contract: evidence message_id "msg-9" is not a stored inbound message of this client',
+      'add_instance under row-contract: evidence_message_id "msg-9" is not a stored inbound message of this client',
     );
     assert.equal(
       refusalOf({ added_instances: [added('row-contract', [appendix()], quote('msg-2', 'קניתי מקבלן'))] }),
-      'added_instances for row-contract: evidence quote is not contained verbatim in message msg-2',
+      'add_instance under row-contract: evidence_quote is not contained verbatim in message msg-2',
     );
   });
 
   it('on a file: a row that is no property paper, a file that is not approved, no seller kind, a private seller', () => {
     assert.equal(
       refusalOf({ added_instances: [added('row-bank', [instance('חשבון')], null, 'f-x')] }),
-      'added_instances for row-bank: proven_by_file_id "f-x" is not a self-evident file of this client (marked "self-evident" in its content analysis), and a file may otherwise stand as evidence only for a property\'s payments appendix — this row is not a property paper; ask the client and quote their words',
+      'add_instance under row-bank: proven_by_file_id "f-x" is not a self-evident file of this client (marked "self-evident" in its content analysis), and a file may otherwise stand as evidence only for a property\'s payments appendix — this row is not a property paper; ask the client and quote their words',
     );
     assert.equal(
       refusalOf({ added_instances: [added('row-contract', [appendix()], null, 'f-x')] }),
-      'added_instances for row-contract: proven_by_file_id "f-x" is not an approved property paper of this client — only an APPROVED file may be cited; quote the client instead',
+      'add_instance under row-contract: proven_by_file_id "f-x" is not an approved property paper of this client — only an APPROVED file may be cited; quote the client instead',
     );
     assert.equal(
       refusalOf({ added_instances: [added('row-contract', [appendix()], null, 'f-nokind')] }),
-      'added_instances for row-contract: the approved file f-nokind did not read the seller kind, so it proves nothing about second hand or builder; quote the client instead',
+      'add_instance under row-contract: the approved file f-nokind did not read the seller kind, so it proves nothing about second hand or builder; quote the client instead',
     );
     assert.equal(
       refusalOf({ added_instances: [added('row-contract', [appendix()], null, 'f-private')] }),
-      'added_instances for row-contract: the approved file proves nothing that calls for these instances — a builder seller adds only the payments appendix',
+      'add_instance under row-contract: the approved file proves nothing that calls for these instances — a builder seller adds only the payments appendix',
     );
     assert.equal(
       refusalOf({ added_instances: [added('row-contract', [instance('נסח', { paper_key: 'tabu_extract' })], null, 'f-builder')] }),
-      'added_instances for row-contract: the approved file proves nothing that calls for these instances — a builder seller adds only the payments appendix',
+      'add_instance under row-contract: the approved file proves nothing that calls for these instances — a builder seller adds only the payments appendix',
     );
     assert.equal(
       refusalOf({ added_instances: [added('row-bank', [instance('חשבון')], null, 'f-se')] }),
-      'added_instances for row-bank: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this bank_balance row',
+      'add_instance under row-bank: the self-evident file f-se is a study_fund document — it may only settle or add to the study_fund row, not to this bank_balance row',
     );
   });
 
   it('the first fault answers: the single-instance anchor before the instances, the instances before the evidence', () => {
-    assert.equal(refusalOf({ added_instances: [added('row-single', [], null)] }), 'added_instances: the type of document row-single allows a single instance only');
-    assert.equal(refusalOf({ added_instances: [added('row-contract', [instance('נספח')], null)] }), `added_instances for row-contract: instance names no paper (one of: ${REAL_ESTATE_PAPERS})`);
+    assert.equal(refusalOf({ added_instances: [added('row-single', [], null)] }), 'add_instance: the type of document row-single allows a single instance only — no item can be added under it');
+    assert.equal(refusalOf({ added_instances: [added('row-contract', [instance('נספח')], null)] }), `add_instance under row-contract: instance names no paper (one of: ${REAL_ESTATE_PAPERS})`);
   });
 });
 
@@ -685,56 +685,56 @@ describe('pinned texts: retire (retired_documents of normalizeChanges)', () => {
   const retire = (document_id: string, evidence: { message_id: string; quote: string } | null = Q_FLAT, proven_by_file_id = '') => ({ document_id, evidence, proven_by_file_id });
 
   it('an agent type with no intake', () => {
-    assert.equal(refusalOf({ retired_documents: [retire('row-appendix')] }, NO_INTAKE), 'retired_documents is not applicable to this agent — leave it null');
+    assert.equal(refusalOf({ retired_documents: [retire('row-appendix')] }, NO_INTAKE), 'retire_document is not applicable to this agent: it has no list to remove a document from — do not call it');
   });
 
   it('the same row twice, a row that is not resolved, a row that is already retired', () => {
-    assert.equal(refusalOf({ retired_documents: [retire('row-appendix'), retire('row-appendix')] }), 'retired_documents targets document row-appendix twice');
-    assert.equal(refusalOf({ retired_documents: [retire('doc-bank')] }), 'retired_documents: document doc-bank is not an already-resolved catalog row of this client');
-    assert.equal(refusalOf({ retired_documents: [retire('row-retired')] }), 'retired_documents: document row-retired is already retired');
+    assert.equal(refusalOf({ retired_documents: [retire('row-appendix'), retire('row-appendix')] }), 'retire_document: two calls of this turn remove document row-appendix — send one call per document');
+    assert.equal(refusalOf({ retired_documents: [retire('doc-bank')] }), 'retire_document: document doc-bank is not an already-resolved catalog row of this client');
+    assert.equal(refusalOf({ retired_documents: [retire('row-retired')] }), 'retire_document: document row-retired is already retired — there is nothing to remove');
   });
 
   it('the evidence faults: none, an unknown message, a quote that is not in the message', () => {
-    assert.equal(refusalOf({ retired_documents: [retire('row-appendix', null)] }), 'retirement of row-appendix requires evidence ({message_id, quote}) and none was given');
+    assert.equal(refusalOf({ retired_documents: [retire('row-appendix', null)] }), 'retire_document of row-appendix needs a client quote and none was given — fill evidence_message_id and evidence_quote');
     assert.equal(
       refusalOf({ retired_documents: [retire('row-appendix', quote('msg-9', 'אין'))] }),
-      'retirement of row-appendix: evidence message_id "msg-9" is not a stored inbound message of this client',
+      'retire_document of row-appendix: evidence_message_id "msg-9" is not a stored inbound message of this client',
     );
     assert.equal(
       refusalOf({ retired_documents: [retire('row-appendix', quote('msg-2', 'אין לי נספח'))] }),
-      'retirement of row-appendix: evidence quote is not contained verbatim in message msg-2',
+      'retire_document of row-appendix: evidence_quote is not contained verbatim in message msg-2',
     );
   });
 
   it('on a file: a self-evident file, a row that is no property paper, a file that is not approved, no seller kind, nothing that calls for it', () => {
     assert.equal(
       refusalOf({ retired_documents: [retire('row-appendix', null, 'f-se')] }),
-      'retirement of row-appendix: the self-evident file f-se adds its own item; it proves nothing that retires a document — quote the client instead',
+      'retire_document of row-appendix: the self-evident file f-se adds its own item; it proves nothing that retires a document — quote the client instead',
     );
     assert.equal(
       refusalOf({ retired_documents: [retire('row-pension', null, 'f-private')] }),
-      'retirement of row-pension: proven_by_file_id "f-private" is not a self-evident file of this client (marked "self-evident" in its content analysis), and a file may otherwise stand as evidence only for a property\'s payments appendix — this row is not a property paper; ask the client and quote their words',
+      'retire_document of row-pension: proven_by_file_id "f-private" is not a self-evident file of this client (marked "self-evident" in its content analysis), and a file may otherwise stand as evidence only for a property\'s payments appendix — this row is not a property paper; ask the client and quote their words',
     );
     assert.equal(
       refusalOf({ retired_documents: [retire('row-appendix', null, 'f-x')] }),
-      'retirement of row-appendix: proven_by_file_id "f-x" is not an approved property paper of this client — only an APPROVED file may be cited; quote the client instead',
+      'retire_document of row-appendix: proven_by_file_id "f-x" is not an approved property paper of this client — only an APPROVED file may be cited; quote the client instead',
     );
     assert.equal(
       refusalOf({ retired_documents: [retire('row-appendix', null, 'f-nokind')] }),
-      'retirement of row-appendix: the approved file f-nokind did not read the seller kind, so it proves nothing about second hand or builder; quote the client instead',
+      'retire_document of row-appendix: the approved file f-nokind did not read the seller kind, so it proves nothing about second hand or builder; quote the client instead',
     );
     assert.equal(
       refusalOf({ retired_documents: [retire('row-tabu', null, 'f-private')] }),
-      'retirement of row-tabu: the approved file proves nothing that calls for retiring document row-tabu — a private seller retires only a payments appendix or a builder report',
+      'retire_document of row-tabu: the approved file proves nothing that calls for retiring document row-tabu — a private seller retires only a payments appendix or a builder report',
     );
     assert.equal(
       refusalOf({ retired_documents: [retire('row-appendix', null, 'f-builder')] }),
-      'retirement of row-appendix: the approved file proves nothing that calls for retiring document row-appendix — a private seller retires only a payments appendix or a builder report',
+      'retire_document of row-appendix: the approved file proves nothing that calls for retiring document row-appendix — a private seller retires only a payments appendix or a builder report',
     );
   });
 
   it('the first fault answers: the retired row before the evidence', () => {
-    assert.equal(refusalOf({ retired_documents: [retire('row-retired', null)] }), 'retired_documents: document row-retired is already retired');
+    assert.equal(refusalOf({ retired_documents: [retire('row-retired', null)] }), 'retire_document: document row-retired is already retired — there is nothing to remove');
   });
 });
 
@@ -747,41 +747,41 @@ describe('pinned texts: state_cost (stated_costs of normalizeChanges, and stated
     evidence: quote('msg-2', MSG_FLAT),
     ...over,
   });
-  /** A required resolution of the property row with one instance that carries a stated cost. */
+  /** A set_required (required) of the property row with one instance that carries a stated cost. */
   const withInstanceCost = (name: string, paper_key: string, stated_cost: RawInstance['stated_cost'], document_id = 'doc-re') => ({
     resolved_documents: [{ document_id, resolution: 'required' as const, instances: [instance(name, { paper_key, stated_cost })], evidence: Q_FLAT }],
   });
   const FLAT_COST = { amount: 1250000, currency: 'ILS', message_id: 'msg-2', quote: MSG_FLAT };
 
   it('an agent type with no intake', () => {
-    assert.equal(refusalOf({ stated_costs: [cost('row-cost')] }, NO_INTAKE), 'stated_costs is not applicable to this agent — leave it empty');
+    assert.equal(refusalOf({ stated_costs: [cost('row-cost')] }, NO_INTAKE), 'state_cost is not applicable to this agent: it records no purchase costs — do not call it');
   });
 
   it('the same item twice', () => {
-    assert.equal(refusalOf({ stated_costs: [cost('row-cost'), cost('row-cost')] }), 'stated_costs targets document row-cost twice');
+    assert.equal(refusalOf({ stated_costs: [cost('row-cost'), cost('row-cost')] }), 'state_cost: two calls of this turn state a cost for document row-cost — send one call per document');
   });
 
   it('the item does not allow a stated cost: unknown, a vehicle declaration, another paper, no paper, not pending — text and check note', () => {
     const cases: [string, string, string][] = [
-      ['nope', 'stated cost of nope: document nope is not an already-resolved catalog row of this client', 'unknown document'],
+      ['nope', 'state_cost of nope: document nope is not an already-resolved catalog row of this client', 'unknown document'],
       [
         'row-car',
-        "stated cost of row-car: document row-car is the client's vehicle declaration — a vehicle is stated with state_vehicle, not state_cost",
+        "state_cost of row-car: document row-car is the client's vehicle declaration — a vehicle is stated with state_vehicle, not state_cost",
         'paper vehicle_declaration, status pending',
       ],
       [
         'row-tabu',
-        'stated cost of row-tabu: document row-tabu is not a cost declaration (paper tabu_extract) — only a cost declaration may be stated in the chat; every other item needs the document itself',
+        'state_cost of row-tabu: document row-tabu is not a cost declaration (paper tabu_extract) — only a cost declaration may be stated in the chat; every other item needs the document itself',
         'paper tabu_extract, status pending',
       ],
       [
         'row-pension',
-        'stated cost of row-pension: document row-pension is not a cost declaration (paper none) — only a cost declaration may be stated in the chat; every other item needs the document itself',
+        'state_cost of row-pension: document row-pension is not a cost declaration (paper none) — only a cost declaration may be stated in the chat; every other item needs the document itself',
         'paper none, status pending',
       ],
       [
         'row-cost-done',
-        'stated cost of row-cost-done: document row-cost-done is stated, not pending — a stated cost closes an awaited item only',
+        'state_cost of row-cost-done: document row-cost-done is stated, not pending — a stated cost closes an awaited item only',
         'paper cost_declaration, status stated',
       ],
     ];
@@ -795,27 +795,27 @@ describe('pinned texts: state_cost (stated_costs of normalizeChanges, and stated
   it('the evidence faults: an unknown message, a quote that is not in the message', () => {
     assert.equal(
       refusalOf({ stated_costs: [cost('row-cost', { evidence: quote('msg-9', MSG_FLAT) })] }),
-      'stated cost of row-cost: evidence message_id "msg-9" is not a stored inbound message of this client',
+      'state_cost of row-cost: evidence_message_id "msg-9" is not a stored inbound message of this client',
     );
     assert.equal(
       refusalOf({ stated_costs: [cost('row-cost', { evidence: quote('msg-2', 'עלה מיליון') })] }),
-      'stated cost of row-cost: evidence quote is not contained verbatim in message msg-2',
+      'state_cost of row-cost: evidence_quote is not contained verbatim in message msg-2',
     );
   });
 
   it('a currency that is not a three-letter code', () => {
-    assert.equal(refusalOf({ stated_costs: [cost('row-cost', { currency: 'shekel' })] }), 'stated cost of row-cost: currency must be a three-letter code (ILS, USD, EUR), got "shekel"');
-    assert.equal(refusalOf({ stated_costs: [cost('row-cost', { currency: '' })] }), 'stated cost of row-cost: currency must be a three-letter code (ILS, USD, EUR), got ""');
+    assert.equal(refusalOf({ stated_costs: [cost('row-cost', { currency: 'shekel' })] }), 'state_cost of row-cost: currency must be a three-letter code (ILS, USD, EUR), got "shekel"');
+    assert.equal(refusalOf({ stated_costs: [cost('row-cost', { currency: '' })] }), 'state_cost of row-cost: currency must be a three-letter code (ILS, USD, EUR), got ""');
   });
 
   it('the amount is not in the quote, or is not above zero — text and check note', () => {
     const allows = { key: 'stated_cost_item_allows', passed: true, note: null, observed: 'paper cost_declaration, status pending', expected: EXPECTED };
-    const missing = 'stated cost of row-cost: the amount 900000 is not written in the quote as a number — if the client wrote it in words, ask for the price in digits';
+    const missing = 'state_cost of row-cost: the amount 900000 is not written in the quote as a number — if the client wrote it in words, ask for the price in digits';
     const a = unit({ stated_costs: [cost('row-cost', { amount: 900000 })] });
     assert.equal(a.message, missing);
     assert.deepEqual(a.checks, [allows, { key: 'stated_cost_amount_in_quote', passed: false, note: missing, observed: MSG_FLAT, expected: '900000' }]);
 
-    const zero = 'stated cost of row-cost: the amount must be greater than 0';
+    const zero = 'state_cost of row-cost: the amount must be greater than 0';
     const b = unit({ stated_costs: [cost('row-cost', { amount: 0 })] });
     assert.equal(b.message, zero);
     assert.deepEqual(b.checks, [allows, { key: 'stated_cost_amount_in_quote', passed: false, note: zero, observed: MSG_FLAT, expected: '0' }]);
@@ -833,17 +833,17 @@ describe('pinned texts: state_cost (stated_costs of normalizeChanges, and stated
   });
 
   it('a cost on a new instance: the paper is a vehicle declaration, another paper, no paper — text and check note', () => {
-    const car = "stated cost of the new instance \"רכב\": paper vehicle_declaration is the client's vehicle declaration — a vehicle is stated with state_vehicle, not state_cost";
+    const car = "state_cost of the new instance \"רכב\": paper vehicle_declaration is the client's vehicle declaration — a vehicle is stated with state_vehicle, not state_cost";
     const a = unit(withInstanceCost(' רכב ', 'vehicle_declaration', FLAT_COST, 'doc-vehicle'));
     assert.equal(a.message, car);
     assert.deepEqual(a.checks, [{ key: 'stated_cost_item_allows', passed: false, note: car, observed: 'new instance, paper vehicle_declaration', expected: EXPECTED }]);
 
-    const contract = 'stated cost of the new instance "חוזה": paper purchase_contract is not a cost declaration — only a cost declaration may be stated in the chat';
+    const contract = 'state_cost of the new instance "חוזה": paper purchase_contract is not a cost declaration — only a cost declaration may be stated in the chat';
     const b = unit(withInstanceCost('חוזה', 'purchase_contract', FLAT_COST));
     assert.equal(b.message, contract);
     assert.deepEqual(b.checks, [{ key: 'stated_cost_item_allows', passed: false, note: contract, observed: 'new instance, paper purchase_contract', expected: EXPECTED }]);
 
-    const none = 'stated cost of the new instance "חשבון": paper none is not a cost declaration — only a cost declaration may be stated in the chat';
+    const none = 'state_cost of the new instance "חשבון": paper none is not a cost declaration — only a cost declaration may be stated in the chat';
     const c = unit(withInstanceCost('חשבון', '', FLAT_COST, 'doc-bank'));
     assert.equal(c.message, none);
     assert.deepEqual(c.checks, [{ key: 'stated_cost_item_allows', passed: false, note: none, observed: 'new instance, paper none', expected: EXPECTED }]);
@@ -852,18 +852,18 @@ describe('pinned texts: state_cost (stated_costs of normalizeChanges, and stated
   it('a cost on a new instance: the evidence, the currency and the amount faults', () => {
     assert.equal(
       refusalOf(withInstanceCost('הצהרת עלות', 'cost_declaration', { ...FLAT_COST, message_id: '' })),
-      'stated cost of the new instance "הצהרת עלות": evidence message_id "" is not a stored inbound message of this client',
+      'state_cost of the new instance "הצהרת עלות": evidence_message_id "" is not a stored inbound message of this client',
     );
     assert.equal(
       refusalOf(withInstanceCost('הצהרת עלות', 'cost_declaration', { ...FLAT_COST, quote: 'עלה מיליון' })),
-      'stated cost of the new instance "הצהרת עלות": evidence quote is not contained verbatim in message msg-2',
+      'state_cost of the new instance "הצהרת עלות": evidence_quote is not contained verbatim in message msg-2',
     );
     // The currency of an instance is trimmed and upper-cased before the rule reads it.
     assert.equal(
       refusalOf(withInstanceCost('הצהרת עלות', 'cost_declaration', { ...FLAT_COST, currency: ' shekel ' })),
-      'stated cost of the new instance "הצהרת עלות": currency must be a three-letter code (ILS, USD, EUR), got "SHEKEL"',
+      'state_cost of the new instance "הצהרת עלות": currency must be a three-letter code (ILS, USD, EUR), got "SHEKEL"',
     );
-    const missing = 'stated cost of the new instance "הצהרת עלות": the amount 900000 is not written in the quote as a number — if the client wrote it in words, ask for the price in digits';
+    const missing = 'state_cost of the new instance "הצהרת עלות": the amount 900000 is not written in the quote as a number — if the client wrote it in words, ask for the price in digits';
     const a = unit(withInstanceCost('הצהרת עלות', 'cost_declaration', { ...FLAT_COST, amount: 900000 }));
     assert.equal(a.message, missing);
     assert.deepEqual(a.checks, [
@@ -872,26 +872,26 @@ describe('pinned texts: state_cost (stated_costs of normalizeChanges, and stated
     ]);
     assert.equal(
       refusalOf(withInstanceCost('הצהרת עלות', 'cost_declaration', { ...FLAT_COST, amount: -5 })),
-      'stated cost of the new instance "הצהרת עלות": the amount must be greater than 0',
+      'state_cost of the new instance "הצהרת עלות": the amount must be greater than 0',
     );
   });
 
   it('the first fault answers: the item before the evidence, the evidence before the currency, the currency before the amount, an existing item before a new instance', () => {
     assert.equal(
       refusalOf({ stated_costs: [cost('row-car', { amount: 900000, currency: 'shekel', evidence: quote('msg-9', 'x') })] }),
-      "stated cost of row-car: document row-car is the client's vehicle declaration — a vehicle is stated with state_vehicle, not state_cost",
+      "state_cost of row-car: document row-car is the client's vehicle declaration — a vehicle is stated with state_vehicle, not state_cost",
     );
     assert.equal(
       refusalOf({ stated_costs: [cost('row-cost', { amount: 900000, currency: 'shekel', evidence: quote('msg-9', 'x') })] }),
-      'stated cost of row-cost: evidence message_id "msg-9" is not a stored inbound message of this client',
+      'state_cost of row-cost: evidence_message_id "msg-9" is not a stored inbound message of this client',
     );
     assert.equal(
       refusalOf({ stated_costs: [cost('row-cost', { amount: 900000, currency: 'shekel' })] }),
-      'stated cost of row-cost: currency must be a three-letter code (ILS, USD, EUR), got "shekel"',
+      'state_cost of row-cost: currency must be a three-letter code (ILS, USD, EUR), got "shekel"',
     );
     assert.equal(
       refusalOf({ ...withInstanceCost('חוזה', 'purchase_contract', FLAT_COST), stated_costs: [cost('row-cost', { amount: 900000 })] }),
-      'stated cost of row-cost: the amount 900000 is not written in the quote as a number — if the client wrote it in words, ask for the price in digits',
+      'state_cost of row-cost: the amount 900000 is not written in the quote as a number — if the client wrote it in words, ask for the price in digits',
     );
   });
 });
@@ -924,37 +924,37 @@ describe('pinned texts: state_vehicle (stated_vehicles of normalizeChanges, and 
     `${what}: the ${label} (${key}) is not written in the quote — copy the fact as the client wrote it, or ask the client to write it plainly`;
 
   it('an agent type with no intake', () => {
-    assert.equal(refusalOf({ stated_vehicles: [vehicle('row-car', { manufacturer: 'מאזדה' })] }, NO_INTAKE), 'stated_vehicles is not applicable to this agent — leave it empty');
+    assert.equal(refusalOf({ stated_vehicles: [vehicle('row-car', { manufacturer: 'מאזדה' })] }, NO_INTAKE), 'state_vehicle is not applicable to this agent: it records no vehicle details — do not call it');
   });
 
   it('the same item twice', () => {
     assert.equal(
       refusalOf({ stated_vehicles: [vehicle('row-car', { manufacturer: 'מאזדה' }), vehicle('row-car', { model: '3' })] }),
-      'stated_vehicles targets document row-car twice — merge the facts into one call',
+      'state_vehicle: two calls of this turn state vehicle details for document row-car — put all the details in one call',
     );
   });
 
   it('the item does not allow a vehicle statement: unknown, a cost declaration, another paper, no paper, a settled item — text and check note', () => {
     const cases: [string, string, string][] = [
-      ['nope', 'vehicle statement on nope: document nope is not an already-resolved catalog row of this client', 'unknown document'],
+      ['nope', 'state_vehicle of nope: document nope is not an already-resolved catalog row of this client', 'unknown document'],
       [
         'row-cost',
-        'vehicle statement on row-cost: document row-cost is a property cost declaration — state it with state_cost, not state_vehicle',
+        'state_vehicle of row-cost: document row-cost is a property cost declaration — state it with state_cost, not state_vehicle',
         'paper cost_declaration, status pending',
       ],
       [
         'row-licence',
-        "vehicle statement on row-licence: document row-licence is not the client's vehicle declaration (paper vehicle_license) — only a vehicle declaration may be stated with state_vehicle; every other item needs the document itself",
+        "state_vehicle of row-licence: document row-licence is not the client's vehicle declaration (paper vehicle_license) — only a vehicle declaration may be stated with state_vehicle; every other item needs the document itself",
         'paper vehicle_license, status pending',
       ],
       [
         'row-pension',
-        "vehicle statement on row-pension: document row-pension is not the client's vehicle declaration (paper none) — only a vehicle declaration may be stated with state_vehicle; every other item needs the document itself",
+        "state_vehicle of row-pension: document row-pension is not the client's vehicle declaration (paper none) — only a vehicle declaration may be stated with state_vehicle; every other item needs the document itself",
         'paper none, status pending',
       ],
       [
         'row-car-approved',
-        'vehicle statement on row-car-approved: document row-car-approved is approved — a vehicle statement fills an awaited or already stated declaration only',
+        'state_vehicle of row-car-approved: document row-car-approved is approved — a vehicle statement fills an awaited or already stated declaration only',
         'paper vehicle_declaration, status approved',
       ],
     ];
@@ -968,28 +968,28 @@ describe('pinned texts: state_vehicle (stated_vehicles of normalizeChanges, and 
   it('the evidence faults: an unknown message, a quote that is not in the message', () => {
     assert.equal(
       refusalOf({ stated_vehicles: [vehicle('row-car', { manufacturer: 'מאזדה', evidence: quote('msg-9', MSG_CAR) })] }),
-      'vehicle statement on row-car: evidence message_id "msg-9" is not a stored inbound message of this client',
+      'state_vehicle of row-car: evidence_message_id "msg-9" is not a stored inbound message of this client',
     );
     assert.equal(
       refusalOf({ stated_vehicles: [vehicle('row-car', { manufacturer: 'מאזדה', evidence: quote('msg-3', 'יש לי מאזדה') })] }),
-      'vehicle statement on row-car: evidence quote is not contained verbatim in message msg-3',
+      'state_vehicle of row-car: evidence_quote is not contained verbatim in message msg-3',
     );
   });
 
   it('a year that is not a four-digit year, a cost that is not above zero, a currency that is not a code', () => {
-    assert.equal(refusalOf({ stated_vehicles: [vehicle('row-car', { production_year: 19 })] }), 'vehicle statement on row-car: production_year must be a four-digit year, got 19');
-    assert.equal(refusalOf({ stated_vehicles: [vehicle('row-car', { production_year: 2019.5 })] }), 'vehicle statement on row-car: production_year must be a four-digit year, got 2019.5');
-    assert.equal(refusalOf({ stated_vehicles: [vehicle('row-car', { production_year: 2101 })] }), 'vehicle statement on row-car: production_year must be a four-digit year, got 2101');
-    assert.equal(refusalOf({ stated_vehicles: [vehicle('row-car', { purchase_cost: -1 })] }), 'vehicle statement on row-car: purchase_cost must be greater than 0');
+    assert.equal(refusalOf({ stated_vehicles: [vehicle('row-car', { production_year: 19 })] }), 'state_vehicle of row-car: production_year must be a four-digit year, got 19');
+    assert.equal(refusalOf({ stated_vehicles: [vehicle('row-car', { production_year: 2019.5 })] }), 'state_vehicle of row-car: production_year must be a four-digit year, got 2019.5');
+    assert.equal(refusalOf({ stated_vehicles: [vehicle('row-car', { production_year: 2101 })] }), 'state_vehicle of row-car: production_year must be a four-digit year, got 2101');
+    assert.equal(refusalOf({ stated_vehicles: [vehicle('row-car', { purchase_cost: -1 })] }), 'state_vehicle of row-car: purchase_cost must be greater than 0');
     // The currency of a vehicle statement is trimmed and upper-cased before the rule reads it.
     assert.equal(
       refusalOf({ stated_vehicles: [vehicle('row-car', { purchase_cost: 85000, currency: 'shekel' })] }),
-      'vehicle statement on row-car: currency must be a three-letter code (ILS, USD, EUR), got "SHEKEL"',
+      'state_vehicle of row-car: currency must be a three-letter code (ILS, USD, EUR), got "SHEKEL"',
     );
   });
 
   it('each fact that is not written in the quote — text and check note', () => {
-    const what = 'vehicle statement on row-car';
+    const what = 'state_vehicle of row-car';
     const cases: [Partial<DecisionResponse['stated_vehicles'][number]>, string, string][] = [
       [{ manufacturer: 'טויוטה' }, missingText(what, 'תוצר', 'manufacturer'), 'תוצר'],
       [{ manufacturer: 'מאזדה', model: 'קורולה' }, missingText(what, 'דגם', 'model'), 'תוצר, דגם'],
@@ -1004,7 +1004,7 @@ describe('pinned texts: state_vehicle (stated_vehicles of normalizeChanges, and 
     }
     assert.equal(
       missingText(what, 'תוצר', 'manufacturer'),
-      'vehicle statement on row-car: the תוצר (manufacturer) is not written in the quote — copy the fact as the client wrote it, or ask the client to write it plainly',
+      'state_vehicle of row-car: the תוצר (manufacturer) is not written in the quote — copy the fact as the client wrote it, or ask the client to write it plainly',
     );
   });
 
@@ -1023,12 +1023,12 @@ describe('pinned texts: state_vehicle (stated_vehicles of normalizeChanges, and 
   });
 
   it('facts on a new instance: the paper is not the vehicle declaration — text and check note', () => {
-    const licence = 'vehicle statement on the new instance "רכב": paper vehicle_license is not the client\'s vehicle declaration — only a vehicle_declaration instance may carry vehicle facts';
+    const licence = 'state_vehicle of the new instance "רכב": paper vehicle_license is not the client\'s vehicle declaration — only a vehicle_declaration instance may carry vehicle facts';
     const a = unit(withInstanceVehicle(' רכב ', 'vehicle_license', { manufacturer: 'מאזדה' }));
     assert.equal(a.message, licence);
     assert.deepEqual(a.checks, [{ key: 'stated_vehicle_item_allows', passed: false, note: licence, observed: 'new instance, paper vehicle_license', expected: EXPECTED }]);
 
-    const none = 'vehicle statement on the new instance "חשבון": paper none is not the client\'s vehicle declaration — only a vehicle_declaration instance may carry vehicle facts';
+    const none = 'state_vehicle of the new instance "חשבון": paper none is not the client\'s vehicle declaration — only a vehicle_declaration instance may carry vehicle facts';
     const b = unit({
       resolved_documents: [
         {
@@ -1044,43 +1044,43 @@ describe('pinned texts: state_vehicle (stated_vehicles of normalizeChanges, and 
   });
 
   it('facts on a new instance: the evidence, the year, the cost, the currency and the missing fact', () => {
-    const what = 'vehicle statement on the new instance "הצהרה על הרכב"';
+    const what = 'state_vehicle of the new instance "הצהרה על הרכב"';
     const on = (stated_vehicle: Partial<RawInstance['stated_vehicle']>) => withInstanceVehicle('הצהרה על הרכב', 'vehicle_declaration', stated_vehicle);
-    assert.equal(refusalOf(on({ manufacturer: 'מאזדה', message_id: 'msg-9' })), `${what}: evidence message_id "msg-9" is not a stored inbound message of this client`);
-    assert.equal(refusalOf(on({ manufacturer: 'מאזדה', quote: 'יש לי מאזדה' })), `${what}: evidence quote is not contained verbatim in message msg-3`);
+    assert.equal(refusalOf(on({ manufacturer: 'מאזדה', message_id: 'msg-9' })), `${what}: evidence_message_id "msg-9" is not a stored inbound message of this client`);
+    assert.equal(refusalOf(on({ manufacturer: 'מאזדה', quote: 'יש לי מאזדה' })), `${what}: evidence_quote is not contained verbatim in message msg-3`);
     assert.equal(refusalOf(on({ production_year: 19 })), `${what}: production_year must be a four-digit year, got 19`);
     assert.equal(refusalOf(on({ purchase_cost: -1 })), `${what}: purchase_cost must be greater than 0`);
     assert.equal(refusalOf(on({ purchase_cost: 85000, currency: 'shekel' })), `${what}: currency must be a three-letter code (ILS, USD, EUR), got "SHEKEL"`);
-    const missing = 'vehicle statement on the new instance "הצהרה על הרכב": the תוצר (manufacturer) is not written in the quote — copy the fact as the client wrote it, or ask the client to write it plainly';
+    const missing = 'state_vehicle of the new instance "הצהרה על הרכב": the תוצר (manufacturer) is not written in the quote — copy the fact as the client wrote it, or ask the client to write it plainly';
     const a = unit(on({ manufacturer: 'טויוטה' }));
     assert.equal(a.message, missing);
     assert.deepEqual(a.checks, [
       { key: 'stated_vehicle_item_allows', passed: true, note: null, observed: 'new instance, paper vehicle_declaration', expected: EXPECTED },
       { key: 'stated_vehicle_facts_in_quote', passed: false, note: missing, observed: MSG_CAR, expected: 'תוצר' },
     ]);
-    assert.equal(what, 'vehicle statement on the new instance "הצהרה על הרכב"');
+    assert.equal(what, 'state_vehicle of the new instance "הצהרה על הרכב"');
   });
 
   it('the first fault answers: the item before the evidence, the evidence before the year, the year before the cost, the cost before the facts, the first missing fact', () => {
     assert.equal(
       refusalOf({ stated_vehicles: [vehicle('row-car-approved', { production_year: 19, evidence: quote('msg-9', 'x') })] }),
-      'vehicle statement on row-car-approved: document row-car-approved is approved — a vehicle statement fills an awaited or already stated declaration only',
+      'state_vehicle of row-car-approved: document row-car-approved is approved — a vehicle statement fills an awaited or already stated declaration only',
     );
     assert.equal(
       refusalOf({ stated_vehicles: [vehicle('row-car', { production_year: 19, evidence: quote('msg-9', 'x') })] }),
-      'vehicle statement on row-car: evidence message_id "msg-9" is not a stored inbound message of this client',
+      'state_vehicle of row-car: evidence_message_id "msg-9" is not a stored inbound message of this client',
     );
     assert.equal(
       refusalOf({ stated_vehicles: [vehicle('row-car', { manufacturer: 'טויוטה', production_year: 19, purchase_cost: -1 })] }),
-      'vehicle statement on row-car: production_year must be a four-digit year, got 19',
+      'state_vehicle of row-car: production_year must be a four-digit year, got 19',
     );
     assert.equal(
       refusalOf({ stated_vehicles: [vehicle('row-car', { manufacturer: 'טויוטה', purchase_cost: -1 })] }),
-      'vehicle statement on row-car: purchase_cost must be greater than 0',
+      'state_vehicle of row-car: purchase_cost must be greater than 0',
     );
     assert.equal(
       refusalOf({ stated_vehicles: [vehicle('row-car', { manufacturer: 'טויוטה', production_year: 2018, purchase_cost: 90000 })] }),
-      'vehicle statement on row-car: the תוצר (manufacturer) is not written in the quote — copy the fact as the client wrote it, or ask the client to write it plainly',
+      'state_vehicle of row-car: the תוצר (manufacturer) is not written in the quote — copy the fact as the client wrote it, or ask the client to write it plainly',
     );
   });
 });
@@ -1096,15 +1096,15 @@ describe('pinned texts: the order of the rules inside one unit (normalizeChanges
     };
     assert.equal(
       refusalOf({ ...badResolution, ...badAddition, ...badRetirement, ...badCost, ...badVehicle }),
-      'resolved_documents: document nope is not a resolvable (unresolved/not_required) row of this client',
+      'set_required: document nope is not a row this tool can decide — it takes only an unresolved or not_required document type row of this client',
     );
     assert.equal(
       refusalOf({ ...badAddition, ...badRetirement, ...badCost, ...badVehicle }),
-      'added_instances: document nope is not an already-resolved catalog row of this client — unresolved rows go through resolved_documents',
+      'add_instance: document nope is not a catalog row of the list of this client — anchor_document_id must be the id of a row of the list that has a document type',
     );
-    assert.equal(refusalOf({ ...badRetirement, ...badCost, ...badVehicle }), 'retired_documents: document nope is not an already-resolved catalog row of this client');
-    assert.equal(refusalOf({ ...badCost, ...badVehicle }), 'stated cost of nope: document nope is not an already-resolved catalog row of this client');
-    assert.equal(refusalOf({ ...badVehicle }), 'vehicle statement on nope: document nope is not an already-resolved catalog row of this client');
+    assert.equal(refusalOf({ ...badRetirement, ...badCost, ...badVehicle }), 'retire_document: document nope is not an already-resolved catalog row of this client');
+    assert.equal(refusalOf({ ...badCost, ...badVehicle }), 'state_cost of nope: document nope is not an already-resolved catalog row of this client');
+    assert.equal(refusalOf({ ...badVehicle }), 'state_vehicle of nope: document nope is not an already-resolved catalog row of this client');
   });
 });
 
@@ -1169,7 +1169,7 @@ describe('pinned texts: set_company (validateSetCompany)', () => {
       setCompany('row-pension-named', 'הראל', Q_PENSION, tool).message,
       'set_managing_company_of_document of row-pension-named: document row-pension-named already names a company ("אישור יתרת קרן פנסיה ליום 31.12.2025 — קרן פנסיה — הראל") — set_managing_company_of_document only fills a row whose line says the company is unknown',
     );
-    assert.equal(setCompany('row-pension', 'הראל', null, tool).message, 'set_managing_company_of_document of row-pension requires evidence ({message_id, quote}) and none was given');
+    assert.equal(setCompany('row-pension', 'הראל', null, tool).message, 'set_managing_company_of_document of row-pension needs a client quote and none was given — fill evidence_message_id and evidence_quote');
     assert.equal(
       setCompany('row-pension', 'מגדל', Q_PENSION, tool).message,
       'set_managing_company_of_document of row-pension: the company "מגדל" is not written in the quote — quote the client\'s words that name it',
@@ -1181,12 +1181,12 @@ describe('pinned texts: set_company (validateSetCompany)', () => {
   });
 
   it('the evidence faults: none, an unknown message, a quote that is not in the message', () => {
-    assert.deepEqual(setCompany('row-pension', 'הראל', null), { message: 'set_company of row-pension requires evidence ({message_id, quote}) and none was given', checks: [ALLOWS] });
+    assert.deepEqual(setCompany('row-pension', 'הראל', null), { message: 'set_company of row-pension needs a client quote and none was given — fill evidence_message_id and evidence_quote', checks: [ALLOWS] });
     assert.equal(
       setCompany('row-pension', 'הראל', quote('msg-9', MSG_PENSION)).message,
-      'set_company of row-pension: evidence message_id "msg-9" is not a stored inbound message of this client',
+      'set_company of row-pension: evidence_message_id "msg-9" is not a stored inbound message of this client',
     );
-    assert.equal(setCompany('row-pension', 'הראל', quote('msg-4', 'הפנסיה במגדל')).message, 'set_company of row-pension: evidence quote is not contained verbatim in message msg-4');
+    assert.equal(setCompany('row-pension', 'הראל', quote('msg-4', 'הפנסיה במגדל')).message, 'set_company of row-pension: evidence_quote is not contained verbatim in message msg-4');
   });
 
   it('the company is not written in the quote, or is empty — text and check note', () => {
@@ -1226,7 +1226,7 @@ describe('pinned texts: set_company (validateSetCompany)', () => {
       setCompany('row-tabu', '', null).message,
       'set_company of row-tabu: document row-tabu is a real_estate row — only a bank, fund or policy row (an institution-bound type) names a company',
     );
-    assert.equal(setCompany('row-pension', '', null).message, 'set_company of row-pension requires evidence ({message_id, quote}) and none was given');
+    assert.equal(setCompany('row-pension', '', null).message, 'set_company of row-pension needs a client quote and none was given — fill evidence_message_id and evidence_quote');
   });
 });
 

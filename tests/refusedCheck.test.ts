@@ -75,6 +75,6 @@ describe('a step as the admin routes serve it', () => {
 
   it('a step of a call that ran, and a step stored before, carry no check', () => {
     assert.equal(toAdminStep(row({ tool: 'tie_file', applied: true })).refusedCheck, null);
-    assert.equal(toAdminStep(row({ tool: 'set_required', refused: true, refusal: 'required resolution of a1 needs at least one instance ({name, description})' })).refusedCheck, null);
+    assert.equal(toAdminStep(row({ tool: 'set_required', refused: true, refusal: 'set_required (required) of a1 needs at least one instance ({name, description})' })).refusedCheck, null);
   });
 });

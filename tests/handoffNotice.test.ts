@@ -268,7 +268,7 @@ describe('handoff templates and the planner', () => {
     const ctx = { windowOpen: false, templates: split.templates, hiddenTemplates: split.hiddenTemplates } as unknown as DecisionContext;
     assert.throws(
       () => normalizeFollowUpMessage({ whatsapp_text: null, whatsapp_template: { template_id: 'HXhandoff', variables: ['א'] } }, ctx),
-      /unknown whatsapp template HXhandoff/,
+      /template_id HXhandoff is not a template of this client/,
     );
   });
 });

@@ -6,7 +6,7 @@ import { toolRefusalOf } from '../web/src/components/stepGlyph.js';
 
 // openspec `conversation-trace`, "The modal of a tool-call step shows the call, the answer and the refusal".
 
-const REFUSAL = 'required resolution of a1ab17c5 needs at least one item — call add_required_document_to_client_list for each concrete item in the same turn, with anchor_document_id = this row';
+const REFUSAL = 'set_required (resolution required) for document a1ab17c5 was NOT applied: a required row needs at least one concrete item. Send this call again, and in the same turn call add_required_document_to_client_list once for each item with anchor_document_id = a1ab17c5';
 const ARGS = { document_id: 'a1ab17c5', resolution: 'required', evidence_message_id: 'bdb58779', evidence_quote: 'יש לי חשבון בנק בהפועלים', proven_by_file_id: '' };
 const refusedDetail = {
   clientName: 'ישראל ישראלי',
@@ -67,9 +67,9 @@ test('a refused step stored before the call was kept: the refusal and the answer
     quote: 'יש לי חשבון בנק בהפועלים',
     applied: false,
     refused: true,
-    refusal: 'required resolution of a1ab17c5 needs at least one instance ({name, description})',
-    reason: 'refused: required resolution of a1ab17c5 needs at least one instance ({name, description})',
-    result: 'refused: required resolution of a1ab17c5 needs at least one instance ({name, description})',
+    refusal: 'set_required (required) of a1ab17c5 needs at least one instance ({name, description})',
+    reason: 'refused: set_required (required) of a1ab17c5 needs at least one instance ({name, description})',
+    result: 'refused: set_required (required) of a1ab17c5 needs at least one instance ({name, description})',
   };
   const view = toolStepViewOf({ action: 'set_required', detail: old })!;
   assert.equal(view.call, null);

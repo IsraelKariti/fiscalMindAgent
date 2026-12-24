@@ -15,6 +15,7 @@ import {
   stateVehicleDetail,
   documentFetchDetail,
   tieResultText,
+  refusedTieLine,
   toolResultText,
 } from '../src/agents/declarationOfCapital/toolStepDetails.js';
 import { DECISION_TOOL_NAMES, type ParsedToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
@@ -121,7 +122,7 @@ test('add_instance: the created row, its status, the accepted and the refused fi
   assert.deepEqual(detail.refusedFiles, ['blocked.pdf (not_verified_legible)']);
   assert.equal(detail.reason, 'created "קרן השתלמות — מיטב" · claimed · 1 file · 1 refused');
   // The result the model is answered with names the new row's id (openspec planner-answer-tools).
-  assert.equal(toolResultText(call('add_instance', { anchor_document_id: 'd2', name: 'קרן השתלמות — מיטב' }), detail), 'created "קרן השתלמות — מיטב" · claimed · 1 file · 1 refused — document id n1');
+  assert.equal(toolResultText(call('add_instance', { anchor_document_id: 'd2', name: 'קרן השתלמות — מיטב' }), detail), 'created "קרן השתלמות — מיטב" · claimed · 1 file · 1 refused — document id n1 · files not attached: blocked.pdf (not_verified_legible — this file could not be read safely, so it counts as no document — ask the client for a clear copy)');
   assert.equal(addInstanceDetail(call('add_instance', { anchor_document_id: 'd2', name: 'x' }), docName, fileName, { row: null, evidence: null, acceptedFileIds: [], refused: [] }).reason, 'no change: the row was not created');
 });
 
@@ -223,6 +224,14 @@ test('tie_file refused leaves the document pending; a claim says so; a quarantin
   const details = steps.map((s) => s.detail);
   assert.equal(details[0]!.outcome, 'refused');
   assert.equal(details[0]!.reason, 'refused: paper_differs');
+  // The step keeps the code alone; the text the model receives adds the sentence of the code (openspec `code-gates`).
+  assert.equal(details[0]!.refusal, 'paper_differs');
+  const refusedText = 'refused: paper_differs — the item stands for one specific paper and this file is not that paper — attach the file to the item of its own paper';
+  assert.equal(tieResultText(details[0]!, null), refusedText);
+  assert.equal(tieResultText(details[0]!, { outcome: 'none', reasons: [], facts: [] }), refusedText);
+  assert.equal(toolResultText(steps[0]!.call, details[0]!), refusedText);
+  assert.equal(refusedTieLine('companies_differ').startsWith('companies_differ — the company printed on the file'), true);
+  assert.equal(refusedTieLine('a_code_with_no_sentence'), 'a_code_with_no_sentence');
   assert.equal(details[1]!.reason, 'pending: its file tie was refused');
   assert.equal(details[2]!.reason, 'claimed: no file proves it, waits for the accountant');
   assert.equal(details[3]!.reason, 'ignored: file quarantined');

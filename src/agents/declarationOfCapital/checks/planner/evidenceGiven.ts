@@ -7,5 +7,5 @@ import { failed } from '../../../shared/checkFailure.js';
  * Runs first of the three evidence rules.
  */
 export function evidenceGiven(what: string, evidence: object | null): string | null {
-  return evidence ? null : failed('evidence_given', `${what} requires evidence ({message_id, quote}) and none was given`);
+  return evidence ? null : failed('evidence_given', `${what} needs a client quote and none was given — fill evidence_message_id and evidence_quote`);
 }

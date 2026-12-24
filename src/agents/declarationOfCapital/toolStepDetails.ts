@@ -1,7 +1,7 @@
 import { evidenceQuote, type ApprovedFileEvidence, type EvidenceRef } from './decisionSchema.js';
 import { calledName, type ParsedToolCall } from './decisionTools.js';
 import type { RetirementReplacement } from '../../db/types.js';
-import type { RefusedTie } from './fileTies.js';
+import { TIE_REFUSAL_ADVICE, type RefusedTie, type TieRefusal } from './fileTies.js';
 import { applicableFilePairs, isQuarantined } from '../shared/fileEvidence.js';
 import type { ClientFileRow } from '../../db/types.js';
 import type { ReminderStep } from './decisionJudge.js';
@@ -470,12 +470,30 @@ export function concludeDetail(ending: RunEnding) {
  * the id of a row the call created so a later turn can name it.
  */
 export function toolResultText(call: ParsedToolCall, detail: Record<string, unknown>): string {
+  const refusedTie = refusedTieResult(detail);
+  if (refusedTie) return refusedTie;
   const reason = str(detail.reason) || (detail.applied === false ? 'no change' : 'done');
-  if (call.name === 'add_instance' && str(detail.documentId) !== '') return `${reason} — document id ${str(detail.documentId)}`;
+  if (call.name === 'add_instance') {
+    // The files of the call that were not attached, each with its code and the sentence of the code.
+    const refusedFiles = Array.isArray(detail.refusedFiles) ? (detail.refusedFiles as unknown[]).map(String) : [];
+    const refusedNote = refusedFiles.length > 0 ? ` · files not attached: ${refusedFiles.map((line) => line.replace(/\(([a-z_]+)\)$/, (_all, code: string) => `(${refusedTieLine(code)})`)).join('; ')}` : '';
+    if (str(detail.documentId) !== '') return `${reason} — document id ${str(detail.documentId)}${refusedNote}`;
+    return `${reason}${refusedNote}`;
+  }
   if (call.name === 'set_required' && Array.isArray(detail.instanceIds) && detail.instanceIds.length > 0) {
     return `${reason} — document ids ${(detail.instanceIds as unknown[]).map(String).join(', ')}`;
   }
   return reason;
+}
+
+/** A code of a refused file attach as the model receives it: the code, then its sentence (fileTies.ts, `TIE_REFUSAL_ADVICE`). */
+export function refusedTieLine(code: string): string {
+  return Object.hasOwn(TIE_REFUSAL_ADVICE, code) ? `${code} — ${TIE_REFUSAL_ADVICE[code as TieRefusal]}` : code;
+}
+
+/** The result text of a file attach the checks refused; null for any other step. The step itself keeps the code alone (`refusal`, `reason`). */
+function refusedTieResult(detail: Record<string, unknown>): string | null {
+  return detail.outcome === 'refused' && str(detail.refusal) !== '' ? `refused: ${refusedTieLine(str(detail.refusal))}` : null;
 }
 
 /** A call the gate refused: its step says so, with the refusal as outcome and as the result the model was given. */
@@ -515,7 +533,7 @@ export function tieResultText(
   /** `outcome` = the line before the verdict, when it says more than the step's reason; `advice: false` = the next step is added apart (nextStep.ts). */
   opts: { outcome?: string; advice?: boolean } = {},
 ): string {
-  const outcome = opts.outcome ?? (str(detail.reason) || 'done');
+  const outcome = opts.outcome ?? refusedTieResult(detail) ?? (str(detail.reason) || 'done');
   if (!verdict || verdict.outcome === 'none') return outcome;
   const reasons = verdict.reasons.filter((r) => r.trim() !== '').join('; ');
   switch (verdict.outcome) {

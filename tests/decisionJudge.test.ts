@@ -86,7 +86,7 @@ describe('a refused call is answered and the run goes on', () => {
   it('a resolution without evidence is refused while the tie and the message of the same turn are accepted', () => {
     const run = judgeRun([{ name: 'set_required', args: { document_id: 'doc-vehicle', resolution: 'not_required', ...noEvidence, proven_by_file_id: '' } }, tie(), text()], ctx);
     assert.equal(run.refusals.length, 1);
-    assert.match(run.refusals[0]!.reason, /requires evidence/);
+    assert.match(run.refusals[0]!.reason, /needs a client quote/);
     assert.equal(run.changes.resolutions.length, 0);
     assert.equal(run.changes.matched_files.length, 1);
     assert.equal(run.ending, 'message');

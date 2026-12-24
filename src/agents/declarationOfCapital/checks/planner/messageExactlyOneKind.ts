@@ -7,12 +7,12 @@ import { failed } from '../../../shared/checkFailure.js';
  * both and never neither. `hasText` = the text field holds more than blanks.
  * Runs first, before the rules of the text and of the template.
  */
-export function messageExactlyOneKind(raw: FollowUpMessageInput, hasText: boolean): string | null {
+export function messageExactlyOneKind(raw: FollowUpMessageInput, hasText: boolean, tools: { text: string; template: string }): string | null {
   if (hasText && raw.whatsapp_template != null) {
-    return failed('message_exactly_one_kind', `follow_up filled both whatsapp_text and whatsapp_template — a follow_up carries exactly one WhatsApp message: ${JSON.stringify(raw)}`);
+    return failed('message_exactly_one_kind', `the turn calls both ${tools.text} and ${tools.template} — a run sends exactly one WhatsApp message: call only one of the two`);
   }
   if (!hasText && raw.whatsapp_template == null) {
-    return failed('message_exactly_one_kind', `follow_up needs exactly one WhatsApp message but filled neither whatsapp_text nor whatsapp_template: ${JSON.stringify(raw)}`);
+    return failed('message_exactly_one_kind', `the message of the run is empty — call ${tools.text} with a non-empty text, or ${tools.template} with a template_id`);
   }
   return null;
 }

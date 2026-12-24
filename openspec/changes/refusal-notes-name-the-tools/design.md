@@ -41,7 +41,7 @@ Facts from the code:
 
 - Today: `added_instances: document <id> is not an already-resolved catalog row of this client — unresolved rows go through resolved_documents`
 - New, row not marked required yet: `<add tool>: document <id> is not marked required yet, so nothing was added. In the same turn as these calls, also call <decide tool> with document_id = <id> and resolution "required"`
-- New, any other id: `<add tool>: <id> is not a document type row of this client's list — anchor_document_id must be the id of a document type row`
+- New, any other id: `<add tool>: document <id> is not a catalog row of the list of this client — anchor_document_id must be the id of a row of the list that has a document type`
 
 Why two texts in one check: the advice "send the decision call" is false for an unknown id. One check with two texts keeps the check id that old steps and the code checks tab already use.
 
@@ -90,6 +90,15 @@ In `tests/codeChecks.test.ts`, beside the test that every failure goes through `
 - Every word with an underscore in it must be a known name. The ten file attach codes are listed as the exception.
 
 A free check with this rule found exactly the 24 old-form texts and the 10 codes, and nothing else.
+
+### 6. Found while building
+
+- Three message texts ended with the whole message as JSON in the shape of the old form (`{"whatsapp_text":…,"whatsapp_template":…}`). The JSON is dropped: it showed the model the old field names, and the model knows what it sent.
+- `not_required_not_on_file` wrote the subject words itself (`not_required resolution of <id>`); it takes the tool name like the others.
+- `evidence_quote_in_message` now says `evidence_quote` (it said "evidence quote").
+- Six of the ten file attach codes arise only for a file that an add call names (`file_ids`). The result of that call said "1 refused" with no file and no code. It now lists each file that was not attached, with its code and the sentence of the code.
+- The "not applicable to this agent" texts and the "twice" texts each have their own wording per check: the test "no two planner checks write the same text" needs it, and so does finding the check from a stored text.
+- The known names of the scan test are every word with an underscore in the tool definitions of the three tool lists (shared, declaration of capital, annual report), descriptions included.
 
 ## Risks / Trade-offs
 

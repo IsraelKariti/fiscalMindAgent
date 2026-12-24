@@ -5,9 +5,9 @@ import { failed } from '../../../shared/checkFailure.js';
  * on the client's own words, never on a file. Fails when the call gives a
  * file id (`proven_by_file_id`) and no quote.
  */
-export function notRequiredNotOnFile(entry: { document_id: string; evidence: object | null }, provenByFileId: string): string | null {
+export function notRequiredNotOnFile(tool: string, entry: { document_id: string; evidence: object | null }, provenByFileId: string): string | null {
   if (entry.evidence === null && provenByFileId !== '') {
-    return failed('not_required_not_on_file', `not_required resolution of ${entry.document_id}: a file never settles a row as not needed — quote the client's own words`);
+    return failed('not_required_not_on_file', `${tool} (not_required) of ${entry.document_id}: a file never settles a row as not needed — quote the client's own words`);
   }
   return null;
 }

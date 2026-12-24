@@ -7,5 +7,5 @@ import { failed } from '../../../shared/checkFailure.js';
  * ignored). `text` = the text of the cited message.
  */
 export function evidenceQuoteInMessage(what: string, evidence: { message_id: string; quote: string }, text: string): string | null {
-  return quoteAppearsIn(evidence.quote, text) ? null : failed('evidence_quote_in_message', `${what}: evidence quote is not contained verbatim in message ${evidence.message_id}`);
+  return quoteAppearsIn(evidence.quote, text) ? null : failed('evidence_quote_in_message', `${what}: evidence_quote is not contained verbatim in message ${evidence.message_id}`);
 }

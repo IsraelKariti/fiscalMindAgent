@@ -355,7 +355,7 @@ describe('pinned refusals of the message tools (judgeMessage)', () => {
     // The text of the window rule is written in decisionSchema.ts (normalizeFollowUpMessage); it is here for the order only.
     assert.equal(
       refusalOf(judgeMessage(freeText('soon'), { ...ctx, windowOpen: false }, state())),
-      'follow_up chose free-form whatsapp outside the 24h window: {"whatsapp_text":"תודה","whatsapp_template":null}',
+      'send_whatsapp_text was called outside the 24h window, so a free text cannot be sent now — call send_whatsapp_template with an approved template instead',
     );
   });
 

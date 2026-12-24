@@ -81,7 +81,7 @@ describe('the check rows of a planner turn (DB)', { skip: enabled ? false : 'run
     const refused: ToolCall = { name: 'decide_if_document_type_is_required', turn: 1, args: { document_id: line.id, resolution: 'required', evidence_message_id: message.id, evidence_quote: said, proven_by_file_id: '' } };
     const first = await step([refused]);
     assert.equal(first.ended, false);
-    assert.match(first.results[0]!.output, /^refused: .* needs at least one item — call add_required_document_to_client_list /);
+    assert.match(first.results[0]!.output, /^refused: decide_if_document_type_is_required \(resolution required\) for document \S+ was NOT applied: .* in the same turn call add_required_document_to_client_list once for each item/);
 
     // Turn 2: a tool that is not offered — the name this tool had before the long names.
     const second = await step([{ name: 'set_required', turn: 2, args: {} }]);

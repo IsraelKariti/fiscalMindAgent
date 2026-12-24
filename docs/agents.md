@@ -3129,6 +3129,19 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `checkOfRefusal(refusal)`. The Hebrew name and line of the check are added
   when a step is served (`shared/refusedCheck.ts`, `toAdminStep`), so the
   step stores the id only. `result` is the text the model received back.
+  A refusal text is written for the model (openspec `code-gates`, "A refusal
+  text of the planner stage uses only names the model was given"): it names
+  the tools by the names the client's agent type offers them under
+  (`offeredName`), the parameters by their names in the tool definition, and
+  never a field of the old answer form the engine still assembles the calls
+  into (`resolved_documents`, `added_instances`, …). When another call fixes
+  the refusal the text names that call: a "required" decision with no item is
+  told to be sent again with its add calls in the same turn, and an add call
+  under a row that is not marked required yet is told to send the decision
+  call in the same turn. A refused file attach keeps its code on the step
+  (`refusal`) and the model receives `refused: <code> — <sentence>`
+  (`TIE_REFUSAL_ADVICE` in `fileTies.ts`, `refusedTieLine`); the files an add
+  call named and the code refused are listed the same way in its result.
   Outcomes code adds on top of
   a call stay on that call's step: the per-company split on the `tie_file`
   of the file that caused it (`renamedFrom` / `renamedTo` / `created`), the

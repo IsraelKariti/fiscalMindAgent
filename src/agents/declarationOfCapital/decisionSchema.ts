@@ -646,10 +646,12 @@ export function proposedMessageKind(raw: FollowUpMessageInput): 'freeform' | 'te
  */
 export function normalizeFollowUpMessage(raw: FollowUpMessageInput, ctx: DecisionContext): FollowUpMessage {
   const hasText = raw.whatsapp_text != null && raw.whatsapp_text.trim() !== '';
-  const kindFault = messageExactlyOneKind(raw, hasText);
+  // A refusal names the two sending tools as the client's agent type offers them.
+  const sendTools = { text: offeredName('send_whatsapp_text', ctx.tools), template: offeredName('send_whatsapp_template', ctx.tools) };
+  const kindFault = messageExactlyOneKind(raw, hasText, sendTools);
   if (kindFault) throw new Error(kindFault);
   if (hasText) {
-    const windowFault = freeTextInsideWindow(raw, ctx);
+    const windowFault = freeTextInsideWindow(ctx, sendTools);
     if (windowFault) throw new Error(windowFault);
     assertNoFenceToken(raw.whatsapp_text!, ctx, 'the message');
     return { channel: 'whatsapp', kind: 'freeform', body: raw.whatsapp_text! };
@@ -658,10 +660,10 @@ export function normalizeFollowUpMessage(raw: FollowUpMessageInput, ctx: Decisio
     const chosenId = raw.whatsapp_template.template_id;
     const template = ctx.templates.find((t) => t.content_sid === chosenId);
     const hidden = template ? undefined : ctx.hiddenTemplates?.find((h) => h.template.content_sid === chosenId);
-    const unusable = messageTemplateUsable(chosenId, template, hidden);
+    const unusable = messageTemplateUsable(sendTools.template, chosenId, template, hidden);
     if (!template || unusable) throw new Error(unusable!);
     const variables = raw.whatsapp_template.variables;
-    const countFault = messageTemplateVariableCount(template, variables);
+    const countFault = messageTemplateVariableCount(sendTools.template, template, variables);
     if (countFault) throw new Error(countFault);
     assertNoFenceToken(variables.join(' '), ctx, 'a template variable');
     return {
@@ -807,31 +809,34 @@ function validateResolutions(raw: DecisionResponse, ctx: DecisionContext): Docum
   const entries = raw.resolved_documents ?? [];
   if (entries.length === 0) return [];
   const intake = ctx.intake;
-  const noIntake = setRequiredAgentHasIntake(intake);
+  // A refusal names the tools as the client's agent type offers them.
+  const tool = offeredName('set_required', ctx.tools);
+  const addTool = offeredName('add_instance', ctx.tools);
+  const noIntake = setRequiredAgentHasIntake(tool, intake);
   if (!intake || noIntake) throw new Error(noIntake!);
 
   const byId = new Map(intake.resolvable.map((r) => [r.id, r]));
   const seen = new Set<string>();
   const result: DocumentResolution[] = [];
   for (const entry of entries) {
-    const twice = setRequiredRowOnce(entry, seen);
+    const twice = setRequiredRowOnce(tool, entry, seen);
     if (twice) throw new Error(twice);
     seen.add(entry.document_id);
     const row = byId.get(entry.document_id);
-    const notResolvable = setRequiredRowResolvable(entry, row);
+    const notResolvable = setRequiredRowResolvable(tool, entry, row);
     if (!row || notResolvable) throw new Error(notResolvable!);
     const provenByFileId = entry.proven_by_file_id ?? '';
     if (entry.resolution === 'not_required') {
-      const alreadySet = notRequiredRowIsUnresolved(entry, row);
+      const alreadySet = notRequiredRowIsUnresolved(tool, entry, row);
       if (alreadySet) throw new Error(alreadySet);
-      const onFile = notRequiredNotOnFile(entry, provenByFileId);
+      const onFile = notRequiredNotOnFile(tool, entry, provenByFileId);
       if (onFile) throw new Error(onFile);
-      const evidence = validateEvidence(entry.evidence, intake.inboundTexts, `not_required resolution of ${entry.document_id}`);
+      const evidence = validateEvidence(entry.evidence, intake.inboundTexts, `${tool} (not_required) of ${entry.document_id}`);
       result.push({ documentId: entry.document_id, resolution: 'not_required', evidence });
       continue;
     }
-    const what = `required resolution of ${entry.document_id}`;
-    const instances = normalizeInstances(entry.instances ?? [], row.multiInstance, row.typeKey, what, offeredName('add_instance', ctx.tools));
+    const what = `${tool} (required) of ${entry.document_id}`;
+    const instances = normalizeInstances(entry.instances ?? [], row.multiInstance, row.typeKey, what, addTool, { tool, documentId: entry.document_id });
     // A list item is created only on the client's quoted words — or on a
     // self-evident file in the client's name (openspec `unlisted-files`); a
     // quote wins when both are given.
@@ -866,6 +871,8 @@ function normalizeInstances(
   what: string,
   /** The name the type offers the tool that adds an item under: a refusal names it. */
   addTool: string,
+  /** Set for a "required" decision: with no item, the refusal says to send the decision again with its items. */
+  decision?: { tool: string; documentId: string },
 ): ResolvedInstance[] {
   const instances = raw.map((i) => ({
     name: i.name.trim(),
@@ -886,7 +893,7 @@ function normalizeInstances(
     statedVehicle: rawStatedVehicle(i.stated_vehicle),
   }));
   const fault =
-    instancesAtLeastOne(what, instances, addTool) ??
+    instancesAtLeastOne(what, instances, addTool, decision) ??
     instanceNameLength(what, instances) ??
     everyInstancePaperFitsType(what, instances, typeKey) ??
     singleInstanceTypeHasOne(what, instances, multiInstance) ??
@@ -1008,7 +1015,7 @@ function validateStatedCosts(
   ].filter((i) => i.statedCost !== null);
   if (entries.length === 0 && instanceCosts.length === 0) return [];
   const intake = ctx.intake;
-  const noIntake = stateCostAgentHasIntake(intake);
+  const noIntake = stateCostAgentHasIntake(statementToolNames(ctx).cost, intake);
   if (!intake || noIntake) throw new Error(noIntake!);
   const expected = 'a pending cost-declaration item';
 
@@ -1022,8 +1029,8 @@ function validateStatedCosts(
   const seen = new Set<string>();
   const result: StatedCostDecision[] = [];
   for (const entry of entries) {
-    const what = `stated cost of ${entry.document_id}`;
-    const twice = stateCostItemOnce(entry, seen);
+    const what = `${statementToolNames(ctx).cost} of ${entry.document_id}`;
+    const twice = stateCostItemOnce(statementToolNames(ctx).cost, entry, seen);
     if (twice) throw new Error(twice);
     seen.add(entry.document_id);
     const row = byId.get(entry.document_id);
@@ -1041,7 +1048,7 @@ function validateStatedCosts(
     result.push({ documentId: entry.document_id, ...cost });
   }
   for (const instance of instanceCosts) {
-    const what = `stated cost of the new instance "${instance.name}"`;
+    const what = `${statementToolNames(ctx).cost} of the new instance "${instance.name}"`;
     const fault = statedCostItemAllows(what, { instance }, statementToolNames(ctx));
     checks.push(check('stated_cost_item_allows', fault === null, fault, { observed: `new instance, paper ${instance.paperKey ?? 'none'}`, expected }));
     if (fault) throw new Error(fault);
@@ -1112,7 +1119,7 @@ function validateStatedVehicles(
   ].filter((i) => i.statedVehicle !== null);
   if (entries.length === 0 && instanceStatements.length === 0) return [];
   const intake = ctx.intake;
-  const noIntake = stateVehicleAgentHasIntake(intake);
+  const noIntake = stateVehicleAgentHasIntake(statementToolNames(ctx).vehicle, intake);
   if (!intake || noIntake) throw new Error(noIntake!);
   const expected = 'a pending or stated vehicle declaration item';
 
@@ -1142,8 +1149,8 @@ function validateStatedVehicles(
   const seen = new Set<string>();
   const result: StatedVehicleDecision[] = [];
   for (const entry of entries) {
-    const what = `vehicle statement on ${entry.document_id}`;
-    const twice = stateVehicleItemOnce(entry, seen);
+    const what = `${statementToolNames(ctx).vehicle} of ${entry.document_id}`;
+    const twice = stateVehicleItemOnce(statementToolNames(ctx).vehicle, entry, seen);
     if (twice) throw new Error(twice);
     seen.add(entry.document_id);
     const row = byId.get(entry.document_id);
@@ -1162,7 +1169,7 @@ function validateStatedVehicles(
     result.push({ documentId: entry.document_id, ...statement });
   }
   for (const instance of instanceStatements) {
-    const what = `vehicle statement on the new instance "${instance.name}"`;
+    const what = `${statementToolNames(ctx).vehicle} of the new instance "${instance.name}"`;
     const fault = statedVehicleItemAllows(what, { instance }, statementToolNames(ctx));
     checks.push(check('stated_vehicle_item_allows', fault === null, fault, { observed: `new instance, paper ${instance.paperKey ?? 'none'}`, expected }));
     if (fault) throw new Error(fault);
@@ -1205,23 +1212,27 @@ function validateAddedInstances(raw: DecisionResponse, ctx: DecisionContext): In
   const entries = raw.added_instances ?? [];
   if (entries.length === 0) return [];
   const intake = ctx.intake;
-  const noIntake = addInstanceAgentHasIntake(intake);
+  // A refusal names the tools as the client's agent type offers them.
+  const tools = { add: offeredName('add_instance', ctx.tools), decide: offeredName('set_required', ctx.tools) };
+  const noIntake = addInstanceAgentHasIntake(tools.add, intake);
   if (!intake || noIntake) throw new Error(noIntake!);
 
   const byId = new Map(intake.typedRows.map((r) => [r.id, r]));
   const seen = new Set<string>();
   const result: InstanceAddition[] = [];
   for (const entry of entries) {
-    const twice = addInstanceAnchorOnce(entry, seen);
+    const twice = addInstanceAnchorOnce(tools.add, entry, seen);
     if (twice) throw new Error(twice);
     seen.add(entry.anchor_document_id);
     const anchor = byId.get(entry.anchor_document_id);
-    const notResolved = addInstanceAnchorIsResolvedRow(entry, anchor);
+    // A row a decision call may still decide: the refusal says to send that call with the add calls.
+    const undecided = intake.resolvable.some((r) => r.id === entry.anchor_document_id);
+    const notResolved = addInstanceAnchorIsResolvedRow(tools, entry, anchor, undecided);
     if (!anchor || notResolved) throw new Error(notResolved!);
-    const singleOnly = addInstanceAnchorMultiInstance(entry, anchor);
+    const singleOnly = addInstanceAnchorMultiInstance(tools.add, entry, anchor);
     if (singleOnly) throw new Error(singleOnly);
-    const what = `added_instances for ${entry.anchor_document_id}`;
-    const instances = normalizeInstances(entry.instances, true, anchor.typeKey, what, offeredName('add_instance', ctx.tools));
+    const what = `${tools.add} under ${entry.anchor_document_id}`;
+    const instances = normalizeInstances(entry.instances, true, anchor.typeKey, what, tools.add);
     // A quote wins when both are given; the other sources are an approved property paper and a self-evident file.
     const evidence =
       entry.evidence === null && entry.proven_by_file_id
@@ -1243,22 +1254,24 @@ function validateRetirements(raw: DecisionResponse, ctx: DecisionContext): Docum
   const entries = raw.retired_documents ?? [];
   if (entries.length === 0) return [];
   const intake = ctx.intake;
-  const noIntake = retireDocumentAgentHasIntake(intake);
+  // A refusal names the tool as the client's agent type offers it.
+  const tool = offeredName('retire_document', ctx.tools);
+  const noIntake = retireDocumentAgentHasIntake(tool, intake);
   if (!intake || noIntake) throw new Error(noIntake!);
 
   const byId = new Map(intake.typedRows.map((r) => [r.id, r]));
   const seen = new Set<string>();
   const result: DocumentRetirement[] = [];
   for (const entry of entries) {
-    const twice = retireDocumentRowOnce(entry, seen);
+    const twice = retireDocumentRowOnce(tool, entry, seen);
     if (twice) throw new Error(twice);
     seen.add(entry.document_id);
     const row = byId.get(entry.document_id);
-    const notResolved = retireDocumentRowIsResolved(entry, row);
+    const notResolved = retireDocumentRowIsResolved(tool, entry, row);
     if (!row || notResolved) throw new Error(notResolved!);
-    const alreadyRetired = retireDocumentNotRetired(entry, row);
+    const alreadyRetired = retireDocumentNotRetired(tool, entry, row);
     if (alreadyRetired) throw new Error(alreadyRetired);
-    const what = `retirement of ${entry.document_id}`;
+    const what = `${tool} of ${entry.document_id}`;
     const evidence =
       entry.evidence === null && entry.proven_by_file_id
         ? validateProvenByFile(entry.proven_by_file_id, { kind: 'retire', row }, intake, what)

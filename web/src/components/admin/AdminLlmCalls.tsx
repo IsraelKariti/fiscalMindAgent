@@ -671,21 +671,6 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                 </ModalSection>
               )}
 
-              {schema !== undefined && (
-                <ModalSection title={sentLabel ? t.adminLlmCallSchemaSentTo(sentLabel) : t.adminLlmCallSchema}>
-                  {!sent && <p className="muted llm-sent-note">{t.adminLlmCallSentNotRecorded}</p>}
-                  {sentNote && <p className="muted llm-sent-note">{sentNote}</p>}
-                  <CallPane tone="schema" text={JSON.stringify(schema, null, 2)} ltr mono copyTitle={t.copyText} />
-                  {schemaDiffers && (
-                    <details className="llm-declared">
-                      <summary className="muted" style={{ cursor: 'pointer' }}>
-                        {t.adminLlmCallDeclared}
-                      </summary>
-                      <CallPane tone="schema" text={JSON.stringify(declaredSchema, null, 2)} ltr mono copyTitle={t.copyText} />
-                    </details>
-                  )}
-                </ModalSection>
-              )}
               {tools.length > 0 && (
                 <ModalSection title={`${sentLabel ? t.adminLlmCallToolsSentTo(sentLabel) : t.adminLlmCallTools} (${tools.length})`}>
                   {!sent && <p className="muted llm-sent-note">{t.adminLlmCallSentNotRecorded}</p>}
@@ -747,6 +732,23 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
               <ModalSection title={t.adminLlmCallQuery}>
                 <QueryPane text={query} />
               </ModalSection>
+
+              {/* The forced answer schema comes after the query: told, asked, then the form of the answer. */}
+              {schema !== undefined && (
+                <ModalSection title={sentLabel ? t.adminLlmCallSchemaSentTo(sentLabel) : t.adminLlmCallSchema}>
+                  {!sent && <p className="muted llm-sent-note">{t.adminLlmCallSentNotRecorded}</p>}
+                  {sentNote && <p className="muted llm-sent-note">{sentNote}</p>}
+                  <CallPane tone="schema" text={JSON.stringify(schema, null, 2)} ltr mono copyTitle={t.copyText} />
+                  {schemaDiffers && (
+                    <details className="llm-declared">
+                      <summary className="muted" style={{ cursor: 'pointer' }}>
+                        {t.adminLlmCallDeclared}
+                      </summary>
+                      <CallPane tone="schema" text={JSON.stringify(declaredSchema, null, 2)} ltr mono copyTitle={t.copyText} />
+                    </details>
+                  )}
+                </ModalSection>
+              )}
 
               {/* The provider's own usage report, unchanged, one block per model turn. */}
               <ModalSection title={t.adminLlmCallRawUsage}>

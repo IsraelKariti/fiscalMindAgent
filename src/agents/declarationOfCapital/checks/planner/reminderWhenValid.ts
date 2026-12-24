@@ -1,4 +1,5 @@
 import { isWallClockDateTime } from '../../../../util/time.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /** Whether the value names a real day and hour (2027-02-30 and 25:00 do not). */
 function isRealTime(value: string): boolean {
@@ -15,7 +16,7 @@ function isRealTime(value: string): boolean {
  */
 export function reminderWhenValid(raw: string, dateOnly: boolean): string | null {
   if ((!dateOnly && !isWallClockDateTime(raw)) || !isRealTime(raw)) {
-    return `create_future_reminder: when "${raw}" is not valid — give "YYYY-MM-DD", or "YYYY-MM-DD HH:MM" when the client named an hour`;
+    return failed('reminder_when_valid', `create_future_reminder: when "${raw}" is not valid — give "YYYY-MM-DD", or "YYYY-MM-DD HH:MM" when the client named an hour`);
   }
   return null;
 }

@@ -39,6 +39,7 @@ import { resend } from '../resend/client.js';
 import { emailDeliveryStatus, isBlockedSendId } from '../resend/deliveryStatus.js';
 import { logger } from '../util/logger.js';
 import { resolveCallFile, resolveStepFile } from './stepFile.js';
+import { refusedCheckOf } from '../agents/shared/refusedCheck.js';
 
 /** The steps that scheduled a draft: the message tools of both planner tool lists, and `send_reply` of the trails before the per-tool steps. */
 const MESSAGE_STEP_ACTIONS: ReadonlySet<string> = new Set([
@@ -207,7 +208,7 @@ export const adminGetClientLlmCalls: RequestHandler = async (req, res) => {
 };
 
 /** One audit row as a trace step — the shape both the conversation and the single-step endpoint emit. */
-function toAdminStep(e: auditEvents.AuditEventListRow) {
+export function toAdminStep(e: auditEvents.AuditEventListRow) {
   return {
     id: e.id,
     occurredAt: e.occurred_at,
@@ -221,6 +222,8 @@ function toAdminStep(e: auditEvents.AuditEventListRow) {
     // What the trace groups the step by (openspec `conversation-step-blocks`): its planner run, and for an adapter step its LLM call.
     planRunId: e.plan_run_id,
     llmCallId: e.llm_call_id,
+    // The code check that refused a tool call, with its Hebrew texts (openspec `conversation-trace`); null on every other step.
+    refusedCheck: refusedCheckOf(e.detail, e.agent_type),
   };
 }
 

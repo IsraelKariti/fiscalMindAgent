@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  sentParameters,
   assembleCalls,
   checklistUnits,
   describeCall,
@@ -162,6 +163,33 @@ describe('parseTurnCalls (the tool_calls check, per call)', () => {
     assert.equal(none.faults[0]!.tool, 'set_required');
     assert.match(none.faults[0]!.reason, /"set_required" does not apply: the checklist tools need the client's questionnaire/);
     assert.equal(parseTurnCalls([resolve], CAPITAL).faults.length, 0);
+  });
+});
+
+// openspec `conversation-trace`, "A tool-call step records the call as the model sent it".
+describe('a parsed call keeps the parameters as the model sent them', () => {
+  const sent = { document_id: 'doc-re', resolution: 'not_required', evidence_message_id: 'msg-1', evidence_quote: 'אין לי', proven_by_file_id: '' };
+
+  it('beside the parameters the code read through the schema of the tool', () => {
+    const { accepted, faults } = parseTurnCalls([{ name: 'set_required', args: sent }], CAPITAL);
+    assert.deepEqual(faults, []);
+    assert.deepEqual(accepted[0]!.sent, sent);
+    assert.deepEqual(sentParameters(accepted[0]!), sent);
+  });
+
+  it('a call whose parameters do not fit the tool is a fault that holds them as sent', () => {
+    const wrong = { ...sent, a_parameter_the_tool_does_not_have: 'kept', resolution: 7 };
+    const { accepted, faults } = parseTurnCalls([{ name: 'set_required', args: wrong }], CAPITAL);
+    assert.equal(accepted.length, 0);
+    assert.equal(faults[0]!.tool, 'set_required');
+    // plan.ts writes the step of this refused call from the fault's own call.
+    assert.deepEqual(faults[0]!.call.args, wrong);
+  });
+
+  it('a call with no parameter object was sent none, and a call that code built records its own parameters', () => {
+    const { accepted } = parseTurnCalls([{ name: 'wait', args: { reason: 'x' } }], CAPITAL);
+    assert.deepEqual(accepted[0]!.sent, { reason: 'x' });
+    assert.deepEqual(sentParameters({ args: { reason: 'built' } }), { reason: 'built' });
   });
 });
 

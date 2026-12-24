@@ -1,6 +1,7 @@
 import type { VehicleFacts } from '../../../../db/types.js';
 import { amountAppearsIn } from '../../decisionSchema.js';
 import { VEHICLE_FACT_LABELS_HE, hasAnyVehicleFact, vehicleFactMissingFromQuote } from '../../vehicleDeclaration.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /**
  * state_vehicle (openspec `vehicle-declaration`): every stated fact is written
@@ -16,5 +17,5 @@ export function statedVehicleFactsInQuote(what: string, statement: { facts: Vehi
   const note = missing
     ? `${what}: the ${VEHICLE_FACT_LABELS_HE[missing]} (${missing}) is not written in the quote — copy the fact as the client wrote it, or ask the client to write it plainly`
     : null;
-  return note;
+  return failed('stated_vehicle_facts_in_quote', note);
 }

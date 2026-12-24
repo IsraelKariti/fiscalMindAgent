@@ -224,7 +224,11 @@ The text a failed check writes is in its file. The code that runs the checks
 in order (`decisionSchema.ts`, `verifyChecks.ts`, `analyzeFileRules.ts`, ...)
 calls these files and writes no failure text of its own. A new check goes in
 its own file in a `checks/<stageKey>/` folder, with an entry in
-`codeCheckEntries/`; `tests/codeChecks.test.ts` fails until both exist.
+`codeCheckEntries/`; `tests/codeChecks.test.ts` fails until both exist. A
+check of the `planner` stage returns its failure through
+`failed('<its id>', text)` (`src/agents/shared/checkFailure.ts`): the step of
+the refused call then names the check (`refusedBy`), and the step modal shows
+its Hebrew line. The same test fails for a planner check file that does not.
 
 ## Judge links
 

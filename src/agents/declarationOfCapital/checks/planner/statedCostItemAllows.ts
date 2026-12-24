@@ -1,5 +1,6 @@
 import { paperStatedBy } from '../../catalog.js';
 import type { TypedRow } from '../../decisionSchema.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /** A pending cost-declaration row a cost may be stated on, or the reason it may not. */
 /** The names the type offers the two statement tools under: the refusals name them as the model knows them. */
@@ -39,8 +40,8 @@ export function statedCostItemAllows(what: string, target: { documentId: string;
       : tool === 'state_vehicle'
         ? `${what}: paper vehicle_declaration is the client's vehicle declaration — a vehicle is stated with ${names.vehicle}, not ${names.cost}`
         : `${what}: paper ${instance.paperKey ?? 'none'} is not a cost declaration — only a cost declaration may be stated in the chat`;
-    return fault;
+    return failed('stated_cost_item_allows', fault);
   }
   const fault = statedCostTargetFault(target.row, target.documentId, names);
-  return fault && `${what}: ${fault}`;
+  return failed('stated_cost_item_allows', fault && `${what}: ${fault}`);
 }

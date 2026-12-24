@@ -1,6 +1,7 @@
 import { paperStatedBy } from '../../catalog.js';
 import type { TypedRow } from '../../decisionSchema.js';
 import type { StatementToolNames } from './statedCostItemAllows.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /** A vehicle-declaration row a statement may fill, or the reason it may not. */
 function statedVehicleTargetFault(row: TypedRow | undefined, documentId: string, names: StatementToolNames): string | null {
@@ -31,8 +32,8 @@ export function statedVehicleItemAllows(what: string, target: { documentId: stri
     const fault = allowed
       ? null
       : `${what}: paper ${instance.paperKey ?? 'none'} is not the client's vehicle declaration — only a vehicle_declaration instance may carry vehicle facts`;
-    return fault;
+    return failed('stated_vehicle_item_allows', fault);
   }
   const fault = statedVehicleTargetFault(target.row, target.documentId, names);
-  return fault && `${what}: ${fault}`;
+  return failed('stated_vehicle_item_allows', fault && `${what}: ${fault}`);
 }

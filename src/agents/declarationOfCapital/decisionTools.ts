@@ -377,7 +377,10 @@ export interface ParsedToolCall {
   name: DecisionToolName;
   /** The name the model called, when the type gives the tool a name of its own; read it with `calledName`. */
   calledAs?: PlannerToolName;
+  /** The parameters as the engine reads them: read through the schema of the tool. */
   args: Record<string, unknown>;
+  /** The parameters exactly as the model sent them: what the step of the call records (openspec `conversation-trace`). Absent on a call that code built. */
+  sent?: Record<string, unknown>;
   id?: string;
   turn?: number;
   /** The call's position in its turn (0-based): the loop maps results back by it. */
@@ -410,6 +413,12 @@ export interface ShapeFault {
   calledAs?: PlannerToolName;
   reason: string;
 }
+
+/** The parameters of a call as the model sent them; a call with no parameter object has none. */
+const sentArgs = (args: unknown): Record<string, unknown> => (typeof args === 'object' && args !== null && !Array.isArray(args) ? (args as Record<string, unknown>) : {});
+
+/** The parameters the step of a call records: as the model sent them. */
+export const sentParameters = (call: Pick<ParsedToolCall, 'args' | 'sent'>): Record<string, unknown> => call.sent ?? call.args;
 
 /**
  * The `tool_calls` check of one turn, per call: every call names a tool of
@@ -447,7 +456,7 @@ export function parseTurnCalls(
       faults.push({ index, call, tool: shared, ...own, reason: badArguments ?? '' });
       return;
     }
-    accepted.push({ name: shared, ...own, args: result.data as Record<string, unknown>, index, ...(call.id !== undefined ? { id: call.id } : {}), ...(call.turn !== undefined ? { turn: call.turn } : {}) });
+    accepted.push({ name: shared, ...own, args: result.data as Record<string, unknown>, sent: sentArgs(call.args), index, ...(call.id !== undefined ? { id: call.id } : {}), ...(call.turn !== undefined ? { turn: call.turn } : {}) });
   });
   return { accepted, faults };
 }

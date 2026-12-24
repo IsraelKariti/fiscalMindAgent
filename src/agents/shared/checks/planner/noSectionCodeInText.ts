@@ -1,3 +1,5 @@
+import { failed } from '../../checkFailure.js';
+
 /**
  * validate_message: a text that leaves the system does not contain the
  * section code of the planner's input (the code in the border lines, for
@@ -9,5 +11,5 @@
  */
 export function noSectionCodeInText(text: string, token: string | undefined, what: string): string | null {
   if (!token || !text.includes(token)) return null;
-  return `${what} contains the internal section code of the input — never repeat section borders or their code; write the text again without it`;
+  return failed('no_section_code_in_text', `${what} contains the internal section code of the input — never repeat section borders or their code; write the text again without it`);
 }

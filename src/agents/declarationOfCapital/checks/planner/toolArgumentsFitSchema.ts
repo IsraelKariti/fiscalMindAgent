@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * validate_message, `tool_calls`: the arguments of the call fit the schema of
  * its tool (every field present, of the right kind, and no extra field). Runs
@@ -11,5 +13,5 @@ export function toolArgumentsFitSchema(
 ): string | null {
   if (valid) return null;
   const where = issue && issue.path.length > 0 ? ` at ${issue.path.join('.')}` : '';
-  return `tool "${call.name}"${where}: ${issue?.message ?? 'invalid arguments'}`;
+  return failed('tool_arguments_fit_schema', `tool "${call.name}"${where}: ${issue?.message ?? 'invalid arguments'}`);
 }

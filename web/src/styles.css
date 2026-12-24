@@ -5793,6 +5793,67 @@ pre.doc-text {
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* The modal of a tool-call step (openspec `conversation-trace`): the refused mark, why the call was refused, the call as sent, the answer. */
+.tool-step-refused-mark {
+  margin-inline-start: 10px;
+  vertical-align: middle;
+  font-size: 0.75rem;
+}
+.tool-step-refusal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid rgba(251, 113, 133, 0.45);
+  border-radius: 10px;
+  background: var(--error-bg);
+}
+.tool-step-refusal > .gate-modal-section {
+  margin: 0;
+  color: var(--error);
+}
+.tool-step-refusal p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* The name of the check is a link to its page: the colour of the text around it, underlined. */
+.tool-step-refusal a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tool-step-refusal-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 600;
+}
+.tool-step-call {
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 10px;
+  background: rgba(52, 211, 153, 0.06);
+  padding: 6px 12px 10px;
+  text-align: left;
+}
+.tool-step-call-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block: 2px 6px;
+}
+.tool-step-call-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+.tool-step-call .llm-pane-wrap,
+.tool-step-answer .llm-pane-wrap {
+  margin: 0;
+}
+.tool-step-answer-refused .llm-pane {
+  border-color: rgba(251, 113, 133, 0.45);
+}
 /* The delivery badge of an accountant-email step (openspec `conversation-trace`). */
 .gate-modal-email-status {
   margin: 0;

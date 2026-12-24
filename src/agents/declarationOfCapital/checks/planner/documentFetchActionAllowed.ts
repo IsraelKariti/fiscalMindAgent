@@ -1,4 +1,5 @@
 import type { DocumentFetchParamNames } from '../../decisionSchema.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /**
  * document_fetch: the action is one the state of the provider allows now.
@@ -8,5 +9,5 @@ import type { DocumentFetchParamNames } from '../../decisionSchema.js';
  */
 export function documentFetchActionAllowed(names: DocumentFetchParamNames, action: string, providerId: string, entry: { state: string }, allowed: readonly string[]): string | null {
   if (allowed.includes(action)) return null;
-  return `${names.action} "${action}" not allowed for provider "${providerId}" in state "${entry.state}" (allowed: ${allowed.join(', ') || 'none'})`;
+  return failed('document_fetch_action_allowed', `${names.action} "${action}" not allowed for provider "${providerId}" in state "${entry.state}" (allowed: ${allowed.join(', ') || 'none'})`);
 }

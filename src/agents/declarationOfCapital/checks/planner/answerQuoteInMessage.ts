@@ -1,4 +1,5 @@
 import { quoteAppearsIn } from '../../decisionSchema.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /**
  * record_answer: the quote appears word for word in an inbound message the
@@ -9,5 +10,5 @@ import { quoteAppearsIn } from '../../decisionSchema.js';
  */
 export function answerQuoteInMessage(tool: string, questionKey: string, quote: string, messages: readonly string[]): string | null {
   const found = messages.some((body) => quoteAppearsIn(quote, body));
-  return found ? null : `${tool} for ${questionKey}: the quote is not contained verbatim in any message of the client — quote the client's exact words`;
+  return found ? null : failed('answer_quote_in_message', `${tool} for ${questionKey}: the quote is not contained verbatim in any message of the client — quote the client's exact words`);
 }

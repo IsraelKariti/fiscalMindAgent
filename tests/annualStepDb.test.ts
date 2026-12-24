@@ -155,6 +155,18 @@ describe('a step of the annual report planner (DB)', { skip: enabled ? false : '
       steps = await auditEvents.listForClientAction(apart.id, 'add_required_document_to_client_list');
     }
     assert.equal(steps.length, 2);
+    // openspec `conversation-trace`: each step holds the call as the model sent it.
+    const sent = [addOf(apart, 'אינטל').args, addOf(apart, 'בנק לאומי').args] as { name: string }[];
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+    assert.deepEqual((steps.map((s) => s.detail['args']) as { name: string }[]).sort(byName), [...sent].sort(byName));
+    assert.equal(steps.some((s) => 'refusedBy' in s.detail), false);
+
+    // A call the code refuses: its step holds the call as sent and the check that refused it.
+    const again = await step(addOf(apart, 'אינטל'));
+    assert.match(again.results[0]!, /^refused: /);
+    const refusedStep = (await stepsOf(apart.id, 'add_required_document_to_client_list', 3)).find((s) => s.detail['refused'] === true)!;
+    assert.deepEqual(refusedStep.detail['args'], addOf(apart, 'אינטל').args);
+    assert.equal(refusedStep.detail['refusedBy'], 'annual_add_name_not_on_list');
   });
 
   test('three files of three companies on one line are split, checked in one batch, and each call gets its own outcome', async () => {

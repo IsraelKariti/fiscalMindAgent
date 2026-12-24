@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * ask_next_questionnaire_question: the reply the model writes before the
  * question is short enough. `reply` is trimmed. `max` is how many characters
@@ -6,5 +8,5 @@
  * Runs before the check of the client's section code in the reply.
  */
 export function questionReplyLength(tool: string, reply: string, max: number): string | null {
-  return reply.length > max ? `${tool}: reply_before_question has ${reply.length} characters — at most ${max} fit before the message that is due` : null;
+  return reply.length > max ? failed('question_reply_length', `${tool}: reply_before_question has ${reply.length} characters — at most ${max} fit before the message that is due`) : null;
 }

@@ -1,4 +1,5 @@
 import type { DocumentFetchParamNames } from '../../decisionSchema.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /**
  * document_fetch: the provider is one of the providers that are offered to
@@ -9,5 +10,5 @@ import type { DocumentFetchParamNames } from '../../decisionSchema.js';
 export function documentFetchProviderOffered(names: DocumentFetchParamNames, providerId: string, entry: object | undefined, offered: readonly string[]): string | null {
   if (entry) return null;
   const known = offered.join(', ') || 'none';
-  return `${names.provider} "${providerId}" is not offered to this client (offered: ${known})`;
+  return failed('document_fetch_provider_offered', `${names.provider} "${providerId}" is not offered to this client (offered: ${known})`);
 }

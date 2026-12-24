@@ -22,5 +22,9 @@ When several checks of one call could fail, the id SHALL be the id of the check 
 - **THEN** the test of the list of code checks fails and names the file
 
 #### Scenario: A text no check wrote
-- **WHEN** a message is refused with the words of the message judge
-- **THEN** the refusal resolves to no check
+- **WHEN** a text that no check wrote is looked up
+- **THEN** it resolves to no check
+
+#### Scenario: The message judge
+- **WHEN** the message judge fails a judgment and the message call is refused
+- **THEN** the refusal resolves to `message_passes_judge`

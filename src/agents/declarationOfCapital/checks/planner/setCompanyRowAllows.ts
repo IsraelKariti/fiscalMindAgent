@@ -1,6 +1,7 @@
 import { isInstitutionBound } from '../../catalog.js';
 import { rowCompanyUnknown } from '../../companyClarification.js';
 import type { TypedRow } from '../../decisionSchema.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /** A row that may take a company, or the reason it may not (openspec `item-company-clarification`). */
 function setCompanyTargetFault(row: TypedRow | undefined, documentId: string, tool: string): string | null {
@@ -23,5 +24,5 @@ function setCompanyTargetFault(row: TypedRow | undefined, documentId: string, to
  */
 export function setCompanyRowAllows(what: string, row: TypedRow | undefined, documentId: string, tool: string): string | null {
   const fault = setCompanyTargetFault(row, documentId, tool);
-  return fault && `${what}: ${fault}`;
+  return failed('set_company_row_allows', fault && `${what}: ${fault}`);
 }

@@ -1,4 +1,5 @@
 import { normalizeSendAt } from '../../decisionSchema.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /**
  * send_whatsapp_text, send_whatsapp_template: the send time is a wall-clock
@@ -10,7 +11,7 @@ import { normalizeSendAt } from '../../decisionSchema.js';
  */
 export function endingSendAtValid(sendAt: unknown): string | null {
   if (!normalizeSendAt(typeof sendAt === 'string' ? sendAt : null)) {
-    return `send_at "${String(sendAt ?? '')}" is not valid — give "YYYY-MM-DD HH:MM" in the accountant's timezone, or "asap" for a client who is waiting now`;
+    return failed('ending_send_at_valid', `send_at "${String(sendAt ?? '')}" is not valid — give "YYYY-MM-DD HH:MM" in the accountant's timezone, or "asap" for a client who is waiting now`);
   }
   return null;
 }

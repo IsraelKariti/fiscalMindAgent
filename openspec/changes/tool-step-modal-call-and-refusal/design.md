@@ -19,7 +19,7 @@ The step modal is `web/src/components/StepDetailModal.tsx`. For a tool step it s
 
 **Non-Goals:**
 - Steps stored before are not filled in. They show what they hold.
-- The refusal of the message judge keeps its own words; its judgments are not shown in this box.
+- The refusal of the message judge keeps its own words; its judgments are not shown in this box. (Its refusal is the text of the planner check `message_passes_judge`, so the box names that check.)
 - The rows of the trace, the raw JSON and the "copy details" text keep their content (the copied text gains the new keys of the step).
 - A link from the step to its `planner` call.
 
@@ -35,7 +35,7 @@ A helper `failed(id, text)` returns `text` and notes "this text was written by c
 
 `return instances.length === 0 ? failed('instances_at_least_one', \`…\`) : null;`
 
-`refusedDetail` asks `checkOfRefusal(text)` for the id and stores it as `refusedBy`. The note is a small bounded map in the memory of the process (text → id, the oldest entries dropped). A refusal is recorded a few milliseconds after its check ran, in the same process, so the map only has to hold the refusals of the turns in flight. The lookup accepts a text that was cut to 500 characters: it matches a noted text that starts with the cut text.
+`recordToolStep` (the one place every tool step passes through) asks `checkOfRefusal(text)` for the id of the step's `refusal` and stores it as `refusedBy`; this covers a refused call and a refused file tie. The note is a small bounded map in the memory of the process (text → id, the oldest entries dropped). A refusal is recorded a few milliseconds after its check ran, in the same process, so the map only has to hold the refusals of the turns in flight. The lookup accepts a text that was cut to 500 characters: it matches a noted text that starts with the cut text.
 
 The return type of the checks, the chains that run them and the `Error` that carries the text do not change, so no refusal the model receives can change.
 
@@ -55,7 +55,8 @@ The link to the check is `#/agents/<agentType>/checks/<id>`; the agent type come
 ### 4. The modal
 For a step whose action is a planner tool (`isPlannerToolStep`):
 - Title row: the red "refused" pill of the trace row (`toolRefusalOf`), when refused.
-- Red box (refused only): check name as a link, the `checksHe` line, the document or file name (`name`, `anchorName`, `fileName` of the detail), then the refusal text in a muted LTR line.
+- Red box (refused only): check name as a link, the `checksHe` line, the document or file name (`name`, `anchorName`, `fileName` of the detail). The exact refusal text is not repeated here: it is the answer of the tool, two parts below, so it shows once. With no check id the box shows one fixed Hebrew line that points to that answer.
+- A file tie the checks refused says so in `outcome`, not in `refused`. `toolRefusalOf` reads both, so such a tie gets the red mark in the modal and on its row of the trace (the spec of the trace already asks for it).
 - "What the model sent": the same box the LLM call modal uses for a tool call of an answer (tool name on top, parameters below, copy button), open.
 - "What the tool answered": `result` in a copyable LTR block.
 - "What the step recorded": `stepSummaryOf` rows; for tool steps the keys `args`, `result`, `refusedBy`, `refusedCheck` are consumed, and `refusal` too when the red box shows it.

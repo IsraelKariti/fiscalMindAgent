@@ -732,6 +732,11 @@ export interface AdminConversationStep {
   planRunId?: string | null;
   /** The LLM call an adapter step belongs to (`translate_request`, `restore_answer`, `fallback_model`, `api_key_switch`); null on every other step and on older ones. */
   llmCallId?: string | null;
+  /**
+   * The code check that refused the tool call of the step (openspec `conversation-trace`): its id, its Hebrew name and
+   * line (null when the check is no longer in the list) and the agent type of its page. null on a step that names no check.
+   */
+  refusedCheck?: { id: string; nameHe: string | null; checksHe: string | null; agentType: string | null } | null;
 }
 
 /** The received file a code step is about — what the step detail modal's document pane shows. */

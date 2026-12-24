@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /** Two names that differ only in letter case or spaces are the same name. */
 const sameName = (a: string, b: string): boolean => {
   const plain = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -15,7 +17,7 @@ const sameName = (a: string, b: string): boolean => {
 export function annualAddNameNotOnList(tool: string, name: string, documents: readonly { id: string; name: string }[]): string | null {
   const twin = documents.find((d) => sameName(d.name, name));
   if (twin) {
-    return `${tool}: the list already has "${twin.name}", id ${twin.id} — use that id; add another document only under a name that tells the two apart`;
+    return failed('annual_add_name_not_on_list', `${tool}: the list already has "${twin.name}", id ${twin.id} — use that id; add another document only under a name that tells the two apart`);
   }
   return null;
 }

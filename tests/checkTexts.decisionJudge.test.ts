@@ -23,17 +23,25 @@ import { ANNUAL_REPORT_TOOLS } from '../src/agents/annualReport/tools/index.js';
 import type { QuestionnaireState } from '../src/agents/annualReport/questionnaire.js';
 import type { IntakeQuestion } from '../src/agents/shared/collectorProfileTypes.js';
 import { zonedTimeToUtc } from '../src/util/time.js';
+import { checkOfRefusal } from '../src/agents/shared/checkFailure.js';
+
+// openspec `code-gates`, "A failed code check of the planner stage is known by its id": every refusal these tests
+// read came out of the real flow, so each must resolve to the check that wrote it.
+const fromACheck = (text: string): string => {
+  assert.notEqual(checkOfRefusal(text), null, `no check is noted for the refusal: ${text}`);
+  return text;
+};
 
 // Every refusal text that decisionJudge.ts and the reminder rules of weeklyReminder.ts write, pinned in full
 // (openspec `code-gates`, "Every code check is its own file"): the checks move to their own files, and no text,
 // no order and no first failing rule may change on the way. A model reads these texts.
 
 type Refusable = { ok: true } | { ok: false; refusal: string };
-const refusalOf = (result: Refusable): string => (result.ok ? assert.fail('expected a refusal') : result.refusal);
+const refusalOf = (result: Refusable): string => (result.ok ? assert.fail('expected a refusal') : fromACheck(result.refusal));
 /** A call that already passed the shape check; `calledAs` = the name of a type with tool names of its own (the annual report). */
 const parsed = (name: DecisionToolName, args: Record<string, unknown> = {}, calledAs?: PlannerToolName): ParsedToolCall => ({ name, args, ...(calledAs ? { calledAs } : {}) });
 const state = (over: Partial<RunJudgeState> = {}): RunJudgeState => ({ ...freshRunState(), ...over });
-const reasonsOf = (run: { refusals: { reason: string }[] }): string[] => run.refusals.map((r) => r.reason);
+const reasonsOf = (run: { refusals: { reason: string }[] }): string[] => run.refusals.map((r) => fromACheck(r.reason));
 
 const TZ = 'Asia/Jerusalem';
 const il = (wall: string): Date => zonedTimeToUtc(wall, TZ);

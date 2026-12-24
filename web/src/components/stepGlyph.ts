@@ -109,10 +109,11 @@ export function stepKind(step: { action: string; severity: string; detail?: Reco
  * The trace row shows it as a red "refused" pill and the reason beside it.
  */
 export function toolRefusalOf(step: { action: string; detail?: Record<string, unknown> | null }): string | null {
-  if (!isPlannerToolStep(step.action) || step.detail?.['refused'] !== true) return null;
+  // A file tie the checks refused says so in `outcome` (toolStepDetails.ts, `tieSteps`); any other refused call in `refused`.
+  if (!isPlannerToolStep(step.action) || (step.detail?.['refused'] !== true && step.detail?.['outcome'] !== 'refused')) return null;
   const refusal = step.detail['refusal'];
   if (typeof refusal === 'string' && refusal !== '') return refusal;
-  const reason = step.detail['reason'];
+  const reason = step.detail?.['reason'];
   return typeof reason === 'string' ? reason.replace(/^refused: /, '') : '';
 }
 

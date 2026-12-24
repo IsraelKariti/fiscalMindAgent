@@ -1,4 +1,5 @@
 import { companyAppearsInQuote } from '../../companyClarification.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /**
  * set_company (openspec `item-company-clarification`): the company the call
@@ -13,5 +14,5 @@ export function setCompanyInQuote(what: string, company: string, quote: string):
     : company === ''
       ? `${what}: the company is empty — give the company as the client named it`
       : `${what}: the company "${company}" is not written in the quote — quote the client's words that name it`;
-  return note;
+  return failed('set_company_in_quote', note);
 }

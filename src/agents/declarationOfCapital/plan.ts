@@ -22,6 +22,7 @@ import { sendClaimedDocumentsEmail, sendGoalCompleteEmail, sendTeamQuestionEmail
 import { teamQuestionAddressee } from './teamQuestions.js';
 import { applicableFilePairs, fileMatchesDocument, isQuarantined } from '../shared/fileEvidence.js';
 import { plannerFenceToken, sanitizeInline, sanitizeUntrusted } from '../shared/promptSafety.js';
+import { REFUSAL_TEXT_LIMIT, checkOfRefusal } from '../shared/checkFailure.js';
 import { lastInboundMessageAt, localMinuteLabel, resolveSendAt, rollBlockedSendAt } from '../shared/sendAtGuard.js';
 import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
 import { capitalClientTaxYear } from '../shared/taxYear.js';
@@ -73,7 +74,7 @@ import type { ExecuteOutcome } from '../../llm/toolLoop.js';
 import { vehicleFactsLine } from './vehicleDeclaration.js';
 import { DECLARATION_OF_CAPITAL } from './agentType.js';
 import { decide, type DecideResult } from './decide.js';
-import { calledName, describeCall, describeCalls, inExecutionOrder, isChecklistTool, isReminderTool, isTerminalTool, parseTurnCalls, type ParsedToolCall, type ToolCall } from './decisionTools.js';
+import { sentParameters, calledName, describeCall, describeCalls, inExecutionOrder, isChecklistTool, isReminderTool, isTerminalTool, parseTurnCalls, type ParsedToolCall, type ToolCall } from './decisionTools.js';
 import { runStandaloneStep, type HostOutcome, type ReceivedCall, type StandaloneHost } from './standaloneStep.js';
 import { judgeAskTeam, judgeChecklistUnits, judgeDecline, judgeDocumentFetch, judgeGoalComplete, judgeMessage, judgeAskNext, questionnaireGoalState, judgeRecordAnswer, judgeReminderTool, judgeTies, judgeWait, type LiveGoalState, type RecordedAnswer, type ReminderStep, type RunJudgeState } from './decisionJudge.js';
 import {
@@ -303,7 +304,7 @@ interface CollectionOutcome {
   splitTouched: Set<string>;
 }
 
-const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 500);
+const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, REFUSAL_TEXT_LIMIT);
 
 /**
  * One planner run (openspec `planner-answer-tools`): the model calls tools in a
@@ -1131,7 +1132,10 @@ function recordPlannerStep(run: PlanRun, action: AuditAction, detail: Record<str
  */
 function recordToolStep(run: PlanRun, call: ParsedToolCall, detail: Record<string, unknown>, target?: { type: string; id: string }): void {
   const result = typeof detail.result === 'string' && detail.result !== '' ? detail.result : toolResultText(call, detail);
-  const full = { ...detail, result };
+  // What the step modal shows beside the facts of the step (openspec `conversation-trace`): the call as the model sent it,
+  // and for a refusal the code check that wrote it (checkFailure.ts).
+  const refusedBy = typeof detail.refusal === 'string' && detail.refusal !== '' ? checkOfRefusal(detail.refusal) : null;
+  const full = { ...detail, result, args: sentParameters(call), ...(refusedBy ? { refusedBy } : {}) };
   run.turnResults.set(call, result);
   run.turnDetails.set(call, full);
   if (run.deferSteps) {

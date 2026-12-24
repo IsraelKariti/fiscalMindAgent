@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * validate_message, `ending`: a planner run ends with exactly one accepted
  * terminal call (a message, goal_complete, client_declined or wait). Runs when
@@ -8,6 +10,6 @@
 export function ending(ended: 'terminal' | 'cap' | 'no_ending', turns: number): string | null {
   if (ended === 'terminal') return null;
   return ended === 'cap'
-    ? `the run made ${turns} turns without an accepted terminal call (the turn cap)`
-    : 'two turns without a tool call: the run has no ending (no ending tool was called)';
+    ? failed('ending', `the run made ${turns} turns without an accepted terminal call (the turn cap)`)
+    : failed('ending', 'two turns without a tool call: the run has no ending (no ending tool was called)');
 }

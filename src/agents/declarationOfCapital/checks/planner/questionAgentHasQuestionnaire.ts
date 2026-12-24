@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * ask_next_questionnaire_question (openspec `annual-report-planner-tools`):
  * the tool works only for an agent type with a questionnaire.
@@ -5,5 +7,5 @@
  * ending rule.
  */
 export function questionAgentHasQuestionnaire(tool: string, hasQuestionnaire: boolean): string | null {
-  return hasQuestionnaire ? null : `${tool}: this agent has no questionnaire`;
+  return hasQuestionnaire ? null : failed('question_agent_has_questionnaire', `${tool}: this agent has no questionnaire`);
 }

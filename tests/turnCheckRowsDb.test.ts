@@ -88,7 +88,15 @@ describe('the check rows of a planner turn (DB)', { skip: enabled ? false : 'run
     assert.equal(second.ended, false);
     assert.match(second.results[0]!.output, /^refused: /);
 
-    const rows = await rowsOf(clientId, 5);
+    const stamped = await rowsOf(clientId, 5);
+    // Only the first row of a turn is stored before the others (`recordAuditInOrder`): the step of the call and the
+    // `validate_message` row are stored side by side, and the screen places `validate_message` last (timelineRows.ts).
+    for (const turn of [1, 2]) {
+      const ofTurn = stamped.filter((r) => r.detail['turn'] === turn);
+      assert.equal(ofTurn[0]!.action, 'validate_tool_calls', `turn ${turn}: validate_tool_calls is stored first`);
+    }
+    const place = (r: Row) => (r.action === 'validate_tool_calls' ? 0 : r.action === 'validate_message' ? 2 : 1);
+    const rows = [...stamped].sort((a, b) => Number(a.detail['turn']) - Number(b.detail['turn']) || place(a) - place(b));
     assert.deepEqual(rows.map((r) => [r.action, r.detail['turn']]), [
       ['validate_tool_calls', 1],
       ['decide_if_document_type_is_required', 1],
@@ -103,6 +111,10 @@ describe('the check rows of a planner turn (DB)', { skip: enabled ? false : 'run
     assert.deepEqual(checksOf(calls1), [['tool_calls', true]]);
     assert.equal(tool1.detail['refused'], true);
     assert.equal(tool1.detail['tool'], 'decide_if_document_type_is_required');
+    // openspec `conversation-trace`: the step holds the call as the model sent it, the check that refused it, and the text the model got back.
+    assert.deepEqual(tool1.detail['args'], refused.args);
+    assert.equal(tool1.detail['refusedBy'], 'instances_at_least_one');
+    assert.equal(tool1.detail['result'], `refused: ${String(tool1.detail['refusal'])}`);
     assert.equal(turn1.detail['result'], false);
     assert.deepEqual(checksOf(turn1), [['tool_calls', true], ['business_rules', false]]);
     // The unknown tool fails the check of the calls; its row names the tool, and the list of the turn keeps the same check.

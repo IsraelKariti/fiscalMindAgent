@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * validate_message, a step of an agent with a questionnaire: a tool that
  * touches the document list, a file or a website download runs only after the
@@ -7,5 +9,5 @@
  */
 export function listToolsWaitForApprovedSummary(called: string, summaryApproved: boolean, questionTool: string): string | null {
   if (summaryApproved) return null;
-  return `${called} refused: the client has not approved the summary of the answers yet, so the document list waits — nothing was lost, a file the client sent is kept. Go on with the questionnaire: end the run with ${questionTool}`;
+  return failed('list_tools_wait_for_approved_summary', `${called} refused: the client has not approved the summary of the answers yet, so the document list waits — nothing was lost, a file the client sent is kept. Go on with the questionnaire: end the run with ${questionTool}`);
 }

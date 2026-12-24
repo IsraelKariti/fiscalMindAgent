@@ -1,5 +1,6 @@
 import { questionOf } from '../../../annualReport/questionnaire.js';
 import type { IntakeQuestion } from '../../../shared/collectorProfileTypes.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /**
  * record_answer: `question_key` names a question of the questionnaire, or the
@@ -8,5 +9,5 @@ import type { IntakeQuestion } from '../../../shared/collectorProfileTypes.js';
  */
 export function answerQuestionKeyKnown(tool: string, questionKey: string, questions: readonly IntakeQuestion[]): string | null {
   const question = questionOf(questions, questionKey);
-  return question ? null : `${tool}: "${questionKey}" is not a question key — the keys are: ${questions.map((q) => q.key).join(', ')}`;
+  return question ? null : failed('answer_question_key_known', `${tool}: "${questionKey}" is not a question key — the keys are: ${questions.map((q) => q.key).join(', ')}`);
 }

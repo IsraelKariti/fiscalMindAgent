@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * goal_complete (openspec `declaration-completion`): accepted when every row
  * is settled (approved / stated / not_required / retired), with no
@@ -9,7 +11,7 @@ export function endingGoalDocumentsSettled(tool: string, live: { hasDocuments: b
   if (live.hasDocuments && !live.allSettled) {
     const names = (live.unsettled ?? []).slice(0, 5);
     const which = names.length > 0 ? `: ${names.join(', ')}${(live.unsettled?.length ?? 0) > names.length ? ', …' : ''}` : '';
-    return `${tool} refused: documents are still unsettled (pending, collected or claimed rows remain)${which}`;
+    return failed('ending_goal_documents_settled', `${tool} refused: documents are still unsettled (pending, collected or claimed rows remain)${which}`);
   }
   return null;
 }

@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * The paper of one instance fits its document type (openspec
  * `document-papers`): an instance of a type with papers names one of the
@@ -13,9 +15,9 @@ export function instancePaperFitsType(
   paperOfType: boolean,
 ): string | null {
   if (papers.length === 0) {
-    return paperKey ? `paper "${paperKey}" on a type without papers` : null;
+    return paperKey ? failed('instance_paper_fits_type', `paper "${paperKey}" on a type without papers`) : null;
   }
-  if (!paperKey) return `instance names no paper (one of: ${papers.map((p) => p.key).join(', ')})`;
-  if (!paperOfType) return `paper "${paperKey}" is not a paper of type "${typeKey}"`;
+  if (!paperKey) return failed('instance_paper_fits_type', `instance names no paper (one of: ${papers.map((p) => p.key).join(', ')})`);
+  if (!paperOfType) return failed('instance_paper_fits_type', `paper "${paperKey}" is not a paper of type "${typeKey}"`);
   return null;
 }

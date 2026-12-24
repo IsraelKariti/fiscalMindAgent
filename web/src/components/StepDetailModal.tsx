@@ -9,6 +9,9 @@ import { EvidencePane, hasEvidence, useFetchEvidence } from './EvidencePane';
 import { useViewer } from '../agents/ApiContext';
 import { isAccountantEmailStep, isFileStep, stepDetailsText, stepLinkOf } from './stepLink';
 import { isIsoDateTime, stepSummaryOf } from './stepSummary';
+import { CallPane } from './admin/CallAnswer';
+import { toolCallArgsText } from './callLink';
+import { reasonShownBelow, toolStepCallCopyText, toolStepViewOf } from './toolStepView';
 
 /** One code check of a gate, as the audit row records it (`detail.checks`). */
 export interface GateCheckView {
@@ -148,6 +151,8 @@ export function StepDetailModal({ step, onClose }: { step: AdminConversationStep
   const result = gateResultOf(step);
   const reason = gateReasonOf(step);
   const summary = stepSummaryOf(step.action, step.detail);
+  // A tool-call step shows the call, the answer and the refusal in parts of their own (openspec `conversation-trace`).
+  const toolStep = toolStepViewOf(step);
   const label = stepActionLabel({ gate: t.codeGateLabels, step: t.stepActionLabels }, step.action);
   const titleId = `gate-modal-title-${step.id}`;
   const fieldLabel = (key: string) => t.stepFieldLabels[key] ?? humanizePurpose(key);
@@ -195,7 +200,14 @@ export function StepDetailModal({ step, onClose }: { step: AdminConversationStep
       >
         <div className="gate-modal-details">
           <div className="gate-modal-head">
-            <h2 id={titleId}>{label}</h2>
+            <h2 id={titleId}>
+              {label}
+              {toolStep?.refusal && (
+                <span className="badge badge-danger tool-step-refused-mark" title={t.toolStepRefusedTitle} dir="ltr">
+                  refused
+                </span>
+              )}
+            </h2>
             <div className="btn-row gate-modal-copy">
               <CopyButton text={stepLinkOf(step.id, window.location.origin)} label={t.stepCopyLink} />
               <CopyButton text={stepDetailsText(step, window.location.origin)} label={t.stepCopyDetails} />
@@ -206,7 +218,7 @@ export function StepDetailModal({ step, onClose }: { step: AdminConversationStep
             <span className="muted">{formatTimestamp(step.occurredAt)}</span>
             {result !== null && <span className={`badge ${result ? 'badge-success' : 'badge-danger'}`}>result: {String(result)}</span>}
           </div>
-          {reason && (
+          {reason && !reasonShownBelow(toolStep, reason) && (
             <p className="muted gate-modal-reason">
               <span>{t.gateModalReason}</span> <span dir="auto">{reason}</span>
             </p>
@@ -219,6 +231,56 @@ export function StepDetailModal({ step, onClose }: { step: AdminConversationStep
             <p className="gate-modal-email-status">
               <span className="muted">{t.stepEmailStatusLabel}</span> <EmailStatusBadge status={emailStatus} />
             </p>
+          )}
+          {toolStep?.refusal && (
+            <div className="tool-step-refusal" data-tool-step-refusal>
+              <h3 className="gate-modal-section">{t.toolStepWhyRefused}</h3>
+              {toolStep.refusal.check ? (
+                <>
+                  <p className="tool-step-refusal-name">
+                    {/* The page of the check is an admin page; it opens beside the modal. */}
+                    {isAdmin && toolStep.refusal.check.href ? (
+                      <a href={toolStep.refusal.check.href} target="_blank" rel="noreferrer" title={t.toolStepRefusedCheckLink}>
+                        {toolStep.refusal.check.nameHe ?? toolStep.refusal.check.id}
+                      </a>
+                    ) : (
+                      <span>{toolStep.refusal.check.nameHe ?? toolStep.refusal.check.id}</span>
+                    )}
+                    <span className="mono muted gate-check-key" dir="ltr">
+                      {toolStep.refusal.check.id}
+                    </span>
+                  </p>
+                  {toolStep.refusal.check.checksHe && <p className="tool-step-refusal-line">{toolStep.refusal.check.checksHe}</p>}
+                </>
+              ) : (
+                <p className="tool-step-refusal-line">{t.toolStepRefusedNoCheck}</p>
+              )}
+              {toolStep.refusal.subjects.map((subject) => (
+                <p key={subject.kind} className="tool-step-refusal-subject">
+                  <span className="muted">{t.toolStepSubjectLabels[subject.kind]}</span> <span dir="auto">{subject.name}</span>
+                </p>
+              ))}
+            </div>
+          )}
+          {toolStep?.call && (
+            <>
+              <h3 className="gate-modal-section">{t.toolStepSent}</h3>
+              <div className="tool-step-call" dir="ltr" data-tool-step-call>
+                <div className="tool-step-call-head">
+                  <span className="mono tool-step-call-name">{toolStep.call.name}</span>
+                  <CopyButton text={toolStepCallCopyText(toolStep.call)} title={t.adminLlmCallFoldCopy} />
+                </div>
+                <CallPane tone="response" text={toolCallArgsText(toolStep.call.args, undefined)} ltr copyTitle={t.copyText} noCopy />
+              </div>
+            </>
+          )}
+          {toolStep?.answer && (
+            <>
+              <h3 className="gate-modal-section">{t.toolStepAnswer}</h3>
+              <div className={`tool-step-answer${toolStep.refusal ? ' tool-step-answer-refused' : ''}`} data-tool-step-answer>
+                <CallPane tone="input" text={toolStep.answer} ltr copyTitle={t.copyText} />
+              </div>
+            </>
           )}
           <h3 className="gate-modal-section">{t.gateModalSummary}</h3>
           {summary.length === 0 ? (

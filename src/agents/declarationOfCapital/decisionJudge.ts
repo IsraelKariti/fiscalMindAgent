@@ -69,6 +69,7 @@ import { runOneCallPerRow } from './checks/planner/runOneCallPerRow.js';
 import { runOneEnding } from './checks/planner/runOneEnding.js';
 import { runOneFetchStep } from './checks/planner/runOneFetchStep.js';
 import { runOneTeamQuestion } from './checks/planner/runOneTeamQuestion.js';
+import { REFUSAL_TEXT_LIMIT } from '../shared/checkFailure.js';
 
 /**
  * The pure judging of planner calls (openspec `planner-answer-tools`, "Each
@@ -79,7 +80,7 @@ import { runOneTeamQuestion } from './checks/planner/runOneTeamQuestion.js';
  * value or the refusal text the model is answered with.
  */
 
-const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 500);
+const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, REFUSAL_TEXT_LIMIT);
 
 /** The checklist tools that name one row: a turn may call each once per row. */
 const SINGLE_TARGET_TOOLS: ReadonlySet<string> = new Set(['set_required', 'set_company', 'retire_document', 'state_cost', 'state_vehicle']);

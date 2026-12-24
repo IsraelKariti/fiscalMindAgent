@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * client_declined is the whole run (openspec `client-decline`): refused when
  * the run already did anything else — tied a file, changed the checklist,
@@ -12,5 +14,5 @@ export function endingDeclineIsWholeRun(tool: string, state: { tied: boolean; ch
     ...(state.asked ? ['a team question'] : []),
     ...(state.fetchSet ? ['a website download step'] : []),
   ];
-  return done.length > 0 ? `${tool} is the whole run — this run already made ${done.join(', ')}; end it with a message instead` : null;
+  return done.length > 0 ? failed('ending_decline_is_whole_run', `${tool} is the whole run — this run already made ${done.join(', ')}; end it with a message instead`) : null;
 }

@@ -1882,6 +1882,13 @@ const he = {
   // The tooltip of the check keys a `validate_message` row shows after its result.
   turnSummaryKeysTitle: 'הבדיקות של התור ששורה אחרת לא מציגה',
   toolStepRefusedTitle: 'הקוד דחה את הקריאה לכלי: הפעולה לא בוצעה, והמודל קיבל את הסיבה',
+  // The parts of the modal of a tool-call step (openspec `conversation-trace`).
+  toolStepWhyRefused: 'למה הקריאה נדחתה',
+  toolStepRefusedNoCheck: 'הקוד דחה את הקריאה. הנוסח המדויק של הסיבה מופיע למטה, בתשובת הכלי.',
+  toolStepRefusedCheckLink: 'פתיחת בדיקת הקוד במסך סוג הסוכן',
+  toolStepSubjectLabels: { document: 'המסמך:', anchor: 'השורה שתחתיה:', file: 'הקובץ:' } as Record<'document' | 'anchor' | 'file', string>,
+  toolStepSent: 'מה המודל שלח',
+  toolStepAnswer: 'מה הכלי ענה למודל',
   stepCopyLink: 'העתקת קישור',
   stepCopyDetails: 'העתקת פרטים',
   stepNotFound: 'השלב לא נמצא',
@@ -2083,6 +2090,7 @@ const he = {
     renamedTo: 'שם חדש',
     created: 'שורות שנוצרו מהפיצול (שורה ← קובץ)',
     refusal: 'סיבת הדחייה',
+    refused: 'נדחה',
     alsoCollected: 'נאספו יחד איתו (שורות שנוצרו מהפיצול)',
     factsLine: 'העובדות שנאמרו',
     statementCount: 'מספר הצהרות על השורה',

@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * set_required with resolution required: an approved property paper settles
  * no row. `evidence` = the evidence the earlier rules accepted for the
@@ -8,6 +10,6 @@
  * only, and refuses every other file with its own text.
  */
 export function requiredNotOnApprovedPaper(what: string, evidence: object): string | null {
-  if ('source' in evidence && evidence.source === 'approved_file') return `${what}: an approved property paper settles no row; quote the client instead`;
+  if ('source' in evidence && evidence.source === 'approved_file') return failed('required_not_on_approved_paper', `${what}: an approved property paper settles no row; quote the client instead`);
   return null;
 }

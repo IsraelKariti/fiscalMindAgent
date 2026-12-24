@@ -11,6 +11,14 @@ import { validateEvidence, validateProvenByFile, type DecisionContext, type Inta
 import type { ParsedToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
 import { selfEvidentItemName, type SelfEvidentFile } from '../src/agents/declarationOfCapital/selfEvidentFiles.js';
 import type { ClientFileRow } from '../src/db/types.js';
+import { checkOfRefusal } from '../src/agents/shared/checkFailure.js';
+
+// openspec `code-gates`, "A failed code check of the planner stage is known by its id": every refusal these tests
+// read came out of the real flow, so each must resolve to the check that wrote it.
+const fromACheck = (text: string): string => {
+  assert.notEqual(checkOfRefusal(text), null, `no check is noted for the refusal: ${text}`);
+  return text;
+};
 
 // Every failure text written in the tools of the annual report planner
 // (src/agents/annualReport/tools/), pinned in full (openspec `code-gates`,
@@ -73,7 +81,7 @@ const callOf = (tool: StandaloneTool, args: Record<string, unknown>): ParsedTool
 /** The refusal a call is answered with; null when the call is accepted. */
 function refusalOf(tool: StandaloneTool, args: Record<string, unknown>, view: ToolView = viewOf()): string | null {
   const judged = tool.check(callOf(tool, args), view);
-  return judged.ok ? null : judged.refusal;
+  return judged.ok ? null : fromACheck(judged.refusal);
 }
 
 /** What an accepted call asks for; fails the test when the call is refused. */

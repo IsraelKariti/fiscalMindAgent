@@ -18,6 +18,14 @@ import {
 import { instancePaperFault } from '../src/agents/declarationOfCapital/catalog.js';
 import type { GateCheck } from '../src/agents/shared/gateChecks.js';
 import type { WaTemplateRow } from '../src/db/types.js';
+import { checkOfRefusal } from '../src/agents/shared/checkFailure.js';
+
+// openspec `code-gates`, "A failed code check of the planner stage is known by its id": every refusal these tests
+// read came out of the real flow, so each must resolve to the check that wrote it.
+const fromACheck = (text: string): string => {
+  assert.notEqual(checkOfRefusal(text), null, `no check is noted for the refusal: ${text}`);
+  return text;
+};
 
 // Every refusal text of the planner's schema rules (decisionSchema.ts, the
 // paper rule of catalog.ts, the vehicle fact rule of vehicleDeclaration.ts),
@@ -122,7 +130,7 @@ function refusal(run: () => unknown): string {
     run();
   } catch (err) {
     assert.ok(err instanceof Error);
-    return err.message;
+    return fromACheck(err.message);
   }
   return assert.fail('the call was accepted');
 }
@@ -134,7 +142,7 @@ function unit(parts: Partial<DecisionResponse>, ctx: DecisionContext = ctxOf()):
     normalizeChanges(rawOf(parts), ctx, { changesBefore: false }, checks);
   } catch (err) {
     assert.ok(err instanceof Error);
-    return { message: err.message, checks };
+    return { message: fromACheck(err.message), checks };
   }
   return { message: null, checks };
 }

@@ -3,6 +3,7 @@ import type { Judged, JudgedMessage, LiveGoalState, RecordedAnswer, ReminderStep
 import { evidenceOf, type DecisionTool, type DecisionToolName, type ParsedToolCall } from '../../declarationOfCapital/decisionTools.js';
 import type { ClientFileRow } from '../../../db/types.js';
 import type { AnnualReportToolName } from './names.js';
+import { REFUSAL_TEXT_LIMIT } from '../../shared/checkFailure.js';
 
 /** One line of the client's list, as the checks read it. */
 export interface ListLine {
@@ -78,7 +79,7 @@ export function attempt(rule: () => ToolAction): Judged<ToolAction> {
   try {
     return accept(rule());
   } catch (err) {
-    return refuse((err instanceof Error ? err.message : String(err)).slice(0, 500));
+    return refuse((err instanceof Error ? err.message : String(err)).slice(0, REFUSAL_TEXT_LIMIT));
   }
 }
 

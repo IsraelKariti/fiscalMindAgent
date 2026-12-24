@@ -1,6 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { assembleCalls, type ParsedToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
+import { checkOfRefusal } from '../src/agents/shared/checkFailure.js';
+
+// openspec `code-gates`, "A failed code check of the planner stage is known by its id": every refusal these tests
+// read came out of the real flow, so each must resolve to the check that wrote it.
+const fromACheck = (text: string): string => {
+  assert.notEqual(checkOfRefusal(text), null, `no check is noted for the refusal: ${text}`);
+  return text;
+};
 
 // The pinned refusal texts of the rules that hold between the calls of one
 // checklist unit (assembleCalls; openspec change `agent-code-checks-tab`).
@@ -13,7 +21,7 @@ const messageOf = (calls: ParsedToolCall[]): string | null => {
     assembleCalls(calls);
     return null;
   } catch (err) {
-    return (err as Error).message;
+    return fromACheck((err as Error).message);
   }
 };
 const required = (id: string) => call('set_required', { document_id: id, resolution: 'required', evidence_message_id: 'm1', evidence_quote: 'q' });

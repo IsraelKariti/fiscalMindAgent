@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * validate_message, a step of an agent whose tools each work alone: the list
  * line a call changes is still as the check of the call saw it. Runs at the
@@ -6,5 +8,5 @@
  */
 export function listUnchangedSinceCheck(called: string, written: boolean): string | null {
   if (written) return null;
-  return `the list changed in the meantime, so ${called} did nothing — nothing was lost; look at the line again before you repeat the call`;
+  return failed('list_unchanged_since_check', `the list changed in the meantime, so ${called} did nothing — nothing was lost; look at the line again before you repeat the call`);
 }

@@ -3118,7 +3118,18 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   continued answer, `applied` / `outcome`, and `reason` = the short outcome
   line the trace row shows ("tied → ביטוח מנהלים ניב — כלל", "claimed: no
   file proves it…", "scheduled 2026-11-08 10:14 (asap)"). A call that changed
-  nothing still gets its step with the reason. Outcomes code adds on top of
+  nothing still gets its step with the reason. Beside these facts every tool
+  step holds two things the step modal shows in parts of their own (openspec
+  `conversation-trace`; `web/src/components/toolStepView.ts`): `args` = the
+  parameters of the call exactly as the model sent them (`sentParameters`),
+  and on a refused call `refusedBy` = the id of the code check that wrote
+  the refusal. The id comes from `shared/checkFailure.ts`: every planner
+  check file returns its failure through `failed('<its id>', text)`, which
+  notes which check wrote the text, and `recordToolStep` asks
+  `checkOfRefusal(refusal)`. The Hebrew name and line of the check are added
+  when a step is served (`shared/refusedCheck.ts`, `toAdminStep`), so the
+  step stores the id only. `result` is the text the model received back.
+  Outcomes code adds on top of
   a call stay on that call's step: the per-company split on the `tie_file`
   of the file that caused it (`renamedFrom` / `renamedTo` / `created`), the
   files assigned to a new row on its `add_instance` (written in

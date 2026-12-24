@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * validate_message, a step of an agent whose tools each work alone: a call
  * that ends the run is the only call of its step. It counts only then — also
@@ -7,5 +9,5 @@
  */
 export function endingCallIsAlone(called: string, callsInStep: number): string | null {
   if (callsInStep === 1) return null;
-  return `nothing was sent and the run goes on: ${called} ends the run, so it must be the only call of its step — read the results of the other calls of this step, then call it again alone`;
+  return failed('ending_call_is_alone', `nothing was sent and the run goes on: ${called} ends the run, so it must be the only call of its step — read the results of the other calls of this step, then call it again alone`);
 }

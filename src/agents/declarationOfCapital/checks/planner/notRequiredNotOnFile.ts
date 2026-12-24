@@ -1,3 +1,5 @@
+import { failed } from '../../../shared/checkFailure.js';
+
 /**
  * set_required with resolution not_required: a row is settled as not needed
  * on the client's own words, never on a file. Fails when the call gives a
@@ -5,7 +7,7 @@
  */
 export function notRequiredNotOnFile(entry: { document_id: string; evidence: object | null }, provenByFileId: string): string | null {
   if (entry.evidence === null && provenByFileId !== '') {
-    return `not_required resolution of ${entry.document_id}: a file never settles a row as not needed — quote the client's own words`;
+    return failed('not_required_not_on_file', `not_required resolution of ${entry.document_id}: a file never settles a row as not needed — quote the client's own words`);
   }
   return null;
 }

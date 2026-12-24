@@ -1,4 +1,5 @@
 import { instancePaperFault } from '../../catalog.js';
+import { failed } from '../../../shared/checkFailure.js';
 
 /**
  * set_required (resolution required) and add_instance: every instance of the
@@ -9,7 +10,7 @@ import { instancePaperFault } from '../../catalog.js';
 export function everyInstancePaperFitsType(what: string, instances: readonly { paperKey: string | null }[], typeKey: string | null): string | null {
   for (const instance of instances) {
     const fault = instancePaperFault(instance.paperKey, typeKey);
-    if (fault) return `${what}: ${fault}`;
+    if (fault) return failed('every_instance_paper_fits_type', `${what}: ${fault}`);
   }
   return null;
 }

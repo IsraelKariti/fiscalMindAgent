@@ -2274,6 +2274,9 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   failed check ends the list), `validate_classification` (`matched_id_known`,
   `matched_type_agrees`, then `not_injection_suspected` / `legible` — the
   quarantine checks are reported but never change `result`),
+  `validate_tool_calls` (one row per planner turn, stored before the steps of
+  the calls: the one check `tool_calls`; the trace shows it as the first row
+  of its turn),
   `validate_message` (one row per decide attempt: `tool_calls` — offered
   tools, per-tool schema, exactly one `conclude` — then `business_rules` via
   `gateDecision` in `decisionTools.ts`; the second is absent when the calls
@@ -3051,8 +3054,11 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
     `injection_detection_llm` call, `validate_injection_scan`,
     `injection.cycle_suppressed`, `file.ingest_failed`.
   - A **run block** (`RunBlockRow`, purple card, "ריצת מתכנן") holds every
-    row of one planner run: the `planner` call, `validate_message` of every
-    turn, the `message_judge` call and the `validate_message_judge` step of a
+    row of one planner run: the `planner` call, `validate_tool_calls` as the
+    first row of every turn, `validate_message` as the last row of a turn
+    when it lists a check that no other row of the turn shows (`ending`,
+    `message_judge`; `timelineRows.ts` · `showsTurnSummary`), the
+    `message_judge` call and the `validate_message_judge` step of a
     turn that wrote a message (the call row carries its turn in
     `llm_calls.plan_turn`, migration 114), the tool-call steps, the state changes the run wrote, `conclude`,
     and a discarded draft of the run. Its top line shows the `reason` of the

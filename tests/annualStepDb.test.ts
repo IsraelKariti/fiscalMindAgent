@@ -251,6 +251,14 @@ describe('a step of the annual report planner (DB)', { skip: enabled ? false : '
     assert.deepEqual(turns.map((s) => [s.detail['turn'], s.detail['result']]), [[1, false], [2, true]]);
     assert.deepEqual(checksOf(turns[0]!), [['tool_calls', true, null], ['message_judge', false, 'grounded']]);
     assert.deepEqual(checksOf(turns[1]!).map(([key, passed]) => [key, passed]), [['tool_calls', true], ['business_rules', true], ['message_judge', true], ['ending', true]]);
+
+    // The check of the calls has its own row per turn (openspec `code-gates`), written before the list of the turn.
+    const callChecks = await stepsOf(client.id, 'validate_tool_calls', 2);
+    assert.deepEqual(callChecks.map((s) => [s.detail['turn'], s.detail['result'], checksOf(s)]), [
+      [1, true, [['tool_calls', true, null]]],
+      [2, true, [['tool_calls', true, null]]],
+    ]);
+    assert.ok(callChecks[0]!.occurred_at <= turns[0]!.occurred_at, 'turn 1: validate_tool_calls is written before validate_message');
   });
 
   test('a run with no judge, and a judge that is off, plan the message with no judge row', async () => {

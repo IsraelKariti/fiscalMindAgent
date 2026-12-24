@@ -91,7 +91,7 @@ import { applyDocumentFetchAction, loadDocumentFetchContexts, pendingKeys, sites
 import { getProviderSpec } from './documentFetch/providers.js';
 import { clientIdNumber } from './documentFetch/clientId.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
-import { recordAudit, type AuditAction } from '../../audit/audit.js';
+import { recordAudit, recordAuditInOrder, type AuditAction } from '../../audit/audit.js';
 import { scheduleDraftMessage } from '../../orchestration/scheduleDraftMessage.js';
 import { windowCloseTime } from '../../orchestration/whatsappWindow.js';
 import { env } from '../../config/env.js';
@@ -378,9 +378,10 @@ async function executeTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: nu
   const ctx = buildDecisionContext(run);
   const { accepted, faults } = parseTurnCalls(rawCalls, ctx);
   const results = new Map<number, string>();
-  const checks: GateCheck[] = [
-    check('tool_calls', faults.length === 0, faults.length > 0 ? faults.map((f) => f.reason).join(' · ').slice(0, 500) : null, { observed: describeCalls(rawCalls) }),
-  ];
+  const toolCalls = toolCallsCheck(faults, rawCalls);
+  // The check of the calls has finished: its row is stored before the step of any call of the turn is written.
+  await recordToolCallsRow(run, turn, toolCalls);
+  const checks: GateCheck[] = [toolCalls];
   run.calls = inExecutionOrder(accepted);
   run.turnResults = new Map();
   run.turnDetails = new Map();
@@ -438,8 +439,13 @@ async function executeStandaloneTurn(run: PlanRun, rawCalls: readonly ToolCall[]
   run.turnHadTies = false;
   run.heldSteps = new Map();
   const decides = new Map(run.profile.questions.map((q) => [q.key, q.decides]));
+  // The `validate_message` row of the turn: written last, after the steps of the calls.
+  let writeGateRow: (() => void) | null = null;
   try {
     const { faults, results } = await runStandaloneStep(rawCalls, standaloneHost(run), (key) => decides.get(key) ?? []);
+    const toolCalls = toolCallsCheck(faults, rawCalls);
+    // The steps of this turn are written from here on: the row of the check of the calls is stored first.
+    await recordToolCallsRow(run, turn, toolCalls);
     for (const { call, refused, result } of results) {
       if (refused) refuseCall(run, call, result.slice('refused: '.length));
       const held = run.heldSteps.get(call);
@@ -452,12 +458,14 @@ async function executeStandaloneTurn(run: PlanRun, rawCalls: readonly ToolCall[]
     const nameOf = (id: string) => docName(run, id) ?? fileName(run, id);
     const outputs = new Map<number, string>([...faults.map((f) => [f.index, `refused: ${f.reason}`] as const), ...results.map((r) => [r.call.index ?? -1, r.result] as const)]);
     const ended = run.state.ended;
-    recordGateRow(run, turn, faults.length === 0 && results.every((r) => !r.refused), [
-      check('tool_calls', faults.length === 0, faults.length > 0 ? faults.map((f) => f.reason).join(' · ').slice(0, 500) : null, { observed: describeCalls(rawCalls) }),
+    const gateChecks: GateCheck[] = [
+      toolCalls,
       ...results.filter((r) => !judgeRefused(run, r.call)).map((r) => check('business_rules', !r.refused, r.refused ? r.result.slice('refused: '.length) : null, { observed: describeCall(r.call, nameOf) })),
       ...judgeChecksOf(run),
       ...(ended ? [check('ending', true, null, { observed: calledName(ended.call) })] : []),
-    ]);
+    ];
+    const gateResult = faults.length === 0 && results.every((r) => !r.refused);
+    writeGateRow = () => recordGateRow(run, turn, gateResult, gateChecks);
     if (!ended) await clients.markDraftingStarted(run.clientId);
     // The trace shows the calls in the order they were decided; a step that waited for this one (the website download) comes before them.
     const held = run.heldSteps;
@@ -472,6 +480,7 @@ async function executeStandaloneTurn(run: PlanRun, rawCalls: readonly ToolCall[]
     const held = run.heldSteps;
     run.heldSteps = null;
     for (const step of held.values()) writeStep(run, step.call, step.detail, step.target);
+    writeGateRow?.();
     // One email for all the documents of the step the client says the office already holds.
     if (run.turnChanges.claimedAtCreation.length > 0) notifyClaimed(run, run.turnChanges.claimedAtCreation);
   }
@@ -632,6 +641,31 @@ async function judgeReply(run: PlanRun, call: ParsedToolCall, message: FollowUpM
   run.turnJudged.set(call, judged);
   run.state.judgeRefusals = judged.refusalsInRun;
   return judged;
+}
+
+/** The `tool_calls` check of one turn: every call names an offered tool that applies now, with parameters in the form of the tool. */
+function toolCallsCheck(faults: readonly { reason: string }[], rawCalls: readonly ToolCall[]): GateCheck {
+  return check('tool_calls', faults.length === 0, faults.length > 0 ? faults.map((f) => f.reason).join(' · ').slice(0, 500) : null, { observed: describeCalls(rawCalls) });
+}
+
+/**
+ * The `validate_tool_calls` row of one turn (openspec `code-gates`): the
+ * check of the calls, written when it has finished and before the step of any
+ * call of the turn, so the trace reads in time order. The caller waits for
+ * the row to be stored: two steps written in the same instant can be stamped
+ * in either order. `validate_message`, written at the end of the turn, lists
+ * the same check with the others.
+ */
+function recordToolCallsRow(run: PlanRun, turn: number, toolCalls: GateCheck): Promise<void> {
+  const result = toolCalls.passed === true;
+  return recordAuditInOrder({
+    actorType: 'system',
+    action: 'validate_tool_calls',
+    agentInstanceId: run.client.agent_instance_id,
+    clientId: run.clientId,
+    severity: result ? undefined : 'warning',
+    detail: { clientName: run.client.name, turn, result, ...(toolCalls.note ? { reason: toolCalls.note } : {}), checks: [toolCalls] },
+  });
 }
 
 /** The `validate_message` row of one turn (openspec `code-gates`): the turn, the overall result and the checks in order. */

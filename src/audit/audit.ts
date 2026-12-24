@@ -61,6 +61,8 @@ export type AuditAction =
   | 'validate_form_resolutions'
   | 'validate_file_split'
   | 'validate_classification'
+  // The check of the calls of one planner turn, written before the steps of the calls (openspec `code-gates`).
+  | 'validate_tool_calls'
   | 'validate_message'
   | 'verify_extraction'
   | 'planner.rerun_after_verification'
@@ -220,10 +222,25 @@ export interface AuditEvent {
  * working during an incident — they are how the incident is seen.
  */
 export function recordAudit(e: AuditEvent): void {
+  void writeAudit(e);
+}
+
+/**
+ * The same record, for the one case where the order of two steps must not
+ * depend on which insert the database stamps first: the caller waits until
+ * this row is stored, so every step it writes afterwards has a later time
+ * (the `validate_tool_calls` row of a planner turn, openspec `code-gates`).
+ * Like `recordAudit` it never throws: a failed insert is logged.
+ */
+export function recordAuditInOrder(e: AuditEvent): Promise<void> {
+  return writeAudit(e);
+}
+
+function writeAudit(e: AuditEvent): Promise<void> {
   const severity = e.severity ?? 'info';
   // Read now, in the caller's context: the insert below runs later, on its own.
   const planRunId = e.planRunId === undefined ? currentPlanRunId() : e.planRunId;
-  void (async () => {
+  return (async () => {
     await auditEvents.insert({
       actorType: e.actorType,
       actorUserId: e.actorUserId ?? null,

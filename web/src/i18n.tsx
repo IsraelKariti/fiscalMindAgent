@@ -1878,6 +1878,8 @@ const he = {
   } as Record<string, string>,
   llmCallKindLabel: 'קריאה למודל שפה',
   // The tooltip of the red "refused" pill on a tool-call row.
+  // The tooltip of the check keys a `validate_message` row shows after its result.
+  turnSummaryKeysTitle: 'הבדיקות של התור ששורה אחרת לא מציגה',
   toolStepRefusedTitle: 'הקוד דחה את הקריאה לכלי: הפעולה לא בוצעה, והמודל קיבל את הסיבה',
   stepCopyLink: 'העתקת קישור',
   stepCopyDetails: 'העתקת פרטים',
@@ -2117,6 +2119,7 @@ const he = {
     validate_form_resolutions: 'Validate Form Resolutions',
     validate_file_split: 'Validate File Split',
     validate_classification: 'Validate Classification',
+    validate_tool_calls: 'Validate Tool Calls',
     validate_message: 'Validate Message',
     validate_message_judge: 'Validate Message Judge',
     verify_extraction: 'Verify Extraction',

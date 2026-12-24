@@ -22,7 +22,9 @@ The main spec says the calls run "as soon as the turn's `validate_message` row i
 ### 1. A real step, not a row made up by the screen
 The new row is an audit step written by the server at the time the check finishes (`recordToolCallsRow(run, turn, faults, rawCalls)`, next to `recordGateRow`). Alternative considered: let the trace cut the `tool_calls` entry out of the stored `validate_message` row and draw it as a row at the top. Rejected: the drawn row would have no step of its own (no link, no details, no time), and the repo rule is one named function and one step per junction.
 
-In `executeTurn` it is written right after `parseTurnCalls`, before the fault steps and before any call runs. In `executeStandaloneTurn` it is written right after `runStandaloneStep` returns, before the refused steps; the tool steps of that agent are written after the step is decided, so the row is still first in time order.
+In `executeTurn` it is written right after `parseTurnCalls`, before the fault steps and before any call runs. In `executeStandaloneTurn` it is written right after `runStandaloneStep` returns, before the refused steps; the tool steps of that agent are written after the step is decided, so the row is still before them in time order.
+
+The caller waits until the row is stored (`recordAuditInOrder` in `src/audit/audit.ts`, which like `recordAudit` never throws). Audit rows are otherwise written without waiting, and the database stamps the time: the database test showed that two rows written in the same instant can be stamped in either order (the `validate_message` row of a turn with no accepted call came first). The wait is one insert per turn.
 
 ### 2. `validate_message` keeps its `tool_calls` check
 The check is then stored twice for new turns. Alternative considered: move the check out of `validate_message`. Rejected: a turn whose only call names an unknown tool would leave a `validate_message` row with an empty list, the result of the row would no longer mean "the whole turn passed", and four spec requirements and several tests describe the list as it is. The row is the full list of the turn; the trace decides when to show it.
@@ -31,6 +33,8 @@ The check is then stored twice for new turns. Alternative considered: move the c
 `showsTurnSummary(step, turnRows)` in `web/src/components/timelineRows.ts`: false for a `validate_message` step when every check of its list is already shown — `tool_calls` (passed, or the turn has a `validate_tool_calls` row) or `business_rules` (the turn has a tool-call row). The turn rows are the steps with the same run id and the same turn number. The function is applied where the trace rows are built, before grouping, so the workspace trace and the admin viewer agree and a block's failure mark is computed from the rows that are shown. `summaryKeys(step)` gives the keys the row shows after its result (every key except `tool_calls` and `business_rules`, no repeats).
 
 A step with no run id or no turn number (very old rows) is always shown.
+
+The same file gives each step the instant it sorts at (`placedSteps`). The annual report agent writes the steps of a turn when the turn is over, after the call of the message judge has started, so time order alone would put the judge call before the check of the calls. The `validate_tool_calls` row therefore sorts no later than the first other row of its turn (steps, and calls that recorded their turn), and a shown `validate_message` row no earlier than the last one.
 
 ### 4. A refused call is a failed row
 `isFailedTraceRow` also returns true for a tool-call step with `detail.refused === true`. This is a display rule, so it also covers the refused steps already stored. Without it, hiding a `validate_message` row with result false would remove the only failed row of the turn and the run block would lose its mark.

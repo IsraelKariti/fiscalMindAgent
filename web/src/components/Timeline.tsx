@@ -30,7 +30,7 @@ import { fileOriginSelector, fileOriginTargets } from './fileOrigin';
 import { isAccountantEmailStep } from './stepLink';
 import { StepDetailModal, gateReasonOf, gateResultOf } from './StepDetailModal';
 import { SendNowModal } from './SendNowModal';
-import { mergeTrace, type TraceEntry } from './timelineRows';
+import { mergeTrace, summaryKeys, type TraceEntry } from './timelineRows';
 import { fullPriceInputTokens } from './tokens';
 import { processingInputsOf, showHeaderPause, type TurnActivity } from './turnActivity';
 
@@ -279,6 +279,8 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
   // A tool call the code refused: a red pill says so, and the reason comes without its "refused: " prefix.
   const refusal = toolRefusalOf(s);
   const reason = refusal !== null ? refusal || null : gateReasonOf(s);
+  // A turn summary (`validate_message`) says which of its checks no other row of the turn shows.
+  const keys = summaryKeys(s);
   // A platform email to the accountant (openspec `conversation-trace`) shows
   // an envelope and its subject in the muted slot; a refused one is a warning row.
   const accountantEmail = isAccountantEmailStep(s);
@@ -292,7 +294,7 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
     s.action === 'validate_file_split' && s.detail.cut === true && s.targetId ? (files.childrenByParent.get(s.targetId) ?? []) : [];
   return (
     <li
-      className={`timeline-trace timeline-trace-step ${s.severity === 'critical' ? 'timeline-trace-critical' : s.severity === 'warning' ? 'timeline-trace-warning' : ''}`}
+      className={`timeline-trace timeline-trace-step ${s.severity === 'critical' ? 'timeline-trace-critical' : s.severity === 'warning' || refusal !== null ? 'timeline-trace-warning' : ''}`}
       dir="ltr"
     >
       <button type="button" className="timeline-trace-gate" aria-label={`${t.gateModalOpen}: ${s.action}`} onClick={() => setOpen(true)}>
@@ -302,6 +304,11 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
         <span className="muted timeline-trace-time" dir="rtl">{formatTimestamp(s.occurredAt)}</span>
         <span className="mono">{s.action}</span>
         {result !== null && <span className={`badge ${result ? 'badge-success' : 'badge-danger'}`}>result: {String(result)}</span>}
+        {keys.length > 0 && (
+          <span className="muted mono timeline-trace-keys" title={t.turnSummaryKeysTitle}>
+            {keys.join(' · ')}
+          </span>
+        )}
         {refusal !== null && (
           <span className="badge badge-danger" title={t.toolStepRefusedTitle}>
             refused

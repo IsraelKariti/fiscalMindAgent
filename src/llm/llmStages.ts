@@ -178,7 +178,7 @@ const STAGES: StageStatic[] = [
     noteHe: 'מחליט מה הצעד הבא מול הלקוח, מעדכן את רשימת המסמכים וכותב את ההודעה.',
     runsWhenHe: 'בכל פעם שצריך להחליט על הצעד הבא מול הלקוח, למשל אחרי הודעה או קובץ מהלקוח ואחרי שהצוות ענה על שאלה.',
     shownOn: 'prompt',
-    file: 'src/agents/declarationOfCapital/decide.ts · decide (prompt: prompt.ts + the section files of prompt/; tools: decisionTools.ts — the model answers with one or more tool calls ending in conclude: one turn on Gemini/Anthropic, on OpenAI each call is answered "recorded" and the model asked again until conclude (toolTransport.ts · runOpenAiToolTurns); assembleDecision rebuilds the decision) — an answer that ties a file is a "collect" decision with no message (step withhold_reply, label "Reply deferred"); the code verifies the collected documents (file_content_extraction), then runs once more and that second call writes the reply',
+    file: 'src/agents/declarationOfCapital/decide.ts · decide (prompt: prompt.ts + the section files of prompt/; tools: decisionTools.ts — the model answers with one or more tool calls ending in conclude: one turn on Gemini/Anthropic, on OpenAI each call is answered "recorded" and the model asked again until conclude (toolTransport.ts · runOpenAiToolTurns); assembleDecision rebuilds the decision) — an answer that ties a file is a "collect" decision with no message (step withhold_reply, label "Reply deferred"); the code verifies the collected documents (file_content_extraction), then runs once more and that second call writes the reply. Two check rows per turn: validate_tool_calls (the check of the calls, stored before the steps of the calls) and validate_message (the full list of the turn, at its end)',
     gate: 'validate_message',
     prompts: [
       {

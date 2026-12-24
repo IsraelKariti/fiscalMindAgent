@@ -12,12 +12,13 @@ import { displayClientName, formatTimestamp, formatUsd, LOCALE } from '../../for
 import { useT } from '../../i18n';
 import { StepDetailModal, gateReasonOf, gateResultOf } from '../StepDetailModal';
 import { stepGlyph, stepKind, toolRefusalOf } from '../stepGlyph';
+import { placedSteps, stepOrderOf, summaryKeys } from '../timelineRows';
 import { fullPriceInputTokens } from '../tokens';
 
 type TimelineEntry =
   | { kind: 'message'; at: number; message: AdminConversationMessage }
   | { kind: 'call'; at: number; call: LlmCallSummary }
-  | { kind: 'step'; at: number; step: AdminConversationStep };
+  | { kind: 'step'; at: number; step: AdminConversationStep; order?: number };
 
 /**
  * One time-ordered list of messages, LLM calls and code steps (gates,
@@ -31,9 +32,10 @@ function interleave(c: AdminConversation, withSteps: boolean): TimelineEntry[] {
   if (withSteps) {
     // createdAt is the call's END (the row is written on answer); sort by its start.
     for (const call of c.calls) entries.push({ kind: 'call', at: Date.parse(call.createdAt) - (call.durationMs ?? 0), call });
-    for (const step of c.steps) entries.push({ kind: 'step', at: Date.parse(step.occurredAt), step });
+    // The same rule as the workspace trace: a turn summary that only repeats the other rows of its turn is not a row.
+    for (const row of placedSteps(c.steps, c.calls)) entries.push(row);
   }
-  return entries.sort((a, b) => a.at - b.at || rank[a.kind] - rank[b.kind]);
+  return entries.sort((a, b) => a.at - b.at || rank[a.kind] - rank[b.kind] || stepOrderOf(a) - stepOrderOf(b));
 }
 
 /**
@@ -232,6 +234,7 @@ function AdminStepRow({ step: s }: { step: AdminConversationStep }) {
   // A tool call the code refused: a red pill, and the reason without its "refused: " prefix.
   const refusal = toolRefusalOf(s);
   const shownReason = refusal !== null ? refusal || null : reason;
+  const keys = summaryKeys(s);
   return (
     <p
       className={`muted admin-timeline-step ${s.severity === 'critical' ? 'admin-timeline-critical' : ''}`}
@@ -246,6 +249,8 @@ function AdminStepRow({ step: s }: { step: AdminConversationStep }) {
             result: {String(result)}
           </span>
         )}
+        {/* A turn summary says which of its checks no other row of the turn shows. */}
+        {keys.length > 0 && <span className="mono"> · {keys.join(' · ')}</span>}
         {refusal !== null && (
           <span className="badge badge-danger" style={{ marginInlineStart: 6 }} title={t.toolStepRefusedTitle}>
             refused

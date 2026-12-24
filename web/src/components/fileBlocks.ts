@@ -82,6 +82,8 @@ function fileIdOfStep(step: AdminConversationStep, calls: CallsById | undefined)
 export function isFailedTraceRow(row: FileTraceRow): boolean {
   if (row.kind === 'call') return row.call.status === 'error';
   const { severity, detail } = row.step;
+  // A tool call the code refused is a failed row (openspec `conversation-trace`): its turn summary may not be shown.
+  if (isToolCallStep(row.step) && detail['refused'] === true) return true;
   return detail['result'] === false || severity === 'warning' || severity === 'critical';
 }
 

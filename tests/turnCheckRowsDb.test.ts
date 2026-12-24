@@ -1,0 +1,112 @@
+/**
+ * The check rows of one planner turn against a real database (openspec
+ * `code-gates`, "Checks reported by validate_tool_calls"): the engine's turn
+ * runner with hand-written calls instead of the model. Runs only through
+ * `npm run test:db` (or with DB_TESTS=1). The client is a paused test client
+ * and the run is held, so nothing is sent.
+ */
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import type { ToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
+
+const enabled = process.env['DB_TESTS'] === '1' || process.env['npm_lifecycle_event'] === 'test:db';
+
+describe('the check rows of a planner turn (DB)', { skip: enabled ? false : 'run with `npm run test:db` against the local database' }, () => {
+  let pool: typeof import('../src/db/pool.js')['pool'];
+  let clients: typeof import('../src/db/queries/clients.js');
+  let clientDocuments: typeof import('../src/db/queries/clientDocuments.js');
+  let messages: typeof import('../src/db/queries/messages.js');
+  let agentInstances: typeof import('../src/db/queries/agentInstances.js');
+  let plan: typeof import('../src/agents/declarationOfCapital/plan.js');
+  let userId = '';
+  let instanceId = '';
+  const stamp = Date.now();
+
+  type Row = { action: string; occurred_at: Date; detail: Record<string, unknown> };
+  /** The check rows and the tool steps of the client, in the order the database stamped them; waits for `count` rows. */
+  const rowsOf = async (clientId: string, count: number): Promise<Row[]> => {
+    const read = async () =>
+      (await pool.query<Row>(`SELECT action, occurred_at, detail FROM audit_events WHERE client_id = $1 AND (action LIKE 'validate\\_%' OR detail ? 'tool') ORDER BY occurred_at, id`, [clientId])).rows;
+    let rows = await read();
+    for (let i = 0; i < 40 && rows.length < count; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      rows = await read();
+    }
+    return rows;
+  };
+  const checksOf = (row: Row) => (row.detail['checks'] as { key: string; passed: boolean | null }[]).map((c) => [c.key, c.passed]);
+
+  before(async () => {
+    ({ pool } = await import('../src/db/pool.js'));
+    clients = await import('../src/db/queries/clients.js');
+    clientDocuments = await import('../src/db/queries/clientDocuments.js');
+    messages = await import('../src/db/queries/messages.js');
+    agentInstances = await import('../src/db/queries/agentInstances.js');
+    plan = await import('../src/agents/declarationOfCapital/plan.js');
+    const { rows } = await pool.query<{ id: string }>(`INSERT INTO users (email, name) VALUES ($1, 'turn check rows test') RETURNING id`, [`turn-rows-owner-${stamp}@test.invalid`]);
+    userId = rows[0]!.id;
+    instanceId = (await agentInstances.enableInstance(userId, 'declaration_of_capital')).id;
+    const waSenders = await import('../src/db/queries/waSenders.js');
+    await waSenders.upsertForInstance(instanceId, `+1557${String(stamp).slice(-7)}`);
+  });
+
+  after(async () => {
+    if (userId) await pool.query('DELETE FROM users WHERE id = $1', [userId]);
+    const { sendMessageQueue } = await import('../src/queue/sendMessageQueue.js');
+    const { redisConnection } = await import('../src/queue/connection.js');
+    await sendMessageQueue.close();
+    redisConnection.disconnect();
+    await pool.end();
+    // The event publisher keeps its own Redis connection.
+    setImmediate(() => process.exit());
+  });
+
+  test('a turn writes validate_tool_calls first, then the step of the call, then validate_message', async () => {
+    const said = 'יש לי חשבון בנק בהפועלים';
+    const phone = `+9725${String(stamp).slice(-8)}`;
+    const { id: clientId } = await clients.insert({ userId, agentInstanceId: instanceId, name: 'ישראל ישראלי', emailAddress: `turn-rows-${stamp}@test.invalid`, phone, agentFields: {}, paused: true, isTest: true });
+    await pool.query('UPDATE clients SET wa_phone = $2, wa_enabled = true WHERE id = $1', [clientId, phone]);
+    const message = (await messages.insertInboundIfNew(clientId, { channel: 'whatsapp', providerMessageId: `turn-rows-in-${stamp}`, subject: '', body: said, sentAt: new Date(Date.now() - 60_000) }))!;
+    const line = await clientDocuments.insert({ clientId, name: 'אישור יתרות בנק ליום 31.12.2025', typeKey: 'bank_balance', status: 'unresolved' });
+
+    const step = await plan.startRunWithoutModel(
+      { instance: await agentInstances.getById(instanceId), client: (await clients.getById(clientId))!, accountant: null, hints: { hold: true, trigger: 'client_message' } } as Parameters<typeof plan.startRunWithoutModel>[0],
+      async () => assert.fail('no file was received, so nothing is checked'),
+      null,
+    );
+
+    // Turn 1: the call is in the right form, and a rule of the tool refuses it (a required row needs an instance).
+    // The model loop stamps every call with its turn; the test writes the calls itself.
+    const refused: ToolCall = { name: 'set_required', turn: 1, args: { document_id: line.id, resolution: 'required', evidence_message_id: message.id, evidence_quote: said, proven_by_file_id: '' } };
+    const first = await step([refused]);
+    assert.equal(first.ended, false);
+    assert.match(first.results[0]!.output, /^refused: /);
+
+    // Turn 2: a tool that is not offered.
+    const second = await step([{ name: 'no_such_tool', turn: 2, args: {} }]);
+    assert.equal(second.ended, false);
+    assert.match(second.results[0]!.output, /^refused: /);
+
+    const rows = await rowsOf(clientId, 5);
+    assert.deepEqual(rows.map((r) => [r.action, r.detail['turn']]), [
+      ['validate_tool_calls', 1],
+      ['set_required', 1],
+      ['validate_message', 1],
+      ['validate_tool_calls', 2],
+      // A tool that does not exist has no step of its own.
+      ['validate_message', 2],
+    ]);
+    const [calls1, tool1, turn1, calls2, turn2] = rows as [Row, Row, Row, Row, Row];
+    // The check of the calls passed: the refusal is a rule of the tool, on the step of the call and in the list of the turn.
+    assert.equal(calls1.detail['result'], true);
+    assert.deepEqual(checksOf(calls1), [['tool_calls', true]]);
+    assert.equal(tool1.detail['refused'], true);
+    assert.equal(turn1.detail['result'], false);
+    assert.deepEqual(checksOf(turn1), [['tool_calls', true], ['business_rules', false]]);
+    // The unknown tool fails the check of the calls; its row names the tool, and the list of the turn keeps the same check.
+    assert.equal(calls2.detail['result'], false);
+    assert.deepEqual(checksOf(calls2), [['tool_calls', false]]);
+    assert.match(String(calls2.detail['reason']), /no_such_tool/);
+    assert.deepEqual(checksOf(turn2), [['tool_calls', false]]);
+  });
+});

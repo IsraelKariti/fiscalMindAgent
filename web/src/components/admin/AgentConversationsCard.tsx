@@ -11,7 +11,7 @@ import {
 import { displayClientName, formatTimestamp, formatUsd, LOCALE } from '../../format';
 import { useT } from '../../i18n';
 import { StepDetailModal, gateReasonOf, gateResultOf } from '../StepDetailModal';
-import { stepGlyph, stepKind } from '../stepGlyph';
+import { stepGlyph, stepKind, toolRefusalOf } from '../stepGlyph';
 import { fullPriceInputTokens } from '../tokens';
 
 type TimelineEntry =
@@ -229,6 +229,9 @@ function AdminStepRow({ step: s }: { step: AdminConversationStep }) {
   const [open, setOpen] = useState(false);
   const result = gateResultOf(s);
   const reason = gateReasonOf(s);
+  // A tool call the code refused: a red pill, and the reason without its "refused: " prefix.
+  const refusal = toolRefusalOf(s);
+  const shownReason = refusal !== null ? refusal || null : reason;
   return (
     <p
       className={`muted admin-timeline-step ${s.severity === 'critical' ? 'admin-timeline-critical' : ''}`}
@@ -243,7 +246,12 @@ function AdminStepRow({ step: s }: { step: AdminConversationStep }) {
             result: {String(result)}
           </span>
         )}
-        {reason && ` · ${reason}`}
+        {refusal !== null && (
+          <span className="badge badge-danger" style={{ marginInlineStart: 6 }} title={t.toolStepRefusedTitle}>
+            refused
+          </span>
+        )}
+        {shownReason && ` · ${shownReason}`}
       </button>
       {open && <StepDetailModal step={s} onClose={() => setOpen(false)} />}
     </p>

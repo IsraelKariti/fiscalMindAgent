@@ -19,7 +19,7 @@ import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import { previewKind } from './attachmentPreview';
 import { pdfThumbnail } from './pdfThumbnail';
 import { CallDetailModal } from './admin/AdminLlmCalls';
-import { stepGlyph, stepKind } from './stepGlyph';
+import { stepGlyph, stepKind, toolRefusalOf } from './stepGlyph';
 import { ConfirmModal } from './ConfirmModal';
 import { FileViewModal } from './FileViewModal';
 import { pausedLine } from './pausedView';
@@ -276,7 +276,9 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const result = gateResultOf(s);
-  const reason = gateReasonOf(s);
+  // A tool call the code refused: a red pill says so, and the reason comes without its "refused: " prefix.
+  const refusal = toolRefusalOf(s);
+  const reason = refusal !== null ? refusal || null : gateReasonOf(s);
   // A platform email to the accountant (openspec `conversation-trace`) shows
   // an envelope and its subject in the muted slot; a refused one is a warning row.
   const accountantEmail = isAccountantEmailStep(s);
@@ -300,6 +302,11 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
         <span className="muted timeline-trace-time" dir="rtl">{formatTimestamp(s.occurredAt)}</span>
         <span className="mono">{s.action}</span>
         {result !== null && <span className={`badge ${result ? 'badge-success' : 'badge-danger'}`}>result: {String(result)}</span>}
+        {refusal !== null && (
+          <span className="badge badge-danger" title={t.toolStepRefusedTitle}>
+            refused
+          </span>
+        )}
         {reason && <span className="muted timeline-trace-reason">{reason}</span>}
         {subject && (
           <span className="muted timeline-trace-reason" dir="auto">

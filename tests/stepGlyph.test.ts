@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { ANNUAL_REPORT_TOOL_STEPS, isPlannerToolStep, PLANNER_TOOL_STEP_LABELS, stepGlyph, stepKind } from '../web/src/components/stepGlyph.js';
+import { ANNUAL_REPORT_TOOL_STEPS, isPlannerToolStep, PLANNER_TOOL_STEP_LABELS, stepGlyph, stepKind, toolRefusalOf } from '../web/src/components/stepGlyph.js';
 import { stepSummaryOf } from '../web/src/components/stepSummary.js';
 import { ANNUAL_REPORT_TOOL_NAMES } from '../src/agents/annualReport/tools/names.js';
 import { ALL_TOOL_NAMES } from '../src/agents/declarationOfCapital/decisionTools.js';
@@ -38,6 +38,18 @@ test('stepKind: a tool call, a check, a recorded event, a code action, an email,
   assert.equal(stepKind({ action: 'tie_file', severity: 'critical' }), 'critical');
   // The icon is the icon of the kind: a check and an event keep the shield.
   assert.equal(stepGlyph({ action: 'document.resolved', severity: 'info' }), stepGlyph({ action: 'validate_message', severity: 'info' }));
+});
+
+// A tool call the code refused gets a red "refused" pill on its trace row, and the reason without the prefix.
+test('toolRefusalOf: the reason of a refused tool call, null for a call that ran and for other rows', () => {
+  const refused = { tool: 'set_required', applied: false, refused: true, refusal: 'required resolution needs at least one instance', reason: 'refused: required resolution needs at least one instance' };
+  assert.equal(toolRefusalOf({ action: 'set_required', detail: refused }), 'required resolution needs at least one instance');
+  // An older row without the bare text: the prefix of the reason is cut.
+  assert.equal(toolRefusalOf({ action: 'tie_file', detail: { refused: true, reason: 'refused: the papers differ' } }), 'the papers differ');
+  assert.equal(toolRefusalOf({ action: 'set_required', detail: { tool: 'set_required', applied: true } }), null);
+  assert.equal(toolRefusalOf({ action: 'conclude' }), null);
+  // A check row is not a tool call: its own result badge says it failed.
+  assert.equal(toolRefusalOf({ action: 'validate_message', detail: { result: false, refused: true } }), null);
 });
 
 test('a critical row and an accountant email keep their own marks', () => {

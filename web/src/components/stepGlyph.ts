@@ -94,6 +94,20 @@ export function stepKind(step: { action: string; severity: string; detail?: Reco
   return CHECK_STEP.test(step.action) || typeof step.detail?.['result'] === 'boolean' ? 'check' : 'event';
 }
 
+/**
+ * The refusal of a tool-call step the code refused (toolStepDetails.ts
+ * `refusedDetail`): the reason the model was given, without the "refused: "
+ * prefix. Null for a call that ran, and for a row that is not a tool call.
+ * The trace row shows it as a red "refused" pill and the reason beside it.
+ */
+export function toolRefusalOf(step: { action: string; detail?: Record<string, unknown> | null }): string | null {
+  if (!isPlannerToolStep(step.action) || step.detail?.['refused'] !== true) return null;
+  const refusal = step.detail['refusal'];
+  if (typeof refusal === 'string' && refusal !== '') return refusal;
+  const reason = step.detail['reason'];
+  return typeof reason === 'string' ? reason.replace(/^refused: /, '') : '';
+}
+
 const KIND_GLYPHS: Record<StepKind, string> = { critical: '⛔', accountant_email: '✉️', tool_call: '🛠️', code_action: '⚙️', check: '🛡️', event: '🛡️' };
 
 export function stepGlyph(step: { action: string; severity: string }, accountantEmail = false): string {

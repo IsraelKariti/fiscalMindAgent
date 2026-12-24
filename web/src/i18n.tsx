@@ -1877,6 +1877,8 @@ const he = {
     critical: 'אירוע קריטי',
   } as Record<string, string>,
   llmCallKindLabel: 'קריאה למודל שפה',
+  // The tooltip of the red "refused" pill on a tool-call row.
+  toolStepRefusedTitle: 'הקוד דחה את הקריאה לכלי: הפעולה לא בוצעה, והמודל קיבל את הסיבה',
   stepCopyLink: 'העתקת קישור',
   stepCopyDetails: 'העתקת פרטים',
   stepNotFound: 'השלב לא נמצא',

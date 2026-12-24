@@ -34,6 +34,11 @@ The result of an accepted add call SHALL name the id of the row it created, whet
 - **WHEN** a turn holds a `required` decision and one add call with no file, and no file attach
 - **THEN** the result of the add call is `created "<name>" — document id <id>`, and the trace holds a step of the add call
 
+#### Scenario: An item that code names after the company of its file
+
+- **WHEN** a turn holds a `required` decision that cites a file that proves its own item, and one add call that gives the item another name than the one code builds from the file
+- **THEN** the result of the add call names the row that was made and the outcome of the file check, and never says that no row was created
+
 ### Requirement: The AI tests of the declaration of capital planner judge a run turn by turn
 
 The AI tests of the declaration of capital planner SHALL judge the calls of every turn with the same checks the app uses, before the model's next turn, and SHALL answer each call with the real result text or the real refusal text. An accepted change SHALL be visible to the checks of the next turns: a row decided as required, an item added, a row removed, a company set, a cost or vehicle details recorded, a file attached. Only the outcome of a file check MAY be a fixed text of the test case (approved unless the case says otherwise); a test case that sets a fixed result for a tool SHALL be refused when the cases are loaded. The message judge, a model, does not run in the AI tests.

@@ -142,6 +142,8 @@ export function startCapitalRun(input: CapitalRunInput): CapitalRun {
   const noteResolution = (resolution: NormalizedChanges['resolutions'][number]): void => {
     changes.resolutions = [...changes.resolutions.filter((r) => r.documentId !== resolution.documentId), resolution.resolution === 'required' ? { ...resolution, instances: [...resolution.instances] } : resolution];
   };
+  /** The items this run created, by the id of their row: a cost or vehicle details recorded on such a row in a later turn count as stated on the new item. */
+  const createdItems = new Map<string, NormalizedChanges['addedInstances'][number]['instances'][number]>();
   const noteAddition = (addition: NormalizedChanges['addedInstances'][number], typeKey: string | null): void => {
     const opened = changes.resolutions.find((r) => r.resolution === 'required' && stored(r.documentId)?.type_key === typeKey);
     if (opened?.resolution === 'required') opened.instances.push(...addition.instances);
@@ -160,6 +162,7 @@ export function startCapitalRun(input: CapitalRunInput): CapitalRun {
     const instanceNameOf = (rowId: string) => turn.createdWithFiles.find((c) => c.row.id === rowId)?.instanceName;
     const noteCreated = (rows: ClientDocumentRow[], instances: NormalizedChanges['addedInstances'][number]['instances'], anchorId: string): void => {
       rows.forEach((row, i) => {
+        if (instances[i]) createdItems.set(row.id, instances[i]);
         turn.createdWithFiles.push({ row, fileIds: instances[i]?.fileIds ?? [], anchorId, instanceName: instances[i]?.name ?? row.name });
         const cost = instances[i]?.statedCost;
         if (cost) turn.createdStated.push({ row, cost });
@@ -262,7 +265,9 @@ export function startCapitalRun(input: CapitalRunInput): CapitalRun {
       if (applied) {
         Object.assign(row, { status: 'stated', resolution_evidence: { source: 'chat', message_id: cost.evidence.message_id, quote: cost.evidence.quote, amount: cost.amount, currency: cost.currency } });
         turn.applied += 1;
-        if (decision) changes.statedCosts.push(decision);
+        const item = decision ? createdItems.get(documentId) : undefined;
+        if (item) item.statedCost = cost;
+        else if (decision) changes.statedCosts.push(decision);
       }
       answer(call, stateCostDetail(call!, (id) => docName(id) ?? costNames.get(id), { documentId, applied }));
     }
@@ -296,7 +301,9 @@ export function startCapitalRun(input: CapitalRunInput): CapitalRun {
       if (applied) {
         Object.assign(row, { status: 'stated', resolution_evidence: evidence });
         turn.applied += 1;
-        if (target.decision) changes.statedVehicles.push(target.decision);
+        const item = target.decision ? createdItems.get(target.documentId) : undefined;
+        if (item) item.statedVehicle = target.statement;
+        else if (target.decision) changes.statedVehicles.push(target.decision);
       }
       answer(
         target.call,
@@ -322,7 +329,9 @@ export function startCapitalRun(input: CapitalRunInput): CapitalRun {
     const steps: { call: ParsedToolCall; detail: Record<string, unknown> }[] = [];
     for (const call of calls) {
       if (call.name !== 'add_instance' || results.get(call)?.startsWith(REFUSED)) continue;
-      const made = turn.createdWithFiles.find((c) => !used.has(c.row.id) && c.anchorId === anchorIdOf(call) && c.instanceName === call.args.name);
+      const made =
+        turn.createdWithFiles.find((c) => !used.has(c.row.id) && c.anchorId === anchorIdOf(call) && c.instanceName === call.args.name) ??
+        turn.createdWithFiles.find((c) => !used.has(c.row.id) && c.anchorId === anchorIdOf(call));
       if (made) used.add(made.row.id);
       steps.push({
         call,

@@ -18,6 +18,7 @@ const { buildReport } = await import('./report.js');
 
 interface StoredRow {
   stage: string;
+  model: string;
   caseId: string;
   output: unknown;
   pass: boolean;
@@ -28,7 +29,11 @@ interface StoredRow {
 
 const args = process.argv.slice(2);
 const inFile = path.resolve(args.includes('--in') ? args[args.indexOf('--in') + 1]! : path.join(HERE, 'results', 'latest.json'));
-const run = JSON.parse(fs.readFileSync(inFile, 'utf8')) as { ranAt: string; results: StoredRow[] };
+const run = JSON.parse(fs.readFileSync(inFile, 'utf8')) as {
+  ranAt: string;
+  results: StoredRow[];
+  summary?: Record<string, Record<string, { total: number; passed: number; passRate: number | null; correctedRefusals?: number }>>;
+};
 
 const stages = new Map<string, ReturnType<typeof loadStage>>();
 let changed = 0;
@@ -46,6 +51,15 @@ for (const row of run.results) {
   const pass = checks.every((x) => x.pass);
   if (pass !== row.pass) changed += 1;
   Object.assign(row, { checks, info, pass, notes: c.notes ?? null });
+}
+// The totals of a model follow its verdicts: what passed, and the refusals it put right (planner).
+for (const [stage, byModel] of Object.entries(run.summary ?? {})) {
+  for (const [model, total] of Object.entries(byModel)) {
+    const rows = run.results.filter((r) => r.stage === stage && r.model === model);
+    total.passed = rows.filter((r) => r.pass).length;
+    total.passRate = total.total > 0 ? total.passed / total.total : null;
+    total.correctedRefusals = rows.reduce((n, r) => n + (((r.info as { corrected_refusals?: unknown[] } | null)?.corrected_refusals ?? []).length), 0);
+  }
 }
 const json = JSON.stringify(run, null, 2);
 fs.writeFileSync(inFile, json);

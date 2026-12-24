@@ -19,4 +19,5 @@
 - [x] 3.2 `evals/README.md`, the `add-eval-case` and `run-evals` skills, `docs/agents.md`: the declaration of capital tests judge turn by turn; what `tool_results` means now.
 - [x] 3.3 `npm run typecheck`, `npm test`, `npm run test:db`.
 - [x] 3.5 Found while building, the app: the list state is built again after every list change; an add call always gets its step and the id of its row; `buildIntakeState` in its own file; a database test for both.
-- [ ] 3.4 Ask the owner before the paid `planner` AI tests; after a yes run them on the configured model and compare with the re-judged counts of 1.6: pass count, and the total of corrected refusals.
+- [x] 3.6 Found by the paid run: an add call whose item code renamed is answered with its row (app, with a database test); details recorded on a new item one turn later count with that item (the judging of the tests); `evals:rejudge` updates the totals of the file.
+- [x] 3.4 Ask the owner before the paid `planner` AI tests; after a yes run them on the configured model and compare with the re-judged counts of 1.6: pass count, and the total of corrected refusals.

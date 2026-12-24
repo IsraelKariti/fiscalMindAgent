@@ -1235,6 +1235,12 @@ function capitalExecutor(c: DecideCase, inputs: ReturnType<typeof decideInputs>)
   };
 }
 
+/** For the tests: hand-written turns of a declaration of capital case, each answered as the model would be answered. */
+export function playCapitalCase(c: unknown, ctx: unknown, turns: readonly (readonly ToolCall[])[]): string[][] {
+  const run = capitalRunOf(c as DecideCase, decideInputs(c as DecideCase, ctx as DecideCtx));
+  return turns.map((calls) => run.step(calls).results.map((r) => r.output));
+}
+
 /** Plays the stored calls of a declaration of capital run through the same turns again and reads the end state. */
 function replayCapitalRun(c: DecideCase, inputs: ReturnType<typeof decideInputs>, calls: readonly ToolCall[]): JudgedRun & { corrected: string[] } {
   const run = capitalRunOf(c, inputs);

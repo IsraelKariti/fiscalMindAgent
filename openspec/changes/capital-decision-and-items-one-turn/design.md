@@ -99,6 +99,22 @@ The same four cases changed in both, all from pass to fail, and in each the app 
 
 A stored run cannot show a correction: its model was answered with the old fixed texts. So these numbers are a lower bound. A live run gives the model the real refusal, and it may put the call right.
 
+### 7. The paid run (2026-12-24, Claude Haiku 5.5, 99 cases, $0.35)
+
+Stored in `evals/results/planner-haiku-5-5-one-turn.json`.
+
+- **The wording works.** No declaration of capital case sent a `required` decision without its items in the same turn. `dec_03` and `dec_66` pass at the first try, with no refusal.
+- **82 of 99 pass.** The run before (`refusal-notes`), judged the same way, passed 76 of 98.
+- **13 refusals were put right**, in 7 cases: lost turns that the old judging could not see. `dec_17` alone lost 6 (one file that proves its item was given two items).
+- The cases that passed before and fail now (`dec_08`, `dec_13`, `dec_44`, `dec_53`, `ar_07`, `ar_08`) fail on checks this change does not touch (wording of the message, number of questions, the ending).
+
+The run found two more faults, both fixed and covered by tests:
+
+- **The app, a file that proves its item** (`dec_35`). Code names such an item after the company of the file, not after the name the model sent. The add call was then matched to its row by name, found nothing, and was answered "no change: the row was not created", though the row was made and the file attached. The model added the item again and lost three turns. Fixed in `recordAddInstanceSteps`: a call with no row of its name takes the next row made under its anchor. `dec_35` still fails in the stored run, because its model read the wrong answer; only a new run of the case can show the fix.
+- **The judging of the tests** (`dec_26`, `dec_32`). Vehicle details recorded one turn after the item was added, by the id of its row, were counted as details of an old row, so `new_instance_stated_vehicles` failed. Now a cost or vehicle details recorded on a row this run created count with that item. The stored run was judged again (free): 80 became 82.
+
+Still open, not part of this change: the vehicle flow. The model adds the vehicle item in one turn and records its details in the next turn by the item's name; the app refuses (a name works only in the turn of its add call). In this run the model put it right in two of three cases (`dec_34` failed).
+
 ## Risks / Trade-offs
 
 - [The in-memory apply step differs from the database apply step] → it reuses the app's judge functions and result texts, and only writes rows in memory; unit tests play fixed call lists through it and compare with what the app's rules say (the production case of two turns, a second item in a later turn, a removed row, a refused attach).

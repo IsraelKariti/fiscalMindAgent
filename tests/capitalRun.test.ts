@@ -22,7 +22,7 @@ process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
 
 const { startCapitalRun } = await import('../evals/capitalRun.js');
 const { parseFileCheck } = await import('../evals/annualRun.js');
-const { loadStage, withoutFixedResults } = await import('../evals/stages.js');
+const { loadStage, playCapitalCase, withoutFixedResults } = await import('../evals/stages.js');
 const { CAPITAL_TOOLS } = await import('../src/agents/declarationOfCapital/capitalTools.js');
 const { buildIntakeState } = await import('../src/agents/declarationOfCapital/intakeState.js');
 const { checkOfRefusal } = await import('../src/agents/shared/checkFailure.js');
@@ -206,11 +206,13 @@ describe('a declaration of capital case of the AI tests', () => {
     args: { anchor_document_id: 'doc-bank_balance', name: 'אישור יתרות ליום 31.12.2025 — בנק הפועלים', description: '', already_provided: false, file_ids: [], paper_key: '', ...quote, proven_by_file_id: '' },
   };
   const reply = say('תודה. אשמח לקבל אישור יתרות מבנק הפועלים.');
-  async function judge(...turns: ToolCall[][]): Promise<{ failed: string[]; info: Record<string, unknown> }> {
-    const calls = turns.flatMap((made, i) => made.map((c) => ({ ...c, turn: i + 1 })));
-    const { checks, info } = await stage.judge(BANK as never, { calls, texts: [], turns: turns.length, ended: 'terminal' }, ctx);
-    return { failed: checks.filter((c) => !c.pass).map((c) => c.key), info: info as Record<string, unknown> };
+  async function judgeCase(c: unknown, turns: ToolCall[][]): Promise<{ failed: string[]; info: Record<string, unknown> }> {
+    const calls = turns.flatMap((made, i) => made.map((k) => ({ ...k, turn: i + 1 })));
+    const { checks, info } = await stage.judge(c as never, { calls, texts: [], turns: turns.length, ended: 'terminal' }, ctx);
+    return { failed: checks.filter((k) => !k.pass).map((k) => k.key), info: info as Record<string, unknown> };
   }
+  const judge = (...turns: ToolCall[][]) => judgeCase(BANK, turns);
+  const caseOf = (id: string) => (cases as unknown as { id: string }[]).find((c) => c.id === id)!;
 
   it('the decision and its item in one turn pass every check', async () => {
     const { failed, info } = await judge([decideBank, addBank], [reply]);
@@ -230,6 +232,48 @@ describe('a declaration of capital case of the AI tests', () => {
     const { failed, info } = await judge([decideBank], [decideBank, addBank], [reply]);
     assert.deepEqual(failed, ['corrected_refusals']);
     assert.equal((info.corrected_refusals as string[]).length, 1);
+  });
+
+  it('vehicle details recorded one turn after the item was added, by the id of its row, count as stated on the new item', async () => {
+    const said = { evidence_message_id: 'msg-4', evidence_quote: 'את הקבלה של הרכב אין לי', proven_by_file_id: '' };
+    const addCar: ToolCall = {
+      name: 'add_required_document_to_client_list',
+      args: { anchor_document_id: 'doc-car-licence', name: 'הצהרת הלקוח על הרכב - מאזדה 3', description: '', already_provided: false, file_ids: [], paper_key: 'vehicle_declaration', ...said },
+    };
+    const removeReceipt: ToolCall = { name: 'remove_document_from_client_list', args: { document_id: 'doc-car-receipt', ...said } };
+    const details = (target: { document_id: string; instance_name: string }): ToolCall => ({
+      name: 'record_vehicle_details_stated_by_client',
+      args: { ...target, manufacturer: '', model: '', production_year: 0, license_plate: '', purchase_cost: 85000, currency: 'ILS', evidence_message_id: 'msg-4', evidence_quote: 'שילמתי עליו 85,000 ש"ח' },
+    });
+    const thanks = say('תודה ישראל! רשמתי את עלות הרכישה: 85,000 ש"ח. את רישיון הרכב אפשר לצרף כאן בשיחה.');
+
+    // The add result names the id of the new row; the next turn records the details on that id.
+    const [first] = playCapitalCase(caseOf('dec_26'), ctx, [[addCar, removeReceipt]]);
+    assert.match(first![0]!, /— document id eval-row-1$/);
+    const byId = await judgeCase(caseOf('dec_26'), [[addCar, removeReceipt], [details({ document_id: 'eval-row-1', instance_name: '' })], [thanks]]);
+    assert.deepEqual(byId.failed, []);
+
+    // By the name of the item, one turn late: refused, as in the app. Put right by the id, the case passes with one corrected refusal.
+    const byName = await judgeCase(caseOf('dec_26'), [
+      [addCar, removeReceipt],
+      [details({ document_id: '', instance_name: 'הצהרת הלקוח על הרכב - מאזדה 3' })],
+      [details({ document_id: 'eval-row-1', instance_name: '' })],
+      [thanks],
+    ]);
+    assert.deepEqual(byName.failed, []);
+    assert.equal((byName.info.corrected_refusals as string[]).length, 1);
+  });
+
+  it('an item that a file proves is named by code after the company of the file, and its add call still names the row', () => {
+    const proof = { evidence_message_id: '', evidence_quote: '', proven_by_file_id: 'file-phoenix' };
+    const decideFund: ToolCall = { name: 'decide_if_document_type_is_required', args: { document_id: 'doc-study', resolution: 'required', ...proof } };
+    const addFund: ToolCall = {
+      name: 'add_required_document_to_client_list',
+      args: { anchor_document_id: 'doc-study', name: 'קרן השתלמות בהפניקס - אישור מס להצהרת הון ליום 31.12.2025', description: '', already_provided: false, file_ids: ['file-phoenix'], paper_key: '', ...proof },
+    };
+    const [first] = playCapitalCase(caseOf('dec_35'), ctx, [[decideFund, addFund]]);
+    assert.equal(first![0], 'resolved required · 1 rows — document ids doc-study');
+    assert.match(first![1]!, /^created ".+" · 1 file — document id doc-study · verification: APPROVED/);
   });
 
   it('a case that sets a fixed tool result is refused when the cases are loaded', () => {

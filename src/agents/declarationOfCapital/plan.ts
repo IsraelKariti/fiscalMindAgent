@@ -1866,9 +1866,11 @@ function recordAddInstanceSteps(run: PlanRun, changes: ChecklistChanges, newRowF
     if (call.name !== 'add_instance') continue;
     // A call the checks refused has its step and its refusal text already.
     if (run.turnResults.get(call)?.startsWith('refused: ')) continue;
-    const created = changes.createdWithFiles.find(
-      (c) => !used.has(c.row.id) && (c.call ? c.call === call : c.anchorId === anchorIdOf(call) && c.instanceName === call.args.name),
-    );
+    const created =
+      changes.createdWithFiles.find((c) => !used.has(c.row.id) && (c.call ? c.call === call : c.anchorId === anchorIdOf(call) && c.instanceName === call.args.name)) ??
+      // Code may give the item another name than the call did (a self-evident file names it by the company of the file):
+      // the next row made under the same anchor is then the row of this call.
+      changes.createdWithFiles.find((c) => !used.has(c.row.id) && !c.call && c.anchorId === anchorIdOf(call));
     if (created) used.add(created.row.id);
     recordToolStep(
       run,

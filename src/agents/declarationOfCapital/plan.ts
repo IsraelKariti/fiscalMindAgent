@@ -28,7 +28,7 @@ import { syncMondayDocumentsStatus } from '../shared/mondayStatusSync.js';
 import { capitalClientTaxYear } from '../shared/taxYear.js';
 import { getCatalogType } from './catalog.js';
 import { approvedPropertyFilesOf, provenFactsLine, provenFactsOf } from './provenFacts.js';
-import { selfEvidentFilesOf } from './selfEvidentFiles.js';
+import { buildIntakeState } from './intakeState.js';
 import { readSpouse } from './spouseIdentity.js';
 import { mergeVehicleEvidence, vehicleEvidenceOf } from './vehicleDeclaration.js';
 import { replacementOfRetirement } from './retirementReplacement.js';
@@ -727,7 +727,11 @@ async function runChecklistUnits(run: PlanRun, ctx: DecisionContext, checks: Gat
 async function runTies(run: PlanRun, ctx: DecisionContext): Promise<void> {
   const tieCalls = run.calls.filter((c) => c.name === 'tie_file' || c.name === 'mark_collected');
   const createdWithFiles = run.turnChanges.createdWithFiles.some((c) => c.fileIds.length > 0);
-  if (tieCalls.length === 0 && !createdWithFiles) return;
+  if (tieCalls.length === 0 && !createdWithFiles) {
+    // No file to attach: every add call of the turn still gets its step, and its result names the row it created.
+    recordAddInstanceSteps(run, run.turnChanges, { pairs: [], refused: [] });
+    return;
+  }
   await collectAndVerify(run, judgeTies(tieCalls, ctx), run.turnChanges);
 }
 
@@ -777,8 +781,9 @@ async function collectAndVerify(run: PlanRun, changes: Pick<NormalizedChanges, '
   for (const step of run.pendingSteps) {
     const documentId = typeof step.detail.endedUnderId === 'string' ? step.detail.endedUnderId : typeof step.detail.documentId === 'string' ? step.detail.documentId : undefined;
     const verdict = verdictOf(documentId);
-    // A standalone step names the next step itself (nextStep.ts), and a document it added by its id.
-    const result = tieResultText(step.detail, verdict, run.heldSteps ? { outcome: toolResultText(step.call, step.detail), advice: false } : {});
+    // The line before the verdict is the result of the call itself, so an add call names the id of its row here too.
+    // A standalone step names the next step itself (nextStep.ts).
+    const result = tieResultText(step.detail, verdict, { outcome: toolResultText(step.call, step.detail), ...(run.heldSteps ? { advice: false } : {}) });
     const detail = { ...step.detail, ...(verdict && verdict.outcome !== 'none' ? { verdict: verdict.outcome, ...(verdict.reasons.length > 0 ? { verdictReasons: verdict.reasons } : {}) } : {}), result };
     run.turnResults.set(step.call, result);
     run.turnDetails.set(step.call, detail);
@@ -1266,53 +1271,6 @@ function lastInboundWhatsAppAt(history: readonly MessageRow[]): Date | null {
  * Intake: what the validator lets the model resolve, and whether every row
  * is settled (the goal may complete then — openspec `declaration-completion`).
  */
-function buildIntakeState(
-  client: ClientRow,
-  history: readonly MessageRow[],
-  documents: readonly ClientDocumentRow[],
-  files: readonly ClientFileRow[],
-): IntakeDecisionState {
-  // The model quotes from the sanitized transcript it reads (bidi/zero-width
-  // chars stripped, fences defanged) — validate against that same view, or
-  // legitimate quotes of messages with invisible characters would never match.
-  const inboundTexts = new Map(
-    history
-      .filter((m) => m.direction === 'inbound')
-      .map((m) => [m.id, `${sanitizeInline(m.subject ?? '', 300)}\n${sanitizeUntrusted(m.body, 10_000)}`] as const),
-  );
-  return {
-    resolvable: documents
-      .filter((d) => d.status === 'unresolved' || d.status === 'not_required')
-      .map((d) => ({
-        id: d.id,
-        status: d.status as 'unresolved' | 'not_required',
-        typeKey: d.type_key,
-        multiInstance: (d.type_key ? getCatalogType(d.type_key)?.multiInstance : undefined) ?? false,
-      })),
-    // Already-resolved catalog rows: anchors for added_instances (ladder
-    // escalations, late discoveries) and targets for retired_documents.
-    typedRows: documents
-      .filter((d) => d.type_key !== null && d.status !== 'unresolved' && d.status !== 'not_required')
-      .map((d) => ({
-        id: d.id,
-        name: d.name,
-        status: d.status,
-        typeKey: d.type_key,
-        multiInstance: getCatalogType(d.type_key as string)?.multiInstance ?? false,
-        paperKey: d.paper_key,
-      })),
-    inboundTexts,
-    withheldMessageIds: new Set(history.filter((m) => m.direction === 'inbound' && m.blocked != null).map((m) => m.id)),
-    // The approved property papers the planner may cite instead of a quote
-    // (openspec `real-estate-goal-driven-clarification`).
-    approvedPropertyFiles: approvedPropertyFilesOf(documents),
-    // Reports of a known institution in the client's or spouse's name that may
-    // create their own item without a quote (openspec `unlisted-files`).
-    selfEvidentFiles: selfEvidentFilesOf(files, { clientName: client.name, spouse: readSpouse(client.agent_fields) }),
-    allSettled: isListSettled(documents),
-  };
-}
-
 /**
  * The planner run: builds the prompt from the snapshot, runs the tool loop
  * (decide; executeTurn judges and executes every turn), and bills the tokens
@@ -1824,6 +1782,8 @@ async function settleChecklistChanges(run: PlanRun, changes: ChecklistChanges): 
   const { clientId } = run;
   if (changes.applied > 0) {
     run.documents = await clientDocuments.listForClient(clientId);
+    // The checks of the next turn read the list as it is now: a row decided in this turn is a decided row there.
+    run.intake = buildIntakeState(run.client, run.history, run.documents, run.files);
     publishClientUpdated(clientId);
     logger.info('intake changes applied', { clientId, count: changes.applied });
   }
@@ -1904,6 +1864,8 @@ function recordAddInstanceSteps(run: PlanRun, changes: ChecklistChanges, newRowF
   const used = new Set<string>();
   for (const call of run.calls) {
     if (call.name !== 'add_instance') continue;
+    // A call the checks refused has its step and its refusal text already.
+    if (run.turnResults.get(call)?.startsWith('refused: ')) continue;
     const created = changes.createdWithFiles.find(
       (c) => !used.has(c.row.id) && (c.call ? c.call === call : c.anchorId === anchorIdOf(call) && c.instanceName === call.args.name),
     );

@@ -152,6 +152,8 @@ export interface ModelSummary {
   cachedTokens: number;
   costUsd: number | null;
   unpriced: number;
+  /** Planner cases: how many refusals the model put right across the cases (openspec `planner-answer-tools`): turns that a run lost. 0 for a stage that counts none. */
+  correctedRefusals: number;
 }
 
 export interface RunFile {
@@ -190,9 +192,11 @@ export function summarize(results: ResultRow[]): Record<string, Record<string, M
     const b = (byModel[r.model] ??= {
       total: 0, passed: 0, passRate: null, errors: 0,
       latencyMs: { avg: null, p50: null, p90: null, min: null, max: null },
-      inputTokens: 0, outputTokens: 0, thinkingTokens: 0, cachedTokens: 0, costUsd: 0, unpriced: 0, latencies: [],
+      inputTokens: 0, outputTokens: 0, thinkingTokens: 0, cachedTokens: 0, costUsd: 0, unpriced: 0, correctedRefusals: 0, latencies: [],
     });
     b.total += 1;
+    const corrected = r.info?.['corrected_refusals'];
+    if (Array.isArray(corrected)) b.correctedRefusals += corrected.length;
     if (r.pass) b.passed += 1;
     if (r.error) b.errors += 1;
     b.inputTokens += r.inputTokens ?? 0;
@@ -332,6 +336,7 @@ for (const [stageName, byModel] of Object.entries(run.summary)) {
     console.log(
       `  ${model.padEnd(24)} ${String(b.passed).padStart(2)}/${b.total}  avg ${String(l.avg ?? '-').padStart(6)}ms p50 ${String(l.p50 ?? '-').padStart(6)}ms p90 ${String(l.p90 ?? '-').padStart(6)}ms min ${String(l.min ?? '-').padStart(6)}ms max ${String(l.max ?? '-').padStart(6)}ms  in ${String(b.inputTokens).padStart(7)}  out ${String(b.outputTokens).padStart(6)}  think ${String(b.thinkingTokens).padStart(6)}  ${b.costUsd == null ? 'cost n/a' : `$${b.costUsd.toFixed(4)}`}${b.errors ? `  errors ${b.errors}` : ''}`,
     );
+    if (b.correctedRefusals > 0) console.log(`  ${''.padEnd(24)} corrected refusals: ${b.correctedRefusals} (calls the checks refused and the model then put right)`);
   }
 }
 const reportFile = await buildReport(outFile, path.join(path.dirname(outFile), 'report.html'));

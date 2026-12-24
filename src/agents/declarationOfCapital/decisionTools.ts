@@ -165,7 +165,7 @@ const INTAKE_TOOLS: DecisionTool[] = [
     name: 'set_required',
     doesHe: 'קובע לפי דברי הלקוח אם סוג מסמך שעוד לא הוכרע נדרש או לא נדרש.',
     description:
-      "Settle an unresolved catalog row on the client's explicit words: required (then add_instance for each concrete item) or not_required. For required only, a self-evident file (its content analysis says so) may stand instead of the quote: then exactly one of the evidence pair or proven_by_file_id is non-empty.",
+      "Settle an unresolved catalog row on the client's explicit words: required or not_required. A required decision is sent in the same turn as one add_instance call for each concrete item of the row: sent alone, with no add_instance call in its turn, it is refused. For required only, a self-evident file (its content analysis says so) may stand instead of the quote: then exactly one of the evidence pair or proven_by_file_id is non-empty.",
     params: z
       .object({
         document_id: z.string(),

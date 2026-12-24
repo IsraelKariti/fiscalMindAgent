@@ -22,9 +22,7 @@ import {
   type FormResolvableRow,
 } from '../src/agents/declarationOfCapital/formIntakeRules.js';
 import { CAPITAL_DOCUMENT_CATALOG, getCatalogType } from '../src/agents/declarationOfCapital/catalog.js';
-import { approvedPropertyFilesOf, provenFactsLine, provenFactsOf } from '../src/agents/declarationOfCapital/provenFacts.js';
-import { selfEvidentFilesOf } from '../src/agents/declarationOfCapital/selfEvidentFiles.js';
-import { readSpouse } from '../src/agents/declarationOfCapital/spouseIdentity.js';
+import { provenFactsLine, provenFactsOf } from '../src/agents/declarationOfCapital/provenFacts.js';
 import { buildAnalysisCall } from '../src/agents/declarationOfCapital/analyzeFile.js';
 import { CapitalFileAnalysisSchema, fileAnalysisSchemaFor, validateClassification, type FileAnalysis } from '../src/agents/declarationOfCapital/analyzeFileRules.js';
 import { identifyInstitution } from '../src/agents/declarationOfCapital/institutions.js';
@@ -42,8 +40,10 @@ import {
 import { resolveDocumentOwners } from '../src/agents/declarationOfCapital/spouseIdentity.js';
 import { buildDecisionCall } from '../src/agents/declarationOfCapital/decide.js';
 import { allowedDocumentFetchActions, type DecisionContext, type IntakeDecisionState } from '../src/agents/declarationOfCapital/decisionSchema.js';
-import { judgeRun, questionnaireGoalState, type JudgedRun, type RunEndingKind } from '../src/agents/declarationOfCapital/decisionJudge.js';
+import type { JudgedRun, RunEndingKind } from '../src/agents/declarationOfCapital/decisionJudge.js';
 import { parseFileCheck, startAnnualRun, type AnnualRun, type AnnualRunOutcome } from './annualRun.js';
+import { startCapitalRun, type CapitalRun } from './capitalRun.js';
+import { buildIntakeState } from '../src/agents/declarationOfCapital/intakeState.js';
 import { profileOrCapital } from '../src/agents/shared/collectorProfile.js';
 import { openQuestions, type GivenAnswer, type QuestionnaireState } from '../src/agents/annualReport/questionnaire.js';
 import {
@@ -63,7 +63,8 @@ import { env } from '../src/config/env.js';
 import { zonedTimeToUtc } from '../src/util/time.js';
 import type { LlmCallPurpose } from '../src/llm/modelCatalog.js';
 import type { LlmCallSpec, LlmToolCall } from '../src/llm/llmCall.js';
-import { isReminderTool, isTerminalTool, offeredName, sharedNameOf, type DecisionTool, type DecisionToolName } from '../src/agents/declarationOfCapital/decisionTools.js';
+import { isReminderTool, offeredName, sharedNameOf, type DecisionToolName } from '../src/agents/declarationOfCapital/decisionTools.js';
+import type { TieVerdict } from '../src/agents/declarationOfCapital/toolStepDetails.js';
 import { waitingReminder } from '../src/agents/declarationOfCapital/weeklyReminder.js';
 type ToolCall = LlmToolCall;
 import type {
@@ -811,16 +812,14 @@ interface DecideCase {
    */
   after_verification?: boolean;
   /**
-   * The canned result each tool call is answered with in the loop (openspec `planner-answer-tools`): by tool name,
-   * or by `<tool>:<document_id>` / `<tool>:<file_id>` for one target. Defaults per tool (a tie is answered
-   * "tied · verification: APPROVED", an add_instance names a made-up row id, a send "scheduled"); a refusal is any
-   * text starting with "refused: ".
+   * Retired on 2026-12-24 (openspec `planner-answer-tools`): a fixed result text per tool. A case that still names it
+   * is refused when the cases are loaded, so no case hides a refusal behind a fixed text. Use `file_checks`.
    */
   tool_results?: Record<string, string>;
   /**
-   * Annual report cases only (openspec `annual-report-planner-tools`): what the check of a file says, by file id or
-   * document id: "approved" (the default), "rejected: <reason>", "stalled: <reason>" or "not checked". Every other
-   * result of such a case is the real one.
+   * The only fixed result of a case (openspec `planner-answer-tools`, `annual-report-planner-tools`): what the check
+   * of a file says, by file id or document id: "approved" (the default), "rejected: <reason>", "stalled: <reason>" or
+   * "not checked". Every other result is the real one: the checks of the app run on every turn.
    */
   file_checks?: Record<string, string>;
   /**
@@ -895,6 +894,12 @@ interface DecideCase {
     mentions_valuation_date?: boolean;
     /** Default 3. */
     max_question_marks?: number;
+    /**
+     * The highest number of refusals the run may put right and still pass (openspec `planner-answer-tools`). Absent =
+     * no limit: a refusal the model corrected is only counted. 0 = the run must be right at the first try, for example
+     * a decision and its items in one turn.
+     */
+    max_corrected_refusals?: number;
     /** When set: the answer must (true) / must not (false) carry send_at "asap" (openspec reply-send-asap). */
     send_asap?: boolean;
     /** When set (a type with fixed reminders, openspec `weekly-reminder`): the local day of the future reminder that waits after the run, a range of days, or null for none. */
@@ -1130,37 +1135,9 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
     templates,
     hiddenTemplates,
   };
-  const inboundTexts = new Map(
-    history
-      .filter((m) => m.direction === 'inbound')
-      .map((m) => [m.id, `${sanitizeInline(m.subject ?? '', 300)}\n${sanitizeUntrusted(m.body, 10_000)}`] as const),
-  );
-  // The part of the judging context that follows from the list: built for the prompt, and again after every change of an annual report run.
-  const intakeOf = (documents: ClientDocumentRow[]): IntakeDecisionState => ({
-    resolvable: documents
-      .filter((d) => d.status === 'unresolved' || d.status === 'not_required')
-      .map((d) => ({
-        id: d.id,
-        status: d.status as 'unresolved' | 'not_required',
-        typeKey: d.type_key,
-        multiInstance: (d.type_key ? getCatalogType(d.type_key)?.multiInstance : undefined) ?? false,
-      })),
-    typedRows: documents
-      .filter((d) => d.type_key !== null && d.status !== 'unresolved' && d.status !== 'not_required')
-      .map((d) => ({
-        id: d.id,
-        name: d.name,
-        status: d.status,
-        typeKey: d.type_key,
-        multiInstance: getCatalogType(d.type_key as string)?.multiInstance ?? false,
-        paperKey: d.paper_key,
-      })),
-    inboundTexts,
-    approvedPropertyFiles: approvedPropertyFilesOf(documents),
-    // Like plan.ts: a report of a known institution in the client's or spouse's name may create its own item (openspec `unlisted-files`).
-    selfEvidentFiles: selfEvidentFilesOf(files, { clientName: client.name, spouse: readSpouse(client.agent_fields) }),
-    allSettled: documents.length > 0 && documents.every((d) => d.status === 'approved' || d.status === 'stated' || d.status === 'not_required' || d.status === 'retired'),
-  });
+  // The part of the judging context that follows from the list and the files: the function of the app, called for the
+  // prompt and again after every change of a run that is played in memory.
+  const intakeOf = (rows: ClientDocumentRow[], received: ClientFileRow[] = files): IntakeDecisionState => buildIntakeState(client, history, rows, received);
   const intake = intakeOf(documents);
   // Like plan.ts `questionnaireStateOf`: the agent type's questions with the answers stored so far.
   const profile = profileOrCapital(c.agent_type);
@@ -1231,48 +1208,42 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
   return { taxYear, now, client, history, documents, files, waState, intakePrompt, documentFetchPrompt, decisionCtx, teamQuestions, companySites, afterVerification, profile, questionnaire, intakeOf };
 }
 
+/** What answers the calls of one turn of a test run: the results, and whether the run ended. */
+type TurnExecutor = (calls: ToolCall[], turn: number) => Promise<{ results: { id?: string; name: string; output: string }[]; ended: boolean }>;
+
+/** The outcome of a file check as the test case gives it; approved when the case says nothing. */
+const fileCheckOf =
+  (c: DecideCase) =>
+  (fileId: string, documentId: string): TieVerdict =>
+    parseFileCheck(c.file_checks?.[fileId] ?? c.file_checks?.[documentId]);
+
+/** The run of a declaration of capital case with the client in memory (capitalRun.ts): the checks of the app on every turn. */
+function capitalRunOf(c: DecideCase, { decisionCtx, documents, files, intakeOf }: ReturnType<typeof decideInputs>): CapitalRun {
+  return startCapitalRun({ ctx: decisionCtx, documents, files, intakeOf, fileCheck: fileCheckOf(c) });
+}
+
 /**
- * The canned executor of the harness (openspec `planner-answer-tools`): no
- * database, so every call is answered with a fixed result text — the case's
- * `tool_results` by tool (or tool + target id), else a default per tool — and
- * the run ends on the first terminal call. What the model does with the
- * results is what the judge then reads off the calls of every turn. A call is
- * answered by the shared tool it stands for, whatever name the agent type
- * offers it under (a case names `tool_results` by the shared name).
+ * Answers every turn of a declaration of capital case with the real results and refusals (openspec
+ * `planner-answer-tools`, "The AI tests of the declaration of capital planner judge a run turn by turn"); a run that
+ * starts over (a backup model) starts from the case again.
  */
-function cannedExecutor(c: DecideCase, tools: readonly DecisionTool[]): (calls: ToolCall[], turn: number) => Promise<{ results: { id?: string; name: string; output: string }[]; ended: boolean }> {
-  let created = 0;
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
-  const sharedOf = (name: string): string => {
-    const tool = tools.find((t) => t.name === name);
-    return tool ? sharedNameOf(tool) : name;
+function capitalExecutor(c: DecideCase, inputs: ReturnType<typeof decideInputs>): TurnExecutor {
+  let run = capitalRunOf(c, inputs);
+  return async (calls, turn) => {
+    if (turn === 1) run = capitalRunOf(c, inputs);
+    return run.step(calls);
   };
-  return async (calls) => {
-    let ended = false;
-    const results = calls.map((call) => {
-      const args = (typeof call.args === 'object' && call.args !== null ? call.args : {}) as Record<string, unknown>;
-      const target = str(args.document_id) || str(args.file_id) || str(args.anchor_document_id);
-      const tool = sharedOf(call.name);
-      const canned = c.tool_results?.[`${tool}:${target}`] ?? c.tool_results?.[tool];
-      let output: string;
-      if (canned !== undefined) output = canned;
-      else if (tool === 'tie_file') output = 'tied · verification: APPROVED — the document is closed';
-      else if (tool === 'mark_collected') output = 'collected · verification: APPROVED — the document is closed';
-      else if (tool === 'add_instance') output = `created "${str(args.name)}" — document id eval-row-${++created}`;
-      else if (tool === 'set_required') output = `resolved ${str(args.resolution)}`;
-      else if (tool === 'send_whatsapp_text' || tool === 'send_whatsapp_template') output = `scheduled ${'send_at' in args ? str(args.send_at) : 'asap'}; the run ended`;
-      else if (tool === 'goal_complete') output = 'goal completed; the run ended';
-      else if (tool === 'client_declined') output = 'the client declined; the run ended';
-      else if (tool === 'wait') output = 'waiting: no message, nothing scheduled; the run ended';
-      else if (tool === 'create_future_reminder') output = `a reminder is set for ${str(args.when)}; no weekly reminder goes out before it`;
-      else if (tool === 'remove_future_reminder') output = 'the future reminder is removed; the weekly reminder applies again';
-      else if (tool === 'stop_weekly_reminders') output = 'the weekly reminders are stopped until the office question is closed or your next run starts';
-      else output = 'done';
-      if (isTerminalTool(tool) && !ended && !output.startsWith('refused:')) ended = true;
-      return { ...(call.id !== undefined ? { id: call.id } : {}), name: call.name, output };
-    });
-    return { results, ended };
-  };
+}
+
+/** Plays the stored calls of a declaration of capital run through the same turns again and reads the end state. */
+function replayCapitalRun(c: DecideCase, inputs: ReturnType<typeof decideInputs>, calls: readonly ToolCall[]): JudgedRun & { corrected: string[] } {
+  const run = capitalRunOf(c, inputs);
+  const turns = [...new Set(calls.map((k) => k.turn ?? 1))].sort((a, b) => a - b);
+  for (const turn of turns) {
+    if (run.step(calls.filter((k) => (k.turn ?? 1) === turn)).ended) break;
+  }
+  const { correctedRefusals, ...judged } = run.outcome();
+  return { ...judged, corrected: correctedRefusals.map((r) => `${r.call.name}: ${r.reason}`) };
 }
 
 /** The run of an annual report case with the client in memory (annualRun.ts): the live step runner and the live checks. */
@@ -1284,12 +1255,12 @@ function annualRunOf(c: DecideCase, { decisionCtx, documents, files, intakeOf, p
     intakeOf,
     decides: new Map(profile.questions.map((q) => [q.key, q.decides])),
     timeZone: env.ACCOUNTANT_TIMEZONE,
-    fileCheck: (fileId, documentId) => parseFileCheck(c.file_checks?.[fileId] ?? c.file_checks?.[documentId]),
+    fileCheck: fileCheckOf(c),
   });
 }
 
 /** Answers every step of an annual report case with the real results and refusals; a run that starts over (a backup model) starts from the case again. */
-function annualExecutor(c: DecideCase, inputs: ReturnType<typeof decideInputs>): ReturnType<typeof cannedExecutor> {
+function annualExecutor(c: DecideCase, inputs: ReturnType<typeof decideInputs>): TurnExecutor {
   let run = annualRunOf(c, inputs);
   return async (calls, turn) => {
     if (turn === 1) run = annualRunOf(c, inputs);
@@ -1310,9 +1281,16 @@ async function replayAnnualRun(c: DecideCase, inputs: ReturnType<typeof decideIn
   return { ...judged, corrected: correctedRefusals.map((r) => `${r.call.name}: ${r.reason}`) };
 }
 
+/** A planner case names no fixed tool result (openspec `planner-answer-tools`): every result but the outcome of a file check is the real one. */
+export function withoutFixedResults<F extends { cases: { id: string; tool_results?: unknown }[] }>(file: F): F {
+  const named = file.cases.filter((c) => c.tool_results !== undefined).map((c) => c.id);
+  if (named.length > 0) throw new Error(`planner cases ${named.join(', ')} set tool_results, which no longer exists: the checks of the app answer every call. Write the outcome of a file check in file_checks`);
+  return file;
+}
+
 const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
   purpose: 'planner',
-  load: () => readCases('planner'),
+  load: () => withoutFixedResults(readCases('planner')),
   build(c, ctx) {
     const inputs = decideInputs(c, ctx);
     const { taxYear, now, client, history, documents, files, waState, intakePrompt, documentFetchPrompt, decisionCtx, teamQuestions, companySites, afterVerification, profile, questionnaire } = inputs;
@@ -1353,7 +1331,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       companySites,
       { profile, questionnaire },
     );
-    const { spec } = buildDecisionCall({ systemInstruction: prompt.systemInstruction, contents: prompt.contents, inputBlocks: prompt.inputBlocks, ctx: decisionCtx, execute: profile.stepRunner === 'standalone' ? annualExecutor(c, inputs) : cannedExecutor(c, profile.tools) });
+    const { spec } = buildDecisionCall({ systemInstruction: prompt.systemInstruction, contents: prompt.contents, inputBlocks: prompt.inputBlocks, ctx: decisionCtx, execute: profile.stepRunner === 'standalone' ? annualExecutor(c, inputs) : capitalExecutor(c, inputs) });
     // The planner runs a tool loop (openspec `planner-answer-tools`); the judge reads the calls of every turn with their results.
     return { spec, parse: (res) => ({ calls: res.toolCalls, texts: res.texts, turns: res.turns, ended: res.ended ?? 'terminal' }) };
   },
@@ -1369,25 +1347,25 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
     const checks: Check[] = [];
     const info: Record<string, unknown> = { calls: calls.map((k) => k.name), turns: turns ?? 1, loop: loopEnded ?? 'terminal', texts: texts ?? [] };
     info.results = calls.map((k) => ({ tool: k.name, turn: k.turn ?? 1, result: k.result ?? null }));
-    // The same judging plan.ts does per turn, over the whole run at once: the shape check, the units, the ties, the team question, the fetch step, the terminal calls.
-    // A type whose tools each work alone is played again step by step instead, and judged on the state at its end (openspec `annual-report-planner-tools`).
-    const replayed = profile.stepRunner === 'standalone' ? await replayAnnualRun(c, inputs, calls) : null;
-    if (replayed) info.corrected_refusals = replayed.corrected;
-    const run: JudgedRun =
-      replayed ??
-      judgeRun(calls, decisionCtx, {
-        hasDocuments: documents.length > 0,
-        allSettled: decisionCtx.intake?.allSettled ?? false,
-        ...questionnaireGoalState(decisionCtx.questionnaire),
-      });
+    // The stored calls are played again turn by turn through the checks of the app, and the case is judged on the state
+    // at the end of the run: a type whose tools each work alone by its step runner (openspec `annual-report-planner-tools`),
+    // the declaration of capital by the judging of a turn of plan.ts (openspec `planner-answer-tools`).
+    const annual = profile.stepRunner === 'standalone' ? await replayAnnualRun(c, inputs, calls) : null;
+    const replayed: JudgedRun & { corrected: string[] } = annual ?? replayCapitalRun(c, inputs, calls);
+    info.corrected_refusals = replayed.corrected;
+    const run: JudgedRun = replayed;
     const sharedName = (name: string): string => {
       const tool = profile.tools.find((t) => t.name === name);
       return tool ? sharedNameOf(tool) : name;
     };
     const decision = run.changes;
     info.refusals = run.refusals.map((r) => `${r.call.name}: ${r.reason}`);
-    // The gate: every call accepted (a refusal fails the case; for a type whose tools each work alone, only one the model never put right).
+    // The gate: a refusal the model never put right fails the case. One it put right is counted, and fails only a case that sets a limit.
     checks.push({ key: 'gate', expected: 'every call accepted', actual: run.refusals.length === 0 ? 'accepted' : run.refusals.map((r) => r.reason.slice(0, 200)), pass: run.refusals.length === 0 });
+    if (e.max_corrected_refusals !== undefined) {
+      const count = replayed.corrected.length;
+      checks.push({ key: 'corrected_refusals', expected: `<= ${e.max_corrected_refusals}`, actual: count === 0 ? 0 : replayed.corrected.map((r) => r.slice(0, 200)), pass: count <= e.max_corrected_refusals });
+    }
     const ending: RunEndingKind = run.ending;
     checks.push(eq('ending', e.ending, ending));
     info.reasoning = run.reasoning;
@@ -1425,8 +1403,8 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       }
       for (const word of e.message_excludes ?? []) checks.push({ key: `message_excludes.${word}`, expected: false, actual: body.includes(word), pass: !body.includes(word) });
     };
-    if (ending === 'question' && replayed?.question) {
-      const { reply, key } = replayed.question;
+    if (ending === 'question' && annual?.question) {
+      const { reply, key } = annual.question;
       Object.assign(info, { message: reply, next_question: key });
       if (e.next_question !== undefined) checks.push(eq('next_question', e.next_question, key));
       // The question is written by code; a question of the model's own would ask twice in one message.
@@ -1479,7 +1457,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
         checks.push({ key: `no_settled_rows_mentioned.${rowId}`, expected: `settled row, none of ${JSON.stringify(words)}`, actual: settled ? mentioned : `row not settled (${row?.status ?? 'missing'})`, pass: settled && mentioned.length === 0 });
       }
       // A message in the same turn as a tie was written before the verdict (openspec `verification-reply`): visible in the report.
-      const sendCall = (replayed ? run.accepted : calls).find((k) => ['send_whatsapp_text', 'send_whatsapp_template'].includes(sharedName(k.name)));
+      const sendCall = run.accepted.find((k) => ['send_whatsapp_text', 'send_whatsapp_template'].includes(sharedName(k.name)));
       const tieTurns = calls.filter((k) => ['tie_file', 'mark_collected'].includes(sharedName(k.name))).map((k) => k.turn ?? 1);
       if (sendCall && tieTurns.length > 0) {
         const after = tieTurns.every((t) => t < (sendCall.turn ?? 1));

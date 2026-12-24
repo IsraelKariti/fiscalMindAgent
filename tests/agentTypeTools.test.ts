@@ -25,13 +25,13 @@ const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
 /**
  * The tools of each agent type as a provider receives them, hashed on the code
  * as it was before the tools tab (2026-12-23); the capital declaration's since
- * its tools got long names (2026-12-24). The tools are the first part of
+ * its tools got long names and the decision tool says "in the same turn" (2026-12-24). The tools are the first part of
  * every planner request and the provider caches them: a changed character
  * changes every request. When a tool is changed on purpose, print the new hash
  * and replace the constant in the same commit.
  */
 const TOOLS_AS_SENT: Record<string, string> = {
-  declaration_of_capital: 'f74f14ca0522ac3d93c39122b617b3328de0def3bf2076545c37bbb4e8030b86',
+  declaration_of_capital: 'f2b925fa07b44962d43d641340c07d2863f1c106fcd22349dc2dcd9a8f796d54',
   annual_report_assistant: '9fb6101768db0a0fcdb8094348999fc790ae7285d78a0015a44296e7de048366',
 };
 

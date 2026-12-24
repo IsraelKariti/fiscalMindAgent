@@ -107,7 +107,17 @@ describe('the request of a declaration of capital client names no shared name', 
     );
     for (const tool of tools) assert.deepEqual(sharedNamesIn(JSON.stringify(tool)), [], tool.name);
     const decide = tools.find((t) => t.name === 'decide_if_document_type_is_required')!;
-    assert.match(decide.description, /required \(then add_required_document_to_client_list for each concrete item\)/);
+    // openspec `planner-answer-tools`, "The decision tool says that its items come in the same turn".
+    assert.match(decide.description, /A required decision is sent in the same turn as one add_required_document_to_client_list call for each concrete item of the row: sent alone, with no add_required_document_to_client_list call in its turn, it is refused\./);
+    assert.equal(decide.description.includes('(then '), false);
+  });
+
+  it('the clarify action says that the decision and the calls of its items go in the same turn', () => {
+    const prompt = buildSystemPrompt(2025, NOW);
+    const required = prompt.split('\n').find((line) => line.startsWith('- **`required`**'))!;
+    assert.match(required, /\*\*באותו תור עצמו\*\*, יחד עם קריאת ההכרעה, קרא גם ל-`add_required_document_to_client_list` פעם אחת לכל מופע קונקרטי/);
+    assert.match(required, /הכרעת required שנשלחת לבדה נדחית/);
+    assert.equal(required.includes('ואז קרא ל-`add_required_document_to_client_list`'), false);
   });
 
   it('a description of a shared tool that names the wait tool would not be renamed: none does', () => {

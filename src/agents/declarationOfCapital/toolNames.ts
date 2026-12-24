@@ -34,7 +34,7 @@ const NAME_CHAR = '[A-Za-z0-9_]';
 /**
  * A text of the shared tools with every shared name replaced by the name the
  * declaration of capital offers that tool under: the descriptions of the tools
- * point at each other ("then add_instance for each item"). `wait` is left
+ * point at each other ("one add_instance call for each concrete item"). `wait` is left
  * alone: it is also an English word, and no description names that tool
  * (tests/capitalToolNames.test.ts fails when one does).
  */

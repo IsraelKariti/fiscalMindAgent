@@ -123,4 +123,40 @@ describe('the check rows of a planner turn (DB)', { skip: enabled ? false : 'run
     assert.match(String(calls2.detail['reason']), /tool "set_required" is not offered in this request/);
     assert.deepEqual(checksOf(turn2), [['tool_calls', false]]);
   });
+
+  // openspec `planner-answer-tools`, "A list change is known to the next turn, and an add call names its row".
+  test('a row decided in turn 1 is a decided row in turn 2, and every add call is answered with the id of its row', async () => {
+    const said = 'יש לי חשבון בנק בהפועלים וגם בלאומי';
+    const phone = `+9725${String(stamp + 1).slice(-8)}`;
+    const { id: clientId } = await clients.insert({ userId, agentInstanceId: instanceId, name: 'ישראל ישראלי', emailAddress: `turn-rows-two-${stamp}@test.invalid`, phone, agentFields: {}, paused: true, isTest: true });
+    await pool.query('UPDATE clients SET wa_phone = $2, wa_enabled = true WHERE id = $1', [clientId, phone]);
+    const message = (await messages.insertInboundIfNew(clientId, { channel: 'whatsapp', providerMessageId: `turn-rows-two-in-${stamp}`, subject: '', body: said, sentAt: new Date(Date.now() - 60_000) }))!;
+    const line = await clientDocuments.insert({ clientId, name: 'אישור יתרות בנק ליום 31.12.2025', typeKey: 'bank_balance', status: 'unresolved' });
+    const step = await plan.startRunWithoutModel(
+      { instance: await agentInstances.getById(instanceId), client: (await clients.getById(clientId))!, accountant: null, hints: { hold: true, trigger: 'client_message' } } as Parameters<typeof plan.startRunWithoutModel>[0],
+      async () => assert.fail('no file was received, so nothing is checked'),
+      null,
+    );
+    const quote = { evidence_message_id: message.id, evidence_quote: 'חשבון בנק בהפועלים', proven_by_file_id: '' };
+    const add = (name: string, turn: number): ToolCall => ({
+      name: 'add_required_document_to_client_list',
+      turn,
+      args: { anchor_document_id: line.id, name, description: '', already_provided: false, file_ids: [], paper_key: '', ...quote },
+    });
+
+    // Turn 1: the decision and its item together. No file is named, and the add call still names the row it made.
+    const first = await step([{ name: 'decide_if_document_type_is_required', turn: 1, args: { document_id: line.id, resolution: 'required', ...quote } }, add('אישור יתרות — בנק הפועלים', 1)]);
+    assert.equal(first.results[0]!.output, `resolved required · 1 rows — document ids ${line.id}`);
+    assert.equal(first.results[1]!.output, `created "אישור יתרות — בנק הפועלים" — document id ${line.id}`);
+
+    // Turn 2: a second item under the same row. The row is decided now, so the call is accepted.
+    const second = await step([add('אישור יתרות — בנק לאומי', 2)]);
+    assert.match(second.results[0]!.output, /^created "אישור יתרות — בנק לאומי" — document id [0-9a-f-]{36}$/);
+    const list = await clientDocuments.listForClient(clientId);
+    assert.deepEqual(list.map((d) => [d.name, d.status]).sort(), [['אישור יתרות — בנק הפועלים', 'pending'], ['אישור יתרות — בנק לאומי', 'pending']]);
+
+    // Each add call has its own step in the trace.
+    const stamped = await rowsOf(clientId, 7);
+    assert.deepEqual(stamped.filter((r) => r.action === 'add_required_document_to_client_list').map((r) => r.detail['turn']).sort(), [1, 2]);
+  });
 });

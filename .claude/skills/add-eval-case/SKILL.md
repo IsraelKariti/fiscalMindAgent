@@ -56,9 +56,11 @@ Stage keys: `injection_detection_llm`, `questionnaire_schema_mapping`, `file_cla
   reasons are Hebrew, never match on text).
 - `planner`: a state snapshot; hard code asserts only (`ending` — message / goal_complete /
   client_declined / wait / none —, `ties`, channel, valuation date mentioned, ≤3 questions, every
-  resolution with a verbatim quote). The planner is a tool loop: the harness answers every call
-  with a canned result (`tool_results` per case; a tie is APPROVED by default) and judges the
-  calls of every turn. No LLM judge.
+  resolution with a verbatim quote). The planner is a tool loop: the harness judges every turn
+  with the checks of the app on the client in memory and answers each call with the real result
+  or the real refusal. Only the check of a file is written in the case (`file_checks`; approved
+  by default). A refusal the model puts right is counted, and fails only a case that sets
+  `expects.max_corrected_refusals`. No LLM judge.
 
 ## PDF cases
 

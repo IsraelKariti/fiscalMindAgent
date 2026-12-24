@@ -339,7 +339,7 @@ const argsOf = (call: { args: unknown }): Record<string, unknown> => (typeof cal
 /** The line or the question a call is about; '' when it names none. */
 function targetOf(call: { args: unknown }): string {
   const args = argsOf(call);
-  const target = args.document_id ?? args.question_key;
+  const target = args.document_id ?? args.anchor_document_id ?? args.question_key;
   return typeof target === 'string' ? target : '';
 }
 
@@ -350,7 +350,7 @@ const toolOfCall = (call: ToolCall | ParsedToolCall): string => ('calledAs' in c
  * same line or question, or of the same tool when it names none. A refused
  * ending is put right by the ending that was accepted.
  */
-function isCorrected(refusal: { call: ToolCall | ParsedToolCall; at: number }, accepted: readonly { call: ParsedToolCall; at: number }[]): boolean {
+export function isCorrected(refusal: { call: ToolCall | ParsedToolCall; at: number }, accepted: readonly { call: ParsedToolCall; at: number }[]): boolean {
   const later = accepted.filter((a) => a.at > refusal.at).map((a) => a.call);
   const target = targetOf(refusal.call);
   if (target !== '') return later.some((c) => targetOf(c) === target);

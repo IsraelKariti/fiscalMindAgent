@@ -1020,6 +1020,14 @@ state of that moment.
   shared tool in both.
 - `evals/annualRun.ts` is the same step runner with the client in memory, so
   the AI tests judge with the live checks.
+- The declaration of capital has the same in the AI tests since 2026-12-24
+  (openspec `planner-answer-tools`): `evals/capitalRun.ts` judges every turn
+  the way `executeTurn` of `plan.ts` does (the same judge functions, in the
+  same order), writes what a turn accepted to the rows in memory, and answers
+  each call with the text the app writes. A required decision sent one turn
+  before its items is refused there as in the app. Keep the two in step: a
+  change of how `executeTurn` judges or applies a turn is also a change of
+  `capitalRun.ts`.
 
 **Fixed messages of the annual report** (openspec `weekly-reminder`). The
 planner runs only when something waits for an answer. Everything else is code:

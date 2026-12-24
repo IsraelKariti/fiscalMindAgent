@@ -18,9 +18,25 @@ This requirement changes no rule of the code: the checks that accept or refuse t
 - **WHEN** the system instructions of the declaration of capital planner are built
 - **THEN** the clarify action says that the `required` decision and the calls of `add_required_document_to_client_list` for its items are sent in the same turn
 
+### Requirement: A list change is known to the next turn, and an add call names its row
+
+After a turn of the declaration of capital planner changed the list (a row decided, an item added, a row removed, a company set, a cost or vehicle details recorded), the checks of the next turn SHALL read the list as it is then, whether or not the turn attached a file.
+
+The result of an accepted add call SHALL name the id of the row it created, whether or not the call named a file and whether or not the turn attached a file, and the call SHALL have its own step in the trace. An add call the checks refused SHALL keep its refusal as its result and its step.
+
+#### Scenario: A second item one turn after the decision
+
+- **WHEN** turn 1 holds a `required` decision of the bank row with one item, and turn 2 holds one more add call under the same row
+- **THEN** the add call of turn 2 is accepted and its result names the id of the new row
+
+#### Scenario: An add call that names no file
+
+- **WHEN** a turn holds a `required` decision and one add call with no file, and no file attach
+- **THEN** the result of the add call is `created "<name>" — document id <id>`, and the trace holds a step of the add call
+
 ### Requirement: The AI tests of the declaration of capital planner judge a run turn by turn
 
-The AI tests of the declaration of capital planner SHALL judge the calls of every turn with the same checks the app uses, before the model's next turn, and SHALL answer each call with the real result text or the real refusal text. An accepted change SHALL be visible to the checks of the next turns: a row decided as required, an item added, a row removed, a company set, a cost or vehicle details recorded, a file attached. Only the outcome of a file check MAY be a fixed text of the test case (approved unless the case says otherwise).
+The AI tests of the declaration of capital planner SHALL judge the calls of every turn with the same checks the app uses, before the model's next turn, and SHALL answer each call with the real result text or the real refusal text. An accepted change SHALL be visible to the checks of the next turns: a row decided as required, an item added, a row removed, a company set, a cost or vehicle details recorded, a file attached. Only the outcome of a file check MAY be a fixed text of the test case (approved unless the case says otherwise); a test case that sets a fixed result for a tool SHALL be refused when the cases are loaded. The message judge, a model, does not run in the AI tests.
 
 A test case SHALL be judged on the state at the end of the run: the ending, the list, the files attached, the message. A refusal that the model puts right later in the run SHALL NOT fail the case; it SHALL be counted as a corrected refusal and shown with the case in the report. A refusal that is not put right SHALL fail the case. A test case MAY set the highest number of corrected refusals it accepts, and SHALL fail above it.
 

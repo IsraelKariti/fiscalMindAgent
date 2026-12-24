@@ -25,8 +25,11 @@ Since `refusal-notes-name-the-tools` the refusal tells the model what to send, s
 - A refusal that the model puts right later in the run does not fail a case. It is counted as a corrected refusal and shown in the report.
 - A test case may set the highest number of corrected refusals it accepts. The three cases that decide a row as required (`dec_03`, `dec_35`, `dec_66`) accept none: they fail when the decision and its items come in two turns.
 - Stored answers are judged the same way when they are judged again.
+- Two faults of the app, found while the tests were built against it, are fixed (declaration of capital agent only):
+  - After a turn that changed the list with no file attach, the checks of the next turn still read the old list. A second item added one turn after its row was decided was refused with "is not marked required yet".
+  - An accepted add call that named no file was answered "done": no id of the row it created, and no step in the trace. In a turn with a file attach the add result also left the id out.
 
-Not changed: which calls the app refuses, the refusal texts, the tools and their parameters, the annual report agent.
+Not changed: the checks and their refusal texts, the tools and their parameters, the annual report agent.
 
 ## Capabilities
 
@@ -42,6 +45,7 @@ None.
 
 - `src/agents/declarationOfCapital/decisionTools.ts` (the description of `set_required`; the declaration of capital agent receives it under the name `decide_if_document_type_is_required`).
 - `src/agents/declarationOfCapital/prompt/action_1_clarify.md`.
+- `src/agents/declarationOfCapital/plan.ts` (the two faults) and the new `intakeState.ts` (the function that builds the list state, moved out of `plan.ts` so the tests call the same one).
 - New `evals/capitalRun.ts` (a run with the client in memory, as `evals/annualRun.ts` is for the annual report agent); `evals/stages.ts` (the executor and the judge of a declaration of capital case); `evals/cases/planner.json` (three cases); `evals/README.md`.
 - The system prompt of the declaration of capital planner changes once, so its cache is written again once.
 - The pass counts of the AI tests will change: runs that pass today only because all turns are judged as one will fail. The stored runs are judged again for free to give the new starting numbers.

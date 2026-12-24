@@ -58,7 +58,7 @@ Alternative considered: run the real `executeTurn` against a test database. Reje
 
 ### 3. `tool_results` of a case
 
-The one use today is the outcome of a file attach and of a mark-collected call. It stays, with that meaning only: the outcome of a file check. A `tool_results` entry for any other tool is refused when the cases are loaded, so no case can hide a refusal behind a fixed text.
+The one use today is the outcome of a file attach and of a mark-collected call (`dec_48`). The annual report cases already write that outcome in `file_checks` (`approved`, `rejected: <reason>`, `stalled: <reason>`, `not checked`), which drives the state of the row and not only a text. So `tool_results` is retired: `dec_48` moves to `file_checks`, and a case that still sets `tool_results` is refused when the cases are loaded. No case can hide a refusal behind a fixed text.
 
 ### 4. Corrected refusals
 
@@ -71,6 +71,33 @@ The run summary line of a model gains the total of corrected refusals of its cas
 ### 5. What happens to the stored runs
 
 The stored runs are judged again with the new engine, for free, before any paid run. Expected: `dec_03` and `dec_66` turn from pass to fail (their runs held the decision alone). The new counts are the starting point that the paid run after the wording change is compared with.
+
+### 6. Found while building
+
+**Two faults of the app.** The engine was first checked against the real turn runner on the local database (a paused test client, no model). The app did not behave as its own spec says ("the result names the rows created with their ids", "an accepted call is executed before the next turn"):
+
+- `settleChecklistChanges` read the rows again after a list change, but not the list state the checks read (`run.intake`). Only a file attach rebuilt it. So after "decision + one item" in turn 1, a second item in turn 2 was refused: "is not marked required yet". Fixed: the list state is built again with the rows.
+- The step of an add call was written only inside the file attach step. A turn with no file wrote no step, and the model got "done" with no row id. A turn with a file wrote the step, but the verdict line replaced the result and dropped the id. Fixed: `runTies` writes the add steps when there is no file, the result line before a verdict is the result of the call itself, and a refused add call keeps its refusal.
+
+Both are covered by a database test (`tests/turnCheckRowsDb.test.ts`). `buildIntakeState` moved to `intakeState.ts`; the test tool had a copy of it and now calls the same function.
+
+**What does not run in the tests.** The message judge (a model) and the database. The in-memory run writes rows under the status rules of the database writes (which statuses a write accepts).
+
+**A refused file attach counts as a refusal.** The company check and the paper check of the app now run in the tests. An attach they refuse is answered `refused: <code> — <sentence>`, is a refusal of the run, and is not in `matched_files`.
+
+**The stored runs, judged again (free).** Claude Haiku 5.5, 98 cases each:
+
+| stored run | passed before | passed now |
+| --- | --- | --- |
+| `planner-haiku-5-5-long-names` | 85 | 81 |
+| `planner-haiku-5-5-refusal-notes` | 80 | 76 |
+
+The same four cases changed in both, all from pass to fail, and in each the app would refuse the same calls:
+
+- `dec_03`: the decision in turn 1, its items in turn 2. Both refused.
+- `dec_26`, `dec_32`, `dec_34`: the vehicle item is added in one turn and its details are recorded in the next turn by the item's name. The check refuses: a name only works in the turn of its add call; a later turn must use the document id the add result returned.
+
+A stored run cannot show a correction: its model was answered with the old fixed texts. So these numbers are a lower bound. A live run gives the model the real refusal, and it may put the call right.
 
 ## Risks / Trade-offs
 

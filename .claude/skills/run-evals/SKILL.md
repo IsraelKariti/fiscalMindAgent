@@ -55,6 +55,8 @@ Read `summary[stage][model]` from the new file and from the baseline file. Repor
 - which case ids flipped (pass → fail is a regression; list the `checks` with `pass: false`,
   `expected` vs `actual`),
 - `errors` (schema refusals, timeouts) separately from failed checks,
+- for `planner`: `correctedRefusals` of the model's summary, before and after — the calls the checks of the app
+  refused and the model then put right (each one is a lost turn; `info.corrected_refusals` of a case lists them),
 - avg latency and `costUsd` only if they moved by more than about 20%.
 
 A case that fails on **every** model after a prompt change usually means the expected value or the

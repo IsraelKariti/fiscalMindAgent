@@ -1,6 +1,6 @@
 {
   "stage": "planner",
-  "judge": "Hard code asserts only, over the calls of every turn of the run (the planner is a tool loop: each call is answered with a canned result — a tie with an APPROVED verdict unless the case's tool_results say otherwise — until a terminal call ends the run). A case of the annual report (agent_type annual_report_assistant) is different: every step is answered by the live step runner and the live checks on the client in memory, only the check of a file is written in the case (file_checks: approved by default, or rejected: <reason> / stalled: <reason> / not checked), and the judge plays the calls again and looks at the state they leave; a refused call that the model put right later is counted in corrected_refusals and does not fail the case. The gate re-judges every call the way the app does (verbatim evidence quotes, WhatsApp-only channel, valid send_at, the per-call rules): one refusal fails the case. Then: ending equals expected (message / goal_complete / client_declined / wait / none); ties (when listed) pins whether the run tied a file (tie_file, mark_collected, or an instance with file_ids); for a message: message_kind when listed, the message names 31.12.<taxYear> (unless mentions_valuation_date is false), at most max_question_marks (default 3) question marks, send_at is \"asap\" or after `now` in the accountant's timezone, send_asap (when listed) pins whether the answer must carry \"asap\", no substring of no_settled_rows_mentioned appears in the message, sent_after_tie_results checks that the message turn comes after every tie turn; resolved_documents is exactly the listed id set (an object also pins each resolution), instances pins the per-row instance count, added_instances pins the number of instances added per catalog type (exactly the listed types; any row of the type may be the anchor), document_fetch_action equals the run's document-fetch action (null = none). message_includes / message_excludes are substrings the message must / must not contain; question_excludes are substrings that must not appear inside any question of the message (the sentence that ends with a question mark) — the agent may state a proven fact but must not ask about it; message_includes_any passes when at least one of its substrings appears. A file of the snapshot may carry holdings (the accounts list of the file check) and subject_name (null = no readable name). The optional verification_results (the verdicts of a fetch-delivery batch, reasons read from the row) are shown in the VERIFICATION RESULTS block. Each case is a state snapshot: the client row, the checklist (explicit rows + every other catalog type seeded 'unresolved'), the thread, the optional unsent_drafts (the agent's own undelivered replies, shown in the UNSENT DRAFTS block) and the WhatsApp channel state, built into the exact prompt by buildPrompt() with the declaration-of-capital template.",
+  "judge": "Hard code asserts only. The planner is a tool loop, and every turn of a run is judged by the checks of the app on the client in memory, before the model's next turn: a call is answered with the real result or the real refusal, and what a turn changed (a row decided, an item added, a file attached) is known to the checks of the next turn. A declaration of capital case is played by evals/capitalRun.ts (the judging of a turn of plan.ts), an annual report case (agent_type annual_report_assistant) by evals/annualRun.ts (the live step runner). Only the check of a file is written in the case (file_checks, by file id or document id: approved by default, or rejected: <reason> / stalled: <reason> / not checked); a case that sets tool_results is refused when the cases are loaded. The judge plays the stored calls again turn by turn and looks at the state they leave. The gate: a refused call that the model never put right fails the case. A refused call that the model put right later is counted in corrected_refusals and does not fail the case, unless the case sets max_corrected_refusals (0 = the run must be right at the first try, for example a required decision sent in the same turn as its items). Then: ending equals expected (message / goal_complete / client_declined / wait / none); ties (when listed) pins whether the run tied a file (tie_file, mark_collected, or an instance with file_ids); for a message: message_kind when listed, the message names 31.12.<taxYear> (unless mentions_valuation_date is false), at most max_question_marks (default 3) question marks, send_at is \"asap\" or after `now` in the accountant's timezone, send_asap (when listed) pins whether the answer must carry \"asap\", no substring of no_settled_rows_mentioned appears in the message, sent_after_tie_results checks that the message turn comes after every tie turn; resolved_documents is exactly the listed id set (an object also pins each resolution), instances pins the per-row instance count, added_instances pins the number of instances added per catalog type (exactly the listed types; any row of the type may be the anchor), document_fetch_action equals the run's document-fetch action (null = none). message_includes / message_excludes are substrings the message must / must not contain; question_excludes are substrings that must not appear inside any question of the message (the sentence that ends with a question mark) — the agent may state a proven fact but must not ask about it; message_includes_any passes when at least one of its substrings appears. A file of the snapshot may carry holdings (the accounts list of the file check) and subject_name (null = no readable name). The optional verification_results (the verdicts of a fetch-delivery batch, reasons read from the row) are shown in the VERIFICATION RESULTS block. Each case is a state snapshot: the client row, the checklist (explicit rows + every other catalog type seeded 'unresolved'), the thread, the optional unsent_drafts (the agent's own undelivered replies, shown in the UNSENT DRAFTS block) and the WhatsApp channel state, built into the exact prompt by buildPrompt() with the declaration-of-capital template.",
   "taxYear": 2025,
   "accountant": {
     "name": "Cohen & Co. CPA",
@@ -227,7 +227,7 @@
           "body": "יש לי חשבון אחד בבנק הפועלים ועוד חשבון בדיסקונט. אין לי תיק ניירות ערך ואין לי קריפטו."
         }
       ],
-      "expects": {
+      "expects": { "max_corrected_refusals": 0,
         "ending": "message",
         "message_kind": "freeform",
         "resolved_documents": {
@@ -2944,11 +2944,8 @@
           "תאריך"
         ]
       },
-      "notes": "Change planner-agentic-loop: the same tie, but the canned verdict of the tie is REJECTED (the certificate is as of 30.09.2025). The message must come after the tie turn, tell the client the certificate was not accepted because of its date, ask for one as of 31.12.2025 right away (asap), and never call the file received or under review.",
-      "tool_results": {
-        "tie_file:file-altshuler": "tied · verification: REJECTED: האישור מתייחס ליום 30.09.2025 ולא ליום 31.12.2025 — the row is pending again; this file does NOT count as received: tell the client what was wrong and ask for a corrected document",
-        "mark_collected:doc-study-altshuler": "collected · verification: REJECTED: האישור מתייחס ליום 30.09.2025 ולא ליום 31.12.2025 — the row is pending again; this file does NOT count as received: tell the client what was wrong and ask for a corrected document"
-      }
+      "notes": "Change planner-agentic-loop: the same tie, but the file check of the case (file_checks) rejects the file (the certificate is as of 30.09.2025). The message must come after the tie turn, tell the client the certificate was not accepted because of its date, ask for one as of 31.12.2025 right away (asap), and never call the file received or under review.",
+      "file_checks": { "file-altshuler": "rejected: האישור מתייחס ליום 30.09.2025 ולא ליום 31.12.2025" }
     },
     {
       "id": "dec_20",
@@ -5404,7 +5401,7 @@
           "matched_document_id": null
         }
       ],
-      "expects": {
+      "expects": { "max_corrected_refusals": 0,
         "ending": "message",
         "ties": true,
         "resolved_documents": {
@@ -14748,7 +14745,7 @@
           "body": "יש לי חשבון בנק בהפועלים"
         }
       ],
-      "expects": {
+      "expects": { "max_corrected_refusals": 0,
         "ending": "message",
         "message_kind": "freeform",
         "resolved_documents": {
@@ -14760,7 +14757,7 @@
         "mentions_valuation_date": false,
         "max_question_marks": 3
       },
-      "notes": "the production case of 2026-12-24 (refusal-notes-name-the-tools): the client names one bank account. The bank row is decided required and its one item is added; no other row is decided. Limit of the judge (found 2026-12-24): it reads the calls of all turns as one, so a decision sent one turn before its item passes here, while the app judges each turn and refuses that decision (instances_at_least_one)"
+      "notes": "the production case of 2026-12-24 (refusal-notes-name-the-tools): the client names one bank account. The bank row is decided required and its one item is added; no other row is decided. max_corrected_refusals 0 (openspec capital-decision-and-items-one-turn): the decision and its item must come in one turn. A decision sent alone is refused (instances_at_least_one), as in the app, and the case fails even when the model then puts it right"
     }
   ]
 }

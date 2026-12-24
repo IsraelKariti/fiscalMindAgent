@@ -100,6 +100,12 @@ A free check with this rule found exactly the 24 old-form texts and the 10 codes
 - The "not applicable to this agent" texts and the "twice" texts each have their own wording per check: the test "no two planner checks write the same text" needs it, and so does finding the check from a stored text.
 - The known names of the scan test are every word with an underscore in the tool definitions of the three tool lists (shared, declaration of capital, annual report), descriptions included.
 
+### 7. The paid `planner` AI tests (2026-12-24, Claude Haiku 5.5)
+
+80 of 98 cases pass (`evals/results/planner-haiku-5-5-refusal-notes.json`); the run before this change had 85 of 98. Eight cases went from pass to fail (`dec_02`, `dec_09`, `dec_10`, `dec_21`, `dec_29`, `dec_33`, `dec_57`, `dec_64`) and three from fail to pass (`dec_31`, `dec_43`, `dec_53`).
+
+No request of the run holds a text this change rewrote: the 98 logged requests were searched for every new text, and none is there. The model met three refusals, all with texts this change did not touch. So the requests are the same as in the run before, and the difference is the variation of the model between two runs, not an effect of this change. The same search shows the limit of the test set: no case makes the model meet one of the rewritten texts, so the run does not show whether the new texts help.
+
 ## Risks / Trade-offs
 
 - [The model reads new texts and may act differently] → that is the goal; the paid `planner` AI tests show regressions, and they run only after the owner says yes.

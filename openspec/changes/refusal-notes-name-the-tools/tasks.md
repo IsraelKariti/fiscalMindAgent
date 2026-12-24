@@ -28,4 +28,4 @@
 
 - [x] 5.1 `docs/agents.md` and `docs/pipeline.md`: fix any quoted old text; add the rule for a new refusal text (names the model was given, tool names through `offeredName`) to the "Code check links" section of `CLAUDE.md`.
 - [x] 5.2 `npm run typecheck`, `npx tsc -p web --noEmit`, `npm test`, `npm run test:db`.
-- [ ] 5.3 Ask the owner before the paid `planner` AI tests; run them only after a yes and compare with `evals/results/planner-haiku-5-5-long-names.json`.
+- [x] 5.3 Ask the owner before the paid `planner` AI tests; run them only after a yes and compare with `evals/results/planner-haiku-5-5-long-names.json`.

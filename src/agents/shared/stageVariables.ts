@@ -11,6 +11,8 @@ import { paperContext } from '../declarationOfCapital/promptValues/paperContext.
 import type { CollectorProfile } from './collectorProfileTypes.js';
 import { loadValueSource } from './promptFile.js';
 import { makeFenceToken } from './promptValues/makeFenceToken.js';
+import { judgmentQuestionLines } from './promptValues/judgmentQuestionLines.js';
+import { MESSAGE_JUDGMENTS } from './messageJudgments.js';
 
 /**
  * Where the value of every `{{name}}` variable of a stage's instructions comes
@@ -34,6 +36,7 @@ export type ReadSource =
   | 'catalog.marks'
   | 'list.items'
   | 'agentType.settings'
+  | 'judge.judgments'
   | 'nothing';
 
 /** The Hebrew of a read source, as the functions tab lists it. */
@@ -46,6 +49,7 @@ export const READ_SOURCE_LABELS: Readonly<Record<ReadSource, string>> = {
   'catalog.marks': 'הסימונים של כל סוג מסמך בקטלוג (למשל: שייך לגוף מסוים, נפתח לכל מעסיק, תלוי בתאריך, פריט יחיד)',
   'list.items': 'הפריטים ברשימת המסמכים של הלקוח',
   'agentType.settings': 'ההגדרות של סוג הסוכן (כלל התאריך שלו)',
+  'judge.judgments': 'רשימת השיפוטים של שופט ההודעות: המפתח והשאלה של כל שיפוט',
   nothing: 'שום דבר: הערך אקראי',
 };
 
@@ -127,6 +131,14 @@ const MAKE_FENCE_TOKEN: ValueFunction = {
   reads: ['nothing'],
   random: true,
   example: () => makeFenceToken(),
+};
+
+const JUDGMENT_QUESTION_LINES: ValueFunction = {
+  name: 'judgmentQuestionLines',
+  ...sharedSource('judgmentQuestionLines'),
+  noteHe: 'בונה שורה אחת לכל שיפוט של שופט ההודעות: המפתח שהשופט עונה תחתיו והשאלה המדויקת.',
+  reads: ['judge.judgments'],
+  example: () => orNull(judgmentQuestionLines(MESSAGE_JUDGMENTS)),
 };
 
 const CATALOG_LINES: ValueFunction = {
@@ -211,6 +223,7 @@ const TAX_YEAR: StageVariableSource = {
  */
 export const STAGE_VARIABLES: Readonly<Partial<Record<LlmCallPurpose, readonly StageVariableSource[]>>> = {
   injection_detection_llm: [built('token', MAKE_FENCE_TOKEN)],
+  message_judge: [built('token', MAKE_FENCE_TOKEN), built('judgments', JUDGMENT_QUESTION_LINES)],
   questionnaire_schema_mapping: [TAX_YEAR, built('catalog', CATALOG_LINES), built('token', MAKE_FENCE_TOKEN)],
   file_splitting: [
     {

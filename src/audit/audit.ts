@@ -57,6 +57,7 @@ export type AuditAction =
   // is visible in the trail). See docs/agents.md "Code gates".
   | 'injection_detection_regex'
   | 'validate_injection_scan'
+  | 'validate_message_judge'
   | 'validate_form_resolutions'
   | 'validate_file_split'
   | 'validate_classification'

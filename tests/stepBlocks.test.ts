@@ -325,6 +325,30 @@ test('withTurnLines: a line before the first row of each turn, only when there i
   assert.deepEqual(shape(withTurnLines(two)), ['call:planner', 'turn 1', 'step:tie_file', 'step:document.collected', 'step:mark_collected', 'turn 2', 'step:wait']);
 });
 
+test('withTurnLines: the call of the message judge sits under the line of the turn it recorded', () => {
+  // openspec `message-judge`: the judge call records its turn (llm_calls.plan_turn); the planner call records none.
+  const rows = [
+    call(1, 'planner'),
+    call(2, 'message_judge', { planTurn: 1 }),
+    runStep(3, 'validate_message_judge', RUN_1, { turn: 1 }),
+    runStep(4, 'validate_message', RUN_1, { turn: 1 }),
+    call(5, 'message_judge', { planTurn: 2 }),
+    runStep(6, 'validate_message_judge', RUN_1, { turn: 2 }),
+    toolStep(7, 'send_whatsapp_text', RUN_1, 2),
+  ];
+  assert.deepEqual(shape(withTurnLines(rows)), [
+    'call:planner',
+    'turn 1',
+    'call:message_judge',
+    'step:validate_message_judge',
+    'step:validate_message',
+    'turn 2',
+    'call:message_judge',
+    'step:validate_message_judge',
+    'step:send_whatsapp_text',
+  ]);
+});
+
 test('the warning mark: a failed check, a critical step, a failed call, and a held fallback step', () => {
   const failedCheck = group([call(20, 'planner', { planRunId: RUN_1 }), runStep(21, 'validate_message', RUN_1, { turn: 1, result: false })]);
   assert.equal(blockOf(failedCheck.rows, 'runBlock').failed, true);

@@ -10,6 +10,7 @@ import {
   type LlmModelOption,
 } from './modelCatalog.js';
 import { cacheTtlOf, type CacheTtl } from './cost.js';
+import { DEFAULT_JUDGE_MODE, judgeModeOf, type JudgeMode } from '../agents/shared/messageJudgeMode.js';
 
 export { CACHE_TTL_OPTIONS, DEFAULT_CACHE_TTL, cacheTtlOf } from './cost.js';
 export type { CacheTtl } from './cost.js';
@@ -161,6 +162,26 @@ export async function getAnthropicCacheTtl(agentType?: string | null): Promise<C
 
 export async function saveAnthropicCacheTtl(agentType: string, ttl: CacheTtl): Promise<void> {
   await appSettings.upsert(anthropicCacheTtlSettingKey(agentType), ttl);
+}
+
+/** app_settings key of the mode of the message judge of one agent type (absent = record only). */
+export function messageJudgeModeSettingKey(agentType: string): string {
+  return `message_judge_mode:${agentType}`;
+}
+
+/**
+ * The mode of the message judge of one agent type (openspec `message-judge`):
+ * one admin setting per agent type, read per planner run so a change applies
+ * from the next run without a restart. A call with no agent type takes the
+ * default.
+ */
+export async function getMessageJudgeMode(agentType?: string | null): Promise<JudgeMode> {
+  if (!agentType) return DEFAULT_JUDGE_MODE;
+  return judgeModeOf((await appSettings.get(messageJudgeModeSettingKey(agentType)))?.value);
+}
+
+export async function saveMessageJudgeMode(agentType: string, mode: JudgeMode): Promise<void> {
+  await appSettings.upsert(messageJudgeModeSettingKey(agentType), mode);
 }
 
 /**

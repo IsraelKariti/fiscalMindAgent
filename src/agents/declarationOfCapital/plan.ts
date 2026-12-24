@@ -95,6 +95,8 @@ import { recordAudit, type AuditAction } from '../../audit/audit.js';
 import { scheduleDraftMessage } from '../../orchestration/scheduleDraftMessage.js';
 import { windowCloseTime } from '../../orchestration/whatsappWindow.js';
 import { env } from '../../config/env.js';
+import { LIVE_JUDGE, callsBeforeMessage, judgeDraft, messageJudgeCheck, type JudgeDeps, type JudgeDraftResult } from '../shared/messageJudge.js';
+import type { RunCallLine } from '../shared/promptValues/runCallLines.js';
 import { logger } from '../../util/logger.js';
 import type { AgentContext } from '../types.js';
 import type { ClientAnswerRow, ClientDocumentRow, ClientRow, ClientFileRow, MessageRow, TeamQuestionRow } from '../../db/types.js';
@@ -176,6 +178,8 @@ interface RunState {
   changed: boolean;
   /** An accepted `document_fetch`: applied with the message (or with the goal completion). */
   pendingFetch: { call: ParsedToolCall; decision: DocumentFetchDecision } | null;
+  /** How many messages the message judge refused in this run (openspec `message-judge`): at most MAX_JUDGE_REFUSALS_PER_RUN. */
+  judgeRefusals: number;
 }
 
 /** The run state as the pure judges read it (decisionJudge.ts). */
@@ -245,6 +249,16 @@ interface PlanRun {
   heldSteps: Map<ParsedToolCall, PendingStep> | null;
   /** Checks the files of a step; the database tests put a fixed verdict here instead of the model call. */
   verify: typeof verifyBatch;
+  /** The current turn of the run (1-based); 0 before the first turn. */
+  turn: number;
+  /** The input text the planner received in this run: the message judge reads the same text. */
+  plannerInput: string;
+  /** Every tool call of the turns that ended, with the result the planner received: the message judge reads them. */
+  pastCalls: RunCallLine[];
+  /** The messages of the current turn the message judge read, with what it decided. */
+  turnJudged: Map<ParsedToolCall, JudgeDraftResult>;
+  /** The message judge; null = no judge in this run (the database tests of a step, which make no model call). */
+  judge: JudgeDeps | null;
 }
 
 /** A row this turn created, with the `add_instance` call it came from (anchor + instance name) so its step can be written once the files are assigned. */
@@ -338,6 +352,20 @@ function runEndingOf(ended: RunEnded, turns: number): RunEnding {
 }
 
 /**
+ * One turn of the run, then its calls kept with the results the planner
+ * receives for them: the message judge of a later turn reads them (openspec
+ * `message-judge`, "The judge reads what the planner read, the run so far and
+ * the message").
+ */
+async function runTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: number): Promise<ExecuteOutcome> {
+  run.turn = turn;
+  run.turnJudged = new Map();
+  const outcome = await executeTurn(run, rawCalls, turn);
+  run.pastCalls.push(...rawCalls.map((call, i) => ({ turn, name: call.name, args: asRecord(call.args), result: outcome.results[i]?.output ?? 'done' })));
+  return outcome;
+}
+
+/**
  * One turn of the loop (openspec `planner-answer-tools`, "Each call is judged
  * and executed on its own"): the `tool_calls` check per call, then the calls
  * in the fixed safe order — the checklist units, the ties (verified at once),
@@ -381,9 +409,11 @@ async function executeTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: nu
     const result = run.turnResults.get(call) ?? 'done';
     const isRefused = result.startsWith('refused: ');
     refused ||= isRefused;
-    checks.push(check('business_rules', !isRefused, isRefused ? result.slice('refused: '.length) : null, { observed: describeCall(call, nameOf) }));
+    // A call the message judge refused passed every code rule: its entry is `message_judge`, below.
+    if (!judgeRefused(run, call)) checks.push(check('business_rules', !isRefused, isRefused ? result.slice('refused: '.length) : null, { observed: describeCall(call, nameOf) }));
     results.set(call.index ?? -1, result);
   }
+  checks.push(...judgeChecksOf(run));
   const ended = run.state.ended !== null;
   if (ended) checks.push(check('ending', true, null, { observed: run.state.ended!.call.name }));
   recordGateRow(run, turn, !refused, checks);
@@ -424,7 +454,8 @@ async function executeStandaloneTurn(run: PlanRun, rawCalls: readonly ToolCall[]
     const ended = run.state.ended;
     recordGateRow(run, turn, faults.length === 0 && results.every((r) => !r.refused), [
       check('tool_calls', faults.length === 0, faults.length > 0 ? faults.map((f) => f.reason).join(' · ').slice(0, 500) : null, { observed: describeCalls(rawCalls) }),
-      ...results.map((r) => check('business_rules', !r.refused, r.refused ? r.result.slice('refused: '.length) : null, { observed: describeCall(r.call, nameOf) })),
+      ...results.filter((r) => !judgeRefused(run, r.call)).map((r) => check('business_rules', !r.refused, r.refused ? r.result.slice('refused: '.length) : null, { observed: describeCall(r.call, nameOf) })),
+      ...judgeChecksOf(run),
       ...(ended ? [check('ending', true, null, { observed: calledName(ended.call) })] : []),
     ]);
     if (!ended) await clients.markDraftingStarted(run.clientId);
@@ -451,11 +482,16 @@ async function executeStandaloneTurn(run: PlanRun, rawCalls: readonly ToolCall[]
  * tests of the standalone step (tests/annualStepDb.test.ts). `verify` stands in
  * for the file check, which is a model call.
  */
-export async function startRunWithoutModel(ctx: AgentContext, verify: typeof verifyBatch): Promise<(calls: readonly ToolCall[]) => Promise<ExecuteOutcome>> {
+export async function startRunWithoutModel(
+  ctx: AgentContext,
+  verify: typeof verifyBatch,
+  judge: JudgeDeps | null = null,
+): Promise<(calls: readonly ToolCall[]) => Promise<ExecuteOutcome>> {
   const run = await loadPlanningContext(ctx);
   run.verify = verify;
+  run.judge = judge;
   let turn = 0;
-  return (calls) => executeTurn(run, calls, ++turn);
+  return (calls) => runTurn(run, calls, ++turn);
 }
 
 /** The database side of one standalone step: every accepted call through the executors both types share. */
@@ -557,6 +593,45 @@ async function receiveTogether(run: PlanRun, received: readonly ReceivedCall[]):
 
 function asRecord(v: unknown): Record<string, unknown> {
   return typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {};
+}
+
+/** True for a message call of the current turn that the message judge refused. */
+function judgeRefused(run: PlanRun, call: ParsedToolCall): boolean {
+  return run.turnJudged.get(call)?.outcome === 'refused';
+}
+
+/** The `message_judge` entries of the turn's `validate_message` row: one per message the judge read in this turn (openspec `code-gates`). */
+function judgeChecksOf(run: PlanRun): GateCheck[] {
+  return [...run.turnJudged].map(([call, judged]) => messageJudgeCheck(judged, calledName(call)));
+}
+
+/**
+ * The message judge on one message of the run (openspec `message-judge`): after
+ * every code check of the message passed, before it is scheduled. Null when no
+ * judge ran (the mode of the agent type is "off"). The result is kept for the
+ * turn's `validate_message` row; a refusal counts toward the limit of the run.
+ */
+async function judgeReply(run: PlanRun, call: ParsedToolCall, message: FollowUpMessage): Promise<JudgeDraftResult | null> {
+  if (!run.judge) return null;
+  const judged = await judgeDraft(
+    {
+      agentType: run.agentType,
+      tool: calledName(call),
+      turn: run.turn,
+      refusalsInRun: run.state.judgeRefusals,
+      plannerToken: plannerFenceToken(run.client.id, env.SECRET_ENC_KEY),
+      clientName: run.client.name,
+      plannerInput: run.plannerInput,
+      calls: callsBeforeMessage(run.pastCalls, run.turn, run.turnResults, call),
+      message: message.kind === 'freeform' ? message.body : message.renderedBody,
+      log: { userId: run.client.user_id, agentInstanceId: run.client.agent_instance_id, clientId: run.clientId, planRunId: run.ctx.hints?.planRunId ?? null },
+    },
+    run.judge,
+  );
+  if (!judged) return null;
+  run.turnJudged.set(call, judged);
+  run.state.judgeRefusals = judged.refusalsInRun;
+  return judged;
 }
 
 /** The `validate_message` row of one turn (openspec `code-gates`): the turn, the overall result and the checks in order. */
@@ -867,6 +942,12 @@ async function runTerminals(run: PlanRun, ctx: DecisionContext): Promise<void> {
         refuseCall(run, call, judged.refusal);
         continue;
       }
+      // The message judge (openspec `message-judge`): a kept failure in blocking mode refuses the call like a code rule.
+      const byJudge = await judgeReply(run, call, judged.value.message);
+      if (byJudge?.outcome === 'refused') {
+        refuseCall(run, call, byJudge.refusal ?? '');
+        continue;
+      }
       try {
         await scheduleReply(run, { ...judged.value, call });
       } catch (err) {
@@ -1100,7 +1181,7 @@ async function loadPlanningContext(ctx: AgentContext): Promise<PlanRun> {
     documentFetchContexts,
     intake,
     teamQuestions: questions,
-    state: { ended: null, asked: false, tied: false, changed: false, pendingFetch: null },
+    state: { ended: null, asked: false, tied: false, changed: false, pendingFetch: null, judgeRefusals: 0 },
     calls: [],
     turnResults: new Map(),
     turnDetails: new Map(),
@@ -1110,6 +1191,11 @@ async function loadPlanningContext(ctx: AgentContext): Promise<PlanRun> {
     pendingSteps: [],
     heldSteps: null,
     verify: verifyBatch,
+    turn: 0,
+    plannerInput: '',
+    pastCalls: [],
+    turnJudged: new Map(),
+    judge: LIVE_JUDGE,
   };
 }
 
@@ -1198,7 +1284,8 @@ function buildIntakeState(
 async function askPlanner(run: PlanRun): Promise<DecideResult> {
   const { client, clientId } = run;
   const { systemInstruction, contents, inputBlocks } = await buildPlannerPrompt(run);
-  const result = await decide(systemInstruction, contents, buildDecisionContext(run), (calls, turn) => executeTurn(run, calls, turn), {
+  run.plannerInput = contents;
+  const result = await decide(systemInstruction, contents, buildDecisionContext(run), (calls, turn) => runTurn(run, calls, turn), {
     inputBlocks,
     log: {
       userId: client.user_id,

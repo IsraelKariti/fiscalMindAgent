@@ -49,6 +49,16 @@ export const PLANNER_SCHEMA_CHECKS: readonly CodeCheckEntry[] = [
     nameHe: 'מספר המשתנים מתאים לתבנית',
     checksHe: 'הקריאה נותנת ב-variables בדיוק את מספר הערכים שהתבנית צריכה.',
   },
+  // the message judge (messageJudge.ts · judgeDraft), after every code check of the message passed
+  {
+    ...RULE,
+    home: 'shared',
+    traceKey: 'message_judge',
+    id: 'message_passes_judge',
+    tools: ['send_whatsapp_text', 'send_whatsapp_template'],
+    nameHe: 'השופט לא הכשיל את ההודעה',
+    checksHe: 'מודל שני (השופט) קרא את ההודעה לפני התזמון ולא מצא בה כשל: עובדה שאינה בקלט, בקשה למשהו שכבר סגור, או תוצאת קובץ שלא דווחה. הבדיקה דוחה הודעה רק כשמצב השופט הוא "חוסם".',
+  },
   // ask_team (validateTeamQuestion)
   {
     ...RULE,

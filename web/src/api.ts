@@ -527,6 +527,7 @@ export interface LlmDailyUsage {
 /** The four LLM call sites an arm can pin a model to (llm_calls.purpose values). */
 export const LLM_CALL_PURPOSES = [
   'planner',
+  'message_judge',
   'questionnaire_schema_mapping',
   'injection_detection_llm',
   'file_splitting',
@@ -916,6 +917,8 @@ export interface LlmCallSummary {
   planRunId?: string | null;
   /** The client message a screen call read (openspec `conversation-step-blocks`); null for other calls and rows older than migration 113. */
   messageId?: string | null;
+  /** The turn of the planner run a `message_judge` call belongs to; null for other calls and rows older than migration 114. */
+  planTurn?: number | null;
   purpose: string;
   provider: string;
   model: string;
@@ -1596,6 +1599,32 @@ export interface AgentTypeChecks {
   groups: AgentTypeCheckGroup[];
 }
 
+/** The mode of the message judge of one agent type (openspec `message-judge`). */
+export type JudgeMode = 'off' | 'record_only' | 'blocking';
+
+/** The judge tab of one agent type (GET /admin/agent-types/:agentType/judge): the mode, the model of the judge and its judgments. */
+export interface AgentTypeJudge {
+  agentType: string;
+  mode: JudgeMode;
+  /** The modes an admin can choose, in the order the picker shows them. */
+  modes: JudgeMode[];
+  /** The model the `message_judge` stage of this agent type runs on now. */
+  model: string;
+  backupModel: string | null;
+  /** The most messages the judge refuses in one planner run. */
+  maxRefusalsPerRun: number;
+  judgments: {
+    /** The stable key: the key of the card and of its address. */
+    key: string;
+    /** Hebrew: the short name. */
+    name: string;
+    /** Hebrew: one line on what must hold. */
+    checks: string;
+    /** The exact question the judge is asked, in English. */
+    question: string;
+  }[];
+}
+
 /** One tool of the planner, as the tools tab shows it (openspec `admin-agent-type-page`, "A tool card shows what the tool is"). */
 export interface AgentTypeTool {
   /** The name of the tool as the request of this agent type writes it: the key of its card and of its address. */
@@ -2264,6 +2293,9 @@ export const api = {
   adminGetAgentTypeFunctions: (agentType: string) => request<AgentTypeFunctions>(`/admin/agent-types/${encodeURIComponent(agentType)}/functions`),
   adminGetAgentTypeChecks: (agentType: string) => request<AgentTypeChecks>(`/admin/agent-types/${encodeURIComponent(agentType)}/checks`),
   adminGetAgentTypeTools: (agentType: string) => request<AgentTypeTools>(`/admin/agent-types/${encodeURIComponent(agentType)}/tools`),
+  adminGetAgentTypeJudge: (agentType: string) => request<AgentTypeJudge>(`/admin/agent-types/${encodeURIComponent(agentType)}/judge`),
+  adminSetAgentTypeJudgeMode: (agentType: string, mode: JudgeMode) =>
+    request<AgentTypeJudge>(`/admin/agent-types/${encodeURIComponent(agentType)}/judge`, { method: 'PUT', body: JSON.stringify({ mode }) }),
   adminGetLlmCall: (id: string) => request<{ call: LlmCallDetail }>(`/admin/llm-calls/${id}`),
   /** The raw request bodies of a planner call, loaded when the modal's raw-request section opens. */
   adminGetLlmCallPayload: (id: string) => request<LlmCallPayload>(`/admin/llm-calls/${id}/payload`),

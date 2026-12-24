@@ -35,6 +35,9 @@ export type CheckAgentType = 'declaration_of_capital' | 'annual_report_assistant
 /** The key the conversation trace lists a check under when a gate reports one entry per document type. */
 export const TRACE_KEY_DOCUMENT_TYPE = '<type_key>';
 
+/** The key the conversation trace lists a check of the message judge's gate under: the key of the judgment it acted on. */
+export const TRACE_KEY_JUDGMENT = '<judgment_key>';
+
 /** One check as its list writes it. */
 export interface CodeCheckEntry {
   /** Stable id, lower case with underscores. A check that reports a key in its gate's `checks` list keeps that key. */

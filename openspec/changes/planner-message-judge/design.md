@@ -27,15 +27,17 @@ The user decided: one judge call with several judgments, and only on a turn that
 ## Decisions
 
 ### 1. Where the judge is called
-In `plan.ts` · `runTerminals`, for the two message tools (by their shared names, so the annual report agent's own tool names are covered), between `judgeMessage` and `scheduleReply`. New single-purpose function `judgeDraft(run, call, judged.value)` in a new module `src/agents/shared/messageJudge.ts`; `runTerminals` calls it and, on a refusal, calls the existing `refuseCall`. `docs/pipeline.md` gets the new junction.
+In `plan.ts` · `runTerminals`, for the two message tools (by their shared names, so the annual report agent's own tool names are covered), between `judgeMessage` and `scheduleReply`. New single-purpose function `judgeDraft(input, deps)` in a new module `src/agents/shared/messageJudge.ts`. It takes its three outside actions (ask the model, read the mode, record the step) as `deps`, so a test plays a canned answer. `runTerminals` calls it through `judgeReply(run, call, message)` in `plan.ts` and, on a refusal, calls the existing `refuseCall`. A run started for a test (`startRunWithoutModel`) has no judge unless the test gives one. `docs/pipeline.md` gets the new junction.
 
 Why here and not inside the tool loop: `runTerminals` is the one place that knows the code checks passed and still can refuse. Alternative considered: a judge after the draft is stored, which holds the message for a person. Rejected: it adds a new state of a message and a new screen; refusing inside the run reuses what exists.
 
 ### 2. What the judge reads
-- System instruction: a fixed judge prompt (`MESSAGE_JUDGE_PROMPT`) with the rules of judging and the list of questions, built from the list of judgments. Plus the untrusted-data doctrine the other stages use.
+- System instruction: a fixed judge prompt (`MESSAGE_JUDGE_PROMPT`) with the rules of judging and the list of questions, built from the list of judgments. The rules for untrusted text are written inside the prompt itself, with the section code of the call (`{{token}}`), as in the injection screen; the planner's shared doctrine is not sent.
 - User turn, inside nonce fences (`agents/shared/promptSafety.ts`): (a) the input of the planner run, the same text the planner got; (b) the tool calls of the run so far, each with the result text the planner got; (c) the message as the client will read it.
 
 The planner's system instructions are not sent. The three judgments depend only on the input: is a fact in it, is a document open in it, is there a new file result in it. Leaving the instructions out makes the call about half the size. This is why `one_request` and `timing_fits_rules` are not in the first list: their questions say "as the instructions define".
+
+The section code of the judge call is a new random code per call (`makeFenceToken`). The planner input inside it still carries the planner's own code, so the gate knows both codes and treats a reason or a quote that holds either as not decided.
 
 `PlanRun` must carry the input text of the planner call and the calls with their results across turns. The turn executor already has both for the current turn (`run.calls`, `run.turnResults`); the run keeps a running list.
 
@@ -51,7 +53,7 @@ Why a quote is required: the same rule protects the model testing tab from a jud
 Alternative considered: no gate, trust the schema. Rejected: owner rule "every result schema has a code verification".
 
 ### 4. The refusal text
-`refused: the message judge failed <key>: <reason> (quote: "<evidence>")`, one clause per failed judgment, then `— write the message again`. The text is built in a check file (`messageJudgeRefusal`), as the tests of `codeChecks.test.ts` require for failure texts.
+`<tool>: the message judge failed <key>: <reason> (quote: "<evidence>")`, one clause per failed judgment, then `— nothing was sent; write the message again without this fault`. `refuseCall` puts `refused: ` in front, as for every refusal. The text is built in a check file (`checks/planner/messagePassesJudge.ts`, check `message_passes_judge` of the planner stage), as the tests of `codeChecks.test.ts` require for failure texts.
 
 The reason is text a model wrote after reading client text, and it goes back to the planner. It is limited to 300 characters, it may not hold the fence token, and it arrives as a tool result, which the planner already treats as data. The planner has read the same client text itself, so the judge opens no new path for client text.
 
@@ -77,13 +79,16 @@ In `record_only` the judge runs in the same place and waits for its answer, so t
 New component `web/src/components/admin/AgentTypeJudge.tsx`, modelled on `AgentTypeChecks.tsx` (cards, own address, copy link). Tab key `judge` in `routePaths.ts`, placed after `checks`. The mode picker is a segmented control with an in-page confirmation (no browser popup).
 
 ### 9. Temperature and model
-Temperature 0 in `TEMPERATURES`. Default model: Claude Haiku 5.5 when the deployment has an Anthropic key, else the server's default model. This is the default of the stage in code, used while no admin saved a model for it; the migration writes no model row. The judge can run on another provider than the planner; the request is built provider-neutral through `runLlmCall` like every stage.
+Temperature 0 in `TEMPERATURES`. Start model: Claude Haiku 5.5. Migration 114 writes it as the saved model of the stage for both agent types, because a stage has no default of its own in code: a stage with no saved model follows the platform-wide model. On a deployment with no Anthropic key the saved model is not available, so the stage follows the platform-wide model, as every stage does. The judge can run on another provider than the planner; the request is built provider-neutral through `runLlmCall` like every stage.
+
+### 10. The judge call under its turn in the trace
+A model call has no turn of its own in the trace, and the judge call belongs to one turn of a run. Migration 114 adds `llm_calls.plan_turn`; the judge call records its turn there, and the trace (`stepBlocks.ts` · `turnOfRow`) puts the call under the line of that turn, next to the `validate_message_judge` step. The step is a warning in the trace for every outcome except a scheduled message.
 
 ## Risks / Trade-offs
 
 - [The judge fails a good message] → The planner loses a turn and writes again. The quote rule, the limit of two refusals and the "record only" start reduce the harm. The admin reads the refusals in the trace before switching to blocking.
 - [The judge passes a bad message] → Same as today. The judge only adds a chance to stop it.
-- [Cost: every message costs one more call of about the planner's input size, with no cache hit on the first call of a client] → The judge prompt and the questions are the same for every client, so they are placed first and marked for the cache; the input of the run comes after. Haiku is the default. Mode "off" stops the cost at once.
+- [Cost: every message costs one more call of about the planner's input size, with no cache hit on the first call of a client] → The request is not marked for the cache: a judge call is usually the only one of its run, so writing the cache would cost more than a later read saves. Haiku is the start model. Mode "off" stops the cost at once.
 - [Speed: the message is scheduled a few seconds later] → Accepted. A reply already waits for the planner.
 - [Injection: client text reaches a model whose answer can block or pass a message] → The judge can only pass or refuse a message. Passing equals today's behaviour. A forced refusal costs at most two turns per run, because of the limit.
 - [Ten tabs must fit in one row at 1440 pixels on the annual report agent, and two labels are long] → Checked in a browser during the build. If they do not fit, the tab row gets smaller gaps; the labels stay.
@@ -91,7 +96,7 @@ Temperature 0 in `TEMPERATURES`. Default model: Claude Haiku 5.5 when the deploy
 
 ## Migration Plan
 
-1. Deploy with migration 114: both agent types on "record only". The judge runs on Haiku 5.5 by its default. No message is refused.
+1. Deploy with migration 114: both agent types on "record only". The judge runs on Haiku 5.5, the model the migration saves for the stage. No message is refused.
 2. The admin reads judge results in the trace for some days.
 3. The admin switches an agent type to "blocking" on the judge tab.
 4. Rollback: set the mode to "off" on the tab. No deploy is needed. The migration only adds settings rows.

@@ -10,8 +10,12 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * (the team question email) keeps the scope, so its steps record the run too.
  *
  * Read by recordAudit only. The llm_calls row of a call takes its run from
- * the call's own log context, never from here: only planner calls record a
- * run, and the cost screens rely on that.
+ * the call's own log context, never from here: only the calls that are part
+ * of writing the run's message record a run — the planner call and the
+ * `message_judge` call that reads its message (openspec `message-judge`). The
+ * cost screens rely on that: the cost of a draft is the sum of the calls of
+ * its run (draftOutcomes.ts), and the cycles of a version are counted on its
+ * planner calls only (versionCost.ts).
  */
 const scope = new AsyncLocalStorage<string>();
 

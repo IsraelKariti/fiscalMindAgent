@@ -19,6 +19,8 @@ export interface LlmCallRow {
   plan_run_id: string | null;
   /** The client message a screen call read (113); NULL for every other call and on rows older than 113. */
   message_id: string | null;
+  /** The turn of the planner run a message judge call belongs to (114); NULL for every other call and on rows older than 114. */
+  plan_turn: number | null;
   /** The short git commit of the build that made the call (078); NULL on rows older than 078. */
   app_version: string | null;
   /** The fallback mark (081): the primary model this backup call replaced; NULL on a call that was not a fallback. */
@@ -77,6 +79,8 @@ export interface InsertLlmCall {
   planRunId: string | null;
   /** The client message a screen call read (113); left out for every other call. */
   messageId?: string | null;
+  /** The turn of the planner run a message judge call judged a message of (114); left out for every other call. */
+  planTurn?: number | null;
   /** The short git commit of this process's build (078). */
   appVersion: string | null;
   purpose: string;
@@ -153,8 +157,8 @@ export async function insert(call: InsertLlmCall, id?: string): Promise<string> 
        fallback_from_model, fallback_from_provider, fallback_reason,
        cache_write_tokens, cache_write_price_per_token, cache_ttl, raw_usage,
        cache_write_5m_tokens, cache_write_1h_tokens, cache_write_5m_price_per_token, cache_write_1h_price_per_token,
-       dedicated_key_hint, sent_bodies, message_id, id
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,COALESCE($39::uuid, gen_random_uuid()))
+       dedicated_key_hint, sent_bodies, message_id, plan_turn, id
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,COALESCE($40::uuid, gen_random_uuid()))
      RETURNING id`,
     [
       call.userId,
@@ -195,6 +199,7 @@ export async function insert(call: InsertLlmCall, id?: string): Promise<string> 
       call.dedicatedKeyHint ?? null,
       call.sentBodies && call.sentBodies.length > 0 ? JSON.stringify(call.sentBodies) : null,
       call.messageId ?? null,
+      call.planTurn ?? null,
       id ?? null,
     ],
   );
@@ -228,7 +233,7 @@ export async function list(filters: LlmCallFilters): Promise<LlmCallListRow[]> {
   const limit = filters.limit === undefined ? '' : `LIMIT $${params.push(filters.limit)}`;
   const { rows } = await pool.query<LlmCallListRow>(
     `SELECT lc.id, lc.created_at, lc.user_id, lc.agent_instance_id, lc.client_id,
-            lc.client_file_id, df.filename AS client_filename, lc.plan_run_id, lc.message_id,
+            lc.client_file_id, df.filename AS client_filename, lc.plan_run_id, lc.message_id, lc.plan_turn,
             lc.purpose, lc.provider, lc.model, lc.status, lc.error, lc.attempts, lc.duration_ms,
             lc.input_tokens::float8 AS input_tokens,
             lc.output_tokens::float8 AS output_tokens,
@@ -277,7 +282,7 @@ export async function getSentBodies(id: string): Promise<{ purpose: string; prov
 export async function getById(id: string): Promise<LlmCallRow | null> {
   const { rows } = await pool.query<LlmCallRow>(
     `SELECT lc.id, lc.created_at, lc.user_id, lc.agent_instance_id, lc.client_id,
-            lc.client_file_id, df.filename AS client_filename, lc.plan_run_id, lc.message_id,
+            lc.client_file_id, df.filename AS client_filename, lc.plan_run_id, lc.message_id, lc.plan_turn,
             lc.purpose, lc.provider, lc.model, lc.status, lc.error, lc.attempts, lc.duration_ms,
             lc.input_tokens::float8 AS input_tokens,
             lc.output_tokens::float8 AS output_tokens,

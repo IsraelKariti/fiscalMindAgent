@@ -20,6 +20,8 @@
  *   #/agents/:agentType/checks           one agent type, code checks tab: the code checks of the model answers, a group per stage
  *   #/agents/:agentType/checks/:id       one agent type, code checks tab, opened on one check (its id, for example `set_company_in_quote`)
  *                                        or on the group of one stage (its key, for example `file_classification`)
+ *   #/agents/:agentType/judge            one agent type, judge tab: the message judge, its mode and its judgments
+ *   #/agents/:agentType/judge/:key       one agent type, judge tab, opened on one judgment (its key, for example `grounded`)
  *   #/agents/:agentType/functions        one agent type, functions tab: the functions that build the values of the stage variables
  *   #/agents/:agentType/functions/:name  one agent type, functions tab, opened on one function (its name, for example `catalogLines`)
  *   #/agents/:agentType/models           one agent type, models tab: the model of each stage
@@ -63,7 +65,7 @@ export type AdminRoute =
   | { screen: 'settings' };
 
 /** The tabs of the agent type screen, in the order the screen shows them (openspec `admin-agent-type-page`, "The screen has tabs"); no tab in the address = the prompt tab. */
-export const AGENT_TYPE_TABS = ['prompt', 'variables', 'tools', 'documents', 'stages', 'checks', 'functions', 'models', 'forms'] as const;
+export const AGENT_TYPE_TABS = ['prompt', 'variables', 'tools', 'documents', 'stages', 'checks', 'judge', 'functions', 'models', 'forms'] as const;
 export type AgentTypeTab = (typeof AGENT_TYPE_TABS)[number];
 
 /**
@@ -105,6 +107,15 @@ export function checkHash(agentType: string, checkId: string): string {
 }
 
 /**
+ * The address of one card of the judge tab (openspec `admin-agent-type-page`,
+ * "Every judgment card has its own address"): the key of the judgment, as the
+ * judge answers it (CLAUDE.md, "Judge links").
+ */
+export function judgmentHash(agentType: string, judgmentKey: string): string {
+  return `#/agents/${encodeURIComponent(agentType)}/judge/${encodeURIComponent(judgmentKey)}`;
+}
+
+/**
  * The address of one card of the functions tab (openspec `admin-agent-type-page`,
  * "Every function card has its own address"): the name of the function as the
  * code writes it, which is also the name of its file (CLAUDE.md, "Function links").
@@ -141,6 +152,7 @@ export function routeHash(route: AdminRoute): string {
       if (route.section && route.tab === 'documents') return documentHash(route.agentType, route.section);
       if (route.section && route.tab === 'stages') return stageHash(route.agentType, route.section);
       if (route.section && route.tab === 'checks') return checkHash(route.agentType, route.section);
+      if (route.section && route.tab === 'judge') return judgmentHash(route.agentType, route.section);
       if (route.section && route.tab === 'functions') return functionHash(route.agentType, route.section);
       return `#/agents/${encodeURIComponent(route.agentType)}${route.tab && route.tab !== 'prompt' ? `/${route.tab}` : ''}`;
     case 'usage':
@@ -207,7 +219,7 @@ export function parseHash(hash: string): AdminRoute {
     if (!parts[1]) return { screen: 'agents' };
     if (parts[2] === 'models' || parts[2] === 'variables' || parts[2] === 'forms') return { screen: 'agentType', agentType: parts[1], tab: parts[2] };
     if (parts[2] === 'prompt' && parts[3]) return { screen: 'agentType', agentType: parts[1], section: parts[3] };
-    if (parts[2] === 'tools' || parts[2] === 'documents' || parts[2] === 'stages' || parts[2] === 'checks' || parts[2] === 'functions') return { screen: 'agentType', agentType: parts[1], tab: parts[2], ...(parts[3] ? { section: parts[3] } : {}) };
+    if (parts[2] === 'tools' || parts[2] === 'documents' || parts[2] === 'stages' || parts[2] === 'checks' || parts[2] === 'judge' || parts[2] === 'functions') return { screen: 'agentType', agentType: parts[1], tab: parts[2], ...(parts[3] ? { section: parts[3] } : {}) };
     return { screen: 'agentType', agentType: parts[1] };
   }
   // A workspace deep link (#/as/:email/agents/:instanceId/clients/:clientId)

@@ -2191,7 +2191,7 @@ Tests for the pure helpers live in `tests/` (`npm test`, node:test via tsx).
   `LlmCallLogContext` (fire-and-forget; logging never fails the call). **Every
   new LLM call site should pass a `LlmCallLogContext` to `generateWithRetry`**
   alongside the existing `llmUsage.add` obligation (today wired: the
-  the agent's six sites — `planner`, `questionnaire_schema_mapping`, `injection_detection_llm`, `file_splitting`, `file_classification`, `file_content_extraction`).
+  the agent's seven sites — `planner`, `message_judge`, `questionnaire_schema_mapping`, `injection_detection_llm`, `file_splitting`, `file_classification`, `file_content_extraction`).
   Like `audit_events`, `llm_calls` has no FKs — call history outlives clients.
 - **Audit trail + anomaly detection** (migrations 031-032): `audit_events` is
   the per-action forensic record — one row per outbound email/WhatsApp,
@@ -2277,7 +2277,13 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   `validate_message` (one row per decide attempt: `tool_calls` — offered
   tools, per-tool schema, exactly one `conclude` — then `business_rules` via
   `gateDecision` in `decisionTools.ts`; the second is absent when the calls
-  failed), `verify_extraction` (the per-document table
+  failed; plus `message_judge` in a turn whose message the judge read:
+  failed only when the judge refused the message, with the failed judgment
+  keys as the note), `validate_message_judge` (`judgments_complete`, then one
+  entry per judgment key — `grounded`, `asks_open_only`,
+  `reports_file_results` — passed, failed with the judge's reason and quote,
+  or not decided: `not_applicable`, or a failure the gate did not keep),
+  `verify_extraction` (the per-document table
   from `verifyChecks.ts`, judged over the document's OWNER parties:
   `legible`, `expected_type`, `subject` (some owner is the client or the
   spouse), `id_checksum` (every owner id), `id_matches_client` (passes when
@@ -3046,7 +3052,9 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
     `injection.cycle_suppressed`, `file.ingest_failed`.
   - A **run block** (`RunBlockRow`, purple card, "ריצת מתכנן") holds every
     row of one planner run: the `planner` call, `validate_message` of every
-    turn, the tool-call steps, the state changes the run wrote, `conclude`,
+    turn, the `message_judge` call and the `validate_message_judge` step of a
+    turn that wrote a message (the call row carries its turn in
+    `llm_calls.plan_turn`, migration 114), the tool-call steps, the state changes the run wrote, `conclude`,
     and a discarded draft of the run. Its top line shows the `reason` of the
     run's `conclude` step; a line "תור N" names each turn when the run took
     more than one.

@@ -30,12 +30,12 @@ const annual = describeAgentTypeFunctions('annual_report_assistant', NOW);
 const fnOf = (functions: typeof capital, name: string) => functions.functions.find((f) => f.name === name);
 
 describe('describeAgentTypeFunctions', () => {
-  it('the declaration of capital has eight functions, in the order of the stages and of their variables', () => {
+  it('the declaration of capital has nine functions, in the order of the stages and of their variables', () => {
     assert.equal(capital.agentType, 'declaration_of_capital');
     assert.equal(capital.exampleTaxYear, 2025);
     assert.deepEqual(
       capital.functions.map((f) => f.name),
-      ['makeFenceToken', 'catalogLines', 'classificationDocumentLines', 'documentTypesBlock', 'institutionBoundTypeKeys', 'employerBoundTypeKeys', 'expectedDescription', 'paperContext'],
+      ['makeFenceToken', 'catalogLines', 'judgmentQuestionLines', 'classificationDocumentLines', 'documentTypesBlock', 'institutionBoundTypeKeys', 'employerBoundTypeKeys', 'expectedDescription', 'paperContext'],
     );
   });
 
@@ -44,11 +44,11 @@ describe('describeAgentTypeFunctions', () => {
     assert.equal(fnOf(annual, 'catalogLines'), undefined);
     assert.deepEqual(
       annual.functions.map((f) => f.name),
-      ['makeFenceToken', 'classificationDocumentLines', 'documentTypesBlock', 'institutionBoundTypeKeys', 'employerBoundTypeKeys', 'expectedDescription', 'paperContext'],
+      ['makeFenceToken', 'judgmentQuestionLines', 'classificationDocumentLines', 'documentTypesBlock', 'institutionBoundTypeKeys', 'employerBoundTypeKeys', 'expectedDescription', 'paperContext'],
     );
   });
 
-  it('the function of the random code is one entry, used by two stages of the declaration of capital and by one of the annual report', () => {
+  it('the function of the random code is one entry, used by three stages of the declaration of capital and by two of the annual report', () => {
     const token = fnOf(capital, 'makeFenceToken')!;
     assert.equal(capital.functions.filter((f) => f.name === 'makeFenceToken').length, 1);
     assert.deepEqual(
@@ -56,12 +56,13 @@ describe('describeAgentTypeFunctions', () => {
       [
         ['injection_detection_llm', 'token'],
         ['questionnaire_schema_mapping', 'token'],
+        ['message_judge', 'token'],
       ],
     );
     assert.equal(token.random, true);
     assert.match(token.example!, /^[0-9a-f]{8}$/);
     assert.deepEqual(token.reads.map((r) => r.key), ['nothing']);
-    assert.deepEqual(fnOf(annual, 'makeFenceToken')!.usedBy.map((u) => u.purpose), ['injection_detection_llm']);
+    assert.deepEqual(fnOf(annual, 'makeFenceToken')!.usedBy.map((u) => u.purpose), ['injection_detection_llm', 'message_judge']);
   });
 
   it('every entry names its users with the Hebrew name of the stage, its reads with a label, its file and its code', () => {

@@ -8701,3 +8701,39 @@ div.llm-query-item > .llm-query-item-text {
     row-gap: 16px;
   }
 }
+
+/* The judge tab (openspec `admin-agent-type-page`, "The screen has a judge tab"): the mode picker, one option per row. */
+.agent-type-judge-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+.agent-type-judge-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.agent-type-judge-option.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.agent-type-judge-option input {
+  margin-top: 4px;
+}
+.agent-type-judge-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* The links under the judge's model: to the models tab, the stage card and the checks of the judge's answer. */
+.agent-type-judge-links a {
+  color: var(--primary-2);
+}
+.agent-type-judge-links a:hover {
+  color: var(--text);
+}

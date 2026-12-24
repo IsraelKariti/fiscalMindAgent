@@ -33,6 +33,8 @@ describe('models per agent type (DB)', { skip: enabled ? false : 'run with `npm 
   after(async () => {
     await pool.query(`DELETE FROM app_settings WHERE key LIKE $1`, [`%zz_test_type_%_${stamp}%`]);
     await pool.end();
+    // The admin routes load the queues, and each queue keeps a Redis connection open.
+    setImmediate(() => process.exit());
   });
 
   test('a stage with no saved model follows the platform-wide model', async () => {
@@ -58,6 +60,67 @@ describe('models per agent type (DB)', { skip: enabled ? false : 'run with `npm 
     assert.equal(await settings.resolveBackupModel('planner', second, typeB), null);
     // Stored on the same provider as the primary: ignored.
     assert.equal(await settings.resolveBackupModel('planner', second, typeA), null);
+  });
+
+  // openspec `message-judge`, "Each agent type has a judge mode".
+  test('the judge mode is per agent type, record only when nothing is saved', async () => {
+    assert.equal(await settings.getMessageJudgeMode(typeA), 'record_only');
+    await settings.saveMessageJudgeMode(typeA, 'blocking');
+    assert.equal(await settings.getMessageJudgeMode(typeA), 'blocking');
+    assert.equal(await settings.getMessageJudgeMode(typeB), 'record_only');
+    await settings.saveMessageJudgeMode(typeA, 'off');
+    assert.equal(await settings.getMessageJudgeMode(typeA), 'off');
+    // A stored value that is no mode reads as the default.
+    await pool.query('UPDATE app_settings SET value = $2 WHERE key = $1', [settings.messageJudgeModeSettingKey(typeA), 'strict']);
+    assert.equal(await settings.getMessageJudgeMode(typeA), 'record_only');
+    // A call with no agent type takes the default.
+    assert.equal(await settings.getMessageJudgeMode(null), 'record_only');
+  });
+
+  test('migration 114 gave both real agent types a judge mode and the judge stage a model', async () => {
+    const { rows } = await pool.query<{ key: string; value: string }>("SELECT key, value FROM app_settings WHERE key LIKE 'message_judge_mode:%' OR key LIKE 'llm_model:%:message_judge' ORDER BY key");
+    const byKey = new Map(rows.map((r) => [r.key, r.value]));
+    for (const agentType of ['declaration_of_capital', 'annual_report_assistant']) {
+      assert.ok(['off', 'record_only', 'blocking'].includes(byKey.get(`message_judge_mode:${agentType}`) ?? ''), agentType);
+      assert.ok(byKey.get(`llm_model:${agentType}:message_judge`), agentType);
+    }
+  });
+
+  test('the judge routes: an admin reads the tab and saves a mode; a bad mode and an unknown agent type are refused', async () => {
+    const admin = await import('../src/api/admin.js');
+    const send = async (handler: unknown, agentType: string, body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
+      const out = { status: 200, body: {} as Record<string, unknown> };
+      const res = { status: (code: number) => ((out.status = code), res), json: (value: Record<string, unknown>) => ((out.body = value), res) };
+      await (handler as (req: unknown, res: unknown, next: () => void) => unknown)({ params: { agentType }, body, realUserId: 'test-admin' }, res, () => {});
+      return out;
+    };
+    const agentType = 'annual_report_assistant';
+    const before = await settings.getMessageJudgeMode(agentType);
+    try {
+      const read = await send(admin.adminGetAgentTypeJudge, agentType);
+      assert.equal(read.status, 200);
+      assert.equal(read.body['mode'], before);
+      assert.deepEqual(read.body['modes'], ['off', 'record_only', 'blocking']);
+      assert.deepEqual((read.body['judgments'] as { key: string }[]).map((j) => j.key), ['grounded', 'asks_open_only', 'reports_file_results']);
+      assert.equal(typeof read.body['model'], 'string');
+
+      const next = before === 'blocking' ? 'off' : 'blocking';
+      const saved = await send(admin.adminSetAgentTypeJudgeMode, agentType, { mode: next });
+      assert.equal(saved.status, 200);
+      assert.equal(saved.body['mode'], next);
+      assert.equal(await settings.getMessageJudgeMode(agentType), next);
+      // The other agent type keeps its own mode.
+      assert.equal((await send(admin.adminGetAgentTypeJudge, 'declaration_of_capital')).body['mode'], await settings.getMessageJudgeMode('declaration_of_capital'));
+
+      assert.equal((await send(admin.adminSetAgentTypeJudgeMode, agentType, { mode: 'strict' })).status, 400);
+      assert.equal((await send(admin.adminSetAgentTypeJudgeMode, agentType, { mode: 'off', extra: 1 })).status, 400);
+      assert.equal(await settings.getMessageJudgeMode(agentType), next);
+      assert.equal((await send(admin.adminGetAgentTypeJudge, 'no_such_agent_type')).status, 404);
+      assert.equal((await send(admin.adminSetAgentTypeJudgeMode, 'no_such_agent_type', { mode: 'off' })).status, 404);
+    } finally {
+      // The mode the local database had before the test.
+      await settings.saveMessageJudgeMode(agentType, before);
+    }
   });
 
   test('the cache lifetime is per agent type, 5 minutes when nothing is saved', async () => {

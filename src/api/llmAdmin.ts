@@ -357,6 +357,7 @@ function toAdminCall(r: Omit<llmCalls.LlmCallRow, 'request' | 'response' | 'raw_
     // What the trace groups the call by (openspec `conversation-step-blocks`): the planner run of a planner call, the client message of a screen call.
     planRunId: r.plan_run_id,
     messageId: r.message_id,
+    planTurn: r.plan_turn,
     purpose: r.purpose,
     provider: r.provider,
     model: r.model,

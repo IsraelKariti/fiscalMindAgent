@@ -56,14 +56,14 @@ function isFilled(template: string, sent: string): boolean {
 }
 
 describe('describeAgentTypeStagesStatic', () => {
-  it('the declaration of capital has the six stages in the order of the tab; the annual report has no questionnaire mapping', () => {
+  it('the declaration of capital has the seven stages in the order of the tab; the annual report has no questionnaire mapping', () => {
     assert.deepEqual(
       capital.map((s) => s.purpose),
-      ['injection_detection_llm', 'questionnaire_schema_mapping', 'planner', 'file_splitting', 'file_classification', 'file_content_extraction'],
+      ['injection_detection_llm', 'questionnaire_schema_mapping', 'planner', 'message_judge', 'file_splitting', 'file_classification', 'file_content_extraction'],
     );
     assert.deepEqual(
       annual.map((s) => s.purpose),
-      ['injection_detection_llm', 'planner', 'file_splitting', 'file_classification', 'file_content_extraction'],
+      ['injection_detection_llm', 'planner', 'message_judge', 'file_splitting', 'file_classification', 'file_content_extraction'],
     );
   });
 
@@ -74,6 +74,7 @@ describe('describeAgentTypeStagesStatic', () => {
         injection_detection_llm: 'בדיקת אבטחה לטקסט ולקבצים',
         questionnaire_schema_mapping: 'מיפוי השאלון לרשימת המסמכים',
         planner: 'מתכנן השיחה',
+        message_judge: 'שופט ההודעות',
         file_splitting: 'פיצול קובץ לכמה מסמכים',
         file_classification: 'זיהוי סוג הקובץ',
         file_content_extraction: 'בדיקת תוכן הקובץ',

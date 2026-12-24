@@ -45,7 +45,11 @@ import {
   CACHE_TTL_OPTIONS,
   getAnthropicCacheTtl,
   saveAnthropicCacheTtl,
+  getMessageJudgeMode,
+  saveMessageJudgeMode,
 } from '../llm/modelSettings.js';
+import { describeAgentTypeJudge } from '../agents/shared/agentTypeJudge.js';
+import { JUDGE_MODES } from '../agents/shared/messageJudgeMode.js';
 import { getBudgetState, saveBudgetSettings } from '../llm/budget.js';
 import { getMessageTiming, MessageTimingError, saveMessageTiming } from '../orchestration/timingSettings.js';
 import { startTiedRowsRepair, tiedRowsRepairStatus } from '../agents/declarationOfCapital/tiedRowsRepair.js';
@@ -799,6 +803,46 @@ export const adminGetAgentTypeModels: RequestHandler = async (req, res) => {
   const agentType = knownAgentTypeOr404(req, res);
   if (!agentType) return;
   res.json(await agentTypeModelsResponse(agentType));
+};
+
+/** The judge tab of one agent type: its saved mode, and the models its `message_judge` stage resolves to. */
+async function agentTypeJudgeResponse(agentType: string) {
+  const [mode, models] = await Promise.all([getMessageJudgeMode(agentType), agentTypeModelsResponse(agentType)]);
+  const stage = models.stages.find((s) => s.purpose === 'message_judge');
+  return describeAgentTypeJudge(agentType, mode, { model: stage?.model ?? models.defaultModel, backupModel: stage?.backup ?? null });
+}
+
+/**
+ * GET /api/admin/agent-types/:agentType/judge — the message judge of one agent
+ * type: its mode (off, record only, blocking), the model it runs on, and the
+ * judgments with their Hebrew texts and their questions (openspec
+ * `admin-agent-type-page`, "The screen has a judge tab").
+ */
+export const adminGetAgentTypeJudge: RequestHandler = async (req, res) => {
+  const agentType = knownAgentTypeOr404(req, res);
+  if (!agentType) return;
+  res.json(await agentTypeJudgeResponse(agentType));
+};
+
+const JudgeModeSchema = z.object({ mode: z.enum(JUDGE_MODES) }).strict();
+
+/**
+ * PUT /api/admin/agent-types/:agentType/judge — the mode of the message judge
+ * of this agent type (openspec `message-judge`, "Each agent type has a judge
+ * mode"). Applies to every accountant and client of this agent type and to no
+ * other, from the next planner run, no restart. Any other value is refused.
+ */
+export const adminSetAgentTypeJudgeMode: RequestHandler = async (req, res) => {
+  const agentType = knownAgentTypeOr404(req, res);
+  if (!agentType) return;
+  const parsed = JudgeModeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'The judge mode must be off, record_only or blocking.' });
+    return;
+  }
+  await saveMessageJudgeMode(agentType, parsed.data.mode);
+  logger.info('message judge mode changed', { adminUserId: req.realUserId, agentType, mode: parsed.data.mode });
+  res.json(await agentTypeJudgeResponse(agentType));
 };
 
 const CacheTtlSchema = z.object({ cacheTtl: z.enum(CACHE_TTL_OPTIONS) }).strict();

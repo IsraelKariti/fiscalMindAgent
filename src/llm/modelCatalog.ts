@@ -81,6 +81,7 @@ export function backupConflict(primary: string, backup: string): boolean {
  */
 export const LLM_CALL_PURPOSES = [
   'planner',
+  'message_judge',
   'questionnaire_schema_mapping',
   'injection_detection_llm',
   'file_splitting',

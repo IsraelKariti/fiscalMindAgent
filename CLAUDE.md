@@ -226,6 +226,35 @@ calls these files and writes no failure text of its own. A new check goes in
 its own file in a `checks/<stageKey>/` folder, with an entry in
 `codeCheckEntries/`; `tests/codeChecks.test.ts` fails until both exist.
 
+## Judge links
+
+When the user pastes a judge link
+(`<site>/#/agents/<agentType>/judge` or `.../judge/<judgmentKey>`), it names
+the message judge of an agent type, or one of its judgments, as the judge tab
+of the agent type screen shows it. The judge is a second model that reads a
+message the planner wrote before the message is scheduled (stage
+`message_judge`, gate `validate_message_judge`). Read its files directly;
+never fetch the link over HTTP (the site needs a login):
+
+- The judgment with that key → its entry in
+  `src/agents/shared/messageJudgments.ts` (`MESSAGE_JUDGMENT_KEYS`). Its
+  Hebrew texts and its exact question come from the check with the same key in
+  `src/llm/answerChecks.ts` (`judgeQuestion`), so the model testing tab asks
+  the same question.
+- The instructions of the judge and its request →
+  `src/agents/shared/messageJudge.ts` (`MESSAGE_JUDGE_PROMPT`,
+  `buildMessageJudgeCall`, `judgeDraft`). The checks of its answer →
+  `src/agents/shared/messageJudgeRules.ts` and the files of
+  `src/agents/shared/checks/message_judge/`.
+- The mode of an agent type (off, record only, blocking) is not in a file: it
+  is the `app_settings` row `message_judge_mode:<agentType>`, read with
+  `getMessageJudgeMode` (`src/llm/modelSettings.ts`). On production read it
+  with `fetch('/api/admin/agent-types/<agentType>/judge', {credentials:'include'})`
+  through the user's Chrome ("Production problems", route 3).
+
+The list of judgments is the same for both agent types. The keys are stored in
+the audit rows: do not rename a judgment unless the user asks.
+
 ## Tool links
 
 When the user pastes a tool link

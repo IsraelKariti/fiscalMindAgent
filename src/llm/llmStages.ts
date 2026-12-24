@@ -14,6 +14,7 @@ import { FILE_SPLIT_PROMPT, FILE_SPLIT_TEMPERATURE } from '../agents/declaration
 import { FileSplitSchema } from '../agents/declarationOfCapital/splitFileRules.js';
 import { TERMINAL_TOOL_NAMES, terminalToolNames, toolJsonSchemas, type DecisionToolJson } from '../agents/declarationOfCapital/decisionTools.js';
 import { buildUntrustedDataDoctrine } from '../agents/shared/promptSafety.js';
+import { JUDGE_SECTIONS, MESSAGE_JUDGE_JSON_SCHEMA, MESSAGE_JUDGE_PROMPT } from '../agents/shared/messageJudge.js';
 import { MAX_TOOL_TURNS } from './toolLoop.js';
 import type { ToolContinuation } from './requestLog.js';
 
@@ -97,6 +98,7 @@ export interface LlmStageDescription {
 
 const TEMPERATURES: Record<LlmCallPurpose, number> = {
   planner: 0.3,
+  message_judge: 0,
   questionnaire_schema_mapping: 0,
   injection_detection_llm: 0,
   file_splitting: FILE_SPLIT_TEMPERATURE,
@@ -209,6 +211,33 @@ const STAGES: StageStatic[] = [
     continuation: { terminalTools: [...TERMINAL_TOOL_NAMES], maxTurns: MAX_TOOL_TURNS },
   },
   {
+    purpose: 'message_judge',
+    title: 'Message judge',
+    nameHe: 'שופט ההודעות',
+    noteHe: 'מודל שני שקורא הודעה שהמתכנן כתב, לפני שהיא מתוזמנת, ועונה על רשימה קבועה של שאלות: האם כל עובדה בהודעה נמצאת בקלט, האם ההודעה מבקשת רק מה שעדיין פתוח, והאם היא מדווחת על כל תוצאת קובץ חדשה.',
+    runsWhenHe:
+      'פעם אחת על כל הודעה שהמתכנן כותב ללקוח (טקסט חופשי או תבנית), אחרי שכל בדיקות הקוד של ההודעה עברו ולפני התזמון. לא רץ על הודעה שהקוד כותב, ולא רץ כשמצב השופט של סוג הסוכן הוא "כבוי".',
+    file: 'src/agents/shared/messageJudge.ts · judgeDraft (called by plan.ts · runTerminals, between judgeMessage and scheduleReply)',
+    gate: 'validate_message_judge',
+    prompts: [{ variant: 'default', systemPrompt: MESSAGE_JUDGE_PROMPT }],
+    query: [
+      {
+        variant: 'default',
+        parts: [
+          {
+            kind: 'text',
+            body: [
+              `--- ${JUDGE_SECTIONS.input} [{{token}}] ---\n<the input of the planner run, the same text the planner received>\n--- END ${JUDGE_SECTIONS.input} [{{token}}] ---`,
+              `--- ${JUDGE_SECTIONS.calls} [{{token}}] ---\nturn 1 · <tool name>\narguments: {…}\nresult: <the result the planner received>\n--- END ${JUDGE_SECTIONS.calls} [{{token}}] ---`,
+              `--- ${JUDGE_SECTIONS.message} [{{token}}] ---\n<the message as the client will read it>\n--- END ${JUDGE_SECTIONS.message} [{{token}}] ---`,
+            ].join('\n\n'),
+          },
+        ],
+      },
+    ],
+    schema: MESSAGE_JUDGE_JSON_SCHEMA,
+  },
+  {
     purpose: 'file_splitting',
     title: 'File splitting (multi-document PDFs)',
     nameHe: 'פיצול קובץ לכמה מסמכים',
@@ -259,6 +288,7 @@ const STAGES: StageStatic[] = [
 export const STAGE_PLACEHOLDER_MEANINGS: Readonly<Record<string, string>> = {
   token: 'קוד אקראי שהקוד יוצר לכל קריאה. הוא מסמן איפה מתחיל ואיפה נגמר הטקסט שהגיע מהלקוח, כדי שהמודל יתייחס אליו כנתונים ולא כהוראות.',
   tax_year: 'שנת המס של הסוכן של רואה החשבון.',
+  judgments: 'רשימת השאלות שהשופט עונה עליהן: שורה אחת לכל שיפוט, עם המפתח שלו והשאלה המדויקת. הקוד בונה אותה מרשימת השיפוטים.',
   catalog: 'רשימת סוגי המסמכים שעדיין פתוחים אצל הלקוח: המפתח, השם והתיאור של כל סוג.',
   page_count: 'מספר העמודים בקובץ. הקוד קורא אותו מהקובץ עצמו.',
   documents: 'הפריטים ברשימת המסמכים של הלקוח שהקובץ יכול להתאים להם: המזהה, השם, התיאור והכללים של כל פריט.',

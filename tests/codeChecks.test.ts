@@ -50,6 +50,8 @@ const read = (path: string): string => readFileSync(path, 'utf8').replace(/\r\n/
  */
 const RULE_FILES = [
   'src/agents/shared/injectionScanRules.ts',
+  'src/agents/shared/messageJudgeRules.ts',
+  'src/agents/shared/messageJudge.ts',
   'src/agents/declarationOfCapital/splitFileRules.ts',
   'src/agents/declarationOfCapital/analyzeFileRules.ts',
   'src/agents/declarationOfCapital/formIntakeRules.ts',

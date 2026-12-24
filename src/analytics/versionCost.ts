@@ -6,8 +6,9 @@
  * (version, purpose) groups (db/queries/versionCost.ts) and calls
  * `summarizeVersions`.
  *
- * Only planner-purpose calls carry a plan_run_id today, so the planner
- * group's distinct-cycle count is the version's cycle count; only
+ * A planning cycle is counted on the planner group only (its distinct
+ * plan_run_id values): a `message_judge` call carries the id of the run whose
+ * message it read, and it adds no cycle; only
  * file_content_extraction calls are "document extractions". Calls with no version
  * (older than migration 078) fold into one `before` entry, last, which takes
  * part in no comparison.

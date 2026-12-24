@@ -300,7 +300,8 @@ export function StepDetailModal({ step, onClose }: { step: AdminConversationStep
                           {c.note}
                         </span>
                       )}
-                      {c.passed === null && c.note && (
+                      {/* A passed or a skipped check may carry a note too: why it was skipped, or what a passed judge found. */}
+                      {c.passed !== false && c.note && (
                         <span className="gate-check-skip-note muted" dir="auto">
                           {c.note}
                         </span>

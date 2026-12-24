@@ -118,6 +118,13 @@ export interface LlmCallLogContext {
    */
   messageId?: string | null;
   /**
+   * The turn of the planner run the call belongs to, when the call is not the
+   * planner's own: the `message_judge` call names the turn whose message it
+   * judges, so the admin trace shows it under the line of that turn (openspec
+   * `conversation-step-blocks`). Omit for every other call.
+   */
+  planTurn?: number | null;
+  /**
    * The id of the call's llm_calls row. Callers leave it out: the call path
    * makes it before the request is sent (withCallId), so the code steps it
    * records around the call (`translate_request`, `restore_answer`,
@@ -189,6 +196,7 @@ export async function recordLlmCall(
       planRunId: log.planRunId ?? null,
       // Only a screen call of a client message names one; the key is left out of every other row.
       ...(log.messageId ? { messageId: log.messageId } : {}),
+      ...(log.planTurn ? { planTurn: log.planTurn } : {}),
       appVersion: APP_VERSION,
       purpose: log.purpose,
       provider,

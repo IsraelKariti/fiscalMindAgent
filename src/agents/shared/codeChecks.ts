@@ -2,6 +2,7 @@ import type { CodeCheckEntry, CodeCheckHome } from './codeCheckTypes.js';
 import { INJECTION_SCAN_CHECKS } from './codeCheckEntries/injectionDetectionLlm.js';
 import { FORM_MAPPING_CHECKS } from './codeCheckEntries/questionnaireSchemaMapping.js';
 import { PLANNER_CHECKS } from './codeCheckEntries/planner.js';
+import { MESSAGE_JUDGE_CHECKS } from './codeCheckEntries/messageJudge.js';
 import { FILE_SPLITTING_CHECKS } from './codeCheckEntries/fileSplitting.js';
 import { FILE_CLASSIFICATION_CHECKS } from './codeCheckEntries/fileClassification.js';
 import { FILE_CHECK_CHECKS } from './codeCheckEntries/fileContentExtraction.js';
@@ -20,7 +21,7 @@ import { loadValueSource } from './promptFile.js';
  * (`injection_detection_regex`) is not in the list.
  */
 
-export { TRACE_KEY_DOCUMENT_TYPE } from './codeCheckTypes.js';
+export { TRACE_KEY_DOCUMENT_TYPE, TRACE_KEY_JUDGMENT } from './codeCheckTypes.js';
 export type { CheckAgentType, CodeCheckEntry, CodeCheckHome, CodeCheckOutcome } from './codeCheckTypes.js';
 
 /** One check with its file. */
@@ -57,6 +58,7 @@ export const CODE_CHECK_ENTRIES: readonly CodeCheckEntry[] = [
   ...INJECTION_SCAN_CHECKS,
   ...FORM_MAPPING_CHECKS,
   ...PLANNER_CHECKS,
+  ...MESSAGE_JUDGE_CHECKS,
   ...FILE_SPLITTING_CHECKS,
   ...FILE_CLASSIFICATION_CHECKS,
   ...FILE_CHECK_CHECKS,

@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { add, attach, say } from './annualRunHelper.js';
+import { add, attach, say, stayQuiet } from './annualRunHelper.js';
 import type { FileAnalysis } from '../src/db/types.js';
 import type { ToolCall } from '../src/agents/declarationOfCapital/decisionTools.js';
 
@@ -30,6 +30,7 @@ describe('a step of the annual report planner (DB)', { skip: enabled ? false : '
   let made = 0;
 
   type Verify = Parameters<typeof plan.startRunWithoutModel>[1];
+  type Judge = NonNullable<Parameters<typeof plan.startRunWithoutModel>[2]>;
   /** The verdict per document, written the way the file check writes it; `batches` holds the documents of each check run. */
   const fixedCheck = (batches: string[][], rejected: ReadonlySet<string> = new Set()): Verify => async (client, _instance, targets) => {
     batches.push(targets.map((t) => t.documentId));
@@ -72,10 +73,11 @@ describe('a step of the annual report planner (DB)', { skip: enabled ? false : '
     });
     return file.id;
   };
-  const startRun = async (clientId: string, verify: Verify): Promise<(...calls: ToolCall[]) => Promise<{ results: string[]; ended: boolean }>> => {
+  const startRun = async (clientId: string, verify: Verify, judge?: Judge): Promise<(...calls: ToolCall[]) => Promise<{ results: string[]; ended: boolean }>> => {
     const step = await plan.startRunWithoutModel(
       { instance: await agentInstances.getById(instanceId), client: (await clients.getById(clientId))!, accountant: null, hints: { hold: true, trigger: 'client_message' } } as Parameters<typeof plan.startRunWithoutModel>[0],
       verify,
+      judge ?? null,
     );
     return async (...calls) => {
       const out = await step(calls);
@@ -85,6 +87,16 @@ describe('a step of the annual report planner (DB)', { skip: enabled ? false : '
   const listOf = async (clientId: string) => (await clientDocuments.listForClient(clientId)).map((d) => `${d.name} · ${d.status}`).sort();
   const drafts = async (clientId: string) => (await messages.listFullThreadForClient(clientId)).filter((m) => m.direction === 'outbound');
   const noCheck: Verify = async () => assert.fail('no file was received, so nothing is checked');
+  /** The rows of one step of the trace; the trace is written beside the run, so the rows are waited for. */
+  const stepsOf = async (clientId: string, action: string, count: number) => {
+    let steps = await auditEvents.listForClientAction(clientId, action);
+    for (let i = 0; i < 40 && steps.length < count; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      steps = await auditEvents.listForClientAction(clientId, action);
+    }
+    return steps;
+  };
+  const checksOf = (step: { detail: Record<string, unknown> }) => (step.detail['checks'] as { key: string; passed: boolean | null; note: string | null }[]).map((c) => [c.key, c.passed, c.note]);
 
   before(async () => {
     ({ pool } = await import('../src/db/pool.js'));
@@ -187,5 +199,102 @@ describe('a step of the annual report planner (DB)', { skip: enabled ? false : '
     assert.equal(draft!.status, 'draft');
     assert.equal(draft!.body, 'הטופס שקיבלתי הוא של 2023. אפשר לשלוח את זה של 2025?');
     assert.notEqual(await scheduledJobs.getForClient(client.id), null);
+  });
+
+  // openspec `message-judge`: the judge sits between the code checks of a message and its scheduling.
+  test('the message judge in blocking mode refuses a message; the next message is judged again and is planned', async () => {
+    const { recordAudit } = await import('../src/audit/audit.js');
+    const client = await newClient('שלחתי את הטופס', [{ name: 'טופס 106 לשנת 2025 - אינטל', type: 'ar_form_106', status: 'pending' }]);
+    const BAD = 'תודה, הטופס אושר. כפי שסיכמנו בטלפון, אין צורך בשום מסמך נוסף.';
+    const GOOD = 'תודה. עדיין חסר טופס 106 לשנת 2025 מאינטל.';
+    const asked: { message: string; calls: number; turn: number; input: string }[] = [];
+    const judge: Judge = {
+      modeOf: async () => 'blocking',
+      record: recordAudit,
+      ask: async (input, log) => {
+        asked.push({ message: input.message, calls: input.calls.length, turn: log.planTurn, input: input.plannerInput });
+        const pass = (key: string) => ({ key, result: 'passed', reason: 'fine', evidence: '' });
+        const judgments =
+          input.message === BAD
+            ? [{ key: 'grounded', result: 'failed', reason: 'No phone call is in the input.', evidence: 'כפי שסיכמנו בטלפון' }, pass('asks_open_only'), pass('reports_file_results')]
+            : ['grounded', 'asks_open_only', 'reports_file_results'].map(pass);
+        return { raw: { judgments }, token: 'a1b2c3d4' };
+      },
+    };
+    const step = await startRun(client.id, noCheck, judge);
+
+    const first = await step(say(BAD));
+    assert.equal(first.ended, false);
+    assert.match(first.results[0]!, /^refused: send_free_text_whatsapp_message_to_client: the message judge failed grounded: No phone call is in the input\. \(quote: "כפי שסיכמנו בטלפון"\)/);
+    assert.deepEqual(await drafts(client.id), []);
+    assert.equal(await scheduledJobs.getForClient(client.id), null);
+
+    const second = await step(say(GOOD));
+    assert.equal(second.ended, true);
+    const [draft, ...more] = await drafts(client.id);
+    assert.equal(more.length, 0);
+    assert.equal(draft!.body, GOOD);
+
+    // The judge read each message once, in its own turn; the second call also read the refused call of turn 1.
+    assert.deepEqual(asked.map((a) => [a.message, a.turn, a.calls]), [[BAD, 1, 0], [GOOD, 2, 1]]);
+
+    // One judge step per judged message, with the turn, the outcome and one entry per judgment.
+    const judged = await stepsOf(client.id, 'validate_message_judge', 2);
+    assert.deepEqual(judged.map((s) => [s.detail['turn'], s.detail['outcome'], s.detail['mode'], s.detail['refusalsInRun'], s.detail['result']]), [
+      [1, 'refused', 'blocking', 1, true],
+      [2, 'scheduled', 'blocking', 1, true],
+    ]);
+    assert.deepEqual(checksOf(judged[0]!).map(([key, passed]) => [key, passed]), [['judgments_complete', true], ['grounded', false], ['asks_open_only', true], ['reports_file_results', true]]);
+
+    // The turn's own row lists the judge, and a judge refusal adds no failed code rule.
+    const turns = await stepsOf(client.id, 'validate_message', 2);
+    assert.deepEqual(turns.map((s) => [s.detail['turn'], s.detail['result']]), [[1, false], [2, true]]);
+    assert.deepEqual(checksOf(turns[0]!), [['tool_calls', true, null], ['message_judge', false, 'grounded']]);
+    assert.deepEqual(checksOf(turns[1]!).map(([key, passed]) => [key, passed]), [['tool_calls', true], ['business_rules', true], ['message_judge', true], ['ending', true]]);
+  });
+
+  test('a run with no judge, and a judge that is off, plan the message with no judge row', async () => {
+    const client = await newClient('תודה', [{ name: 'טופס 106 לשנת 2025 - אינטל', type: 'ar_form_106', status: 'pending' }]);
+    let asked = 0;
+    const off: Judge = { modeOf: async () => 'off', record: () => assert.fail('no judge step in mode off'), ask: async () => { asked += 1; return { raw: {}, token: '' }; } };
+    const done = await (await startRun(client.id, noCheck, off))(say('תודה. עדיין חסר טופס 106 לשנת 2025 מאינטל.'));
+    assert.equal(done.ended, true);
+    assert.equal(asked, 0);
+    assert.equal((await drafts(client.id)).length, 1);
+    const [turn] = await stepsOf(client.id, 'validate_message', 1);
+    assert.deepEqual(checksOf(turn!).map(([key]) => key), ['tool_calls', 'business_rules', 'ending']);
+    assert.deepEqual(await auditEvents.listForClientAction(client.id, 'validate_message_judge'), []);
+
+    // A turn that writes no message: the judge is not asked, even in blocking mode.
+    const quiet = await newClient('תודה', [{ name: 'טופס 106 לשנת 2025 - אינטל', type: 'ar_form_106', status: 'pending' }]);
+    const blocking: Judge = { modeOf: async () => 'blocking', record: () => assert.fail('no judge step without a message'), ask: async () => assert.fail('no judge call without a message') };
+    assert.equal((await (await startRun(quiet.id, noCheck, blocking))(stayQuiet)).ended, true);
+    const [quietTurn] = await stepsOf(quiet.id, 'validate_message', 1);
+    assert.ok(!checksOf(quietTurn!).some(([key]) => key === 'message_judge'));
+    assert.deepEqual(await auditEvents.listForClientAction(quiet.id, 'validate_message_judge'), []);
+  });
+
+  test('the cost of a draft is the cost of its planner call and of the judge call of the same run', async () => {
+    const llmCalls = await import('../src/db/queries/llmCalls.js');
+    const draftOutcomes = await import('../src/db/queries/draftOutcomes.js');
+    const { randomUUID } = await import('node:crypto');
+    const client = await newClient('שלום', []);
+    const planRunId = randomUUID();
+    const row = (purpose: string, cost: number, planTurn?: number) => ({
+      userId, agentInstanceId: instanceId, clientId: client.id, clientFileId: null, planRunId, ...(planTurn ? { planTurn } : {}), appVersion: 'test', purpose, provider: 'anthropic',
+      fallbackFromModel: null, fallbackFromProvider: null, fallbackReason: null, model: 'claude-haiku-5-5', status: 'ok' as const, error: null, attempts: 1, durationMs: 10,
+      inputTokens: 1000, outputTokens: 100, thinkingTokens: 0, cachedTokens: 0, cacheWriteTokens: 0, cacheWritePricePerToken: null, cacheWrite5mTokens: 0, cacheWrite1hTokens: 0,
+      cacheWrite5mPricePerToken: null, cacheWrite1hPricePerToken: null, cacheTtl: null, rawUsage: null, inputPricePerToken: null, outputPricePerToken: null, thinkingPricePerToken: null,
+      cachedPricePerToken: null, cost, request: {}, response: null,
+    });
+    await llmCalls.insert(row('planner', 0.05));
+    const judgeCallId = await llmCalls.insert(row('message_judge', 0.01, 2));
+    await messages.insertDraft(client.id, { channel: 'whatsapp', subject: '', body: 'שלום', planTrigger: 'client_message', planRunId });
+
+    const mine = (await draftOutcomes.listForInstance(instanceId, new Date(stamp - 86_400_000), new Date(Date.now() + 86_400_000))).filter((d) => d.client_id === client.id);
+    assert.equal(mine.length, 1);
+    assert.ok(Math.abs(mine[0]!.cost! - 0.06) < 1e-9, String(mine[0]!.cost));
+    // The judge call keeps the turn it belongs to.
+    assert.equal((await llmCalls.getById(judgeCallId))!.plan_turn, 2);
   });
 });

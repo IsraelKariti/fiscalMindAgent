@@ -7,6 +7,7 @@ import { MarkdownPane } from '../MarkdownPane';
 import { SchemaBlock } from './AdminLlmStages';
 import { AgentTypeDocuments } from './AgentTypeDocuments';
 import { AgentTypeChecks } from './AgentTypeChecks';
+import { AgentTypeJudge } from './AgentTypeJudge';
 import { AgentTypeFunctions } from './AgentTypeFunctions';
 import { AgentTypeForms } from './AgentTypeForms';
 import { AgentTypeModels } from './AgentTypeModels';
@@ -483,6 +484,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
       {tab === 'documents' && state === 'ready' && <AgentTypeDocuments agentType={agentType} typeKey={section} />}
       {tab === 'stages' && state === 'ready' && <AgentTypeStages agentType={agentType} stageKey={section} />}
       {tab === 'checks' && state === 'ready' && <AgentTypeChecks agentType={agentType} checkId={section} />}
+      {tab === 'judge' && state === 'ready' && <AgentTypeJudge agentType={agentType} judgmentKey={section} />}
       {tab === 'functions' && state === 'ready' && <AgentTypeFunctions agentType={agentType} functionName={section} />}
       {tab === 'models' && state === 'ready' && <AgentTypeModels agentType={agentType} />}
       {tab === 'forms' && state === 'ready' && <AgentTypeForms agentType={agentType} />}

@@ -58,6 +58,17 @@ test('cost per cycle and per document, unpriced count, few calls', () => {
   assert.equal(v!.documents, 2);
 });
 
+test('the message judge calls of a version add no cycle and do not change the cost per cycle', () => {
+  const planner = group({ appVersion: 'a', purpose: 'planner', calls: 6, cost: 0.6, cycles: 4, inputTokens: 60_000 });
+  const [alone] = summarizeVersions([planner]);
+  // The judge calls carry the run ids of the same four cycles.
+  const [withJudge] = summarizeVersions([planner, group({ appVersion: 'a', purpose: 'message_judge', calls: 4, cost: 0.04, cycles: 4, inputTokens: 40_000 })]);
+  assert.equal(withJudge!.cycles, 4);
+  assert.equal(withJudge!.costPerCycle, alone!.costPerCycle);
+  assert.equal(withJudge!.calls, 10);
+  assert.ok(Math.abs(withJudge!.cost - 0.64) < 1e-12);
+});
+
 test('a version without cycles or extractions shows no per-unit figure', () => {
   const [v] = summarizeVersions([group({ appVersion: 'a', purpose: 'file_classification', calls: 4, cost: 0.01 })]);
   assert.equal(v!.costPerCycle, null);

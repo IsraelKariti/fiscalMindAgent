@@ -58,6 +58,8 @@ import {
   adminGetAgentTypeStages,
   adminGetAgentTypeChecks,
   adminGetAgentTypeTools,
+  adminGetAgentTypeJudge,
+  adminSetAgentTypeJudgeMode,
   adminGetAgentTypeFunctions,
   adminGetMessageTiming,
   adminSetMessageTiming,
@@ -275,6 +277,8 @@ apiRouter.get('/admin/agent-types/:agentType/stages', wrap(requireAdmin), wrap(a
 apiRouter.get('/admin/agent-types/:agentType/functions', wrap(requireAdmin), wrap(adminGetAgentTypeFunctions));
 apiRouter.get('/admin/agent-types/:agentType/checks', wrap(requireAdmin), wrap(adminGetAgentTypeChecks));
 apiRouter.get('/admin/agent-types/:agentType/tools', wrap(requireAdmin), wrap(adminGetAgentTypeTools));
+apiRouter.get('/admin/agent-types/:agentType/judge', wrap(requireAdmin), wrap(adminGetAgentTypeJudge));
+apiRouter.put('/admin/agent-types/:agentType/judge', wrap(requireAdmin), wrap(adminSetAgentTypeJudgeMode));
 apiRouter.get('/admin/agent-types/:agentType/models', wrap(requireAdmin), wrap(adminGetAgentTypeModels));
 apiRouter.put('/admin/agent-types/:agentType/models/purpose', wrap(requireAdmin), wrap(adminSetAgentTypePurposeModel));
 apiRouter.put('/admin/agent-types/:agentType/models/purpose/backup', wrap(requireAdmin), wrap(adminSetAgentTypePurposeBackupModel));

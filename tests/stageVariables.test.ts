@@ -29,6 +29,8 @@ const { describeAgentTypeStagesStatic } = await import('../src/agents/shared/age
 const { llmStagesOfAgentType, profileFor } = await import('../src/agents/shared/collectorProfile.js');
 const { loadValueSource } = await import('../src/agents/shared/promptFile.js');
 const { makeFenceToken } = await import('../src/agents/shared/promptValues/makeFenceToken.js');
+const { judgmentQuestionLines } = await import('../src/agents/shared/promptValues/judgmentQuestionLines.js');
+const { MESSAGE_JUDGMENTS } = await import('../src/agents/shared/messageJudgments.js');
 const { catalogSeedRows } = await import('../src/agents/declarationOfCapital/catalog.js');
 const { DOCUMENTS_SECTION, TYPE_REQUIREMENTS_SECTION, buildDocumentsSection, buildTypeRequirementsSection } = await import('../src/agents/declarationOfCapital/prompt.js');
 const { planFetchedRows } = await import('../src/agents/declarationOfCapital/documentFetch/fetchedRows.js');
@@ -73,6 +75,8 @@ function madeUpItems(profile: Profile): { id: string; name: string; description:
 /** What every function returns for the made-up list of one agent type; a new function needs a line here. */
 const VALUES: Record<string, (profile: Profile) => string> = {
   makeFenceToken: () => makeFenceToken(),
+  // The same list for every agent type: the questions of the message judge.
+  judgmentQuestionLines: () => judgmentQuestionLines(MESSAGE_JUDGMENTS),
   catalogLines: (profile) =>
     catalogLines(
       profile.catalog.map((type, i) => ({ id: `item-${i}`, typeKey: type.key, multiInstance: type.multiInstance })),

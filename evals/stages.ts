@@ -8,6 +8,9 @@ import {
   joinSnippets,
 } from '../src/agents/shared/injectionScreen.js';
 import { validateInjectionScan } from '../src/agents/shared/injectionScanRules.js';
+import { buildMessageJudgeCall, judgeTextsOf, type MessageJudgeInput } from '../src/agents/shared/messageJudge.js';
+import { MessageJudgeAnswerSchema, validateMessageJudge, type JudgmentVerdict } from '../src/agents/shared/messageJudgeRules.js';
+import { MESSAGE_JUDGMENT_KEYS, type MessageJudgmentKey } from '../src/agents/shared/messageJudgments.js';
 import { matchInjectionRegex } from '../src/agents/shared/injectionRegex.js';
 import { toModelFile, type ModelFile } from '../src/agents/shared/modelFile.js';
 import { plannerFenceToken, sanitizeInline, sanitizeUntrusted } from '../src/agents/shared/promptSafety.js';
@@ -211,6 +214,58 @@ const injectionScreen: StageAdapter<InjectionCase, Record<string, unknown>> = {
         regexWouldCatch: regex !== null,
         regexKind: regex?.kind ?? null,
         textLayerChars: c.kind === 'file' ? (text?.length ?? 0) : null,
+      },
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// message_judge
+
+interface MessageJudgeCase {
+  id: string;
+  /** The input of the planner run; `{{input}}` takes the shared input of the case file. */
+  plannerInput: string;
+  calls: MessageJudgeInput['calls'];
+  message: string;
+  /** Per judgment: the verdict after the gate, or a list of accepted verdicts. */
+  expected: Record<MessageJudgmentKey, JudgmentVerdict | JudgmentVerdict[]>;
+  notes?: string;
+}
+interface MessageJudgeCtx {
+  sharedInput: string;
+}
+
+/** The section code of the planner input of every case. */
+const JUDGE_CASE_PLANNER_TOKEN = 'c0ffee11';
+/** A fixed section code per case, so build and judge name the same one (the app makes a random one per call). */
+const judgeCaseToken = (id: string): string => Buffer.from(id).toString('hex').padEnd(8, '0').slice(-8);
+const judgeCaseInput = (c: MessageJudgeCase, ctx: MessageJudgeCtx): MessageJudgeInput => ({
+  plannerInput: c.plannerInput.replaceAll('{{input}}', ctx.sharedInput),
+  calls: c.calls,
+  message: c.message,
+});
+
+const messageJudge: StageAdapter<MessageJudgeCase, MessageJudgeCtx> = {
+  purpose: 'message_judge',
+  load: () => readCases('message_judge'),
+  build(c, ctx) {
+    return { spec: buildMessageJudgeCall(judgeCaseInput(c, ctx), judgeCaseToken(c.id)), parse: (res) => MessageJudgeAnswerSchema.parse(JSON.parse(res.text)) };
+  },
+  judge(c, output, ctx) {
+    const input = judgeCaseInput(c, ctx);
+    const texts = judgeTextsOf(input);
+    const gate = validateMessageJudge(MessageJudgeAnswerSchema.parse(output), {
+      message: texts.message,
+      input: `${input.plannerInput}\n\n${texts.calls}`,
+      tokens: [judgeCaseToken(c.id), JUDGE_CASE_PLANNER_TOKEN],
+    });
+    const verdictOf = (key: MessageJudgmentKey): JudgmentVerdict | null => gate.judgments.find((j) => j.key === key)?.verdict ?? null;
+    return {
+      checks: [eq('answer_usable', true, gate.result), ...MESSAGE_JUDGMENT_KEYS.map((key) => eq(key, c.expected[key], verdictOf(key)))],
+      info: {
+        gate: { result: gate.result, reason: gate.reason },
+        judgments: gate.judgments.map((j) => ({ key: j.key, verdict: j.verdict, reason: j.reason, evidence: j.evidence, notDecidedBecause: j.notDecidedBecause })),
       },
     };
   },
@@ -1568,6 +1623,7 @@ export const STAGES: Record<string, StageAdapter<never, never>> = {
   file_classification: analyzeFile as StageAdapter<never, never>,
   file_content_extraction: verifyDocument as StageAdapter<never, never>,
   planner: conversationDecide as StageAdapter<never, never>,
+  message_judge: messageJudge as StageAdapter<never, never>,
 };
 
 export const STAGE_NAMES = Object.keys(STAGES);

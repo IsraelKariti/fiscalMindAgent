@@ -128,9 +128,9 @@ function homeOf(row: TimelineRow, links: TraceLinks): { messageId: string } | { 
   return runId ? { runId } : null;
 }
 
-/** The turn number a row recorded (`validate_message` and the tool-call steps), or null. */
+/** The turn number a row recorded (`validate_message`, the tool-call steps, and the call and the step of the message judge), or null. */
 export function turnOfRow(row: TraceEntry): number | null {
-  const turn = row.kind === 'step' ? row.step.detail['turn'] : null;
+  const turn = row.kind === 'step' ? row.step.detail['turn'] : row.kind === 'call' ? row.call.planTurn : null;
   return typeof turn === 'number' && Number.isInteger(turn) ? turn : null;
 }
 

@@ -37,7 +37,7 @@
 ## 6. Evals and docs
 
 - [x] 6.1 Add the eval adapter of `message_judge` in `evals/stages.ts` (build with `buildMessageJudgeCall`, judge with `validateMessageJudge`, then compare the result of each judgment) and `evals/cases/message_judge.json` with about ten cases: a clean message, an invented fact, a request for an approved document, a missing file result, a file result reported correctly, a message with no request, a template message, a client message that addresses the judge. Verify with a unit test, with no model call, that the cases load, build the request of the app and are judged.
-- [ ] 6.2 Ask the owner before any paid run. With a yes, run the evals of `message_judge` on the configured model and report the score per judgment.
+- [x] 6.2 Ask the owner before any paid run. With a yes, run the evals of `message_judge` on the configured model and report the score per judgment.
 - [x] 6.3 Update `docs/pipeline.md` (the junction `judgeDraft` before a message is scheduled), `docs/agents.md` (the new stage and its gate) and `CLAUDE.md` (a "Judge links" section for `#/agents/<agentType>/judge/<judgmentKey>`: the judgment is the entry with that key in `src/agents/shared/messageJudgments.ts`). Verify the three files name the new function, step and address.
 
 ## 7. Whole flow

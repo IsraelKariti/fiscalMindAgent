@@ -1727,8 +1727,10 @@ const he = {
   adminLlmCallTurn: (turn: number, total: number) => `סבב ${turn} מתוך ${total}`,
   /** A call of several turns, shown turn by turn (openspec `planner-answer-tools`). */
   adminLlmCallTurnQuery: 'מה שהמודל קיבל בסבב הזה',
-  /** Turn 1 of a call of several turns: the prompt is in the query box, not repeated here (openspec `llm-call-modal-own-query-section`). */
-  adminLlmCallTurnQueryAbove: 'השאילתה מוצגת במקטע משלה, למעלה.',
+  // The box of one tool call in the answer: closed until its tool name is clicked.
+  adminLlmCallFoldOpen: 'הצגת הפרמטרים של הקריאה לכלי',
+  adminLlmCallFoldClose: 'הסתרת הפרמטרים',
+  adminLlmCallFoldCopy: 'העתקת שם הכלי והפרמטרים',
   adminLlmCallTurnAnswer: 'מה שהמודל ענה בסבב הזה',
   adminLlmCallTurnAlsoAbove: 'המודל קיבל גם את כל מה שמופיע מעל.',
   adminLlmCallTurnNoAnswer: 'המודל לא קרא לכלי ולא כתב טקסט בסבב הזה.',

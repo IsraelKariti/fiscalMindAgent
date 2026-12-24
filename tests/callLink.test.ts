@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { callDetailsText, callIdOfText, callLinkOf, compareTargetOfText, initialShownOf, initialTurnOf, isCallHash, runNumbersOf, parseCallHash, withNamedIds } from '../web/src/components/callLink.js';
+import { callDetailsText, callIdOfText, callLinkOf, compareTargetOfText, initialShownOf, initialTurnOf, isCallHash, runNumbersOf, parseCallHash, toolCallArgsText, toolCallCopyText, withNamedIds } from '../web/src/components/callLink.js';
 
 const ID = '7d1b2e6a-5c3f-4a9e-8b0d-2f4c6e8a1b3d';
 const ORIGIN = 'https://agent.fiscalmind.app';
@@ -193,4 +193,16 @@ test('runNumbersOf: runs of one turn and one model are numbered by time, the old
   const more = runNumbersOf([{ id: 'h4', turn: 1, model: 'claude-haiku-5-5', createdAt: '2026-12-20T13:00:00.000Z' }, ...runs]);
   assert.deepEqual(more.get('h2'), { number: 2, total: 4 });
   assert.deepEqual(more.get('h4'), { number: 4, total: 4 });
+});
+
+// openspec `planner-answer-tools`: the copy button of a tool call box copies the tool name and the parameters.
+test('toolCallCopyText: the tool name on the first line, then the parameters as the box shows them', () => {
+  const args = { document_id: 'a1ac6b1f-28ac-4439-9d44-f7905d6770fe', resolution: 'required' };
+  const text = toolCallCopyText('set_required', args, NAMES);
+  const [first, ...rest] = text.split('\n');
+  assert.equal(first, 'set_required');
+  assert.equal(rest.join('\n'), toolCallArgsText(args, NAMES));
+  assert.deepEqual(JSON.parse(rest.join('\n')), { document_id: args.document_id, document_name: 'pension balance — Phoenix', resolution: 'required' });
+  // No names on the record: the parameters are copied as they were sent.
+  assert.equal(toolCallCopyText('conclude', {}, undefined), 'conclude\n{}');
 });

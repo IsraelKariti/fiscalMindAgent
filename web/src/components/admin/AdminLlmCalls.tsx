@@ -554,7 +554,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
 
   // One item of a tool-call answer (`AnswerItemView`, shared with the model comparison screen).
   const renderItem = (tc: AnswerItem, key: number, result: 'sent' | 'unsent' | 'none') => (
-    <AnswerItemView key={key} item={tc} turnCount={turnCount} names={call?.names} result={result} />
+    <AnswerItemView key={key} item={tc} turnCount={turnCount} names={call?.names} result={result} fold />
   );
 
   return createPortal(
@@ -789,13 +789,10 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                 turns.map((turn) => (
                   <section key={turn.turn} className="llm-turn">
                     <h4 className="llm-turn-head">{t.adminLlmCallTurn(turn.turn, turnCount)}</h4>
-                    {/* What this turn received on top of everything above it. */}
-                    <span className="llm-turn-part">{t.adminLlmCallTurnQuery}</span>
-                    {turn.turn > 1 && <p className="muted llm-sent-note">{t.adminLlmCallTurnAlsoAbove}</p>}
-                    {turn.query.kind === 'prompt' ? (
-                      // The prompt is shown once, in the query box above the answer.
-                      <p className="muted llm-sent-note">{t.adminLlmCallTurnQueryAbove}</p>
-                    ) : turn.query.kind === 'results' ? (
+                    {/* What this turn received on top of everything above it. Turn 1 received the prompt, which has its own box above the answer: it shows no query part. */}
+                    {turn.query.kind !== 'prompt' && <span className="llm-turn-part">{t.adminLlmCallTurnQuery}</span>}
+                    {turn.query.kind !== 'prompt' && turn.turn > 1 && <p className="muted llm-sent-note">{t.adminLlmCallTurnAlsoAbove}</p>}
+                    {turn.query.kind === 'prompt' ? null : turn.query.kind === 'results' ? (
                       turn.query.results.map((r, i) => (
                         <div key={i} className="llm-stage-tool">
                           <div dir="ltr" style={{ textAlign: 'left' }}>

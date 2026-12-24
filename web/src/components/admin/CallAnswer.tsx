@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { LlmCallSummary } from '../../api';
 import { formatUsd, LOCALE } from '../../format';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
-import { withNamedIds, type CallNames } from '../callLink';
+import { toolCallArgsText, toolCallCopyText, type CallNames } from '../callLink';
 import type { AnswerItem } from '../callTurns';
 import { directedLinesOf } from '../textDirection';
 import { cacheWriteCost, cacheWriteLines, fullPriceInputTokens, type CacheWriteLine } from '../tokens';
@@ -229,25 +229,65 @@ export function BidiText({ text }: { text: string }) {
  * answered with ('sent', the one-turn layout), marked as never sent back (the
  * last turn of several), or left out ('none': the next turn's query shows it,
  * or the call never ran).
+ *
+ * `fold` (the call detail modal, openspec `planner-answer-tools`): a tool call
+ * is one closed box named by its tool, opened by a click on the name, and no
+ * item carries a turn badge — the heading of the turn says the turn.
  */
 export function AnswerItemView({
   item: tc,
   turnCount,
   names,
   result,
+  fold,
 }: {
   item: AnswerItem;
   /** The number of turns of the call: the turn badge shows only on a call of several. */
   turnCount: number;
   names: CallNames | undefined;
   result: 'sent' | 'unsent' | 'none';
+  fold?: boolean;
 }) {
   const { t } = useT();
+  const [open, setOpen] = useState(false);
+  // The result the model was answered with (openspec `planner-answer-tools`); older rows have none.
+  const resultBlock = tc.kind === 'call' && result !== 'none' && tc.result !== undefined && (
+    <div className="llm-call-result">
+      <span className="muted">{result === 'sent' ? t.adminLlmCallResult : t.adminLlmCallResultUnsent}</span>
+      <CallPane tone="input" text={tc.result} copyTitle={t.copyText} />
+    </div>
+  );
+  if (fold && tc.kind === 'call') {
+    return (
+      <details className="llm-call-fold" open={open} dir="ltr">
+        {/* The open state lives in React, like the other boxes of the modal: the native toggle is cancelled. */}
+        <summary
+          title={open ? t.adminLlmCallFoldClose : t.adminLlmCallFoldOpen}
+          onClick={(e) => {
+            e.preventDefault();
+            setOpen((prev) => !prev);
+          }}
+        >
+          <span className="llm-call-fold-name mono">{tc.name}</span>
+          {/* Copies the tool name and its parameters, open or closed; the click does not open the box. */}
+          <span className="llm-call-fold-copy" onClick={(e) => e.stopPropagation()}>
+            <CopyButton text={toolCallCopyText(tc.name, tc.args, names)} title={t.adminLlmCallFoldCopy} />
+          </span>
+        </summary>
+        {open && (
+          <div className="llm-call-fold-body">
+            <CallPane tone="response" text={toolCallArgsText(tc.args, names)} ltr copyTitle={t.copyText} noCopy />
+            {resultBlock}
+          </div>
+        )}
+      </details>
+    );
+  }
   return (
     <div className="llm-stage-tool">
       <div dir="ltr" style={{ textAlign: 'left' }}>
         <span className="badge badge-neutral mono">{tc.kind === 'call' ? tc.name : t.adminLlmCallTextTurn}</span>
-        {turnCount > 1 && tc.turn !== undefined && (
+        {!fold && turnCount > 1 && tc.turn !== undefined && (
           <span className="badge badge-neutral llm-call-turn" style={{ marginInlineStart: 8 }}>
             {t.adminLlmCallTurn(tc.turn, turnCount)}
           </span>
@@ -256,14 +296,8 @@ export function AnswerItemView({
       {tc.kind === 'call' ? (
         <>
           {/* Names beside the ids (openspec `conversation-trace`): `document_name` after `document_id`, the ids untouched. */}
-          <CallPane tone="response" text={JSON.stringify(withNamedIds(tc.args, names), null, 2)} ltr copyTitle={t.copyText} />
-          {/* The result the model was answered with (openspec `planner-answer-tools`); older rows have none. */}
-          {result !== 'none' && tc.result !== undefined && (
-            <div className="llm-call-result">
-              <span className="muted">{result === 'sent' ? t.adminLlmCallResult : t.adminLlmCallResultUnsent}</span>
-              <CallPane tone="input" text={tc.result} copyTitle={t.copyText} />
-            </div>
-          )}
+          <CallPane tone="response" text={toolCallArgsText(tc.args, names)} ltr copyTitle={t.copyText} />
+          {resultBlock}
         </>
       ) : (
         <CallPane tone="response" text={tc.text} copyTitle={t.copyText} />

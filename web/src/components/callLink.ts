@@ -67,6 +67,24 @@ function withFullPriceInput(call: { id: string }): Record<string, unknown> {
   return out;
 }
 
+/**
+ * The parameters of one tool call as the call box shows them: indented JSON,
+ * with the names beside the ids (`withNamedIds`).
+ */
+export function toolCallArgsText(args: unknown, names: CallNames | undefined): string {
+  return JSON.stringify(withNamedIds(args, names), null, 2);
+}
+
+/**
+ * What the copy button of a tool call box copies (openspec
+ * `planner-answer-tools`): the tool name on the first line, then the
+ * parameters as the box shows them. So a pasted call says which tool the
+ * parameters were sent to.
+ */
+export function toolCallCopyText(name: string, args: unknown, names: CallNames | undefined): string {
+  return `${name}\n${toolCallArgsText(args, names)}`;
+}
+
 /** The names behind a call's ids, as the single-call endpoint serves them: the client's checklist items and received files. */
 export interface CallNames {
   documents: Record<string, string>;

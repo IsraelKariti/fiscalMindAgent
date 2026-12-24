@@ -32,7 +32,7 @@ import { StepDetailModal, gateReasonOf, gateResultOf } from './StepDetailModal';
 import { SendNowModal } from './SendNowModal';
 import { mergeTrace, type TraceEntry } from './timelineRows';
 import { fullPriceInputTokens } from './tokens';
-import { showHeaderPause, type TurnActivity } from './turnActivity';
+import { processingInputsOf, showHeaderPause, type TurnActivity } from './turnActivity';
 
 type ChannelFilter = 'all' | MessageChannel;
 
@@ -1673,7 +1673,7 @@ export function Timeline({
                   <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
                   <path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                 </svg>
-                <span>{activity === 'processing' ? t.processingInputs : t.draftingMessage(messages.length === 0)}</span>
+                <span>{activity === 'processing' ? t.processingInputs(processingInputsOf(messages, (id) => filesByMessage.has(id))) : t.draftingMessage(messages.length === 0)}</span>
               </div>
             </li>
           )}

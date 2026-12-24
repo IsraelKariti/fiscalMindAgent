@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveTurnActivity, showHeaderPause, type TurnActivityInput } from '../web/src/components/turnActivity.js';
+import { processingInputsOf, resolveTurnActivity, showHeaderPause, type TurnActivityInput } from '../web/src/components/turnActivity.js';
 
 const NOW = Date.parse('2026-11-22T18:25:00Z');
 const ago = (s: number): string => new Date(NOW - s * 1000).toISOString();
@@ -111,5 +111,32 @@ describe('showHeaderPause (openspec `conversation-pause`)', () => {
     assert.equal(showHeaderPause({ ...base, paused: true }), false);
     assert.equal(showHeaderPause({ ...base, goalStatus: 'complete' }), false);
     assert.equal(showHeaderPause({ ...base, readOnly: true }), false);
+  });
+});
+
+describe('processingInputsOf: what the processing notice names', () => {
+  const msg = (id: string, direction: 'inbound' | 'outbound', minute: number) => ({ id, direction, sent_at: `2026-12-24T10:${String(minute).padStart(2, '0')}:00Z`, created_at: `2026-12-24T10:${String(minute).padStart(2, '0')}:00Z` });
+  const none = () => false;
+
+  it('one message with no file: the message', () => {
+    assert.equal(processingInputsOf([msg('a', 'outbound', 1), msg('b', 'inbound', 5)], none), 'message');
+  });
+
+  it('several messages with no file: the messages', () => {
+    assert.equal(processingInputsOf([msg('a', 'outbound', 1), msg('b', 'inbound', 5), msg('c', 'inbound', 6)], none), 'messages');
+  });
+
+  it('a message of the turn came with a file: messages and files', () => {
+    assert.equal(processingInputsOf([msg('a', 'outbound', 1), msg('b', 'inbound', 5), msg('c', 'inbound', 6)], (id) => id === 'c'), 'files');
+  });
+
+  it('a file of an earlier turn does not count', () => {
+    assert.equal(processingInputsOf([msg('old', 'inbound', 0), msg('a', 'outbound', 1), msg('b', 'inbound', 5)], (id) => id === 'old'), 'message');
+  });
+
+  it('the first message of a conversation, and a list in any order', () => {
+    assert.equal(processingInputsOf([msg('b', 'inbound', 5)], none), 'message');
+    assert.equal(processingInputsOf([msg('c', 'inbound', 6), msg('b', 'inbound', 5), msg('a', 'outbound', 1)], none), 'messages');
+    assert.equal(processingInputsOf([], none), 'message');
   });
 });

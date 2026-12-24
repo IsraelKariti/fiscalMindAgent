@@ -800,7 +800,9 @@ const he = {
   scheduledDraftUnavailable: 'מעקב מתוזמן (הטיוטה אינה זמינה)',
   draftingMessage: (first: boolean) => `הסוכן מנסח כעת את ההודעה ${first ? 'הראשונה' : 'הבאה'}…`,
   // The turn's inputs are being analyzed (openspec `turn-activity-states`).
-  processingInputs: 'הסוכן מעבד כעת את ההודעות והקבצים שהתקבלו…',
+  // The text names what the turn holds: no "files" when the client sent none.
+  processingInputs: (inputs: 'message' | 'messages' | 'files') =>
+    inputs === 'files' ? 'הסוכן מעבד כעת את ההודעות והקבצים שהתקבלו…' : inputs === 'messages' ? 'הסוכן מעבד כעת את ההודעות שהתקבלו…' : 'הסוכן מעבד כעת את ההודעה שהתקבלה…',
   draftingFailed: 'ניסוח ההודעה נכשל.',
   // Held by a provider outage (openspec `llm-provider-outage`): a calm wait, no cause, no retry.
   draftingHeld: 'ממתין למערכת — הסוכן ימשיך לבד ברגע שיתאפשר.',

@@ -83,6 +83,25 @@ export function resolveTurnActivity(input: TurnActivityInput): TurnActivity {
  * draft held for admin review deliberately has none (openspec
  * `review-wait-visibility`), so the header shows none either.
  */
+/** What the turn being processed holds: one message, several messages, or at least one file. */
+export type ProcessingInputs = 'message' | 'messages' | 'files';
+
+/**
+ * What the "processing" notice names (openspec `turn-activity-states`): the
+ * client's messages after the agent's last message. A turn with no file must
+ * not say "files", and one message is not "messages".
+ */
+export function processingInputsOf(
+  messages: readonly { id: string; direction: 'inbound' | 'outbound'; sent_at: string | null; created_at: string }[],
+  hasFiles: (messageId: string) => boolean,
+): ProcessingInputs {
+  const at = (m: { sent_at: string | null; created_at: string }): number => new Date(m.sent_at ?? m.created_at).getTime();
+  const lastOutbound = Math.max(-Infinity, ...messages.filter((m) => m.direction === 'outbound').map(at));
+  const turn = messages.filter((m) => m.direction === 'inbound' && at(m) > lastOutbound);
+  if (turn.some((m) => hasFiles(m.id))) return 'files';
+  return turn.length > 1 ? 'messages' : 'message';
+}
+
 export function showHeaderPause(input: { readOnly: boolean; goalStatus: string; paused: boolean; hasScheduled: boolean }): boolean {
   return !input.readOnly && input.goalStatus === 'pending' && !input.paused && !input.hasScheduled;
 }

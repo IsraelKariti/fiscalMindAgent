@@ -44,4 +44,4 @@
 
 - [x] 7.1 Run `npm run typecheck` and `npm test` and verify both pass.
 - [x] 7.2 With the owner's dev stack running and the mode on "blocking", make one local planner run that writes a message, and verify in the conversation trace: the `message_judge` call and the `validate_message_judge` step are inside the run block, the `validate_message` row lists `message_judge`, and the cost of the draft includes the judge call. This run makes one paid judge call, so ask the owner first.
-- [ ] 7.3 After the owner deploys, verify on production through the owner's Chrome that both agent types show the judge tab on "record only" and that a new planner run records a judge call.
+- [x] 7.3 After the owner deploys, verify on production through the owner's Chrome that both agent types show the judge tab on "record only" and that a new planner run records a judge call.

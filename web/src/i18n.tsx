@@ -1045,7 +1045,7 @@ const he = {
     tools: 'כלים',
     documents: 'מסמכים',
     stages: 'שלבים',
-    checks: 'בדיקות קוד',
+    checks: 'בדיקות קוד על תשובות',
     functions: 'פונקציות',
     models: 'מודלים',
     forms: 'טפסי וואטסאפ',

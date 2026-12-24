@@ -20,4 +20,4 @@
 - [x] 4.1 Update `evals/cases/planner.json` and `evals/stages.ts` so a case is judged by the shared name of the tool the model called. Verify `npm run evals:rejudge` gives the same results as before on the stored outputs.
 - [x] 4.2 Update `docs/agents.md`, `docs/pipeline.md` and the "Tool links" section of `CLAUDE.md`. Verify the docs name the list file and say that a name can exist in both agent types.
 - [x] 4.3 Run `npm run typecheck`, `npx tsc -p web --noEmit`, `npm test` and `npm run test:db`, and verify all pass.
-- [ ] 4.4 Ask the owner for a yes, then run the paid planner AI tests on the configured model and compare with the last run. Verify no case that passed before fails now, or list the cases that changed.
+- [x] 4.4 Ask the owner for a yes, then run the paid planner AI tests on the configured model and compare with the last run. Verify no case that passed before fails now, or list the cases that changed.

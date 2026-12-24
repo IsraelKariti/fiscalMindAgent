@@ -1103,7 +1103,7 @@ A part that the modal does not show today for a call (for example the system ins
 
 The query SHALL get a box for every call, of one turn or of several turns. The query box SHALL come after the system instruction box, and after the box of the earlier messages when the request has earlier messages.
 
-The content of an open box SHALL be the same as the content the modal shows for that part before this change, including the query sections, their "open all" button and the per-turn layout of the answer. The one exception is turn 1 of a call of several turns: it shows a line that points to the query box, not the prompt (see "The trace shows tools and calls" in `planner-answer-tools`).
+The content of an open box SHALL be the same as the content the modal shows for that part before this change, including the query sections, their "open all" button and the per-turn layout of the answer. There are two exceptions, both in the answer of a planner call (see "The trace shows tools and calls" in `planner-answer-tools`): turn 1 of a call of several turns shows no query part, and every tool call is a box of its own that is closed until its tool name is clicked.
 
 The title row of the system instruction box SHALL carry a copy button that copies the full system instruction text, whether the box is open or closed. A click on that button SHALL NOT open or close the box.
 

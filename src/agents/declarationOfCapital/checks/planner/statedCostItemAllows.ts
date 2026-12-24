@@ -2,11 +2,17 @@ import { paperStatedBy } from '../../catalog.js';
 import type { TypedRow } from '../../decisionSchema.js';
 
 /** A pending cost-declaration row a cost may be stated on, or the reason it may not. */
-function statedCostTargetFault(row: TypedRow | undefined, documentId: string): string | null {
+/** The names the type offers the two statement tools under: the refusals name them as the model knows them. */
+export interface StatementToolNames {
+  cost: string;
+  vehicle: string;
+}
+
+function statedCostTargetFault(row: TypedRow | undefined, documentId: string, names: StatementToolNames): string | null {
   if (!row) return `document ${documentId} is not an already-resolved catalog row of this client`;
   const tool = paperStatedBy(row.paperKey);
   if (tool === 'state_vehicle') {
-    return `document ${documentId} is the client's vehicle declaration — a vehicle is stated with state_vehicle, not state_cost`;
+    return `document ${documentId} is the client's vehicle declaration — a vehicle is stated with ${names.vehicle}, not ${names.cost}`;
   }
   if (tool !== 'state_cost') {
     return `document ${documentId} is not a cost declaration (paper ${row.paperKey ?? 'none'}) — only a cost declaration may be stated in the chat; every other item needs the document itself`;
@@ -23,7 +29,7 @@ function statedCostTargetFault(row: TypedRow | undefined, documentId: string): s
  * turn, whose paper must be a cost declaration. A vehicle declaration is
  * stated with state_vehicle. Runs first for every stated cost.
  */
-export function statedCostItemAllows(what: string, target: { documentId: string; row: TypedRow | undefined } | { instance: { paperKey: string | null } }): string | null {
+export function statedCostItemAllows(what: string, target: { documentId: string; row: TypedRow | undefined } | { instance: { paperKey: string | null } }, names: StatementToolNames): string | null {
   if ('instance' in target) {
     const { instance } = target;
     const tool = paperStatedBy(instance.paperKey);
@@ -31,10 +37,10 @@ export function statedCostItemAllows(what: string, target: { documentId: string;
     const fault = allowed
       ? null
       : tool === 'state_vehicle'
-        ? `${what}: paper vehicle_declaration is the client's vehicle declaration — a vehicle is stated with state_vehicle, not state_cost`
+        ? `${what}: paper vehicle_declaration is the client's vehicle declaration — a vehicle is stated with ${names.vehicle}, not ${names.cost}`
         : `${what}: paper ${instance.paperKey ?? 'none'} is not a cost declaration — only a cost declaration may be stated in the chat`;
     return fault;
   }
-  const fault = statedCostTargetFault(target.row, target.documentId);
+  const fault = statedCostTargetFault(target.row, target.documentId, names);
   return fault && `${what}: ${fault}`;
 }

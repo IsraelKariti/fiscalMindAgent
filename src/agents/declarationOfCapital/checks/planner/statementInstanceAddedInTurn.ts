@@ -4,7 +4,7 @@
  * call of the same turn with exactly that name. `tool` is state_cost or
  * state_vehicle.
  */
-export function statementInstanceAddedInTurn(tool: string, instanceName: string, found: boolean): string | null {
+export function statementInstanceAddedInTurn(tool: string, instanceName: string, found: boolean, addTool: string): string | null {
   if (found) return null;
-  return `${tool} names instance "${instanceName}" but no add_instance call of this turn has that name — use the exact name of the add_instance call of the same turn, or the document id an earlier turn's add_instance result returned`;
+  return `${tool} names instance "${instanceName}" but no ${addTool} call of this turn has that name — use the exact name of the ${addTool} call of the same turn, or the document id an earlier turn's ${addTool} result returned`;
 }

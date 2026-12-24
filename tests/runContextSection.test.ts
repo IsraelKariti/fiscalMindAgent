@@ -198,7 +198,7 @@ describe('document fetch rules placement (buildPrompt)', () => {
   it('the input section holds the site state and not the fixed rules', () => {
     const section = fetchSection(build([provider]).contents);
     assert.ok(section, 'the WEBSITE DOWNLOADS section is present');
-    assert.match(section, /^— מקור: אלטשולר שחם \(document_fetch_provider: altshuler_shaham\)$/m);
+    assert.match(section, /^— מקור: אלטשולר שחם \(provider: altshuler_shaham\)$/m);
     assert.match(section, /^status: none$/m);
     assert.match(section, /מותרות כעת עבור מקור זה: client_agreed, start_login\./);
     for (const rule of RULES) assert.ok(!section.includes(rule), `the input section must not repeat ${rule}`);

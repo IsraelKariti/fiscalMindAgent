@@ -237,56 +237,56 @@ describe('pinned texts: document_fetch (validateDocumentFetch)', () => {
   const fetch = (action: 'client_agreed' | 'start_login' | 'cancel', providerId: string, documentKeys: string[] = []) => ({ action, provider: providerId, documentKeys });
 
   it('an action without a provider', () => {
-    assert.equal(refusal(() => validateDocumentFetch(fetch('client_agreed', ''), ctx)), 'document_fetch_action "client_agreed" set without a document_fetch_provider');
+    assert.equal(refusal(() => validateDocumentFetch(fetch('client_agreed', ''), ctx)), 'action "client_agreed" set without a provider');
   });
 
   it('a provider that is not offered to this client', () => {
     assert.equal(
       refusal(() => validateDocumentFetch(fetch('client_agreed', 'clal'), ctx)),
-      'document_fetch_provider "clal" is not offered to this client (offered: meitav, menora, harel, migdal, phoenix, altshuler)',
+      'provider "clal" is not offered to this client (offered: meitav, menora, harel, migdal, phoenix, altshuler)',
     );
-    assert.equal(refusal(() => validateDocumentFetch(fetch('client_agreed', 'clal'), NO_INTAKE)), 'document_fetch_provider "clal" is not offered to this client (offered: none)');
+    assert.equal(refusal(() => validateDocumentFetch(fetch('client_agreed', 'clal'), NO_INTAKE)), 'provider "clal" is not offered to this client (offered: none)');
     assert.equal(
       refusal(() => validateDocumentFetch(fetch('client_agreed', 'clal'), { ...NO_INTAKE, documentFetch: [] })),
-      'document_fetch_provider "clal" is not offered to this client (offered: none)',
+      'provider "clal" is not offered to this client (offered: none)',
     );
   });
 
   it('an action the state of the provider does not allow', () => {
     assert.equal(
       refusal(() => validateDocumentFetch(fetch('start_login', 'menora'), ctx)),
-      'document_fetch_action "start_login" not allowed for provider "menora" in state "delivered" (allowed: none)',
+      'action "start_login" not allowed for provider "menora" in state "delivered" (allowed: none)',
     );
     assert.equal(
       refusal(() => validateDocumentFetch(fetch('start_login', 'harel'), ctx)),
-      'document_fetch_action "start_login" not allowed for provider "harel" in state "awaiting_otp" (allowed: cancel)',
+      'action "start_login" not allowed for provider "harel" in state "awaiting_otp" (allowed: cancel)',
     );
     assert.equal(
       refusal(() => validateDocumentFetch(fetch('cancel', 'meitav'), ctx)),
-      'document_fetch_action "cancel" not allowed for provider "meitav" in state "none" (allowed: client_agreed, start_login)',
+      'action "cancel" not allowed for provider "meitav" in state "none" (allowed: client_agreed, start_login)',
     );
     assert.equal(
       refusal(() => validateDocumentFetch(fetch('start_login', 'migdal'), ctx)),
-      'document_fetch_action "start_login" not allowed for provider "migdal" in state "failed_details_mismatch" (allowed: client_agreed)',
+      'action "start_login" not allowed for provider "migdal" in state "failed_details_mismatch" (allowed: client_agreed)',
     );
     assert.equal(
       refusal(() => validateDocumentFetch(fetch('start_login', 'phoenix'), ctx)),
-      'document_fetch_action "start_login" not allowed for provider "phoenix" in state "agreed" (allowed: cancel)',
+      'action "start_login" not allowed for provider "phoenix" in state "agreed" (allowed: cancel)',
     );
   });
 
   it('document keys that are not pending for the provider', () => {
     assert.equal(
       refusal(() => validateDocumentFetch(fetch('client_agreed', 'meitav', ['x_key', 'pension_report']), ctx)),
-      'document_fetch_document_keys ["x_key"] are not pending for provider "meitav" (pending: pension_report, study_report)',
+      'document_keys ["x_key"] are not pending for provider "meitav" (pending: pension_report, study_report)',
     );
     assert.equal(
       refusal(() => validateDocumentFetch(fetch('client_agreed', 'meitav', ['a', 'b']), ctx)),
-      'document_fetch_document_keys ["a","b"] are not pending for provider "meitav" (pending: pension_report, study_report)',
+      'document_keys ["a","b"] are not pending for provider "meitav" (pending: pension_report, study_report)',
     );
     assert.equal(
       refusal(() => validateDocumentFetch(fetch('client_agreed', 'altshuler', ['pension_report']), ctx)),
-      'document_fetch_document_keys ["pension_report"] are not pending for provider "altshuler" (pending: none)',
+      'document_keys ["pension_report"] are not pending for provider "altshuler" (pending: none)',
     );
   });
 
@@ -307,7 +307,7 @@ describe('pinned texts: document_fetch (validateDocumentFetch)', () => {
   it('the first fault answers: the action before the document keys', () => {
     assert.equal(
       refusal(() => validateDocumentFetch(fetch('start_login', 'menora', ['x_key']), ctx)),
-      'document_fetch_action "start_login" not allowed for provider "menora" in state "delivered" (allowed: none)',
+      'action "start_login" not allowed for provider "menora" in state "delivered" (allowed: none)',
     );
   });
 });
@@ -503,8 +503,8 @@ describe('pinned texts: set_required (resolved_documents of normalizeChanges)', 
   });
 
   it('required: no instance, a name out of length, a second instance on a single-instance type, too many instances', () => {
-    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', null)] }), 'required resolution of doc-bank needs at least one instance ({name, description})');
-    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [])] }), 'required resolution of doc-bank needs at least one instance ({name, description})');
+    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', null)] }), 'required resolution of doc-bank needs at least one item — call add_instance for each concrete item in the same turn, with anchor_document_id = this row');
+    assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [])] }), 'required resolution of doc-bank needs at least one item — call add_instance for each concrete item in the same turn, with anchor_document_id = this row');
     assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [instance(' ')])] }), 'required resolution of doc-bank: every instance needs a name of 1-200 characters');
     assert.equal(refusalOf({ resolved_documents: [required('doc-bank', [instance('x'.repeat(201))])] }), 'required resolution of doc-bank: every instance needs a name of 1-200 characters');
     assert.equal(
@@ -608,7 +608,7 @@ describe('pinned texts: add_instances (added_instances of normalizeChanges)', ()
   });
 
   it('the instance faults: none, a name out of length, the three paper faults, too many', () => {
-    assert.equal(refusalOf({ added_instances: [added('row-contract', [])] }), 'added_instances for row-contract needs at least one instance ({name, description})');
+    assert.equal(refusalOf({ added_instances: [added('row-contract', [])] }), 'added_instances for row-contract needs at least one item — call add_instance for each concrete item in the same turn, with anchor_document_id = this row');
     assert.equal(refusalOf({ added_instances: [added('row-contract', [instance('')])] }), 'added_instances for row-contract: every instance needs a name of 1-200 characters');
     assert.equal(
       refusalOf({ added_instances: [added('row-bank', [instance('חשבון', { paper_key: 'tabu_extract' })])] }),

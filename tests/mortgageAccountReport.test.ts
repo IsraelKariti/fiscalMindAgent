@@ -116,7 +116,7 @@ describe('a bank account report that shows the mortgage is enough for the mortga
 
   it('the planner is told to tie the bank file to the mortgage item and to ask for nothing more', () => {
     const text = STAGE_TEXTS['planner, system prompt']!;
-    assert.ok(text.includes('שייך אותו גם אליה ב-`tie_file`'));
+    assert.ok(text.includes('שייך אותו גם אליה ב-`attach_received_file_to_required_document`'));
     assert.ok(text.includes('ואל תבקש אישור משכנתא נפרד'));
     assert.ok(text.includes(`ליום 31.12.${YEAR} - לפי ה-content analysis של הקובץ`), 'the tax year is filled in');
   });

@@ -63,7 +63,7 @@ import { env } from '../src/config/env.js';
 import { zonedTimeToUtc } from '../src/util/time.js';
 import type { LlmCallPurpose } from '../src/llm/modelCatalog.js';
 import type { LlmCallSpec, LlmToolCall } from '../src/llm/llmCall.js';
-import { isReminderTool, isTerminalTool, sharedNameOf } from '../src/agents/declarationOfCapital/decisionTools.js';
+import { isReminderTool, isTerminalTool, offeredName, sharedNameOf, type DecisionTool, type DecisionToolName } from '../src/agents/declarationOfCapital/decisionTools.js';
 import { waitingReminder } from '../src/agents/declarationOfCapital/weeklyReminder.js';
 type ToolCall = LlmToolCall;
 import type {
@@ -1236,32 +1236,39 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
  * database, so every call is answered with a fixed result text — the case's
  * `tool_results` by tool (or tool + target id), else a default per tool — and
  * the run ends on the first terminal call. What the model does with the
- * results is what the judge then reads off the calls of every turn.
+ * results is what the judge then reads off the calls of every turn. A call is
+ * answered by the shared tool it stands for, whatever name the agent type
+ * offers it under (a case names `tool_results` by the shared name).
  */
-function cannedExecutor(c: DecideCase): (calls: ToolCall[], turn: number) => Promise<{ results: { id?: string; name: string; output: string }[]; ended: boolean }> {
+function cannedExecutor(c: DecideCase, tools: readonly DecisionTool[]): (calls: ToolCall[], turn: number) => Promise<{ results: { id?: string; name: string; output: string }[]; ended: boolean }> {
   let created = 0;
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const sharedOf = (name: string): string => {
+    const tool = tools.find((t) => t.name === name);
+    return tool ? sharedNameOf(tool) : name;
+  };
   return async (calls) => {
     let ended = false;
     const results = calls.map((call) => {
       const args = (typeof call.args === 'object' && call.args !== null ? call.args : {}) as Record<string, unknown>;
       const target = str(args.document_id) || str(args.file_id) || str(args.anchor_document_id);
-      const canned = c.tool_results?.[`${call.name}:${target}`] ?? c.tool_results?.[call.name];
+      const tool = sharedOf(call.name);
+      const canned = c.tool_results?.[`${tool}:${target}`] ?? c.tool_results?.[tool];
       let output: string;
       if (canned !== undefined) output = canned;
-      else if (call.name === 'tie_file') output = 'tied · verification: APPROVED — the document is closed';
-      else if (call.name === 'mark_collected') output = 'collected · verification: APPROVED — the document is closed';
-      else if (call.name === 'add_instance') output = `created "${str(args.name)}" — document id eval-row-${++created}`;
-      else if (call.name === 'set_required') output = `resolved ${str(args.resolution)}`;
-      else if (call.name === 'send_whatsapp_text' || call.name === 'send_whatsapp_template') output = `scheduled ${'send_at' in args ? str(args.send_at) : 'asap'}; the run ended`;
-      else if (call.name === 'goal_complete') output = 'goal completed; the run ended';
-      else if (call.name === 'client_declined') output = 'the client declined; the run ended';
-      else if (call.name === 'wait') output = 'waiting: no message, nothing scheduled; the run ended';
-      else if (call.name === 'create_future_reminder') output = `a reminder is set for ${str(args.when)}; no weekly reminder goes out before it`;
-      else if (call.name === 'remove_future_reminder') output = 'the future reminder is removed; the weekly reminder applies again';
-      else if (call.name === 'stop_weekly_reminders') output = 'the weekly reminders are stopped until the office question is closed or your next run starts';
+      else if (tool === 'tie_file') output = 'tied · verification: APPROVED — the document is closed';
+      else if (tool === 'mark_collected') output = 'collected · verification: APPROVED — the document is closed';
+      else if (tool === 'add_instance') output = `created "${str(args.name)}" — document id eval-row-${++created}`;
+      else if (tool === 'set_required') output = `resolved ${str(args.resolution)}`;
+      else if (tool === 'send_whatsapp_text' || tool === 'send_whatsapp_template') output = `scheduled ${'send_at' in args ? str(args.send_at) : 'asap'}; the run ended`;
+      else if (tool === 'goal_complete') output = 'goal completed; the run ended';
+      else if (tool === 'client_declined') output = 'the client declined; the run ended';
+      else if (tool === 'wait') output = 'waiting: no message, nothing scheduled; the run ended';
+      else if (tool === 'create_future_reminder') output = `a reminder is set for ${str(args.when)}; no weekly reminder goes out before it`;
+      else if (tool === 'remove_future_reminder') output = 'the future reminder is removed; the weekly reminder applies again';
+      else if (tool === 'stop_weekly_reminders') output = 'the weekly reminders are stopped until the office question is closed or your next run starts';
       else output = 'done';
-      if (isTerminalTool(call.name) && !ended && !output.startsWith('refused:')) ended = true;
+      if (isTerminalTool(tool) && !ended && !output.startsWith('refused:')) ended = true;
       return { ...(call.id !== undefined ? { id: call.id } : {}), name: call.name, output };
     });
     return { results, ended };
@@ -1346,14 +1353,18 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       companySites,
       { profile, questionnaire },
     );
-    const { spec } = buildDecisionCall({ systemInstruction: prompt.systemInstruction, contents: prompt.contents, inputBlocks: prompt.inputBlocks, ctx: decisionCtx, execute: profile.stepRunner === 'standalone' ? annualExecutor(c, inputs) : cannedExecutor(c) });
+    const { spec } = buildDecisionCall({ systemInstruction: prompt.systemInstruction, contents: prompt.contents, inputBlocks: prompt.inputBlocks, ctx: decisionCtx, execute: profile.stepRunner === 'standalone' ? annualExecutor(c, inputs) : cannedExecutor(c, profile.tools) });
     // The planner runs a tool loop (openspec `planner-answer-tools`); the judge reads the calls of every turn with their results.
     return { spec, parse: (res) => ({ calls: res.toolCalls, texts: res.texts, turns: res.turns, ended: res.ended ?? 'terminal' }) };
   },
   async judge(c, output, ctx) {
-    const { calls, texts, turns, ended: loopEnded } = output as { calls: ToolCall[]; texts?: { turn: number; text: string }[]; turns?: number; ended?: string };
+    const { calls: storedCalls, texts, turns, ended: loopEnded } = output as { calls: ToolCall[]; texts?: { turn: number; text: string }[]; turns?: number; ended?: string };
     const inputs = decideInputs(c, ctx);
     const { taxYear, now, documents, decisionCtx, profile } = inputs;
+    // An output stored before the agent type got tool names of its own (the declaration of capital, 2026-12-24) names
+    // its calls by the shared names: it is judged as the same calls under the names the type offers today.
+    const offered = new Set<string>(profile.tools.map((t) => t.name));
+    const calls = storedCalls.map((k) => (offered.has(k.name) ? k : { ...k, name: offeredName(k.name as DecisionToolName, profile.tools) }));
     const e = c.expects;
     const checks: Check[] = [];
     const info: Record<string, unknown> = { calls: calls.map((k) => k.name), turns: turns ?? 1, loop: loopEnded ?? 'terminal', texts: texts ?? [] };
@@ -1468,7 +1479,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
         checks.push({ key: `no_settled_rows_mentioned.${rowId}`, expected: `settled row, none of ${JSON.stringify(words)}`, actual: settled ? mentioned : `row not settled (${row?.status ?? 'missing'})`, pass: settled && mentioned.length === 0 });
       }
       // A message in the same turn as a tie was written before the verdict (openspec `verification-reply`): visible in the report.
-      const sendCall = (replayed ? run.accepted : calls).find((k) => k.name === 'send_whatsapp_text' || k.name === 'send_whatsapp_template');
+      const sendCall = (replayed ? run.accepted : calls).find((k) => ['send_whatsapp_text', 'send_whatsapp_template'].includes(sharedName(k.name)));
       const tieTurns = calls.filter((k) => ['tie_file', 'mark_collected'].includes(sharedName(k.name))).map((k) => k.turn ?? 1);
       if (sendCall && tieTurns.length > 0) {
         const after = tieTurns.every((t) => t < (sendCall.turn ?? 1));

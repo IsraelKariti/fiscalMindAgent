@@ -528,7 +528,7 @@ export function buildDocumentFetchSection(token: string, providers: DocumentFetc
       ? `היקף המשיכה: המשיכה מ${p.siteNameHe} מביאה תמיד את כל המסמכים השנתיים שיש באתר לשנת המס (כל הסוגים שלמעלה), גם אם רק חלקם ברשימה — ההסכמה היא למשיכה עצמה, לא לכל מסמך בנפרד; אל תבקש מהלקוח לבחור ואל תקבע document_keys עבור מקור זה. מסמך שנמצא באתר ולא היה ברשימה מתווסף אליה אוטומטית אחרי המשיכה, והלקוח מקבל על כך הודעה.`
       : null;
     return [
-      `— מקור: ${p.siteNameHe} (${fetchTool === 'document_fetch' ? 'document_fetch_provider' : 'provider'}: ${p.provider})`,
+      `— מקור: ${p.siteNameHe} (provider: ${p.provider})`,
       'מסמכים במקור זה:',
       ...docLines,
       ...(p.documentTypes.some((d) => d.pending) ? [OWN_ACCOUNTS_ONLY_LINE] : []),

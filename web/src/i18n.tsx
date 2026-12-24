@@ -1094,6 +1094,7 @@ const he = {
   agentTypeToolsGroup: 'כלים',
   agentTypeToolsGroupDesc: 'נשלחים ראשונים. הרשימה והסדר זהים בכל בקשה של הסוכן.',
   agentTypeToolTerminal: 'מסיים ריצה',
+  agentTypeToolSharedName: 'השם הקצר של הכלי: כך הקוד ובדיקות הקוד קוראים לו, וכך נקראו השלבים שלו לפני שקיבל שם ארוך',
   agentTypeSystemGroup: 'הנחיות המערכת',
   agentTypeSystemGroupDesc: 'נשלחות אחרי הכלים. ארבעה בלוקים, שמחוברים יחד להנחיות המלאות.',
   agentTypeBlockTitles: {

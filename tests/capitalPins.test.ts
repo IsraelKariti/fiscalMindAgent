@@ -27,6 +27,7 @@ process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
 
 const { buildSystemPrompt } = await import('../src/agents/declarationOfCapital/prompt.js');
 const { toolJsonSchemas } = await import('../src/agents/declarationOfCapital/decisionTools.js');
+const { CAPITAL_PROFILE } = await import('../src/agents/declarationOfCapital/profile.js');
 
 const dir = fileURLToPath(new URL('./fixtures/capitalPins/', import.meta.url));
 const update = process.env.UPDATE_CAPITAL_PINS === '1';
@@ -48,7 +49,7 @@ describe('capital declaration pins', () => {
   });
 
   it('the tool list (names, order, descriptions, schemas) is unchanged', () => {
-    const actual = `${JSON.stringify(toolJsonSchemas(), null, 2)}\n`;
+    const actual = `${JSON.stringify(toolJsonSchemas(CAPITAL_PROFILE.tools), null, 2)}\n`;
     assert.equal(actual, pinned('tools.json', actual));
   });
 });

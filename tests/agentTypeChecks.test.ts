@@ -19,7 +19,7 @@ process.env.ACCOUNTANT_TIMEZONE = 'Asia/Jerusalem';
 
 const { describeAgentTypeChecks } = await import('../src/agents/shared/agentTypeChecks.js');
 const { CODE_CHECKS } = await import('../src/agents/shared/codeChecks.js');
-const { DECISION_TOOLS } = await import('../src/agents/declarationOfCapital/decisionTools.js');
+const { CAPITAL_TOOLS } = await import('../src/agents/declarationOfCapital/capitalTools.js');
 const { ANNUAL_REPORT_TOOLS } = await import('../src/agents/annualReport/tools/index.js');
 
 const capital = describeAgentTypeChecks('declaration_of_capital');
@@ -65,11 +65,11 @@ describe('describeAgentTypeChecks', () => {
   });
 
   it('a planner check names its tools by the names the agent type offers them under', () => {
-    const capitalNames = new Set<string>(DECISION_TOOLS.map((t) => t.name));
+    const capitalNames = new Set<string>(CAPITAL_TOOLS.map((t) => t.name));
     const annualNames = new Set<string>(ANNUAL_REPORT_TOOLS.map((t) => t.name));
     for (const c of groupOf(capital, 'planner').checks) for (const t of c.tools) assert.ok(capitalNames.has(t), `${c.id}: ${t}`);
     for (const c of groupOf(annual, 'planner').checks) for (const t of c.tools) assert.ok(annualNames.has(t), `${c.id}: ${t}`);
-    assert.deepEqual(checkOf(capital, 'set_company_in_quote')!.tools, ['set_company']);
+    assert.deepEqual(checkOf(capital, 'set_company_in_quote')!.tools, ['set_managing_company_of_document']);
     assert.deepEqual(checkOf(annual, 'set_company_in_quote')!.tools, ['set_managing_company_of_document']);
     // The tools of the group are the tools of the type that a check names, in the order they are offered.
     const order = ANNUAL_REPORT_TOOLS.map((t) => t.name as string);
@@ -94,7 +94,7 @@ describe('describeAgentTypeChecks', () => {
 
   it('the planner group: the checks of the whole turn first, then tool by tool in the order the tools are offered', () => {
     const checks = groupOf(capital, 'planner').checks;
-    const order = DECISION_TOOLS.map((t) => t.name as string);
+    const order = CAPITAL_TOOLS.map((t) => t.name as string);
     const firstTool = checks.map((c) => (c.tools.length === 0 ? -1 : Math.min(...c.tools.map((t) => order.indexOf(t)))));
     assert.deepEqual(firstTool, [...firstTool].sort((a, b) => a - b));
     assert.equal(checks[0]!.id, 'tool_is_offered');

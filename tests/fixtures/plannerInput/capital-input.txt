@@ -63,16 +63,16 @@ Spouse on file: none on file
 --- END INTAKE STATUS [50c65288] ---
 
 --- WEBSITE DOWNLOADS [50c65288] ---
-— מקור: הראל (document_fetch_provider: harel)
+— מקור: הראל (provider: harel)
 מסמכים במקור זה:
   • דוח שנתי קרן השתלמות [key: study_fund] — ממתין למשיכה
 ההזדהות היא בפרטי הלקוח עצמו בלבד: פריט של בן/בת הזוג אינו נמשך - מבקשים אותו מהלקוח כקובץ.
 status: none
 ערוץ הקוד: הראל שולח את הקוד ב-SMS לנייד של הלקוח.
 אין כרגע תהליך משיכה מהראל (יש לנו את פרטי ההזדהות של הלקוח עצמו בלבד). מותר לך להציע את המשיכה בגוף ההודעה — הצעה היא טקסט בלבד, בלי פעולה. קרא את השיחה: אם כבר הצעת והלקוח הסכים — בחר client_agreed; אם טרם הצעת או שהלקוח טרם השיב — אל תציף אותו בהצעות חוזרות.
-פעולות document_fetch (action) מותרות כעת עבור מקור זה: client_agreed.
+פעולות run_website_download_step (action) מותרות כעת עבור מקור זה: client_agreed.
 
-פעולת משיכה נמסרת בקריאה אחת לכלי document_fetch (action, provider, document_keys). בכל מצב אחר, או כשאין פעולה לבצע, אל תקרא ל-document_fetch כלל.
+פעולת משיכה נמסרת בקריאה אחת לכלי run_website_download_step (action, provider, document_keys). בכל מצב אחר, או כשאין פעולה לבצע, אל תקרא ל-run_website_download_step כלל.
 --- END WEBSITE DOWNLOADS [50c65288] ---
 
 --- QUESTIONS TO THE TEAM [50c65288] ---
@@ -91,7 +91,7 @@ The automatic verification of the files below finished after your last delivered
 
 --- WHATSAPP CHANNEL [50c65288] ---
 status: ENABLED — the client agreed to receive WhatsApp messages
-24h window: CLOSED — the client has not written on WhatsApp in the last 24h; only the approved templates of the WHATSAPP TEMPLATES section may be sent (send_whatsapp_template).
+24h window: CLOSED — the client has not written on WhatsApp in the last 24h; only the approved templates of the WHATSAPP TEMPLATES section may be sent (send_approved_whatsapp_template_to_client).
 --- END WHATSAPP CHANNEL [50c65288] ---
 
 --- RUN CONTEXT [50c65288] ---

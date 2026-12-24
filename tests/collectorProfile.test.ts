@@ -25,7 +25,8 @@ const { profileFor, profileOrCapital, isCollectorType, COLLECTOR_AGENT_TYPES } =
 const { ALL_DOCUMENT_CATALOGS, catalogSeedRows, getCatalogType, isEmployerBound, isInstitutionBound } = await import('../src/agents/declarationOfCapital/catalog.js');
 const { ANNUAL_REPORT_TOOLS } = await import('../src/agents/annualReport/tools/index.js');
 const { ALL_ANSWERED, finish, play, answer: answerCall, questionnaireOf, startTestRun } = await import('./annualRunHelper.js');
-const { DECISION_TOOLS, parseTurnCalls, toolJsonSchemas } = await import('../src/agents/declarationOfCapital/decisionTools.js');
+const { parseTurnCalls, toolJsonSchemas } = await import('../src/agents/declarationOfCapital/decisionTools.js');
+const { CAPITAL_TOOLS } = await import('../src/agents/declarationOfCapital/capitalTools.js');
 const { freshRunState, judgeGoalComplete, judgeRecordAnswer } = await import('../src/agents/declarationOfCapital/decisionJudge.js');
 const { buildIntakeQuestionsSection, buildIntakeSection, buildSystemPrompt, buildTypeRequirementsSection, INTAKE_QUESTIONS_SECTION } = await import(
   '../src/agents/declarationOfCapital/prompt.js'
@@ -59,7 +60,7 @@ describe('collector profiles', () => {
     assert.equal(CAPITAL.intake, 'form');
     assert.deepEqual(CAPITAL.questions, []);
     assert.deepEqual(CAPITAL.features, { documentFetch: true, companyClarification: true, chatStatedFacts: true });
-    assert.equal(CAPITAL.tools, DECISION_TOOLS);
+    assert.equal(CAPITAL.tools, CAPITAL_TOOLS);
     assert.equal(CAPITAL.forWorkHe(2025), 'להצהרת ההון');
     assert.equal(ANNUAL.intake, 'questions');
     assert.deepEqual(ANNUAL.features, { documentFetch: true, companyClarification: true, chatStatedFacts: false });
@@ -135,11 +136,23 @@ describe('the annual report tool list', () => {
     assert.deepEqual(ANNUAL.followUps, { everyDays: 7 });
   });
 
-  it('the two lists share no definition: each type has its own', () => {
+  it('the two lists share no definition: each type has its own, and a tool of both has one name', () => {
     assert.equal(CAPITAL.stepRunner, 'grouped');
     assert.equal(ANNUAL.stepRunner, 'standalone');
-    const capital = new Set(toolJsonSchemas().map((t) => t.name as string));
-    for (const tool of toolJsonSchemas(ANNUAL.tools)) assert.equal(capital.has(tool.name), false, tool.name);
+    // A name of both lists stands for the same shared tool in both (openspec `planner-answer-tools`).
+    const capital = new Map(CAPITAL.tools.map((t) => [t.name as string, t]));
+    let shared = 0;
+    for (const tool of ANNUAL.tools) {
+      const twin = capital.get(tool.name);
+      if (!twin) continue;
+      shared += 1;
+      assert.equal(twin.sharedName, tool.sharedName, tool.name);
+      assert.notEqual(twin, tool, tool.name);
+    }
+    assert.equal(shared, 12);
+    // No shared name is offered by either type, except the tools the annual report offers under their shared names.
+    const sharedNames = new Set(toolJsonSchemas().map((t) => t.name as string));
+    for (const tool of CAPITAL.tools) assert.equal(sharedNames.has(tool.name), false, tool.name);
   });
 
   it('a tool outside the list of the type is refused as not offered', () => {

@@ -263,9 +263,13 @@ of an agent type offers to the model, as the tools tab of the agent type screen
 shows it. Read its definition directly; never fetch the link over HTTP (the
 site needs a login):
 
-- `declaration_of_capital` → the entry with that `name` in
+- `declaration_of_capital` → `src/agents/declarationOfCapital/toolNames.ts`
+  gives the shared tool the name stands for (`decide_if_document_type_is_required`
+  → `set_required`); its definition is the entry with that shared `name` in
   `src/agents/declarationOfCapital/decisionTools.ts` (all its tools are in this
-  one file).
+  one file). The description the model receives is that text with every
+  shared name replaced by its long name (`capitalTools.ts`). A link made
+  before 2026-12-24 names the tool by its shared name.
 - `annual_report_assistant` → the tool with that `name` in the files of
   `src/agents/annualReport/tools/` (the list is `index.ts`; `names.ts` gives
   the shared tool each name stands for). The file name is not the tool name:
@@ -275,7 +279,8 @@ The definition holds the description and the parameters the model receives,
 and `doesHe`: the Hebrew line the card shows, which no request carries. The
 code checks of a tool are the entries of `src/agents/shared/codeCheckEntries/`
 whose `tools` name its shared tool (see "Code check links"). The same tool name
-can exist in one agent type only, so always take the agent type from the link.
+can exist in both agent types, with a different definition in each, so always
+take the agent type from the link.
 The tool names are stored in the audit rows: do not rename a tool unless the
 user asks.
 

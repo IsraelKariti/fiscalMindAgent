@@ -21,6 +21,7 @@ const { describeAgentType } = await import('../src/agents/shared/agentTypeDescri
 const { buildSystemPrompt } = await import('../src/agents/declarationOfCapital/prompt.js');
 const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
 const { ANNUAL_REPORT_TOOL_NAMES } = await import('../src/agents/annualReport/tools/names.js');
+const { CAPITAL_TOOL_NAMES } = await import('../src/agents/declarationOfCapital/toolNames.js');
 const { COLLECTOR_AGENT_TYPES } = await import('../src/agents/shared/collectorProfile.js');
 
 const NOW = new Date('2026-03-01T10:00:00Z');
@@ -203,10 +204,11 @@ describe('describeAgentType', () => {
   it('the tools differ per agent type, and the ending tools are marked', () => {
     const toolNames = (d: typeof capital) => d.tools.map((t) => t.name as string);
     assert.deepEqual(toolNames(annual), Object.keys(ANNUAL_REPORT_TOOL_NAMES));
-    assert.equal(toolNames(capital).includes('state_cost'), true);
-    assert.equal(toolNames(capital).some((name) => name in ANNUAL_REPORT_TOOL_NAMES), false);
+    assert.deepEqual(toolNames(capital), Object.keys(CAPITAL_TOOL_NAMES));
+    assert.equal(toolNames(capital).includes('record_property_purchase_cost_stated_by_client'), true);
+    assert.equal(toolNames(annual).some((name) => /cost|vehicle/.test(name)), false);
     const ending = (d: typeof capital) => d.tools.filter((t) => t.terminal).map((t) => t.name).sort();
-    assert.deepEqual(ending(capital), ['client_declined', 'goal_complete', 'send_whatsapp_template', 'send_whatsapp_text', 'wait']);
+    assert.deepEqual(ending(capital), Object.keys(CAPITAL_TOOL_NAMES).slice(0, 5).sort());
     assert.deepEqual(ending(annual), Object.keys(ANNUAL_REPORT_TOOL_NAMES).slice(0, 6).sort());
   });
 

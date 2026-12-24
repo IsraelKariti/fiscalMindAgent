@@ -390,7 +390,7 @@ async function executeTurn(run: PlanRun, rawCalls: readonly ToolCall[], turn: nu
   for (const f of faults) {
     results.set(f.index, `refused: ${f.reason}`);
     // A known tool with bad arguments still gets its step; an unknown tool has no step name.
-    if (f.tool) recordRefusedStep(run, { name: f.tool, args: asRecord(f.call.args), index: f.index, turn }, f.reason);
+    if (f.tool) recordRefusedStep(run, { name: f.tool, ...(f.calledAs ? { calledAs: f.calledAs } : {}), args: asRecord(f.call.args), index: f.index, turn }, f.reason);
   }
   if (run.state.ended) {
     const afterEnding = runNothingAfterEnding(calledName(run.state.ended.call)) ?? '';

@@ -10,6 +10,7 @@ import { statementNamesOneTarget } from './checks/planner/statementNamesOneTarge
 import { toolIsOffered } from './checks/planner/toolIsOffered.js';
 import type { DecisionContext, DecisionResponse } from './decisionSchema.js';
 import type { AnnualReportToolName } from '../annualReport/tools/names.js';
+import type { CapitalToolName } from './toolNames.js';
 
 /**
  * The planner's tools (openspec `planner-answer-tools`).
@@ -50,9 +51,10 @@ export interface DecisionTool {
   name: PlannerToolName;
   /**
    * The shared tool this one stands for, when the type gives it a name of its
-   * own (openspec `annual-report-planner-tools`): the engine decides what to
-   * run by the shared name, and answers the model and names the step with
-   * `name`. Absent = the tool carries its shared name.
+   * own (openspec `annual-report-planner-tools`, and capitalTools.ts for the
+   * declaration of capital): the engine decides what to run by the shared
+   * name, and answers the model and names the step with `name`. Absent = the
+   * tool carries its shared name.
    */
   sharedName?: DecisionToolName;
   /**
@@ -270,7 +272,7 @@ const DOCUMENT_FETCH_TOOL: DecisionTool = {
     .strict(),
 };
 
-/** The names of the capital declaration list (DECISION_TOOLS). */
+/** The shared names of the capital declaration list (DECISION_TOOLS); the names it is offered under are toolNames.ts `CAPITAL_TOOL_NAMES`. */
 export const DECISION_TOOL_NAMES = [
   'send_whatsapp_text',
   'send_whatsapp_template',
@@ -294,8 +296,8 @@ export const REMINDER_TOOL_NAMES = ['create_future_reminder', 'remove_future_rem
 export type ReminderToolName = (typeof REMINDER_TOOL_NAMES)[number];
 export const ALL_TOOL_NAMES = [...DECISION_TOOL_NAMES, 'record_answer', ...REMINDER_TOOL_NAMES, QUESTION_TOOL_NAME] as const;
 export type DecisionToolName = (typeof ALL_TOOL_NAMES)[number];
-/** Every name a planner of any agent type is offered a tool under: the shared names, and the annual report's own (openspec `annual-report-planner-tools`). */
-export type PlannerToolName = DecisionToolName | AnnualReportToolName;
+/** Every name a planner of any agent type is offered a tool under: the shared names, the annual report's own (openspec `annual-report-planner-tools`) and the declaration of capital's own (toolNames.ts). */
+export type PlannerToolName = DecisionToolName | AnnualReportToolName | CapitalToolName;
 
 export function isTerminalTool(name: string): name is TerminalToolName {
   return name === QUESTION_TOOL_NAME || (TERMINAL_TOOL_NAMES as readonly string[]).includes(name);
@@ -566,17 +568,23 @@ const NO_VEHICLE = { manufacturer: '', model: '', production_year: 0, license_pl
  * `set_company`, `ask_team` and `document_fetch` never come here: each is
  * judged from its own parameters (decisionJudge.ts).
  */
-export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionResponse {
-  const of = (name: DecisionToolName) => calls.filter((c) => c.name === name).map((c) => c.args);
+export function assembleCalls(
+  calls: readonly ParsedToolCall[],
+  /** The fixed list of the client's agent type: a refusal names another tool as the type offers it. */
+  tools: readonly DecisionTool[] = DECISION_TOOLS,
+): DecisionResponse {
+  const callsOf = (name: DecisionToolName) => calls.filter((c) => c.name === name);
+  const of = (name: DecisionToolName) => callsOf(name).map((c) => c.args);
+  const addTool = offeredName('add_instance', tools);
 
   // Instances: under a row this unit resolves `required` they are that resolution's instances;
   // otherwise one added_instances entry per anchor (the validator rejects two entries on one anchor).
   const resolved = of('set_required');
   const resolvedIds = new Set(resolved.map((r) => str(r.document_id)));
   const seenResolved = new Set<string>();
-  for (const r of resolved) {
-    const id = str(r.document_id);
-    const twice = setRequiredOncePerRow(id, seenResolved.has(id));
+  for (const call of callsOf('set_required')) {
+    const id = str(call.args.document_id);
+    const twice = setRequiredOncePerRow(calledName(call), id, seenResolved.has(id));
     if (twice) throw new Error(twice);
     seenResolved.add(id);
   }
@@ -598,10 +606,11 @@ export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionRespons
 
   // Stated costs: for an existing item, or for an instance added in this turn (by name).
   const statedCosts: DecisionResponse['stated_costs'] = [];
-  for (const s of of('state_cost')) {
+  for (const call of callsOf('state_cost')) {
+    const s = call.args;
     const documentId = str(s.document_id).trim();
     const instanceName = str(s.instance_name).trim();
-    const targetCostFault = statementNamesOneTarget('state_cost', documentId, instanceName);
+    const targetCostFault = statementNamesOneTarget(calledName(call), documentId, instanceName);
     if (targetCostFault) throw new Error(targetCostFault);
     const amount = typeof s.amount === 'number' ? s.amount : Number(s.amount);
     const currency = str(s.currency);
@@ -611,17 +620,18 @@ export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionRespons
       continue;
     }
     const target = instances.find((i) => i.instance.name.trim() === instanceName);
-    const unknownInstance = statementInstanceAddedInTurn('state_cost', instanceName, target !== undefined);
+    const unknownInstance = statementInstanceAddedInTurn(calledName(call), instanceName, target !== undefined, addTool);
     if (!target || unknownInstance) throw new Error(unknownInstance ?? '');
     target.instance.stated_cost = { amount, currency, message_id: evidence.message_id, quote: evidence.quote };
   }
 
   // Vehicle statements (openspec `vehicle-declaration`): for an existing item, or for an instance added in this turn (by name).
   const statedVehicles: DecisionResponse['stated_vehicles'] = [];
-  for (const v of of('state_vehicle')) {
+  for (const call of callsOf('state_vehicle')) {
+    const v = call.args;
     const documentId = str(v.document_id).trim();
     const instanceName = str(v.instance_name).trim();
-    const targetVehicleFault = statementNamesOneTarget('state_vehicle', documentId, instanceName);
+    const targetVehicleFault = statementNamesOneTarget(calledName(call), documentId, instanceName);
     if (targetVehicleFault) throw new Error(targetVehicleFault);
     const num = (x: unknown): number => (typeof x === 'number' ? x : Number(x) || 0);
     const facts = {
@@ -638,7 +648,7 @@ export function assembleCalls(calls: readonly ParsedToolCall[]): DecisionRespons
       continue;
     }
     const target = instances.find((i) => i.instance.name.trim() === instanceName);
-    const unknownInstance = statementInstanceAddedInTurn('state_vehicle', instanceName, target !== undefined);
+    const unknownInstance = statementInstanceAddedInTurn(calledName(call), instanceName, target !== undefined, addTool);
     if (!target || unknownInstance) throw new Error(unknownInstance ?? '');
     target.instance.stated_vehicle = { ...facts, message_id: evidence.message_id, quote: evidence.quote };
   }
@@ -708,9 +718,9 @@ export function describeCall(call: ParsedToolCall, nameOf: (id: string) => strin
  * terminal call was accepted. It states the ending rule and nothing else.
  */
 export function endingCorrectionNote(tools: readonly DecisionTool[] = DECISION_TOOLS): string {
+  const name = (shared: DecisionToolName) => offeredName(shared, tools);
   if (!tools.some((t) => 'send_at' in t.params.shape)) {
     // A type with fixed reminders (openspec `weekly-reminder`): its planner only answers, picks no send time, and ends the run in a step of its own (openspec `annual-report-planner-tools`).
-    const name = (shared: DecisionToolName) => offeredName(shared, tools);
     return [
       'SYSTEM NOTE: your last turn made no tool call, and this run has no ending yet. Your text is NOT sent to the client — only a tool call acts.',
       `End the run with exactly one ending tool, as the only call of its step: ${name('send_whatsapp_text')} (inside the 24h window) or ${name('send_whatsapp_template')}, with the full message; ${name('goal_complete')} only when every document is settled; ${name('client_declined')} only when the client refused the WhatsApp collection in words; ${name('wait')} (with its reason) when what the client wrote needs no answer.`,
@@ -719,7 +729,7 @@ export function endingCorrectionNote(tools: readonly DecisionTool[] = DECISION_T
   }
   return [
     'SYSTEM NOTE: your last turn made no tool call, and this run has no ending yet. Your text is NOT sent to the client — only a tool call acts.',
-    `End the run with exactly one terminal tool: send_whatsapp_text (inside the 24h window) or send_whatsapp_template, with the full message and its send_at (a future "YYYY-MM-DD HH:MM", or "asap" for a client who is waiting right now); goal_complete only when every document is settled; client_declined only when the client refused the WhatsApp collection in words; wait (with its reason) when you decide to write nothing now.`,
-    'A run without a message is valid only as wait with its reason. When a message can still move the collection forward, schedule it instead. Make the calls now.',
+    `End the run with exactly one terminal tool: ${name('send_whatsapp_text')} (inside the 24h window) or ${name('send_whatsapp_template')}, with the full message and its send_at (a future "YYYY-MM-DD HH:MM", or "asap" for a client who is waiting right now); ${name('goal_complete')} only when every document is settled; ${name('client_declined')} only when the client refused the WhatsApp collection in words; ${name('wait')} (with its reason) when you decide to write nothing now.`,
+    `A run without a message is valid only as ${name('wait')} with its reason. When a message can still move the collection forward, schedule it instead. Make the calls now.`,
   ].join('\n');
 }

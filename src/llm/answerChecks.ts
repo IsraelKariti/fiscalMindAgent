@@ -438,8 +438,24 @@ function checkToolCalls(answer: ParsedAnswer, body: unknown): CheckEntry {
   return fault ? entry('tool_calls_valid', 'failed', fault, names) : entry('tool_calls_valid', 'passed', null, names);
 }
 
-/** The tools that end a planner run when the call does not store its own list (`decisionTools.ts`, `TERMINAL_TOOL_NAMES` and the question tool). */
-const DEFAULT_ENDING_TOOLS: readonly string[] = ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait', 'ask_next_questionnaire_question'];
+/**
+ * The tools that end a planner run when the call does not store its own list: the shared names
+ * (`decisionTools.ts`, `TERMINAL_TOOL_NAMES` and the question tool), under which the declaration of capital
+ * offered them until 2026-12-24, and the names both agent types offer them under since (toolNames.ts).
+ */
+const DEFAULT_ENDING_TOOLS: readonly string[] = [
+  'send_whatsapp_text',
+  'send_whatsapp_template',
+  'goal_complete',
+  'client_declined',
+  'wait',
+  'ask_next_questionnaire_question',
+  'send_free_text_whatsapp_message_to_client',
+  'send_approved_whatsapp_template_to_client',
+  'finish_collection_because_everything_is_settled',
+  'stop_collection_because_client_declined',
+  'end_run_without_sending_a_message',
+];
 
 function checkSingleEnding(answer: ParsedAnswer, endingTools: readonly string[] | null): CheckEntry {
   if (answer.calls.length === 0) return entry('single_ending', 'not_applicable', 'בתשובה אין קריאת כלי.', null);

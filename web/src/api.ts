@@ -1629,6 +1629,8 @@ export interface AgentTypeJudge {
 export interface AgentTypeTool {
   /** The name of the tool as the request of this agent type writes it: the key of its card and of its address. */
   name: string;
+  /** The shared name of the tool, when the agent type offers it under another name: what the code and the code checks call it. Null when the two are the same. */
+  sharedName: string | null;
   /** Hebrew: one line on what the tool does. Never sent to a model. */
   does: string;
   /** The description as the model receives it. */

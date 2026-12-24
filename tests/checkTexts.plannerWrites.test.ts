@@ -13,7 +13,7 @@ import { reminderStopQuestionStillOpen } from '../src/agents/declarationOfCapita
 test('ending: an accepted terminal call passes; the turn cap and a run with no tool call each have their text', () => {
   assert.equal(ending('terminal', 3), null);
   assert.equal(ending('cap', 50), 'the run made 50 turns without an accepted terminal call (the turn cap)');
-  assert.equal(ending('no_ending', 2), 'two turns without a tool call: the run has no ending (no message, no goal_complete, no client_declined, no wait)');
+  assert.equal(ending('no_ending', 2), 'two turns without a tool call: the run has no ending (no ending tool was called)');
 });
 
 test('list_unchanged_since_check: a list that changed between the check and the write refuses the call by its name', () => {

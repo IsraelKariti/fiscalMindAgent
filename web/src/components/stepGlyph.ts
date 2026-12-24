@@ -29,6 +29,13 @@ export const ANNUAL_REPORT_TOOL_STEPS = [
   'record_client_answer_to_intake_question',
 ] as const;
 
+/**
+ * The declaration of capital's own tool names (openspec `planner-answer-tools`): the three tools the annual report agent
+ * does not offer. Its other twelve tools carry the names of the list above. tests/stepGlyph.test.ts compares this list
+ * with src/agents/declarationOfCapital/toolNames.ts.
+ */
+export const CAPITAL_TOOL_STEPS = ['decide_if_document_type_is_required', 'record_property_purchase_cost_stated_by_client', 'record_vehicle_details_stated_by_client'] as const;
+
 /** The planner's tools, each also the name of its execution step. */
 export const PLANNER_TOOL_STEPS: ReadonlySet<string> = new Set([
   'set_required',
@@ -55,6 +62,7 @@ export const PLANNER_TOOL_STEPS: ReadonlySet<string> = new Set([
   'stop_weekly_reminders',
   'ask_next_questionnaire_question', // the annual report agent ends a run with the questionnaire's next question (openspec `questionnaire-conversation`)
   ...ANNUAL_REPORT_TOOL_STEPS,
+  ...CAPITAL_TOOL_STEPS, // the declaration of capital's steps since its tools got long names (2026-12-24); its older rows keep the shared names above
   'record_answer', // the annual report agent stores the client's answer to an intake question (openspec `intake-questions`)
 ]);
 

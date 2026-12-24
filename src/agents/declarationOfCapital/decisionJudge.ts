@@ -137,18 +137,18 @@ export function judgeChecklistUnits(
     const head = unit[0]!;
     const targetId = typeof head.args.document_id === 'string' ? head.args.document_id.trim() : '';
     if (SINGLE_TARGET_TOOLS.has(head.name) && targetId !== '') {
-      const reason = runOneCallPerRow(head.name, targetId, targets);
+      const reason = runOneCallPerRow(calledName(head), targetId, targets);
       if (reason) {
         for (const call of unit) refusedCalls.push({ call, reason });
         continue;
       }
-      targets.add(`${head.name}:${targetId}`);
+      targets.add(`${calledName(head)}:${targetId}`);
     }
     try {
       const changes =
         head.name === 'set_company'
           ? { ...emptyChanges(), setCompanies: [judgeSetCompany(head, ctx, checks)] }
-          : normalizeChanges(assembleCalls(unit), ctx, { changesBefore }, checks);
+          : normalizeChanges(assembleCalls(unit, ctx.tools), ctx, { changesBefore }, checks);
       accepted.push({ calls: unit, changes });
       if (changeCount(changes) > 0) changesBefore = true;
     } catch (err) {
@@ -167,7 +167,7 @@ export function judgeSetCompany(call: ParsedToolCall, ctx: DecisionContext, chec
 /** The `tie_file` / `mark_collected` calls of a turn: the pairs with validated evidence and the collected ids (never refused as a group). */
 export function judgeTies(calls: readonly ParsedToolCall[], ctx: DecisionContext): NormalizedChanges {
   const ties = calls.filter((c) => c.name === 'tie_file' || c.name === 'mark_collected');
-  return normalizeChanges(assembleCalls(ties), ctx, { changesBefore: true });
+  return normalizeChanges(assembleCalls(ties, ctx.tools), ctx, { changesBefore: true });
 }
 
 /** One `ask_team` call: once per run, before the ending, and the question rules (openspec `team-questions`). */
@@ -191,7 +191,7 @@ export function judgeDocumentFetch(call: ParsedToolCall, ctx: DecisionContext, s
     const { action, provider, document_keys } = call.args;
     // The action is one of the enum's values: the shape check (parseTurnCalls) already ran.
     const request = { action: action as DocumentFetchAction, provider: String(provider ?? ''), documentKeys: Array.isArray(document_keys) ? document_keys.map(String) : [] };
-    return { ok: true, value: validateDocumentFetch(request, ctx, call.calledAs ? { action: 'action', provider: 'provider', documentKeys: 'document_keys' } : undefined) };
+    return { ok: true, value: validateDocumentFetch(request, ctx) };
   } catch (err) {
     return refused(messageOf(err));
   }
@@ -202,7 +202,7 @@ export type ReminderStep = { kind: 'create'; next: FutureReminder } | { kind: 'r
 
 /** One reminder call: before the ending, and the rule of its tool. `ctx.fixedReminders.next` is the future reminder that waits at the moment of the call. */
 export function judgeReminderTool(call: ParsedToolCall, ctx: DecisionContext, state: RunJudgeState): Judged<ReminderStep> {
-  const fault = runNothingAfterEnding(state.endedBy) ?? reminderAgentHasFixedReminders(call.name, Boolean(ctx.fixedReminders));
+  const fault = runNothingAfterEnding(state.endedBy) ?? reminderAgentHasFixedReminders(calledName(call), Boolean(ctx.fixedReminders));
   if (fault) return refused(fault);
   // The check above refused an agent type without fixed reminders.
   const rules = ctx.fixedReminders!;
@@ -252,7 +252,7 @@ export function judgeMessage(call: ParsedToolCall, ctx: DecisionContext, state: 
 
 /** `client_declined` is the whole run (openspec `client-decline`): refused when the run already did anything else. */
 export function judgeDecline(call: ParsedToolCall, state: RunJudgeState): Judged<{ reasoning: string }> {
-  const fault = runOneEnding(state.endedBy) ?? endingDeclineIsWholeRun(calledName(call), state, call.calledAs);
+  const fault = runOneEnding(state.endedBy) ?? endingDeclineIsWholeRun(calledName(call), state);
   if (fault) return refused(fault);
   return { ok: true, value: { reasoning: String(call.args.reasoning ?? '') } };
 }
@@ -273,9 +273,9 @@ export function judgeWait(call: ParsedToolCall, state: RunJudgeState, trigger: s
   const tool = calledName(call);
   const reason = String(call.args.reason ?? '').trim();
   const fault =
-    endingWaitHasReason(tool, reason, call.calledAs) ??
-    endingWaitNotAfterTeamQuestion(tool, state.asked, call.calledAs) ??
-    endingWaitNotAfterChanges(tool, state, call.calledAs) ??
+    endingWaitHasReason(tool, reason) ??
+    endingWaitNotAfterTeamQuestion(tool, state.asked) ??
+    endingWaitNotAfterChanges(tool, state) ??
     endingWaitNotOnRedraft(tool, trigger);
   if (fault) return refused(fault);
   return { ok: true, value: { reason } };

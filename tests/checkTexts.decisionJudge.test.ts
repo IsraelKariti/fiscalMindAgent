@@ -368,10 +368,10 @@ describe('pinned refusals of client_declined (judgeDecline)', () => {
     assert.equal(refusalOf(judgeDecline(call(), state({ tied: true }))), 'client_declined is the whole run — this run already made a file tie; end it with a message instead');
     assert.equal(refusalOf(judgeDecline(call(), state({ changesBefore: true }))), 'client_declined is the whole run — this run already made a checklist change; end it with a message instead');
     assert.equal(refusalOf(judgeDecline(call(), state({ asked: true }))), 'client_declined is the whole run — this run already made a team question; end it with a message instead');
-    assert.equal(refusalOf(judgeDecline(call(), state({ fetchSet: true }))), 'client_declined is the whole run — this run already made a document_fetch step; end it with a message instead');
+    assert.equal(refusalOf(judgeDecline(call(), state({ fetchSet: true }))), 'client_declined is the whole run — this run already made a website download step; end it with a message instead');
     assert.equal(
       refusalOf(judgeDecline(call(), state({ tied: true, changesBefore: true, asked: true, fetchSet: true }))),
-      'client_declined is the whole run — this run already made a file tie, a checklist change, a team question, a document_fetch step; end it with a message instead',
+      'client_declined is the whole run — this run already made a file tie, a checklist change, a team question, a website download step; end it with a message instead',
     );
   });
 
@@ -389,7 +389,7 @@ describe('pinned refusals of client_declined (judgeDecline)', () => {
   it('through judgeRun: after a tie, a team question, and an accepted ending', () => {
     assert.deepEqual(reasonsOf(judgeRun([tie, decline], ctx)), ['client_declined is the whole run — this run already made a file tie; end it with a message instead']);
     assert.deepEqual(reasonsOf(judgeRun([ask(), decline], ctx)), ['client_declined is the whole run — this run already made a team question; end it with a message instead']);
-    assert.deepEqual(reasonsOf(judgeRun([fetch(), decline], withFetch)), ['client_declined is the whole run — this run already made a document_fetch step; end it with a message instead']);
+    assert.deepEqual(reasonsOf(judgeRun([fetch(), decline], withFetch)), ['client_declined is the whole run — this run already made a website download step; end it with a message instead']);
     assert.deepEqual(reasonsOf(judgeRun([decline, text()], ctx)), ['the run already ended with client_declined — one ending per run']);
   });
 });
@@ -403,15 +403,15 @@ describe('pinned refusals of wait (judgeWait)', () => {
   });
 
   it('an empty reason', () => {
-    assert.equal(refusalOf(judgeWait(call('  '), state())), 'wait: the reason is empty — say in one short sentence what you are waiting for');
-    assert.equal(refusalOf(judgeWait(parsed('wait', {}), state())), 'wait: the reason is empty — say in one short sentence what you are waiting for');
+    assert.equal(refusalOf(judgeWait(call('  '), state())), 'wait: the reason is empty — say in one short sentence why no message is needed');
+    assert.equal(refusalOf(judgeWait(parsed('wait', {}), state())), 'wait: the reason is empty — say in one short sentence why no message is needed');
     assert.equal(refusalOf(judgeWait(own(''), state())), 'end_run_without_sending_a_message: the reason is empty — say in one short sentence why no message is needed');
   });
 
   it('a run that asked the team', () => {
     assert.equal(
       refusalOf(judgeWait(call(), state({ asked: true }))),
-      'wait refused: this run asked the team — first tell the client that the office is being consulted; you may wait in a later run',
+      'wait refused: this run asked the team — first tell the client that the office is being consulted; you may end without a message in a later run',
     );
     assert.equal(
       refusalOf(judgeWait(own(), state({ asked: true }))),
@@ -422,10 +422,10 @@ describe('pinned refusals of wait (judgeWait)', () => {
   it('a run that already did something, each thing named', () => {
     assert.equal(refusalOf(judgeWait(call(), state({ tied: true }))), 'wait refused: this run already made a file tie — the client must be told the result; end the run with a message');
     assert.equal(refusalOf(judgeWait(call(), state({ changesBefore: true }))), 'wait refused: this run already made a checklist change — the client must be told the result; end the run with a message');
-    assert.equal(refusalOf(judgeWait(call(), state({ fetchSet: true }))), 'wait refused: this run already made a document_fetch step — the client must be told the result; end the run with a message');
+    assert.equal(refusalOf(judgeWait(call(), state({ fetchSet: true }))), 'wait refused: this run already made a website download step — the client must be told the result; end the run with a message');
     assert.equal(
       refusalOf(judgeWait(call(), state({ tied: true, changesBefore: true, fetchSet: true }))),
-      'wait refused: this run already made a file tie, a checklist change, a document_fetch step — the client must be told the result; end the run with a message',
+      'wait refused: this run already made a file tie, a checklist change, a website download step — the client must be told the result; end the run with a message',
     );
     assert.equal(
       refusalOf(judgeWait(own(), state({ tied: true, changesBefore: true, fetchSet: true }))),
@@ -442,16 +442,16 @@ describe('pinned refusals of wait (judgeWait)', () => {
 
   it('two faults: the ending, then the reason, then the team question, then what the run did, then the redraft', () => {
     assert.equal(refusalOf(judgeWait(call(''), state({ endedBy: 'send_whatsapp_text' }))), 'the run already ended with send_whatsapp_text — one ending per run');
-    assert.equal(refusalOf(judgeWait(call(''), state({ asked: true }))), 'wait: the reason is empty — say in one short sentence what you are waiting for');
+    assert.equal(refusalOf(judgeWait(call(''), state({ asked: true }))), 'wait: the reason is empty — say in one short sentence why no message is needed');
     assert.equal(
       refusalOf(judgeWait(call(), state({ asked: true, tied: true }))),
-      'wait refused: this run asked the team — first tell the client that the office is being consulted; you may wait in a later run',
+      'wait refused: this run asked the team — first tell the client that the office is being consulted; you may end without a message in a later run',
     );
     assert.equal(refusalOf(judgeWait(call(), state({ tied: true }), 'admin_redraft')), 'wait refused: this run already made a file tie — the client must be told the result; end the run with a message');
   });
 
   it('through judgeRun: after a team question, a checklist change, a redraft, and an accepted ending', () => {
-    assert.deepEqual(reasonsOf(judgeRun([ask(), wait], ctx)), ['wait refused: this run asked the team — first tell the client that the office is being consulted; you may wait in a later run']);
+    assert.deepEqual(reasonsOf(judgeRun([ask(), wait], ctx)), ['wait refused: this run asked the team — first tell the client that the office is being consulted; you may end without a message in a later run']);
     assert.deepEqual(reasonsOf(judgeRun([resolveNot, wait], ctx)), ['wait refused: this run already made a checklist change — the client must be told the result; end the run with a message']);
     assert.deepEqual(reasonsOf(judgeRun([wait], ctx, undefined, 'admin_redraft')), ['wait refused: the accountant asked for a message now — end the run with a message']);
     assert.deepEqual(reasonsOf(judgeRun([wait, goal], ctx)), ['the run already ended with wait — one ending per run']);

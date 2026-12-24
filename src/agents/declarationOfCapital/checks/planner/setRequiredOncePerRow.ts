@@ -3,7 +3,7 @@
  * resolved by one set_required call only. Runs when the calls of a checklist
  * unit are put together; a second call for the same line refuses the unit.
  */
-export function setRequiredOncePerRow(id: string, seen: boolean): string | null {
+export function setRequiredOncePerRow(tool: string, id: string, seen: boolean): string | null {
   if (!seen) return null;
-  return `set_required was called twice for document ${id} in this turn — resolve each row once`;
+  return `${tool} was called twice for document ${id} in this turn — resolve each row once`;
 }

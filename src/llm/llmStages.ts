@@ -7,12 +7,13 @@ import { CAPITAL_DOCUMENT_CATALOG } from '../agents/declarationOfCapital/catalog
 import { DOCUMENT_TYPES, GENERIC_DOCUMENT_TYPE } from '../agents/declarationOfCapital/documentTypes/index.js';
 import { PLANNER_INPUT_LAYOUT, PLATFORM_SECTIONS, PROMPT_TEMPLATE, platformSectionNames } from '../agents/declarationOfCapital/prompt.js';
 import { ANNUAL_REPORT_PROFILE } from '../agents/annualReport/profile.js';
+import { CAPITAL_PROFILE } from '../agents/declarationOfCapital/profile.js';
 import { FILE_SCREEN_PROMPT, InjectionScreenSchema, SCREEN_PROMPT } from '../agents/shared/injectionScreen.js';
 import { ANALYSIS_PROMPT, YEAR_CONTEXT } from '../agents/declarationOfCapital/analyzeFile.js';
 import { CapitalFileAnalysisSchema } from '../agents/declarationOfCapital/analyzeFileRules.js';
 import { FILE_SPLIT_PROMPT, FILE_SPLIT_TEMPERATURE } from '../agents/declarationOfCapital/splitFile.js';
 import { FileSplitSchema } from '../agents/declarationOfCapital/splitFileRules.js';
-import { TERMINAL_TOOL_NAMES, terminalToolNames, toolJsonSchemas, type DecisionToolJson } from '../agents/declarationOfCapital/decisionTools.js';
+import { terminalToolNames, toolJsonSchemas, type DecisionToolJson } from '../agents/declarationOfCapital/decisionTools.js';
 import { buildUntrustedDataDoctrine } from '../agents/shared/promptSafety.js';
 import { JUDGE_SECTIONS, MESSAGE_JUDGE_JSON_SCHEMA, MESSAGE_JUDGE_PROMPT } from '../agents/shared/messageJudge.js';
 import { MAX_TOOL_TURNS } from './toolLoop.js';
@@ -207,8 +208,8 @@ const STAGES: StageStatic[] = [
       },
     ],
     // Documented for the capital declaration without a fetch offer (production today); per call the set drops what the client cannot use.
-    tools: toolJsonSchemas(),
-    continuation: { terminalTools: [...TERMINAL_TOOL_NAMES], maxTurns: MAX_TOOL_TURNS },
+    tools: toolJsonSchemas(CAPITAL_PROFILE.tools),
+    continuation: { terminalTools: terminalToolNames(CAPITAL_PROFILE.tools), maxTurns: MAX_TOOL_TURNS },
   },
   {
     purpose: 'message_judge',

@@ -31,11 +31,15 @@ A test reads the whole planner request of a declaration of capital client and fa
 ### 4. `calledAs` no longer means "annual report"
 Eight places test `call.calledAs` to pick the wording or the parameter names of the annual report agent (for example `decisionJudge.ts`, the fetch call: `action` / `provider` / `document_keys`; `endingWaitHasReason`). After this change a declaration of capital call has `calledAs` too. Each of these tests is replaced by the fact it really depends on (the step runner of the profile, or the shape of the tool), before the names are switched on.
 
+As built: no text needed a fact of the agent type. The two wordings of each text were merged into one that fits both agent types: the annual report's wording stays word for word, and the declaration of capital now reads the same words ("a website download step", "why no message is needed", "you may end without a message in a later run"). The refusals of the download tool name its parameters as the tool has them (`action`, `provider`, `document_keys`) for both agent types; the `website_downloads` section file names them the same way. The refusal of a run with no ending names no tool.
+
 ### 5. The trace and the tools tab
-New steps are stored under the long names through `calledName`, with the shared name in `detail.tool` as today. `stepGlyph.ts` and `stepSummary.ts` learn the three new names. The tools tab shows the shared name beside the offered name and resolves an address by either name.
+New steps are stored under the long names through `calledName`. `detail.tool` holds the same called name: it did before this change too (the annual report agent's steps), so the plan's "shared name in `detail.tool`" was wrong and nothing was changed there. `stepGlyph.ts` and `stepSummary.ts` learn the three new names. The tools tab shows the shared name beside the offered name and resolves an address by either name.
 
 ### 6. The model testing tab and stored calls
 Calls stored before the change keep their short names in the stored request and answer. A rerun sends the stored request as it is, so it is not affected. The code checks of answers (`answerChecks.ts`) read the ending tools by name; they accept both names.
+
+The AI tests (`evals/stages.ts`) answer and judge a call by its shared tool. An output stored before this change names its calls by the short names: the judge reads it as the same calls under the names the agent type offers today, so `npm run evals:rejudge` gives the same result for every stored answer. No case file needed a change: a case names a tool only in `tool_results` and in the `ending` it expects, both by the shared name.
 
 ## Risks / Trade-offs
 

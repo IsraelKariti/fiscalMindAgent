@@ -294,7 +294,7 @@ describe('intake resolutions (normalizeDecision)', () => {
       normalizeDecision(baseRaw({ resolved_documents: entries }), ctxWith(baseIntake()));
     assert.throws(
       () => on([{ document_id: 'doc-vehicle', resolution: 'required', instances: [], evidence: CASH_QUOTE }]),
-      /at least one instance/,
+      /at least one item/,
     );
     assert.throws(
       () =>

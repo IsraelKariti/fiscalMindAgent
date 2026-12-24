@@ -9,5 +9,5 @@ export function ending(ended: 'terminal' | 'cap' | 'no_ending', turns: number): 
   if (ended === 'terminal') return null;
   return ended === 'cap'
     ? `the run made ${turns} turns without an accepted terminal call (the turn cap)`
-    : 'two turns without a tool call: the run has no ending (no message, no goal_complete, no client_declined, no wait)';
+    : 'two turns without a tool call: the run has no ending (no ending tool was called)';
 }

@@ -1,6 +1,7 @@
 import * as auditEvents from '../db/queries/auditEvents.js';
 import type { AuditActorType, AuditSeverity } from '../db/queries/auditEvents.js';
 import type { AnnualReportToolName } from '../agents/annualReport/tools/names.js';
+import type { CapitalToolName } from '../agents/declarationOfCapital/toolNames.js';
 import { raiseAlert } from '../alerts/raiseAlert.js';
 import { logger } from '../util/logger.js';
 import { currentPlanRunId } from './planRunScope.js';
@@ -125,6 +126,7 @@ export type AuditAction =
   | 'ask_team'
   // The annual report agent's own tool names (openspec `annual-report-planner-tools`); its rows from before 2026-12-16 carry the shared names above.
   | AnnualReportToolName
+  | CapitalToolName
   // The annual report agent's reminder tools (openspec `weekly-reminder`): one step per call.
   | 'create_future_reminder'
   | 'remove_future_reminder'

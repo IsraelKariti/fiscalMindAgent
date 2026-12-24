@@ -34,14 +34,25 @@ test('each stage carries a real prompt, a query layout, a gate and a non-empty s
 test('the planner stage lists its tools, the terminal tools first, and the loop rule', () => {
   const planner = describeLlmStagesStatic().find((s) => s.purpose === 'planner');
   assert.ok(planner?.tools);
-  assert.equal(planner.tools[0]!.name, 'send_whatsapp_text');
+  assert.equal(planner.tools[0]!.name, 'send_free_text_whatsapp_message_to_client');
   assert.ok(!planner.tools.some((t) => t.name === 'conclude'));
-  assert.ok(planner.tools.some((t) => t.name === 'goal_complete') && planner.tools.some((t) => t.name === 'client_declined'));
+  assert.ok(planner.tools.some((t) => t.name === 'finish_collection_because_everything_is_settled') && planner.tools.some((t) => t.name === 'stop_collection_because_client_declined'));
+  // The declaration of capital offers its tools under long names since 2026-12-24 (openspec `planner-answer-tools`).
+  assert.ok(!planner.tools.some((t) => t.name === 'set_required'));
   // The stages page documents the one fixed list every request carries (openspec `planner-static-tool-list`).
   assert.equal(planner.tools.length, 15);
-  assert.equal(planner.tools.at(-1)!.name, 'document_fetch');
+  assert.equal(planner.tools.at(-1)!.name, 'run_website_download_step');
   // The loop rule every provider follows (openspec `planner-answer-tools`), shown on the stages page.
-  assert.deepEqual(planner.continuation, { terminalTools: ['send_whatsapp_text', 'send_whatsapp_template', 'goal_complete', 'client_declined', 'wait'], maxTurns: 12 });
+  assert.deepEqual(planner.continuation, {
+    terminalTools: [
+      'send_free_text_whatsapp_message_to_client',
+      'send_approved_whatsapp_template_to_client',
+      'finish_collection_because_everything_is_settled',
+      'stop_collection_because_client_declined',
+      'end_run_without_sending_a_message',
+    ],
+    maxTurns: 12,
+  });
   // The annual report agent shows its own names, ending tools and step limit (openspec `annual-report-planner-tools`).
   const annual = planner.prompts[1]!;
   assert.deepEqual(annual.continuation, {

@@ -137,7 +137,7 @@ describe('client_declined (openspec client-decline)', () => {
     assert.match(judgeRun([ask, decline], ctx).refusals[0]!.reason, /a team question/);
     const withFetch: DecisionContext = { ...ctx, documentFetch: [{ provider: 'israel_tax_authority', state: 'none', available: true, clientOnWhatsapp: true, documentKeys: ['form_106'] }] };
     const fetch: ToolCall = { name: 'document_fetch', args: { action: 'client_agreed', provider: 'israel_tax_authority', document_keys: [] } };
-    assert.match(judgeRun([fetch, decline], withFetch).refusals[0]!.reason, /a document_fetch step/);
+    assert.match(judgeRun([fetch, decline], withFetch).refusals[0]!.reason, /a website download step/);
   });
 
   it('a call after an accepted decline is refused', () => {
@@ -177,7 +177,7 @@ describe('wait (openspec wait-for-team-answer)', () => {
     assert.match(judgeRun([resolveNot, wait()], ctx).refusals[0]!.reason, /a checklist change/);
     const withFetch: DecisionContext = { ...ctx, documentFetch: [{ provider: 'israel_tax_authority', state: 'none', available: true, clientOnWhatsapp: true, documentKeys: ['form_106'] }] };
     const fetch: ToolCall = { name: 'document_fetch', args: { action: 'client_agreed', provider: 'israel_tax_authority', document_keys: [] } };
-    assert.match(judgeRun([fetch, wait()], withFetch).refusals[0]!.reason, /a document_fetch step/);
+    assert.match(judgeRun([fetch, wait()], withFetch).refusals[0]!.reason, /a website download step/);
   });
 
   it('refused when the accountant asked for a message with the manual redraft; any other trigger accepts it', () => {

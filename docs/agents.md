@@ -66,7 +66,21 @@ activation is not email-gated and no mailbox is required — the instance's
   `goal_complete`, `client_declined`, and `wait` — no message, nothing
   scheduled, openspec `wait-for-team-answer`), `ask_team`, `mark_collected`,
   `tie_file`, `set_required`, `add_instance`, `state_cost`, `state_vehicle`,
-  `retire_document`, `set_company`, `document_fetch`. A call to a tool that
+  `retire_document`, `set_company`, `document_fetch`. These are the shared
+  names: what the code, the code checks and the specs call the tools. The model
+  is offered them under long names since 2026-12-24 (openspec
+  `planner-answer-tools`; `toolNames.ts` holds the list, `capitalTools.ts`
+  builds `CAPITAL_TOOLS` from `DECISION_TOOLS`, and the profile offers it):
+  `set_required` is `decide_if_document_type_is_required`, `tie_file` is
+  `attach_received_file_to_required_document`. Twelve of the fifteen names are
+  the annual report's names for the same shared tools; three exist here only
+  (`decide_if_document_type_is_required`,
+  `record_property_purchase_cost_stated_by_client`,
+  `record_vehicle_details_stated_by_client`). The prompt files, the tool
+  descriptions, the results and the refusals all name a tool by its long name
+  (`offeredName(shared, ctx.tools)`; tests/capitalToolNames.test.ts fails when
+  a text of the request names a shared name). A step is stored under the long
+  name; a step stored before keeps its shared name. A call to a tool that
   does not apply to this client now (`document_fetch` with no website download
   offered, a checklist tool with no intake) fails the `tool_calls` check with
   the reason `toolUnavailableReason` gives. Every turn's calls are judged and executed at
@@ -967,7 +981,7 @@ type ids alone live in the leaf `src/agents/collectorTypes.ts`
 | --- | --- | --- |
 | `catalog` | `CAPITAL_DOCUMENT_CATALOG` (17 types) | `ANNUAL_REPORT_DOCUMENT_CATALOG` (26 types, keys prefixed `ar_`; the source documents of Form 1301, from `docs/annual-report-documents.html`) |
 | `promptTemplate` | the files of `declarationOfCapital/prompt/` | the files of `annualReport/prompt/` |
-| `tools` | `DECISION_TOOLS` (15) | `ANNUAL_REPORT_TOOLS` (18, `annualReport/tools/`): long names, each with its own check; no cost or vehicle statement, plus the recorded answer, the next question and three reminder tools |
+| `tools` | `CAPITAL_TOOLS` (15, the shared tools of `DECISION_TOOLS` under the long names of `toolNames.ts`) | `ANNUAL_REPORT_TOOLS` (18, `annualReport/tools/`): long names, each with its own check; no cost or vehicle statement, plus the recorded answer, the next question and three reminder tools |
 | `stepRunner` | `'grouped'` — `plan.ts` · `executeTurn` judges the checklist calls of a step as one unit | `'standalone'` — `standaloneStep.ts` judges every call alone |
 | `maxSteps` | 12 (`MAX_TOOL_TURNS`) | 60 |
 | `followUps` | `'planner'` — the planner writes every message and picks its time | `{ everyDays: 7 }` — the planner only answers; code sends the first message and the weekly reminder |
@@ -1000,7 +1014,10 @@ state of that moment.
   nothing left open. It is advice; the checks hold without it.
 - The engine works with the shared name of a tool (`sharedNameOf`); the model,
   the trace and the audit row carry the long name (`calledName`,
-  `annualReport/tools/names.ts`). The long names are stored, never rename one.
+  `annualReport/tools/names.ts`; for the capital declaration
+  `declarationOfCapital/toolNames.ts`). The long names are stored, never rename
+  one. A name can exist in both agent types: it then stands for the same
+  shared tool in both.
 - `evals/annualRun.ts` is the same step runner with the client in memory, so
   the AI tests judge with the live checks.
 

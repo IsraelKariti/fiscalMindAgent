@@ -106,9 +106,10 @@ export function AgentTypeTools({ agentType, toolName, details }: Props) {
     };
   }, [agentType]);
 
-  // The card the address names: known once the tools are loaded.
-  const known = Boolean(toolName && data?.tools.some((tool) => tool.name === toolName));
-  const linkedName = known ? toolName : undefined;
+  // The card the address names: known once the tools are loaded. An address may name a tool by its shared name
+  // (a link made before the agent type got names of its own): it opens the card of that tool.
+  const linkedName = toolName ? data?.tools.find((tool) => tool.name === toolName || tool.sharedName === toolName)?.name : undefined;
+  const known = linkedName !== undefined;
   // Scroll to it after the card has opened (its own effect runs first: children before parents).
   useEffect(() => {
     if (!linkedName) return;
@@ -149,6 +150,11 @@ export function AgentTypeTools({ agentType, toolName, details }: Props) {
                   <h4 className="mono agent-type-function-name" dir="ltr">
                     {tool.name}
                   </h4>
+                  {tool.sharedName && (
+                    <span className="muted mono agent-type-tool-shared" dir="ltr" title={t.agentTypeToolSharedName} data-tool-shared-name>
+                      {tool.sharedName}
+                    </span>
+                  )}
                   {tool.terminal && (
                     <span className="badge badge-pending" data-tool-terminal>
                       {t.agentTypeToolTerminal}

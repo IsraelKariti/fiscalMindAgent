@@ -156,6 +156,16 @@ describe('code checks', () => {
     assert.equal(codeOf(answerOf({ name: 'tie_file', args: { file_id: FILE, document_id: DOC } })).single_ending!.result, 'passed');
   });
 
+  it('a call with no stored list: the long names of the endings count too', () => {
+    // Since 2026-12-24 both agent types offer the endings under long names (openspec `planner-answer-tools`).
+    const long = { name: 'send_free_text_whatsapp_message_to_client', args: { text: 'hello', send_at: 'asap' } };
+    const two = codeOf(answerOf(long, { name: 'end_run_without_sending_a_message', args: { reason: 'r' } })).single_ending!;
+    assert.equal(two.result, 'failed');
+    const after = codeOf(answerOf(long, { name: 'attach_received_file_to_required_document', args: { file_id: FILE, document_id: DOC } })).single_ending!;
+    assert.equal(after.result, 'failed');
+    assert.equal(codeOf(answerOf({ name: 'attach_received_file_to_required_document', args: { file_id: FILE, document_id: DOC } }, long)).single_ending!.result, 'passed');
+  });
+
   it("uses the call's own ending tools when it stores them", () => {
     const response = answerOf({ name: 'tie_file', args: { file_id: FILE, document_id: DOC } }, { name: 'wait', args: { reason: 'r' } });
     assert.equal(codeOf(response).single_ending!.result, 'passed');

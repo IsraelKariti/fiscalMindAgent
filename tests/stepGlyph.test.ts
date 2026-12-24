@@ -1,8 +1,9 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { ANNUAL_REPORT_TOOL_STEPS, isPlannerToolStep, PLANNER_TOOL_STEP_LABELS, stepGlyph, stepKind, toolRefusalOf } from '../web/src/components/stepGlyph.js';
+import { ANNUAL_REPORT_TOOL_STEPS, CAPITAL_TOOL_STEPS, isPlannerToolStep, PLANNER_TOOL_STEP_LABELS, stepGlyph, stepKind, toolRefusalOf } from '../web/src/components/stepGlyph.js';
 import { stepSummaryOf } from '../web/src/components/stepSummary.js';
 import { ANNUAL_REPORT_TOOL_NAMES } from '../src/agents/annualReport/tools/names.js';
+import { CAPITAL_TOOL_NAMES } from '../src/agents/declarationOfCapital/toolNames.js';
 import { ALL_TOOL_NAMES } from '../src/agents/declarationOfCapital/decisionTools.js';
 import type { AuditAction } from '../src/audit/audit.js';
 
@@ -69,4 +70,23 @@ test('every tool name of both agent types has an action type, a label, the tool 
   }
   const shared = new Set<string>(ALL_TOOL_NAMES);
   assert.deepEqual([...ANNUAL_REPORT_TOOL_STEPS].sort(), ownNames.filter((name) => !shared.has(name)).sort());
+});
+
+// openspec `planner-answer-tools`: the declaration of capital writes its steps under long names since 2026-12-24; the old rows keep the shared ones.
+test('every long name of the declaration of capital has an action type, a label, the tool icon and a summary, like its shared tool', () => {
+  const names = Object.keys(CAPITAL_TOOL_NAMES) as (keyof typeof CAPITAL_TOOL_NAMES)[];
+  const actions: AuditAction[] = names;
+  for (const name of actions) {
+    const sharedName = CAPITAL_TOOL_NAMES[name as keyof typeof CAPITAL_TOOL_NAMES];
+    assert.equal(PLANNER_TOOL_STEP_LABELS[name], name, name);
+    assert.equal(stepGlyph({ action: name, severity: 'info' }), stepGlyph({ action: sharedName, severity: 'info' }), name);
+    assert.equal(stepKind({ action: name, severity: 'info' }), 'tool_call', name);
+    assert.deepEqual(stepSummaryOf(name, { tool: name, applied: true }), stepSummaryOf(sharedName, { tool: sharedName, applied: true }), name);
+    assert.equal(toolRefusalOf({ action: name, detail: { refused: true, refusal: 'no' } }), 'no', name);
+  }
+  // The three names the annual report agent does not offer; the other twelve are its names too.
+  const annual = new Set<string>(ANNUAL_REPORT_TOOL_STEPS);
+  assert.deepEqual([...CAPITAL_TOOL_STEPS].sort(), names.filter((name) => !annual.has(name)).sort());
+  // A row stored before the long names keeps its look.
+  for (const old of ['set_required', 'state_cost', 'state_vehicle', 'tie_file']) assert.equal(isPlannerToolStep(old), true, old);
 });

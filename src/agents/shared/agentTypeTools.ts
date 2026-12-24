@@ -1,6 +1,7 @@
 import { describeAgentTypeChecks } from './agentTypeChecks.js';
 import { describeAgentType } from './agentTypeDescription.js';
 import { profileFor } from './collectorProfile.js';
+import { sharedNameOf } from '../declarationOfCapital/decisionTools.js';
 
 /**
  * The tools of the planner of one agent type, as the tools tab of the admin's
@@ -15,6 +16,12 @@ import { profileFor } from './collectorProfile.js';
 export interface AgentTypeTool {
   /** The name of the tool as the request of this agent type writes it: the key of its card and of its address. */
   name: string;
+  /**
+   * The shared name of the tool, when the agent type offers it under another
+   * name: what the code and the code checks call it, and the name of its steps
+   * before the type got names of its own. Null when the two are the same.
+   */
+  sharedName: string | null;
   /** Hebrew: one line on what the tool does. Shown on the screen only. */
   does: string;
   /** The description as the model receives it. */
@@ -58,6 +65,7 @@ export function describeAgentTypeTools(agentType: string, now: Date = new Date()
   const description = describeAgentType(agentType, now, '5m');
   if (!profile || !description) return undefined;
   const doesOf = new Map<string, string>(profile.tools.map((tool) => [tool.name, tool.doesHe]));
+  const sharedOf = new Map<string, string>(profile.tools.map((tool) => [tool.name, sharedNameOf(tool)]));
   const plannerChecks = describeAgentTypeChecks(agentType).groups.find((group) => group.stage === 'planner')?.checks ?? [];
   const places: { id: string; text: string }[] = [
     ...description.systemBlocks.flatMap((block) => block.sections.map((section) => ({ id: section.id, text: section.text }))),
@@ -67,6 +75,7 @@ export function describeAgentTypeTools(agentType: string, now: Date = new Date()
     agentType: description.agentType,
     tools: description.tools.map((tool) => ({
       name: tool.name,
+      sharedName: sharedOf.get(tool.name) !== undefined && sharedOf.get(tool.name) !== tool.name ? sharedOf.get(tool.name)! : null,
       does: doesOf.get(tool.name) ?? '',
       description: tool.description,
       parameters: tool.parameters,

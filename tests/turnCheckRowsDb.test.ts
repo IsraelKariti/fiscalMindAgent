@@ -77,20 +77,21 @@ describe('the check rows of a planner turn (DB)', { skip: enabled ? false : 'run
 
     // Turn 1: the call is in the right form, and a rule of the tool refuses it (a required row needs an instance).
     // The model loop stamps every call with its turn; the test writes the calls itself.
-    const refused: ToolCall = { name: 'set_required', turn: 1, args: { document_id: line.id, resolution: 'required', evidence_message_id: message.id, evidence_quote: said, proven_by_file_id: '' } };
+    // The declaration of capital offers its tools under long names (openspec `planner-answer-tools`): the step is stored under the name the model called.
+    const refused: ToolCall = { name: 'decide_if_document_type_is_required', turn: 1, args: { document_id: line.id, resolution: 'required', evidence_message_id: message.id, evidence_quote: said, proven_by_file_id: '' } };
     const first = await step([refused]);
     assert.equal(first.ended, false);
-    assert.match(first.results[0]!.output, /^refused: /);
+    assert.match(first.results[0]!.output, /^refused: .* needs at least one item — call add_required_document_to_client_list /);
 
-    // Turn 2: a tool that is not offered.
-    const second = await step([{ name: 'no_such_tool', turn: 2, args: {} }]);
+    // Turn 2: a tool that is not offered — the name this tool had before the long names.
+    const second = await step([{ name: 'set_required', turn: 2, args: {} }]);
     assert.equal(second.ended, false);
     assert.match(second.results[0]!.output, /^refused: /);
 
     const rows = await rowsOf(clientId, 5);
     assert.deepEqual(rows.map((r) => [r.action, r.detail['turn']]), [
       ['validate_tool_calls', 1],
-      ['set_required', 1],
+      ['decide_if_document_type_is_required', 1],
       ['validate_message', 1],
       ['validate_tool_calls', 2],
       // A tool that does not exist has no step of its own.
@@ -101,12 +102,13 @@ describe('the check rows of a planner turn (DB)', { skip: enabled ? false : 'run
     assert.equal(calls1.detail['result'], true);
     assert.deepEqual(checksOf(calls1), [['tool_calls', true]]);
     assert.equal(tool1.detail['refused'], true);
+    assert.equal(tool1.detail['tool'], 'decide_if_document_type_is_required');
     assert.equal(turn1.detail['result'], false);
     assert.deepEqual(checksOf(turn1), [['tool_calls', true], ['business_rules', false]]);
     // The unknown tool fails the check of the calls; its row names the tool, and the list of the turn keeps the same check.
     assert.equal(calls2.detail['result'], false);
     assert.deepEqual(checksOf(calls2), [['tool_calls', false]]);
-    assert.match(String(calls2.detail['reason']), /no_such_tool/);
+    assert.match(String(calls2.detail['reason']), /tool "set_required" is not offered in this request/);
     assert.deepEqual(checksOf(turn2), [['tool_calls', false]]);
   });
 });

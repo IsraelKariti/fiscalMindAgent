@@ -10,6 +10,7 @@ import { companyRename } from './companyClarification.js';
 import type { VehicleFacts } from '../../db/types.js';
 import { VEHICLE_FACT_KEYS, VEHICLE_FACT_LABELS_HE, hasAnyVehicleFact } from './vehicleDeclaration.js';
 import type { ApprovedPropertyFile } from './provenFacts.js';
+import { offeredName } from './decisionTools.js';
 import type { FixedReminderRules } from './weeklyReminder.js';
 import { selfEvidentEvidenceOf, selfEvidentItemName, type SelfEvidentFile, type SelfEvidentFileEvidence } from './selfEvidentFiles.js';
 import { addInstanceAgentHasIntake } from './checks/planner/addInstanceAgentHasIntake.js';
@@ -682,13 +683,13 @@ export interface DocumentFetchRequest {
   documentKeys: string[];
 }
 
-/** How the refusals name the three parameters; a type whose tool has a name of its own says them as its tool does. */
+/** How the refusals name the three parameters: as the tool names them. */
 export interface DocumentFetchParamNames {
   action: string;
   provider: string;
   documentKeys: string;
 }
-const DOCUMENT_FETCH_PARAM_NAMES: DocumentFetchParamNames = { action: 'document_fetch_action', provider: 'document_fetch_provider', documentKeys: 'document_fetch_document_keys' };
+const DOCUMENT_FETCH_PARAM_NAMES: DocumentFetchParamNames = { action: 'action', provider: 'provider', documentKeys: 'document_keys' };
 
 /** The `document_fetch` rules: resolves and validates the (provider, action) pair; rejects an action invalid for that provider's state. */
 export function validateDocumentFetch(request: DocumentFetchRequest, ctx: DecisionContext, names: DocumentFetchParamNames = DOCUMENT_FETCH_PARAM_NAMES): DocumentFetchDecision {
@@ -830,7 +831,7 @@ function validateResolutions(raw: DecisionResponse, ctx: DecisionContext): Docum
       continue;
     }
     const what = `required resolution of ${entry.document_id}`;
-    const instances = normalizeInstances(entry.instances ?? [], row.multiInstance, row.typeKey, what);
+    const instances = normalizeInstances(entry.instances ?? [], row.multiInstance, row.typeKey, what, offeredName('add_instance', ctx.tools));
     // A list item is created only on the client's quoted words — or on a
     // self-evident file in the client's name (openspec `unlisted-files`); a
     // quote wins when both are given.
@@ -844,6 +845,9 @@ function validateResolutions(raw: DecisionResponse, ctx: DecisionContext): Docum
   }
   return result;
 }
+
+/** The names the client's agent type offers the two statement tools under. */
+const statementToolNames = (ctx: DecisionContext) => ({ cost: offeredName('state_cost', ctx.tools), vehicle: offeredName('state_vehicle', ctx.tools) });
 
 /** Shared instance normalization + caps for resolutions and post-resolution additions. */
 function normalizeInstances(
@@ -860,6 +864,8 @@ function normalizeInstances(
   /** The catalog type of the row / anchor: decides which papers the instances may name (openspec `document-papers`). */
   typeKey: string | null,
   what: string,
+  /** The name the type offers the tool that adds an item under: a refusal names it. */
+  addTool: string,
 ): ResolvedInstance[] {
   const instances = raw.map((i) => ({
     name: i.name.trim(),
@@ -880,7 +886,7 @@ function normalizeInstances(
     statedVehicle: rawStatedVehicle(i.stated_vehicle),
   }));
   const fault =
-    instancesAtLeastOne(what, instances) ??
+    instancesAtLeastOne(what, instances, addTool) ??
     instanceNameLength(what, instances) ??
     everyInstancePaperFitsType(what, instances, typeKey) ??
     singleInstanceTypeHasOne(what, instances, multiInstance) ??
@@ -1021,7 +1027,7 @@ function validateStatedCosts(
     if (twice) throw new Error(twice);
     seen.add(entry.document_id);
     const row = byId.get(entry.document_id);
-    const fault = statedCostItemAllows(what, { documentId: entry.document_id, row });
+    const fault = statedCostItemAllows(what, { documentId: entry.document_id, row }, statementToolNames(ctx));
     checks.push(
       check('stated_cost_item_allows', fault === null, fault, {
         observed: row ? `paper ${row.paperKey ?? 'none'}, status ${row.status}` : 'unknown document',
@@ -1036,7 +1042,7 @@ function validateStatedCosts(
   }
   for (const instance of instanceCosts) {
     const what = `stated cost of the new instance "${instance.name}"`;
-    const fault = statedCostItemAllows(what, { instance });
+    const fault = statedCostItemAllows(what, { instance }, statementToolNames(ctx));
     checks.push(check('stated_cost_item_allows', fault === null, fault, { observed: `new instance, paper ${instance.paperKey ?? 'none'}`, expected }));
     if (fault) throw new Error(fault);
     const cost = instance.statedCost!;
@@ -1141,7 +1147,7 @@ function validateStatedVehicles(
     if (twice) throw new Error(twice);
     seen.add(entry.document_id);
     const row = byId.get(entry.document_id);
-    const fault = statedVehicleItemAllows(what, { documentId: entry.document_id, row });
+    const fault = statedVehicleItemAllows(what, { documentId: entry.document_id, row }, statementToolNames(ctx));
     checks.push(
       check('stated_vehicle_item_allows', fault === null, fault, {
         observed: row ? `paper ${row.paperKey ?? 'none'}, status ${row.status}` : 'unknown document',
@@ -1157,7 +1163,7 @@ function validateStatedVehicles(
   }
   for (const instance of instanceStatements) {
     const what = `vehicle statement on the new instance "${instance.name}"`;
-    const fault = statedVehicleItemAllows(what, { instance });
+    const fault = statedVehicleItemAllows(what, { instance }, statementToolNames(ctx));
     checks.push(check('stated_vehicle_item_allows', fault === null, fault, { observed: `new instance, paper ${instance.paperKey ?? 'none'}`, expected }));
     if (fault) throw new Error(fault);
     const statement = instance.statedVehicle!;
@@ -1215,7 +1221,7 @@ function validateAddedInstances(raw: DecisionResponse, ctx: DecisionContext): In
     const singleOnly = addInstanceAnchorMultiInstance(entry, anchor);
     if (singleOnly) throw new Error(singleOnly);
     const what = `added_instances for ${entry.anchor_document_id}`;
-    const instances = normalizeInstances(entry.instances, true, anchor.typeKey, what);
+    const instances = normalizeInstances(entry.instances, true, anchor.typeKey, what, offeredName('add_instance', ctx.tools));
     // A quote wins when both are given; the other sources are an approved property paper and a self-evident file.
     const evidence =
       entry.evidence === null && entry.proven_by_file_id

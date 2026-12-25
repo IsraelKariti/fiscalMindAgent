@@ -236,6 +236,8 @@ export interface ClientFile {
   parent_file_id?: string | null;
   page_from?: number | null;
   page_to?: number | null;
+  /** The pages of a child that are not one run, in the order of its original; null for every other file. */
+  page_list?: number[] | null;
   analyzed_at: string | null;
   created_at: string;
 }

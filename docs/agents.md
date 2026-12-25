@@ -1951,8 +1951,39 @@ capability** — there is no accountant button.
   site-access screen counts it as a working site (`loginSucceeded`).
 - **Providers**: `src/browserRunner/` is provider-structured
   (`DocumentFetchProvider` in `providerTypes.ts`) so other sites can be added;
-  today `israel_tax_authority` (Form 106), `altshuler_shaham` (pension/study-fund
-  annual report + tax certs), `harel` (study-fund + pension annual reports in
+  today `israel_tax_authority` (Form 106), `altshuler_shaham` (the short
+  annual report + tax certificates of the two tabs of its reports page,
+  openspec `altshuler-fetch`: the document keys name the tabs, not products —
+  `pension_annual` is the "פנסיה" tab, `study_fund_annual` is the "גמל" tab,
+  whose ONE file holds the study fund, the provident fund and the investment
+  provident fund. A list item waits for the tab of the fund product its name
+  names (`altshulerItemProduct` in `documentFetch/providers.ts`, the word
+  rule of `documentFetch/fundProduct.ts`: "השתלמות" = study fund, "גמל
+  להשקעה" = investment provident fund, "גמל" = provident fund, "פנסיה" =
+  pension fund, both "גמל" and "פנסיה" = a general item that waits for both
+  tabs). The runner skips a tab that is not shown, does not offer the year or
+  lists no report (`downloadTabReport` in `altshulerShaham.ts`,
+  `noDocumentsMessage` in `altshulerTabs.ts`). At delivery code reads the
+  fund of every page from its printed title — "דוח שנתי לעמית ב<product>" and
+  "אישור מס עבור <product>"; a page with no title belongs to the page before —
+  and cuts a file of several products into one part per product
+  (`readFundDelivery` in `deliver.ts` → `readFetchedFunds`,
+  `cutFetchedByFund` in `documentFetch/fundParts.ts`, `fundPartsOfPages` in
+  `documentFetch/fundPages.ts`, `cutPdfPages` in `pdfPages.ts`). The
+  original is stored with the status `split` and no list item; each part is
+  its child file (`parent_file_id`, `page_from`/`page_to`, and `page_list`
+  — migration 115 — when its pages are not one run, such as 1, 2 and 5) with
+  the status `not_needed`. Each part goes to the item of its own product
+  (`fundPartTargetRow` in `documentFetch/fetchedRows.ts`); a product the
+  list lacks gets its own item (`planFundPartRows`, audit
+  `document_fetch.document_created`). Only a file with no title is read by
+  one `file_classification` call (`readUntitledByModel`). The step
+  `document_fetch.file_split`, one per downloaded file, shows the product of
+  each page, the parts and their items, with the part files as chips. The
+  email attaches the files as the site gave them. Tested in
+  `tests/fundProduct.test.ts`, `tests/fundPages.test.ts`,
+  `tests/fundParts.test.ts`, `tests/altshulerSpec.test.ts` and
+  `tests/altshulerTabs.test.ts`), `harel` (study-fund + pension annual reports in
   one SMS-OTP login, openspec `harel-fetch`: two filter rounds on the
   reports app, תחום גמל והשתלמות then פנסיה — options picked by label via
   the pure `resolveHarelSectors`, tested in `tests/harelSectors.test.ts` —
@@ -2344,7 +2375,15 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   the document was accepted for the client and/or the one spouse on file;
   its `expected` names the person(s) matched and the source of each id:
   `client ••••••448 (monday CRM)`, `spouse ••••••821 (document)` — on a
-  failure both persons on file), then `spouse_adopted` (informational, only
+  failure both persons on file); for `pension_provident` and `study_fund`,
+  right after `expected_type`, `fund_kind_matches_item` (openspec
+  `document-extraction`, since 2026-12-25: the fund kind the file prints —
+  study fund, pension fund, or provident fund with the investment provident
+  fund — against the kind the item's name names; the kinds of the file are
+  read by code from its fund titles, `readFundKindsOfFile` in
+  `verifyDocument.ts` → `fundKindsOfPages`, else from the extracted fund
+  name; skipped for a general item and when no kind can be read; a file of
+  several kinds fits when one is the item's), then `spouse_adopted` (informational, only
   when an owner's id was just adopted as the spouse's — see "Spouse
   identity" below), `co_owners` (informational: the other owners, never a
   rejection), `client_id_on_file` (when an owner prints an id but none is on

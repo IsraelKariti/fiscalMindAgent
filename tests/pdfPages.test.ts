@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { PDFDocument } from 'pdf-lib';
-import { cutPdf, readPdfPageCount } from '../src/agents/declarationOfCapital/pdfPages.js';
+import { cutPdf, cutPdfPages, readPdfPageCount } from '../src/agents/declarationOfCapital/pdfPages.js';
+import { isOneRun, pageRunsText } from '../src/agents/declarationOfCapital/pageRuns.js';
 
 /** A PDF whose page N is (100 + N) points wide, so a cut page can be told apart by its width. */
 async function pdfWithPages(count: number): Promise<Buffer> {
@@ -42,4 +43,31 @@ test('a buffer that is not a PDF throws', async () => {
   const garbage = Buffer.from('this is not a pdf');
   await assert.rejects(readPdfPageCount(garbage));
   await assert.rejects(cutPdf(garbage, [{ from: 1, to: 1 }]));
+});
+
+// A part cut by code from a downloaded fund file may hold pages that are not
+// one run (openspec `altshuler-file-split-by-fund`).
+test('cuts by page lists: pages 1, 2 and 5 give a three-page PDF in that order', async () => {
+  const parts = await cutPdfPages(await pdfWithPages(7), [
+    [1, 2, 5],
+    [3, 6],
+    [4, 7],
+  ]);
+  assert.deepEqual(await pageWidths(parts[0]!), [101, 102, 105]);
+  assert.deepEqual(await pageWidths(parts[1]!), [103, 106]);
+  assert.deepEqual(await pageWidths(parts[2]!), [104, 107]);
+});
+
+test('a page list outside the file, or an empty one, throws', async () => {
+  await assert.rejects(cutPdfPages(await pdfWithPages(3), [[1, 4]]), /outside the file/);
+  await assert.rejects(cutPdfPages(await pdfWithPages(3), [[]]), /outside the file/);
+});
+
+test('a page list reads as runs', () => {
+  assert.equal(pageRunsText([1, 2, 5]), '1-2, 5');
+  assert.equal(pageRunsText([3, 4]), '3-4');
+  assert.equal(pageRunsText([6]), '6');
+  assert.equal(pageRunsText([1, 2, 5], '_'), '1-2_5');
+  assert.equal(isOneRun([3, 4, 5]), true);
+  assert.equal(isOneRun([1, 2, 5]), false);
 });

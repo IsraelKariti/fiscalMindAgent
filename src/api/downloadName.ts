@@ -7,6 +7,7 @@ export interface NamedFile {
   parent_file_id: string | null;
   page_from: number | null;
   page_to: number | null;
+  page_list?: number[] | null;
 }
 
 /**
@@ -18,7 +19,7 @@ export interface NamedFile {
  */
 export function downloadNameOf(file: NamedFile, parentFilename: string): string {
   if (file.label && file.parent_file_id && file.page_from !== null && file.page_to !== null) {
-    return childDownloadName(file.label, parentFilename, file.page_from, file.page_to);
+    return childDownloadName(file.label, parentFilename, file.page_from, file.page_to, file.page_list ?? null);
   }
   return file.filename;
 }

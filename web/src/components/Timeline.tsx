@@ -32,6 +32,7 @@ import { StepDetailModal, gateReasonOf, gateResultOf } from './StepDetailModal';
 import { SendNowModal } from './SendNowModal';
 import { mergeTrace, summaryKeys, type TraceEntry } from './timelineRows';
 import { fullPriceInputTokens } from './tokens';
+import { childPagesShort } from './childPages';
 import { processingInputsOf, showHeaderPause, type TurnActivity } from './turnActivity';
 
 type ChannelFilter = 'all' | MessageChannel;
@@ -289,9 +290,10 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
   const subject = accountantEmail && typeof s.detail['subject'] === 'string' ? (s.detail['subject'] as string) : null;
   // The split step that cut a file lists the files it produced — they are the
   // step's result, not something the client sent. A run that cut nothing
-  // (rejected answer, one document) shows no chips.
-  const children =
-    s.action === 'validate_file_split' && s.detail.cut === true && s.targetId ? (files.childrenByParent.get(s.targetId) ?? []) : [];
+  // (rejected answer, one document) shows no chips. The same for the step in
+  // which code cut a downloaded fund file by fund (openspec `altshuler-fetch`).
+  const cutsFile = s.action === 'validate_file_split' || s.action === 'document_fetch.file_split';
+  const children = cutsFile && s.detail.cut === true && s.targetId ? (files.childrenByParent.get(s.targetId) ?? []) : [];
   return (
     <li
       className={`timeline-trace timeline-trace-step ${s.severity === 'critical' ? 'timeline-trace-critical' : s.severity === 'warning' || refusal !== null ? 'timeline-trace-warning' : ''}`}
@@ -1088,7 +1090,7 @@ export function Timeline({
     // after the name of the list document it matched (its label) when it has one.
     const parent = file.parent_file_id ? files.find((f) => f.id === file.parent_file_id) : undefined;
     if (parent && file.page_from != null && file.page_to != null) {
-      const source = `${attachmentLabel(parent)} · ${t.splitPagesShort(file.page_from, file.page_to)}`;
+      const source = `${attachmentLabel(parent)} · ${childPagesShort(t, file)}`;
       return file.label ? `${file.label} · ${source}` : source;
     }
     if (file.label) return file.label;

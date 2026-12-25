@@ -4,6 +4,7 @@ import { institutionLabelHe } from '../institutions.js';
 import type { FetchDocumentType, FetchProviderSpec } from './providers.js';
 import { typeOwnsFetched } from './providers.js';
 import type { FetchedDocument } from './types.js';
+import { FUND_ITEM_NAME_HE, FUND_PRODUCT_WORDS_HE, fundProductOfItemName, kindKeyOf, type FundProduct, type NamedFundProduct } from './fundProduct.js';
 import { cleanEmployer, employerKey } from '../splitChildNames.js';
 
 /**
@@ -194,4 +195,168 @@ export function effectiveFetchKeys(
 /** The document type of a provider that owns this fetched file, if any. */
 export function owningType(spec: Pick<FetchProviderSpec, 'documents'>, doc: FetchedDocument): FetchDocumentType | undefined {
   return spec.documents.find((t) => typeOwnsFetched(t, doc));
+}
+
+// ── Fund parts (openspec `altshuler-file-split-by-fund`) ─────────────────────
+
+/** Reads the fund product a list item of the site names; null for a row that is no fund item of the site. */
+export type FundItemProduct = (name: string) => NamedFundProduct | null;
+
+/** The other of the two provident products: a client often calls an investment provident fund "קופת גמל". */
+function nearProductOf(product: FundProduct): FundProduct | null {
+  if (product === 'provident_fund') return 'investment_provident_fund';
+  if (product === 'investment_provident_fund') return 'provident_fund';
+  return null;
+}
+
+/**
+ * The list item a fund part is filed under (openspec `altshuler-fetch`, "Each
+ * part is filed under the list item of its own fund product"). Only a live
+ * item (not replaced, not marked as not needed) of the site can be chosen:
+ *
+ * 1. an item that names the part's product — several: by the employer the
+ *    part names, else the first (`fetchedTargetRow`'s rule);
+ * 2. else, for a provident / investment provident part, an item that names
+ *    the other of the two, when no part of the download is of that item's
+ *    own product;
+ * 3. else, for a part that is not a study fund, a general fund item of the site.
+ *
+ * Null when none fits: the delivery then creates an item (`planFundPartRows`)
+ * or leaves the part unattached. A pension part never reaches a provident
+ * item, and a study fund part only a study fund item. Pure.
+ */
+export function fundPartTargetRow<Row extends Pick<ClientDocumentRow, 'name' | 'status'>>(
+  part: Pick<FetchedDocument, 'fundProduct' | 'employerName'>,
+  allParts: readonly Pick<FetchedDocument, 'fundProduct'>[],
+  clientDocs: readonly Row[],
+  itemProduct: FundItemProduct,
+): Row | null {
+  const product = part.fundProduct;
+  if (!product) return null;
+  const live = clientDocs.filter((row) => !DEAD.has(row.status)).map((row) => ({ row, product: itemProduct(row.name) }));
+  const naming = (wanted: NamedFundProduct): Row[] => live.filter((x) => x.product === wanted).map((x) => x.row);
+  const among = (rows: Row[]): Row | null => fetchedTargetRow({ matchesRequiredDocument: () => true }, part, rows);
+
+  const exact = naming(product);
+  if (exact.length > 0) return among(exact);
+  const near = nearProductOf(product);
+  if (near && !allParts.some((p) => p.fundProduct === near)) {
+    const rows = naming(near);
+    if (rows.length > 0) return among(rows);
+  }
+  if (product !== 'study_fund') return naming('general')[0] ?? null;
+  return null;
+}
+
+/**
+ * The list item the model read of a file named, for a file in which code found
+ * no title (openspec `altshuler-fetch`, "A file that code cannot read…"): a
+ * live fund item of the site, of the catalog type the call read. Null in every
+ * other case — the caller then files the file by the site tab it came from.
+ */
+export function modelNamedFundRow<Row extends Pick<ClientDocumentRow, 'id' | 'name' | 'status' | 'type_key'>>(
+  answer: { documentType: string | null; matchedDocumentId: string | null } | null,
+  clientDocs: readonly Row[],
+  itemProduct: FundItemProduct,
+): Row | null {
+  if (!answer?.matchedDocumentId || !answer.documentType) return null;
+  const row = clientDocs.find((r) => r.id === answer.matchedDocumentId);
+  if (!row || DEAD.has(row.status) || itemProduct(row.name) === null) return null;
+  return row.type_key === answer.documentType ? row : null;
+}
+
+/** One list item to create for a fund product the list lacked. */
+export interface FundRowInstance {
+  product: FundProduct;
+  name: string;
+  description: string;
+  paperKey: string | null;
+  /** Indexes into the delivery's parts — every part of this product that found no item. */
+  partIndexes: number[];
+}
+
+/**
+ * The items to create on one row of the client's catalog: `resolve` settles a
+ * still-open (or not-needed) row as needed, `add` inserts next to a settled
+ * row. One plan per target row, so two products of one catalog type (a
+ * provident fund and an investment provident fund) are created in one write.
+ */
+export interface FundRowPlan {
+  catalogTypeKey: string;
+  action: 'resolve' | 'add';
+  targetRowId: string;
+  instances: FundRowInstance[];
+}
+
+/**
+ * The name of an item created for one fund product. It must name that product
+ * alone by the word rule, so the next download finds the item:
+ * - a catalog name that already names this one product (the study fund types)
+ *   is used as it is;
+ * - a catalog name that carries the type's short name ("קרן פנסיה / קופת גמל",
+ *   the annual report type) names the product in its place;
+ * - else (the capital type "קופות גמל ופנסיה", a general name) the name is
+ *   built from the product: "אישור יתרת קופת גמל להשקעה ליום 31.12.<year>".
+ */
+function fundItemName(catalog: { nameHe: string; shortNameHe?: string }, product: FundProduct, year: string, siteNameHe: string): string {
+  const catalogName = catalog.nameHe.replaceAll('{{tax_year}}', year);
+  if (fundProductOfItemName(catalogName) === product) return `${catalogName} — ${siteNameHe}`;
+  if (catalog.shortNameHe && catalogName.includes(catalog.shortNameHe)) {
+    return `${catalogName.replace(catalog.shortNameHe, () => FUND_PRODUCT_WORDS_HE[product])} — ${siteNameHe}`;
+  }
+  return `${FUND_ITEM_NAME_HE[product]} ליום 31.12.${year} — ${siteNameHe}`;
+}
+
+/**
+ * The list items a delivery of fund parts must create (openspec
+ * `altshuler-fetch`, "A fund product the list lacks gets its own list item").
+ * For every product whose parts found no item by `fundPartTargetRow`:
+ * - the client's row of the product's catalog type still `unresolved` or
+ *   settled as `not_required` → `resolve` it as needed;
+ * - else any row of that type that left `unresolved` → `add` next to it;
+ * - else (the client's list has no row of that type) → nothing: the parts
+ *   stay unattached.
+ *
+ * The name is built from the product, not from the catalog name: the catalog
+ * name of the pension and provident type holds both "גמל" and "פנסיה" and
+ * would be a general item by the word rule. Pure.
+ */
+export function planFundPartRows(
+  spec: Pick<FetchProviderSpec, 'documents' | 'siteNameHe'>,
+  parts: readonly FetchedDocument[],
+  clientDocs: readonly ClientDocumentRow[],
+  taxYear: number,
+  itemProduct: FundItemProduct,
+  fetchTypeKey: (capitalTypeKey: string) => string = (key) => key,
+): FundRowPlan[] {
+  const plans: FundRowPlan[] = [];
+  const lacking = new Map<FundProduct, number[]>();
+  for (const [i, part] of parts.entries()) {
+    if (!part.fundProduct || fundPartTargetRow(part, parts, clientDocs, itemProduct)) continue;
+    lacking.set(part.fundProduct, [...(lacking.get(part.fundProduct) ?? []), i]);
+  }
+  const year = String(taxYear);
+  for (const [product, partIndexes] of lacking) {
+    const capitalTypeKey = spec.documents.find((t) => t.key === kindKeyOf(product))?.catalogTypeKey;
+    if (!capitalTypeKey) continue;
+    const typeKey = fetchTypeKey(capitalTypeKey);
+    const catalog = getCatalogType(typeKey);
+    if (!catalog) continue;
+    const ofType = clientDocs.filter((row) => row.type_key === typeKey);
+    const openRow = ofType.find((row) => row.status === 'unresolved' || row.status === 'not_required');
+    const target = openRow ?? ofType.find((row) => row.status !== 'unresolved');
+    if (!target) continue;
+    const papers = papersOf(typeKey);
+    const instance: FundRowInstance = {
+      product,
+      name: fundItemName(catalog, product, year, spec.siteNameHe),
+      description: catalog.descriptionHe.replaceAll('{{tax_year}}', year),
+      paperKey: papers.length === 1 ? papers[0]!.key : null,
+      partIndexes,
+    };
+    const plan = plans.find((p) => p.targetRowId === target.id);
+    if (plan) plan.instances.push(instance);
+    else plans.push({ catalogTypeKey: typeKey, action: openRow ? 'resolve' : 'add', targetRowId: target.id, instances: [instance] });
+  }
+  return plans;
 }

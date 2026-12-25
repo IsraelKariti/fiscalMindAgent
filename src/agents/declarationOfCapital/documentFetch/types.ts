@@ -5,6 +5,8 @@
  * comes back is data to validate, not objects to trust.
  */
 
+import type { FundProduct } from './fundProduct.js';
+
 /**
  * What the product read of a download found for a file (openspec
  * `phoenix-provident-fund-kind`). Worker-side only: the runner never sends it
@@ -62,6 +64,24 @@ export interface FetchedDocument {
    * choice (fetchedRows.ts · readNamedRow) and the client wording read it.
    */
   productRead?: FetchedProductRead | null;
+  /**
+   * The fund product code read from the page titles of the file (openspec
+   * `altshuler-file-split-by-fund`). Set by the delivery on every part of a
+   * provider that cuts its files by fund (`fundPartsFromFile`); unset on a file
+   * in which code found no title, and on every file of the other providers.
+   */
+  fundProduct?: FundProduct | null;
+  /**
+   * Set on a part that code cut out of a downloaded file: the place of that
+   * file in the download and the pages of the part, 1-based, in the order of
+   * the file. Unset on a file that was not cut.
+   */
+  cutFrom?: { fileIndex: number; pages: number[] } | null;
+  /**
+   * Set on the original of a file that code cut by fund: every fund product
+   * the file holds, in part order. Read only for the label of that original.
+   */
+  fundProducts?: FundProduct[];
 }
 
 /**

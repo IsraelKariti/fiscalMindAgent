@@ -5,6 +5,7 @@ import type { MessageStringKey } from '../agents/types';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 import { FileViewModal } from './FileViewModal';
 import { notRequiredSource } from './notRequiredSource';
+import { childPagesOf, childPagesShort } from './childPages';
 import { useT, type Messages } from '../i18n';
 
 interface Props {
@@ -199,12 +200,12 @@ function FileItem({
           </svg>
           <span>{repeatsDocument ? sourceName : (file.label ?? file.filename)}</span>
           {repeatsDocument && hasPages && (
-            <span className="doc-file-pages">· {t.splitPagesShort(file.page_from!, file.page_to!)}</span>
+            <span className="doc-file-pages">· {childPagesShort(t, file)}</span>
           )}
         </span>
         {!repeatsDocument && hasPages && parent && (
           <span className="badge badge-meta" title={parent.filename}>
-            {t.splitChildPages(file.page_from!, file.page_to!, parent.label ?? parent.filename)}
+            {childPagesOf(t, file, parent.label ?? parent.filename)}
           </span>
         )}
         <AnalysisLine file={file} childCount={childCount} />

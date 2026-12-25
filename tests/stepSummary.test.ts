@@ -467,3 +467,80 @@ test('document_fetch.product_read: how each account was decided and the item it 
     ],
   });
 });
+
+test('document_fetch.file_split: the product of each page, the parts with their pages and items (openspec altshuler-fetch)', () => {
+  const rows = stepSummaryOf('document_fetch.file_split', {
+    clientName: 'דני',
+    provider: 'altshuler_shaham',
+    filename: 'דוח שנתי מקוצר ואישורי מס.pdf',
+    pageCount: 4,
+    cut: true,
+    notCutBecause: null,
+    pages: [
+      { page: 1, product: 'study_fund', titleKind: 'annual_report', title: 'קרן השתלמות' },
+      { page: 2, product: 'study_fund', titleKind: null, title: null },
+      { page: 3, product: 'provident_fund', titleKind: 'annual_report', title: 'קופת הגמל' },
+      { page: 4, product: 'study_fund', titleKind: 'tax_certificate', title: 'קרן השתלמות' },
+    ],
+    parts: [
+      { product: 'study_fund', pages: [1, 2, 4], item: FUND, created: false },
+      { product: 'provident_fund', pages: [3], item: 'אישור יתרת קופת גמל ליום 31.12.2025 — אלטשולר שחם', created: true },
+    ],
+    modelRead: null,
+  });
+  assert.deepEqual(rows, [
+    { key: 'file_split_file', value: 'דוח שנתי מקוצר ואישורי מס.pdf · 4 עמודים' },
+    { key: 'file_split_result', value: 'נחתך ל-2 קבצים, אחד לכל מוצר' },
+    {
+      key: 'file_split_pages',
+      items: [
+        'עמוד 1 — קרן השתלמות · כותרת דוח שנתי "קרן השתלמות"',
+        'עמוד 2 — קרן השתלמות · בלי כותרת — שייך לעמוד שלפניו',
+        'עמוד 3 — קופת גמל · כותרת דוח שנתי "קופת הגמל"',
+        'עמוד 4 — קרן השתלמות · כותרת אישור מס "קרן השתלמות"',
+      ],
+    },
+    {
+      key: 'file_split_parts',
+      items: [
+        `קרן השתלמות · עמודים 1–2, 4 · פריט ברשימה: ${FUND}`,
+        'קופת גמל · עמודים 3 · פריט ברשימה: אישור יתרת קופת גמל ליום 31.12.2025 — אלטשולר שחם (נוצר במסירה הזו)',
+      ],
+    },
+    // The site, as every fetch step shows it.
+    { key: 'provider', value: 'altshuler_shaham' },
+  ]);
+});
+
+test('document_fetch.file_split: a file that was not cut says why, and shows the model read', () => {
+  const whole = stepSummaryOf('document_fetch.file_split', {
+    filename: 'report.pdf',
+    pageCount: 3,
+    cut: false,
+    notCutBecause: 'one_product',
+    pages: [],
+    parts: [{ product: 'pension_fund', pages: null, item: null, created: false }],
+    modelRead: null,
+  });
+  assert.deepEqual(whole, [
+    { key: 'file_split_file', value: 'report.pdf · 3 עמודים' },
+    { key: 'file_split_result', value: 'לא נחתך — הקובץ מחזיק מוצר אחד' },
+    { key: 'file_split_parts', items: ['קרן פנסיה · הקובץ כולו · לא שויך לפריט ברשימה'] },
+  ]);
+
+  const untitled = stepSummaryOf('document_fetch.file_split', {
+    filename: 'scan.pdf',
+    pageCount: null,
+    cut: false,
+    notCutBecause: 'no_title',
+    pages: [],
+    parts: [{ product: null, pages: null, item: BANK, created: false }],
+    modelRead: { documentType: 'pension_provident', item: BANK },
+  });
+  assert.deepEqual(untitled, [
+    { key: 'file_split_file', value: 'scan.pdf' },
+    { key: 'file_split_result', value: 'לא נחתך — הקוד לא מצא בקובץ כותרת של קופה; הקובץ נקרא בקריאת מודל (file_classification)' },
+    { key: 'file_split_parts', items: [`מוצר לא נקבע · הקובץ כולו · פריט ברשימה: ${BANK}`] },
+    { key: 'file_split_model_read', value: `סוג המסמך שהמודל זיהה: pension_provident · הפריט שהמודל ציין: ${BANK}` },
+  ]);
+});

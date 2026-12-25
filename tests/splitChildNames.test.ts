@@ -265,3 +265,18 @@ describe('childDownloadName', () => {
     assert.equal(childDownloadName('חוזה רכישה', '', 5, 9), 'חוזה רכישה (p5-9).pdf');
   });
 });
+
+// A child cut by code may hold pages that are not one run (openspec
+// `altshuler-file-split-by-fund`): its pages read as runs wherever they are named.
+it('childPagesText: a run, a page list, and a file that is no child', async () => {
+  const { childPagesText } = await import('../src/agents/declarationOfCapital/splitChildNames.js');
+  assert.equal(childPagesText({ page_from: 3, page_to: 4, page_list: null }), '3-4');
+  assert.equal(childPagesText({ page_from: 1, page_to: 5, page_list: [1, 2, 5] }), '1-2, 5');
+  assert.equal(childPagesText({ page_from: null, page_to: null }), null);
+});
+
+it('childDownloadName: a child with a page list names its runs', async () => {
+  const { childDownloadName } = await import('../src/agents/declarationOfCapital/splitChildNames.js');
+  assert.equal(childDownloadName('קרן השתלמות', 'report.pdf', 1, 5, [1, 2, 5]), 'קרן השתלמות (report p1-2_5).pdf');
+  assert.equal(childDownloadName('קרן השתלמות', 'report.pdf', 3, 4), 'קרן השתלמות (report p3-4).pdf');
+});

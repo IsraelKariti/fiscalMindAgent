@@ -85,6 +85,14 @@ function loadPdfJs(): Promise<PdfJs> {
   return pdfjsModule;
 }
 
+/** The text of the first pages of a PDF, page by page, and how many pages the file has. */
+export interface PdfPageTexts {
+  /** One text per page read, in page order; one line of the page per line of the text. */
+  texts: string[];
+  /** The number of pages of the file; above `texts.length` when the page cap cut the read. */
+  pageCount: number;
+}
+
 /**
  * The text of the first pages of a PDF, one line of the page per line of the
  * result, pages separated by a line break. Throws when the bytes are not a
@@ -92,6 +100,16 @@ function loadPdfJs(): Promise<PdfJs> {
  * and when the read runs over the time limit.
  */
 export async function pdfText(bytes: Buffer): Promise<string> {
+  return (await pdfPageTexts(bytes)).texts.join('\n');
+}
+
+/**
+ * The same read, kept page by page, for a rule that must know the page of a
+ * line (documentFetch/fundPages.ts cuts a file by the title of each page).
+ * `maxPages` is the page cap of the read; the default is the cap of `pdfText`.
+ * Throws in the same cases as `pdfText`.
+ */
+export async function pdfPageTexts(bytes: Buffer, maxPages: number = MAX_PAGES): Promise<PdfPageTexts> {
   if (bytes.length > MAX_PDF_BYTES) throw new Error(`pdf text: the file is over the size cap (${bytes.length} bytes)`);
   if (!looksLikePdf(bytes)) throw new Error('pdf text: the file is not a PDF');
 
@@ -105,10 +123,10 @@ export async function pdfText(bytes: Buffer): Promise<string> {
     verbosity: pdfjs.VerbosityLevel.ERRORS,
   });
 
-  const read = async (): Promise<string> => {
+  const read = async (): Promise<PdfPageTexts> => {
     const doc = await task.promise;
     const pages: string[] = [];
-    for (let n = 1; n <= Math.min(doc.numPages, MAX_PAGES); n++) {
+    for (let n = 1; n <= Math.min(doc.numPages, maxPages); n++) {
       const content = await (await doc.getPage(n)).getTextContent();
       const items: PlacedText[] = [];
       for (const item of content.items) {
@@ -123,7 +141,7 @@ export async function pdfText(bytes: Buffer): Promise<string> {
       }
       pages.push(linesOfItems(items));
     }
-    return pages.join('\n');
+    return { texts: pages, pageCount: doc.numPages };
   };
 
   let timer: NodeJS.Timeout | undefined;

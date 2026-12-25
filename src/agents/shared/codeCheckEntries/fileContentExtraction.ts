@@ -36,6 +36,14 @@ export const FILE_CHECK_CHECKS: readonly CodeCheckEntry[] = [
     outcome: 'reject_file',
   },
   {
+    id: 'fund_kind_matches_item',
+    stage: 'file_content_extraction',
+    home: 'engine',
+    nameHe: 'סוג הקופה בקובץ הוא סוג הקופה של הפריט',
+    checksHe: 'סוג הקופה שמודפס בקובץ הוא הסוג שהפריט ברשימה מציין: קרן השתלמות, קרן פנסיה, או קופת גמל (כולל קופת גמל להשקעה). הקוד קורא את הסוג מכותרות הקובץ ("אישור מס עבור…", "דוח שנתי לעמית ב…"), ובקובץ בלי כותרת כזו משם הקופה שהמודל חילץ. קובץ עם כמה סוגים מתאים כשאחד מהם הוא סוג הפריט. הבדיקה רצה בפריט פנסיה וגמל ובפריט קרן השתלמות, כששם הפריט מציין סוג אחד ואפשר לקרוא סוג מהקובץ. הטקסט אומר מה סוג הקובץ ומה סוג הפריט.',
+    outcome: 'reject_file',
+  },
+  {
     id: 'subject',
     stage: 'file_content_extraction',
     home: 'engine',

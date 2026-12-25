@@ -1,0 +1,12 @@
+-- A child file may hold pages of its original that are not one run (openspec
+-- `altshuler-file-split-by-fund`). Code cuts a downloaded fund file into one
+-- child per fund product, and the pages of a product need not be consecutive:
+-- the study fund of a "גמל" file is pages 1, 2 and 5.
+--
+--  * client_files.page_list : the pages of the child in the order of its
+--    original, 1-based. Set only when they are not one run of consecutive
+--    pages. NULL for every other child and for every file that is not a child;
+--    page_from / page_to (058) always hold the lowest and the highest page.
+--
+-- No backfill: every child stored before this column is one run.
+ALTER TABLE client_files ADD COLUMN page_list INTEGER[];

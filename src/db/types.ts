@@ -336,6 +336,8 @@ export interface ClientFileRow {
   parent_file_id: string | null;
   page_from: number | null;
   page_to: number | null;
+  /** The pages of a child that are not one run, in the order of its original (115); null for every other file. */
+  page_list: number[] | null;
   analyzed_at: Date | null;
   created_at: Date;
 }

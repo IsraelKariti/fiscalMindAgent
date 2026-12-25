@@ -35,16 +35,21 @@ export async function insertIfNew(args: {
   contentType: string;
   sizeBytes: number;
   sha256: string;
-  /** 'not_needed' for files the platform fetched itself (already linked; content analysis does not apply). Default 'pending'. */
-  analysisStatus?: 'pending' | 'not_needed';
+  /**
+   * 'not_needed' for files the platform fetched itself (already linked; content analysis does not apply);
+   * 'split' for a fetched file that code cut into one file per fund (never linked). Default 'pending'.
+   */
+  analysisStatus?: 'pending' | 'not_needed' | 'split';
   /** A child cut out of a multi-document PDF (058): its parent and its 1-based, inclusive page range. */
   parentFileId?: string | null;
   pageFrom?: number | null;
   pageTo?: number | null;
+  /** The pages of a child that are not one run (115); omit for a child of consecutive pages. */
+  pageList?: number[] | null;
 }): Promise<ClientFileRow | null> {
   const { rows } = await pool.query<ClientFileRow>(
-    `INSERT INTO client_files (client_id, message_id, provider_attachment_id, blob_key, filename, label, content_type, size_bytes, sha256, analysis_status, parent_file_id, page_from, page_to)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+    `INSERT INTO client_files (client_id, message_id, provider_attachment_id, blob_key, filename, label, content_type, size_bytes, sha256, analysis_status, parent_file_id, page_from, page_to, page_list)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      ON CONFLICT (provider_attachment_id) DO NOTHING
      RETURNING *`,
     [
@@ -61,6 +66,7 @@ export async function insertIfNew(args: {
       args.parentFileId ?? null,
       args.pageFrom ?? null,
       args.pageTo ?? null,
+      args.pageList ?? null,
     ],
   );
   return rows[0] ?? null;

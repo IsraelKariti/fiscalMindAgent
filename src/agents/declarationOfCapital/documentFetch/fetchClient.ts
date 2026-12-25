@@ -429,6 +429,23 @@ function mockProvidentFundPdf(site: 'harel' | 'phoenix' = 'harel'): Buffer {
 }
 
 /**
+ * The mock's file of one tab of the Altshuler Shaham reports page: the
+ * synthetic eval document (evals/make-files.ts) — the "גמל" file holds a study
+ * fund, an investment provident fund and a provident fund on seven pages, so
+ * the cut by fund runs in a mock download (openspec `altshuler-fetch`). Read
+ * from the repo when the process runs there — local dev only. Anywhere else
+ * the blank mock PDF stands in, and the file is delivered whole.
+ */
+function mockAltshulerTabPdf(key: string): Buffer {
+  const name = key === 'study_fund_annual' ? 'altshuler_gemel_tab_2025.pdf' : 'altshuler_pension_tab_2025.pdf';
+  try {
+    return readFileSync(path.resolve(process.cwd(), `evals/files/${name}`));
+  } catch {
+    return MOCK_PDF;
+  }
+}
+
+/**
  * No-browser, no-runner stand-in for iterating on the whole flow without
  * emailing a real citizen an OTP. Enabled by DOCUMENT_FETCH_MOCK=true. Accepts any 6-digit
  * OTP; anything else is rejected like a wrong code so the retry path can be
@@ -578,6 +595,19 @@ class MockDocumentFetchClient implements DocumentFetchClient {
           employerName: null,
           title: d.title,
           kind: d.key,
+        }));
+    }
+    // Altshuler Shaham gives one file per tab, both with the same name on the
+    // site (openspec `altshuler-fetch`); the worker reads the funds from the file.
+    if (provider === 'altshuler_shaham') {
+      return opts.documentKeys
+        .filter((key) => key === 'pension_annual' || key === 'study_fund_annual')
+        .map((key) => ({
+          buffer: mockAltshulerTabPdf(key),
+          filename: 'דוח שנתי מקוצר ואישורי מס.pdf',
+          contentType: 'application/pdf',
+          employerName: null,
+          kind: key,
         }));
     }
     // Provider-aware via the agreed keys: any non-106 key set (e.g. Altshuler's

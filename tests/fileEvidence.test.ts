@@ -28,6 +28,7 @@ function fileWith(analysis: Partial<FileAnalysis> | null, status: ClientFileRow[
     parent_file_id: null,
     page_from: null,
     page_to: null,
+    page_list: null,
     analysis:
       analysis === null
         ? null

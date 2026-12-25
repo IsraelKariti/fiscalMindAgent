@@ -58,11 +58,19 @@ describe('annual report items and the download sites', () => {
       const pension = `${seededName('ar_pension_provident')} — ${company}`;
       const study = `${seededName('ar_study_fund')} — ${company}`;
       const kindsOf = (name: string) => site.documents.filter((d) => d.matchesRequiredDocument({ name })).map((d) => d.key);
-      // One document kind of the site per item, and not the same one for both.
-      assert.equal(kindsOf(pension).length, 1, `${site.id} pension`);
-      assert.equal(kindsOf(study).length, 1, `${site.id} study fund`);
-      assert.notEqual(kindsOf(pension)[0], kindsOf(study)[0], site.id);
-      assert.match(kindsOf(study)[0]!, /study/, site.id);
+      if (site.fundPartsFromFile) {
+        // A site whose document kinds are its tabs (Altshuler Shaham, openspec
+        // `altshuler-fetch`): the seeded pension item names both "גמל" and
+        // "פנסיה", so it waits for both tabs; the study fund item for the "גמל" tab only.
+        assert.deepEqual(kindsOf(pension), ['pension_annual', 'study_fund_annual'], `${site.id} pension`);
+        assert.deepEqual(kindsOf(study), ['study_fund_annual'], `${site.id} study fund`);
+      } else {
+        // One document kind of the site per item, and not the same one for both.
+        assert.equal(kindsOf(pension).length, 1, `${site.id} pension`);
+        assert.equal(kindsOf(study).length, 1, `${site.id} study fund`);
+        assert.notEqual(kindsOf(pension)[0], kindsOf(study)[0], site.id);
+        assert.match(kindsOf(study)[0]!, /study/, site.id);
+      }
       // The other items of the list, even with the company's name on them, are not downloadable.
       for (const typeKey of ANNUAL_REPORT_DOCUMENT_CATALOG.map((t) => t.key).filter((k) => k !== 'ar_pension_provident' && k !== 'ar_study_fund')) {
         assert.deepEqual(kindsOf(`${seededName(typeKey)} — ${company}`), [], `${site.id} ${typeKey}`);

@@ -3,6 +3,8 @@ import { EMPTY_SPOUSE, resolveDocumentOwners, type IdentityVerdict, type Marital
 import type { FieldKind, TypeField } from './documentTypes/types.js';
 import { asOfDate } from './checks/file_content_extraction/asOfDate.js';
 import { expectedType } from './checks/file_content_extraction/expectedType.js';
+import { fundKindMatchesItem } from './checks/file_content_extraction/fundKindMatchesItem.js';
+import { FUND_KIND_HE, fundKindOf, fundProductOfItemName, type FundKind } from './documentFetch/fundProduct.js';
 import { extractionLegible } from './checks/file_content_extraction/extractionLegible.js';
 import { idChecksum } from './checks/file_content_extraction/idChecksum.js';
 import { periodCoversValuationDate } from './checks/file_content_extraction/periodCoversValuationDate.js';
@@ -116,6 +118,12 @@ export interface CheckContext {
   now: Date;
   /** The required document's name (checklist row) — the expected_type check's reference, when known. */
   documentName?: string | null;
+  /**
+   * The fund kinds code read from the fund titles of the file's text (openspec
+   * `document-extraction`, check `fund_kind_matches_item`); empty or absent
+   * when the text holds no fund title or could not be read.
+   */
+  fundKindsInFile?: readonly FundKind[] | null;
 }
 
 export interface CheckResult {
@@ -215,6 +223,8 @@ export const SKIP_REASONS_HE = {
   noSubjectMatch: 'המסמך לא זוהה כשייך ללקוח או לבן/בת הזוג',
   noCoOwners: 'אין בעלים נוספים במסמך',
   periodNotRead: 'תאריכי התקופה לא נקראו במלואם',
+  itemNamesNoFundKind: 'שם הפריט ברשימה אינו מציין סוג קופה אחד',
+  noFundKindRead: 'לא נקרא סוג קופה מהקובץ',
 } as const;
 
 /** `legible` — the model's legibility verdict. Applies to every document. */
@@ -227,6 +237,30 @@ export function legibleCheck(answer: ExtractedAnswer): CheckResult {
 export function expectedTypeCheck(answer: ExtractedAnswer, ctx: CheckContext): CheckResult {
   const fault = expectedType(answer);
   return entry('expected_type', fault === null, fault ?? '', answer.actual_kind || 'לא ידוע', ctx.documentName ?? null);
+}
+
+/** The one fund kind a name names by its words; null for a name with both "גמל" and "פנסיה", or with none of the fund words. */
+function fundKindOfName(name: string | null | undefined): FundKind | null {
+  const product = name ? fundProductOfItemName(name) : null;
+  return product === null || product === 'general' ? null : fundKindOf(product);
+}
+
+/**
+ * `fund_kind_matches_item` — the fund kind the file prints against the kind
+ * the list item names. The kinds of the file come from its fund titles, read
+ * by code from the text; a file with no such title falls back to the fund name
+ * the extraction returned. Skipped when the item names no kind, or when no
+ * kind can be read from the file.
+ */
+export function fundKindCheck(answer: ExtractedAnswer, ctx: CheckContext): CheckResult {
+  const itemKind = fundKindOfName(ctx.documentName);
+  if (itemKind === null) return skipped('fund_kind_matches_item', SKIP_REASONS_HE.itemNamesNoFundKind);
+  const fundName = answer.fund_name;
+  const fromName = fundKindOfName(typeof fundName === 'string' ? fundName : null);
+  const fileKinds = ctx.fundKindsInFile?.length ? ctx.fundKindsInFile : fromName ? [fromName] : [];
+  if (fileKinds.length === 0) return skipped('fund_kind_matches_item', SKIP_REASONS_HE.noFundKindRead);
+  const fault = fundKindMatchesItem(itemKind, fileKinds);
+  return entry('fund_kind_matches_item', fault === null, fault ?? '', fileKinds.map((kind) => FUND_KIND_HE[kind]).join(', '), FUND_KIND_HE[itemKind]);
 }
 
 /**

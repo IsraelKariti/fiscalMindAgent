@@ -310,6 +310,221 @@ const DOCS: Record<string, string> = {
      <div class="sig"><span class="stamp">הפניקס פנסיה וגמל בע"מ</span></div>`,
     'rtl',
   ),
+  // openspec altshuler-file-split-by-fund (production 2026-12-25): the Altshuler Shaham site gives one
+  // PDF per tab. The "גמל" file holds every fund of the tab: an annual report page per account, then a
+  // tax certificate page per product. Laid out like the real file: seven pages, the product named only
+  // in the title of each page ("דוח שנתי לעמית ב…", "אישור מס עבור …"); the company name and the words
+  // "קופת הגמל" appear in the body of a study fund page, where they must not decide.
+  'altshuler_gemel_tab_2025.pdf': page(
+    'Altshuler Shaham short annual report and tax certificates — gemel tab',
+    `<div class="letterhead"><div class="logo" style="color:#00a3ad">Altshuler Shaham</div><div class="he"><div class="logo" style="color:#00a3ad">אלטשולר שחם</div></div></div>
+     <p class="he muted">אלטשולר שחם גמל ופנסיה בע"מ</p>
+     <h1 class="he">דוח שנתי לעמית בקרן השתלמות "אלטשולר שחם השתלמות" לשנת 2025</h1>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספר חשבון</th><td>4410-20031</td></tr>
+       <tr><th>שם המעסיק</th><td>חברת הדוגמה הראשונה בע"מ</td></tr>
+     </table>
+     <h2 class="he">א. תשלומים צפויים</h2>
+     <p class="he">הכספים בקרן ניתנים למשיכה בתום שש שנות חיסכון. למידע על קופת הגמל שלך פנה לאזור האישי.</p>
+     <h2 class="he">ב. תנועות בחשבונך בשנת הדוח</h2>
+     <table class="he">
+       <tr><th>יתרת הכספים בחשבון בתחילת השנה</th><td>61,200.10</td></tr>
+       <tr><th>כספים שהופקדו לחשבון</th><td>12,000.00</td></tr>
+       <tr><th>רווחים בניכוי הוצאות ניהול השקעות</th><td>3,410.55</td></tr>
+       <tr><th>יתרת הכספים בחשבון בסוף השנה</th><td>76,610.65</td></tr>
+     </table>
+     <h2 class="he">ג. דמי ניהול</h2>
+     <p class="he">דמי ניהול מהחיסכון: 0.70%</p>
+     <h2 class="he">ד. מסלולי השקעה ותשואות</h2>
+     <p class="he">מסלול כללי — תשואה שנתית 9.2%</p>
+     <h2 class="he">ה. פירוט הפקדות</h2>
+     <p class="he muted">את פירוט ההפקדות המלא אפשר למצוא בדוח השנתי המפורט באזור האישי.</p>
+     <h2 class="he">ו. פרטי הסוכן</h2>
+     <p class="he">אין סוכן מטפל</p>
+     <div style="page-break-before: always"></div>
+     <div class="letterhead"><div class="logo" style="color:#00a3ad">Altshuler Shaham</div><div class="he"><div class="logo" style="color:#00a3ad">אלטשולר שחם</div></div></div>
+     <p class="he muted">אלטשולר שחם גמל ופנסיה בע"מ</p>
+     <h1 class="he">דוח שנתי לעמית בקרן השתלמות "אלטשולר שחם השתלמות" לשנת 2025</h1>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספר חשבון</th><td>4410-77815</td></tr>
+       <tr><th>שם המעסיק</th><td>עיריית הדוגמה</td></tr>
+     </table>
+     <h2 class="he">א. תשלומים צפויים</h2>
+     <p class="he">הכספים בקרן ניתנים למשיכה בתום שש שנות חיסכון.</p>
+     <h2 class="he">ב. תנועות בחשבונך בשנת הדוח</h2>
+     <table class="he">
+       <tr><th>יתרת הכספים בחשבון בתחילת השנה</th><td>18,050.00</td></tr>
+       <tr><th>כספים שהופקדו לחשבון</th><td>12,000.00</td></tr>
+       <tr><th>רווחים בניכוי הוצאות ניהול השקעות</th><td>3,410.55</td></tr>
+       <tr><th>יתרת הכספים בחשבון בסוף השנה</th><td>33,460.55</td></tr>
+     </table>
+     <h2 class="he">ג. דמי ניהול</h2>
+     <p class="he">דמי ניהול מהחיסכון: 0.70%</p>
+     <h2 class="he">ד. מסלולי השקעה ותשואות</h2>
+     <p class="he">מסלול כללי — תשואה שנתית 9.2%</p>
+     <h2 class="he">ה. פירוט הפקדות</h2>
+     <p class="he muted">את פירוט ההפקדות המלא אפשר למצוא בדוח השנתי המפורט באזור האישי.</p>
+     <h2 class="he">ו. פרטי הסוכן</h2>
+     <p class="he">אין סוכן מטפל</p>
+     <div style="page-break-before: always"></div>
+     <div class="letterhead"><div class="logo" style="color:#00a3ad">Altshuler Shaham</div><div class="he"><div class="logo" style="color:#00a3ad">אלטשולר שחם</div></div></div>
+     <p class="he muted">אלטשולר שחם גמל ופנסיה בע"מ</p>
+     <h1 class="he">דוח שנתי לעמית בקופת הגמל להשקעה "אלטשולר שחם חיסכון פלוס" לשנת 2025</h1>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספר חשבון</th><td>6620-10442</td></tr>
+       
+     </table>
+     <h2 class="he">א. תשלומים צפויים</h2>
+     <p class="he">הכספים ניתנים למשיכה בכל עת.</p>
+     <h2 class="he">ב. תנועות בחשבונך בשנת הדוח</h2>
+     <table class="he">
+       <tr><th>יתרת הכספים בחשבון בתחילת השנה</th><td>25,000.00</td></tr>
+       <tr><th>כספים שהופקדו לחשבון</th><td>12,000.00</td></tr>
+       <tr><th>רווחים בניכוי הוצאות ניהול השקעות</th><td>3,410.55</td></tr>
+       <tr><th>יתרת הכספים בחשבון בסוף השנה</th><td>40,410.55</td></tr>
+     </table>
+     <h2 class="he">ג. דמי ניהול</h2>
+     <p class="he">דמי ניהול מהחיסכון: 0.70%</p>
+     <h2 class="he">ד. מסלולי השקעה ותשואות</h2>
+     <p class="he">מסלול כללי — תשואה שנתית 9.2%</p>
+     <h2 class="he">ה. פירוט הפקדות</h2>
+     <p class="he muted">את פירוט ההפקדות המלא אפשר למצוא בדוח השנתי המפורט באזור האישי.</p>
+     <h2 class="he">ו. פרטי הסוכן</h2>
+     <p class="he">אין סוכן מטפל</p>
+     <div style="page-break-before: always"></div>
+     <div class="letterhead"><div class="logo" style="color:#00a3ad">Altshuler Shaham</div><div class="he"><div class="logo" style="color:#00a3ad">אלטשולר שחם</div></div></div>
+     <p class="he muted">אלטשולר שחם גמל ופנסיה בע"מ</p>
+     <h1 class="he">דוח שנתי לעמית בקופת הגמל "אלטשולר שחם גמל" לשנת 2025</h1>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספר חשבון</th><td>5530-90117</td></tr>
+       
+     </table>
+     <h2 class="he">א. תשלומים צפויים</h2>
+     <p class="he">קצבה חודשית צפויה בגיל פרישה לפי תנאי החשבון.</p>
+     <h2 class="he">ב. תנועות בחשבונך בשנת הדוח</h2>
+     <table class="he">
+       <tr><th>יתרת הכספים בחשבון בתחילת השנה</th><td>92,300.40</td></tr>
+       <tr><th>כספים שהופקדו לחשבון</th><td>12,000.00</td></tr>
+       <tr><th>רווחים בניכוי הוצאות ניהול השקעות</th><td>3,410.55</td></tr>
+       <tr><th>יתרת הכספים בחשבון בסוף השנה</th><td>107,710.95</td></tr>
+     </table>
+     <h2 class="he">ג. דמי ניהול</h2>
+     <p class="he">דמי ניהול מהחיסכון: 0.70%</p>
+     <h2 class="he">ד. מסלולי השקעה ותשואות</h2>
+     <p class="he">מסלול כללי — תשואה שנתית 9.2%</p>
+     <h2 class="he">ה. פירוט הפקדות</h2>
+     <p class="he muted">את פירוט ההפקדות המלא אפשר למצוא בדוח השנתי המפורט באזור האישי.</p>
+     <h2 class="he">ו. פרטי הסוכן</h2>
+     <p class="he">אין סוכן מטפל</p>
+     <div style="page-break-before: always"></div>
+     <div class="letterhead"><div class="logo" style="color:#00a3ad">Altshuler Shaham</div><div class="he"><div class="logo" style="color:#00a3ad">אלטשולר שחם</div></div></div>
+     <p class="he muted">אלטשולר שחם גמל ופנסיה בע"מ</p>
+     <h1 class="he">אישור מס עבור קרן השתלמות</h1>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספרי חשבונות</th><td>4410-20031, 4410-77815</td></tr>
+       <tr><th>מספר תיק ניכויים</th><td>937455120</td></tr>
+     </table>
+     <h2 class="he">אישור מס להצהרת הון</h2>
+     <p class="he">הרינו לאשר כי סך ההפקדות, לרבות העברות ובניכוי משיכות והעברות, מיום ההפקדה הראשונה ועד ליום 31.12.2025 הוא 96,400.00 ש"ח.</p>
+     <hr style="border-top:1px dashed #666"><h2 class="he">אישור מס על הפקדות העמית לקרן השתלמות עבור שנת המס 2025</h2>
+     <table class="he"><tr><th>סך ההפקדות בשנת המס</th><td>12,000.00</td></tr></table>
+     <div class="sig"><span class="stamp">אלטשולר שחם גמל ופנסיה בע"מ</span></div>
+     <div style="page-break-before: always"></div>
+     <div class="letterhead"><div class="logo" style="color:#00a3ad">Altshuler Shaham</div><div class="he"><div class="logo" style="color:#00a3ad">אלטשולר שחם</div></div></div>
+     <p class="he muted">אלטשולר שחם גמל ופנסיה בע"מ</p>
+     <h1 class="he">אישור מס עבור קופת גמל להשקעה</h1>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספרי חשבונות</th><td>6620-10442</td></tr>
+       <tr><th>מספר תיק ניכויים</th><td>937455120</td></tr>
+     </table>
+     <h2 class="he">אישור מס להצהרת הון</h2>
+     <p class="he">הרינו לאשר כי סך ההפקדות, לרבות העברות ובניכוי משיכות והעברות, מיום ההפקדה הראשונה ועד ליום 31.12.2025 הוא 37,000.00 ש"ח.</p>
+     
+     <div class="sig"><span class="stamp">אלטשולר שחם גמל ופנסיה בע"מ</span></div>
+     <div style="page-break-before: always"></div>
+     <div class="letterhead"><div class="logo" style="color:#00a3ad">Altshuler Shaham</div><div class="he"><div class="logo" style="color:#00a3ad">אלטשולר שחם</div></div></div>
+     <p class="he muted">אלטשולר שחם גמל ופנסיה בע"מ</p>
+     <h1 class="he">אישור מס עבור קופת גמל</h1>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספרי חשבונות</th><td>5530-90117</td></tr>
+       <tr><th>מספר תיק ניכויים</th><td>937455120</td></tr>
+     </table>
+     <h2 class="he">אישור מס להצהרת הון</h2>
+     <p class="he">הרינו לאשר כי סך ההפקדות, לרבות העברות ובניכוי משיכות והעברות, מיום ההפקדה הראשונה ועד ליום 31.12.2025 הוא 88,150.00 ש"ח.</p>
+     <hr style="border-top:1px dashed #666"><h2 class="he">אישור מס על הפקדות העמית לקופת גמל עבור שנת המס 2025</h2>
+     <table class="he"><tr><th>סך ההפקדות בשנת המס</th><td>12,000.00</td></tr></table>
+     <div class="sig"><span class="stamp">אלטשולר שחם גמל ופנסיה בע"מ</span></div>`,
+    'rtl',
+  ),
+  // The file of the "פנסיה" tab: one pension fund on three pages. Page 2 ends the annual report and has
+  // no title; page 3 is the tax certificate.
+  'altshuler_pension_tab_2025.pdf': page(
+    'Altshuler Shaham short annual report and tax certificates — pension tab',
+    `<div class="letterhead"><div class="logo" style="color:#00a3ad">Altshuler Shaham</div><div class="he"><div class="logo" style="color:#00a3ad">אלטשולר שחם</div></div></div>
+     <p class="he muted">אלטשולר שחם גמל ופנסיה בע"מ</p>
+     <h1 class="he">דוח שנתי לעמית בקרן הפנסיה החדשה "אלטשולר שחם פנסיה מקיפה" לשנת 2025</h1>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       
+       <tr><th>שם המעסיק</th><td>חברת הדוגמה הראשונה בע"מ</td></tr>
+     </table>
+     <h2 class="he">א. תשלומים צפויים</h2>
+     <p class="he">קצבת זקנה חודשית צפויה בגיל 67 לפי תנאי הקרן.</p>
+     <h2 class="he">ב. תנועות בחשבונך בשנת הדוח</h2>
+     <table class="he">
+       <tr><th>יתרת הכספים בחשבון בתחילת השנה</th><td>210,400.00</td></tr>
+       <tr><th>כספים שהופקדו לחשבון</th><td>12,000.00</td></tr>
+       <tr><th>רווחים בניכוי הוצאות ניהול השקעות</th><td>3,410.55</td></tr>
+       <tr><th>יתרת הכספים בחשבון בסוף השנה</th><td>248,915.30</td></tr>
+     </table>
+     <h2 class="he">ג. דמי ניהול</h2>
+     <p class="he">דמי ניהול מהחיסכון: 0.70%</p>
+     <h2 class="he">ד. מסלולי השקעה ותשואות</h2>
+     <p class="he">מסלול כללי — תשואה שנתית 9.2%</p>
+     <h2 class="he">ה. פירוט הפקדות</h2>
+     <p class="he muted">את פירוט ההפקדות המלא אפשר למצוא בדוח השנתי המפורט באזור האישי.</p>
+     <h2 class="he">ו. פרטי הסוכן</h2>
+     <p class="he">אין סוכן מטפל</p>
+     <div style="page-break-before: always"></div>
+     <p class="he muted">המשך פירוט ההפקדות</p>
+     <table class="he">
+       <tr><th>חודש שכר</th><th>תגמולי עובד</th><th>תגמולי מעסיק</th><th>פיצויים</th></tr>
+       <tr><td>11/2025</td><td>700.00</td><td>750.00</td><td>833.00</td></tr>
+       <tr><td>12/2025</td><td>700.00</td><td>750.00</td><td>833.00</td></tr>
+     </table>
+     <p class="he">הנתונים נכונים ליום 31.12.2025.</p>
+     <div style="page-break-before: always"></div>
+     <div class="letterhead"><div class="logo" style="color:#00a3ad">Altshuler Shaham</div><div class="he"><div class="logo" style="color:#00a3ad">אלטשולר שחם</div></div></div>
+     <p class="he muted">אלטשולר שחם גמל ופנסיה בע"מ</p>
+     <h1 class="he">אישור מס עבור קרן פנסיה חדשה</h1>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספרי חשבונות</th><td>${client.id}</td></tr>
+       <tr><th>מספר תיק ניכויים</th><td>937455120</td></tr>
+     </table>
+     <h2 class="he">אישור מס להצהרת הון</h2>
+     <p class="he">הרינו לאשר כי סך ההפקדות, לרבות העברות ובניכוי משיכות והעברות, מיום ההפקדה הראשונה ועד ליום 31.12.2025 הוא 171,220.00 ש"ח.</p>
+     <hr style="border-top:1px dashed #666"><h2 class="he">אישור מס על הפקדות העמית בקרן הפנסיה עבור שנת המס 2025</h2>
+     <table class="he"><tr><th>סך ההפקדות בשנת המס</th><td>12,000.00</td></tr></table>
+     <div class="sig"><span class="stamp">אלטשולר שחם גמל ופנסיה בע"מ</span></div>`,
+    'rtl',
+  ),
   // openspec confirm-file-findings: one report, two policies, two holders — the file check must list both.
   'clal_insurance_two_holders_2025.pdf': page(
     'Clal Insurance annual report — two policies',
@@ -1039,20 +1254,23 @@ if (!fs.existsSync(CHROME)) {
   console.error(`Chrome not found at ${CHROME} — set CHROME_PATH. The PDFs already in ${OUT} are left untouched.`);
   process.exit(1);
 }
+// `--only=a.pdf,b.pdf`: build just the named PDFs, so the other files keep their bytes.
+const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length).split(',') ?? null;
 const tmp = fs.mkdtempSync(path.join(OUT, '.tmp-'));
 try {
   for (const [name, html] of Object.entries(DOCS)) {
+    if (ONLY && !ONLY.includes(name)) continue;
     const htmlPath = path.join(tmp, name.replace(/\.pdf$/, '.html'));
     const pdfPath = path.join(OUT, name);
     fs.writeFileSync(htmlPath, html);
     execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--no-pdf-header-footer', `--print-to-pdf=${pdfPath}`, pathToFileURL(htmlPath).href], { stdio: 'ignore' });
     console.log(`${name}: ${fs.statSync(pdfPath).size} bytes`);
   }
-  await buildScans();
+  if (!ONLY) await buildScans();
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
-for (const real of ['hapoalim.pdf', 'peper.pdf']) {
+for (const real of ONLY ? [] : ['hapoalim.pdf', 'peper.pdf']) {
   const src = path.join(REAL_DOCS_DIR, real);
   if (fs.existsSync(src)) {
     fs.copyFileSync(src, path.join(OUT, real));

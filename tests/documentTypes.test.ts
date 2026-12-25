@@ -454,3 +454,102 @@ describe('loan_taken, loan_given and crypto read their money into named fields',
     assert.equal(crypto.verify({ ...statement, market_value: null }, baseCtx).passed, false);
   });
 });
+
+// The fund kind check (openspec `document-extraction`, change
+// `altshuler-file-split-by-fund`): on 2026-12-25 a pension fund report was
+// approved under the item "קופת גמל באלטשולר שחם". Code now compares the kind
+// the file prints with the kind the item names.
+describe('fund_kind_matches_item', () => {
+  const pension = documentTypeSpec('pension_provident');
+  const study = documentTypeSpec('study_fund');
+  const report = {
+    ...baseFields,
+    tax_certificate_title: 'אישור מס להצהרת הון',
+    fund_name: 'אלטשולר שחם פנסיה מקיפה',
+    account_number: '778899',
+    closing_balance: 250_000,
+    total_deposits: 12_000,
+  };
+  const kindOf = (verdict: ChecksVerdict) => verdict.checks.find((c) => c.key === 'fund_kind_matches_item')!;
+  const ctx = (documentName: string, fundKindsInFile: CheckContext['fundKindsInFile'] = null): CheckContext => ({ ...baseCtx, documentName, fundKindsInFile });
+
+  it('a pension report under a provident fund item fails, and the text names both kinds', () => {
+    const verdict = pension.verify(report, ctx('קופת גמל באלטשולר שחם', ['pension']));
+    const check = kindOf(verdict);
+    assert.equal(check.passed, false);
+    assert.equal(check.reason, 'הקובץ הוא של קרן פנסיה, ואילו הפריט ברשימה הוא קופת גמל');
+    assert.equal(check.observed, 'קרן פנסיה');
+    assert.equal(check.expected, 'קופת גמל');
+    assert.equal(verdict.passed, false);
+    assert.ok(verdict.reasons.includes(check.reason!));
+  });
+
+  it('the same report under the pension fund item passes', () => {
+    const verdict = pension.verify(report, ctx('קרן פנסיה באלטשולר שחם', ['pension']));
+    assert.equal(kindOf(verdict).passed, true);
+    assert.equal(verdict.passed, true);
+  });
+
+  it('an investment provident fund under a provident fund item passes: both are the provident kind', () => {
+    const file = { ...report, fund_name: 'אלטשולר שחם חיסכון פלוס' };
+    assert.equal(kindOf(pension.verify(file, ctx('קופת גמל באלטשולר שחם', ['provident']))).passed, true);
+    assert.equal(kindOf(pension.verify(file, ctx('אישור יתרת קופת גמל להשקעה ליום 31.12.2025 — אלטשולר שחם', ['provident']))).passed, true);
+  });
+
+  it('a file that holds several funds passes when one of its kinds is the item\'s', () => {
+    const check = kindOf(pension.verify(report, ctx('קופת גמל באלטשולר שחם', ['study', 'provident'])));
+    assert.equal(check.passed, true);
+    assert.equal(check.observed, 'קרן השתלמות, קופת גמל');
+  });
+
+  it('a general item names no kind: the check is listed as skipped and the other checks decide', () => {
+    const verdict = pension.verify(report, ctx('אישור יתרות קופות גמל ופנסיה ליום 31.12.2025 — אלטשולר שחם', ['pension']));
+    const check = kindOf(verdict);
+    assert.equal(check.passed, null);
+    assert.equal(check.reason, SKIP_REASONS_HE.itemNamesNoFundKind);
+    assert.equal(verdict.passed, true);
+  });
+
+  it('a scanned file: the kind is read from the fund name the extraction returned', () => {
+    const scanned = { ...report, fund_name: 'הראל פנסיה' };
+    assert.equal(kindOf(pension.verify(scanned, ctx('קרן פנסיה בהראל'))).passed, true);
+    assert.equal(kindOf(pension.verify(scanned, ctx('קופת גמל בהראל', []))).passed, false);
+  });
+
+  it('nothing to read: no title and a fund name with none of the fund words — skipped', () => {
+    const check = kindOf(pension.verify({ ...report, fund_name: 'מקפת אישית' }, ctx('קרן פנסיה במגדל')));
+    assert.equal(check.passed, null);
+    assert.equal(check.reason, SKIP_REASONS_HE.noFundKindRead);
+  });
+
+  it('a fund name that holds both "גמל" and "פנסיה" names no kind', () => {
+    const check = kindOf(pension.verify({ ...report, fund_name: 'אלטשולר שחם גמל ופנסיה' }, ctx('קרן פנסיה באלטשולר שחם')));
+    assert.equal(check.passed, null);
+  });
+
+  it('the titles of the file win over the fund name', () => {
+    const check = kindOf(pension.verify({ ...report, fund_name: 'אלטשולר שחם גמל' }, ctx('קרן פנסיה באלטשולר שחם', ['pension'])));
+    assert.equal(check.passed, true);
+  });
+
+  it('a study fund item: a provident fund file fails, a study fund file passes', () => {
+    const file = { ...report, fund_name: 'אלטשולר שחם השתלמות' };
+    assert.equal(kindOf(study.verify(file, ctx('קרן השתלמות באלטשולר שחם', ['study']))).passed, true);
+    const wrong = kindOf(study.verify(file, ctx('קרן השתלמות באלטשולר שחם', ['provident'])));
+    assert.equal(wrong.passed, false);
+    assert.equal(wrong.reason, 'הקובץ הוא של קופת גמל, ואילו הפריט ברשימה הוא קרן השתלמות');
+  });
+
+  it('no item name (an older caller): skipped', () => {
+    assert.equal(kindOf(pension.verify(report, baseCtx)).passed, null);
+  });
+
+  it('the check stands right after the expected type check, in both fund types only', () => {
+    for (const spec of [pension, study]) {
+      const keys = spec.verify(report, baseCtx).checks.map((c) => c.key);
+      assert.equal(keys[keys.indexOf('expected_type') + 1], 'fund_kind_matches_item');
+    }
+    const bank = documentTypeSpec('bank_balance').verify({ ...baseFields, account_number: '1', current_account_balance: 1, deposits_balance: null }, baseCtx);
+    assert.equal(bank.checks.some((c) => c.key === 'fund_kind_matches_item'), false);
+  });
+});

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MAX_PDF_BYTES, linesOfItems, pdfText, type PlacedText } from '../src/agents/shared/pdfText.js';
+import { MAX_PDF_BYTES, linesOfItems, pdfPageTexts, pdfText, type PlacedText } from '../src/agents/shared/pdfText.js';
 import { fundProductOfTitle } from '../src/agents/declarationOfCapital/documentFetch/fundProductTitle.js';
 
 // The text of a PDF, read in code, so a fixed rule can find the title of a
@@ -68,5 +68,21 @@ describe('pdfText', () => {
     const big = Buffer.alloc(MAX_PDF_BYTES + 1);
     big.write('%PDF-1.7');
     await assert.rejects(pdfText(big), /size cap/);
+  });
+});
+
+describe('pdfPageTexts', () => {
+  it('one text per page, and the join of them is the text of pdfText', async () => {
+    const bytes = file('altshuler_pension_tab_2025.pdf');
+    const { texts, pageCount } = await pdfPageTexts(bytes);
+    assert.equal(pageCount, 3);
+    assert.equal(texts.length, 3);
+    assert.equal(texts.join('\n'), await pdfText(bytes));
+  });
+
+  it('the page cap cuts the read and still tells the page count', async () => {
+    const { texts, pageCount } = await pdfPageTexts(file('altshuler_gemel_tab_2025.pdf'), 2);
+    assert.equal(pageCount, 7);
+    assert.equal(texts.length, 2);
   });
 });

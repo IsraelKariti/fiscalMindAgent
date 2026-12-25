@@ -12,6 +12,7 @@
  */
 
 import { ANNUAL_REPORT_TOOL_STEPS, CAPITAL_TOOL_STEPS } from './stepGlyph.js';
+import { pageRuns } from './childPages.js';
 
 export type SummaryRow = { key: string; value: string } | { key: string; items: string[] };
 
@@ -351,6 +352,60 @@ MAPPINGS['team_question.closed'] = (d) => ({
 // file that decided it and the list item the read named; or that the product
 // could not be read. A site that gives no account number (Phoenix) has one
 // line per file, labelled by the file name.
+// document_fetch.file_split: how code read and cut one downloaded fund file
+// (openspec `altshuler-fetch`) — the product of each page, the parts and the
+// list item of each part.
+const FUND_PRODUCT_HE: Record<string, string> = {
+  study_fund: 'קרן השתלמות',
+  provident_fund: 'קופת גמל',
+  investment_provident_fund: 'קופת גמל להשקעה',
+  pension_fund: 'קרן פנסיה',
+};
+const FUND_TITLE_KIND_HE: Record<string, string> = { annual_report: 'כותרת דוח שנתי', tax_certificate: 'כותרת אישור מס' };
+const FILE_NOT_CUT_HE: Record<string, string> = {
+  one_product: 'לא נחתך — הקובץ מחזיק מוצר אחד',
+  no_title: 'לא נחתך — הקוד לא מצא בקובץ כותרת של קופה; הקובץ נקרא בקריאת מודל (file_classification)',
+  two_products_on_a_page: 'לא נחתך — עמוד אחד מדפיס כותרות של שני מוצרים',
+  too_many_pages: 'לא נחתך — הקובץ ארוך מכדי לקרוא את כל עמודיו',
+  cut_failed: 'לא נחתך — החיתוך או שמירת החלקים נכשלו; הקובץ נמסר שלם',
+};
+const fundProductHe = (v: unknown): string => {
+  const key = str(v);
+  return key ? (FUND_PRODUCT_HE[key] ?? key) : 'מוצר לא נקבע';
+};
+MAPPINGS['document_fetch.file_split'] = (d) => {
+  const pages = Array.isArray(d['pages']) ? d['pages'].filter(isRecord) : [];
+  const parts = Array.isArray(d['parts']) ? d['parts'].filter(isRecord) : [];
+  const pageCount = typeof d['pageCount'] === 'number' ? d['pageCount'] : null;
+  const cut = d['cut'] === true;
+  const reason = str(d['notCutBecause']);
+  const pageItems = pages.map((p) => {
+    const titleKind = str(p['titleKind']);
+    const title = str(p['title']);
+    const how = titleKind ? `${FUND_TITLE_KIND_HE[titleKind] ?? titleKind} "${title ?? '?'}"` : p['product'] ? 'בלי כותרת — שייך לעמוד שלפניו' : 'לא נקבע';
+    return `עמוד ${String(p['page'] ?? '?')} — ${p['product'] ? fundProductHe(p['product']) : 'מוצר לא נקבע'} · ${how}`;
+  });
+  const partItems = parts.map((p) => {
+    const partPages = Array.isArray(p['pages']) ? p['pages'].filter((n): n is number => typeof n === 'number') : [];
+    const where = partPages.length > 0 ? `עמודים ${pageRuns(partPages)}` : 'הקובץ כולו';
+    const item = str(p['item']);
+    const filed = item ? `פריט ברשימה: ${item}${p['created'] === true ? ' (נוצר במסירה הזו)' : ''}` : 'לא שויך לפריט ברשימה';
+    return `${fundProductHe(p['product'])} · ${where} · ${filed}`;
+  });
+  const model = isRecord(d['modelRead']) ? d['modelRead'] : null;
+  const modelItem = model ? str(model['item']) : null;
+  const rows: SummaryRow[] = [
+    { key: 'file_split_file', value: `${str(d['filename']) ?? '?'}${pageCount === null ? '' : ` · ${pageCount} עמודים`}` },
+    { key: 'file_split_result', value: cut ? `נחתך ל-${parts.length} קבצים, אחד לכל מוצר` : ((reason && FILE_NOT_CUT_HE[reason]) ?? reason ?? 'לא נחתך') },
+    ...list('file_split_pages', pageItems),
+    ...list('file_split_parts', partItems),
+    ...(model
+      ? [{ key: 'file_split_model_read', value: `סוג המסמך שהמודל זיהה: ${str(model['documentType']) ?? 'לא זוהה'} · ${modelItem ? `הפריט שהמודל ציין: ${modelItem}` : 'המודל לא ציין פריט'}` }]
+      : []),
+  ];
+  return { rows, consumed: ['filename', 'pageCount', 'pages', 'cut', 'notCutBecause', 'parts', 'modelRead'] };
+};
+
 const FETCH_KIND_HE: Record<string, string> = { pension_annual: 'קופת גמל / פנסיה', study_fund_annual: 'קרן השתלמות' };
 MAPPINGS['document_fetch.product_read'] = (d) => {
   const accounts = Array.isArray(d['accounts']) ? d['accounts'].filter(isRecord) : [];

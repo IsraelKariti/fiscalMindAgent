@@ -82,3 +82,18 @@ test('selectors: a chip by its file id, a bubble by its message id', () => {
   assert.equal(fileOriginSelector({ kind: 'chip', fileId: 'abc-1' }), '[data-file-id="abc-1"]');
   assert.equal(fileOriginSelector({ kind: 'message', messageId: 'abc-2' }), '#message-abc-2');
 });
+
+// The pages of a child file on its labels (openspec `altshuler-file-split-by-fund`).
+test('childPagesShort: a child with a page list reads as runs, a run as before', async () => {
+  const { childPagesShort, childPagesOf, pageRuns } = await import('../web/src/components/childPages.js');
+  const t = {
+    splitPagesShort: (from: number, to: number) => `pages ${from}-${to}`,
+    splitPagesList: (runs: string) => `pages ${runs}`,
+    splitChildPages: (from: number, to: number, parent: string) => `pages ${from}-${to} of ${parent}`,
+    splitChildPagesList: (runs: string, parent: string) => `pages ${runs} of ${parent}`,
+  };
+  assert.equal(pageRuns([1, 2, 5]), '1–2, 5');
+  assert.equal(childPagesShort(t, { page_from: 1, page_to: 5, page_list: [1, 2, 5] }), 'pages 1–2, 5');
+  assert.equal(childPagesShort(t, { page_from: 3, page_to: 4, page_list: null }), 'pages 3-4');
+  assert.equal(childPagesOf(t, { page_from: 1, page_to: 5, page_list: [1, 2, 5] }, 'report.pdf'), 'pages 1–2, 5 of report.pdf');
+});

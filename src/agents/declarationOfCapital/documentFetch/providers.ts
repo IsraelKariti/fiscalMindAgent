@@ -3,6 +3,13 @@ import type { ClientRow } from '../../../db/types.js';
 import { clientIdNumber } from './clientId.js';
 import { normalizeIdNumber } from '../verifyChecks.js';
 import { fundProductOfTitle } from './fundProductTitle.js';
+import {
+  FUND_PRODUCT_DEFINITE_HE,
+  FUND_PRODUCT_WORDS_HE,
+  fundProductOfItemName,
+  type FundProduct,
+  type NamedFundProduct,
+} from './fundProduct.js';
 import type { FetchedDocument, PortalCredentials } from './types.js';
 
 /**
@@ -71,6 +78,17 @@ export interface FetchProviderSpec {
    */
   takesAllDocuments?: boolean;
   /**
+   * The site gives one file that can hold several fund products, so the
+   * delivery reads the product of every page from its printed title, cuts a
+   * file of several products into one file per product, and files each part
+   * under the list item of its own product (deliver.ts, openspec
+   * `altshuler-file-split-by-fund`). `matchesRequiredDocument` of such a
+   * provider's types then serves the offer only: which site document waits for
+   * which list item. `itemProduct` reads the fund product a list item of the
+   * site names (null for a row that is no fund item of the site). Default: unset.
+   */
+  fundPartsFromFile?: { itemProduct(name: string): NamedFundProduct | null };
+  /**
    * Gathers what the runner needs to log in for this client. Null when a
    * required value is missing — the fetch then fails before touching the site.
    */
@@ -95,6 +113,8 @@ export interface FetchProviderSpec {
      * `createdKinds` names the document kinds the delivery added to the list
      * because the site held them and the list did not (takesAllDocuments
      * providers only; empty otherwise) — the client is told after the fact.
+     * For a `fundPartsFromFile` provider the entries are fund products
+     * (fundProduct.ts · FundProduct), one per item the delivery created.
      */
     waConfirmation(docs: FetchedDocument[], canEmail: boolean, createdKinds?: string[]): string;
     emailSubject(docs: FetchedDocument[], taxYear: number): string;
@@ -205,9 +225,31 @@ const israelTaxAuthoritySpec: FetchProviderSpec = {
 
 // ── Altshuler Shaham ────────────────────────────────────────────────────────
 
-/** Human product noun per Altshuler document kind, for delivery wording. */
-function altshulerProductNoun(kind: string | null | undefined): string {
-  return kind === 'study_fund_annual' ? 'קרן ההשתלמות' : 'הפנסיה';
+/** A required-document name that mentions Altshuler Shaham. */
+const ALTSHULER_NAME = /אלטשולר/;
+
+/**
+ * The fund product an Altshuler list item names (openspec `altshuler-fetch`):
+ * the word rule of fundProduct.ts, for a name that mentions the company.
+ * `'general'` for a name that holds both "גמל" and "פנסיה"; null for a row of
+ * another company and for a securities or insurance row of this one.
+ */
+export function altshulerItemProduct(name: string): NamedFundProduct | null {
+  return ALTSHULER_NAME.test(name) ? fundProductOfItemName(name) : null;
+}
+
+/**
+ * The fund product of a delivered Altshuler part: the product code read from
+ * its page titles, else the product of the site tab it came from (a file in
+ * which code found no title keeps the kind the runner gave).
+ */
+function altshulerProductOf(doc: Pick<FetchedDocument, 'kind' | 'fundProduct'>): FundProduct {
+  return doc.fundProduct ?? (doc.kind === 'study_fund_annual' ? 'study_fund' : 'pension_fund');
+}
+
+/** The products of a delivery, each once, in document order. */
+function altshulerProducts(docs: FetchedDocument[]): FundProduct[] {
+  return [...new Set(docs.map((d) => altshulerProductOf(d)))];
 }
 
 /** Joins Hebrew product nouns with the right conjunction ("א' ו-ב'"). */
@@ -218,30 +260,46 @@ function joinHe(items: string[]): string {
 
 /**
  * Altshuler Shaham (בית השקעות). One SMS-OTP login can pull the previous year's
- * short annual report + tax certificates for the client's pension (פנסיה tab)
- * and/or study fund (קרן השתלמות, גמל tab) — whichever the client agreed to.
- * The two reports share an identical filename on the site, so they are told
- * apart only by which product they were fetched under (the kind).
+ * short annual report + tax certificates from the two tabs of the site's
+ * reports page — whichever the client agreed to. The two reports share an
+ * identical filename on the site.
+ *
+ * The two document keys name the two tabs, not two products (openspec
+ * `altshuler-fetch`): `pension_annual` is the "פנסיה" tab, which holds the
+ * pension fund; `study_fund_annual` is the "גמל" tab, which holds the study
+ * fund, the provident fund and the investment provident fund in ONE file. The
+ * keys are stored on sessions and sent to the runner, so they keep their names.
+ * Which products a downloaded file holds is read from the file itself at
+ * delivery (`fundPartsFromFile`), so the matchers below serve the offer only.
  */
 const altshulerShahamSpec: FetchProviderSpec = {
   id: 'altshuler_shaham',
   siteNameHe: 'אלטשולר שחם',
   otpChannel: 'sms',
+  fundPartsFromFile: { itemProduct: altshulerItemProduct },
 
   documents: [
     {
       key: 'pension_annual',
-      documentDescriptionHe: 'דוח שנתי ואישורי מס — פנסיה',
-      // Both names carry "אלטשולר"; the study fund adds "קרן השתלמות", so the
-      // pension is an Altshuler pension / provident doc that is NOT the study
-      // fund (the fund words keep a securities or insurance row of the same
-      // company from counting, as for the other fund sites).
-      matchesRequiredDocument: (doc) => /אלטשולר/.test(doc.name) && /פנסיה|גמל/.test(doc.name) && !/השתלמות/.test(doc.name),
+      documentDescriptionHe: 'דוח שנתי ואישורי מס — קרן פנסיה (לשונית "פנסיה")',
+      // The "פנסיה" tab waits for a pension fund item, and for a general item
+      // ("קופות גמל ופנסיה"), which may stand for a pension fund too.
+      matchesRequiredDocument: (doc) => {
+        const product = altshulerItemProduct(doc.name);
+        return product === 'pension_fund' || product === 'general';
+      },
+      catalogTypeKey: 'pension_provident',
     },
     {
       key: 'study_fund_annual',
-      documentDescriptionHe: 'דוח שנתי ואישורי מס — קרן השתלמות',
-      matchesRequiredDocument: (doc) => /השתלמות/.test(doc.name) && /אלטשולר/.test(doc.name),
+      documentDescriptionHe: 'דוח שנתי ואישורי מס — קרן השתלמות, קופת גמל וקופת גמל להשקעה (לשונית "גמל", קובץ אחד לכולן)',
+      // The "גמל" tab waits for an item of any of its three products, and for
+      // a general item, which may stand for a provident fund too.
+      matchesRequiredDocument: (doc) => {
+        const product = altshulerItemProduct(doc.name);
+        return product !== null && product !== 'pension_fund';
+      },
+      catalogTypeKey: 'study_fund',
     },
   ],
 
@@ -268,8 +326,10 @@ const altshulerShahamSpec: FetchProviderSpec = {
   },
 
   delivery: {
-    waConfirmation(docs: FetchedDocument[], canEmail: boolean): string {
-      const products = joinHe(docs.map((d) => altshulerProductNoun(d.kind)));
+    // `docs` are the parts of the delivery (one per fund product of a cut
+    // file); `createdProducts` are the products that got a new list item.
+    waConfirmation(docs: FetchedDocument[], canEmail: boolean, createdProducts: string[] = []): string {
+      const products = joinHe(altshulerProducts(docs).map((p) => FUND_PRODUCT_DEFINITE_HE[p]));
       const single = docs.length === 1;
       const tail = canEmail
         ? single
@@ -278,11 +338,15 @@ const altshulerShahamSpec: FetchProviderSpec = {
         : single
           ? 'המסמך נשמר והועבר לרואה החשבון.'
           : 'המסמכים נשמרו והועברו לרואה החשבון.';
-      return `הצלחתי למשוך את הדוח השנתי ואישורי המס של ${products} שלך מאלטשולר שחם 🎉 ${tail}`;
+      // A product the list did not hold: told after the fact, as the other fund sites do.
+      const alsoFound = createdProducts
+        .filter((p): p is FundProduct => p in FUND_PRODUCT_DEFINITE_HE)
+        .map((p) => ` מצאתי שם גם את ${FUND_PRODUCT_DEFINITE_HE[p]} שלך — הוספתי אותה לרשימת המסמכים.`);
+      return `הצלחתי למשוך את הדוח השנתי ואישורי המס של ${products} שלך מאלטשולר שחם 🎉 ${tail}${alsoFound.join('')}`;
     },
 
     emailSubject(docs: FetchedDocument[], taxYear: number): string {
-      const products = joinHe(docs.map((d) => (d.kind === 'study_fund_annual' ? 'קרן השתלמות' : 'פנסיה')));
+      const products = joinHe(altshulerProducts(docs).map((p) => FUND_PRODUCT_WORDS_HE[p]));
       return `דוח שנתי ואישורי מס (${products}) - אלטשולר שחם - ${taxYear}`;
     },
 
@@ -290,13 +354,14 @@ const altshulerShahamSpec: FetchProviderSpec = {
       return [
         `מצורפים הדוחות השנתיים ואישורי המס שלך לשנת ${taxYear}, שנמשכו עבורך מאלטשולר שחם:`,
         '',
-        ...docs.map((d) => `• דוח שנתי ואישורי מס — ${d.kind === 'study_fund_annual' ? 'קרן השתלמות' : 'פנסיה'}`),
+        ...altshulerProducts(docs).map((p) => `• דוח שנתי ואישורי מס — ${FUND_PRODUCT_WORDS_HE[p]}`),
       ];
     },
 
     fileLabel(doc: FetchedDocument, taxYear: number): string | null {
-      const product = doc.kind === 'study_fund_annual' ? 'קרן השתלמות' : 'פנסיה';
-      return `דוח שנתי ואישורי מס — ${product} — אלטשולר שחם ${taxYear}`;
+      // The original of a file that was cut names every product it holds.
+      const products = doc.fundProducts?.length ? doc.fundProducts : [altshulerProductOf(doc)];
+      return `דוח שנתי ואישורי מס — ${joinHe(products.map((p) => FUND_PRODUCT_WORDS_HE[p]))} — אלטשולר שחם ${taxYear}`;
     },
   },
 };

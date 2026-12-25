@@ -11,6 +11,7 @@
 import { getCatalogPaper, getCatalogType, isEmployerBound, isInstitutionBound, paperBelongsToType } from './catalog.js';
 import { identifyInstitution, institutionLabelHe, institutionsNamedIn } from './institutions.js';
 import type { Institution } from './institutionsTable.js';
+import { pageRunsText } from './pageRuns.js';
 
 /** Longest display name stored on a file row. */
 export const MAX_CHILD_DISPLAY_NAME = 150;
@@ -150,9 +151,31 @@ export function childLabel(input: ChildLabelInput, institutions?: readonly Insti
   return childDisplayName(employerSuffixedName(withCompany, input.employerName, type.key));
 }
 
-/** The file name a named child downloads under: `<label> (<original base> p<from>-<to>).pdf`. */
-export function childDownloadName(label: string, parentFilename: string, pageFrom: number, pageTo: number): string {
+/** The pages a child row holds, as a child of one run or of a page list (115). */
+export interface ChildPages {
+  page_from: number | null;
+  page_to: number | null;
+  page_list?: number[] | null;
+}
+
+/**
+ * The pages of a child as text: "3-4" for a run, "1-2, 5" for a page list
+ * (openspec `altshuler-file-split-by-fund`); null for a file that is no child.
+ * `joiner` separates the runs of a list.
+ */
+export function childPagesText(file: ChildPages, joiner = ', '): string | null {
+  if (file.page_list && file.page_list.length > 0) return pageRunsText(file.page_list, joiner);
+  if (file.page_from === null || file.page_to === null) return null;
+  return `${file.page_from}-${file.page_to}`;
+}
+
+/**
+ * The file name a named child downloads under: `<label> (<original base> p<from>-<to>).pdf`;
+ * a child with a page list names its runs, `p1-2_5`.
+ */
+export function childDownloadName(label: string, parentFilename: string, pageFrom: number, pageTo: number, pageList: number[] | null = null): string {
   const base = clean(parentFilename).replace(/\.pdf$/i, '');
-  const source = base === '' ? `p${pageFrom}-${pageTo}` : `${base} p${pageFrom}-${pageTo}`;
+  const pages = `p${childPagesText({ page_from: pageFrom, page_to: pageTo, page_list: pageList }, '_')}`;
+  const source = base === '' ? pages : `${base} ${pages}`;
   return `${clean(label)} (${source}).pdf`.replace(ILLEGAL_IN_FILENAME, '-');
 }

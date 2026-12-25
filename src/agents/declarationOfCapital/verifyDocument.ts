@@ -28,6 +28,9 @@ import { clientIdNumber, type ClientIdOnFile } from './documentFetch/clientId.js
 import { mergeSpouse, readMaritalStatus, readSpouse, spouseToStored } from './spouseIdentity.js';
 import { maskId } from '../shared/gateChecks.js';
 import { extractionNoAttackText } from './checks/file_content_extraction/extractionNoAttackText.js';
+import { pdfPageTexts } from '../shared/pdfText.js';
+import { fundKindsOfPages } from './documentFetch/fundPages.js';
+import type { FundKind } from './documentFetch/fundProduct.js';
 import type { AgentInstanceRow, ClientRow, ClientDocumentRow } from '../../db/types.js';
 import type { Readable } from 'node:stream';
 import {
@@ -157,6 +160,8 @@ interface VerificationRun {
   taxYear: number;
   /** The record fields every outcome writes. */
   base: { attempts: number; file_id: string; verified_at: string };
+  /** The fund kinds code read from the titles of the file, for a fund type (set by extractDocumentData); absent for every other type. */
+  fundKindsInFile?: FundKind[];
 }
 
 /** The stored file row the check reads (clientFiles.getForClient). */
@@ -311,6 +316,8 @@ async function extractDocumentData(run: VerificationRun, file: StoredFile, rules
     logger.error('document verification: file download failed', err, { clientId: client.id, documentId: doc.id, fileId });
     return null;
   }
+  // The fund kinds the file prints, read by code for the check `fund_kind_matches_item`.
+  if (FUND_TYPE_KEYS.has(rules.key)) run.fundKindsInFile = await readFundKindsOfFile(bytes, file.content_type);
   // What the model reads (openspec `spreadsheet-files`): a spreadsheet code
   // cannot open is not transient — the item stalls to the accountant.
   let modelFile: ModelFile;
@@ -336,6 +343,24 @@ async function extractDocumentData(run: VerificationRun, file: StoredFile, rules
     if (isProviderHeld(err)) throw err;
     logger.error('document verification: extraction failed', err, { clientId: client.id, documentId: doc.id, fileId });
     return null;
+  }
+}
+
+/** The document types whose file check compares the fund kind of the file with the item's (openspec `document-extraction`). */
+const FUND_TYPE_KEYS = new Set(['pension_provident', 'study_fund']);
+
+/**
+ * The fund kinds a file prints in its fund titles ("אישור מס עבור…", "דוח שנתי
+ * לעמית ב…"), read by code from the text of a PDF. Empty for a file that is
+ * not a PDF, has no text layer or cannot be read: the check then falls back
+ * to the fund name the extraction returned. Never throws.
+ */
+async function readFundKindsOfFile(bytes: Buffer, contentType: string): Promise<FundKind[]> {
+  if (!/pdf/i.test(contentType)) return [];
+  try {
+    return fundKindsOfPages((await pdfPageTexts(bytes)).texts);
+  } catch {
+    return [];
   }
 }
 
@@ -379,6 +404,7 @@ async function checkExtractedData(run: VerificationRun, extracted: ExtractedAnsw
     taxYear: run.taxYear,
     now: run.now,
     documentName: doc.name,
+    fundKindsInFile: run.fundKindsInFile ?? null,
   });
   if (verdict.adoptSpouse) await adoptSpouseFromDocument(run, spouseOnFile, verdict.adoptSpouse);
   recordVerifyExtractionStep(run, extracted, verdict, rules.fields);

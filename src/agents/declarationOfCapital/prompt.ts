@@ -18,7 +18,7 @@ import { formatUpcomingDates } from '../shared/upcomingDates.js';
 import { CAPITAL_DOCUMENT_CATALOG, getCatalogPaper, getCatalogType, isEmployerBound, isInstitutionBound } from './catalog.js';
 import { provenFactsLine, provenFactsOf } from './provenFacts.js';
 import { vehicleEvidenceOf, vehicleFactsLine } from './vehicleDeclaration.js';
-import { MAX_EMPLOYER, cleanEmployer } from './splitChildNames.js';
+import { MAX_EMPLOYER, childPagesText, cleanEmployer } from './splitChildNames.js';
 import { readMaritalStatus, readSpouse, type SpouseSource } from './spouseIdentity.js';
 import type { LostFilesByMessage } from './lostFiles.js';
 import { selfEvidentMarker, type SelfEvidentFile } from './selfEvidentFiles.js';
@@ -1200,10 +1200,8 @@ export function filesByMessage(
   for (const message of history) {
     const attached = (filesOfMessage.get(message.id) ?? [])
       .map((f) => {
-        const pages =
-          f.parent_file_id && f.page_from !== null && f.page_to !== null
-            ? ` [pages ${f.page_from}-${f.page_to} of file id: ${f.parent_file_id}]`
-            : '';
+        const pagesText = f.parent_file_id ? childPagesText(f) : null;
+        const pages = pagesText ? ` [pages ${pagesText} of file id: ${f.parent_file_id}]` : '';
         return `  - [file id: ${f.id}] ${sanitizeInline(f.filename, 150)}${pages} (${f.content_type}, ${f.size_bytes} bytes)\n    ${formatFileAnalysis(f, childCounts.get(f.id) ?? 0, selfEvidentFiles.get(f.id))}`;
       })
       .join('\n');

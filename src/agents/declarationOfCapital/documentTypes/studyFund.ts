@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   asOfDateCheck,
   expectedTypeCheck,
+  fundKindCheck,
   identityChecks,
   legibleCheck,
   typeFieldsCheck,
@@ -107,6 +108,7 @@ function verify(answer: ExtractedAnswer, ctx: CheckContext): ChecksVerdict {
     [
       legibleCheck(answer),
       expectedTypeCheck(answer, ctx),
+      fundKindCheck(answer, ctx),
       ...identity,
       asOfDateCheck(answer, ctx),
       typeFieldsCheck(answer, ctx, FIELDS, ANY_OF),

@@ -1,9 +1,11 @@
-import type { Download, Page } from 'playwright';
+import type { Download, Locator, Page } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { logger } from '../util/logger.js';
 import { classifyAltshulerLoginDialog, dialogTextForError } from './altshulerLoginDialog.js';
+import { noDocumentsMessage, type TabOutcome, type TabSkipReason } from './altshulerTabs.js';
 import {
   LoginDetailsMismatchError,
+  NoDocumentsOnSiteError,
   OtpRejectedError,
   requireCredential,
   type DocumentFetchProvider,
@@ -18,14 +20,20 @@ const REPORTS_URL = 'https://online.as-invest.co.il/periodic-reports-and-tax-cer
 const TARGET_REPORT_LABEL = 'דוח שנתי מקוצר ואישורי מס';
 
 /**
- * Which product tab on the reports page each document-type key lives under.
- * The study fund (קרן השתלמות) is a gemel-family product, so it sits under גמל;
- * the pension under פנסיה.
+ * Which tab on the reports page each document-type key stands for. The two
+ * keys name the two tabs, not two products (openspec `altshuler-fetch`): the
+ * "פנסיה" tab holds the pension fund, and the "גמל" tab holds the study fund,
+ * the provident fund and the investment provident fund in ONE file. The key
+ * `study_fund_annual` keeps its name because sessions store it; which products
+ * a file holds is read from the file by the worker at delivery.
  */
 const TAB_FOR_KEY: Record<string, string> = {
   pension_annual: 'פנסיה',
   study_fund_annual: 'גמל',
 };
+
+/** How long a tab, and the report row inside it, get to show before the tab counts as empty. */
+const TAB_WAIT_MS = 10_000;
 
 /** Per-click download window; the site builds the blob locally so it's usually fast. */
 const DOWNLOAD_TIMEOUT_MS = 30_000;
@@ -128,38 +136,74 @@ export const altshulerShahamProvider: DocumentFetchProvider = {
     await debugShot(page, 'as-06-reports-page');
 
     const docs: FetchedDocument[] = [];
+    const outcomes: TabOutcome[] = [];
     for (const key of keys) {
       const tab = TAB_FOR_KEY[key];
       if (!tab) throw new Error(`altshuler: unknown document key "${key}"`);
 
-      // The marketing dialog can re-open; clear it right before the tab click,
-      // which it would otherwise intercept.
-      await dismissMarketingPopup(page);
-      // Product sub-tab (פנסיה / גמל). The label text appears more than once in
-      // the DOM (some copies hidden), so pick the visible one.
-      await humanPause(page);
-      await page.getByText(tab, { exact: true }).filter({ visible: true }).first().click();
-      await page.waitForTimeout(1_500);
-
-      // Year selector is an Angular Material select: open it, then pick the year.
-      await selectYear(page, year);
-      await debugShot(page, `as-07-${key}-year-selected`);
-
-      // The target report; clicking it triggers a browser download of the PDF.
-      // Pension and study fund share this label, so the tab we're on determines
-      // which product this file is.
-      await humanPause(page, 5_000, 15_000); // human cadence between document downloads
-      const captured = await captureDownload(page, () =>
-        page.getByText(TARGET_REPORT_LABEL, { exact: false }).filter({ visible: true }).first().click(),
-      );
+      // A tab that gives no report for the year is skipped, not a failure
+      // (openspec `altshuler-fetch`): the other tab's file is still delivered.
+      const captured = await downloadTabReport(page, tab, year, key);
+      if ('skipped' in captured) {
+        outcomes.push({ key, tab, skipped: captured.skipped });
+        logger.info('altshuler fetch: tab gave no report', { year, key, tab, reason: captured.skipped });
+        await debugShot(page, `as-08-${key}-skipped`);
+        continue;
+      }
+      outcomes.push({ key, tab, skipped: null });
       docs.push({ buffer: captured.buffer, filename: captured.filename, contentType: 'application/pdf', kind: key });
       logger.info('altshuler fetch: document captured', { year, key, filename: captured.filename, bytes: captured.buffer.length });
       await debugShot(page, `as-08-${key}-downloaded`);
     }
 
+    // No tab gave a file: the known "no documents on the site" outcome, not a failed download.
+    const nothing = noDocumentsMessage(outcomes, year);
+    if (nothing) throw new NoDocumentsOnSiteError(nothing);
     return docs;
   },
 };
+
+/**
+ * Opens one tab, picks the tax year and downloads the tab's short annual
+ * report. Answers why the tab gave no file when it is not shown, does not
+ * offer the year, or lists no such report.
+ */
+async function downloadTabReport(
+  page: Page,
+  tab: string,
+  year: string,
+  key: string,
+): Promise<{ buffer: Buffer; filename: string } | { skipped: TabSkipReason }> {
+  // The marketing dialog can re-open; clear it right before the tab click,
+  // which it would otherwise intercept.
+  await dismissMarketingPopup(page);
+  // Product sub-tab (פנסיה / גמל). The label text appears more than once in
+  // the DOM (some copies hidden), so pick the visible one.
+  await humanPause(page);
+  const tabLabel = page.getByText(tab, { exact: true }).filter({ visible: true }).first();
+  if (!(await shows(tabLabel))) return { skipped: 'tab_not_shown' };
+  await tabLabel.click();
+  await page.waitForTimeout(1_500);
+
+  // Year selector is an Angular Material select: open it, then pick the year.
+  if (!(await selectYear(page, year))) return { skipped: 'year_not_offered' };
+  await debugShot(page, `as-07-${key}-year-selected`);
+
+  // The target report; clicking it triggers a browser download of the PDF.
+  // Both tabs share this label, so the tab we're on determines which file this is.
+  const report = page.getByText(TARGET_REPORT_LABEL, { exact: false }).filter({ visible: true }).first();
+  if (!(await shows(report))) return { skipped: 'no_report' };
+  await humanPause(page, 5_000, 15_000); // human cadence between document downloads
+  return captureDownload(page, () => report.click());
+}
+
+/** True when the element shows within the tab wait. */
+async function shows(locator: Locator): Promise<boolean> {
+  return locator
+    .waitFor({ state: 'visible', timeout: TAB_WAIT_MS })
+    .then(() => true)
+    .catch(() => false);
+}
 
 /** Normalizes an Israeli mobile to the site's local 10-digit form: 972506839593 / +972… → 0506839593. */
 function normalizePhone(raw: string): string {
@@ -187,18 +231,29 @@ async function dismissMarketingPopup(page: Page): Promise<void> {
   }
 }
 
-/** Sets the Angular Material year select to `year` (idempotent — a no-op if already selected). */
-async function selectYear(page: Page, year: string): Promise<void> {
+/**
+ * Sets the Angular Material year select to `year` (idempotent — a no-op if
+ * already selected). False when the select does not offer the year: the open
+ * list is then closed, so the next tab can be clicked.
+ */
+async function selectYear(page: Page, year: string): Promise<boolean> {
   const current = (await page.locator('mat-select .mat-select-value-text').first().textContent().catch(() => ''))?.trim();
-  if (current === year) return;
+  if (current === year) return true;
   await page.locator('mat-select').first().click();
   await page.waitForTimeout(600);
-  await page
+  const picked = await page
     .locator('mat-option, [role="option"]')
     .filter({ hasText: new RegExp(`^\\s*${year}\\s*$`) })
     .first()
-    .click({ timeout: 5_000 });
+    .click({ timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!picked) {
+    await page.keyboard.press('Escape').catch(() => undefined);
+    return false;
+  }
   await page.waitForTimeout(2_000); // let the document list re-render for the year
+  return true;
 }
 
 /** Clicks (via `trigger`) and returns the single PDF that click downloads. */

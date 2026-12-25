@@ -968,6 +968,9 @@ const he = {
   splitChildPages: (from: number, to: number, parentName: string) =>
     from === to ? `עמוד ${from} מתוך ${parentName}` : `עמודים ${from}–${to} מתוך ${parentName}`,
   splitPagesShort: (from: number, to: number) => (from === to ? `עמוד ${from}` : `עמודים ${from}–${to}`),
+  // A child whose pages are not one run (a part cut by code from a downloaded fund file): "עמודים 1–2, 5".
+  splitPagesList: (runs: string) => `עמודים ${runs}`,
+  splitChildPagesList: (runs: string, parentName: string) => `עמודים ${runs} מתוך ${parentName}`,
   analysisNotLegible: 'לא קריא',
   analysisSuspicious: 'תוכן חשוד',
   analysisBlocked: 'נחסם — תוכן חשוד',
@@ -1959,6 +1962,8 @@ const he = {
     'planner.rerun_after_verification': 'Planner Rerun After Verification',
     // The product of each account of a shared site group, read from its files (openspec `harel-provident-fund-kind`).
     'document_fetch.product_read': 'Document Fetch: Product Read From File',
+    // How code read and cut one downloaded fund file, one part per fund product (openspec `altshuler-fetch`).
+    'document_fetch.file_split': 'Document Fetch: File Cut By Fund',
     // The admin's repair (openspec `tied-rows-repair`): no planner run follows it.
     'repair.tied_rows_checked': 'Repair: Attached Files Checked',
     'goal.completed': 'Goal Completed',
@@ -2017,6 +2022,12 @@ const he = {
     added_instances: 'מופעים שנוספו (מסמך עוגן: מופעים)',
     // document_fetch.product_read: the product of each account, read from its files (openspec `harel-provident-fund-kind`).
     product_read_accounts: 'המוצר שנקבע לכל חשבון',
+    // document_fetch.file_split: one downloaded fund file, read page by page and cut by fund (openspec `altshuler-fetch`).
+    file_split_file: 'הקובץ שהורד',
+    file_split_result: 'מה הקוד עשה בקובץ',
+    file_split_pages: 'המוצר שנקרא לכל עמוד',
+    file_split_parts: 'החלקים והפריט של כל חלק',
+    file_split_model_read: 'קריאת המודל',
     retired_documents: 'מסמכים שהוצאו מהרשימה',
     // validate_message counts what the decision proposed.
     decision: 'החלטה',
@@ -2179,6 +2190,7 @@ const he = {
     amounts: 'זוהו במסמך סכומים כספיים תקינים',
     type_fields: 'השדות הייעודיים לסוג המסמך נקראו ותקינים',
     period_covers_valuation_date: 'תקופת הפוליסה כוללת את המועד הקובע',
+    fund_kind_matches_item: 'סוג הקופה בקובץ הוא סוג הקופה של הפריט',
   } as Record<string, string>,
   adminConversationOpenCall: 'פתח קריאה',
   adminLlmStagesTab: 'שלבי LLM',

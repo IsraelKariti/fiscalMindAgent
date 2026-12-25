@@ -28,6 +28,7 @@ export type AuditAction =
   | 'document_fetch.document_created'
   // The product of each account of a shared site group, read from its files before the delivery files them (openspec `harel-provident-fund-kind`).
   | 'document_fetch.product_read'
+  | 'document_fetch.file_split'
   | 'document_fetch.failed'
   | 'document.collected'
   | 'document.claimed'

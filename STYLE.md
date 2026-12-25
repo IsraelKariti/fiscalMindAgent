@@ -333,6 +333,61 @@ The text inside a diagram must be easy to read without zooming.
   questionnaire, documents, messages, planner tools. Every page title starts
   with "Annual report". A new topic of that agent is a new child page there
   and a new card on the hub, never a page under Features or Accounting.
+- **Fund company websites** (how a site is built, and the steps the code
+  takes to download the reports) live under Features → **Fund websites**
+  (2026-12-25): one child page per site, titled "<Site> website". Each page
+  has four tiles, one per fund kind (study fund, pension fund, provident
+  fund, investment provident fund), with what works today; a tile is
+  `yellow_bg` when that fund is not built or was not seen on the site. Tabs:
+  "Rules", "The website" (one card per screen, in order), "The steps" (one
+  card per step, in order, with a gray "Status:" line: "Built" or "Not built
+  yet"; a step that is not built is a `yellow_bg` card), "Open questions",
+  "For developers". The hub has one card per site with the same four lines.
+  When a site download changes, update its page and its hub card.
+  The cards of "The website" tab carry real screenshots of the site
+  (2026-12-25): one image under the text of the card, with a caption that
+  says what the image shows. The images come from the saved step pictures of
+  a real download (admin route `/api/admin/document-fetch/<sessionId>/evidence`),
+  or from the screenshots of the site in past conversations (the user asked
+  to search them, 2026-12-25).
+  Before the upload, cover every detail of the client (ID number, phone,
+  name, email, address, SMS code, account number, balance) with a dark box
+  that reads "hidden", cut the site footer off, and look at every covered
+  image.
+  A site page also shows the downloaded files themselves (2026-12-25, the
+  user asked; all six sites have it): one tab per downloaded file, between
+  "האתר" and "השלבים", named after the file ("קובץ גמל", "קובץ פנסיה"). Never
+  one tab for all the files (the user asked for the split, 2026-12-25). When
+  a site gives several files of the same kind (one short report per account
+  or per fund), they share one tab named after the kind ("השתלמות: דוח
+  מקוצר", "פנסיה: דוח מפורט"): the map shows every file ("קובץ א", "קובץ
+  ב"), and the part cards show one file. A yellow card whose file was filed
+  correctly has the ✅ icon; ⚠️ is for a wrong or unexpected result. A file
+  tab
+  opens with one card that says which place on the site gives the file, how
+  many pages it has, its parts and its fund kinds. Then: one "map" card (a
+  gray line per page: page
+  number, annual report or tax certificate, fund kind; and one map picture of
+  all the pages, each page with a coloured label per fund kind; in the map
+  picture an annual report page has a solid frame and a tax certificate page
+  has a dashed frame of the same colour, with a one-line legend under the
+  pages — the user asked, 2026-12-25), and one card
+  per part in page order (the exact Hebrew title printed on the page, what
+  the page holds, a picture of the real page). Card icons carry the colour of
+  the fund kind: 🟦 study fund, 🟪 investment provident fund, 🟧 provident
+  fund, 🟩 pension fund. The tab ends with a card on how to tell the parts
+  apart and a `yellow_bg` card on what the app does with the file today. The
+  page pictures come from the real PDF of a real download; the name, ID
+  number, account numbers, employer, agent, every amount, the QR code and
+  the mailing code on the page margin are covered the same way.
+  The hub and all six site pages are written in Hebrew (2026-12-25, the user
+  asked): hub title "אתרי הקופות", page titles "אתר אלטשולר שחם", "אתר הראל",
+  "אתר הפניקס", "אתר מגדל", "אתר מיטב", "אתר מנורה מבטחים". The same layout,
+  tabs "כללים", "האתר", "השלבים", "שאלות פתוחות", "למפתחים", tiles "קרן
+  השתלמות", "קרן פנסיה", "קופת גמל", "קופת גמל להשקעה", status line "סטטוס:
+  נבנה" or "סטטוס: עדיין לא נבנה", hub words "נבנה", "לא נצפה", "לא נבנה".
+  Simple Hebrew, short sentences. Code names, file names and addresses stay
+  as they are. Keep these pages in Hebrew on every later edit.
 - **An LLM call page describes the call only**: what the model reads, the
   input, the output, the schema, and the fields per type. It does not list
   the checks or what happens after the gate. It links to the gate with one

@@ -77,7 +77,7 @@ When everything is downloaded, the worker gets files the site's place does not e
 - Keeping a dropped file for a later look. The owner chose to discard it.
 - Splitting one pension item into two items. When the list has one pension item for a company, every file of both funds is attached to it, as today.
 - Repair of files that were filed before this change.
-- The plan `pension-short-report-only`. It stays open until the owner says what to do with it.
+- The plan `pension-short-report-only`. It was never built. The owner had it archived on 2026-12-26 without its rules being copied into the main specs, because this plan states the opposite rule.
 
 ## Capabilities
 

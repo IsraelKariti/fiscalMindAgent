@@ -1,10 +1,11 @@
 import type { Download, Page } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { logger } from '../util/logger.js';
-import { OTHER_KIND } from './protocol.js';
+import { OTHER_KIND, type SiteList } from './protocol.js';
 import { isDetailedReportName, isHealthSectionName, isPartYearReportName, type DropReason } from './reportNames.js';
 import {
   NoDocumentsOnSiteError,
+  noteSiteLists,
   OtpRejectedError,
   requireCredential,
   type DocumentFetchProvider,
@@ -147,6 +148,12 @@ export interface PagerButton {
   borderWidth: number;
   /** True when the button, or an element inside it, is bold (a class that names bold, or a bold font weight). */
   bold: boolean;
+  /**
+   * True when the button is a choice of the filter panel and no page button:
+   * a year choice ("2025") is a button whose whole text is a number and that
+   * carries the same text class as a page button, and the chosen year is bold.
+   */
+  inFilter?: boolean;
 }
 
 /**
@@ -157,9 +164,13 @@ export interface PagerButton {
  * the production download of 2026-12-24: `<span class="caption-1-bold">`), so
  * the current page is the single bold button, else the single button with a
  * border, else not known. A bar of one number is on that page. No button at
- * all is a list of one page with no bar: both values are null.
+ * all is a list of one page with no bar: both values are null. A choice of the
+ * filter panel is never a page button: on the saved page of 2026-12-24 the
+ * year choices 2026, 2025 and 2024 looked like page buttons, which made 2026
+ * the last page.
  */
-export function pagerOf(buttons: readonly PagerButton[]): { current: number | null; last: number | null } {
+export function pagerOf(allButtons: readonly PagerButton[]): { current: number | null; last: number | null } {
+  const buttons = allButtons.filter((b) => !b.inFilter);
   if (buttons.length === 0) return { current: null, last: null };
   const last = Math.max(...buttons.map((b) => b.number));
   if (buttons.length === 1) return { current: buttons[0]!.number, last };
@@ -167,6 +178,39 @@ export function pagerOf(buttons: readonly PagerButton[]): { current: number | nu
   if (bold.length === 1) return { current: bold[0]!.number, last };
   const bordered = buttons.filter((b) => b.borderWidth > 0);
   return { current: bordered.length === 1 ? bordered[0]!.number : null, last };
+}
+
+/**
+ * The years among the labels of one group of the filter panel (openspec
+ * `phoenix-fetch`): a label that is exactly four digits. "כל השנים" is no
+ * year, and neither is a label of the section or the type group, so the year
+ * group is the group this answers at least one year for. Pure.
+ */
+export function phoenixYearsOf(labels: readonly string[]): number[] {
+  return labels
+    .map((label) => label.trim())
+    .filter((label) => /^\d{4}$/.test(label))
+    .map(Number);
+}
+
+/** One group of the filter panel as the page shows it: its title and the label of every choice, in page order. */
+export interface PhoenixFilterGroup {
+  title: string;
+  labels: string[];
+}
+
+/**
+ * The lists of the filter panel for the trace (openspec `phoenix-fetch`, "A
+ * Phoenix download shows which year it chose and which lists the page
+ * offered"): one list per group, named by its title as the site prints it
+ * (תחום / סוג / שנה), with the label of every choice. A group with no title is
+ * named by its place. Pure.
+ */
+export function phoenixSiteLists(groups: readonly PhoenixFilterGroup[]): SiteList[] {
+  return groups.map((group, index) => ({
+    list: group.title.trim() || `סינון ${index + 1}`,
+    options: group.labels.map((label) => label.trim()).filter(Boolean),
+  }));
 }
 
 /**
@@ -191,29 +235,41 @@ export function pagerOf(buttons: readonly PagerButton[]): { current: number | nu
  *    app-icon[role=button] with aria-label "לחץ להורדת קובץ<name>". 8 rows per
  *    page; rows carry no document id. The list is fetched once; paging is
  *    client-side.
- * 3. Page bar: one container holding, in DOM order, an arrow button (= NEXT —
- *    the bar is RTL, so the left arrow moves to higher numbers), the number
- *    buttons (class caption-1), a "…" span, and the previous arrow. The current
- *    page's number button was the only one with a non-zero border when the
- *    flow was mapped; since late 2026 the site marks it with a bold inner
- *    element instead (`<span class="caption-1-bold">`, production download of
- *    2026-12-24, a list of 11 pages of which only the first was read). Both
- *    marks are read (`pagerOf`). Nothing is ever disabled, not even on the
- *    last page, so the walk stops when the current number equals the highest
- *    number shown; a bar of several pages with no current page found fails
- *    the download with a clear error.
+ * 3. Page bar: one container (inside `app-paginator` on the saved page of
+ *    2026-12-24) holding two arrow buttons, the number buttons (class
+ *    caption-1) and a "…" span. The bar is RTL, so the arrow with the
+ *    chevron-left icon moves to higher numbers; on the saved page it is the
+ *    LAST button of the bar, and the first one (chevron-right, grey on page 1)
+ *    moves back. The walk therefore flips by a click on the number button of
+ *    the next page, and uses the chevron-left arrow only when that number is
+ *    not shown. The current page's number button was the only one with a
+ *    non-zero border when the flow was mapped; since late 2026 the site marks
+ *    it with a bold inner element instead (`<span class="caption-1-bold">`,
+ *    production download of 2026-12-24, a list of 11 pages of which only the
+ *    first was read). Both marks are read (`pagerOf`). A year choice of the
+ *    filter panel looks like a page button (a number, class caption-1, bold
+ *    when chosen), so the bar is read inside `app-paginator` and a choice of
+ *    the filter panel is never counted. Nothing is ever disabled, not even on
+ *    the last page, so the walk stops when the current number equals the
+ *    highest number shown; a bar of several pages with no current page found
+ *    fails the download with a clear error.
  * 4. Download: clicking the row's download control POSTs
  *    /api/v1/info/document/document-content and then saves a normal browser
  *    download named "<report name>.pdf" — captured via the download event.
- * 5. The side filters exist but are NOT used: the owner wants the walk to
- *    depend on the page bar only, and the year to come from the report name
- *    only. They are three `app-mail-filter` elements, one per group (תחום /
- *    סוג / שנה), each a title and its choices as button[role=radio] (seen
- *    2026-12-24: all three groups show their choices; the year group shows
- *    "כל השנים" and three years, and a link "הצגת שנים נוספות" for the older
- *    ones). Their options are recorded once as a step picture
- *    (phoenix-06a-options-filters, see shotPhoenixFilters): the older years
- *    are shown first, and no choice is ever clicked.
+ * 5. The side filters are three `app-mail-filter` elements, one per group
+ *    (תחום / סוג / שנה), each a title and its choices as button[role=radio];
+ *    the chosen one has aria-checked="true" (seen 2026-12-24: all three
+ *    groups show their choices; the year group shows "כל השנים" and three
+ *    years, and a link "הצגת שנים נוספות" for the older ones). Their options
+ *    are recorded once as a step picture (phoenix-06a-options-filters, see
+ *    shotPhoenixFilters), with the older years showing and no choice clicked.
+ * 6. The YEAR filter is used (owner, 2026-12-26, openspec `phoenix-fetch`):
+ *    the tax year is chosen, and no other year, and the pages of that list
+ *    are walked. The filter only makes the list shorter: the year of a row
+ *    still comes from its name. When the filter cannot be used, or the list
+ *    of the tax year gives no row to take, every page of the full list is
+ *    walked (it is not known if the filter goes by the year of a report or by
+ *    its publishing date). The section and the type filters are never used.
  */
 export const phoenixProvider: DocumentFetchProvider = {
   id: 'phoenix',
@@ -274,88 +330,160 @@ export const phoenixProvider: DocumentFetchProvider = {
   },
 
   async downloadDocuments(page: Page, opts: { taxYear: number; documentKeys: string[] }): Promise<FetchedDocument[]> {
-    const { taxYear, documentKeys } = opts;
-
     await humanPause(page); // settle on the home page before navigating
     await page.goto(REPORTS_URL, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-    // The list renders after its own API call; a header-only table means it
-    // never came — that is a site/runner failure, not "no documents".
-    await page.locator('[role=row]').nth(1).waitFor({ state: 'visible', timeout: 60_000 });
-    await debugShot(page, 'phoenix-06-reports-list');
-    await shotPhoenixFilters(page);
-
-    const docs: FetchedDocument[] = [];
-    let previousRows: PhoenixRow[] | null = null;
-    for (let walked = 1; walked <= MAX_LIST_PAGES; walked++) {
-      const rows = await readRows(page);
-      const pager = await readPager(page);
-      logger.info('phoenix fetch: list page scanned', {
-        taxYear,
-        currentPage: pager.current,
-        lastPage: pager.last,
-        rows: rows.length,
-      });
-      // A bar of several pages whose current page cannot be told: stopping
-      // here would quietly read page 1 only (production, 2026-12-24).
-      if (pager.current === null && pager.last !== null && pager.last > 1) {
-        throw new Error(`reports list: the page bar shows ${pager.last} pages but no page is marked as the current one, so the list cannot be walked`);
-      }
-      if (previousRows && pager.current !== null && sameRows(previousRows, rows)) {
-        throw new Error(`reports list pager is stuck on page ${pager.current}: the rows did not change after a page flip`);
-      }
-      previousRows = rows;
-
-      const choice = choosePhoenixRows(rows, taxYear, documentKeys);
-      // Every sector the page shows, and every row left out with its reason
-      // (rows of other years are counted, not listed: a list holds many years).
-      const notOfOtherYear = choice.dropped.filter((r) => r.reason !== 'other_year');
-      logger.info('phoenix fetch: rows of the page', {
-        taxYear,
-        page: pager.current,
-        sectors: [...new Set(rows.map((r) => r.sector))],
-        taken: choice.taken.map((r) => `${r.name} (${r.sector})`),
-        otherYears: choice.dropped.length - notOfOtherYear.length,
-        dropped: notOfOtherYear.map((r) => `${r.name} (${r.sector}): ${r.reason}`),
-      });
-
-      // Download on the page the rows were read from — the row handles go
-      // stale after a page flip.
-      for (const row of choice.taken) {
-        await humanPause(page, 3_000, 8_000); // human cadence between downloads
-        const { buffer, filename } = await captureDownload(page, () => downloadControl(page, row).click({ timeout: 10_000 }));
-        docs.push({
-          buffer,
-          filename: filename || `${slug(row.name) || 'report'}_${taxYear}.pdf`,
-          contentType: 'application/pdf',
-          title: row.name,
-          kind: row.kind,
-          // The sector (תחום) as the site prints it, for the trace.
-          siteGroup: row.sector || null,
-        });
-        logger.info('phoenix fetch: document captured', {
-          taxYear,
-          page: pager.current,
-          name: row.name,
-          sector: row.sector,
-          kind: row.kind,
-          bytes: buffer.length,
-        });
-      }
-      await debugShot(page, `phoenix-07-page-${pager.current ?? walked}-done`);
-
-      if (pager.current === null || pager.last === null || pager.current >= pager.last) break;
-      await humanPause(page, 2_000, 6_000);
-      await flipToNextPage(page, pager.current);
-    }
-
-    if (docs.length === 0) {
-      throw new NoDocumentsOnSiteError(
-        `the site lists no document whose name carries ${taxYear}, other than quarterly and detailed reports (every page walked)`,
-      );
-    }
-    return docs;
+    return downloadFromReportsPage(page, opts);
   },
 };
+
+/** A pause before an action; `humanPause` on the real site, nothing in the local check of the page code. */
+export type PhoenixPause = (page: Page, minMs?: number, maxMs?: number) => Promise<void>;
+
+/**
+ * The download, from the moment the reports page is open (openspec
+ * `phoenix-fetch`): the picture of the filter panel, the choice of the tax
+ * year in the year filter, the walk of that list, and the walk of the full
+ * list when the filter cannot be used or the list of the tax year gives no
+ * row to take. Its own function so the local check
+ * (scripts/phoenixYearFilterCheck.ts) runs it on a page it built itself.
+ */
+export async function downloadFromReportsPage(
+  page: Page,
+  opts: { taxYear: number; documentKeys: string[] },
+  pause: PhoenixPause = humanPause,
+): Promise<FetchedDocument[]> {
+  const { taxYear } = opts;
+  // The list renders after its own API call; a header-only table means it
+  // never came — that is a site/runner failure, not "no documents".
+  await page.locator('[role=row]').nth(1).waitFor({ state: 'visible', timeout: 60_000 });
+  await debugShot(page, 'phoenix-06-reports-list');
+  await shotPhoenixFilters(page);
+  // Read after the picture, so the older years the picture opened are in the year list.
+  const siteLists = phoenixSiteLists(await readFilterGroups(page));
+
+  const choice = await chooseTaxYear(page, taxYear, pause);
+  let docs: FetchedDocument[] = [];
+  if (choice.ok) {
+    await debugShot(page, `phoenix-06b-year-${taxYear}`);
+    docs = await walkList(page, opts, `year-${taxYear}`, pause);
+    if (docs.length === 0) {
+      // Not proof that the site holds nothing: the filter may go by the publishing date of a report.
+      logger.warn('phoenix fetch: the list of the tax year gave no row to take, walking the full list', { taxYear });
+    }
+  } else {
+    logger.warn('phoenix fetch: the year filter is not used, walking the full list', { taxYear, reason: choice.reason });
+  }
+
+  if (docs.length === 0) {
+    if (choice.clicked) {
+      // The list on the page was changed by the click: it must be the full list, on its first page, before it is walked.
+      if (!(await chooseAllYears(page, pause))) {
+        throw new Error(
+          `reports list: the year filter could not be put back on "${ALL_YEARS_HINT}" after ${taxYear} was clicked, so the list on the page is not known`,
+        );
+      }
+      if (!(await toFirstPage(page))) {
+        throw new Error('reports list: the full list does not stand on its first page after the year filter was put back, so it cannot be walked');
+      }
+    }
+    docs = await walkList(page, opts, null, pause);
+  }
+
+  if (docs.length === 0) {
+    const walked = choice.ok
+      ? `the list of ${taxYear} in the year filter was walked, and then every page of the full list`
+      : `every page of the full list was walked; the year filter was not used: ${choice.reason}`;
+    throw new NoDocumentsOnSiteError(
+      `the site lists no document whose name carries ${taxYear}, other than quarterly and detailed reports (${walked})`,
+    );
+  }
+  noteSiteLists(docs, siteLists);
+  return docs;
+}
+
+/**
+ * Walks the list as it stands, page after page, and downloads every row the
+ * choice takes (`choosePhoenixRows`). `label` names the list in the step
+ * pictures and the log: `year-<year>` for the list of a chosen year, null for
+ * the full list (whose steps keep the names they always had). A list with no
+ * row is an empty walk.
+ */
+async function walkList(
+  page: Page,
+  opts: { taxYear: number; documentKeys: string[] },
+  label: string | null,
+  pause: PhoenixPause,
+): Promise<FetchedDocument[]> {
+  const { taxYear, documentKeys } = opts;
+  const list = label ?? 'all years';
+  const docs: FetchedDocument[] = [];
+  let previousRows: PhoenixRow[] | null = null;
+  for (let walked = 1; walked <= MAX_LIST_PAGES; walked++) {
+    const rows = await readRows(page);
+    const pager = await readPager(page);
+    logger.info('phoenix fetch: list page scanned', {
+      taxYear,
+      list,
+      currentPage: pager.current,
+      lastPage: pager.last,
+      rows: rows.length,
+    });
+    // A bar of several pages whose current page cannot be told: stopping
+    // here would quietly read page 1 only (production, 2026-12-24).
+    if (pager.current === null && pager.last !== null && pager.last > 1) {
+      throw new Error(`reports list: the page bar shows ${pager.last} pages but no page is marked as the current one, so the list cannot be walked`);
+    }
+    if (previousRows && pager.current !== null && sameRows(previousRows, rows)) {
+      throw new Error(`reports list pager is stuck on page ${pager.current}: the rows did not change after a page flip`);
+    }
+    previousRows = rows;
+
+    const choice = choosePhoenixRows(rows, taxYear, documentKeys);
+    // Every sector the page shows, and every row left out with its reason
+    // (rows of other years are counted, not listed: a list holds many years).
+    const notOfOtherYear = choice.dropped.filter((r) => r.reason !== 'other_year');
+    logger.info('phoenix fetch: rows of the page', {
+      taxYear,
+      list,
+      page: pager.current,
+      sectors: [...new Set(rows.map((r) => r.sector))],
+      taken: choice.taken.map((r) => `${r.name} (${r.sector})`),
+      otherYears: choice.dropped.length - notOfOtherYear.length,
+      dropped: notOfOtherYear.map((r) => `${r.name} (${r.sector}): ${r.reason}`),
+    });
+
+    // Download on the page the rows were read from — the row handles go
+    // stale after a page flip.
+    for (const row of choice.taken) {
+      await pause(page, 3_000, 8_000); // human cadence between downloads
+      const { buffer, filename } = await captureDownload(page, () => downloadControl(page, row).click({ timeout: 10_000 }));
+      docs.push({
+        buffer,
+        filename: filename || `${slug(row.name) || 'report'}_${taxYear}.pdf`,
+        contentType: 'application/pdf',
+        title: row.name,
+        kind: row.kind,
+        // The sector (תחום) as the site prints it, for the trace.
+        siteGroup: row.sector || null,
+      });
+      logger.info('phoenix fetch: document captured', {
+        taxYear,
+        list,
+        page: pager.current,
+        name: row.name,
+        sector: row.sector,
+        kind: row.kind,
+        bytes: buffer.length,
+      });
+    }
+    await debugShot(page, `phoenix-07-${label ? `${label}-` : ''}page-${pager.current ?? walked}-done`);
+
+    if (pager.current === null || pager.last === null || pager.current >= pager.last) break;
+    await pause(page, 2_000, 6_000);
+    await flipToNextPage(page, pager.current);
+  }
+  return docs;
+}
 
 /** Normalizes an Israeli mobile to the site's local 10-digit form: 972506839593 / +972… → 0506839593. */
 function normalizePhone(raw: string): string {
@@ -383,7 +511,7 @@ function otpInput(page: Page) {
 
 /** One group of the side filters: a title and its choices. */
 const FILTER_GROUP = 'app-mail-filter';
-/** A choice of a filter group. Only counted here — a choice is never clicked. */
+/** A choice of a filter group. The picture of the panel only counts them; the year choice clicks one (chooseTaxYear). */
 const FILTER_CHOICE = 'button[role="radio"]';
 const MORE_YEARS_TEXT = 'הצגת שנים נוספות';
 
@@ -434,6 +562,155 @@ function reasonOf(err: unknown): string {
   return err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300);
 }
 
+/** The choice of the year group that stands for every year, for the error text. The code finds it as the choice that is no year. */
+const ALL_YEARS_HINT = 'כל השנים';
+/** How long a clicked choice gets to be marked as chosen. */
+const FILTER_CHOICE_SETTLE_MS = 10_000;
+
+/** The groups of the filter panel, in page order: the title of each and the label of every choice (empty labels kept, so a label's place is its choice's place). */
+async function readFilterGroups(page: Page): Promise<PhoenixFilterGroup[]> {
+  try {
+    // Arrow functions only inside evaluate (tsx keepNames breaks named inner functions there).
+    return (await page.locator(FILTER_GROUP).evaluateAll((groups) =>
+      groups.map((group: any) => ({
+        title: String(group.querySelector('.mail-filter-dialog > div')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        labels: Array.from(group.querySelectorAll('button[role="radio"]') as ArrayLike<any>).map((choice: any) =>
+          String(choice.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        ),
+      })),
+    )) as PhoenixFilterGroup[];
+  } catch (err) {
+    logger.warn('phoenix fetch: the filter panel could not be read', { reason: reasonOf(err) });
+    return [];
+  }
+}
+
+/** The year group of the filter panel: the group whose choices hold a year (`phoenixYearsOf`); null when the panel has none. */
+async function findYearGroup(page: Page) {
+  const groups = await readFilterGroups(page);
+  const index = groups.findIndex((group) => phoenixYearsOf(group.labels).length > 0);
+  if (index < 0) return null;
+  const labels = groups[index]!.labels;
+  return { group: page.locator(FILTER_GROUP).nth(index), labels, years: phoenixYearsOf(labels) };
+}
+
+/** Waits until a clicked choice is marked as the chosen one (`aria-checked="true"`); false when it never is. */
+async function waitChecked(page: Page, choice: ReturnType<Page['locator']>): Promise<boolean> {
+  const deadline = Date.now() + FILTER_CHOICE_SETTLE_MS;
+  for (;;) {
+    if ((await choice.getAttribute('aria-checked').catch(() => null)) === 'true') return true;
+    if (Date.now() > deadline) return false;
+    await page.waitForTimeout(250);
+  }
+}
+
+/** Waits until two reads of the rows in a row give the same rows: the list has settled after a choice. */
+async function waitStableRows(page: Page): Promise<void> {
+  let previous = await readRows(page);
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(400);
+    const rows = await readRows(page);
+    if (sameRows(previous, rows)) return;
+    previous = rows;
+  }
+}
+
+/** What the choice of the tax year ended with. `clicked` says the list on the page may have changed. */
+type YearChoice = { ok: true; clicked: true } | { ok: false; clicked: boolean; reason: string };
+
+/**
+ * Chooses the tax year in the year group of the filter panel (openspec
+ * `phoenix-fetch`): the older years are opened with the link "הצגת שנים
+ * נוספות" when the year is not shown, the choice of the year is clicked, and
+ * the choice counts only when the page marks it as chosen and the list stands
+ * on its first page. Never throws: every other end is "not usable" with the
+ * reason, and the caller walks the full list.
+ */
+async function chooseTaxYear(page: Page, taxYear: number, pause: PhoenixPause): Promise<YearChoice> {
+  let clicked = false;
+  try {
+    let found = await findYearGroup(page);
+    if (!found) return { ok: false, clicked, reason: 'the filter panel holds no group of years' };
+    if (!found.years.includes(taxYear)) {
+      const moreYears = found.group.getByText(MORE_YEARS_TEXT, { exact: true }).filter({ visible: true }).first();
+      if (await moreYears.isVisible().catch(() => false)) {
+        await moreYears.click({ timeout: 3_000 });
+        await page.waitForTimeout(600);
+        found = (await findYearGroup(page)) ?? found;
+      }
+    }
+    if (!found.years.includes(taxYear)) {
+      return { ok: false, clicked, reason: `the year filter does not offer ${taxYear} (it offers: ${found.years.join(', ') || 'no year'})` };
+    }
+    const choice = found.group.locator(FILTER_CHOICE).filter({ hasText: new RegExp(`^\\s*${taxYear}\\s*$`) }).first();
+    if (!(await choice.isVisible().catch(() => false))) {
+      // A group that shows its title only: a click on the title shows its choices.
+      await found.group.locator('.mail-filter-dialog > div').first().click({ timeout: 3_000 });
+      await page.waitForTimeout(400);
+    }
+    await pause(page, 1_000, 3_000);
+    clicked = true;
+    await choice.click({ timeout: 10_000 });
+    if (!(await waitChecked(page, choice))) {
+      return { ok: false, clicked, reason: `${taxYear} was clicked in the year filter and is not marked as chosen` };
+    }
+    await waitStableRows(page);
+    if (!(await toFirstPage(page))) {
+      return { ok: false, clicked, reason: `the list of ${taxYear} does not stand on its first page after the choice` };
+    }
+    logger.info('phoenix fetch: the tax year is chosen in the year filter', { taxYear, offered: found.years });
+    return { ok: true, clicked: true };
+  } catch (err) {
+    return { ok: false, clicked, reason: reasonOf(err) };
+  }
+}
+
+/**
+ * Puts the year group back on the choice that stands for every year (the
+ * choice of the group that is no year), and confirms it. False when it cannot
+ * be confirmed: the list on the page is then not known. Never throws.
+ */
+async function chooseAllYears(page: Page, pause: PhoenixPause): Promise<boolean> {
+  try {
+    const found = await findYearGroup(page);
+    if (!found) return false;
+    const index = found.labels.findIndex((label) => label !== '' && !/^\d{4}$/.test(label));
+    if (index < 0) return false;
+    const choice = found.group.locator(FILTER_CHOICE).nth(index);
+    if ((await choice.getAttribute('aria-checked')) !== 'true') {
+      await pause(page, 1_000, 3_000);
+      await choice.click({ timeout: 10_000 });
+      if (!(await waitChecked(page, choice))) return false;
+    }
+    await waitStableRows(page);
+    return true;
+  } catch (err) {
+    logger.warn('phoenix fetch: the year filter could not be put back on every year', { reason: reasonOf(err) });
+    return false;
+  }
+}
+
+/**
+ * Makes sure the list stands on its first page: true with no page bar (one
+ * page) or with the bar on page 1; else the number button "1" is clicked once
+ * and the bar is read again. False when the first page cannot be confirmed.
+ */
+async function toFirstPage(page: Page): Promise<boolean> {
+  const pager = await readPager(page);
+  if (pager.last === null || pager.current === 1) return true;
+  try {
+    await pageBar(page).locator('button').filter({ hasText: /^\s*1\s*$/ }).first().click({ timeout: 5_000 });
+  } catch {
+    return false;
+  }
+  const deadline = Date.now() + PAGE_FLIP_SETTLE_MS;
+  for (;;) {
+    if ((await readPager(page)).current === 1) return true;
+    if (Date.now() > deadline) return false;
+    await page.waitForTimeout(500);
+  }
+}
+
 /** The reports list's data rows (the first [role=row] is the header). */
 async function readRows(page: Page): Promise<PhoenixRow[]> {
   return (await page.locator('[role=row]').evaluateAll((rows) =>
@@ -457,18 +734,20 @@ function downloadControl(page: Page, row: SelectedPhoenixRow) {
 }
 
 /**
- * The facts of the page bar's number buttons, as the browser shows them: a
- * button whose whole text is a number and that carries the bar's text class
+ * The facts of the page's number buttons, as the browser shows them: a button
+ * whose whole text is a number and that carries the bar's text class
  * (`caption-1…`) itself or on an element inside it. For each: its number, its
- * border width, and whether it or an element inside it is bold. Empty when the
- * bar is absent (a single page). Which page is the current one is decided by
- * `pagerOf`, in code that a test can run.
+ * border width, whether it or an element inside it is bold, and whether it is
+ * a choice of the filter panel (a year choice is such a button too). Empty
+ * when the bar is absent (a single page). Which buttons are page buttons, and
+ * which page is the current one, is decided by `pagerOf`, in code that a test
+ * can run.
  */
 async function readPagerButtons(page: Page): Promise<PagerButton[]> {
   // Arrow functions only inside evaluate (tsx keepNames breaks named inner functions there).
   return (await page.locator('body').evaluate((body: any) => {
     const view = body.ownerDocument.defaultView;
-    const found: { number: number; borderWidth: number; bold: boolean }[] = [];
+    const found: { number: number; borderWidth: number; bold: boolean; inFilter: boolean }[] = [];
     for (const button of Array.from(body.querySelectorAll('button') as ArrayLike<any>)) {
       const text = String(button.textContent ?? '').trim();
       if (!/^\d+$/.test(text)) continue;
@@ -478,7 +757,8 @@ async function readPagerButtons(page: Page): Promise<PagerButton[]> {
         (el: any) =>
           /bold/i.test(String(el.getAttribute('class') ?? '')) || Number.parseInt(view.getComputedStyle(el).fontWeight, 10) >= 600,
       );
-      found.push({ number: Number(text), borderWidth: Number.parseFloat(view.getComputedStyle(button).borderWidth) || 0, bold });
+      const inFilter = button.getAttribute('role') === 'radio' || button.closest('app-mail-filter') !== null;
+      found.push({ number: Number(text), borderWidth: Number.parseFloat(view.getComputedStyle(button).borderWidth) || 0, bold, inFilter });
     }
     return found;
   })) as PagerButton[];
@@ -490,17 +770,35 @@ async function readPager(page: Page): Promise<{ current: number | null; last: nu
 }
 
 /**
- * Presses the page bar's NEXT control (the first arrow button in the bar — the
- * bar is RTL) and waits until the current page number moved past `from`.
+ * The page bar: the element that holds the number buttons. A number button
+ * carries the bar's text class itself or on an element inside it; a year
+ * choice of the filter panel does too, and comes first in the page, so a
+ * choice (`role="radio"`) is never taken for a page button.
+ */
+function pageBar(page: Page) {
+  return page
+    .locator('button.caption-1:not([role="radio"]), button:not([role="radio"]):has([class*="caption-1"])')
+    .filter({ hasText: /^\s*\d+\s*$/ })
+    .first()
+    .locator('xpath=..');
+}
+
+/**
+ * Moves the list to the page after `from` and waits until the current page
+ * number moved past `from`: a click on the number button of the next page,
+ * and, when the bar does not show that number, on the arrow that moves to
+ * higher numbers (the chevron-left icon — the bar is RTL; else the last
+ * button of the bar, where that arrow sits on the saved page of 2026-12-24).
  */
 async function flipToNextPage(page: Page, from: number): Promise<void> {
-  // Any number button of the bar: the class sits on the button or, for the current page, on an element inside it.
-  const anyNumber = page
-    .locator('button.caption-1, button:has([class*="caption-1"])')
-    .filter({ hasText: /^\s*\d+\s*$/ })
-    .first();
-  const bar = anyNumber.locator('xpath=..');
-  await bar.locator('button').first().click({ timeout: 10_000 });
+  const bar = pageBar(page);
+  const nextNumber = bar.locator('button').filter({ hasText: new RegExp(`^\\s*${from + 1}\\s*$`) }).first();
+  if ((await nextNumber.count()) > 0) {
+    await nextNumber.click({ timeout: 10_000 });
+  } else {
+    const arrow = bar.locator('button:has([class*="chevron-left"])').first();
+    await ((await arrow.count()) > 0 ? arrow : bar.locator('button').last()).click({ timeout: 10_000 });
+  }
   const deadline = Date.now() + PAGE_FLIP_SETTLE_MS;
   for (;;) {
     const pager = await readPager(page);

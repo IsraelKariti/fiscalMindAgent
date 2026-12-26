@@ -2044,9 +2044,19 @@ capability** — there is no accountant button.
   `tests/fetchedKinds.test.ts`, `tests/fundProductTitle.test.ts`,
   `tests/pdfText.test.ts` and `tests/fetchedRows.test.ts`) and
   `phoenix` (pension + study fund in one SMS-OTP login, openspec
-  `phoenix-fetch`: walks every page of my.fnx.co.il/mails/reports with the
-  page-bar buttons only — never the site's filters; the open page is the
-  button with the bold number, the pure `pagerOf` — and takes the rows of
+  `phoenix-fetch`: on my.fnx.co.il/mails/reports it chooses the tax year in
+  the site's year filter — that year only, after a click on "הצגת שנים
+  נוספות" when the year is not shown; the section and the type filters are
+  never used — and walks every page of that list with the page bar. The
+  filter only makes the list shorter: when it cannot be used, or the list of
+  the tax year gives no row to take, every page of the full list is walked
+  (`downloadFromReportsPage`, `chooseTaxYear`; the years of a filter group
+  are the pure `phoenixYearsOf`, and the three filter lists go to the trace,
+  `phoenixSiteLists`). The open page is the button with the bold number, the
+  pure `pagerOf`, which never counts a year choice of the filter panel as a
+  page button; the next page is reached by its number button, else by the
+  chevron-left arrow. The page code is checked on a synthetic page by
+  `scripts/phoenixYearFilterCheck.ts` (no account needed). It takes the rows of
   every תחום except health and dental (פנסיה → pension, השתלמות → study fund,
   any other sector → the kind `other`, `phoenixKindOfSector`) whose NAME
   carries the tax year, skipping

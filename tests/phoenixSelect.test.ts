@@ -4,6 +4,8 @@ import {
   choosePhoenixRows,
   pagerOf,
   phoenixKindOfSector,
+  phoenixSiteLists,
+  phoenixYearsOf,
   selectPhoenixRows,
   skippedDetailedPhoenixRows,
   type PhoenixRow,
@@ -156,6 +158,67 @@ describe('phoenix page bar', () => {
   it('is on the only page of a bar of one number, and has no pages without a bar', () => {
     assert.deepEqual(pagerOf([button(1)]), { current: 1, last: 1 });
     assert.deepEqual(pagerOf([]), { current: null, last: null });
+  });
+});
+
+// A year choice of the filter panel looks like a page button (a number, the
+// same text class, bold when chosen). On the saved page of the production
+// download of 2026-12-24 the page read "2026, 2025, 2024, 1, 2, 3, 11", so the
+// last page was 2026 and the walk could never end.
+describe('phoenix page bar next to the year filter', () => {
+  const pageButton = (number: number, bold = false) => ({ number, borderWidth: 0, bold });
+  const yearChoice = (number: number, bold = false) => ({ number, borderWidth: 0, bold, inFilter: true });
+
+  it('never counts a year choice as a page', () => {
+    const buttons = [yearChoice(2026), yearChoice(2025), yearChoice(2024), pageButton(1, true), pageButton(2), pageButton(3), pageButton(11)];
+    assert.deepEqual(pagerOf(buttons), { current: 1, last: 11 });
+  });
+
+  it('reads the current page when a year is chosen and bold too', () => {
+    const buttons = [yearChoice(2026), yearChoice(2025, true), yearChoice(2024), pageButton(1, true), pageButton(2)];
+    assert.deepEqual(pagerOf(buttons), { current: 1, last: 2 });
+  });
+
+  it('has no pages when the filtered list has no bar', () => {
+    assert.deepEqual(pagerOf([yearChoice(2026), yearChoice(2025, true), yearChoice(2024)]), { current: null, last: null });
+  });
+});
+
+// The year filter (openspec `phoenix-fetch`): the year group is the group of
+// the filter panel whose choices hold a year. The labels below are the saved
+// page of the production download of 2026-12-24.
+describe('phoenix filter panel', () => {
+  const SECTIONS = ['כל התחומים', 'חיים/פנסיה', 'ביטוח בריאות', 'גמל והשתלמות'];
+  const TYPES = ['כל הסוגים', 'דוחות', 'אישורי מס'];
+  const YEARS = ['כל השנים', '2026', '2025', '2024'];
+
+  it('reads the years of the year group, and none from the other groups', () => {
+    assert.deepEqual(phoenixYearsOf(YEARS), [2026, 2025, 2024]);
+    assert.deepEqual(phoenixYearsOf(SECTIONS), []);
+    assert.deepEqual(phoenixYearsOf(TYPES), []);
+  });
+
+  it('takes a label that is exactly four digits, with spaces around it', () => {
+    assert.deepEqual(phoenixYearsOf([' 2023 ', 'שנת 2022', '20255', '202', '']), [2023]);
+  });
+
+  it('gives one list per group for the trace, named by its title', () => {
+    assert.deepEqual(
+      phoenixSiteLists([
+        { title: 'תחום', labels: SECTIONS },
+        { title: 'סוג', labels: TYPES },
+        { title: 'שנה', labels: [...YEARS, ''] },
+      ]),
+      [
+        { list: 'תחום', options: SECTIONS },
+        { list: 'סוג', options: TYPES },
+        { list: 'שנה', options: YEARS },
+      ],
+    );
+  });
+
+  it('names a group with no title by its place', () => {
+    assert.deepEqual(phoenixSiteLists([{ title: ' ', labels: ['כל השנים', '2025'] }]), [{ list: 'סינון 1', options: ['כל השנים', '2025'] }]);
   });
 });
 

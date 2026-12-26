@@ -2,6 +2,7 @@ import type { FrameLocator, Page } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { logger } from '../util/logger.js';
 import { isDetailedReportName } from './reportNames.js';
+import { shotSelectOptions } from './optionShots.js';
 import {
   NoDocumentsOnSiteError,
   OtpRejectedError,
@@ -123,7 +124,9 @@ interface ReportRow {
  *    funds, פנסיה for pension reports — one round per kind, see
  *    SECTOR_OF_KIND), #repType (תקופה; שנתי = value '31/12/'), #repYear (שנה;
  *    value = the year string) — options picked by their visible label, NEVER
- *    by position. The
+ *    by position. Before the first round the options of each of the three
+ *    selects are recorded as a step picture (harel-07a/b/c-options-…, see
+ *    optionShots.ts); that picks nothing and runs no search. The
  *    selects have no change handlers: filtering runs server-side (getDimutTable
  *    AJAX), triggered by the app's חפש button (or its document-level Enter-key
  *    handler as fallback). The values are set, the search is triggered, and the
@@ -278,6 +281,12 @@ export const harelProvider: DocumentFetchProvider = {
     const reports = page.frameLocator('#quarter-reports');
     await waitForReportsApp(page, reports);
     await debugShot(page, 'harel-07-reports-app');
+
+    // The options of the three filter lists, one step picture each (openspec
+    // `fetch-step-evidence`). Nothing is picked and no search runs here.
+    await shotSelectOptions(page, reports.locator('#madorCurrentValue'), 'harel-07a-options-section');
+    await shotSelectOptions(page, reports.locator('#repType'), 'harel-07b-options-period');
+    await shotSelectOptions(page, reports.locator('#repYear'), 'harel-07c-options-year');
 
     // The תחום option per kind, by label; a kind with no option fails here,
     // listing the labels, before anything is filtered.

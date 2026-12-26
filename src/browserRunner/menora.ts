@@ -147,6 +147,9 @@ export function selectMenoraRows(rows: MenoraRow[], taxYear: number, seen: Set<s
  *    "פנסיה", "גמל והשתלמות", "ביטוח חיים", "ביטוח בריאות" — resets when the
  *    type changes. Year (multi, up to 3) li[role=checkbox][data-value=<year>]:
  *    renders only after a type is chosen, fixed range 2025 … 2005.
+ *    Each list is recorded as a step picture while it is open, before its
+ *    choice is clicked (menora-06a-options-report-type, -06b-options-sector,
+ *    -06c-options-year; openspec `fetch-step-evidence`).
  *    button#filter-box-submit "בצע סינון" → POST /personal/reports/api/v1/
  *    get-reports {years:[2018], businessLine:["Pension","SocialBenefit"],
  *    reportType:"Yearly-Short"} → {err:null, data:[{reportType, reportPeriod,
@@ -230,12 +233,15 @@ export const menoraProvider: DocumentFetchProvider = {
     // Report type: the short annual report. The menu closes on its own.
     await humanPause(page, 1_000, 3_000);
     await openSelect(page, 'reportType');
+    // The open list, as a step picture of its options (openspec `fetch-step-evidence`).
+    await debugShot(page, 'menora-06a-options-report-type');
     await page.locator(`${LISTBOX} li[role="option"][data-value="${REPORT_TYPE_VALUE}"]`).click({ timeout: PICKER_MS });
     await expectNativeValue(page, REPORT_TYPE_NATIVE, (v) => v === REPORT_TYPE_VALUE, 'report type');
 
     // Sectors: pension + gemel/study fund, never "כל התחומים" (it includes insurance).
     await humanPause(page, 1_000, 3_000);
     await openSelect(page, 'businessLines');
+    await debugShot(page, 'menora-06b-options-sector');
     for (const label of SECTOR_LABELS) {
       await page.locator(`${LISTBOX} li[role="checkbox"][data-value="${label}"]`).click({ timeout: PICKER_MS });
       await page.waitForTimeout(300);
@@ -261,6 +267,7 @@ export const menoraProvider: DocumentFetchProvider = {
       .first()
       .waitFor({ state: 'visible', timeout: PICKER_MS })
       .catch(() => undefined);
+    await debugShot(page, 'menora-06c-options-year');
     const years =(await page.locator(`${LISTBOX} li[role="checkbox"]`).allTextContents()).map((t) => t.trim());
     if (!years.includes(year)) {
       await page.keyboard.press('Escape').catch(() => undefined);

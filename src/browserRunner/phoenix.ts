@@ -137,9 +137,15 @@ export function skippedDetailedPhoenixRows(rows: PhoenixRow[], taxYear: number, 
  * 4. Download: clicking the row's download control POSTs
  *    /api/v1/info/document/document-content and then saves a normal browser
  *    download named "<report name>.pdf" — captured via the download event.
- * 5. The side filters (תחום / סוג / שנה, "הצגת שנים נוספות") exist but are NOT
- *    used: the owner wants the walk to depend on the page bar only, and the
- *    year to come from the report name only.
+ * 5. The side filters exist but are NOT used: the owner wants the walk to
+ *    depend on the page bar only, and the year to come from the report name
+ *    only. They are three `app-mail-filter` elements, one per group (תחום /
+ *    סוג / שנה), each a title and its choices as button[role=radio] (seen
+ *    2026-12-24: all three groups show their choices; the year group shows
+ *    "כל השנים" and three years, and a link "הצגת שנים נוספות" for the older
+ *    ones). Their options are recorded once as a step picture
+ *    (phoenix-06a-options-filters, see shotPhoenixFilters): the older years
+ *    are shown first, and no choice is ever clicked.
  */
 export const phoenixProvider: DocumentFetchProvider = {
   id: 'phoenix',
@@ -208,6 +214,7 @@ export const phoenixProvider: DocumentFetchProvider = {
     // never came — that is a site/runner failure, not "no documents".
     await page.locator('[role=row]').nth(1).waitFor({ state: 'visible', timeout: 60_000 });
     await debugShot(page, 'phoenix-06-reports-list');
+    await shotPhoenixFilters(page);
 
     const docs: FetchedDocument[] = [];
     let previousRows: PhoenixRow[] | null = null;
@@ -293,6 +300,59 @@ function otpDialog(page: Page) {
 /** The code dialog's input: the one marked for one-time codes (6 digits, `fnx-mfa-otp-input`). */
 function otpInput(page: Page) {
   return otpDialog(page).locator('input[autocomplete="one-time-code"], input.fnx-mfa-otp-input').filter({ visible: true }).first();
+}
+
+/** One group of the side filters: a title and its choices. */
+const FILTER_GROUP = 'app-mail-filter';
+/** A choice of a filter group. Only counted here — a choice is never clicked. */
+const FILTER_CHOICE = 'button[role="radio"]';
+const MORE_YEARS_TEXT = 'הצגת שנים נוספות';
+
+/**
+ * Records one step picture of the side filters with every option showing
+ * (openspec `fetch-step-evidence`). A group that shows no choice is opened by
+ * a click on its title, and the link that shows the older years is clicked
+ * when it is there. No choice is clicked, so the list of reports stays as it
+ * is; the rows are compared before and after, and a difference is logged.
+ * Never throws: a failed click or a failed picture is logged and the download
+ * goes on.
+ */
+export async function shotPhoenixFilters(page: Page): Promise<void> {
+  try {
+    const before = await readRows(page);
+    const groups = page.locator(FILTER_GROUP);
+    const count = await groups.count();
+    if (count === 0) logger.warn('phoenix fetch: no filter group on the reports page, nothing to picture');
+    for (let i = 0; i < count; i++) {
+      const group = groups.nth(i);
+      if ((await group.locator(FILTER_CHOICE).filter({ visible: true }).count()) > 0) continue;
+      try {
+        await group.locator('.mail-filter-dialog > div').first().click({ timeout: 3_000 });
+        await page.waitForTimeout(400);
+      } catch (err) {
+        logger.warn('phoenix fetch: a closed filter group did not open for its picture', { group: i + 1, reason: reasonOf(err) });
+      }
+    }
+    const moreYears = page.locator(FILTER_GROUP).getByText(MORE_YEARS_TEXT, { exact: true }).filter({ visible: true }).first();
+    if (await moreYears.isVisible().catch(() => false)) {
+      try {
+        await moreYears.click({ timeout: 3_000 });
+        await page.waitForTimeout(600);
+      } catch (err) {
+        logger.warn('phoenix fetch: the link of the older years did not open for the picture', { reason: reasonOf(err) });
+      }
+    }
+    await debugShot(page, 'phoenix-06a-options-filters');
+    if (!sameRows(before, await readRows(page))) {
+      logger.warn('phoenix fetch: the list of reports changed while the filters were pictured');
+    }
+  } catch (err) {
+    logger.warn('phoenix fetch: the filters could not be pictured', { reason: reasonOf(err) });
+  }
+}
+
+function reasonOf(err: unknown): string {
+  return err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300);
 }
 
 /** The reports list's data rows (the first [role=row] is the header). */

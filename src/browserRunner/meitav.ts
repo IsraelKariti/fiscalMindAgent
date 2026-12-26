@@ -173,7 +173,8 @@ export function skippedDetailedMeitavTitles(rows: MeitavRow[], taxYear: number):
  * KupaName, account, Statementid, ReportName, ReportEngUrl, SugDoch}]}]); the
  * year picker filters in the page. input#selectYear is an MUI Autocomplete
  * (default = the latest year; options #selectYear-listbox [role=option] —
- * only the years the account has reports for: 2026, 2023 … 2018 observed);
+ * only the years the account has reports for: 2026, 2023 … 2018 observed; the
+ * open list is recorded as the step picture meitav-06a-options-year);
  * input#selectIdentity is a disabled identity picker. One card per product
  * (header = KupaName, "פנסיה" observed, then "מספר חשבון 18-…"), rows
  * div.reportsList > ul > li (img icon + span title, React onClick on the li).
@@ -293,6 +294,8 @@ export const meitavProvider: DocumentFetchProvider = {
 
     // The picker lists only the years with reports: a missing year is "nothing for that year".
     const years = await openYearPicker(page);
+    // The open list, as a step picture of its options (openspec `fetch-step-evidence`).
+    await debugShot(page, 'meitav-06a-options-year');
     if (!years.includes(year)) {
       await page.keyboard.press('Escape').catch(() => undefined);
       logger.info('meitav fetch: tax year not offered by the year picker', { year, years });

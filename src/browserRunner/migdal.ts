@@ -1,5 +1,6 @@
 import type { Download, Page, Request } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
+import { shotSelectOptions } from './optionShots.js';
 import { logger } from '../util/logger.js';
 import {
   NoDocumentsOnSiteError,
@@ -176,7 +177,11 @@ export function selectMigdalRows(
  *    "תהליך הפקת האישור הסתיים בהצלחה" for one; per row two
  *    a[aria-label="להורדת המסמך"] (title link + PDF icon); empty answer "לא
  *    מצאנו נתונים לתצוגה". Year rule: the tax year when offered, else "כל
- *    השנים" with rows kept by the year in their title.
+ *    השנים" with rows kept by the year in their title. The options of each
+ *    list are recorded as a step picture (see optionShots.ts): the type list
+ *    once (migdal-06a-options-report-type), the product list once per report
+ *    type (migdal-06b-options-product-<n>), the year list the first time it
+ *    shows (migdal-06c-options-year). A picture picks nothing.
  * 3. Download: clicking the title link POSTs imagedocumentinfo + imagedocument
  *    and saves a normal browser download "<title>.pdf" — captured via the
  *    download event. No popup, no new tab.
@@ -262,6 +267,10 @@ export const migdalProvider: DocumentFetchProvider = {
     await page.goto(REPORTS_URL, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.locator(TYPE_SELECT).waitFor({ state: 'visible', timeout: 60_000 });
     await debugShot(page, 'migdal-06-reports-page');
+    // The options of the report type list, as a step picture (openspec
+    // `fetch-step-evidence`). The product and year lists get theirs in runRound.
+    await shotSelectOptions(page, page.locator(TYPE_SELECT), 'migdal-06a-options-report-type');
+    const optionShots: OptionShotsTaken = { productTypes: [], year: false };
 
     const docs: FetchedDocument[] = [];
     const seen = new Set<string>();
@@ -270,7 +279,7 @@ export const migdalProvider: DocumentFetchProvider = {
       // The worker always sends every key (takesAllDocuments); honouring the
       // list here keeps the runner correct should that ever change.
       if (!wanted.has(round.kind)) continue;
-      const outcome = await runRound(page, round, taxYear, seen, docs, i + 1);
+      const outcome = await runRound(page, round, taxYear, seen, docs, i + 1, optionShots);
       if (outcome !== 'no_product') answeredRounds++;
     }
 
@@ -388,6 +397,16 @@ async function optionLabels(page: Page, selector: string): Promise<string[]> {
 }
 
 /**
+ * Which option pictures a download already took (openspec
+ * `fetch-step-evidence`): the product list once per report type (the site
+ * loads another product list for each type), the year list once.
+ */
+interface OptionShotsTaken {
+  productTypes: string[];
+  year: boolean;
+}
+
+/**
  * One annual-report filter round (openspec `migdal-fetch`): type and product
  * by label, the year by chooseYearOption, search, then download the rows of
  * the tax year. 'no_product' = the site offers no such product for this report
@@ -402,6 +421,7 @@ async function runRound(
   seen: Set<string>,
   docs: FetchedDocument[],
   roundNumber: number,
+  optionShots: OptionShotsTaken,
 ): Promise<'rows' | 'empty' | 'no_product' | 'no_year'> {
   const tag = `${round.typeLabel} / ${round.productLabel}`;
   await humanPause(page, 1_000, 4_000);
@@ -411,6 +431,12 @@ async function runRound(
   // The product list reloads per type from the server; wait for it to hold
   // more than its placeholder, then look for the round's product.
   const products = await waitForProductOptions(page);
+  // The product list of this report type, pictured once — also when it does
+  // not offer the round's product.
+  if (!optionShots.productTypes.includes(round.typeLabel)) {
+    optionShots.productTypes.push(round.typeLabel);
+    await shotSelectOptions(page, page.locator(PRODUCT_SELECT), `migdal-06b-options-product-${optionShots.productTypes.length}`);
+  }
   if (!products.includes(round.productLabel)) {
     logger.info('migdal fetch: product not offered for this report type', { round: tag, products });
     return 'no_product';
@@ -427,6 +453,11 @@ async function runRound(
     await page.locator(SEARCH_BUTTON).click();
     await primed;
     await page.locator(YEAR_SELECT).waitFor({ state: 'visible', timeout: OPTIONS_LOAD_MS });
+  }
+  // The year list, pictured the first time it shows.
+  if (!optionShots.year) {
+    optionShots.year = true;
+    await shotSelectOptions(page, page.locator(YEAR_SELECT), 'migdal-06c-options-year');
   }
   // The tax year when offered, else "כל השנים" — never another year.
   const years = await optionLabels(page, YEAR_SELECT);

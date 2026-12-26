@@ -47,6 +47,11 @@ const DOWNLOAD_TIMEOUT_MS = 30_000;
  * reCAPTCHA that human-style typing + the webdriver mask (launch.ts) passes.
  * Selectors track its Hebrew UI and are the brittle part; several inputs have no
  * id/name and are reached by placeholder text.
+ *
+ * Reports page: per tab (פנסיה / גמל) the year list is opened, recorded as a
+ * step picture of its options (as-06a-options-year-<key>, see selectYear), the
+ * tax year is picked when it is not already chosen, and the short annual
+ * report of that year is downloaded.
  */
 export const altshulerShahamProvider: DocumentFetchProvider = {
   id: 'altshuler_shaham',
@@ -186,7 +191,7 @@ async function downloadTabReport(
   await page.waitForTimeout(1_500);
 
   // Year selector is an Angular Material select: open it, then pick the year.
-  if (!(await selectYear(page, year))) return { skipped: 'year_not_offered' };
+  if (!(await selectYear(page, year, key))) return { skipped: 'year_not_offered' };
   await debugShot(page, `as-07-${key}-year-selected`);
 
   // The target report; clicking it triggers a browser download of the PDF.
@@ -232,15 +237,31 @@ async function dismissMarketingPopup(page: Page): Promise<void> {
 }
 
 /**
- * Sets the Angular Material year select to `year` (idempotent — a no-op if
- * already selected). False when the select does not offer the year: the open
- * list is then closed, so the next tab can be clicked.
+ * Sets the Angular Material year select to `year` (idempotent — nothing is
+ * picked if it is already selected). False when the select does not offer the
+ * year: the open list is then closed, so the next tab can be clicked.
+ *
+ * The open list is recorded as a step picture of its options, once per tab
+ * (`as-06a-options-year-<key>`, openspec `fetch-step-evidence`). So the list is
+ * opened also when the tax year is already chosen: it is then closed again
+ * with no choice made, and a list that does not open only skips the picture.
  */
-async function selectYear(page: Page, year: string): Promise<boolean> {
+async function selectYear(page: Page, year: string, key: string): Promise<boolean> {
   const current = (await page.locator('mat-select .mat-select-value-text').first().textContent().catch(() => ''))?.trim();
-  if (current === year) return true;
+  if (current === year) {
+    try {
+      await page.locator('mat-select').first().click({ timeout: 5_000 });
+      await page.waitForTimeout(600);
+      await debugShot(page, `as-06a-options-year-${key}`);
+    } catch (err) {
+      logger.warn('altshuler fetch: the year list did not open for its picture', { key, reason: err instanceof Error ? err.message.slice(0, 300) : String(err) });
+    }
+    await closeYearList(page, key);
+    return true;
+  }
   await page.locator('mat-select').first().click();
   await page.waitForTimeout(600);
+  await debugShot(page, `as-06a-options-year-${key}`);
   const picked = await page
     .locator('mat-option, [role="option"]')
     .filter({ hasText: new RegExp(`^\\s*${year}\\s*$`) })
@@ -254,6 +275,23 @@ async function selectYear(page: Page, year: string): Promise<boolean> {
   }
   await page.waitForTimeout(2_000); // let the document list re-render for the year
   return true;
+}
+
+/**
+ * Closes the year list that was opened only for its picture: Escape, as a
+ * person would, with no choice made. A list that still shows is logged (the
+ * next click would then wait on it).
+ */
+async function closeYearList(page: Page, key: string): Promise<void> {
+  const option = page.locator('mat-option, [role="option"]').filter({ visible: true }).first();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (!(await option.isVisible().catch(() => false))) return;
+    await page.keyboard.press('Escape').catch(() => undefined);
+    await page.waitForTimeout(400);
+  }
+  if (await option.isVisible().catch(() => false)) {
+    logger.warn('altshuler fetch: the year list stayed open after its picture', { key });
+  }
 }
 
 /** Clicks (via `trigger`) and returns the single PDF that click downloads. */

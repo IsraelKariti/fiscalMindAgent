@@ -83,7 +83,7 @@ In a client's documents tab, a viewer SHALL be able to open a file in the viewer
 - **THEN** the file opens in the in-app viewer as it would for the accountant
 
 ### Requirement: A viewer cannot change anything
-Apart from the conversation-flow actions (pause, resume, send now, retry send, retry or regenerate a draft), the server SHALL refuse every request from a viewer that would change data: adding, editing or deleting a client, changing a client's WhatsApp setting or due date, acting on a document row, adding a document, approving a draft under admin review, changing settings or connections, and managing the staff list. The refusal SHALL be an "access is read-only" error that changes nothing. The workspace SHALL NOT show a viewer any of those controls; where the accountant sees such a control, the viewer sees nothing in its place.
+Apart from the conversation-flow actions (pause, resume, send now, retry send, retry or regenerate a draft), the server SHALL refuse every request from a viewer that would change data: adding, editing or deleting a client, changing a client's WhatsApp setting or due date, acting on a document row, approving a draft under admin review, changing settings or connections, and managing the staff list. The refusal SHALL be an "access is read-only" error that changes nothing. The workspace SHALL NOT show a viewer any of those controls; where the accountant sees such a control, the viewer sees nothing in its place.
 
 #### Scenario: Delete request from a viewer
 - **WHEN** a request to delete a client arrives under a viewer's session
@@ -99,7 +99,7 @@ Apart from the conversation-flow actions (pause, resume, send now, retry send, r
 
 #### Scenario: Client screen for a viewer
 - **WHEN** a viewer opens a client
-- **THEN** there is no edit or delete control, no WhatsApp toggle, no due-date edit, no approve-draft control, and the document rows show no actions menu and no add-document control, while the pause, resume, send now, retry and regenerate controls appear where the accountant would see them
+- **THEN** there is no edit or delete control, no WhatsApp toggle, no due-date edit, no approve-draft control, and the document rows show no actions menu, while the pause, resume, send now, retry and regenerate controls appear where the accountant would see them
 
 #### Scenario: Sidebar for a viewer
 - **WHEN** a viewer looks at the client list

@@ -21,7 +21,7 @@
 ## 4. Documentation
 
 - [x] 4.1 Update the Phoenix paragraph of `docs/agents.md` and point 5 of the header comment of `src/browserRunner/phoenix.ts`: the year filter is used, the section and type filters are not; verify that neither text still says "never the site's filters"
-- [ ] 4.2 Update the Phoenix site page in Notion and its card on the hub (read `STYLE.md` first): the step of the year choice and the fallback to the full list; verify by reading the page after the edit
+- [x] 4.2 Update the Phoenix site page in Notion and its card on the hub (read `STYLE.md` first): the step of the year choice and the fallback to the full list; verify by reading the page after the edit
 
 ## 5. Deploy and live check (owner)
 

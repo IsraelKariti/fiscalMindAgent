@@ -350,6 +350,18 @@ The text inside a diagram must be easy to read without zooming.
   a real download (admin route `/api/admin/document-fetch/<sessionId>/evidence`),
   or from the screenshots of the site in past conversations (the user asked
   to search them, 2026-12-25).
+  How the code picks the file (2026-12-26, the user asked): every site page
+  has one card "איך הקוד בוחר איזה קובץ להוריד" in the "האתר" tab, right
+  after the card of the reports screen. It lists each choice the code makes,
+  in order (the tab or section, the year, the report), with the exact text
+  the code looks for, and under each choice the screenshot of the screen
+  where that choice is made. It ends with a gray label "מה הקוד לא רואה".
+  The same card, without the pictures, also sits in the "כללים" tab.
+  Every list of choices in that card (report type, section, product, year)
+  shows ALL its options as a bullet list, one option per bullet, never a
+  sample inside a sentence (2026-12-26, the user asked). The bullet of an
+  option the code picks says so in bold. When the exact text of an option is
+  not known, the bullet says that the text was not recorded.
   Before the upload, cover every detail of the client (ID number, phone,
   name, email, address, SMS code, account number, balance) with a dark box
   that reads "hidden", cut the site footer off, and look at every covered
@@ -388,6 +400,13 @@ The text inside a diagram must be easy to read without zooming.
   נבנה" or "סטטוס: עדיין לא נבנה", hub words "נבנה", "לא נצפה", "לא נבנה".
   Simple Hebrew, short sentences. Code names, file names and addresses stay
   as they are. Keep these pages in Hebrew on every later edit.
+  A topic that covers all the sites (2026-12-25, the user asked) is one more
+  child page of the hub, in Hebrew, with the shape of rule 0. Its card sits
+  alone at the top of the hub, above the site cards, as a `yellow_bg` card
+  with the page link as title and one gray line per main point. First such
+  page: "האתגרים בהורדת מסמכים מאתרי הקופות" (two pension funds at one
+  company; where the paragraph "אישור מס להצהרת הון" sits on each site). It
+  states only what was seen in real downloaded files, with no client detail.
 - **An LLM call page describes the call only**: what the model reads, the
   input, the output, the schema, and the fields per type. It does not list
   the checks or what happens after the gate. It links to the gate with one

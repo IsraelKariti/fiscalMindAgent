@@ -1204,7 +1204,7 @@ async function loadPlanningContext(ctx: AgentContext): Promise<PlanRun> {
   const documents = await clientDocuments.listForClient(clientId);
   const files = await clientFiles.listForClient(clientId);
   const waState = await loadWaChannelOrThrow(client, now, agentType);
-  const documentFetchContexts = await loadDocumentFetchContexts(client, documents, waState, lastInboundWhatsAppAt(history));
+  const documentFetchContexts = await loadDocumentFetchContexts(client, documents, waState, lastInboundWhatsAppAt(history), profile);
   const intake = buildIntakeState(client, history, documents, files);
   const questions = await teamQuestions.listForClient(clientId);
   return {
@@ -1330,7 +1330,7 @@ async function buildPlannerPrompt(run: PlanRun): Promise<Prompt> {
     run.teamQuestions,
     // The fetch sites a company answer would unlock for each row that names
     // no company (openspec `item-company-clarification`).
-    await sitesForUnnamedRows(client, documents, waState),
+    await sitesForUnnamedRows(client, documents, waState, run.profile),
     { profile: run.profile, questionnaire: questionnaireForPrompt(run) },
   );
   return prompt;

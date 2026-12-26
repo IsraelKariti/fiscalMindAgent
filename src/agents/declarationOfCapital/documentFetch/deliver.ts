@@ -25,9 +25,20 @@ import { verifyBatchAndReplan } from '../../declarationOfCapital/verifyDocument.
 import type { VerificationTarget } from '../../declarationOfCapital/verifyBatchRules.js';
 import { cutPdfPages } from '../pdfPages.js';
 import { isOneRun, pageRunsText } from '../pageRuns.js';
-import { productReadDetail, resolveFetchedKinds, type FetchedProductReader } from './fetchedKinds.js';
+import { DECLARATION_OF_CAPITAL } from '../agentType.js';
+import { isLeftOut, productReadDetail, resolveFetchedKinds, type FetchedProductReader } from './fetchedKinds.js';
 import { fetchedProductReader } from './fetchedProductReader.js';
-import { fetchedTargetRow, fundPartTargetRow, modelNamedFundRow, planFetchedRows, planFundPartRows, readNamedRow } from './fetchedRows.js';
+import {
+  fetchedTargetRow,
+  fundPartTargetRow,
+  modelNamedFundRow,
+  pensionFundTargetRow,
+  planFetchedRows,
+  planFundPartRows,
+  readNamedRow,
+} from './fetchedRows.js';
+import { filesFilteredDetail, keepCapitalDeclarationFiles } from './keepCapitalDeclarationFiles.js';
+import { pensionFundOfText } from './pensionFundOfText.js';
 import {
   cutFetchedByFund,
   fileSplitDetail,
@@ -38,8 +49,16 @@ import {
   type FundDelivery,
   type FundFileRead,
 } from './fundParts.js';
-import { getProviderSpec, typeOwnsFetched } from './providers.js';
-import { sanitizeFilename, type FetchedDocument } from './types.js';
+import { getProviderSpec, MANAGERS_INSURANCE_KIND, OTHER_KIND, specForProfile, typeOwnsFetched } from './providers.js';
+import {
+  failedSearchesOf,
+  NO_DOCUMENTS_ERROR_PREFIX,
+  NoDocumentsOnSiteError,
+  sanitizeFilename,
+  siteListsDetail,
+  siteListsOf,
+  type FetchedDocument,
+} from './types.js';
 import type { DocumentFetchSessionRow } from '../../../db/queries/documentFetchSessions.js';
 
 /**
@@ -57,9 +76,16 @@ import type { DocumentFetchSessionRow } from '../../../db/queries/documentFetchS
  * is possession of a phone number (recyclable, stealable), so the documents
  * ride the independent email channel while only the confirmation text goes
  * to the WhatsApp conversation the fetch ran in.
+ *
+ * Not every downloaded file is delivered (openspec `document-fetch`): a site
+ * that keeps only capital declaration files drops every file without the words
+ * "אישור מס להצהרת הון" first (`keepCapitalDeclarationFiles`), and the product
+ * read then leaves out a file that is no document of the list (`isLeftOut`).
+ * Such a file is never stored. When no file remains, the delivery ends with
+ * the "no documents on the site" outcome (NoDocumentsOnSiteError).
  */
-export async function deliver(session: DocumentFetchSessionRow, client: ClientRow, fetched: FetchedDocument[]): Promise<void> {
-  if (fetched.length === 0) throw new Error(`document fetch: nothing to deliver for session ${session.id}`);
+export async function deliver(session: DocumentFetchSessionRow, client: ClientRow, downloaded: FetchedDocument[]): Promise<void> {
+  if (downloaded.length === 0) throw new Error(`document fetch: nothing to deliver for session ${session.id}`);
   const sender = client.agent_instance_id ? await waSenders.getByInstanceId(client.agent_instance_id) : null;
   if (!sender || !client.wa_phone) {
     throw new Error('cannot deliver tax documents: client is not WhatsApp-reachable');
@@ -76,9 +102,77 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     });
   }
 
-  const spec = getProviderSpec(session.provider);
   const clientDocs = await clientDocuments.listForClient(client.id);
   const profile = await profileOfClient(client);
+  // Managers insurance is a product of the download only for a client whose
+  // own list has that type (openspec `document-fetch`): for any other agent
+  // type the provider is described without it.
+  const spec = specForProfile(getProviderSpec(session.provider), profile);
+
+  /** The text of a downloaded file, read once: the filter, the product read and the fund read all ask for it. */
+  const texts = new Map<Buffer, Promise<string>>();
+  const textOf = (doc: FetchedDocument): Promise<string> => {
+    let text = texts.get(doc.buffer);
+    if (!text) {
+      text = pdfText(doc.buffer);
+      // Each reader handles a failed read itself; this keeps a read nobody awaits from being reported as unhandled.
+      text.catch(() => undefined);
+      texts.set(doc.buffer, text);
+    }
+    return text;
+  };
+
+  // The searches of the download that failed after earlier searches delivered
+  // files (openspec `migdal-fetch`): the files are delivered, and the failed
+  // searches are written on the delivery step below.
+  const failedSearches = failedSearchesOf(downloaded);
+  if (failedSearches.length > 0) {
+    logger.warn('document fetch: some searches of the download failed, delivering the files of the others', {
+      clientId: client.id,
+      sessionId: session.id,
+      failedSearches,
+    });
+  }
+
+  // The lists of choices the runner read on the reports page, with every
+  // option (openspec `document-fetch`, "the lists a site showed stay in the
+  // trace"). They are written once, on the first step this delivery writes
+  // about the downloaded files: the filter step when the site filters (that
+  // step is written also when no file is kept), else the delivery step.
+  const siteLists = siteListsDetail(siteListsOf(downloaded));
+  let siteListsWritten = false;
+
+  // A site that keeps only capital declaration files (openspec `document-fetch`):
+  // code reads the text of every downloaded file first, and a file without the
+  // words "אישור מס להצהרת הון" leaves the delivery here — before any model
+  // reads it and before anything is stored. The words name the certificate of
+  // the capital declaration, so the rule runs for a client of that agent only.
+  let fetched = downloaded;
+  if (spec.keepsOnlyCapitalDeclarationFiles && profile.agentType === DECLARATION_OF_CAPITAL) {
+    const filtered = await keepCapitalDeclarationFiles(downloaded, textOf);
+    recordAudit({
+      actorType: 'system',
+      action: 'document_fetch.files_filtered',
+      agentInstanceId: client.agent_instance_id,
+      clientId: client.id,
+      targetType: 'document_fetch_session',
+      targetId: session.id,
+      detail: { ...filesFilteredDetail(spec.id, client.name, filtered.decisions), ...siteLists },
+    });
+    siteListsWritten = true;
+    logger.info('document fetch: downloaded files filtered by the capital declaration certificate', {
+      clientId: client.id,
+      sessionId: session.id,
+      kept: filtered.kept.length,
+      dropped: downloaded.length - filtered.kept.length,
+    });
+    if (filtered.kept.length === 0) {
+      throw new NoDocumentsOnSiteError(
+        `${NO_DOCUMENTS_ERROR_PREFIX}: none of the ${downloaded.length} downloaded files holds the capital declaration certificate`,
+      );
+    }
+    fetched = filtered.kept;
+  }
 
   // The product read (openspec `harel-provident-fund-kind`,
   // `phoenix-provident-fund-kind`): a site group that holds two products (the
@@ -87,14 +181,19 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   // kinds corrected here — before any list item is chosen and before the
   // confirmation names the products. Code reads first, from the text of the
   // file; a model call reads only what code could not decide. A read that
-  // fails keeps the runner's kind.
+  // fails keeps the runner's kind. A file whose place on the site says nothing
+  // (the kind `other`) is decided the same way, and is left out when the read
+  // names no product of the provider (openspec `document-fetch`).
   const productRead = await resolveFetchedKinds(
     spec,
     fetched,
     fetchedProductReader(client, session.tax_year, clientDocs, profile),
     profile.fetchTypeKey,
-    (doc) => pdfText(doc.buffer),
+    textOf,
   );
+  // The files the read left out are in the trace step only: they are not
+  // stored, not attached, and not counted in the texts.
+  const readDocs = productRead.docs.filter((doc) => !isLeftOut(doc));
   // The fund parts (openspec `altshuler-file-split-by-fund`): a site that gives
   // one file for several funds (Altshuler Shaham) cannot say which funds a file
   // holds, so each file is read page by page from its printed titles, and a
@@ -106,25 +205,18 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   const fund = fundSpec
     ? await readFundDelivery(fetched, fetchedProductReader(client, session.tax_year, clientDocs, profile))
     : null;
-  const docs = fund ? fund.parts : productRead.docs;
-  const productReadStep = productReadDetail(spec.id, client.name, productRead.accounts, (account) => {
-    // The item the account's read named, by the same function that files its documents.
-    const type = spec.documents.find((t) => t.key === account.kind);
-    const read = account.decidedFrom
-      ? { source: account.decidedFrom, title: account.title, matchedDocumentId: account.matchedDocumentId }
-      : null;
-    return type ? (readNamedRow(type, { productRead: read }, clientDocs)?.name ?? null) : null;
-  });
-  if (productReadStep) {
-    recordAudit({
-      actorType: 'system',
-      action: 'document_fetch.product_read',
-      agentInstanceId: client.agent_instance_id,
-      clientId: client.id,
-      targetType: 'document_fetch_session',
-      targetId: session.id,
-      detail: productReadStep,
-    });
+  const docs = fund ? fund.parts : readDocs;
+  // Which of the client's two pension funds a pension file is (openspec
+  // `document-fetch`): read from the file, for a site that gives one file per
+  // fund, and only when the list holds two pension items of the site to choose
+  // between.
+  if (!fundSpec) {
+    for (const doc of docs) {
+      const type = spec.documents.find((t) => typeOwnsFetched(t, doc));
+      if (!type || type.catalogTypeKey !== 'pension_provident') continue;
+      if (clientDocs.filter((row) => row.status !== 'retired' && row.status !== 'not_required' && type.matchesRequiredDocument(row)).length < 2) continue;
+      doc.pensionFund = await textOf(doc).then(pensionFundOfText, () => null);
+    }
   }
   const single = docs.length === 1;
 
@@ -141,20 +233,6 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     ...rowPlans.flatMap((p) => p.docIndexes),
     ...fundPlans.flatMap((p) => p.instances.flatMap((i) => i.partIndexes)),
   ]);
-
-  // Confirmation text first, so a timeline row exists to hang the files off of
-  // (the prompt transcript groups files by their message_id).
-  const message = await sendWhatsAppTextAndRecord(client.id, {
-    from: sender.phone_number,
-    to: client.wa_phone,
-    body: spec.delivery.waConfirmation(
-      docs,
-      canEmail,
-      fundSpec ? fundPlans.flatMap((p) => p.instances.map((i) => i.product)) : rowPlans.map((p) => p.kind),
-    ),
-    reasoning: `document fetch delivered (session ${session.id}, ${docs.length} document${single ? '' : 's'})`,
-    agentInstanceId: client.agent_instance_id,
-  });
 
   // Resolve which pending checklist item each fetched file satisfies. A session
   // may cover several document types (Altshuler pension + study fund); each file
@@ -176,14 +254,65 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
       const named = modelNamedFundRow(fundFileOfPart.get(docs.indexOf(doc))?.modelRead ?? null, clientDocs, fundSpec.itemProduct);
       const tabType = spec.documents.find((t) => t.key === doc.kind);
       const byTab = tabType ? fetchedTargetRow(tabType, doc, liveDocs) : null;
-      return (named ?? byTab)?.id ?? session.client_document_id;
+      // A file of a tab nobody has seen never falls back to the session's item, which is a fund of a known tab.
+      return (named ?? byTab)?.id ?? (doc.kind === OTHER_KIND ? null : session.client_document_id);
     }
-    const type = spec.documents.find((t) => activeKeys.includes(t.key) && typeOwnsFetched(t, doc));
+    // A kind the product read decided is a type of the provider also when the
+    // session did not name its key (a session opened before the type existed).
+    const type = spec.documents.find((t) => (activeKeys.includes(t.key) || Boolean(doc.productRead)) && typeOwnsFetched(t, doc));
     // The item the product read named comes first (two items of one kind at
-    // the same site); otherwise the choice by kind, as for every other file.
-    const match = type ? (readNamedRow(type, doc, clientDocs) ?? fetchedTargetRow(type, doc, clientDocs)) : null;
-    return match?.id ?? session.client_document_id;
+    // the same site), then the item of the file's own pension fund (two pension
+    // funds at the same site); otherwise the choice by kind, as for every other file.
+    const match = type
+      ? (readNamedRow(type, doc, clientDocs) ?? pensionFundTargetRow(type, doc, clientDocs) ?? fetchedTargetRow(type, doc, clientDocs))
+      : null;
+    // A managers insurance file never falls back to the session's item, which may be a pension fund.
+    return match?.id ?? (doc.kind === MANAGERS_INSURANCE_KIND ? null : session.client_document_id);
   };
+
+  // The trace step of the product read: every account whose files were read,
+  // what was decided, and where the files go — the item chosen by the same
+  // function that files them, the item this delivery creates, or "left out".
+  const productReadStep = productReadDetail(spec.id, client.name, productRead.accounts, (account) => {
+    if (fundSpec) return null;
+    const doc = productRead.docs[account.docIndexes[0]!]!;
+    const plan = rowPlans.find((p) => p.docIndexes.includes(docs.indexOf(doc)));
+    if (plan) return { name: plan.name, created: true };
+    const itemId = targetDocIdFor(doc);
+    const item = itemId ? clientDocs.find((row) => row.id === itemId) : null;
+    return item ? { name: item.name, created: false } : null;
+  });
+  if (productReadStep) {
+    recordAudit({
+      actorType: 'system',
+      action: 'document_fetch.product_read',
+      agentInstanceId: client.agent_instance_id,
+      clientId: client.id,
+      targetType: 'document_fetch_session',
+      targetId: session.id,
+      detail: productReadStep,
+    });
+  }
+  if (docs.length === 0) {
+    throw new NoDocumentsOnSiteError(
+      `${NO_DOCUMENTS_ERROR_PREFIX}: none of the ${fetched.length} downloaded files is a document of the client's list`,
+    );
+  }
+
+  // Confirmation text first, so a timeline row exists to hang the files off of
+  // (the prompt transcript groups files by their message_id).
+  const message = await sendWhatsAppTextAndRecord(client.id, {
+    from: sender.phone_number,
+    to: client.wa_phone,
+    body: spec.delivery.waConfirmation(
+      docs,
+      canEmail,
+      fundSpec ? fundPlans.flatMap((p) => p.instances.map((i) => i.product)) : rowPlans.map((p) => p.kind),
+    ),
+    reasoning: `document fetch delivered (session ${session.id}, ${docs.length} document${single ? '' : 's'})`,
+    agentInstanceId: client.agent_instance_id,
+  });
+
   const collectedDocIds = new Set<string>();
   /** Document → every file fetched for it, in fetch order: the verification pipeline checks them until one passes. */
   const verifyPairs = new Map<string, string[]>();
@@ -519,6 +648,10 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
       fileIds: delivered.map((f) => f.id),
       filenames: delivered.map((f) => f.filename),
       employers: liveParts().map((d) => d.employerName).filter(Boolean),
+      // The searches of the download that failed while others delivered files (openspec `migdal-fetch`).
+      ...(failedSearches.length > 0 ? { failedSearches: failedSearches.map((f) => `${f.search}: ${f.error}`) } : {}),
+      // The lists the site showed, unless the filter step above already holds them.
+      ...(siteListsWritten ? {} : siteLists),
     },
   });
 

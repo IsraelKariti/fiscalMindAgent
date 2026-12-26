@@ -2,7 +2,16 @@ import type { Download, Locator, Page } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { logger } from '../util/logger.js';
 import { classifyAltshulerLoginDialog, dialogTextForError } from './altshulerLoginDialog.js';
-import { noDocumentsMessage, type TabOutcome, type TabSkipReason } from './altshulerTabs.js';
+import {
+  GEMEL_TAB,
+  PENSION_TAB,
+  altshulerTabsToWalk,
+  chooseAltshulerReports,
+  noDocumentsMessage,
+  type AltshulerTabToWalk,
+  type TabOutcome,
+  type TabSkipReason,
+} from './altshulerTabs.js';
 import {
   LoginDetailsMismatchError,
   NoDocumentsOnSiteError,
@@ -16,20 +25,28 @@ import {
 const LOGIN_URL = 'https://online.as-invest.co.il/login';
 const REPORTS_URL = 'https://online.as-invest.co.il/periodic-reports-and-tax-certificates';
 
-/** The report clicked under each product tab; pension and study fund share the same on-screen label. */
-const TARGET_REPORT_LABEL = 'דוח שנתי מקוצר ואישורי מס';
+/**
+ * The product tabs of the reports page (saved page of the production download
+ * of 2026-12-25): the tab strip of the inner tab group. The outer tab group
+ * (`mat-tab-group.tabsPsagot`) holds the two areas of the page, and its tabs
+ * are never matched by this selector.
+ */
+const PRODUCT_TAB = 'mat-tab-group.controllers-container [role="tab"]';
+/** One report of the open tab; its name is in `p.name`. */
+const REPORT_BUTTON = 'app-reports-list button.wrapper-button';
+const REPORT_NAME = 'p.name';
 
 /**
- * Which tab on the reports page each document-type key stands for. The two
- * keys name the two tabs, not two products (openspec `altshuler-fetch`): the
- * "פנסיה" tab holds the pension fund, and the "גמל" tab holds the study fund,
- * the provident fund and the investment provident fund in ONE file. The key
- * `study_fund_annual` keeps its name because sessions store it; which products
- * a file holds is read from the file by the worker at delivery.
+ * The tab labels looked for by their text when the tab strip is not found by
+ * its markup (the site changed it): the two tabs known since 2026-07-26. The
+ * download then works as it did before the tab walk.
  */
-const TAB_FOR_KEY: Record<string, string> = {
-  pension_annual: 'פנסיה',
-  study_fund_annual: 'גמל',
+const KNOWN_TABS = [GEMEL_TAB, PENSION_TAB];
+
+/** The tabs whose absence is reported as "the tab is not shown", with the key each stands for. */
+const EXPECTED_TAB_OF_KEY: Record<string, string> = {
+  pension_annual: PENSION_TAB,
+  study_fund_annual: GEMEL_TAB,
 };
 
 /** How long a tab, and the report row inside it, get to show before the tab counts as empty. */
@@ -40,18 +57,40 @@ const DOWNLOAD_TIMEOUT_MS = 30_000;
 
 /**
  * Altshuler Shaham personal area (online.as-invest.co.il). Logs in with national
- * ID + phone, verifies the SMS one-time code, and downloads a year's pension
- * "short annual report + tax certificates" (דוח שנתי מקוצר ואישורי מס).
+ * ID + phone, verifies the SMS one-time code, and downloads every report of
+ * the tax year of every product tab, except quarterly reports and the detailed
+ * annual report (openspec `document-fetch`).
  *
  * Flow verified live 2026-07-26. The site is an Angular SPA with an invisible
  * reCAPTCHA that human-style typing + the webdriver mask (launch.ts) passes.
  * Selectors track its Hebrew UI and are the brittle part; several inputs have no
  * id/name and are reached by placeholder text.
  *
- * Reports page: per tab (פנסיה / גמל) the year list is opened, recorded as a
- * step picture of its options (as-06a-options-year-<key>, see selectYear), the
- * tax year is picked when it is not already chosen, and the short annual
- * report of that year is downloaded.
+ * Reports page (markup read from the saved pages of the production download of
+ * 2026-12-25, the two "year selected" steps):
+ * - The page holds two areas, as the tabs of an outer Angular Material tab
+ *   group (`mat-tab-group.tabsPsagot`): "דוחות תקופתיים ואישורי מס" (open by
+ *   default) and "דוחות תקופתיים – פסגות". The second area is never opened
+ *   (owner, 2026-12-26).
+ * - Inside the first area, the product tabs are the tabs of an inner tab group
+ *   (`mat-tab-group.controllers-container`): each is a
+ *   `div.mat-tab-label[role=tab]` whose label sits in `div.product-text`, and
+ *   the open one carries `mat-tab-label-active`. Seen: "גמל", "פנסיה" (page
+ *   order). Every tab the strip shows is walked, also one nobody has seen.
+ * - One year list (`mat-select`) and one report list (`app-reports-list`) sit
+ *   under the tab strip and show the reports of the open tab for the chosen
+ *   year. Each report is a `button.wrapper-button` inside `section.reports`,
+ *   with an icon (`p.icon.pdf`) and its name (`p.name`). The names carry no
+ *   year. Seen in both tabs for 2025: "דוח רבעון 1", "דוח רבעון 2", "דוח רבעון
+ *   3", "דוח שנתי מפורט", "דוח שנתי מקוצר ואישורי מס".
+ * - A click on a report downloads its PDF. The reports of the two tabs share
+ *   one file name.
+ *
+ * Per tab the year list is opened, recorded as a step picture of its options
+ * (as-06a-options-year-<key>, see selectYear), the tax year is picked when it
+ * is not already chosen, and every report the choice takes
+ * (`chooseAltshulerReports`) is downloaded: no report is clicked by an exact
+ * name, and two reports with the same name are both downloaded.
  */
 export const altshulerShahamProvider: DocumentFetchProvider = {
   id: 'altshuler_shaham',
@@ -140,25 +179,53 @@ export const altshulerShahamProvider: DocumentFetchProvider = {
     await dismissMarketingPopup(page);
     await debugShot(page, 'as-06-reports-page');
 
+    // Every product tab the page shows, in page order. The other area of the
+    // page ("דוחות תקופתיים – פסגות") is never opened.
+    const shown = await readProductTabs(page);
+    const tabs = altshulerTabsToWalk(shown.labels, keys);
+    logger.info('altshuler fetch: product tabs', { year, shown: shown.labels, foundBy: shown.foundBy, walked: tabs.map((t) => t.label) });
+
     const docs: FetchedDocument[] = [];
     const outcomes: TabOutcome[] = [];
+    // A tab of an agreed key that the page does not show gave nothing.
     for (const key of keys) {
-      const tab = TAB_FOR_KEY[key];
-      if (!tab) throw new Error(`altshuler: unknown document key "${key}"`);
+      const expected = EXPECTED_TAB_OF_KEY[key];
+      if (expected && !tabs.some((t) => t.key === key)) {
+        outcomes.push({ key, tab: expected, skipped: 'tab_not_shown' });
+        logger.info('altshuler fetch: tab gave no report', { year, key, tab: expected, reason: 'tab_not_shown' });
+      }
+    }
+
+    const used = new Set<string>();
+    for (const tab of tabs) {
+      // The name of the tab in the step names: its key, and a number for a second tab of the same key.
+      let slug = tab.key;
+      for (let n = 2; used.has(slug); n++) slug = `${tab.key}-${n}`;
+      used.add(slug);
 
       // A tab that gives no report for the year is skipped, not a failure
-      // (openspec `altshuler-fetch`): the other tab's file is still delivered.
-      const captured = await downloadTabReport(page, tab, year, key);
+      // (openspec `altshuler-fetch`): the files of the other tabs are still delivered.
+      const captured = await downloadTabReports(page, shown.locators[tab.index]!, tab, year, slug);
       if ('skipped' in captured) {
-        outcomes.push({ key, tab, skipped: captured.skipped });
-        logger.info('altshuler fetch: tab gave no report', { year, key, tab, reason: captured.skipped });
-        await debugShot(page, `as-08-${key}-skipped`);
+        outcomes.push({ key: tab.key, tab: tab.label, skipped: captured.skipped });
+        logger.info('altshuler fetch: tab gave no report', { year, key: tab.key, tab: tab.label, reason: captured.skipped });
+        await debugShot(page, `as-08-${slug}-skipped`);
         continue;
       }
-      outcomes.push({ key, tab, skipped: null });
-      docs.push({ buffer: captured.buffer, filename: captured.filename, contentType: 'application/pdf', kind: key });
-      logger.info('altshuler fetch: document captured', { year, key, filename: captured.filename, bytes: captured.buffer.length });
-      await debugShot(page, `as-08-${key}-downloaded`);
+      outcomes.push({ key: tab.key, tab: tab.label, skipped: null });
+      for (const file of captured.files) {
+        docs.push({
+          buffer: file.buffer,
+          filename: file.filename,
+          contentType: 'application/pdf',
+          kind: tab.key,
+          // The report's name and its tab, as the site prints them, for the trace.
+          title: file.name,
+          siteGroup: tab.label,
+        });
+        logger.info('altshuler fetch: document captured', { year, key: tab.key, tab: tab.label, name: file.name, filename: file.filename, bytes: file.buffer.length });
+      }
+      await debugShot(page, `as-08-${slug}-downloaded`);
     }
 
     // No tab gave a file: the known "no documents on the site" outcome, not a failed download.
@@ -169,37 +236,99 @@ export const altshulerShahamProvider: DocumentFetchProvider = {
 };
 
 /**
- * Opens one tab, picks the tax year and downloads the tab's short annual
- * report. Answers why the tab gave no file when it is not shown, does not
- * offer the year, or lists no such report.
+ * The product tabs the reports page shows, in page order: their labels and a
+ * click target for each. Read from the tab strip by its markup; when the strip
+ * is not found that way (the site changed it), the two known tabs are looked
+ * for by their text, as the download did before the tab walk. The tabs of the
+ * outer tab group, the two areas of the page, are never read.
  */
-async function downloadTabReport(
+async function readProductTabs(page: Page): Promise<{ labels: string[]; locators: Locator[]; foundBy: 'markup' | 'text' }> {
+  const strip = page.locator(PRODUCT_TAB).filter({ visible: true });
+  await shows(strip.first());
+  const labels: string[] = [];
+  const locators: Locator[] = [];
+  const count = await strip.count();
+  for (let i = 0; i < count; i++) {
+    const label = ((await strip.nth(i).innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
+    if (!label) continue;
+    labels.push(label);
+    locators.push(strip.nth(i));
+  }
+  if (labels.length > 0) return { labels, locators, foundBy: 'markup' };
+  // The label text appears more than once in the DOM (some copies hidden), so pick the visible one.
+  for (const label of KNOWN_TABS) {
+    const byText = page.getByText(label, { exact: true }).filter({ visible: true }).first();
+    if (!(await byText.isVisible().catch(() => false))) continue;
+    labels.push(label);
+    locators.push(byText);
+  }
+  return { labels, locators, foundBy: 'text' };
+}
+
+/** The names of the reports the open tab lists, in page order (an empty name for a report with none). */
+async function readReportNames(page: Page): Promise<string[]> {
+  const reports = page.locator(REPORT_BUTTON).filter({ visible: true });
+  // The list renders a beat after the year is chosen; an empty tab simply never shows a report.
+  await shows(reports.first());
+  const names: string[] = [];
+  const count = await reports.count();
+  for (let i = 0; i < count; i++) {
+    const name = (await reports.nth(i).locator(REPORT_NAME).first().innerText().catch(() => '')) ?? '';
+    names.push(name.replace(/\s+/g, ' ').trim());
+  }
+  return names;
+}
+
+/**
+ * Opens one tab, picks the tax year and downloads every report of the tab that
+ * the choice takes (`chooseAltshulerReports`): all but quarterly reports and
+ * the detailed annual report. Answers why the tab gave no file when it is not
+ * shown, does not offer the year, or lists no report to take.
+ */
+async function downloadTabReports(
   page: Page,
-  tab: string,
+  tabLabel: Locator,
+  tab: AltshulerTabToWalk,
   year: string,
-  key: string,
-): Promise<{ buffer: Buffer; filename: string } | { skipped: TabSkipReason }> {
+  slug: string,
+): Promise<{ files: { buffer: Buffer; filename: string; name: string }[] } | { skipped: TabSkipReason }> {
   // The marketing dialog can re-open; clear it right before the tab click,
   // which it would otherwise intercept.
   await dismissMarketingPopup(page);
-  // Product sub-tab (פנסיה / גמל). The label text appears more than once in
-  // the DOM (some copies hidden), so pick the visible one.
   await humanPause(page);
-  const tabLabel = page.getByText(tab, { exact: true }).filter({ visible: true }).first();
   if (!(await shows(tabLabel))) return { skipped: 'tab_not_shown' };
   await tabLabel.click();
   await page.waitForTimeout(1_500);
 
   // Year selector is an Angular Material select: open it, then pick the year.
-  if (!(await selectYear(page, year, key))) return { skipped: 'year_not_offered' };
-  await debugShot(page, `as-07-${key}-year-selected`);
+  if (!(await selectYear(page, year, slug))) return { skipped: 'year_not_offered' };
+  await debugShot(page, `as-07-${slug}-year-selected`);
 
-  // The target report; clicking it triggers a browser download of the PDF.
-  // Both tabs share this label, so the tab we're on determines which file this is.
-  const report = page.getByText(TARGET_REPORT_LABEL, { exact: false }).filter({ visible: true }).first();
-  if (!(await shows(report))) return { skipped: 'no_report' };
-  await humanPause(page, 5_000, 15_000); // human cadence between document downloads
-  return captureDownload(page, () => report.click());
+  const names = await readReportNames(page);
+  // No report found by the list's markup while the tab shows a report name:
+  // the site changed its markup. That is a failure to fix, never "no documents".
+  if (names.length === 0 && (await page.getByText(/דוח (שנתי|רבעון)/).filter({ visible: true }).first().isVisible().catch(() => false))) {
+    throw new Error(`altshuler: the tab "${tab.label}" shows reports, but the report list was not found by its markup (${REPORT_BUTTON})`);
+  }
+  const choice = chooseAltshulerReports(names);
+  logger.info('altshuler fetch: reports of the tab', {
+    year,
+    tab: tab.label,
+    taken: choice.taken.map((r) => r.name),
+    dropped: choice.dropped,
+  });
+  if (choice.taken.length === 0) return { skipped: 'no_report' };
+
+  // Clicking a report triggers a browser download of its PDF. The reports of
+  // the tabs share their names, so the open tab says which file this is.
+  const files: { buffer: Buffer; filename: string; name: string }[] = [];
+  for (const report of choice.taken) {
+    await humanPause(page, 5_000, 15_000); // human cadence between document downloads
+    const button = page.locator(REPORT_BUTTON).filter({ visible: true }).nth(report.index);
+    const captured = await captureDownload(page, () => button.click());
+    files.push({ ...captured, name: report.name });
+  }
+  return { files };
 }
 
 /** True when the element shows within the tab wait. */

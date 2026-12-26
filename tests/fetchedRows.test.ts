@@ -4,9 +4,11 @@ import {
   effectiveFetchKeys,
   fetchedTargetRow,
   owningType,
+  pensionFundTargetRow,
   planFetchedRows,
   readNamedRow,
 } from '../src/agents/declarationOfCapital/documentFetch/fetchedRows.js';
+import { pensionFundOfText } from '../src/agents/declarationOfCapital/documentFetch/pensionFundOfText.js';
 import { resolveFetchedKinds, type FetchedProductAnswer } from '../src/agents/declarationOfCapital/documentFetch/fetchedKinds.js';
 import { getProviderSpec } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
 import type { FetchedDocument, FetchedProductRead } from '../src/agents/declarationOfCapital/documentFetch/types.js';
@@ -112,20 +114,32 @@ describe('planFetchedRows', () => {
   });
 
   it('a per-document-consent provider never creates rows', () => {
-    assert.deepEqual(planFetchedRows(altshuler, DOCS, [STUDY_OPEN()], 2024), []);
+    assert.deepEqual(planFetchedRows({ ...altshuler, takesAllDocuments: false }, DOCS, [STUDY_OPEN()], 2024), []);
   });
 });
 
 describe('effectiveFetchKeys', () => {
-  it('Phoenix always covers both kinds, whatever is pending or agreed', () => {
-    assert.deepEqual(effectiveFetchKeys(['pension_annual'], ['pension_annual'], phoenix), ['pension_annual', 'study_fund_annual']);
-    assert.deepEqual(effectiveFetchKeys(null, ['study_fund_annual'], phoenix), ['pension_annual', 'study_fund_annual']);
+  it('Phoenix always covers every kind it offers, whatever is pending or agreed', () => {
+    assert.deepEqual(effectiveFetchKeys(['pension_annual'], ['pension_annual'], phoenix), ['pension_annual', 'study_fund_annual', 'life_insurance_annual', 'other']);
+    assert.deepEqual(effectiveFetchKeys(null, ['study_fund_annual'], phoenix), ['pension_annual', 'study_fund_annual', 'life_insurance_annual', 'other']);
   });
 
-  it('Altshuler keeps per-document consent within the pending set', () => {
-    assert.deepEqual(effectiveFetchKeys(['pension_annual'], ['pension_annual', 'study_fund_annual'], altshuler), ['pension_annual']);
-    assert.deepEqual(effectiveFetchKeys(null, ['study_fund_annual'], altshuler), ['study_fund_annual']);
-    assert.deepEqual(effectiveFetchKeys(['study_fund_annual'], ['pension_annual'], altshuler), ['pension_annual']);
+  it('Altshuler always covers every tab, whatever the client declared or agreed to', () => {
+    // A client who declared a study fund only: the "פנסיה" tab is walked too (owner, 2026-12-26).
+    const all = ['pension_annual', 'study_fund_annual', 'other'];
+    assert.deepEqual(effectiveFetchKeys(null, ['study_fund_annual'], altshuler), all);
+    assert.deepEqual(effectiveFetchKeys(['pension_annual'], ['pension_annual', 'study_fund_annual'], altshuler), all);
+    assert.deepEqual(effectiveFetchKeys(['study_fund_annual'], ['pension_annual'], altshuler), all);
+  });
+
+  it('a provider with per-document consent keeps the agreed keys within the pending set', () => {
+    const perDocument = { documents: altshuler.documents, takesAllDocuments: false };
+    // The key `other` is always sent: no list item stands for a place nobody mapped, so it is never pending.
+    assert.deepEqual(effectiveFetchKeys(['pension_annual'], ['pension_annual', 'study_fund_annual'], perDocument), ['pension_annual', 'other']);
+    assert.deepEqual(effectiveFetchKeys(null, ['study_fund_annual'], perDocument), ['study_fund_annual', 'other']);
+    assert.deepEqual(effectiveFetchKeys(['study_fund_annual'], ['pension_annual'], perDocument), ['pension_annual', 'other']);
+    // Nothing pending: nothing is sent, `other` neither.
+    assert.deepEqual(effectiveFetchKeys(null, [], perDocument), []);
   });
 });
 
@@ -163,8 +177,8 @@ describe('harel fetched rows and wording', () => {
     assert.deepEqual(planFetchedRows(harel, HAREL_DOCS, [studyHarel, pensionHarel], 2025), []);
   });
 
-  it('Harel always covers both kinds', () => {
-    assert.deepEqual(effectiveFetchKeys(['study_fund_annual'], ['study_fund_annual'], harel), ['pension_annual', 'study_fund_annual']);
+  it('Harel always covers every kind it offers', () => {
+    assert.deepEqual(effectiveFetchKeys(['study_fund_annual'], ['study_fund_annual'], harel), ['pension_annual', 'study_fund_annual', 'life_insurance_annual', 'other']);
   });
 
   it('the Harel name match tells pension from study fund', () => {
@@ -391,5 +405,168 @@ describe('phoenix provident fund file filed under its own item', () => {
     assert.equal(targetOf(docs[0]!, list), gemel.id);
     // Without the read the same file would reopen the study fund item.
     assert.deepEqual(planFetchedRows(phoenix, [SECTOR_DOCS()[1]!], list, 2025).map((p) => [p.kind, p.targetRowId]), [['study_fund_annual', studyNotNeeded.id]]);
+  });
+});
+
+// openspec `pension-all-year-files`. The item of a file, chosen in the order
+// the delivery uses (deliver.ts · targetDocIdFor): the item the product read
+// named, then the item of the file's own pension fund, then the choice by kind.
+const itemOf = (spec: ReturnType<typeof getProviderSpec>, doc: FetchedDocument, rows: ClientDocumentRow[]): string | null => {
+  const type = owningType(spec, doc);
+  if (!type) return null;
+  return (readNamedRow(type, doc, rows) ?? pensionFundTargetRow(type, doc, rows) ?? fetchedTargetRow(type, doc, rows))?.id ?? null;
+};
+
+describe('managers insurance is a product of a download', () => {
+  const harelSpec = getProviderSpec('harel');
+  const PENSION_FILE = () => pdf('pension_annual', 'דוח תקופתי מקוצר — פנסיה');
+  const MANAGERS_FILE = () => pdf('life_insurance_annual', 'דוח תקופתי מקוצר — פוליסה');
+  const PENSION_ITEM = () => row('אישור יתרות קופות גמל ופנסיה ליום 31.12.2025 — הראל', 'pension_provident', 'pending');
+  const MANAGERS_ITEM = () => row('אישור להצהרת הון — ביטוח מנהלים / פוליסת חיסכון ליום 31.12.2025 — הראל', 'life_insurance_savings', 'pending');
+  const MANAGERS_OPEN = () => row('אישור להצהרת הון — ביטוח מנהלים / פוליסת חיסכון ליום 31.12.2025', 'life_insurance_savings', 'unresolved');
+
+  it('a pension fund item and a managers insurance item: each file goes to its own item, and nothing is planned', () => {
+    const pension = PENSION_ITEM();
+    const managers = MANAGERS_ITEM();
+    const docs = [PENSION_FILE(), PENSION_FILE(), MANAGERS_FILE()];
+    assert.deepEqual(planFetchedRows(harelSpec, docs, [pension, managers], 2025), []);
+    assert.deepEqual(docs.map((d) => itemOf(harelSpec, d, [pension, managers])), [pension.id, pension.id, managers.id]);
+  });
+
+  it('managers insurance that was not on the list: one item is planned, named "— הראל", for that file only', () => {
+    const pension = PENSION_ITEM();
+    const open = MANAGERS_OPEN();
+    const docs = [PENSION_FILE(), MANAGERS_FILE()];
+    const plans = planFetchedRows(harelSpec, docs, [pension, open], 2025);
+    assert.deepEqual(plans.map((p) => [p.kind, p.action, p.targetRowId, p.catalogTypeKey, p.docIndexes]), [
+      ['life_insurance_annual', 'resolve', open.id, 'life_insurance_savings', [1]],
+    ]);
+    assert.equal(plans[0]!.name, 'אישור להצהרת הון — ביטוח מנהלים / פוליסת חיסכון ליום 31.12.2025 — הראל');
+    // The pension fund item gets only the pension fund file.
+    assert.equal(itemOf(harelSpec, docs[0]!, [pension, open]), pension.id);
+    assert.equal(itemOf(harelSpec, docs[1]!, [pension, open]), null);
+    assert.match(harelSpec.delivery.waConfirmation(docs, false, plans.map((p) => p.kind)), /מצאתי שם גם את ביטוח המנהלים שלך — הוספתי אותו לרשימת המסמכים\./);
+  });
+
+  it('a managers insurance file never goes to a pension fund item, also when the list has no item of its type at all', () => {
+    const pension = PENSION_ITEM();
+    assert.deepEqual(planFetchedRows(harelSpec, [MANAGERS_FILE()], [pension], 2025), []);
+    assert.equal(itemOf(harelSpec, MANAGERS_FILE(), [pension]), null);
+  });
+
+  it('an item that names managers insurance is no pension item of the site', () => {
+    const managers = MANAGERS_ITEM();
+    assert.equal(itemOf(harelSpec, PENSION_FILE(), [managers]), null);
+  });
+
+  it('Meitav: a managers insurance item makes no Meitav type wait', () => {
+    const meitav = getProviderSpec('meitav');
+    assert.deepEqual(meitav.documents.filter((t) => t.matchesRequiredDocument({ name: 'ביטוח מנהלים — מיטב' })).map((t) => t.key), []);
+  });
+});
+
+describe('a downloaded file that is no document of the list is left out', () => {
+  const harelSpec = getProviderSpec('harel');
+  const leftOut = (reason: 'no_savings' | 'not_a_list_document' | 'could_not_be_read'): FetchedDocument => ({
+    ...pdf('other', 'אישור מס על תשלום פרמיה'),
+    productRead: { source: 'file_text', title: null, matchedDocumentId: null, fromKind: 'other', leftOut: reason },
+  });
+
+  it('a file of an unmapped place plans no item and has no item of its own', () => {
+    const pension = row('אישור יתרות קופות גמל ופנסיה ליום 31.12.2025 — הראל', 'pension_provident', 'pending');
+    const open = row('אישור להצהרת הון — ביטוח מנהלים / פוליסת חיסכון ליום 31.12.2025', 'life_insurance_savings', 'unresolved');
+    for (const reason of ['no_savings', 'not_a_list_document', 'could_not_be_read'] as const) {
+      assert.deepEqual(planFetchedRows(harelSpec, [leftOut(reason)], [pension, open], 2025), []);
+      assert.equal(itemOf(harelSpec, leftOut(reason), [pension, open]), null);
+    }
+  });
+
+  it('a savings policy and a risk policy: the first plans its item, the second plans nothing', () => {
+    const open = row('אישור להצהרת הון — ביטוח מנהלים / פוליסת חיסכון ליום 31.12.2025', 'life_insurance_savings', 'unresolved');
+    const docs = [pdf('life_insurance_annual', 'דוח תקופתי מקוצר'), leftOut('no_savings')];
+    assert.deepEqual(planFetchedRows(harelSpec, docs, [open], 2025).map((p) => [p.kind, p.docIndexes]), [['life_insurance_annual', [0]]]);
+  });
+});
+
+describe('pensionFundTargetRow — a pension fund file goes to the item of its own fund', () => {
+  const migdal = getProviderSpec('migdal');
+  const menora = getProviderSpec('menora_mivtachim');
+  const pensionType = (spec: ReturnType<typeof getProviderSpec>) => spec.documents.find((t) => t.key === 'pension_annual')!;
+  const fundFile = (pensionFund: 'comprehensive' | 'supplementary' | null): FetchedDocument => ({ ...pdf('pension_annual', 'דוח שנתי מקוצר'), pensionFund });
+  const item = (name: string, status: DocumentStatus = 'pending') => row(name, 'pension_provident', status);
+
+  it('two items and two files: each file goes to the item of its fund', () => {
+    const comprehensive = item('קרן פנסיה מקיפה — מגדל');
+    const supplementary = item('קרן פנסיה משלימה — מגדל');
+    const rows = [comprehensive, supplementary];
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile('supplementary'), rows), supplementary);
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile('comprehensive'), rows), comprehensive);
+    // The whole choice, in the order of the delivery.
+    assert.deepEqual([fundFile('supplementary'), fundFile('comprehensive')].map((d) => itemOf(migdal, d, rows)), [supplementary.id, comprehensive.id]);
+  });
+
+  it('the fund is printed as "כללית": the file goes to the item that names "משלימה"', () => {
+    const plain = item('אישור יתרות קופות גמל ופנסיה ליום 31.12.2025 — מנורה מבטחים');
+    const supplementary = item('קרן פנסיה משלימה — מנורה מבטחים');
+    const fund = pensionFundOfText('שם קרן הפנסיה: קרן הפנסיה חדשה כללית - "מנורה מבטחים משלימה"');
+    assert.equal(fund, 'supplementary');
+    assert.equal(pensionFundTargetRow(pensionType(menora), fundFile(fund), [plain, supplementary]), supplementary);
+    // The comprehensive fund file goes to the one item that names a pension fund and not the supplementary fund.
+    assert.equal(pensionFundTargetRow(pensionType(menora), fundFile('comprehensive'), [plain, supplementary]), plain);
+  });
+
+  it('the words of the fund name line in the opposite order', () => {
+    const comprehensive = item('קרן פנסיה מקיפה — מגדל');
+    const supplementary = item('קרן פנסיה משלימה — מגדל');
+    const fund = pensionFundOfText('משלימה מקפת מגדל :הפנסיה קרן שם');
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile(fund), [comprehensive, supplementary]), supplementary);
+  });
+
+  it('one pension fund item for the company: the rule gives no answer, and both files go to that item', () => {
+    const only = item('אישור יתרות קופות גמל ופנסיה ליום 31.12.2025 — מגדל');
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile('supplementary'), [only]), null);
+    assert.deepEqual([fundFile('supplementary'), fundFile('comprehensive')].map((d) => itemOf(migdal, d, [only])), [only.id, only.id]);
+    assert.deepEqual(planFetchedRows(migdal, [fundFile('supplementary'), fundFile('comprehensive')], [only], 2025), []);
+  });
+
+  it('a file with no readable text, or that names no fund: no answer, the item is chosen as before', () => {
+    const comprehensive = item('קרן פנסיה מקיפה — מגדל');
+    const supplementary = item('קרן פנסיה משלימה — מגדל');
+    assert.equal(pensionFundOfText(''), null);
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile(null), [comprehensive, supplementary]), null);
+    assert.equal(itemOf(migdal, fundFile(null), [comprehensive, supplementary]), comprehensive.id);
+  });
+
+  it('no item names the supplementary fund, or two items name it: no answer', () => {
+    const first = item('קרן פנסיה — מגדל');
+    const second = item('קרן פנסיה מקיפה — מגדל');
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile('supplementary'), [first, second]), null);
+    const supplementaryA = item('קרן פנסיה משלימה — מגדל');
+    const supplementaryB = item('קרן פנסיה כללית — מגדל');
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile('supplementary'), [supplementaryA, supplementaryB]), null);
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile('comprehensive'), [supplementaryA, supplementaryB]), null);
+  });
+
+  it('two items that could be the comprehensive fund: a comprehensive file gets no answer, a supplementary file still does', () => {
+    const rows = [item('קרן פנסיה מקיפה — מגדל'), item('קרן פנסיה — מגדל'), item('קרן פנסיה משלימה — מגדל')];
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile('comprehensive'), rows), null);
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile('supplementary'), rows), rows[2]);
+  });
+
+  it('a retired item, and an item marked as not needed, are never chosen and never counted', () => {
+    const comprehensive = item('קרן פנסיה מקיפה — מגדל');
+    const retired = item('קרן פנסיה משלימה — מגדל', 'retired');
+    const notNeeded = item('קרן פנסיה כללית — מגדל', 'not_required');
+    const live = item('קרן פנסיה משלימה (חדשה) — מגדל');
+    // Only one live item is left: the rule gives no answer.
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile('supplementary'), [comprehensive, retired, notNeeded]), null);
+    // The live supplementary item is the one, whatever the dead ones name.
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile('supplementary'), [comprehensive, retired, notNeeded, live]), live);
+  });
+
+  it('an item of another company is not counted', () => {
+    const comprehensive = item('קרן פנסיה מקיפה — מגדל');
+    const otherCompany = item('קרן פנסיה משלימה — הראל');
+    assert.equal(pensionFundTargetRow(pensionType(migdal), fundFile('supplementary'), [comprehensive, otherCompany]), null);
   });
 });

@@ -97,6 +97,46 @@ describe('readFetchedFunds + cutFetchedByFund', () => {
     );
   });
 
+  // openspec `pension-all-year-files`: every tab the page shows is walked, also
+  // one nobody has seen (the kind `other`). Its file is read by its content
+  // like the files of the two known tabs: the tab decides nothing.
+  it('a file of a third tab is read by its content: cut by fund, or one part with its product', async () => {
+    const delivery = await deliveryOf([file('other')], { other: GEMEL_PAGES });
+    assert.deepEqual(
+      delivery.parts.map((p) => [p.fundProduct, p.cutFrom?.pages ?? null]),
+      [
+        ['study_fund', [1, 2, 5]],
+        ['investment_provident_fund', [3, 6]],
+        ['provident_fund', [4, 7]],
+      ],
+    );
+    assert.deepEqual(delivery.files.map((f) => f.outcome), ['cut']);
+    const pension = await deliveryOf([file('other')], { other: PENSION_PAGES });
+    assert.deepEqual(pension.parts.map((p) => [p.fundProduct, p.kind]), [['pension_fund', 'pension_annual']]);
+    assert.deepEqual(pension.files.map((f) => f.outcome), ['one_product']);
+  });
+
+  it('two files of one tab (two pension funds), each with its own bytes: two parts, each read on its own', async () => {
+    const second: FetchedDocument = { ...PENSION_FILE(), buffer: Buffer.from('%PDF-second fund') };
+    const delivery = await deliveryOf([PENSION_FILE(), second], { pension_annual: PENSION_PAGES });
+    assert.deepEqual(delivery.parts.map((p) => p.fundProduct), ['pension_fund', 'pension_fund']);
+    assert.deepEqual(delivery.files.map((f) => [f.fileIndex, f.outcome, f.partIndexes]), [
+      [0, 'one_product', [0]],
+      [1, 'one_product', [1]],
+    ]);
+  });
+
+  it('a file of a third tab with no title stays whole, with the kind `other`', async () => {
+    const delivery = await deliveryOf([file('other')], { other: ['מכתב ללקוח'] });
+    assert.deepEqual(delivery.files.map((f) => f.outcome), ['no_title']);
+    assert.deepEqual(delivery.parts.map((p) => [p.fundProduct ?? null, p.kind]), [[null, 'other']]);
+    // Its label names no product, and neither does the confirmation of a delivery that holds another file.
+    assert.equal(altshuler.delivery.fileLabel(delivery.parts[0]!, 2025), 'דוח שנתי ואישורי מס — אלטשולר שחם 2025');
+    const withPension: FetchedDocument[] = [{ ...PENSION_FILE(), fundProduct: 'pension_fund' }, delivery.parts[0]!];
+    assert.doesNotMatch(altshuler.delivery.waConfirmation(withPension, false), /השתלמות|גמל/);
+    assert.match(altshuler.delivery.waConfirmation(withPension, false), /קרן הפנסיה/);
+  });
+
   it('a page with titles of two products: the file is never cut', async () => {
     const pages = [STUDY_ANNUAL, 'אישור מס עבור קרן השתלמות\nאישור מס עבור קופת גמל'];
     const delivery = await deliveryOf([GEMEL_FILE()], { study_fund_annual: pages });

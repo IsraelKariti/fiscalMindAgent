@@ -73,7 +73,7 @@ test('a failed login leaves its step items, listable and fetchable by the worker
   try {
     const health = (await (await fetch(`${base}/healthz`)).json()) as { protocolVersion: number };
     assert.equal(health.protocolVersion, RUNNER_PROTOCOL_VERSION);
-    assert.equal(RUNNER_PROTOCOL_VERSION, 7);
+    assert.equal(RUNNER_PROTOCOL_VERSION, 8);
 
     const login = await fetch(`${base}/sessions`, {
       method: 'POST',
@@ -142,4 +142,101 @@ test('a failed login leaves its step items, listable and fetchable by the worker
     await closeAllSessions();
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+// openspec `pension-all-year-files`: a site that searches more than one
+// report type keeps the files of the searches that worked (no site does today:
+// Migdal searches one type since 2026-12-26, so this tests the rule alone).
+// The download answer then carries the files, the place of each file on the
+// site, and the searches that failed.
+test('a download whose later search failed answers the files of the earlier search and names the failed search', async () => {
+  const { noteFailedSearches, noteSiteLists } = await import('../src/browserRunner/providerTypes.js');
+  const { failureKeepsFiles } = await import('../src/browserRunner/migdal.js');
+  const keysSeen: string[][] = [];
+  const partialProvider = {
+    id: 'partial',
+    startLogin: async () => undefined,
+    submitOtp: async () => undefined,
+    downloadDocuments: async (_page: unknown, options: { taxYear: number; documentKeys: string[] }) => {
+      keysSeen.push(options.documentKeys);
+      const docs = [
+        {
+          buffer: Buffer.from('%PDF-short'),
+          filename: 'short.pdf',
+          contentType: 'application/pdf',
+          title: 'דוח שנתי מקוצר',
+          kind: 'pension_annual',
+          siteGroup: 'דוח שנתי מקוצר / פנסיה',
+        },
+      ];
+      // The search of the second report type failed after the first one gave a file: the file is kept.
+      assert.equal(failureKeepsFiles(1, docs.length), true);
+      noteFailedSearches(docs, [{ search: 'הצהרת הון / פנסיה', error: 'the results never loaded' }]);
+      // The lists the provider read on the reports page: sent with the answer, cleaned (openspec `document-fetch`).
+      noteSiteLists(docs, [
+        { list: 'מוצר (דוח שנתי מקוצר)', options: ['  כל המוצרים ', 'פנסיה', '', 'גמל\nלהשקעה'] },
+        { list: 'שנה', options: [] },
+      ]);
+      return docs;
+    },
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const app = createRunnerApp({ providers: { partial: partialProvider as any }, launch: stubLaunch() });
+  const server = await new Promise<Server>((resolve) => {
+    const s = app.listen(0, () => resolve(s));
+  });
+  const address = server.address();
+  const base = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
+  const json = { ...auth, 'content-type': 'application/json' };
+  try {
+    const login = await fetch(`${base}/sessions`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ sessionId: 'p1', provider: 'partial', credentials: { idNumber: '1' }, route: 'direct' }),
+    });
+    assert.equal(login.status, 201);
+    const download = await fetch(`${base}/sessions/p1/download`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ taxYear: 2025, documentKeys: ['pension_annual', 'other'] }),
+    });
+    assert.equal(download.status, 200);
+    const body = (await download.json()) as {
+      documents: Array<{ filename: string; kind: string | null; siteGroup: string | null; dataBase64: string }>;
+      failedSearches: Array<{ search: string; error: string }>;
+      siteLists: Array<{ list: string; options: string[] }>;
+    };
+    assert.deepEqual(
+      body.documents.map((d) => [d.filename, d.kind, d.siteGroup, Buffer.from(d.dataBase64, 'base64').toString()]),
+      [['short.pdf', 'pension_annual', 'דוח שנתי מקוצר / פנסיה', '%PDF-short']],
+    );
+    assert.deepEqual(body.failedSearches, [{ search: 'הצהרת הון / פנסיה', error: 'the results never loaded' }]);
+    // Labels on one line, the empty option and the list with no option left out.
+    assert.deepEqual(body.siteLists, [{ list: 'מוצר (דוח שנתי מקוצר)', options: ['כל המוצרים', 'פנסיה', 'גמל להשקעה'] }]);
+    assert.deepEqual(keysSeen, [['pension_annual', 'other']]);
+    // A failure of the first report type, or with no file yet, fails the whole download.
+    assert.equal(failureKeepsFiles(0, 1), false);
+    assert.equal(failureKeepsFiles(1, 0), false);
+  } finally {
+    await closeAllSessions();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+// openspec `document-fetch`, "the lists a site showed stay in the trace".
+test('the lists of a download are cut to their limits, and one list is one line of text', async () => {
+  const { boundedSiteLists, siteListLine, MAX_SITE_LISTS, MAX_SITE_LIST_OPTIONS, MAX_SITE_LIST_LABEL_CHARS } = await import('../src/browserRunner/protocol.js');
+  const many = Array.from({ length: MAX_SITE_LISTS + 5 }, (_, i) => ({ list: `list ${i}`, options: ['a'] }));
+  assert.equal(boundedSiteLists(many).length, MAX_SITE_LISTS);
+  const wide = boundedSiteLists([{ list: 'מוצר', options: Array.from({ length: MAX_SITE_LIST_OPTIONS + 5 }, (_, i) => `option ${i}`) }]);
+  assert.equal(wide[0]!.options.length, MAX_SITE_LIST_OPTIONS);
+  const long = boundedSiteLists([{ list: 'מוצר', options: ['x'.repeat(MAX_SITE_LIST_LABEL_CHARS + 50)] }]);
+  assert.equal(long[0]!.options[0]!.length, MAX_SITE_LIST_LABEL_CHARS);
+  assert.deepEqual(boundedSiteLists([{ list: '  ', options: ['a'] }]), []);
+  assert.equal(siteListLine({ list: 'מוצר', options: ['כל המוצרים', 'פנסיה', 'בריאות'] }), 'מוצר: כל המוצרים · פנסיה · בריאות');
+});
+
+test('a download with no list noted answers an empty list of lists', async () => {
+  const { siteListsOf } = await import('../src/browserRunner/providerTypes.js');
+  assert.deepEqual(siteListsOf([]), []);
 });

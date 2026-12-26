@@ -2,9 +2,13 @@ import type { Download, Page, Request } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { shotSelectOptions } from './optionShots.js';
 import { logger } from '../util/logger.js';
+import { OTHER_KIND, siteListLine, type FailedSearch, type SiteList } from './protocol.js';
+import { isHealthSectionName, type DropReason } from './reportNames.js';
 import {
   NoDocumentsOnSiteError,
   OtpRejectedError,
+  noteFailedSearches,
+  noteSiteLists,
   requireCredential,
   type DocumentFetchProvider,
   type FetchedDocument,
@@ -43,9 +47,10 @@ const FILTER_SETTLE_MS = 30_000;
 const OPTIONS_LOAD_MS = 15_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 
-export type MigdalKind = 'pension_annual' | 'study_fund_annual';
+/** `other` (protocol.ts · OTHER_KIND): a product that does not say what a file is — the worker reads the file. */
+export type MigdalKind = 'pension_annual' | 'study_fund_annual' | typeof OTHER_KIND;
 
-/** One filter round: report type × product, and the document kind its rows are tagged with. */
+/** One search: report type × product, and the document kind its rows are tagged with. */
 export interface MigdalRound {
   typeLabel: string;
   productLabel: string;
@@ -53,18 +58,95 @@ export interface MigdalRound {
 }
 
 /**
- * The owner's rule (openspec `migdal-fetch`): the short annual report for both
- * products, in this order. The report type "דוח שנתי" (the full annual report)
- * is never searched: the full report is of no use (openspec `document-fetch`),
- * and its title carries no word that tells it from the short one, so the
- * site's own report-type filter is what keeps it out. Health reports (product
- * "בריאות") are never asked for. Kind comes from the round, never from the row
- * title — study-fund titles were not observed live.
+ * The report types the download searches, by their exact label, in this order
+ * (openspec `migdal-fetch`). The owner's decision of 2026-12-26: the short
+ * annual report ONLY. The types "הצהרת הון" and "אישור מס", searched for a few
+ * hours on that day, are not searched. No other type is selected, so
+ * the full report "דוח שנתי" and the quarterly report "דוח רבעוני" are never
+ * searched: the full report is of no use (openspec `document-fetch`), and its
+ * title carries no word that tells it from the short one, so the site's own
+ * report-type filter is what keeps it out.
  */
-export const MIGDAL_ROUNDS: readonly MigdalRound[] = [
-  { typeLabel: 'דוח שנתי מקוצר', productLabel: 'פנסיה', kind: 'pension_annual' },
-  { typeLabel: 'דוח שנתי מקוצר', productLabel: 'השתלמות', kind: 'study_fund_annual' },
-];
+export const MIGDAL_REPORT_TYPES = ['דוח שנתי מקוצר'] as const;
+/** The one report type a dropdown must offer: a download that lacks it fails. */
+const REQUIRED_REPORT_TYPE: string = MIGDAL_REPORT_TYPES[0];
+
+/**
+ * Which report types to search, from the labels the type dropdown offers.
+ * Pure, unit-tested (tests/migdalSelect.test.ts). A dropdown without "דוח
+ * שנתי מקוצר" throws an error that names the labels seen. `missing` holds a
+ * searched type the dropdown lacks that is not the required one: empty today,
+ * because the list holds the required type only.
+ */
+export function migdalReportTypes(offered: readonly string[]): { searched: string[]; missing: string[] } {
+  const labels = offered.map((l) => l.trim());
+  if (!labels.includes(REQUIRED_REPORT_TYPE)) {
+    throw new Error(`the report type list does not offer "${REQUIRED_REPORT_TYPE}" (offers: ${labels.join(' | ')})`);
+  }
+  return {
+    searched: MIGDAL_REPORT_TYPES.filter((type) => labels.includes(type)),
+    missing: MIGDAL_REPORT_TYPES.filter((type) => !labels.includes(type)),
+  };
+}
+
+/** The product dropdown's "every product" choice: never searched, because health documents would come in the same list. */
+export const ALL_PRODUCTS_LABEL = 'כל המוצרים';
+
+/**
+ * The first guess of what the rows of a product are, from the product label:
+ * a study fund, a pension fund ("מקפת" is Migdal's pension arm), or `other`
+ * for a product that does not say (life insurance, a provident fund, any name
+ * nobody mapped).
+ */
+export function migdalKindOfProduct(productLabel: string): MigdalKind {
+  if (/השתלמות/.test(productLabel)) return 'study_fund_annual';
+  if (/פנסיה|מקפת/.test(productLabel)) return 'pension_annual';
+  return OTHER_KIND;
+}
+
+/** A product of the dropdown that is not searched, with the reason. */
+export interface MigdalProductLeftOut {
+  label: string;
+  reason: 'placeholder' | 'all_products' | 'health';
+}
+
+/**
+ * Which products to search for a report type, from the labels its product
+ * dropdown offers (openspec `migdal-fetch`). Pure, unit-tested. Every product
+ * is searched, in the dropdown's order, except the placeholder, the "all
+ * products" choice and a health or dental product. A product is never picked
+ * because its name holds a given word: the list differs from client to client,
+ * and a product nobody mapped must arrive.
+ */
+export function migdalProducts(productOptions: readonly string[]): {
+  searched: Array<{ label: string; kind: MigdalKind }>;
+  leftOut: MigdalProductLeftOut[];
+} {
+  const searched: Array<{ label: string; kind: MigdalKind }> = [];
+  const leftOut: MigdalProductLeftOut[] = [];
+  for (const raw of productOptions) {
+    const label = raw.trim();
+    if (!label || /^בחר/.test(label)) leftOut.push({ label, reason: 'placeholder' });
+    else if (label === ALL_PRODUCTS_LABEL) leftOut.push({ label, reason: 'all_products' });
+    else if (isHealthSectionName(label)) leftOut.push({ label, reason: 'health' });
+    else if (!searched.some((p) => p.label === label)) searched.push({ label, kind: migdalKindOfProduct(label) });
+  }
+  return { searched, leftOut };
+}
+
+/**
+ * Whether a search that failed leaves the download standing (openspec
+ * `migdal-fetch`, "a later search that fails does not lose the files"): only
+ * a search of a later report type (not "דוח שנתי מקוצר", the first), and only
+ * when files were already downloaded. The runner then stops searching and
+ * returns the files with the failed search. A failure of the first report
+ * type, or with no file yet, fails the download as before. Pure.
+ * `MIGDAL_REPORT_TYPES` holds one type today, so no search is a later one and
+ * every failure fails the download; the rule is kept for a second type.
+ */
+export function failureKeepsFiles(reportTypeIndex: number, filesSoFar: number): boolean {
+  return reportTypeIndex > 0 && filesSoFar > 0;
+}
 
 /** One result row as the page shows it. */
 export interface MigdalRow {
@@ -125,34 +207,48 @@ export function titleCarriesYear(title: string, taxYear: number): boolean {
   return false;
 }
 
-/**
- * Pure selection for one search (openspec `migdal-fetch`): every row whose
- * title belongs to the tax year (see titleCarriesYear) is taken, tagged with
- * the search's kind; any other title is skipped (never another year's
- * document); the same title within a kind is downloaded once across searches
- * (`seen` is shared by the caller).
- */
-export function selectMigdalRows(
-  rows: MigdalRow[],
-  taxYear: number,
-  kind: MigdalKind,
-  seen: Set<string> = new Set(),
-): SelectedMigdalRow[] {
-  const selected: SelectedMigdalRow[] = [];
-  for (const row of rows) {
-    const title = normalizeMigdalTitle(row.title);
-    if (!title || !titleCarriesYear(title, taxYear)) continue;
-    const key = `${kind}|${title}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    selected.push({ index: row.index, title, kind });
-  }
-  return selected;
+/** A row that is not downloaded, with the reason (openspec `document-fetch`). */
+export interface DroppedMigdalRow {
+  title: string;
+  reason: DropReason;
 }
 
 /**
- * Migdal (מגדל) — "מגדל שלי" personal area, pension and study-fund short
- * annual reports (the full report is never taken). Flow mapped LIVE
+ * The row choice of one search (openspec `migdal-fetch`), pure: every row
+ * whose title belongs to the tax year (see titleCarriesYear) is taken, tagged
+ * with the search's kind; any other title is dropped as `other_year` (never
+ * another year's document). Nothing is picked by the wording of a title, and
+ * a row is never dropped because another row carries the same title (owner,
+ * 2026-12-26): two rows with one title are two files, in one search and in
+ * two. When the two rows are the same file, the worker drops the second one
+ * as a copy, by its content.
+ */
+export function chooseMigdalRows(rows: MigdalRow[], taxYear: number, kind: MigdalKind): { taken: SelectedMigdalRow[]; dropped: DroppedMigdalRow[] } {
+  const taken: SelectedMigdalRow[] = [];
+  const dropped: DroppedMigdalRow[] = [];
+  for (const row of rows) {
+    const title = normalizeMigdalTitle(row.title);
+    if (!title) continue;
+    if (!titleCarriesYear(title, taxYear)) {
+      dropped.push({ title, reason: 'other_year' });
+      continue;
+    }
+    taken.push({ index: row.index, title, kind });
+  }
+  return { taken, dropped };
+}
+
+/** The rows to download: the taken rows of `chooseMigdalRows`. */
+export function selectMigdalRows(rows: MigdalRow[], taxYear: number, kind: MigdalKind): SelectedMigdalRow[] {
+  return chooseMigdalRows(rows, taxYear, kind).taken;
+}
+
+/**
+ * Migdal (מגדל) — "מגדל שלי" personal area: one report type (the short
+ * annual report; the capital declaration type and the tax certificate type are
+ * not searched, the owner's decision of 2026-12-26), searched
+ * for every product except health (the full report is never taken; openspec
+ * `migdal-fetch`). Flow mapped LIVE
  * 2026-11-24 in the owner's own account (the owner typed the id and the code;
  * everything below is what the pages showed):
  *
@@ -166,11 +262,22 @@ export function selectMigdalRows(
  *    המייל", the same submit button. Success lands on /mymigdal/lobby/main/.
  *    The wrong-code markup was NOT observed — rejection is inferred from the
  *    boxes still being up after the wait (same inference as Phoenix).
- * 2. Reports: /mymigdal/info/approvals. select#selectApprovalType (39 "דוח
- *    שנתי" — the full report, never selected; 40 "דוח שנתי מקוצר" — the one
- *    type searched; …), select#selectApprovalProducts (loaded per
- *    type from the server; per account — seen: כל המוצרים / פנסיה / בריאות /
- *    השתלמות), select#selectYear ("כל השנים" then 2026 … 2019 — the site's
+ * 2. Reports: /mymigdal/info/approvals. select#selectApprovalType, twelve
+ *    types seen on 2026-11-24: "אישור על ניכוי מס במקור", "דוח עזר ל161", "דוח
+ *    פירוט זכויות פנסיה", "אישור מס", "הצהרת הון", "דוח שנתי" (value 39, the
+ *    full report), "דוח שנתי מקוצר" (value 40), "דוח רבעוני", "דוח פירוט בגין
+ *    חוב", "דוח ערכי פדיון", "דוח פירוט הפקדות ותשלומים", "פירוט הפקדות לפי
+ *    סיווג תשלומים". ONE is searched, by its exact label: "דוח שנתי מקוצר"
+ *    (`MIGDAL_REPORT_TYPES`; owner, 2026-12-26); a dropdown without it fails.
+ *    "הצהרת הון" and "אישור מס" are not searched (the owner's decision), and
+ *    no file of them was ever seen.
+ *    select#selectApprovalProducts (loaded per type from the server; per
+ *    account — seen: כל המוצרים / פנסיה / בריאות / השתלמות, and for some types
+ *    the names of the account's own products). Every product is searched
+ *    except the placeholder, "כל המוצרים" and a health or dental product
+ *    (`migdalProducts`); the product label gives the first guess of the kind,
+ *    and a product with no known word gets the kind `other`.
+ *    select#selectYear ("כל השנים" then 2026 … 2019 — the site's
  *    range, not the account's; a "כל השנים" search also lists older years,
  *    seen 2016-2018), button#btnSearch "הצג אישור" → POST
  *    customerPeriodReports. Results: "נמצאו N תוצאות" for two rows or more,
@@ -185,6 +292,10 @@ export function selectMigdalRows(
  * 3. Download: clicking the title link POSTs imagedocumentinfo + imagedocument
  *    and saves a normal browser download "<title>.pdf" — captured via the
  *    download event. No popup, no new tab.
+ * 4. A failure of a search of "דוח שנתי מקוצר" fails the download. One type
+ *    is searched, so the rule for a later report type (`failureKeepsFiles`:
+ *    keep the files the earlier types brought, return the failed search)
+ *    applies to no search today.
  */
 export const migdalProvider: DocumentFetchProvider = {
   id: 'migdal',
@@ -272,25 +383,79 @@ export const migdalProvider: DocumentFetchProvider = {
     await shotSelectOptions(page, page.locator(TYPE_SELECT), 'migdal-06a-options-report-type');
     const optionShots: OptionShotsTaken = { productTypes: [], year: false };
 
-    const docs: FetchedDocument[] = [];
-    const seen = new Set<string>();
-    let answeredRounds = 0;
-    for (const [i, round] of MIGDAL_ROUNDS.entries()) {
-      // The worker always sends every key (takesAllDocuments); honouring the
-      // list here keeps the runner correct should that ever change.
-      if (!wanted.has(round.kind)) continue;
-      const outcome = await runRound(page, round, taxYear, seen, docs, i + 1, optionShots);
-      if (outcome !== 'no_product') answeredRounds++;
+    // The report types to search, by exact label; a list without "דוח שנתי
+    // מקוצר" fails here, naming the labels, before anything is searched.
+    const typeLabels = await optionLabels(page, TYPE_SELECT);
+    // Every list this download reads, with all its options: sent with the
+    // answer, and kept on a step of the conversation (openspec `document-fetch`).
+    const siteLists: SiteList[] = [{ list: TYPE_LIST_NAME, options: typeLabels }];
+    const types = migdalReportTypes(typeLabels);
+    logger.info('migdal fetch: report types offered', { year: taxYear, offered: typeLabels, searched: types.searched });
+    if (types.missing.length > 0) {
+      logger.warn('migdal fetch: the report type list lacks a type, that type is skipped', { year: taxYear, missing: types.missing, offered: typeLabels });
     }
 
-    if (docs.length === 0) {
-      if (answeredRounds === 0) {
-        throw new Error('no round could run: no report type offered a pension or study-fund product');
+    const docs: FetchedDocument[] = [];
+    const failed: FailedSearch[] = [];
+    const startedAt = Date.now();
+    let searches = 0;
+    for (const [typeIndex, typeLabel] of types.searched.entries()) {
+      /** The search in flight, for the failed-search entry. */
+      let current = typeLabel;
+      try {
+        // The product list reloads per report type from the server.
+        await humanPause(page, 1_000, 4_000);
+        await page.selectOption(TYPE_SELECT, { label: typeLabel });
+        const offered = await waitForProductOptions(page);
+        siteLists.push({ list: productListName(typeLabel), options: offered });
+        const products = migdalProducts(offered);
+        logger.info('migdal fetch: products of the report type', {
+          year: taxYear,
+          reportType: typeLabel,
+          offered,
+          searched: products.searched,
+          leftOut: products.leftOut,
+        });
+        if (products.searched.length === 0) {
+          logger.info('migdal fetch: the report type offers no product to search, it is skipped', { reportType: typeLabel });
+          continue;
+        }
+        for (const product of products.searched) {
+          // The worker always sends every key (takesAllDocuments); honouring the
+          // list here keeps the runner correct should that ever change.
+          if (!wanted.has(product.kind)) continue;
+          current = `${typeLabel} / ${product.label}`;
+          searches++;
+          await runRound(page, { typeLabel, productLabel: product.label, kind: product.kind }, taxYear, docs, searches, optionShots, siteLists);
+        }
+      } catch (err) {
+        if (!failureKeepsFiles(typeIndex, docs.length)) throw err;
+        const error = err instanceof Error ? err.message : String(err);
+        logger.warn('migdal fetch: a later search failed, the files downloaded so far are returned', { search: current, error, files: docs.length });
+        await debugShot(page, 'migdal-08-search-failed', error);
+        failed.push({ search: current, error });
+        break;
       }
+    }
+    logger.info('migdal fetch: searches done', {
+      year: taxYear,
+      searches,
+      failed: failed.length,
+      files: docs.length,
+      seconds: Math.round((Date.now() - startedAt) / 1000),
+    });
+
+    if (docs.length === 0) {
+      if (searches === 0) {
+        throw new Error(`no search could run: no report type offered a product to search (${productListsText(siteLists)})`);
+      }
+      // No file carries the lists on this path, so the error text names the products the site offered.
       throw new NoDocumentsOnSiteError(
-        `the site lists no short annual report for ${taxYear} under pension or study fund (every search answered empty)`,
+        `the site lists no document for ${taxYear} under ${types.searched.join(' / ')} (every search answered empty, or held no row of the year; ${productListsText(siteLists)})`,
       );
     }
+    noteFailedSearches(docs, failed);
+    noteSiteLists(docs, siteLists);
     return docs;
   },
 };
@@ -406,22 +571,39 @@ interface OptionShotsTaken {
   year: boolean;
 }
 
+/** The names of the three lists of the reports page, as the site prints them above each list. */
+export const TYPE_LIST_NAME = 'סוג אישור';
+export const YEAR_LIST_NAME = 'שנה';
+const PRODUCT_LIST_NAME = 'מוצר';
+
+/** The name of the product list of one report type: the site loads another product list for each type. Pure. */
+export function productListName(typeLabel: string): string {
+  return `${PRODUCT_LIST_NAME} (${typeLabel})`;
+}
+
+/** The product lists read so far, as one line of text for an error that returns no file. Pure. */
+export function productListsText(lists: readonly SiteList[]): string {
+  const products = lists.filter((l) => l.list.startsWith(`${PRODUCT_LIST_NAME} (`));
+  return products.length > 0 ? `the site offered: ${products.map(siteListLine).join('; ')}` : 'no product list was read';
+}
+
 /**
- * One annual-report filter round (openspec `migdal-fetch`): type and product
- * by label, the year by chooseYearOption, search, then download the rows of
- * the tax year. 'no_product' = the site offers no such product for this report
- * type (the client lacks it); 'no_year' = the dropdown offers neither the year
- * nor "כל השנים"; 'empty' = the search answered with the no-data text; 'rows' =
- * documents were listed (those of the year were downloaded into `docs`).
+ * One search (openspec `migdal-fetch`): type and product by label, the year
+ * by chooseYearOption, search, then download the rows of the tax year.
+ * 'no_product' = the site no longer offers the product for this report type;
+ * 'no_year' = the report type shows no year dropdown, or the dropdown offers
+ * neither the year nor "כל השנים"; 'empty' = the search answered with the
+ * no-data text; 'rows' = documents were listed (those of the year were
+ * downloaded into `docs`).
  */
 async function runRound(
   page: Page,
   round: MigdalRound,
   taxYear: number,
-  seen: Set<string>,
   docs: FetchedDocument[],
   roundNumber: number,
   optionShots: OptionShotsTaken,
+  siteLists: SiteList[],
 ): Promise<'rows' | 'empty' | 'no_product' | 'no_year'> {
   const tag = `${round.typeLabel} / ${round.productLabel}`;
   await humanPause(page, 1_000, 4_000);
@@ -452,7 +634,16 @@ async function runRound(
     const primed = watchListRoundTrip(page);
     await page.locator(SEARCH_BUTTON).click();
     await primed;
-    await page.locator(YEAR_SELECT).waitFor({ state: 'visible', timeout: OPTIONS_LOAD_MS });
+    // A report type with no year dropdown ends this search with nothing (never a failure).
+    const shown = await page
+      .locator(YEAR_SELECT)
+      .waitFor({ state: 'visible', timeout: OPTIONS_LOAD_MS })
+      .then(() => true)
+      .catch(() => false);
+    if (!shown) {
+      logger.info('migdal fetch: this report type shows no year dropdown, the search ends with nothing', { round: tag, year: taxYear });
+      return 'no_year';
+    }
   }
   // The year list, pictured the first time it shows.
   if (!optionShots.year) {
@@ -461,6 +652,8 @@ async function runRound(
   }
   // The tax year when offered, else "כל השנים" — never another year.
   const years = await optionLabels(page, YEAR_SELECT);
+  // The year list is one list for the whole page: noted the first time it is read.
+  if (!siteLists.some((l) => l.list === YEAR_LIST_NAME)) siteLists.push({ list: YEAR_LIST_NAME, options: years });
   const choice = chooseYearOption(years, taxYear);
   if (!choice) {
     logger.info('migdal fetch: the year dropdown offers neither the year nor all years', { round: tag, year: taxYear, years });
@@ -468,7 +661,7 @@ async function runRound(
   }
   await page.selectOption(YEAR_SELECT, { label: choice.label });
 
-  return searchAndCapture(page, { tag, kind: round.kind, taxYear, mode: choice.mode, shot: `migdal-07-round-${roundNumber}`, seen, docs });
+  return searchAndCapture(page, { tag, kind: round.kind, taxYear, mode: choice.mode, shot: `migdal-07-round-${roundNumber}`, docs });
 }
 
 /**
@@ -477,7 +670,7 @@ async function runRound(
  */
 async function searchAndCapture(
   page: Page,
-  opts: { tag: string; kind: MigdalKind; taxYear: number; mode: MigdalYearMode; shot: string; seen: Set<string>; docs: FetchedDocument[] },
+  opts: { tag: string; kind: MigdalKind; taxYear: number; mode: MigdalYearMode; shot: string; docs: FetchedDocument[] },
 ): Promise<'rows' | 'empty'> {
   const { tag, kind, taxYear, mode, docs } = opts;
   const year = String(taxYear);
@@ -495,14 +688,15 @@ async function searchAndCapture(
   }
 
   const rows = await readRows(page);
-  const selected = selectMigdalRows(rows, taxYear, kind, opts.seen);
+  const choice = chooseMigdalRows(rows, taxYear, kind);
+  const selected = choice.taken;
   logger.info('migdal fetch: round answered', {
     round: tag,
     year,
     mode,
     rows: rows.length,
     selected: selected.length,
-    skipped: rows.map((r) => normalizeMigdalTitle(r.title)).filter((title) => !titleCarriesYear(title, taxYear)),
+    dropped: choice.dropped,
   });
   for (const row of selected) {
     await humanPause(page, 3_000, 8_000); // human cadence between downloads
@@ -513,6 +707,8 @@ async function searchAndCapture(
       contentType: 'application/pdf',
       title: row.title,
       kind: row.kind,
+      // The report type and the product of the search, as the site prints them, for the trace.
+      siteGroup: tag,
     });
     logger.info('migdal fetch: document captured', { round: tag, year, title: row.title, kind: row.kind, bytes: buffer.length });
   }

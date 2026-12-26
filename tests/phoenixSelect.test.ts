@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { phoenixKindOfSector, selectPhoenixRows, skippedDetailedPhoenixRows, type PhoenixRow } from '../src/browserRunner/phoenix.js';
+import {
+  choosePhoenixRows,
+  pagerOf,
+  phoenixKindOfSector,
+  selectPhoenixRows,
+  skippedDetailedPhoenixRows,
+  type PhoenixRow,
+} from '../src/browserRunner/phoenix.js';
 import { getProviderSpec } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
 
 // Phoenix reports-list selection (openspec `phoenix-fetch`): sector decides the
@@ -26,7 +33,43 @@ describe('phoenix row selection', () => {
   it('maps the sector column to a document kind', () => {
     assert.equal(phoenixKindOfSector('חיים/פנסיה'), 'pension_annual');
     assert.equal(phoenixKindOfSector('גמל והשתלמות'), 'study_fund_annual');
-    assert.equal(phoenixKindOfSector('ביטוח כללי'), null);
+    // The site also has a sector of its own for study funds (seen by the owner on 2026-12-26).
+    assert.equal(phoenixKindOfSector('קרן השתלמות'), 'study_fund_annual');
+    // A sector with no word the runner knows is downloaded too: the worker reads what the file is.
+    assert.equal(phoenixKindOfSector('ביטוח כללי'), 'other');
+    // Health and dental sectors are never downloaded.
+    assert.equal(phoenixKindOfSector('בריאות'), null);
+    assert.equal(phoenixKindOfSector('ביטוח שיניים'), null);
+  });
+
+  it('takes a row of any sector except health, and names why each other row is dropped', () => {
+    const rows = [
+      row('31.12.2025', 'דוח מקוצר לשנת 2025', 'חיים/פנסיה'),
+      row('31.12.2025', 'אישור מס פנסיה לשנת 2025', 'חיים/פנסיה'),
+      row('31.12.2025', 'אישור שנתי 2025', 'ביטוח כללי'),
+      row('31.12.2025', 'דוח שנתי 2025', 'בריאות'),
+      row('30.09.2025', 'דוח רבעון שלישי לשנת 2025', 'חיים/פנסיה'),
+      row('31.12.2025', 'דוח מפורט לשנת 2025', 'חיים/פנסיה'),
+      row('31.12.2024', 'דוח מקוצר לשנת 2024', 'חיים/פנסיה'),
+    ];
+    const { taken, dropped } = choosePhoenixRows(rows, 2025, ['pension_annual', 'study_fund_annual', 'other']);
+    assert.deepEqual(
+      taken.map((r) => [r.index, r.kind]),
+      [
+        [0, 'pension_annual'],
+        [1, 'pension_annual'],
+        [2, 'other'],
+      ],
+    );
+    assert.deepEqual(
+      dropped.map((r) => [r.index, r.reason]),
+      [
+        [3, 'health'],
+        [4, 'part_year'],
+        [5, 'detailed'],
+        [6, 'other_year'],
+      ],
+    );
   });
 
   it('study fund 2024: only the short גמל והשתלמות row named 2024, the full report skipped', () => {
@@ -78,6 +121,41 @@ describe('phoenix row selection', () => {
   it('identical names are kept — one row per policy', () => {
     const twoPolicies = [row('31.12.2016', 'דוח מקוצר לשנת 2016', 'חיים/פנסיה'), row('31.12.2016', 'דוח מקוצר לשנת 2016', 'חיים/פנסיה')];
     assert.equal(selectPhoenixRows(twoPolicies, 2016, ['pension_annual']).length, 2);
+  });
+});
+
+// The page bar (openspec `phoenix-fetch`): the site marked the current page
+// with a border, and marks it with a bold inner element since late 2026. In
+// the production download of 2026-12-24 no button had a border, so the walk
+// stopped after page 1 of 11.
+describe('phoenix page bar', () => {
+  const button = (number: number, mark: 'bold' | 'border' | 'none' = 'none') => ({
+    number,
+    borderWidth: mark === 'border' ? 1 : 0,
+    bold: mark === 'bold',
+  });
+
+  it('reads the current page from the bold mark, with no border anywhere', () => {
+    assert.deepEqual(pagerOf([button(1, 'bold'), button(2), button(3), button(11)]), { current: 1, last: 11 });
+    assert.deepEqual(pagerOf([button(1), button(4), button(5, 'bold'), button(6), button(11)]), { current: 5, last: 11 });
+  });
+
+  it('reads the current page from the border when no button is bold', () => {
+    assert.deepEqual(pagerOf([button(1), button(2, 'border'), button(3)]), { current: 2, last: 3 });
+  });
+
+  it('prefers the single bold button over the border', () => {
+    assert.deepEqual(pagerOf([button(1, 'border'), button(2, 'bold'), button(3, 'border')]), { current: 2, last: 3 });
+  });
+
+  it('gives no current page when no mark names a single button', () => {
+    assert.deepEqual(pagerOf([button(1), button(2), button(3)]), { current: null, last: 3 });
+    assert.deepEqual(pagerOf([button(1, 'bold'), button(2, 'bold')]), { current: null, last: 2 });
+  });
+
+  it('is on the only page of a bar of one number, and has no pages without a bar', () => {
+    assert.deepEqual(pagerOf([button(1)]), { current: 1, last: 1 });
+    assert.deepEqual(pagerOf([]), { current: null, last: null });
   });
 });
 

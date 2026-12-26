@@ -2,15 +2,17 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   accountsNeedingRead,
+  isLeftOut,
   kindOfReadType,
   productReadDetail,
   resolveFetchedKinds,
+  type AccountProductRead,
   type FetchedProductAnswer,
   type FetchedProductReader,
   type FetchedTextReader,
 } from '../src/agents/declarationOfCapital/documentFetch/fetchedKinds.js';
-import { getProviderSpec } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
-import type { FetchedDocument } from '../src/agents/declarationOfCapital/documentFetch/types.js';
+import { getProviderSpec, specForProfile } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
+import type { FetchedDocument, FetchedProductRead } from '../src/agents/declarationOfCapital/documentFetch/types.js';
 
 // Harel lists provident funds and study funds in one group ("גמל והשתלמות"),
 // so the product of each account is read from its files before the delivery
@@ -32,6 +34,28 @@ const GEMEL_INVEST_TEXT = [
   'אישור מס עבור קופת גמל להשקעה:',
   'שם קופת גמל להשקעה: הפניקס גמל',
 ].join('\n');
+
+/**
+ * The fields the cases of the first two changes assert, of an account entry,
+ * of the read a file carries and of an account of the trace step. The fields
+ * added by openspec `pension-all-year-files` (the place on the site, the
+ * product, the kind the runner gave, left out, a created item) have their own
+ * cases at the end of this file.
+ */
+const core = ({ docIndexes: _i, fromKind: _f, place: _p, product: _pr, leftOut: _l, ...rest }: AccountProductRead) => rest;
+const coreRead = (read: FetchedProductRead | null | undefined) => {
+  if (!read) return read;
+  const { product: _p, fromKind: _f, leftOut: _l, ...rest } = read;
+  return rest;
+};
+const coreStep = <T extends { created: boolean; fromKind: string; place: string | null; product: string | null; leftOut: string | null }>({
+  created: _c,
+  fromKind: _f,
+  place: _p,
+  product: _pr,
+  leftOut: _l,
+  ...rest
+}: T) => rest;
 
 const pdf = (kind: string, filename: string, accountNumber: string | null): FetchedDocument => ({
   buffer: Buffer.from('%PDF-'),
@@ -88,7 +112,7 @@ describe('resolveFetchedKinds', () => {
     const out = await resolveFetchedKinds(harel, GEMEL_ACCOUNT(), read);
     assert.deepEqual(out.docs.map((d) => d.kind), ['pension_annual', 'pension_annual', 'pension_annual']);
     assert.deepEqual(asked, ['reports.pdf']);
-    assert.deepEqual(out.accounts, [
+    assert.deepEqual(out.accounts.map(core), [
       {
         accountNumber: '167211295',
         files: ['reports.pdf', 'tax-certificate.pdf', 'short-report.pdf'],
@@ -239,7 +263,8 @@ describe('productReadDetail', () => {
       pdf('study_fund_annual', 'b.pdf', 'B'),
     ];
     const out = await resolveFetchedKinds(harel, docs, fakeReader({ 'a.pdf': 'pension_provident' }).read);
-    assert.deepEqual(productReadDetail('harel', 'דני', out.accounts), {
+    const whole = productReadDetail('harel', 'דני', out.accounts)!;
+    assert.deepEqual({ ...whole, accounts: whole.accounts.map(coreStep) }, {
       clientName: 'דני',
       provider: 'harel',
       accounts: [
@@ -278,7 +303,7 @@ describe('productReadDetail', () => {
     const out = await resolveFetchedKinds(phoenix, docs, read, undefined, text);
     const itemNames: Record<string, string> = { 'text.pdf': 'קופת גמל להשקעה בהפניקס', 'model.pdf': 'קרן השתלמות בהפניקס' };
     const detail = productReadDetail('phoenix', 'דני', out.accounts, (account) => itemNames[account.decidedBy ?? ''] ?? null);
-    assert.deepEqual(detail!.accounts, [
+    assert.deepEqual(detail!.accounts.map(coreStep), [
       {
         accountNumber: null,
         files: ['text.pdf'],
@@ -331,7 +356,7 @@ describe('resolveFetchedKinds — Phoenix: the text of the file decides first', 
     assert.deepEqual(out.docs.map((d) => d.kind), ['study_fund_annual', 'pension_annual']);
     assert.deepEqual(textAsked, ['one.pdf', 'two.pdf']);
     assert.deepEqual(asked, []);
-    assert.deepEqual(out.docs.map((d) => d.productRead), [
+    assert.deepEqual(out.docs.map((d) => coreRead(d.productRead)), [
       { source: 'file_text', title: 'קרן השתלמות', matchedDocumentId: null },
       { source: 'file_text', title: 'קופת גמל להשקעה', matchedDocumentId: null },
     ]);
@@ -363,14 +388,21 @@ describe('resolveFetchedKinds — Phoenix: the text of the file decides first', 
     assert.deepEqual(out.docs.map((d) => d.kind), ['pension_annual']);
   });
 
-  it('a file of the pension sector is read by nobody', async () => {
+  // openspec `pension-all-year-files`: a file of the pension sector is read
+  // too, by the rule of its own sector. The title rule of the "גמל והשתלמות"
+  // sector is not applied to it, and no read can turn it into a study fund.
+  it('a file of the pension sector: the title rule is not applied, and it never becomes a study fund', async () => {
     const { text, asked: textAsked } = fakeText({ 'pension.pdf': STUDY_TEXT });
     const { read, asked } = fakeReader({ 'pension.pdf': 'study_fund' });
     const out = await resolveFetchedKinds(phoenix, [pdf('pension_annual', 'pension.pdf', null)], read, undefined, text);
     assert.deepEqual(out.docs.map((d) => d.kind), ['pension_annual']);
-    assert.deepEqual([textAsked, asked], [[], []]);
+    // Code gave no answer, so the model was asked; its answer is no product of the sector.
+    assert.deepEqual([textAsked, asked], [['pension.pdf'], ['pension.pdf']]);
     assert.equal(out.docs[0]!.productRead, undefined);
-    assert.deepEqual(out.accounts, []);
+    assert.deepEqual(
+      { read: out.accounts[0]!.read, decidedFrom: out.accounts[0]!.decidedFrom, kind: out.accounts[0]!.kind },
+      { read: false, decidedFrom: null, kind: 'pension_annual' },
+    );
   });
 
   it('a file with no title line is read by the model', async () => {
@@ -379,7 +411,7 @@ describe('resolveFetchedKinds — Phoenix: the text of the file decides first', 
     const out = await resolveFetchedKinds(phoenix, [pdf('study_fund_annual', 'one.pdf', null)], read, undefined, text);
     assert.deepEqual(out.docs.map((d) => d.kind), ['pension_annual']);
     assert.deepEqual(asked, ['one.pdf']);
-    assert.deepEqual(out.docs[0]!.productRead, { source: 'model', title: null, matchedDocumentId: 'row-7' });
+    assert.deepEqual(coreRead(out.docs[0]!.productRead), { source: 'model', title: null, matchedDocumentId: 'row-7' });
     assert.equal(out.accounts[0]!.decidedFrom, 'model');
   });
 
@@ -477,7 +509,7 @@ describe('resolveFetchedKinds — Harel: the title of one file decides the accou
     const docs = [account('a.pdf'), account('b.pdf'), account('c.pdf')];
     const { read } = fakeReader({ 'a.pdf': { documentType: 'pension_provident', matchedDocumentId: 'row-gemel' } });
     const out = await resolveFetchedKinds(harel, docs, read, undefined, fakeText({}).text);
-    assert.deepEqual(out.docs.map((d) => d.productRead), [
+    assert.deepEqual(out.docs.map((d) => coreRead(d.productRead)), [
       { source: 'model', title: null, matchedDocumentId: 'row-gemel' },
       { source: 'model', title: null, matchedDocumentId: 'row-gemel' },
       { source: 'model', title: null, matchedDocumentId: 'row-gemel' },
@@ -498,5 +530,231 @@ describe('resolveFetchedKinds — Harel: the title of one file decides the accou
     const out = await resolveFetchedKinds(harel, [account('certificate.pdf')], read);
     assert.deepEqual(asked, ['certificate.pdf']);
     assert.equal(out.accounts[0]!.decidedFrom, 'model');
+  });
+});
+
+// openspec `pension-all-year-files`. The product of a file whose place on the
+// site does not say what it is, is read from the file: the Phoenix sector
+// "חיים/פנסיה" (a pension fund, managers insurance or a risk policy under one
+// report name) and every place nobody mapped (the kind `other`). Hand-written
+// lines only, with the marks the real reports print.
+const PENSION_FUND_TEXT = ['דוח שנתי לעמית בקרן הפנסיה לשנת 2025', 'שם קרן הפנסיה: הפניקס פנסיה מקיפה', 'אישור מס להצהרת הון:'].join('\n');
+const MANAGERS_TEXT = ['דוח שנתי מקוצר לשנת 2025', 'שם חברת הביטוח: הפניקס חברה לביטוח', 'שם המבוטח: ישראל ישראלי', 'אישור מס להצהרת הון:'].join('\n');
+const RISK_TEXT = ['אישור מס על תשלום פרמיה לשנת 2025', 'שם חברת הביטוח: הפניקס חברה לביטוח', 'ביטוח חיים למקרה מוות, ללא מרכיב חיסכון'].join('\n');
+/** The words of every line in the opposite order, as the files of the Phoenix pension sector come. */
+const wordsReversed = (text: string): string =>
+  text
+    .split('\n')
+    .map((line) => line.split(' ').reverse().join(' '))
+    .join('\n');
+
+describe('resolveFetchedKinds — Phoenix: a file of the pension sector is read from the file', () => {
+  const sector = (filename: string): FetchedDocument => ({ ...pdf('pension_annual', filename, null), siteGroup: 'חיים/פנסיה' });
+
+  it('a pension fund and managers insurance under one report name: each on its own kind, with no model call', async () => {
+    const docs = [sector('pension.pdf'), sector('managers.pdf')];
+    const { text } = fakeText({ 'pension.pdf': PENSION_FUND_TEXT, 'managers.pdf': MANAGERS_TEXT });
+    const { read, asked } = fakeReader({});
+    const out = await resolveFetchedKinds(phoenix, docs, read, undefined, text);
+    assert.deepEqual(out.docs.map((d) => d.kind), ['pension_annual', 'life_insurance_annual']);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(out.docs.map((d) => [d.productRead?.product, d.productRead?.fromKind, d.productRead?.leftOut]), [
+      ['pension_fund', 'pension_annual', null],
+      ['managers_insurance', 'pension_annual', null],
+    ]);
+    assert.deepEqual(out.docs.map(isLeftOut), [false, false]);
+  });
+
+  it('the same two files with the words of every line in the opposite order', async () => {
+    const docs = [sector('pension.pdf'), sector('managers.pdf')];
+    const { text } = fakeText({ 'pension.pdf': wordsReversed(PENSION_FUND_TEXT), 'managers.pdf': wordsReversed(MANAGERS_TEXT) });
+    const out = await resolveFetchedKinds(phoenix, docs, fakeReader({}).read, undefined, text);
+    assert.deepEqual(out.docs.map((d) => d.kind), ['pension_annual', 'life_insurance_annual']);
+  });
+
+  it('life insurance with no savings is left out, with the reason, and no model call', async () => {
+    const { text } = fakeText({ 'risk.pdf': RISK_TEXT });
+    const { read, asked } = fakeReader({ 'risk.pdf': 'pension_provident' });
+    const out = await resolveFetchedKinds(phoenix, [sector('risk.pdf')], read, undefined, text);
+    assert.deepEqual(asked, []);
+    assert.equal(isLeftOut(out.docs[0]!), true);
+    assert.equal(out.docs[0]!.productRead?.leftOut, 'no_savings');
+    assert.deepEqual(
+      { leftOut: out.accounts[0]!.leftOut, product: out.accounts[0]!.product, place: out.accounts[0]!.place, title: out.accounts[0]!.title },
+      { leftOut: 'no_savings', product: 'life_insurance_no_savings', place: 'חיים/פנסיה', title: 'ללא מרכיב חיסכון' },
+    );
+  });
+
+  it('marks of a pension fund and of an insurance company together: code gives no answer, the model decides', async () => {
+    const { text } = fakeText({ 'both.pdf': `${PENSION_FUND_TEXT}\nשם חברת הביטוח: הפניקס חברה לביטוח` });
+    const { read, asked } = fakeReader({ 'both.pdf': 'life_insurance_savings' });
+    const out = await resolveFetchedKinds(phoenix, [sector('both.pdf')], read, undefined, text);
+    assert.deepEqual(asked, ['both.pdf']);
+    assert.deepEqual(out.docs.map((d) => d.kind), ['life_insurance_annual']);
+    assert.equal(out.accounts[0]!.decidedFrom, 'model');
+  });
+
+  it('no mark and no answer of the model: the file stays a pension fund file, and is not left out', async () => {
+    const { text } = fakeText({ 'plain.pdf': 'דוח מקוצר לשנת 2025' });
+    const { read } = fakeReader({ 'plain.pdf': new Error('model down') });
+    const out = await resolveFetchedKinds(phoenix, [sector('plain.pdf')], read, undefined, text);
+    assert.deepEqual(out.docs.map((d) => d.kind), ['pension_annual']);
+    assert.equal(isLeftOut(out.docs[0]!), false);
+  });
+
+  it('a client of an agent type with no managers insurance type: the sector is not read at all', async () => {
+    // The annual report agent: its catalog has no life_insurance_savings type.
+    const annual = specForProfile(phoenix, { catalog: [{ key: 'ar_pension_provident' }, { key: 'ar_study_fund' }], fetchTypeKey: (key) => `ar_${key}` });
+    const docs = [sector('pension.pdf'), sector('managers.pdf'), sector('risk.pdf')];
+    const { text, asked: textAsked } = fakeText({ 'pension.pdf': PENSION_FUND_TEXT, 'managers.pdf': MANAGERS_TEXT, 'risk.pdf': RISK_TEXT });
+    const { read, asked } = fakeReader({});
+    const out = await resolveFetchedKinds(annual, docs, read, (key) => `ar_${key}`, text);
+    assert.deepEqual(out.docs.map((d) => d.kind), ['pension_annual', 'pension_annual', 'pension_annual']);
+    assert.deepEqual([textAsked, asked], [[], []]);
+    assert.deepEqual(out.docs.map(isLeftOut), [false, false, false]);
+    assert.equal(annual.documents.some((t) => t.key === 'life_insurance_annual'), false);
+  });
+});
+
+describe('resolveFetchedKinds — a file of a place nobody mapped (the kind "other")', () => {
+  const other = (filename: string, accountNumber: string | null = null): FetchedDocument => ({
+    ...pdf('other', filename, accountNumber),
+    siteGroup: 'פוליסות חיים',
+  });
+
+  it('the text of the file names the product: managers insurance, a pension fund, a study fund', async () => {
+    const docs = [other('managers.pdf'), other('pension.pdf'), other('study.pdf')];
+    const { text } = fakeText({ 'managers.pdf': MANAGERS_TEXT, 'pension.pdf': PENSION_FUND_TEXT, 'study.pdf': STUDY_TEXT });
+    const { read, asked } = fakeReader({});
+    const out = await resolveFetchedKinds(harel, docs, read, undefined, text);
+    assert.deepEqual(out.docs.map((d) => d.kind), ['life_insurance_annual', 'pension_annual', 'study_fund_annual']);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(out.docs.map((d) => d.productRead?.fromKind), ['other', 'other', 'other']);
+    assert.deepEqual(out.accounts.map((a) => a.place), ['פוליסות חיים', 'פוליסות חיים', 'פוליסות חיים']);
+  });
+
+  it('life insurance with no savings is left out by code', async () => {
+    const { text } = fakeText({ 'risk.pdf': RISK_TEXT });
+    const out = await resolveFetchedKinds(harel, [other('risk.pdf')], fakeReader({}).read, undefined, text);
+    assert.equal(out.docs[0]!.productRead?.leftOut, 'no_savings');
+    assert.equal(out.docs[0]!.kind, 'other');
+  });
+
+  it('no mark in the text: the model decides the product', async () => {
+    const { text } = fakeText({ 'plain.pdf': 'דוח תקופתי מקוצר' });
+    const { read, asked } = fakeReader({ 'plain.pdf': 'life_insurance_savings' });
+    const out = await resolveFetchedKinds(harel, [other('plain.pdf')], read, undefined, text);
+    assert.deepEqual(asked, ['plain.pdf']);
+    assert.deepEqual(out.docs.map((d) => d.kind), ['life_insurance_annual']);
+  });
+
+  it('the model names no product of the site: the file is left out as no document of the list', async () => {
+    const { text } = fakeText({ 'letter.pdf': 'מכתב ללקוח' });
+    const out = await resolveFetchedKinds(harel, [other('letter.pdf')], fakeReader({ 'letter.pdf': 'bank_account' }).read, undefined, text);
+    assert.equal(out.docs[0]!.productRead?.leftOut, 'not_a_list_document');
+    assert.equal(isLeftOut(out.docs[0]!), true);
+    assert.equal(out.accounts[0]!.documentType, 'bank_account');
+  });
+
+  it('no text and no answer of the model: the file is left out as one that could not be read', async () => {
+    const { text } = fakeText({ 'scan.pdf': new Error('no text') });
+    const out = await resolveFetchedKinds(harel, [other('scan.pdf')], fakeReader({ 'scan.pdf': new Error('model down') }).read, undefined, text);
+    assert.equal(out.docs[0]!.productRead?.leftOut, 'could_not_be_read');
+    assert.equal(out.accounts[0]!.leftOut, 'could_not_be_read');
+  });
+
+  it('a site with no managers insurance type: a managers insurance file gets no code answer', async () => {
+    // Meitav is no insurance company: its description has no managers insurance type.
+    const meitav = getProviderSpec('meitav');
+    const { text } = fakeText({ 'managers.pdf': MANAGERS_TEXT });
+    const { read, asked } = fakeReader({ 'managers.pdf': 'life_insurance_savings' });
+    const out = await resolveFetchedKinds(meitav, [{ ...pdf('other', 'managers.pdf', null), siteGroup: 'כרטיס חדש' }], read, undefined, text);
+    assert.deepEqual(asked, ['managers.pdf']);
+    assert.equal(out.docs[0]!.productRead?.leftOut, 'not_a_list_document');
+  });
+
+  it('for the annual report agent a file decided as managers insurance is left out', async () => {
+    const annual = specForProfile(harel, { catalog: [{ key: 'ar_pension_provident' }, { key: 'ar_study_fund' }], fetchTypeKey: (key) => `ar_${key}` });
+    const { text } = fakeText({ 'managers.pdf': MANAGERS_TEXT });
+    const { read } = fakeReader({ 'managers.pdf': 'other' });
+    const out = await resolveFetchedKinds(annual, [other('managers.pdf')], read, (key) => `ar_${key}`, text);
+    assert.equal(isLeftOut(out.docs[0]!), true);
+  });
+
+  it('two files of one account number share the decision, with one read', async () => {
+    const docs = [other('short.pdf', '7741203'), other('certificate.pdf', '7741203')];
+    const { text, asked: textAsked } = fakeText({ 'short.pdf': 'דוח תקופתי מקוצר', 'certificate.pdf': MANAGERS_TEXT });
+    const { read, asked } = fakeReader({});
+    const out = await resolveFetchedKinds(harel, docs, read, undefined, text);
+    assert.deepEqual(out.docs.map((d) => d.kind), ['life_insurance_annual', 'life_insurance_annual']);
+    // The whole account is tried in code before any model call.
+    assert.deepEqual([textAsked, asked], [['short.pdf', 'certificate.pdf'], []]);
+    assert.equal(out.accounts.length, 1);
+    assert.equal(out.accounts[0]!.decidedBy, 'certificate.pdf');
+  });
+
+  it('two files of one account that is no document of the list are both left out', async () => {
+    const docs = [other('a.pdf', '6630918'), other('b.pdf', '6630918')];
+    const { text } = fakeText({ 'a.pdf': 'מכתב', 'b.pdf': RISK_TEXT });
+    const out = await resolveFetchedKinds(harel, docs, fakeReader({}).read, undefined, text);
+    assert.deepEqual(out.docs.map(isLeftOut), [true, true]);
+  });
+
+  it('a Phoenix provident fund file of the "גמל והשתלמות" sector is read once only', async () => {
+    // The title rule turns it into the pension / provident kind; the read of the pension sector must not run on it again.
+    const { text, asked: textAsked } = fakeText({ 'gemel.pdf': GEMEL_INVEST_TEXT });
+    const { read, asked } = fakeReader({ 'gemel.pdf': 'life_insurance_savings' });
+    const out = await resolveFetchedKinds(phoenix, [{ ...pdf('study_fund_annual', 'gemel.pdf', null), siteGroup: 'גמל והשתלמות' }], read, undefined, text);
+    assert.deepEqual(out.docs.map((d) => d.kind), ['pension_annual']);
+    assert.deepEqual([textAsked, asked], [['gemel.pdf'], []]);
+    assert.equal(out.accounts.length, 1);
+    assert.equal(out.docs[0]!.productRead?.fromKind, 'study_fund_annual');
+  });
+
+  it('an account number of an unmapped place never joins a fund account with the same number', () => {
+    const docs = [pdf('study_fund_annual', 'fund.pdf', '555'), other('policy.pdf', '555'), other('policy-2.pdf', '555')];
+    assert.deepEqual(accountsNeedingRead(harel, docs), [
+      { accountNumber: '555', docIndexes: [0] },
+      { accountNumber: '555', docIndexes: [1, 2] },
+    ]);
+  });
+});
+
+describe('productReadDetail — every file that was read, with its place and what happened to it', () => {
+  it('a decided file, a file whose item this delivery creates, and a file left out', async () => {
+    const docs = [
+      { ...pdf('other', 'pension.pdf', null), siteGroup: 'פוליסות חיים' },
+      { ...pdf('other', 'managers.pdf', null), siteGroup: 'פוליסות חיים' },
+      { ...pdf('other', 'risk.pdf', null), siteGroup: 'פוליסות חיים' },
+    ];
+    const { text } = fakeText({ 'pension.pdf': PENSION_FUND_TEXT, 'managers.pdf': MANAGERS_TEXT, 'risk.pdf': RISK_TEXT });
+    const out = await resolveFetchedKinds(harel, docs, fakeReader({}).read, undefined, text);
+    const asked: string[] = [];
+    const detail = productReadDetail('harel', 'דני', out.accounts, (account) => {
+      asked.push(account.files[0]!);
+      return account.kind === 'pension_annual' ? 'קרן פנסיה — הראל' : { name: 'ביטוח מנהלים — הראל', created: true };
+    })!;
+    assert.deepEqual(
+      detail.accounts.map((a) => ({ place: a.place, product: a.product, decidedFrom: a.decidedFrom, title: a.title, kind: a.kind, leftOut: a.leftOut, item: a.item, created: a.created })),
+      [
+        { place: 'פוליסות חיים', product: 'pension_fund', decidedFrom: 'file_text', title: 'שם קרן הפנסיה', kind: 'pension_annual', leftOut: null, item: 'קרן פנסיה — הראל', created: false },
+        {
+          place: 'פוליסות חיים',
+          product: 'managers_insurance',
+          decidedFrom: 'file_text',
+          title: 'שם חברת הביטוח + אישור מס להצהרת הון',
+          kind: 'life_insurance_annual',
+          leftOut: null,
+          item: 'ביטוח מנהלים — הראל',
+          created: true,
+        },
+        { place: 'פוליסות חיים', product: 'life_insurance_no_savings', decidedFrom: 'file_text', title: 'ללא מרכיב חיסכון', kind: 'other', leftOut: 'no_savings', item: null, created: false },
+      ],
+    );
+    // The list item is not looked for, for a file that is left out.
+    assert.deepEqual(asked, ['pension.pdf', 'managers.pdf']);
+    // No line of a file, and no index into the download.
+    assert.equal(JSON.stringify(detail).includes('ישראל ישראלי'), false);
+    assert.equal('docIndexes' in detail.accounts[0]!, false);
   });
 });

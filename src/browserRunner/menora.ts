@@ -2,6 +2,8 @@ import type { Page } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { captureNextPdf } from './pdfCapture.js';
 import { logger } from '../util/logger.js';
+import { OTHER_KIND } from './protocol.js';
+import { isHealthSectionName, type DropReason } from './reportNames.js';
 import {
   NoDocumentsOnSiteError,
   OtpRejectedError,
@@ -39,15 +41,45 @@ const LIST_API_MARKER = 'get-reports';
 
 /** The report type the fetch takes (owner's decision: the short annual report with the tax certificate). */
 const REPORT_TYPE_VALUE = 'Yearly-Short';
-/** The sectors the fetch takes, as the site's checkbox values spell them — never life or health insurance. */
-const SECTOR_LABELS = ['פנסיה', 'גמל והשתלמות'] as const;
+/**
+ * The sectors the fetch ticks, as the site's checkbox values spell them
+ * (owner, 2026-12-26; openspec `menora-fetch`). The sector list seen on
+ * 2026-11-24: "כל התחומים", "פנסיה", "גמל והשתלמות", "ביטוח חיים", "ביטוח
+ * בריאות". "כל התחומים" and "ביטוח בריאות" are never ticked.
+ */
+const REQUIRED_SECTORS = ['פנסיה', 'גמל והשתלמות'] as const;
+/**
+ * Ticked only when the list offers it: managers insurance is expected under
+ * "ביטוח חיים". A download that worked before this sector was added must not
+ * start to fail because a list lacks it.
+ */
+const OPTIONAL_SECTORS = ['ביטוח חיים'] as const;
+
+/**
+ * Which sectors to tick, from the labels the open sector list offers. Pure,
+ * unit-tested (tests/menoraSelect.test.ts). A list without a required sector
+ * throws an error that names the labels seen; a list without an optional
+ * sector answers it in `missing`, for the log.
+ */
+export function menoraSectorsToTick(offered: readonly string[]): { ticked: string[]; missing: string[] } {
+  const labels = offered.map((l) => l.trim());
+  const lacking = REQUIRED_SECTORS.filter((s) => !labels.includes(s));
+  if (lacking.length > 0) {
+    throw new Error(`the sector list does not offer ${lacking.join(', ')} (offers: ${labels.join(', ')})`);
+  }
+  return {
+    ticked: [...REQUIRED_SECTORS, ...OPTIONAL_SECTORS.filter((s) => labels.includes(s))],
+    missing: OPTIONAL_SECTORS.filter((s) => !labels.includes(s)),
+  };
+}
 
 const OTP_WAIT_MS = 45_000;
 const PAGE_LOAD_MS = 60_000;
 const PICKER_MS = 10_000;
 const FILTER_SETTLE_MS = 30_000;
 
-export type MenoraKind = 'pension_annual' | 'study_fund_annual';
+/** `other` (protocol.ts · OTHER_KIND): a sector that does not say what a file is — the worker reads the file. */
+export type MenoraKind = 'pension_annual' | 'study_fund_annual' | typeof OTHER_KIND;
 
 /** One result row as the page shows it. */
 export interface MenoraRow {
@@ -71,6 +103,14 @@ export interface SelectedMenoraRow {
   /** "<type> <year> — <product>" — what the document is titled and labelled by. */
   title: string;
   kind: MenoraKind;
+  /** The row's sector cell, as the site prints it. */
+  sector: string;
+}
+
+/** A row that is not downloaded, with the reason (openspec `document-fetch`). */
+export interface DroppedMenoraRow {
+  label: string;
+  reason: DropReason;
 }
 
 /**
@@ -91,39 +131,59 @@ export function parseMenoraRowLabel(label: string): MenoraRowParts | null {
   return { type: m[1]!.trim(), year: m[2]!.trim(), product: m[3]!.trim(), sector: m[4]!.trim() };
 }
 
-/** The document kind of a row from its sector cell, or null for a sector the fetch does not take. */
+/**
+ * The first guess of what a row is, from its sector cell: a pension fund, a
+ * study fund (the shared gemel sector), or `other` for a sector that does not
+ * say ("ביטוח חיים", and any sector nobody mapped). Null only for a health or
+ * dental sector, whose rows are never downloaded.
+ */
 export function menoraKindOf(sector: string): MenoraKind | null {
+  if (isHealthSectionName(sector)) return null;
   if (/השתלמות|גמל/.test(sector)) return 'study_fund_annual';
   if (/פנסיה/.test(sector)) return 'pension_annual';
-  return null;
+  return OTHER_KIND;
 }
 
 /**
- * Pure selection (openspec `menora-fetch`): every row whose year is the tax
- * year, tagged by its sector; a row of another year or of a sector the fetch
- * does not take (insurance) is skipped; the same title within a kind is
- * downloaded once.
+ * The row choice (openspec `menora-fetch`, `document-fetch`), pure: every row
+ * of the tax year is taken, tagged by its sector. A row is dropped only for a
+ * listed reason: another year, or a health sector. Nothing is picked by a
+ * product or a report name, and a row is never dropped because another row
+ * carries the same title (owner, 2026-12-26): two rows with one title are two
+ * files. When the two rows are the same file, the worker drops the second one
+ * as a copy, by its content.
  */
-export function selectMenoraRows(rows: MenoraRow[], taxYear: number, seen: Set<string> = new Set()): SelectedMenoraRow[] {
+export function chooseMenoraRows(rows: MenoraRow[], taxYear: number): { taken: SelectedMenoraRow[]; dropped: DroppedMenoraRow[] } {
   const year = String(taxYear);
-  const selected: SelectedMenoraRow[] = [];
+  const taken: SelectedMenoraRow[] = [];
+  const dropped: DroppedMenoraRow[] = [];
   for (const row of rows) {
     const parts = parseMenoraRowLabel(row.label);
-    if (!parts || parts.year !== year) continue;
+    if (!parts) continue;
+    if (parts.year !== year) {
+      dropped.push({ label: row.label, reason: 'other_year' });
+      continue;
+    }
     const kind = menoraKindOf(parts.sector);
-    if (!kind) continue;
+    if (!kind) {
+      dropped.push({ label: row.label, reason: 'health' });
+      continue;
+    }
     const title = `${parts.type} ${parts.year} — ${parts.product}`;
-    const key = `${kind}|${title}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    selected.push({ index: row.index, title, kind });
+    taken.push({ index: row.index, title, kind, sector: parts.sector });
   }
-  return selected;
+  return { taken, dropped };
+}
+
+/** The rows to download: the taken rows of `chooseMenoraRows`. */
+export function selectMenoraRows(rows: MenoraRow[], taxYear: number): SelectedMenoraRow[] {
+  return chooseMenoraRows(rows, taxYear).taken;
 }
 
 /**
  * Menora Mivtachim (מנורה מבטחים) — personal area, short annual report
- * ("שנתי מקוצר / אישור מס והצהרת הון") for the pension and the study fund.
+ * ("שנתי מקוצר / אישור מס והצהרת הון") of the sectors pension, gemel and
+ * study fund, and life insurance (openspec `menora-fetch`).
  * Flow mapped LIVE 2026-11-24 in the owner's own account (the owner typed the
  * id, the phone and the code; everything below is what the pages showed):
  *
@@ -145,7 +205,10 @@ export function selectMenoraRows(rows: MenoraRow[], taxYear: number, seen: Set<s
  *    הון", Yearly "שנתי מפורט / …", accumulationReports, Q1–Q3, M01–M12, …
  *    Sector (multi) li[role=checkbox][data-value=<Hebrew>]: "כל התחומים",
  *    "פנסיה", "גמל והשתלמות", "ביטוח חיים", "ביטוח בריאות" — resets when the
- *    type changes. Year (multi, up to 3) li[role=checkbox][data-value=<year>]:
+ *    type changes. The fetch ticks "פנסיה", "גמל והשתלמות" and, when the list
+ *    offers it, "ביטוח חיים" (managers insurance is expected there; owner,
+ *    2026-12-26) — see `menoraSectorsToTick`. "כל התחומים" and "ביטוח בריאות"
+ *    are never ticked. Year (multi, up to 3) li[role=checkbox][data-value=<year>]:
  *    renders only after a type is chosen, fixed range 2025 … 2005.
  *    Each list is recorded as a step picture while it is open, before its
  *    choice is clicked (menora-06a-options-report-type, -06b-options-sector,
@@ -161,7 +224,11 @@ export function selectMenoraRows(rows: MenoraRow[], taxYear: number, seen: Set<s
  *    aria-label "סוג הדוח: דוח שנתי מקוצר שנה: 2018 מוצר: מנורה מבטחים פנסיה
  *    מקיפה תחום פנסיה"; the PDF icon is a button.MuiIconButton-root
  *    ("לצפיה"). A study-fund row was not observed (the owner's funds joined
- *    in 2026); its sector cell is assumed to read "גמל והשתלמות".
+ *    in 2026); its sector cell is assumed to read "גמל והשתלמות". A row of
+ *    "ביטוח חיים" was never observed either. Every row of the tax year is
+ *    downloaded, also two rows with one title (`chooseMenoraRows`): the sector gives the first guess of the
+ *    kind, and a row of "ביטוח חיים" or of an unknown sector gets the kind
+ *    `other`, which the worker reads from the file.
  * 4. Download: the לצפיה click runs GET /personal/reports/api/v1/document?
  *    reportId=<id>&reportType=Yearly-Short → {err:null, data:{file:"<base64
  *    PDF>"}}, builds a blob and window.opens it in a viewer tab — the tax
@@ -238,11 +305,28 @@ export const menoraProvider: DocumentFetchProvider = {
     await page.locator(`${LISTBOX} li[role="option"][data-value="${REPORT_TYPE_VALUE}"]`).click({ timeout: PICKER_MS });
     await expectNativeValue(page, REPORT_TYPE_NATIVE, (v) => v === REPORT_TYPE_VALUE, 'report type');
 
-    // Sectors: pension + gemel/study fund, never "כל התחומים" (it includes insurance).
+    // Sectors: pension, gemel/study fund, and life insurance when the list
+    // offers it — never "כל התחומים" and never health insurance.
     await humanPause(page, 1_000, 3_000);
     await openSelect(page, 'businessLines');
     await debugShot(page, 'menora-06b-options-sector');
-    for (const label of SECTOR_LABELS) {
+    const sectorOptions = page.locator(`${LISTBOX} li[role="checkbox"]`);
+    const offeredSectors: string[] = [];
+    for (let i = 0, n = await sectorOptions.count(); i < n; i++) {
+      offeredSectors.push(((await sectorOptions.nth(i).getAttribute('data-value')) ?? '').trim());
+    }
+    let sectors: { ticked: string[]; missing: string[] };
+    try {
+      sectors = menoraSectorsToTick(offeredSectors);
+    } catch (err) {
+      await page.keyboard.press('Escape').catch(() => undefined);
+      throw err;
+    }
+    logger.info('menora fetch: sectors offered', { year, offered: offeredSectors, ticked: sectors.ticked });
+    if (sectors.missing.length > 0) {
+      logger.warn('menora fetch: the sector list lacks an optional sector, the filter runs without it', { year, missing: sectors.missing, offered: offeredSectors });
+    }
+    for (const label of sectors.ticked) {
       await page.locator(`${LISTBOX} li[role="checkbox"][data-value="${label}"]`).click({ timeout: PICKER_MS });
       await page.waitForTimeout(300);
     }
@@ -250,7 +334,7 @@ export const menoraProvider: DocumentFetchProvider = {
     await expectNativeValue(
       page,
       nativeInputOf('businessLines'),
-      (v) => SECTOR_LABELS.every((l) => v.split(',').map((s) => s.trim()).includes(l)),
+      (v) => sectors.ticked.every((l) => v.split(',').map((s) => s.trim()).includes(l)),
       'sectors',
     );
 
@@ -290,18 +374,20 @@ export const menoraProvider: DocumentFetchProvider = {
     const outcome = await waitForListOutcome(page);
     await debugShot(page, `menora-08-results-${outcome}`);
     if (outcome === 'empty') {
-      throw new NoDocumentsOnSiteError(`the site lists no short annual report for ${year} under פנסיה or גמל והשתלמות`);
+      throw new NoDocumentsOnSiteError(`the site lists no short annual report for ${year} under ${sectors.ticked.join(', ')}`);
     }
 
     const rows = await readRows(page);
-    const selected = selectMenoraRows(rows, taxYear).filter((r) => wanted.has(r.kind));
+    const choice = chooseMenoraRows(rows, taxYear);
+    const selected = choice.taken.filter((r) => wanted.has(r.kind));
     logger.info('menora fetch: filter answered', {
       year,
       rows: rows.map((r) => r.label),
-      selected: selected.map((r) => ({ title: r.title, kind: r.kind })),
+      selected: selected.map((r) => ({ title: r.title, kind: r.kind, sector: r.sector })),
+      dropped: choice.dropped,
     });
     if (selected.length === 0) {
-      throw new NoDocumentsOnSiteError(`the filter listed ${rows.length} row(s) for ${year} but none of a pension or study-fund sector`);
+      throw new NoDocumentsOnSiteError(`the filter listed ${rows.length} row(s) for ${year} but none to download`);
     }
 
     const docs: FetchedDocument[] = [];
@@ -316,7 +402,7 @@ export const menoraProvider: DocumentFetchProvider = {
       if (!buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
         throw new Error(`menora download is not a PDF (${buffer.length} bytes, starts ${JSON.stringify(buffer.subarray(0, 8).toString('latin1'))})`);
       }
-      docs.push({ buffer, filename, contentType: 'application/pdf', title: row.title, kind: row.kind });
+      docs.push({ buffer, filename, contentType: 'application/pdf', title: row.title, kind: row.kind, siteGroup: row.sector });
       logger.info('menora fetch: document captured', { year, title: row.title, kind: row.kind, bytes: buffer.length });
     }
     return docs;

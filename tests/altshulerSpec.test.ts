@@ -37,9 +37,9 @@ describe('altshuler: the product a list item names', () => {
 });
 
 describe('altshuler: each site tab is offered for the fund products it holds', () => {
-  it('the spec reads the fund parts from the file and keeps the per-tab consent', () => {
+  it('the spec reads the fund parts from the file and takes every document of the site', () => {
     assert.equal(spec.fundPartsFromFile?.itemProduct, altshulerItemProduct);
-    assert.equal(spec.takesAllDocuments, undefined);
+    assert.equal(spec.takesAllDocuments, true);
     assert.equal(PENSION_TAB.catalogTypeKey, 'pension_provident');
     assert.equal(GEMEL_TAB.catalogTypeKey, 'study_fund');
   });

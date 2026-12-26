@@ -2,15 +2,25 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { env } from '../../../config/env.js';
-import { RUNNER_PROTOCOL_VERSION, type FetchRoute } from '../../../browserRunner/protocol.js';
+import {
+  boundedSiteLists,
+  MAX_SITE_LIST_LABEL_CHARS,
+  MAX_SITE_LIST_OPTIONS,
+  MAX_SITE_LISTS,
+  RUNNER_PROTOCOL_VERSION,
+  type FetchRoute,
+} from '../../../browserRunner/protocol.js';
 import { logger } from '../../../util/logger.js';
 import { provisionSessionContainer, resolveSessionBaseUrl, teardownSessionContainer } from './aciSessionPool.js';
 import { fallbackShotItem, storeSessionEvidence, type StoredEvidenceItem } from './stepEvidence.js';
 import type { StepRecord } from '../../../browserRunner/stepEvidence.js';
 import {
   FetchAtCapacityError,
+  OTHER_KIND,
   OtpRejectedError,
   SessionGoneError,
+  noteFailedSearches,
+  noteSiteLists,
   runnerStepErrorFor,
   sanitizeFilename,
   type FetchedDocument,
@@ -45,6 +55,8 @@ const MAX_DOCUMENTS_PER_FETCH = 20;
 const MAX_EMPLOYER_NAME_CHARS = 200;
 const MAX_TITLE_CHARS = 200;
 const MAX_ACCOUNT_NUMBER_CHARS = 60;
+const MAX_FAILED_SEARCHES = 40;
+const MAX_FAILED_SEARCH_ERROR_CHARS = 600;
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf']);
 
 // Step evidence (openspec `fetch-step-evidence`): the runner's list answer.
@@ -108,10 +120,27 @@ const DownloadResponse = z.object({
         kind: z.string().min(1).max(50).nullish(),
         // The site's account / policy number of the row; grouping key only.
         accountNumber: z.string().max(MAX_ACCOUNT_NUMBER_CHARS).nullish(),
+        // The place on the site the row came from, as the site prints it; shown in the trace only.
+        siteGroup: z.string().max(MAX_TITLE_CHARS).nullish(),
       }),
     )
     .min(1)
     .max(MAX_DOCUMENTS_PER_FETCH),
+  // The searches that failed after an earlier search delivered files (protocol 8).
+  failedSearches: z
+    .array(z.object({ search: z.string().max(MAX_TITLE_CHARS), error: z.string().max(MAX_FAILED_SEARCH_ERROR_CHARS) }))
+    .max(MAX_FAILED_SEARCHES)
+    .nullish(),
+  // The lists of choices the runner read on the reports page, with every option (no protocol version of its own).
+  siteLists: z
+    .array(
+      z.object({
+        list: z.string().max(MAX_SITE_LIST_LABEL_CHARS),
+        options: z.array(z.string().max(MAX_SITE_LIST_LABEL_CHARS)).max(MAX_SITE_LIST_OPTIONS),
+      }),
+    )
+    .max(MAX_SITE_LISTS)
+    .nullish(),
 });
 
 /**
@@ -297,7 +326,10 @@ export class HttpDocumentFetchClient implements DocumentFetchClient {
 
     const parsed = DownloadResponse.safeParse(await res.json().catch(() => null));
     if (!parsed.success) throw new Error('browser runner returned a malformed download response');
-    return parsed.data.documents.map(({ filename, contentType, dataBase64, employerName, title, kind, accountNumber }) => {
+    // These names originate on the external site: keep them plain text, one line.
+    const oneLine = (text: string | null | undefined): string | null =>
+      text?.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim() || null;
+    const documents = parsed.data.documents.map(({ filename, contentType, dataBase64, employerName, title, kind, accountNumber, siteGroup }) => {
       if (!ALLOWED_CONTENT_TYPES.has(contentType)) {
         throw new Error(`browser runner returned a disallowed content type: ${contentType}`);
       }
@@ -309,9 +341,6 @@ export class HttpDocumentFetchClient implements DocumentFetchClient {
       if (buffer.length === 0 || buffer.length > MAX_DOWNLOAD_BYTES) {
         throw new Error('browser runner returned an empty or oversized document');
       }
-      // These names originate on the external site: keep them plain text, one line.
-      const oneLine = (text: string | null | undefined): string | null =>
-        text?.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim() || null;
       return {
         buffer,
         filename: sanitizeFilename(filename),
@@ -320,8 +349,15 @@ export class HttpDocumentFetchClient implements DocumentFetchClient {
         title: oneLine(title),
         kind: kind ?? null,
         accountNumber: oneLine(accountNumber),
+        siteGroup: oneLine(siteGroup),
       };
     });
+    noteFailedSearches(
+      documents,
+      (parsed.data.failedSearches ?? []).map((f) => ({ search: oneLine(f.search) ?? '', error: oneLine(f.error) ?? '' })),
+    );
+    noteSiteLists(documents, boundedSiteLists(parsed.data.siteLists ?? []));
+    return documents;
   }
 
   async close(sessionId: string): Promise<void> {
@@ -416,16 +452,41 @@ const MOCK_PDF = Buffer.from(
 );
 
 /**
- * The mock's provident fund document of a site: the synthetic eval document
- * (evals/make-files.ts), read from the repo when the process runs there —
- * local dev only. Anywhere else the blank mock PDF stands in.
+ * A synthetic eval document (evals/make-files.ts) as the content of a mock
+ * file, read from the repo when the process runs there — local dev only.
+ * Anywhere else the blank mock PDF stands in.
+ *
+ * The six fund sites keep only a file whose text holds the words "אישור מס
+ * להצהרת הון" (openspec `document-fetch`), and the blank mock PDF has no text:
+ * for a capital declaration client every blank file is dropped. So the mock of
+ * a fund site gives synthetic documents that hold the words, and one that does
+ * not where the drop itself is to be seen.
+ *
+ * `copy` makes the bytes differ from the first use of the same document (a
+ * comment after the end of the PDF), so two mock files of one document are not
+ * dropped as copies of each other.
  */
-function mockProvidentFundPdf(site: 'harel' | 'phoenix' = 'harel'): Buffer {
+function mockEvalPdf(name: string, copy = 0): Buffer {
   try {
-    return readFileSync(path.resolve(process.cwd(), `evals/files/${site}_provident_fund_2025.pdf`));
+    const buffer = readFileSync(path.resolve(process.cwd(), `evals/files/${name}`));
+    return copy > 0 ? Buffer.concat([buffer, Buffer.from(`\n% mock copy ${copy}\n`, 'latin1')]) : buffer;
   } catch {
     return MOCK_PDF;
   }
+}
+
+/**
+ * The mock's short annual report of a fund, for a site with no synthetic
+ * document of its own: a pension fund report or a study fund report that holds
+ * the capital declaration certificate (see `mockEvalPdf`).
+ */
+function mockFundReportPdf(key: string): Buffer {
+  return mockEvalPdf(key === 'pension_annual' ? 'menora_pension_no_member_number_2025.pdf' : 'meitav_study_fund_preismans_2025.pdf');
+}
+
+/** The mock's provident fund document of a site (see `mockEvalPdf`). */
+function mockProvidentFundPdf(site: 'harel' | 'phoenix' = 'harel'): Buffer {
+  return mockEvalPdf(`${site}_provident_fund_2025.pdf`);
 }
 
 /**
@@ -437,12 +498,7 @@ function mockProvidentFundPdf(site: 'harel' | 'phoenix' = 'harel'): Buffer {
  * the blank mock PDF stands in, and the file is delivered whole.
  */
 function mockAltshulerTabPdf(key: string): Buffer {
-  const name = key === 'study_fund_annual' ? 'altshuler_gemel_tab_2025.pdf' : 'altshuler_pension_tab_2025.pdf';
-  try {
-    return readFileSync(path.resolve(process.cwd(), `evals/files/${name}`));
-  } catch {
-    return MOCK_PDF;
-  }
+  return mockEvalPdf(key === 'study_fund_annual' ? 'altshuler_gemel_tab_2025.pdf' : 'altshuler_pension_tab_2025.pdf');
 }
 
 /**
@@ -472,11 +528,15 @@ class MockDocumentFetchClient implements DocumentFetchClient {
     if (!provider) throw new SessionGoneError();
     await sleep(500);
     this.live.delete(sessionId);
-    // Harel: two filter rounds in one login (openspec `harel-fetch`); a client
-    // can hold several study funds, all the same document kind told apart only
-    // by their on-site titles — return two study-fund files and one pension
-    // file per agreed key so the multi-fund delivery path (labels, plural
-    // texts, row creation for a kind the list lacks) is exercised without the site.
+    // Harel: three searches in one login, one per named section (openspec
+    // `harel-fetch`); a client can hold several study funds, all the same
+    // document kind told apart only by their on-site titles — return two
+    // study-fund files and one pension file per agreed key so the multi-fund
+    // delivery path (labels, plural texts, row creation for a kind the list
+    // lacks) is exercised without the site. The third search, "פוליסות חיים",
+    // gives files of the kind `other`: a managers insurance report, which the
+    // product read decides from the file, and a risk policy, which holds no
+    // capital declaration certificate and is dropped.
     //
     // The study-fund round is Harel's "גמל והשתלמות" group, which holds
     // provident funds too (openspec `harel-provident-fund-kind`): its third
@@ -485,33 +545,42 @@ class MockDocumentFetchClient implements DocumentFetchClient {
     // Its content is the synthetic eval PDF when the repo's evals folder is
     // there; the blank mock PDF otherwise (the read then decides nothing).
     if (provider === 'harel') {
-      const rowsByKey: Record<string, Array<{ title: string; accountNumber: string; buffer?: Buffer }>> = {
+      const rowsByKey: Record<string, Array<{ title: string; accountNumber: string; buffer: Buffer; siteGroup: string }>> = {
         study_fund_annual: [
-          { title: 'דוח שנתי קרן השתלמות מסלול כללי', accountNumber: '111' },
-          { title: 'דוח שנתי קרן השתלמות מסלול מניות', accountNumber: '222' },
-          { title: 'אישור מס דוח שנתי מקוצר — חשבון 5530218', accountNumber: '5530218', buffer: mockProvidentFundPdf() },
+          { title: 'דוח שנתי קרן השתלמות מסלול כללי', accountNumber: '111', buffer: mockEvalPdf('harel_study_fund_2025.pdf'), siteGroup: 'גמל והשתלמות' },
+          { title: 'דוח שנתי קרן השתלמות מסלול מניות', accountNumber: '222', buffer: mockEvalPdf('harel_study_fund_2025.pdf', 1), siteGroup: 'גמל והשתלמות' },
+          { title: 'אישור מס דוח שנתי מקוצר — חשבון 5530218', accountNumber: '5530218', buffer: mockProvidentFundPdf(), siteGroup: 'גמל והשתלמות' },
         ],
-        pension_annual: [{ title: 'דוח שנתי קרן פנסיה מקיפה — חשבון 12345', accountNumber: '12345' }],
+        pension_annual: [
+          { title: 'דוח שנתי קרן פנסיה מקיפה — חשבון 12345', accountNumber: '12345', buffer: mockEvalPdf('harel_pension_short_report_2025.pdf'), siteGroup: 'פנסיה' },
+        ],
+        [OTHER_KIND]: [
+          { title: 'דוח תקופתי מקוצר — פוליסה 7741203', accountNumber: '7741203', buffer: mockEvalPdf('harel_managers_insurance_2025.pdf'), siteGroup: 'פוליסות חיים' },
+          { title: 'אישור מס על תשלום פרמיה — פוליסה 6630918', accountNumber: '6630918', buffer: mockEvalPdf('harel_risk_policy_2025.pdf'), siteGroup: 'פוליסות חיים' },
+        ],
       };
       return opts.documentKeys
         .filter((key) => key in rowsByKey)
         .flatMap((key) => rowsByKey[key]!.map((row) => ({ key, ...row })))
         .map((d, i) => ({
-          buffer: d.buffer ?? MOCK_PDF,
+          buffer: d.buffer,
           filename: `mock_harel_${d.key}_${opts.taxYear}_${i + 1}.pdf`,
           contentType: 'application/pdf',
           employerName: null,
           title: d.title,
           kind: d.key,
           accountNumber: d.accountNumber,
+          siteGroup: d.siteGroup,
         }));
     }
-    // Phoenix: the list walk takes every annual row for the year except the
+    // Phoenix: the list walk takes every row of the year except quarterly and
     // detailed reports ("דוח מפורט …" / "דוח שנתי מלא …", never downloaded —
-    // openspec `document-fetch`). The pension sector lists a short report and
-    // a short tax certificate, the study fund one short report with the
-    // certificate — titled like the site names them, so plural labels and
-    // texts are exercised.
+    // openspec `document-fetch`). The sector "חיים/פנסיה" lists a short report
+    // of a pension fund and, under another name, a report of managers
+    // insurance: both arrive as the pension kind, and the product read tells
+    // them apart from the file. The study fund sector lists one short report
+    // with the certificate — titled like the site names them, so plural labels
+    // and texts are exercised.
     //
     // The study-fund sector is Phoenix's "גמל והשתלמות", which holds provident
     // funds too (openspec `phoenix-provident-fund-kind`): its second file is a
@@ -522,20 +591,27 @@ class MockDocumentFetchClient implements DocumentFetchClient {
     // the blank mock PDF otherwise (the read then decides nothing).
     if (provider === 'phoenix') {
       const sharedSectorReport = `דוח שנתי מקוצר ואישור מס ${opts.taxYear}`;
-      const rowsByKey: Record<string, Array<{ title: string; buffer?: Buffer }>> = {
-        pension_annual: [{ title: `דוח מקוצר לשנת ${opts.taxYear}` }, { title: `אישור מס ביטוח חיים מקוצר לשנת ${opts.taxYear}` }],
-        study_fund_annual: [{ title: sharedSectorReport }, { title: sharedSectorReport, buffer: mockProvidentFundPdf('phoenix') }],
+      const rowsByKey: Record<string, Array<{ title: string; buffer: Buffer; siteGroup: string }>> = {
+        pension_annual: [
+          { title: `דוח מקוצר לשנת ${opts.taxYear}`, buffer: mockEvalPdf('harel_pension_short_report_2025.pdf'), siteGroup: 'חיים/פנסיה' },
+          { title: `אישור מס ביטוח חיים מקוצר לשנת ${opts.taxYear}`, buffer: mockEvalPdf('harel_managers_insurance_2025.pdf'), siteGroup: 'חיים/פנסיה' },
+        ],
+        study_fund_annual: [
+          { title: sharedSectorReport, buffer: mockEvalPdf('meitav_study_fund_preismans_2025.pdf'), siteGroup: 'גמל והשתלמות' },
+          { title: sharedSectorReport, buffer: mockProvidentFundPdf('phoenix'), siteGroup: 'גמל והשתלמות' },
+        ],
       };
       return opts.documentKeys
         .filter((key) => key in rowsByKey)
         .flatMap((key) => rowsByKey[key]!.map((row) => ({ key, ...row })))
         .map((d, i) => ({
-          buffer: d.buffer ?? MOCK_PDF,
+          buffer: d.buffer,
           filename: `mock_phoenix_${opts.taxYear}_${i + 1}.pdf`,
           contentType: 'application/pdf',
           employerName: null,
           title: d.title,
           kind: d.key,
+          siteGroup: d.siteGroup,
         }));
     }
     // Menora's reports filter (openspec `menora-fetch`) lists one short annual
@@ -550,55 +626,67 @@ class MockDocumentFetchClient implements DocumentFetchClient {
       return opts.documentKeys
         .filter((key) => key in titlesByKey)
         .map((key, i) => ({
-          buffer: MOCK_PDF,
+          buffer: mockFundReportPdf(key),
           filename: `mock_menora_${opts.taxYear}_${i + 1}.pdf`,
           contentType: 'application/pdf',
           employerName: null,
           title: titlesByKey[key]!,
           kind: key,
+          siteGroup: key === 'pension_annual' ? 'פנסיה' : 'גמל והשתלמות',
         }));
     }
     // Meitav's periodic-reports page (openspec `meitav-fetch`) lists per
-    // product the detailed and the short annual report of the year; only the
-    // short one is downloaded. The title is the site's real one (the same for
-    // every product).
+    // product card the detailed and the short annual report of the year; the
+    // detailed one is never downloaded. The title is the site's real one (the
+    // same for every product).
     if (provider === 'meitav') {
       const titles = [`דוח שנתי מקוצר דצמבר ${opts.taxYear}`];
       return opts.documentKeys
         .filter((key) => key === 'pension_annual' || key === 'study_fund_annual')
         .flatMap((key) => titles.map((title) => ({ key, title })))
         .map((d, i) => ({
-          buffer: MOCK_PDF,
+          buffer: mockFundReportPdf(d.key),
           filename: `mock_meitav_${opts.taxYear}_${i + 1}.pdf`,
           contentType: 'application/pdf',
           employerName: null,
           title: d.title,
           kind: d.key,
+          siteGroup: d.key === 'pension_annual' ? 'פנסיה' : 'קרן השתלמות',
         }));
     }
-    // Migdal's two rounds (openspec `migdal-fetch`) yield the short annual
-    // report per product (the full report is never searched), titled the way
-    // the site names its rows (the pension title is the owner's real one; the
-    // study-fund title is invented for the mock).
+    // Migdal's searches (openspec `migdal-fetch`: the short annual report, every
+    // product except health) yield the short annual report per product (the
+    // full report is never searched), titled the way the site names its rows
+    // (the pension title is the owner's real one; the study-fund title is
+    // invented for the mock).
     if (provider === 'migdal') {
       const titlesByKey: Record<string, string[]> = {
         pension_annual: [`דוח שנתי מקוצר לעמית -מקפת אישית - לשנת ${opts.taxYear}`],
         study_fund_annual: [`דוח שנתי מקוצר לעמית - קרן השתלמות - לשנת ${opts.taxYear}`],
       };
-      return opts.documentKeys
+      const migdalDocs = opts.documentKeys
         .filter((key) => key in titlesByKey)
         .flatMap((key) => titlesByKey[key]!.map((title) => ({ key, title })))
         .map((d, i) => ({
-          buffer: MOCK_PDF,
+          buffer: mockFundReportPdf(d.key),
           filename: `mock_migdal_${opts.taxYear}_${i + 1}.pdf`,
           contentType: 'application/pdf',
           employerName: null,
           title: d.title,
           kind: d.key,
+          siteGroup: `דוח שנתי מקוצר / ${d.key === 'pension_annual' ? 'פנסיה' : 'השתלמות'}`,
         }));
+      // The lists of the reports page, as the real runner sends them (the options seen in the owner's account).
+      noteSiteLists(migdalDocs, [
+        { list: 'סוג אישור', options: ['דוח שנתי', 'דוח שנתי מקוצר', 'דוח רבעוני'] },
+        { list: 'מוצר (דוח שנתי מקוצר)', options: ['כל המוצרים', 'פנסיה', 'בריאות', 'השתלמות'] },
+        { list: 'שנה', options: ['כל השנים', String(opts.taxYear), String(opts.taxYear - 1)] },
+      ]);
+      return migdalDocs;
     }
-    // Altshuler Shaham gives one file per tab, both with the same name on the
-    // site (openspec `altshuler-fetch`); the worker reads the funds from the file.
+    // Altshuler Shaham gives one short report per tab, both with the same name
+    // on the site (openspec `altshuler-fetch`); the worker reads the funds from
+    // the file.
     if (provider === 'altshuler_shaham') {
       return opts.documentKeys
         .filter((key) => key === 'pension_annual' || key === 'study_fund_annual')
@@ -608,6 +696,8 @@ class MockDocumentFetchClient implements DocumentFetchClient {
           contentType: 'application/pdf',
           employerName: null,
           kind: key,
+          title: 'דוח שנתי מקוצר ואישורי מס',
+          siteGroup: key === 'pension_annual' ? 'פנסיה' : 'גמל',
         }));
     }
     // Provider-aware via the agreed keys: any non-106 key set (e.g. Altshuler's

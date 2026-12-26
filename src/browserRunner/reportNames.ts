@@ -17,3 +17,28 @@ const DETAILED_REPORT_WORD = /(^|[^\u0590-\u05FF])(מפורט|מלא)(?![\u0590-
 export function isDetailedReportName(name: string): boolean {
   return DETAILED_REPORT_WORD.test(name);
 }
+
+/**
+ * Whether a report name names a part of a year: a quarter ("דוח רבעון 1",
+ * "דוח רבעוני ספטמבר 2026") or a month ("דוח חודשי"). Such a report is never
+ * downloaded (openspec `document-fetch`, "A website download drops a document
+ * only for a listed reason"). Pure. Any other wording is NOT part-year, so an
+ * unknown name is still downloaded.
+ */
+export function isPartYearReportName(name: string): boolean {
+  return /רבעון|רבעונ|חודשי/u.test(name);
+}
+
+/**
+ * Whether the name of a section, a sector or a product of a site names health
+ * or dental insurance ("פוליסות בריאות", "ביטוח בריאות", "שיניים"). A document
+ * of such a place is never downloaded: it holds medical details and the
+ * accountant does not need it. Pure. The two words cannot match a pension
+ * fund, a study fund or a life insurance name.
+ */
+export function isHealthSectionName(name: string): boolean {
+  return /בריאות|שיניים/u.test(name);
+}
+
+/** Why a row of a site's list is not downloaded: the four reasons of openspec `document-fetch`. */
+export type DropReason = 'other_year' | 'part_year' | 'detailed' | 'health';

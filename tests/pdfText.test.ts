@@ -5,6 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAX_PDF_BYTES, linesOfItems, pdfPageTexts, pdfText, type PlacedText } from '../src/agents/shared/pdfText.js';
 import { fundProductOfTitle } from '../src/agents/declarationOfCapital/documentFetch/fundProductTitle.js';
+import { holdsCapitalDeclarationCertificate } from '../src/agents/declarationOfCapital/documentFetch/capitalDeclarationText.js';
+import { productOfText } from '../src/agents/declarationOfCapital/documentFetch/productOfText.js';
+import { pensionFundOfText } from '../src/agents/declarationOfCapital/documentFetch/pensionFundOfText.js';
 
 // The text of a PDF, read in code, so a fixed rule can find the title of a
 // fund's tax certificate with no model (openspec `phoenix-provident-fund-kind`).
@@ -29,6 +32,29 @@ describe('linesOfItems', () => {
 
   it('empty runs are skipped', () => {
     assert.equal(linesOfItems([at('a', 10, 500), at('', 15, 500), at('b', 15, 500)]), 'ab');
+  });
+});
+
+// openspec `pension-all-year-files`: the three synthetic files of a place that
+// does not say what its files are (evals/make-files.ts). Read with the real
+// reader, the text rules give the three products, and only the two savings
+// products hold the capital declaration certificate.
+describe('pdfText — a pension fund, managers insurance and a risk policy', () => {
+  const read = async (name: string) => {
+    const text = await pdfText(file(name));
+    return { product: productOfText(text)?.product ?? null, certificate: holdsCapitalDeclarationCertificate(text), fund: pensionFundOfText(text) };
+  };
+
+  it('the pension fund short report', async () => {
+    assert.deepEqual(await read('harel_pension_short_report_2025.pdf'), { product: 'pension_fund', certificate: true, fund: 'comprehensive' });
+  });
+
+  it('the managers insurance short report', async () => {
+    assert.deepEqual(await read('harel_managers_insurance_2025.pdf'), { product: 'managers_insurance', certificate: true, fund: null });
+  });
+
+  it('the risk policy report: no savings, and no certificate', async () => {
+    assert.deepEqual(await read('harel_risk_policy_2025.pdf'), { product: 'life_insurance_no_savings', certificate: false, fund: null });
   });
 });
 

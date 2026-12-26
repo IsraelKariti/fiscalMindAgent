@@ -10,7 +10,7 @@ A row with a name the platform does not know SHALL be downloaded, not dropped. A
 
 The header of a card SHALL only give the first guess of what its rows are: `pension_annual` when the header names a pension or provident fund (פנסיה / גמל), `study_fund_annual` when it names a study fund (השתלמות). A card with any other header SHALL NOT be skipped: its rows are downloaded, and what each file is, is decided from the file, as the shared requirement "What a downloaded file is, is decided from the file when its place does not say" states.
 
-Every card SHALL give its own files, also when another card lists a report with the same title. The same title twice inside one card SHALL be downloaded once. A client with a comprehensive and a supplementary pension fund at Meitav SHALL so get the files of both funds.
+Every row SHALL give its own file. The platform SHALL NOT drop a row because another row carries the same title, in another card or in the same card (owner, 2026-12-26): nobody has seen how the site shows two pension funds, and two short reports with one title may stand in one card. A client with a comprehensive and a supplementary pension fund at Meitav SHALL so get the files of both funds. When two rows give the same file, the second one is dropped after the download as a copy, by its content, as the requirement "Meitav keeps only the files that hold the capital declaration certificate" states.
 
 A product the account does not hold simply has no card and SHALL not fail the fetch. The year picker offers only the years the account has reports for: a tax year it does not offer means the account has no reports for that year, and the fetch SHALL end with the "no documents on the site" outcome without downloading anything (never another year). Documents of the Meitav Trade (securities) area SHALL never be taken by this provider.
 
@@ -21,6 +21,10 @@ A product the account does not hold simply has no card and SHALL not fail the fe
 #### Scenario: Two pension fund cards with the same report title
 - **WHEN** the tax year is 2025, the page shows two cards whose headers hold "פנסיה", and each card lists "דוח שנתי מקוצר דצמבר 2025"
 - **THEN** the short report of each card is downloaded, two files in all, both tagged `pension_annual`
+
+#### Scenario: Two rows with the same title in one card
+- **WHEN** the tax year is 2025 and one card whose header holds "פנסיה" lists "דוח שנתי מקוצר דצמבר 2025" twice
+- **THEN** both rows are downloaded, two files in all, both tagged `pension_annual`
 
 #### Scenario: A row with another name
 - **WHEN** the tax year is 2025 and a card lists "דוח שנתי מפורט דצמבר 2025", "דוח שנתי מקוצר דצמבר 2025" and "אישור מס 2025"

@@ -6,6 +6,7 @@ import {
   evidencePrefixFor,
   fallbackShotItem,
   groupEvidenceKeys,
+  isPermanentEvidenceKey,
   parseEvidenceKey,
 } from '../src/agents/declarationOfCapital/documentFetch/stepEvidence.js';
 import { RunnerStepError } from '../src/agents/declarationOfCapital/documentFetch/types.js';
@@ -56,4 +57,26 @@ test('the 502 screenshot becomes a fallback item only when the error carries one
   assert.equal(withShot?.screenshot?.toString('utf8'), 'PNG');
   assert.equal(fallbackShotItem('login', new RunnerStepError('no shot')), null);
   assert.equal(fallbackShotItem('login', new Error('plain')), null);
+});
+
+// openspec `fetch-step-evidence`, "The pictures of the Meitav reports page are
+// kept for good": the daily cleanup never deletes these blobs.
+test('the evidence of the Meitav reports page is kept for good, and nothing else is', () => {
+  const session = 'debug/documentfetch/2026-12-24/7291aebe-a4d5-4fbe-b9e8-a67de46b9b83/';
+  // The reports page, the open year list, the cards of the tax year and their extra pictures: every part.
+  for (const name of ['06-meitav-06-reports-page', '07-meitav-06a-options-year', '08-meitav-07-year-2025', '09-meitav-07-year-2025-part-1']) {
+    for (const ext of ['png', 'html', 'mhtml', 'json']) assert.equal(isPermanentEvidenceKey(`${session}${name}.${ext}`), true, `${name}.${ext}`);
+  }
+  // The login steps of the same session show the id number and the one-time code: they age out.
+  for (const name of ['01-meitav-01-login-page', '02-meitav-02-credentials-filled', '04-meitav-04-otp-filled', '05-meitav-05-authenticated']) {
+    assert.equal(isPermanentEvidenceKey(`${session}${name}.png`), false, name);
+  }
+  // A failed step, and the steps of every other site.
+  assert.equal(isPermanentEvidenceKey(`${session}06-download-failed.png`), false);
+  assert.equal(isPermanentEvidenceKey('debug/documentfetch/2026-12-24/abc/06-migdal-06-reports-page.png'), false);
+  assert.equal(isPermanentEvidenceKey('debug/documentfetch/2026-12-24/abc/06-harel-07-reports.png'), false);
+  // The layout before the rename, an old flat failure shot, and a blob that is no evidence.
+  assert.equal(isPermanentEvidenceKey('debug/taxfetch/2026-11-20/abc/06-meitav-06-reports-page.png'), true);
+  assert.equal(isPermanentEvidenceKey('debug/documentfetch/2026-08-02/abc-meitav-06.png'), false);
+  assert.equal(isPermanentEvidenceKey('documents/meitav-06-reports-page.png'), false);
 });

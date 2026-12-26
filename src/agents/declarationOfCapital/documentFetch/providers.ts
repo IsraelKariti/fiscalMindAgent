@@ -10,7 +10,10 @@ import {
   type FundProduct,
   type NamedFundProduct,
 } from './fundProduct.js';
-import type { FetchedDocument, PortalCredentials } from './types.js';
+import { productOfText } from './productOfText.js';
+import { MANAGERS_INSURANCE_KIND, OTHER_KIND, type FetchedDocument, type LeftOutReason, type PortalCredentials } from './types.js';
+
+export { MANAGERS_INSURANCE_KIND, OTHER_KIND };
 
 /**
  * One kind of document a provider can fetch — the unit of both consent and
@@ -50,7 +53,36 @@ export interface FetchDocumentType {
    * the delivery asks it first and calls the model only for a file it could
    * not decide. Only read on a type with `productReadFromFile`.
    */
-  productFromText?(text: string): { kind: string; title: string } | null;
+  productFromText?(text: string): TextKindDecision | null;
+  /**
+   * True when the read of this type exists only to tell managers insurance
+   * apart from a pension fund (the Phoenix sector "חיים/פנסיה"). For a client
+   * whose list has no managers insurance type the read is switched off, and
+   * every file of the type is handled by the kind the runner gave, as before
+   * (`withoutManagersInsurance`, openspec `phoenix-fetch`).
+   */
+  productReadForManagersInsurance?: boolean;
+  /**
+   * The kinds the read of this type may decide. Any other answer, of the text
+   * rule or of the model call, is no answer: the file keeps the kind the
+   * runner gave. Left out, a read may decide any kind of the provider. The
+   * Phoenix sector "חיים/פנסיה" holds a pension fund, managers insurance or a
+   * risk policy, never a study fund, and the title rule of the "גמל והשתלמות"
+   * sector is not applied to it (openspec `phoenix-fetch`).
+   */
+  productReadKinds?: readonly string[];
+}
+
+/** What the text rule of a document type decided for one file. */
+export interface TextKindDecision {
+  /** The kind of the provider the file is. Not read when `leftOut` is set. */
+  kind: string;
+  /** The words of the file that decided (the product words of a title, or a fixed mark of the file). */
+  title: string;
+  /** The product the rule named (productOfText.ts · TextProduct); unset for the title rule of the shared fund group. */
+  product?: string;
+  /** Set when the file is no document of the list: the delivery leaves it out. */
+  leftOut?: LeftOutReason;
 }
 
 /**
@@ -73,8 +105,10 @@ export interface FetchProviderSpec {
    * The fetch always takes every document type the site holds for the year,
    * whatever the checklist expects (openspec `phoenix-fetch`): the client's
    * consent is to the fetch itself, per-document consent is ignored, and a
-   * kind with no row on the list gets one created at delivery. Default false:
-   * per-document consent as for Altshuler Shaham.
+   * kind with no row on the list gets one created at delivery. Every fund
+   * site has it (Altshuler Shaham since 2026-12-26, owner's rule: a download
+   * brings every document of the site, whatever the client declared).
+   * Default false: per-document consent (the tax authority has one type).
    */
   takesAllDocuments?: boolean;
   /**
@@ -88,6 +122,15 @@ export interface FetchProviderSpec {
    * site names (null for a row that is no fund item of the site). Default: unset.
    */
   fundPartsFromFile?: { itemProduct(name: string): NamedFundProduct | null };
+  /**
+   * The site keeps only capital declaration files (openspec `document-fetch`,
+   * owner's rule of 2026-12-26): for a client of the capital declaration
+   * agent, the delivery first reads the text of every downloaded file in code
+   * and drops a file that does not hold the words "אישור מס להצהרת הון"
+   * (keepCapitalDeclarationFiles.ts). A dropped file is never stored. Default
+   * false: every downloaded file is delivered.
+   */
+  keepsOnlyCapitalDeclarationFiles?: boolean;
   /**
    * Gathers what the runner needs to log in for this client. Null when a
    * required value is missing — the fetch then fails before touching the site.
@@ -123,6 +166,152 @@ export interface FetchProviderSpec {
     /** client_files.label for a fetched doc, or null for no label. */
     fileLabel(doc: FetchedDocument, taxYear: number): string | null;
   };
+}
+
+/** The words of a list item name that mark managers insurance or a savings policy. */
+const MANAGERS_INSURANCE_NAME = /ביטוח מנהלים|פוליס/;
+/** A policy that is no savings policy: the home contents policy of the list ("פוליסת ביטוח תכולה"). No site downloads it. */
+const HOME_POLICY_NAME = /תכולה/;
+
+/** True when a list item name names managers insurance or a savings policy. */
+export function namesManagersInsurance(name: string): boolean {
+  return MANAGERS_INSURANCE_NAME.test(name) && !HOME_POLICY_NAME.test(name);
+}
+
+/**
+ * The text rule of a file whose place does not say what it is (openspec
+ * `document-fetch`): the product the file prints (productOfText.ts), as a kind
+ * of the provider. A study fund and a pension or provident fund are the two
+ * kinds every fund site has; managers insurance is the kind of the four
+ * insurance companies (a provider without it gets no code answer for such a
+ * file, and the model call then decides); life insurance with no savings is
+ * left out.
+ */
+export function kindOfFileText(text: string): TextKindDecision | null {
+  const found = productOfText(text);
+  if (!found) return null;
+  const base = { title: found.words, product: found.product };
+  switch (found.product) {
+    case 'study_fund':
+      return { kind: 'study_fund_annual', ...base };
+    case 'provident_fund':
+    case 'pension_fund':
+      return { kind: 'pension_annual', ...base };
+    case 'managers_insurance':
+      return { kind: MANAGERS_INSURANCE_KIND, ...base };
+    case 'life_insurance_no_savings':
+      return { kind: OTHER_KIND, ...base, leftOut: 'no_savings' };
+  }
+}
+
+/**
+ * The text rule of a file of the Phoenix sector "חיים/פנסיה" (openspec
+ * `phoenix-fetch`, "The product of a Phoenix file of the pension sector is
+ * read from the file"): a pension fund, managers insurance, or life insurance
+ * with no savings. The title of a tax certificate ("אישור מס עבור …"), which
+ * decides a file of the "גמל והשתלמות" sector, is not applied here: a file it
+ * alone would decide gets no code answer.
+ */
+export function pensionSectorKindOfText(text: string): TextKindDecision | null {
+  const found = kindOfFileText(text);
+  return found && (found.product === 'study_fund' || found.product === 'provident_fund') ? null : found;
+}
+
+/**
+ * The document type every fund site has for a file whose place on the site
+ * holds no word the runner knows (a section, a sector, a product, a card, a
+ * tab nobody mapped). It stands for no list item: what such a file is, is read
+ * from the file, and the file then carries one of the provider's other kinds
+ * or is left out (fetchedKinds.ts · resolveFetchedKinds).
+ */
+function otherDocumentType(): FetchDocumentType {
+  return {
+    key: OTHER_KIND,
+    documentDescriptionHe: 'מסמך שהמקום שלו באתר אינו אומר מהו — נקבע לפי תוכן הקובץ',
+    matchesRequiredDocument: () => false,
+    productReadFromFile: true,
+    productFromText: kindOfFileText,
+  };
+}
+
+/**
+ * The managers insurance document type of an insurance company (Phoenix,
+ * Harel, Menora Mivtachim, Migdal; openspec `document-fetch`, "Managers
+ * insurance is a product of a download"). A list item counts when its name
+ * names the company and managers insurance or a savings policy. No file comes
+ * with this kind from the runner: a file gets it when its content was read.
+ */
+function managersInsuranceType(companyName: RegExp, siteNameHe: string): FetchDocumentType {
+  return {
+    key: MANAGERS_INSURANCE_KIND,
+    documentDescriptionHe: `דוח שנתי מקוצר ואישור מס להצהרת הון — ביטוח מנהלים / פוליסת חיסכון (${siteNameHe})`,
+    matchesRequiredDocument: (doc) => companyName.test(doc.name) && namesManagersInsurance(doc.name),
+    catalogTypeKey: 'life_insurance_savings',
+  };
+}
+
+/**
+ * The description of a provider for a client whose list has no managers
+ * insurance type (today: the annual report agent): without that document type,
+ * and without the read that exists only to tell it apart. A file whose content
+ * says managers insurance then maps to no kind of the provider (openspec
+ * `document-fetch`).
+ */
+export function withoutManagersInsurance(spec: FetchProviderSpec): FetchProviderSpec {
+  if (!spec.documents.some((t) => t.key === MANAGERS_INSURANCE_KIND)) return spec;
+  return {
+    ...spec,
+    documents: spec.documents
+      .filter((t) => t.key !== MANAGERS_INSURANCE_KIND)
+      .map((t) => (t.productReadForManagersInsurance ? { ...t, productReadFromFile: false, productFromText: undefined } : t)),
+  };
+}
+
+/** What of a client's agent type decides the description of a provider: its own list of document types. */
+export interface FetchSpecProfile {
+  catalog: readonly { key: string }[];
+  fetchTypeKey(capitalTypeKey: string): string;
+}
+
+/**
+ * The description of a provider for a client of the given agent type: as
+ * registered when the client's list has a managers insurance type, and without
+ * that type otherwise (`withoutManagersInsurance`). The offer of a download,
+ * the planner input and the delivery all use the same description, so a list
+ * item never makes a site offerable for a product the delivery cannot file.
+ */
+export function specForProfile(spec: FetchProviderSpec, profile: FetchSpecProfile | null | undefined): FetchProviderSpec {
+  if (!profile) return spec;
+  const hasManagersInsuranceType = profile.catalog.some((t) => t.key === profile.fetchTypeKey('life_insurance_savings'));
+  return hasManagersInsuranceType ? spec : withoutManagersInsurance(spec);
+}
+
+/**
+ * The document types of a provider that can stand for a list item: all of
+ * them except the type `other`, which stands for no item and is never shown
+ * to the planner (it only tells the runner to walk a place nobody mapped).
+ */
+export function listedDocumentTypes(spec: Pick<FetchProviderSpec, 'documents'>): FetchDocumentType[] {
+  return spec.documents.filter((t) => t.key !== OTHER_KIND);
+}
+
+/** The product noun of a managers insurance file, for the client-facing texts. */
+const MANAGERS_INSURANCE_NOUN_HE = 'ביטוח המנהלים';
+
+/**
+ * The "also found" sentence of a confirmation, for one product noun the list
+ * did not hold. "ביטוח" is masculine; the fund nouns are feminine.
+ */
+function alsoFoundSentence(noun: string): string {
+  const pronoun = noun === MANAGERS_INSURANCE_NOUN_HE ? 'אותו' : 'אותה';
+  return ` מצאתי שם גם את ${noun} שלך — הוספתי ${pronoun} לרשימת המסמכים.`;
+}
+
+/** The product word of a kind for an email subject (no article). */
+function subjectProductOfKind(kind: string | null | undefined): string {
+  if (kind === 'study_fund_annual') return 'קרן השתלמות';
+  if (kind === MANAGERS_INSURANCE_KIND) return 'ביטוח מנהלים';
+  return 'פנסיה';
 }
 
 /** Does this fetched file count toward the given document type's checklist item? */
@@ -247,9 +436,22 @@ function altshulerProductOf(doc: Pick<FetchedDocument, 'kind' | 'fundProduct'>):
   return doc.fundProduct ?? (doc.kind === 'study_fund_annual' ? 'study_fund' : 'pension_fund');
 }
 
-/** The products of a delivery, each once, in document order. */
+/**
+ * True for a file of a tab nobody has seen in which code found no fund title:
+ * neither the file nor its tab says which product it is.
+ */
+function altshulerProductUnknown(doc: Pick<FetchedDocument, 'kind' | 'fundProduct'>): boolean {
+  return !doc.fundProduct && doc.kind === OTHER_KIND;
+}
+
+/**
+ * The products of a delivery, each once, in document order. A file whose
+ * product is not known names no product, unless the delivery holds no other
+ * file (the wording then needs one, and the pension fund is the old default).
+ */
 function altshulerProducts(docs: FetchedDocument[]): FundProduct[] {
-  return [...new Set(docs.map((d) => altshulerProductOf(d)))];
+  const known = docs.filter((d) => !altshulerProductUnknown(d));
+  return [...new Set((known.length > 0 ? known : docs).map((d) => altshulerProductOf(d)))];
 }
 
 /** Joins Hebrew product nouns with the right conjunction ("א' ו-ב'"). */
@@ -259,24 +461,39 @@ function joinHe(items: string[]): string {
 }
 
 /**
- * Altshuler Shaham (בית השקעות). One SMS-OTP login can pull the previous year's
- * short annual report + tax certificates from the two tabs of the site's
- * reports page — whichever the client agreed to. The two reports share an
- * identical filename on the site.
+ * Altshuler Shaham (בית השקעות). One SMS-OTP login pulls, from every tab the
+ * site's reports page shows, every report of the tax year that is not
+ * quarterly and not detailed (today: "דוח שנתי מקוצר ואישורי מס" of each tab;
+ * the reports of two tabs share one filename on the site). The area "דוחות
+ * תקופתיים – פסגות" is never opened.
  *
- * The two document keys name the two tabs, not two products (openspec
- * `altshuler-fetch`): `pension_annual` is the "פנסיה" tab, which holds the
- * pension fund; `study_fund_annual` is the "גמל" tab, which holds the study
- * fund, the provident fund and the investment provident fund in ONE file. The
- * keys are stored on sessions and sent to the runner, so they keep their names.
+ * The first two document keys name the two known tabs, not two products
+ * (openspec `altshuler-fetch`): `pension_annual` is the "פנסיה" tab, which
+ * holds the pension fund; `study_fund_annual` is the "גמל" tab, which holds
+ * the study fund, the provident fund and the investment provident fund in ONE
+ * file. The third key, `other`, is any other tab the page shows. The keys are
+ * stored on sessions and sent to the runner, so they keep their names. A
+ * session always carries all three (`takesAllDocuments`), so every tab is
+ * walked whatever the client's list holds.
  * Which products a downloaded file holds is read from the file itself at
  * delivery (`fundPartsFromFile`), so the matchers below serve the offer only.
+ *
+ * The download is wide (openspec `pension-all-year-files`), and the delivery
+ * keeps only the files whose text holds "אישור מס להצהרת הון"
+ * (`keepsOnlyCapitalDeclarationFiles`); every other file is dropped unread by
+ * a model and is never stored.
  */
 const altshulerShahamSpec: FetchProviderSpec = {
   id: 'altshuler_shaham',
   siteNameHe: 'אלטשולר שחם',
   otpChannel: 'sms',
   fundPartsFromFile: { itemProduct: altshulerItemProduct },
+  keepsOnlyCapitalDeclarationFiles: true,
+  // Every tab is walked on every download, whatever the list holds (owner,
+  // 2026-12-26): a client who declared a study fund only still gets the file
+  // of the "פנסיה" tab, and its fund gets a list item at delivery
+  // (fetchedRows.ts · planFundPartRows).
+  takesAllDocuments: true,
 
   documents: [
     {
@@ -301,6 +518,10 @@ const altshulerShahamSpec: FetchProviderSpec = {
       },
       catalogTypeKey: 'study_fund',
     },
+    // A tab the page shows next to the two known ones. Its file is read from
+    // its content like the other two (`fundPartsFromFile`), so this type asks
+    // for no read of its own; it exists so the runner is sent the key.
+    { key: OTHER_KIND, documentDescriptionHe: 'דוח מלשונית אחרת באתר — נקבע לפי תוכן הקובץ', matchesRequiredDocument: () => false },
   ],
 
   async buildCredentials(client: ClientRow): Promise<PortalCredentials | null> {
@@ -359,6 +580,8 @@ const altshulerShahamSpec: FetchProviderSpec = {
     },
 
     fileLabel(doc: FetchedDocument, taxYear: number): string | null {
+      // A file of an unknown tab with no fund title names no product.
+      if (!doc.fundProducts?.length && altshulerProductUnknown(doc)) return `דוח שנתי ואישורי מס — אלטשולר שחם ${taxYear}`;
       // The original of a file that was cut names every product it holds.
       const products = doc.fundProducts?.length ? doc.fundProducts : [altshulerProductOf(doc)];
       return `דוח שנתי ואישורי מס — ${joinHe(products.map((p) => FUND_PRODUCT_WORDS_HE[p]))} — אלטשולר שחם ${taxYear}`;
@@ -369,10 +592,11 @@ const altshulerShahamSpec: FetchProviderSpec = {
 // ── Harel ───────────────────────────────────────────────────────────────────
 
 /** A required-document name that mentions Harel. */
-const HAREL_NAME = /הראל/;
+const HAREL_NAME = /הראל|harel/i;
 
 /** Human product noun per Harel document kind, for delivery wording. */
 function harelProductNoun(kind: string | null | undefined): string {
+  if (kind === MANAGERS_INSURANCE_KIND) return MANAGERS_INSURANCE_NOUN_HE;
   return kind === 'pension_annual' ? 'הפנסיה' : 'קרן ההשתלמות';
 }
 
@@ -388,10 +612,13 @@ function harelDocName(doc: FetchedDocument): string {
 
 /**
  * Harel (הראל ביטוח ופיננסים). One SMS-OTP login pulls the tax year's annual
- * documents for EVERY study fund and pension the client holds there — the
- * personal area's דוחות תקופתיים list filtered per תחום (גמל והשתלמות, then
- * פנסיה) + שנתי + the year, both rounds in the same session (openspec
- * `harel-fetch`). A client can hold several funds/accounts and Harel names
+ * documents for EVERY study fund, pension and life policy the client holds
+ * there — the personal area's דוחות תקופתיים list filtered per תחום (גמל
+ * והשתלמות, then פנסיה, then פוליסות חיים) + שנתי + the year, all rounds in
+ * the same session (openspec `harel-fetch`). The section פוליסות חיים is where
+ * managers insurance sits; it does not say what a file is, so its files come
+ * with the kind `other` and are decided from their content. A client can hold
+ * several funds/accounts and Harel names
  * the report documents freely (דוח תקופתי מקוצר / דוחות תקופתיים / אישור מס דוח
  * שנתי מקוצר…, verified live 2026-07-27), so the runner downloads each whole
  * filtered list except the full annual report (the type "דוחות תקופתיים",
@@ -404,6 +631,13 @@ function harelDocName(doc: FetchedDocument): string {
  * the title of the account's tax certificate (`productFromText`, openspec
  * `phoenix-provident-fund-kind`), and with a model call only for an account
  * none of whose files holds that title.
+ *
+ * The download is wide (openspec `pension-all-year-files`), and the delivery
+ * keeps only the files whose text holds "אישור מס להצהרת הון"
+ * (`keepsOnlyCapitalDeclarationFiles`); every other file is dropped unread by
+ * a model and is never stored.
+ * So of a study fund account only its tax certificate file stays, not the
+ * short report next to it.
  */
 const harelSpec: FetchProviderSpec = {
   id: 'harel',
@@ -413,12 +647,14 @@ const harelSpec: FetchProviderSpec = {
   // `harel-otp-by-sms`).
   otpChannel: 'sms',
   takesAllDocuments: true,
+  keepsOnlyCapitalDeclarationFiles: true,
 
   documents: [
     {
       key: 'pension_annual',
       documentDescriptionHe: 'דוח שנתי ואישורי מס — פנסיה / קופת גמל (כל הדוחות אם יש כמה)',
-      matchesRequiredDocument: (doc) => HAREL_NAME.test(doc.name) && /פנסיה|גמל/.test(doc.name) && !/השתלמות/.test(doc.name),
+      matchesRequiredDocument: (doc) =>
+        HAREL_NAME.test(doc.name) && /פנסיה|גמל/.test(doc.name) && !/השתלמות/.test(doc.name) && !namesManagersInsurance(doc.name),
       catalogTypeKey: 'pension_provident',
     },
     {
@@ -434,6 +670,10 @@ const harelSpec: FetchProviderSpec = {
       // short report does not (real files, 2026-12-24).
       productFromText: fundProductOfTitle,
     },
+    // Managers insurance sits in the section "פוליסות חיים", whose files come
+    // with the kind `other` and are read from their content.
+    managersInsuranceType(HAREL_NAME, 'הראל'),
+    otherDocumentType(),
   ],
 
   async buildCredentials(client: ClientRow): Promise<PortalCredentials | null> {
@@ -472,9 +712,7 @@ const harelSpec: FetchProviderSpec = {
           ? 'המסמך נשמר והועבר לרואה החשבון.'
           : 'המסמכים נשמרו והועברו לרואה החשבון.';
       // A kind the list did not expect: told after the fact (openspec `harel-fetch`).
-      const alsoFound = createdKinds.map(
-        (kind) => ` מצאתי שם גם את ${harelProductNoun(kind)} שלך — הוספתי אותה לרשימת המסמכים.`,
-      );
+      const alsoFound = createdKinds.map((kind) => alsoFoundSentence(harelProductNoun(kind)));
       return `הצלחתי למשוך ${fetchedWhat} מהראל 🎉${alsoFound.join('')} ${tail}`;
     },
 
@@ -513,7 +751,23 @@ const PHOENIX_NAME = /פניקס|phoenix/i;
  */
 function phoenixProductNoun(doc: Pick<FetchedDocument, 'kind' | 'productRead'>): string {
   if (doc.kind === 'study_fund_annual') return 'קרן ההשתלמות';
-  return doc.productRead ? 'קופת הגמל' : 'הפנסיה';
+  if (doc.kind === MANAGERS_INSURANCE_KIND) return MANAGERS_INSURANCE_NOUN_HE;
+  return phoenixReadAsProvidentFund(doc) ? 'קופת הגמל' : 'הפנסיה';
+}
+
+/**
+ * Whether a Phoenix file of the pension / provident kind is a provident fund.
+ * A read that names a product says so itself. A read that names none (the
+ * title rule of the shared sector, a model call) was of a file of the sector
+ * "גמל והשתלמות" that is not a study fund, unless the runner gave the file the
+ * pension kind or no kind: such a file came from the pension sector or from a
+ * sector nobody mapped, and is called a pension.
+ */
+function phoenixReadAsProvidentFund(doc: Pick<FetchedDocument, 'productRead'>): boolean {
+  const read = doc.productRead;
+  if (!read) return false;
+  if (read.product) return read.product === 'provident_fund';
+  return read.fromKind == null || read.fromKind === 'study_fund_annual';
 }
 
 /** The product nouns of a delivery, each once, in document order. */
@@ -530,13 +784,16 @@ function phoenixProductsOfKind(docs: FetchedDocument[], kind: string): string {
 /** The same products without the article, for the email subject. */
 function phoenixSubjectProduct(doc: FetchedDocument): string {
   if (doc.kind === 'study_fund_annual') return 'קרן השתלמות';
-  return doc.productRead ? 'קופת גמל' : 'פנסיה';
+  if (doc.kind === MANAGERS_INSURANCE_KIND) return 'ביטוח מנהלים';
+  return phoenixReadAsProvidentFund(doc) ? 'קופת גמל' : 'פנסיה';
 }
 
 /**
  * Phoenix (הפניקס). One SMS-OTP login pulls the tax year's annual documents
- * for the client's pension (rows under תחום חיים/פנסיה) and/or study fund
- * (rows under גמל והשתלמות) — whichever the client agreed to. The runner walks
+ * of every sector of the reports list except health and dental: the pension
+ * fund and managers insurance (rows under תחום חיים/פנסיה), the study fund and
+ * the provident funds (rows under גמל והשתלמות), and any other sector, whose
+ * files come with the kind `other`. The runner walks
  * every page of the personal area's reports list and takes the rows whose
  * NAME carries the tax year and is neither a quarterly nor a detailed report
  * ("דוח מפורט …" / "דוח שנתי מלא …" are never downloaded; openspec
@@ -545,22 +802,41 @@ function phoenixSubjectProduct(doc: FetchedDocument): string {
  * holds provident funds too, so the delivery reads the product of each of its
  * files before it files them: in code, from the title of the file's tax
  * certificate, and with a model call only for a file with no such title
- * (openspec `phoenix-provident-fund-kind`).
+ * (openspec `phoenix-provident-fund-kind`). The sector חיים/פנסיה holds
+ * managers insurance too, so a file of it is read as well, and the read
+ * decides between a pension fund and managers insurance only
+ * (`pensionSectorKindOfText`, `productReadKinds`).
+ *
+ * The download is wide (openspec `pension-all-year-files`), and the delivery
+ * keeps only the files whose text holds "אישור מס להצהרת הון"
+ * (`keepsOnlyCapitalDeclarationFiles`); every other file is dropped unread by
+ * a model and is never stored.
  */
 const phoenixSpec: FetchProviderSpec = {
   id: 'phoenix',
   siteNameHe: 'הפניקס',
   otpChannel: 'sms',
-  // The owner's rule (2026-11-24): the walk takes both kinds whatever the list
+  // The owner's rule (2026-11-24): the walk takes every kind whatever the list
   // holds, and a kind the list lacks gets its row at delivery.
   takesAllDocuments: true,
+  keepsOnlyCapitalDeclarationFiles: true,
 
   documents: [
     {
       key: 'pension_annual',
       documentDescriptionHe: 'דוח שנתי ואישורי מס — פנסיה / קופת גמל (כל הדוחות השנתיים אם יש כמה)',
-      matchesRequiredDocument: (doc) => PHOENIX_NAME.test(doc.name) && /פנסיה|גמל/.test(doc.name) && !/השתלמות/.test(doc.name),
+      matchesRequiredDocument: (doc) =>
+        PHOENIX_NAME.test(doc.name) && /פנסיה|גמל/.test(doc.name) && !/השתלמות/.test(doc.name) && !namesManagersInsurance(doc.name),
       catalogTypeKey: 'pension_provident',
+      // The runner gives this kind to every row of the sector "חיים/פנסיה",
+      // which holds pension funds, managers insurance and risk policies under
+      // one report name, so the product is read from the file (openspec
+      // `phoenix-fetch`, "The product of a Phoenix file of the pension sector
+      // is read from the file"). A file neither read decides stays a pension.
+      productReadFromFile: true,
+      productFromText: pensionSectorKindOfText,
+      productReadForManagersInsurance: true,
+      productReadKinds: ['pension_annual', MANAGERS_INSURANCE_KIND],
     },
     {
       key: 'study_fund_annual',
@@ -573,6 +849,8 @@ const phoenixSpec: FetchProviderSpec = {
       productReadFromFile: true,
       productFromText: fundProductOfTitle,
     },
+    managersInsuranceType(PHOENIX_NAME, 'הפניקס'),
+    otherDocumentType(),
   ],
 
   async buildCredentials(client: ClientRow): Promise<PortalCredentials | null> {
@@ -610,9 +888,7 @@ const phoenixSpec: FetchProviderSpec = {
           ? 'המסמך נשמר והועבר לרואה החשבון.'
           : 'המסמכים נשמרו והועברו לרואה החשבון.';
       // A kind the list did not expect: told after the fact (openspec `phoenix-fetch`).
-      const alsoFound = createdKinds.map(
-        (kind) => ` מצאתי שם גם את ${phoenixProductsOfKind(docs, kind)} שלך — הוספתי אותה לרשימת המסמכים.`,
-      );
+      const alsoFound = createdKinds.map((kind) => alsoFoundSentence(phoenixProductsOfKind(docs, kind)));
       return `הצלחתי למשוך ${fetchedWhat} מהפניקס 🎉 ${tail}${alsoFound.join('')}`;
     },
 
@@ -642,9 +918,12 @@ const phoenixSpec: FetchProviderSpec = {
 
 /** A required-document name that mentions Migdal (the insurer, מקפת the pension/provident arm, or the Latin name). */
 const MIGDAL_NAME = /מגדל|מקפת|migdal/i;
+/** The name of the insurer alone: "מקפת" is its pension arm and names no managers insurance. */
+const MIGDAL_INSURER_NAME = /מגדל|migdal/i;
 
 /** Human product noun per Migdal document kind, for delivery wording. */
 function migdalProductNoun(kind: string | null | undefined): string {
+  if (kind === MANAGERS_INSURANCE_KIND) return MANAGERS_INSURANCE_NOUN_HE;
   return kind === 'study_fund_annual' ? 'קרן ההשתלמות' : 'הפנסיה';
 }
 
@@ -656,13 +935,20 @@ function migdalProducts(docs: FetchedDocument[]): string {
 /**
  * Migdal (מגדל). One SMS-OTP login with the client's national id only — the
  * site sends the code to the mobile number it holds for that id, so no phone
- * is sent. The runner runs two filter rounds on "הדוחות והאישורים שלי": the
- * short annual report ("דוח שנתי מקוצר") for פנסיה and for השתלמות, and
- * nothing else (openspec `migdal-fetch`): the full annual report ("דוח שנתי")
- * is never downloaded (openspec `document-fetch`), and the tax certificate is
- * a part of the short report, never a file of its own. Every file of a product
- * carries the same kind and attaches to the same checklist row, titled by its
+ * is sent. The runner searches "הדוחות והאישורים שלי" for ONE report type,
+ * by its exact label — the short annual report ("דוח שנתי מקוצר"; the owner's
+ * decision of 2026-12-26: "הצהרת הון" and "אישור מס" are not searched) — for
+ * every product the list offers except health (openspec `migdal-fetch`). The
+ * full annual report ("דוח שנתי") is never downloaded (openspec
+ * `document-fetch`). A file gets its kind from its
+ * product label: פנסיה, השתלמות, and `other` for any other product (ביטוח
+ * חיים is where managers insurance is expected). Every file is titled by its
  * on-site row title.
+ *
+ * The download is wide (openspec `pension-all-year-files`), and the delivery
+ * keeps only the files whose text holds "אישור מס להצהרת הון"
+ * (`keepsOnlyCapitalDeclarationFiles`); every other file is dropped unread by
+ * a model and is never stored.
  */
 const migdalSpec: FetchProviderSpec = {
   id: 'migdal',
@@ -671,12 +957,14 @@ const migdalSpec: FetchProviderSpec = {
   // Same consent rule as Harel/Phoenix: both products are always searched and
   // a kind the list lacks gets its row at delivery.
   takesAllDocuments: true,
+  keepsOnlyCapitalDeclarationFiles: true,
 
   documents: [
     {
       key: 'pension_annual',
       documentDescriptionHe: 'דוח שנתי מקוצר — פנסיה / קופת גמל (מגדל מקפת)',
-      matchesRequiredDocument: (doc) => MIGDAL_NAME.test(doc.name) && /פנסיה|גמל|מקפת/.test(doc.name) && !/השתלמות/.test(doc.name),
+      matchesRequiredDocument: (doc) =>
+        MIGDAL_NAME.test(doc.name) && /פנסיה|גמל|מקפת/.test(doc.name) && !/השתלמות/.test(doc.name) && !namesManagersInsurance(doc.name),
       catalogTypeKey: 'pension_provident',
     },
     {
@@ -685,6 +973,8 @@ const migdalSpec: FetchProviderSpec = {
       matchesRequiredDocument: (doc) => MIGDAL_NAME.test(doc.name) && /השתלמות/.test(doc.name),
       catalogTypeKey: 'study_fund',
     },
+    managersInsuranceType(MIGDAL_INSURER_NAME, 'מגדל'),
+    otherDocumentType(),
   ],
 
   async buildCredentials(client: ClientRow): Promise<PortalCredentials | null> {
@@ -724,14 +1014,12 @@ const migdalSpec: FetchProviderSpec = {
           ? 'המסמך נשמר והועבר לרואה החשבון.'
           : 'המסמכים נשמרו והועברו לרואה החשבון.';
       // A kind the list did not expect: told after the fact (openspec `migdal-fetch`).
-      const alsoFound = createdKinds.map(
-        (kind) => ` מצאתי שם גם את ${migdalProductNoun(kind)} שלך — הוספתי אותה לרשימת המסמכים.`,
-      );
+      const alsoFound = createdKinds.map((kind) => alsoFoundSentence(migdalProductNoun(kind)));
       return `הצלחתי למשוך ${fetchedWhat} ממגדל 🎉 ${tail}${alsoFound.join('')}`;
     },
 
     emailSubject(docs: FetchedDocument[], taxYear: number): string {
-      const products = joinHe([...new Set(docs.map((d) => (d.kind === 'study_fund_annual' ? 'קרן השתלמות' : 'פנסיה')))]);
+      const products = joinHe([...new Set(docs.map((d) => subjectProductOfKind(d.kind)))]);
       return docs.length > 1
         ? `דוחות שנתיים (${products}) - מגדל - ${taxYear}`
         : `דוח שנתי (${products}) - מגדל - ${taxYear}`;
@@ -773,10 +1061,17 @@ function meitavProducts(docs: FetchedDocument[]): string {
  * Meitav (מיטב). One SMS-OTP login with the client's national id and WhatsApp
  * number (the site takes the phone as a mobile prefix plus seven digits). The
  * runner opens the personal area's "דוחות תקופתיים" page, sets the tax year in
- * its year picker and takes, from every product card, the short annual report
- * ("דוח שנתי מקוצר דצמבר <year>"; openspec `meitav-fetch`). The detailed
- * report ("דוח שנתי מפורט …") is never downloaded (openspec `document-fetch`).
- * Each file carries its card's kind and its on-site row title.
+ * its year picker and takes, from every product card, every row of the year
+ * that is not quarterly and not detailed (today: "דוח שנתי מקוצר דצמבר
+ * <year>"; openspec `meitav-fetch`). The detailed report ("דוח שנתי מפורט …")
+ * is never downloaded (openspec `document-fetch`). Each file carries its
+ * card's kind — `other` for a card whose header names no known product — and
+ * its on-site row title.
+ *
+ * The download is wide (openspec `pension-all-year-files`), and the delivery
+ * keeps only the files whose text holds "אישור מס להצהרת הון"
+ * (`keepsOnlyCapitalDeclarationFiles`); every other file is dropped unread by
+ * a model and is never stored.
  */
 const meitavSpec: FetchProviderSpec = {
   id: 'meitav',
@@ -785,6 +1080,7 @@ const meitavSpec: FetchProviderSpec = {
   // Same consent rule as Harel/Phoenix/Migdal: every product card is read and
   // a kind the list lacks gets its row at delivery.
   takesAllDocuments: true,
+  keepsOnlyCapitalDeclarationFiles: true,
 
   documents: [
     {
@@ -800,6 +1096,9 @@ const meitavSpec: FetchProviderSpec = {
       matchesRequiredDocument: (doc) => MEITAV_NAME.test(doc.name) && !MEITAV_TRADE.test(doc.name) && /השתלמות/.test(doc.name),
       catalogTypeKey: 'study_fund',
     },
+    // A card whose header the runner has no word for: read from the file.
+    // Meitav is no insurance company, so it has no managers insurance type.
+    otherDocumentType(),
   ],
 
   async buildCredentials(client: ClientRow): Promise<PortalCredentials | null> {
@@ -837,14 +1136,12 @@ const meitavSpec: FetchProviderSpec = {
           ? 'המסמך נשמר והועבר לרואה החשבון.'
           : 'המסמכים נשמרו והועברו לרואה החשבון.';
       // A kind the list did not expect: told after the fact (openspec `meitav-fetch`).
-      const alsoFound = createdKinds.map(
-        (kind) => ` מצאתי שם גם את ${meitavProductNoun(kind)} שלך — הוספתי אותה לרשימת המסמכים.`,
-      );
+      const alsoFound = createdKinds.map((kind) => alsoFoundSentence(meitavProductNoun(kind)));
       return `הצלחתי למשוך ${fetchedWhat} ממיטב 🎉 ${tail}${alsoFound.join('')}`;
     },
 
     emailSubject(docs: FetchedDocument[], taxYear: number): string {
-      const products = joinHe([...new Set(docs.map((d) => (d.kind === 'study_fund_annual' ? 'קרן השתלמות' : 'פנסיה')))]);
+      const products = joinHe([...new Set(docs.map((d) => subjectProductOfKind(d.kind)))]);
       return docs.length > 1
         ? `דוחות שנתיים (${products}) - מיטב - ${taxYear}`
         : `דוח שנתי (${products}) - מיטב - ${taxYear}`;
@@ -872,6 +1169,7 @@ const MENORA_NAME = /מנורה|menora/i;
 
 /** Human product noun per Menora document kind, for delivery wording. */
 function menoraProductNoun(kind: string | null | undefined): string {
+  if (kind === MANAGERS_INSURANCE_KIND) return MANAGERS_INSURANCE_NOUN_HE;
   return kind === 'study_fund_annual' ? 'קרן ההשתלמות' : 'הפנסיה';
 }
 
@@ -884,9 +1182,16 @@ function menoraProducts(docs: FetchedDocument[]): string {
  * Menora Mivtachim (מנורה מבטחים). One SMS-OTP login with the client's national
  * id and WhatsApp number (one phone field, the full number). The runner runs
  * one filter on the personal area's "הדוחות שלי" page — the short annual
- * report ("שנתי מקוצר / אישור מס והצהרת הון") for the sectors פנסיה and גמל
- * והשתלמות and the tax year — and downloads every row it lists (openspec
- * `menora-fetch`); each file is titled by its row ("<type> <year> — <product>").
+ * report ("שנתי מקוצר / אישור מס והצהרת הון") for the sectors פנסיה, גמל
+ * והשתלמות and, when the list offers it, ביטוח חיים (where managers insurance
+ * is expected; its files come with the kind `other`), and the tax year — and
+ * downloads every row it lists (openspec `menora-fetch`); each file is titled
+ * by its row ("<type> <year> — <product>").
+ *
+ * The download is wide (openspec `pension-all-year-files`), and the delivery
+ * keeps only the files whose text holds "אישור מס להצהרת הון"
+ * (`keepsOnlyCapitalDeclarationFiles`); every other file is dropped unread by
+ * a model and is never stored.
  */
 const menoraSpec: FetchProviderSpec = {
   id: 'menora_mivtachim',
@@ -895,12 +1200,14 @@ const menoraSpec: FetchProviderSpec = {
   // Same consent rule as Harel/Phoenix/Migdal/Meitav: both sectors are always
   // searched and a kind the list lacks gets its row at delivery.
   takesAllDocuments: true,
+  keepsOnlyCapitalDeclarationFiles: true,
 
   documents: [
     {
       key: 'pension_annual',
       documentDescriptionHe: 'דוח שנתי מקוצר ואישור מס — פנסיה / קופת גמל (מנורה מבטחים)',
-      matchesRequiredDocument: (doc) => MENORA_NAME.test(doc.name) && /פנסיה|גמל/.test(doc.name) && !/השתלמות/.test(doc.name),
+      matchesRequiredDocument: (doc) =>
+        MENORA_NAME.test(doc.name) && /פנסיה|גמל/.test(doc.name) && !/השתלמות/.test(doc.name) && !namesManagersInsurance(doc.name),
       catalogTypeKey: 'pension_provident',
     },
     {
@@ -909,6 +1216,10 @@ const menoraSpec: FetchProviderSpec = {
       matchesRequiredDocument: (doc) => MENORA_NAME.test(doc.name) && /השתלמות/.test(doc.name),
       catalogTypeKey: 'study_fund',
     },
+    // Managers insurance is expected in the sector "ביטוח חיים", whose files
+    // come with the kind `other` and are read from their content.
+    managersInsuranceType(MENORA_NAME, 'מנורה מבטחים'),
+    otherDocumentType(),
   ],
 
   async buildCredentials(client: ClientRow): Promise<PortalCredentials | null> {
@@ -946,14 +1257,12 @@ const menoraSpec: FetchProviderSpec = {
           ? 'המסמך נשמר והועבר לרואה החשבון.'
           : 'המסמכים נשמרו והועברו לרואה החשבון.';
       // A kind the list did not expect: told after the fact (openspec `menora-fetch`).
-      const alsoFound = createdKinds.map(
-        (kind) => ` מצאתי שם גם את ${menoraProductNoun(kind)} שלך — הוספתי אותה לרשימת המסמכים.`,
-      );
+      const alsoFound = createdKinds.map((kind) => alsoFoundSentence(menoraProductNoun(kind)));
       return `הצלחתי למשוך ${fetchedWhat} ממנורה מבטחים 🎉 ${tail}${alsoFound.join('')}`;
     },
 
     emailSubject(docs: FetchedDocument[], taxYear: number): string {
-      const products = joinHe([...new Set(docs.map((d) => (d.kind === 'study_fund_annual' ? 'קרן השתלמות' : 'פנסיה')))]);
+      const products = joinHe([...new Set(docs.map((d) => subjectProductOfKind(d.kind)))]);
       return docs.length > 1
         ? `דוחות שנתיים ואישורי מס (${products}) - מנורה מבטחים - ${taxYear}`
         : `דוח שנתי ואישור מס (${products}) - מנורה מבטחים - ${taxYear}`;

@@ -67,8 +67,6 @@ The runner gives a third kind, `other`, to a file whose place holds no word it k
 
 In `providers.ts`, every provider gets a document type with the key `other`: no `catalogTypeKey`, no item test, `productReadFromFile: true`, and the text rule of decision 9. `effectiveFetchKeys` always sends the key `other` to the runner.
 
-On Migdal, a file of a report type other than "דוח שנתי מקוצר" also gets the kind `other`, with the product in `siteGroup`. A list of deposits of a pension fund is then read before it can land on the pension item.
-
 ### 3. Harel: three searches by section name
 
 The owner decided (2026-12-26): the Harel download searches the sections "גמל והשתלמות", "פנסיה" and "פוליסות חיים", and no other. This is the one place of this change where a section is picked by its name.
@@ -92,34 +90,41 @@ The owner decided (2026-12-26): the Menora download keeps its one report type, "
 - Still one filter and one click on "בצע סינון". The download takes about as long as today.
 - A sector list without "ביטוח חיים" must not fail a download that works today.
 - No file of the sectors "גמל והשתלמות" and "ביטוח חיים" was ever seen. The filter of decision 14 decides what stays.
+- The "once per title" rule of a sector is removed (owner, 2026-12-26): `chooseMenoraRows` takes every row of the tax year that is not of a health sector, also two rows with one title. A file that comes down twice is dropped by the filter of decision 14 as a copy, by its content.
 
 Alternative considered: one filter per report type that is not detailed, quarterly or monthly, over every sector except health. It was the plan until 2026-12-26. The owner chose the one report type and three sectors by name.
 
-### 5. Migdal: three report types by name, every product except health
+### 5. Migdal: the short annual report only, every product except health
 
-The owner decided (2026-12-26): the Migdal download searches the report types "דוח שנתי מקוצר", "הצהרת הון" and "אישור מס", and no other.
+The owner decided (2026-12-26, the last decision of that day): the Migdal download searches the report type "דוח שנתי מקוצר" and no other. Earlier on the same day the plan held three types ("דוח שנתי מקוצר", "הצהרת הון", "אישור מס"), and the code was built so; the owner then took the two other types out.
 
-`migdal.ts`: `MIGDAL_ROUNDS` becomes a list of the three labels, `MIGDAL_REPORT_TYPES`, and one pure function. `migdalProducts(productOptions)` returns the products to search; it drops the placeholder (value -1), the "all products" choice (value 0) and the health products. `runRound` is used as it is for every search.
+`migdal.ts`: `MIGDAL_ROUNDS` becomes a list of report type labels, `MIGDAL_REPORT_TYPES`, which holds the one label, and one pure function. `migdalProducts(productOptions)` returns the products to search; it drops the placeholder (value -1), the "all products" choice (value 0) and the health products. `runRound` is used as it is for every search.
 
-- "דוח שנתי מקוצר" is searched first. A dropdown without it fails the download, as today.
-- A dropdown without "הצהרת הון" or without "אישור מס" is logged and that type is skipped: a download that works today must not start to fail because of the new types.
+- A dropdown without "דוח שנתי מקוצר" fails the download, as today.
 - The products are not named, because the product list differs from client to client and the name of a managers insurance product was never seen.
-- With the lists seen, most accounts hold two or three products, so a login runs six to nine searches where it ran two.
-- No file of "הצהרת הון" or of "אישור מס" was ever seen. The filter of decision 14 decides what stays: a file that does not hold the words is dropped.
+- With the lists seen, most accounts hold two or three products, so a login runs two or three searches where it ran two.
+- The kind of a file comes from its product label: a study fund, a pension fund, or `other` for a product that does not say.
+- The "once per title" rule of a login is removed (owner, 2026-12-26): `chooseMigdalRows` takes every row whose title carries the tax year, also two rows with one title, in one search and in two. A file that comes down twice is dropped by the filter of decision 14 as a copy, by its content.
 
-Alternative considered: every report type except the full and the quarterly one (ten types, 20 to 30 searches). It was the plan until 2026-12-26. The owner chose three types by name.
+Alternative considered: every report type except the full and the quarterly one (ten types, 20 to 30 searches). It was the plan until 2026-12-26.
+
+Alternative considered: three report types by name, with "הצהרת הון" and "אישור מס" next to the short report. It was the plan, and the code, for a part of 2026-12-26. The owner chose the short report only: no file of the two other types was ever seen, and the short report holds the certificate.
 
 Alternative considered: search each type once with "כל המוצרים". Rejected: health documents then come in the same list, and a row does not show its product.
 
 ### 6. A later search that fails does not lose the files
 
-Today an error in any search fails the whole download, and the files of the earlier searches are lost. On Migdal the runner now keeps the files it has (Menora runs one filter, so it has no later search). When the first report type delivered at least one file and a later search throws, the runner stops searching, returns the files, and returns a list of the searches that failed. The worker writes that list on the download step of the trace. When the first report type itself fails, the download fails as today.
+This rule was built for the three report types of Migdal, and it applies to no search since the owner's decision of one report type (decision 5): every Migdal search is a search of the first type, so an error in any search fails the whole download, as before this change. The code of the rule and the list of failed searches in the runner answer stay, for a site that searches a second report type. The rule: when the first report type delivered at least one file and a search of a later type throws, the runner stops searching, returns the files, and returns a list of the searches that failed. The worker writes that list on the download step of the trace. When the first report type itself fails, the download fails as today.
 
 ### 7. Meitav and Altshuler Shaham
 
-`meitav.ts · selectMeitavRows` takes every row of the year that is not part-year and not detailed, from every card. The "once per title" key becomes the title and the card index. `meitavKindOf` returns `other` for a header it has no word for.
+`meitav.ts · selectMeitavRows` takes every row of the year that is not part-year and not detailed, from every card. The "once per title" rule is removed (owner, 2026-12-26): every row that passes the rules is downloaded, also two rows with one title inside one card, because two pension funds may stand in one card. For a short time on that day the plan kept the rule per card (the key was the title and the card index). A file that comes down twice is dropped by the filter of decision 14 as a copy, by its content. `meitavKindOf` returns `other` for a header it has no word for.
 
 `altshulerShaham.ts`: the two fixed tab names and the one fixed report name go. The code reads the tabs the reports page shows and, in each tab, the reports listed for the year, and clicks every report that is not part-year and not detailed. The markup of the tab strip and of the report list is read first from the saved page of the production download of 2026-12-25 (kept 14 days). When a tab lists two reports with the same name, both are clicked. The area "דוחות תקופתיים – פסגות" of the page is not opened (owner, 2026-12-26). Every file then passes the filter of decision 14, and a kept file is read by the worker as today (`fundPartsFromFile`).
+
+Every tab is walked on every download (owner, 2026-12-26, after a local test: the client declared a study fund only, so the session carried the keys `study_fund_annual` and `other`, and the "פנסיה" tab, which held a pension report of the year, was never opened). The Altshuler Shaham description now has `takesAllDocuments: true`, as the other five fund sites: `effectiveFetchKeys` then gives every key of the provider, the runner walks every tab, and the planner is told that the download brings every yearly document of the site and must not ask the client to choose. No runner code changes. The item of a fund the list lacks is created by `planFundPartRows`, which already existed; `planFetchedRows` is not called for a provider with `fundPartsFromFile`, so nothing is created twice. A download still starts only for a site that an item of the list names.
+
+The planner instruction on several documents at one site (`prompt/website_downloads.md` of both agent types) named Altshuler Shaham as its example of consent per document. It now says that a site whose block carries the line "היקף המשיכה" (every fund site) always brings every yearly document, also of a fund the client did not declare, that the agent says so in its offer, asks for no choice and leaves `document_keys` empty; consent per document stays for a site without that line. The pinned copies of the system instructions are refreshed. No paid model test was run on this text.
 
 ### 8. Phoenix
 
@@ -171,6 +176,30 @@ Why only when an item names "משלימה" or "כללית": an item named only "
 
 The runner code and the runner answer change (`siteGroup`, the kind `other`, the list of failed searches), so `RUNNER_PROTOCOL_VERSION` in `src/browserRunner/protocol.ts` goes from 7 to 8. The worker then refuses an old runner image with a clear message.
 
+### 13a. The lists a site showed are sent with the answer and written on a step
+
+The owner asked (2026-12-26) which products the Migdal product list shows to a client with a provident fund. Nobody could answer: the product names were only in the runner log and in the step pictures, and both are gone after 14 days. So the runner now sends every list it reads with the download answer, and the worker writes the lists on a trace step.
+
+- `protocol.ts`: the type `SiteList` (`list`, `options`), the pure functions `boundedSiteLists` (the limits: 40 lists, 100 options, 120 characters) and `siteListLine` (one list as one line of text).
+- The runner keeps the lists per array of documents, like the failed searches (`noteSiteLists`, `siteListsOf` in `providerTypes.ts`), and `server.ts` adds `siteLists` to the answer.
+- The worker reads the field (`fetchClient.ts`), keeps it the same way (`types.ts`), and `deliver.ts` writes it as `siteLists`, an array of text lines, through `siteListsDetail`. The step screen shows an array of text lines with no code of its own; only the Hebrew label is new.
+- The lists are written on the first step the delivery writes about the downloaded files: `document_fetch.files_filtered` when the site filters, else `document_fetch.document_delivered`. The filter step is written also when no file is kept, and that is the download the owner most wants to read.
+- No new protocol version: the field is optional on both sides. A worker that does not know it drops it, and a runner that does not send it changes nothing.
+- Migdal and Meitav fill the lists in this change: the Migdal product list and the Meitav cards are the two things that differ from client to client. Meitav sends the year list and one list per card (`meitavSiteLists`): the header of the card and the name of every report it lists. Another site fills them by one call of `noteSiteLists`.
+- A download with no file returns an error and no answer, so the error text names what the page offered: the product options for Migdal (`productListsText`), the card headers for Meitav.
+
+### 13b. The pictures of the Meitav reports page hold every card and are kept for good
+
+The owner asked (2026-12-26) to keep the Meitav pictures for good, to learn later which cards an account shows, and to scroll the page so every card is in a picture.
+
+- Every card in a picture: `src/browserRunner/cardShots.ts` · `shotEveryBox`. A step picture is already a picture of the whole page. The function adds two things. It scrolls to the last card until no new card appears, for a page that builds cards on scroll. And after the first picture it compares the place of every card with the height of the page (`boxesOutsidePicture`): for a card the picture does not hold it scrolls to the card and records `<name>-part-<N>` (`nextBoxToShow`, `boxesInWindow`), 12 at most. It never throws. Nobody has seen a Meitav page with cards below the first screen, so both cases are covered without knowing which one the site is.
+- Kept for good: `documentFetch/stepEvidence.ts` · `isPermanentEvidenceKey`. The daily cleanup skips a stored file whose step name starts with `meitav-06` or `meitav-07`. The step name is in the name of the stored file, so the cleanup needs no database row and the storage layout does not change. The gallery of a session lists what is stored, so the kept steps open there at any age.
+- Only the reports page is kept, not the whole session: the login steps show the typed id number and the one-time code. The kept pictures still show the id number field and the account number of each card. They sit in the private storage of the app, and only an admin can open them.
+
+Alternative considered: keep every step of a Meitav session. Rejected: the login pictures add nothing about the cards and hold the most sensitive details.
+
+Alternative considered: a retention setting per site. Rejected for now: one site and one rule; the list `PERMANENT_STEP_PREFIXES` takes another site by one line.
+
 ### 14. A site can keep only the files with the capital declaration certificate
 
 The owner's rule (2026-12-26): the accountant needs only a file that holds the words "אישור מס להצהרת הון". Every other downloaded file is dropped. The rule is switched on per site, and this change switches it on for all six fund sites: Altshuler Shaham, Phoenix, Harel, Migdal, Meitav and Menora Mivtachim. The rule runs only for a client of the capital declaration agent: the words name the certificate of the capital declaration, and the annual report agent needs other papers.
@@ -192,7 +221,7 @@ Alternative considered: keep the dropped files for the admin for 14 days. Reject
 
 ## Risks / Trade-offs
 
-- [A Migdal download runs six to nine searches where it ran two, and takes longer; the site may end the login or see a robot] → "דוח שנתי מקוצר" is searched first, and a later failure keeps its files (decision 6). The log shows how many searches ran and how long they took. Task 12.4 is the check on a real account.
+- [A Migdal download searches every product of the account, where it searched two by name; an account with many products takes longer] → The log shows how many searches ran and how long they took. Task 12.4 is the check on a real account.
 - [The section "פוליסות חיים" of Harel and the sector "ביטוח חיים" of Menora were never used by the code] → Each one reuses the code of the search that works today. Tasks 12.3 and 12.4 are checks on real accounts. Until they pass, these two are not proven.
 - [Harel searches three sections by name: a product the site puts in a new section does not arrive] → The owner accepted this (2026-12-26). The section list is saved with every login (the page text of the reports step), so a new section can be seen there.
 - [More files reach an item: a short report, a tax certificate, a capital declaration paper] → The file check reads them in order and approves the item on the first good one, as on Harel today. The texts to the client count more documents.
@@ -200,7 +229,7 @@ Alternative considered: keep the dropped files for the admin for 14 days. Reject
 - [A file of no use is read by a model before it is left out (a car insurance policy on Phoenix)] → Health and dental are dropped before the download. Every other file is read like any file a client sends.
 - [The two health words are a name rule too] → They can only drop a health or dental section. A row dropped for this reason is logged with its section.
 - [The marks of the text rule were read on Phoenix files only] → A file the rule does not recognise goes to the model call.
-- [A wrong file reaches a pension item because its place said "pension" (a Migdal product search)] → On Migdal only the short report keeps the place's guess (decision 2). Elsewhere it is today's behavior, and the file check of the item refuses a file with no balance.
+- [A wrong file reaches a pension item because its place said "pension" (a Migdal product search)] → On Migdal only the short report is searched (decision 5). Elsewhere it is today's behavior, and the file check of the item refuses a file with no balance.
 - [The bold mark of the Phoenix page bar was read from one production session] → The old border test stays as the second way. When neither finds the page, the download fails loudly.
 - [A dropped file is not stored, so nobody can look at it later] → The trace step names it and gives the reason. The owner accepted this.
 - [A site prints the words in another form (a line break inside the words, another wording)] → The file is dropped and the item stays open, so the agent asks the client for the document. The trace step shows "words not found" for a file that was expected to pass.
@@ -214,4 +243,4 @@ Alternative considered: keep the dropped files for the admin for 14 days. Reject
 
 ## Open Questions
 
-- How long does a full Migdal download take on a real account, and what do the files of "הצהרת הון" and "אישור מס" hold? Task 12.4 answers both.
+- How long does a full Migdal download take on a real account, and which products does the site offer? Task 12.4 answers both.

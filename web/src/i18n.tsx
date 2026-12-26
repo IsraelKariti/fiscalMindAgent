@@ -1964,6 +1964,8 @@ const he = {
     'document_fetch.product_read': 'Document Fetch: Product Read From File',
     // How code read and cut one downloaded fund file, one part per fund product (openspec `altshuler-fetch`).
     'document_fetch.file_split': 'Document Fetch: File Cut By Fund',
+    // Which downloaded files hold the capital declaration certificate and were kept (openspec `document-fetch`).
+    'document_fetch.files_filtered': 'Document Fetch: Files Kept By Content',
     // The admin's repair (openspec `tied-rows-repair`): no planner run follows it.
     'repair.tied_rows_checked': 'Repair: Attached Files Checked',
     'goal.completed': 'Goal Completed',
@@ -2022,6 +2024,13 @@ const he = {
     added_instances: 'מופעים שנוספו (מסמך עוגן: מופעים)',
     // document_fetch.product_read: the product of each account, read from its files (openspec `harel-provident-fund-kind`).
     product_read_accounts: 'המוצר שנקבע לכל חשבון',
+    // document_fetch.files_filtered: which downloaded files were kept, by the words "אישור מס להצהרת הון" (openspec `document-fetch`).
+    files_filtered_result: 'תוצאת הסינון',
+    files_filtered_files: 'כל קובץ שהורד ומה נעשה בו',
+    // document_fetch.document_delivered: searches of the download that failed while others delivered files (openspec `migdal-fetch`).
+    failedSearches: 'חיפושים שנכשלו באתר',
+    // document_fetch.files_filtered / document_delivered: every list of choices the reports page showed, with all its options (openspec `document-fetch`).
+    siteLists: 'הרשימות שהאתר הציג, עם כל האפשרויות',
     // document_fetch.file_split: one downloaded fund file, read page by page and cut by fund (openspec `altshuler-fetch`).
     file_split_file: 'הקובץ שהורד',
     file_split_result: 'מה הקוד עשה בקובץ',

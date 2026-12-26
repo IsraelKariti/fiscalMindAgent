@@ -351,13 +351,33 @@ The text inside a diagram must be easy to read without zooming.
   or from the screenshots of the site in past conversations (the user asked
   to search them, 2026-12-25).
   How the code picks the file (2026-12-26, the user asked): every site page
-  has one card "איך הקוד בוחר איזה קובץ להוריד" in the "האתר" tab, right
-  after the card of the reports screen. It lists each choice the code makes,
-  in order (the tab or section, the year, the report), with the exact text
-  the code looks for, and under each choice the screenshot of the screen
-  where that choice is made. It ends with a gray label "מה הקוד לא רואה".
-  The same card, without the pictures, also sits in the "כללים" tab.
-  Every list of choices in that card (report type, section, product, year)
+  has TWO cards in the "האתר" tab, right after the cards of the reports
+  screen (and of its results, on a site page that has such a card), in this
+  order. The user asked to keep the two parts apart
+  (2026-12-26): never one card for both.
+  1. "איך הקוד מסנן את הרשימה" (icon 🔍): how the code gets the list of
+     reports on the screen. Every choice the code makes ON THE SITE, in
+     order (the tab or section, the report type, the product, the year, the
+     search button, the pages of a long list), with the exact text the code
+     looks for, and under each choice the screenshot of the screen where it
+     is made. A site whose filters the code does not use says so in the
+     first sentence, and still lists the filters and their options. The
+     card ends when the list is on the screen.
+  2. "איך הקוד מחליט אילו קבצים להוריד" (icon 🎯): what the code does with
+     the rows of that list. Each check on a row, in order, with the exact
+     text; what happens to rows with the same name; which fund kind the
+     file is marked as; a screenshot of example rows. It ends with the gray
+     label "מה הקוד לא רואה".
+  Every bullet of an option list says what the code does with that option,
+  the year bullets too: "2025". הקוד בוחר אותה כששנת המס היא 2025. A bullet
+  with no note reads as "not chosen" (the user asked, 2026-12-26).
+  A fact sits in one of the two cards only. A known fault of reading the
+  list (for example a page bar that is read wrong) is a gray line "תקלה
+  ידועה" in card 1. The cards of the "האתר" tab are numbered, so the cards
+  after these two move one number up.
+  The same two cards, without the pictures and without numbers, also sit in
+  the "כללים" tab.
+  Every list of choices in these cards (report type, section, product, year)
   shows ALL its options as a bullet list, one option per bullet, never a
   sample inside a sentence (2026-12-26, the user asked). The bullet of an
   option the code picks says so in bold. When the exact text of an option is
@@ -407,6 +427,29 @@ The text inside a diagram must be easy to read without zooming.
   page: "האתגרים בהורדת מסמכים מאתרי הקופות" (two pension funds at one
   company; where the paragraph "אישור מס להצהרת הון" sits on each site). It
   states only what was seen in real downloaded files, with no client detail.
+  A page the user fills in by hand (2026-12-26, the user asked for "a table
+  that I can fill") is the one place for a plain table: one row per site,
+  the site name as a link to its page, short column titles that say what to
+  write, and empty cells. A value Claude already knows is written in the
+  cell with "(לאשר)" after it. A short card above the table says how to fill
+  it. The page never holds an ID number, a phone, an account number or a
+  balance. First such page: "החשבונות שלי באתרי הקופות" (in which sites the
+  owner has a pension fund and a study fund, and in which years). Its hub
+  card is `yellow_bg` with the line "סטטוס: מחכה למילוי" until it is filled.
+  Under the first table that page has two more tables (2026-12-26, the user
+  asked): one for the pension fund and one for the study fund. Each row is a
+  year, newest first; each column is a site, in the order of the first table;
+  a cell holds ✅ when the owner has that fund on that site in that year, and
+  is empty otherwise. A short card above each table says what the mark means.
+  When the years of the first table change, change the two tables too.
+  Every table on a Notion page must fit the page width, with no horizontal
+  scroll (2026-12-26, the user asked): never a pipe table. Write it as
+  `<table fit-page-width="false" header-row="true">` with a `<colgroup>`
+  that gives every column a fixed small width, and keep the sum of the
+  widths under 600 (for example 70 for a year column and 85 for each site
+  column). `fit-page-width="true"` alone did not work inside a tab: the last
+  column still needed a scroll. Keep the column titles short (one or two
+  words) so they fit the narrow columns.
 - **An LLM call page describes the call only**: what the model reads, the
   input, the output, the schema, and the fields per type. It does not list
   the checks or what happens after the gate. It links to the gate with one

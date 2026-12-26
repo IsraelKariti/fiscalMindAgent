@@ -1,7 +1,8 @@
 import type { Download, Page } from 'playwright';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { logger } from '../util/logger.js';
-import { isDetailedReportName } from './reportNames.js';
+import { OTHER_KIND } from './protocol.js';
+import { isDetailedReportName, isHealthSectionName, isPartYearReportName, type DropReason } from './reportNames.js';
 import {
   NoDocumentsOnSiteError,
   OtpRejectedError,
@@ -30,11 +31,9 @@ const OTP_SUBMIT_BUTTON_TEXT = 'כניסה';
 /** The code page's path on the Auth0 host. */
 const OTP_PAGE_MARKER = 'mfa-sms-challenge';
 
-/** Sector (תחום) words that decide a row's document kind. */
+/** Sector (תחום) words that give the first guess of a row's document kind. */
 const PENSION_SECTOR_WORD = 'פנסיה';
 const STUDY_FUND_SECTOR_WORD = 'השתלמות';
-/** Report names carrying this word are quarterly reports — never wanted. */
-const QUARTERLY_WORD = 'רבעון';
 
 /** Hard cap on list pages walked, against a pager that never disables. */
 const MAX_LIST_PAGES = 40;
@@ -53,63 +52,127 @@ export interface PhoenixRow {
   sector: string;
 }
 
-/** A row chosen for download, with the document type it satisfies. */
+/** A row chosen for download, with the first guess of the document type it satisfies. */
 export interface SelectedPhoenixRow extends PhoenixRow {
   /** Index of the row within its page — the download control is located by it. */
   index: number;
-  kind: 'pension_annual' | 'study_fund_annual';
+  /** `other` (protocol.ts · OTHER_KIND): a sector that does not say what a file is — the worker reads the file. */
+  kind: 'pension_annual' | 'study_fund_annual' | typeof OTHER_KIND;
 }
 
-/** The document kind a sector (תחום) cell maps to, or null for sectors the fetch ignores (e.g. ביטוח כללי). */
+/** A row that is not downloaded, with the reason (openspec `document-fetch`). */
+export interface DroppedPhoenixRow extends PhoenixRow {
+  index: number;
+  reason: DropReason;
+}
+
+/**
+ * The first guess of what a row is, from its sector (תחום) cell: "חיים/פנסיה"
+ * is the pension kind (the sector also holds managers insurance and risk
+ * policies — the worker reads the product from the file), "גמל והשתלמות" the
+ * shared fund group, "קרן השתלמות" a sector of study funds only (the owner saw
+ * it in the site's sector list on 2026-12-26: the list shows "כל התחומים",
+ * "חיים/פנסיה", "ביטוח כללי", "קרן השתלמות", and "גמל והשתלמות" only after
+ * the link "הצגת תחומים נוספים"; the walk never uses that list, it reads the
+ * sector cell of every row), and any other sector (seen: "ביטוח כללי") is `other`: it
+ * is downloaded too, and the worker reads what the file is. Null only for a
+ * health or dental sector, whose rows are never downloaded.
+ */
 export function phoenixKindOfSector(sector: string): SelectedPhoenixRow['kind'] | null {
+  if (isHealthSectionName(sector)) return null;
   if (sector.includes(PENSION_SECTOR_WORD)) return 'pension_annual';
   if (sector.includes(STUDY_FUND_SECTOR_WORD)) return 'study_fund_annual';
-  return null;
+  return OTHER_KIND;
 }
 
 /**
- * The annual rows of the tax year, whatever their length: the sector maps to a
- * kind the client agreed to, the NAME contains the tax year as a four-digit
- * string (the date column is the publication date and is ignored), and the
- * name is not a quarterly report. Page order, never deduplicated.
+ * The row choice of one list page (openspec `phoenix-fetch`, `document-fetch`),
+ * pure: every row is taken, whatever its sector and its name say, except for a
+ * listed reason:
+ * - `health`: the sector is health or dental insurance;
+ * - `other_year`: the NAME does not contain the tax year as a four-digit
+ *   string (the date column is the publication date and is ignored);
+ * - `part_year`: the name is a quarterly or monthly report;
+ * - `detailed`: the name is a detailed report ("דוח מפורט לשנת <year>", "דוח
+ *   שנתי מלא <year>" — never downloaded, openspec `document-fetch`).
+ * Rows are kept in page order and never deduplicated — a client with several
+ * policies gets several rows with the same name, and each is a distinct
+ * document. A row whose kind is not among the session's keys is neither taken
+ * nor dropped (the worker always sends every key).
  */
-function phoenixAnnualRows(rows: PhoenixRow[], taxYear: number, documentKeys: string[]): SelectedPhoenixRow[] {
+export function choosePhoenixRows(
+  rows: PhoenixRow[],
+  taxYear: number,
+  documentKeys: string[],
+): { taken: SelectedPhoenixRow[]; dropped: DroppedPhoenixRow[] } {
   const year = String(taxYear);
   const wanted = new Set(documentKeys);
-  const annual: SelectedPhoenixRow[] = [];
+  const taken: SelectedPhoenixRow[] = [];
+  const dropped: DroppedPhoenixRow[] = [];
   rows.forEach((row, index) => {
     const kind = phoenixKindOfSector(row.sector);
-    if (!kind || !wanted.has(kind)) return;
-    if (!row.name.includes(year) || row.name.includes(QUARTERLY_WORD)) return;
-    annual.push({ ...row, index, kind });
+    if (kind && !wanted.has(kind)) return;
+    const reason: DropReason | null = !kind
+      ? 'health'
+      : !row.name.includes(year)
+        ? 'other_year'
+        : isPartYearReportName(row.name)
+          ? 'part_year'
+          : isDetailedReportName(row.name)
+            ? 'detailed'
+            : null;
+    if (reason) dropped.push({ ...row, index, reason });
+    else taken.push({ ...row, index, kind: kind! });
   });
-  return annual;
+  return { taken, dropped };
 }
 
-/**
- * The owner's selection rule (openspec `phoenix-fetch`): a row is taken when
- * its sector maps to a kind the client agreed to, its NAME contains the tax
- * year as a four-digit string (the date column is the publication date and is
- * ignored), the name is not a quarterly report, and the name is not a detailed
- * report ("דוח מפורט לשנת <year>", "דוח שנתי מלא <year>" — never downloaded,
- * openspec `document-fetch`). Rows are kept in page order and never
- * deduplicated — a client with several policies gets several rows with the
- * same name, and each is a distinct document.
- */
+/** The rows to download: the taken rows of `choosePhoenixRows`. */
 export function selectPhoenixRows(rows: PhoenixRow[], taxYear: number, documentKeys: string[]): SelectedPhoenixRow[] {
-  return phoenixAnnualRows(rows, taxYear, documentKeys).filter((row) => !isDetailedReportName(row.name));
+  return choosePhoenixRows(rows, taxYear, documentKeys).taken;
 }
 
 /**
- * The detailed reports of the tax year among the rows — the rows the selection
- * leaves out on purpose. Pure; only the log line reads it.
+ * The detailed reports of the tax year among the rows — the rows the choice
+ * leaves out as `detailed`. Pure.
  */
-export function skippedDetailedPhoenixRows(rows: PhoenixRow[], taxYear: number, documentKeys: string[]): SelectedPhoenixRow[] {
-  return phoenixAnnualRows(rows, taxYear, documentKeys).filter((row) => isDetailedReportName(row.name));
+export function skippedDetailedPhoenixRows(rows: PhoenixRow[], taxYear: number, documentKeys: string[]): DroppedPhoenixRow[] {
+  return choosePhoenixRows(rows, taxYear, documentKeys).dropped.filter((row) => row.reason === 'detailed');
+}
+
+/** What the browser reads of one number button of the page bar. */
+export interface PagerButton {
+  number: number;
+  /** The button's own border width, in pixels. */
+  borderWidth: number;
+  /** True when the button, or an element inside it, is bold (a class that names bold, or a bold font weight). */
+  bold: boolean;
 }
 
 /**
- * Phoenix (הפניקס) personal area — pension and study-fund annual documents.
+ * The current page and the last page of the page bar, from the facts of its
+ * number buttons (openspec `phoenix-fetch`). Pure, unit-tested
+ * (tests/phoenixSelect.test.ts). The site marked the current page with a
+ * border until late 2026 and marks it with a bold inner element since (seen in
+ * the production download of 2026-12-24: `<span class="caption-1-bold">`), so
+ * the current page is the single bold button, else the single button with a
+ * border, else not known. A bar of one number is on that page. No button at
+ * all is a list of one page with no bar: both values are null.
+ */
+export function pagerOf(buttons: readonly PagerButton[]): { current: number | null; last: number | null } {
+  if (buttons.length === 0) return { current: null, last: null };
+  const last = Math.max(...buttons.map((b) => b.number));
+  if (buttons.length === 1) return { current: buttons[0]!.number, last };
+  const bold = buttons.filter((b) => b.bold);
+  if (bold.length === 1) return { current: bold[0]!.number, last };
+  const bordered = buttons.filter((b) => b.borderWidth > 0);
+  return { current: bordered.length === 1 ? bordered[0]!.number : null, last };
+}
+
+/**
+ * Phoenix (הפניקס) personal area — every document of the tax year of every
+ * sector except health, apart from quarterly and detailed reports (openspec
+ * `phoenix-fetch`).
  * Flow mapped LIVE 2026-11-24 in the owner's own account (the owner typed the
  * id, phone and code; everything below is what the pages showed):
  *
@@ -131,9 +194,14 @@ export function skippedDetailedPhoenixRows(rows: PhoenixRow[], taxYear: number, 
  * 3. Page bar: one container holding, in DOM order, an arrow button (= NEXT —
  *    the bar is RTL, so the left arrow moves to higher numbers), the number
  *    buttons (class caption-1), a "…" span, and the previous arrow. The current
- *    page's number button is the only one with a non-zero border. Nothing is
- *    ever disabled, not even on the last page, so the walk stops when the
- *    current number equals the highest number shown.
+ *    page's number button was the only one with a non-zero border when the
+ *    flow was mapped; since late 2026 the site marks it with a bold inner
+ *    element instead (`<span class="caption-1-bold">`, production download of
+ *    2026-12-24, a list of 11 pages of which only the first was read). Both
+ *    marks are read (`pagerOf`). Nothing is ever disabled, not even on the
+ *    last page, so the walk stops when the current number equals the highest
+ *    number shown; a bar of several pages with no current page found fails
+ *    the download with a clear error.
  * 4. Download: clicking the row's download control POSTs
  *    /api/v1/info/document/document-content and then saves a normal browser
  *    download named "<report name>.pdf" — captured via the download event.
@@ -227,23 +295,32 @@ export const phoenixProvider: DocumentFetchProvider = {
         lastPage: pager.last,
         rows: rows.length,
       });
+      // A bar of several pages whose current page cannot be told: stopping
+      // here would quietly read page 1 only (production, 2026-12-24).
+      if (pager.current === null && pager.last !== null && pager.last > 1) {
+        throw new Error(`reports list: the page bar shows ${pager.last} pages but no page is marked as the current one, so the list cannot be walked`);
+      }
       if (previousRows && pager.current !== null && sameRows(previousRows, rows)) {
         throw new Error(`reports list pager is stuck on page ${pager.current}: the rows did not change after a page flip`);
       }
       previousRows = rows;
 
-      const skippedDetailed = skippedDetailedPhoenixRows(rows, taxYear, documentKeys);
-      if (skippedDetailed.length > 0) {
-        logger.info('phoenix fetch: detailed report skipped, never downloaded', {
-          taxYear,
-          page: pager.current,
-          names: skippedDetailed.map((r) => `${r.name} (${r.sector})`),
-        });
-      }
+      const choice = choosePhoenixRows(rows, taxYear, documentKeys);
+      // Every sector the page shows, and every row left out with its reason
+      // (rows of other years are counted, not listed: a list holds many years).
+      const notOfOtherYear = choice.dropped.filter((r) => r.reason !== 'other_year');
+      logger.info('phoenix fetch: rows of the page', {
+        taxYear,
+        page: pager.current,
+        sectors: [...new Set(rows.map((r) => r.sector))],
+        taken: choice.taken.map((r) => `${r.name} (${r.sector})`),
+        otherYears: choice.dropped.length - notOfOtherYear.length,
+        dropped: notOfOtherYear.map((r) => `${r.name} (${r.sector}): ${r.reason}`),
+      });
 
       // Download on the page the rows were read from — the row handles go
       // stale after a page flip.
-      for (const row of selectPhoenixRows(rows, taxYear, documentKeys)) {
+      for (const row of choice.taken) {
         await humanPause(page, 3_000, 8_000); // human cadence between downloads
         const { buffer, filename } = await captureDownload(page, () => downloadControl(page, row).click({ timeout: 10_000 }));
         docs.push({
@@ -252,6 +329,8 @@ export const phoenixProvider: DocumentFetchProvider = {
           contentType: 'application/pdf',
           title: row.name,
           kind: row.kind,
+          // The sector (תחום) as the site prints it, for the trace.
+          siteGroup: row.sector || null,
         });
         logger.info('phoenix fetch: document captured', {
           taxYear,
@@ -271,7 +350,7 @@ export const phoenixProvider: DocumentFetchProvider = {
 
     if (docs.length === 0) {
       throw new NoDocumentsOnSiteError(
-        `the site lists no ${documentKeys.join('/')} document whose name carries ${taxYear}, other than detailed reports (every page walked)`,
+        `the site lists no document whose name carries ${taxYear}, other than quarterly and detailed reports (every page walked)`,
       );
     }
     return docs;
@@ -378,24 +457,36 @@ function downloadControl(page: Page, row: SelectedPhoenixRow) {
 }
 
 /**
- * The page bar: current page = the number button with a border, last page =
- * the highest number shown. Null when the bar is absent (a single page).
+ * The facts of the page bar's number buttons, as the browser shows them: a
+ * button whose whole text is a number and that carries the bar's text class
+ * (`caption-1…`) itself or on an element inside it. For each: its number, its
+ * border width, and whether it or an element inside it is bold. Empty when the
+ * bar is absent (a single page). Which page is the current one is decided by
+ * `pagerOf`, in code that a test can run.
  */
-async function readPager(page: Page): Promise<{ current: number | null; last: number | null }> {
+async function readPagerButtons(page: Page): Promise<PagerButton[]> {
+  // Arrow functions only inside evaluate (tsx keepNames breaks named inner functions there).
   return (await page.locator('body').evaluate((body: any) => {
-    const text = (b: any): string => String(b.textContent ?? '').trim();
-    const numberButtons = Array.from(body.querySelectorAll('button') as ArrayLike<any>).filter(
-      (b: any) => /^\d+$/.test(text(b)) && b.classList.contains('caption-1'),
-    );
-    if (numberButtons.length === 0) return { current: null, last: null };
-    const numbers = numberButtons.map((b: any) => Number(text(b)));
     const view = body.ownerDocument.defaultView;
-    const currentButton = numberButtons.find((b: any) => parseFloat(view.getComputedStyle(b).borderWidth) > 0);
-    return {
-      current: currentButton ? Number(text(currentButton)) : null,
-      last: Math.max(...numbers),
-    };
-  })) as { current: number | null; last: number | null };
+    const found: { number: number; borderWidth: number; bold: boolean }[] = [];
+    for (const button of Array.from(body.querySelectorAll('button') as ArrayLike<any>)) {
+      const text = String(button.textContent ?? '').trim();
+      if (!/^\d+$/.test(text)) continue;
+      const inner: any[] = [button, ...Array.from(button.querySelectorAll('*') as ArrayLike<any>)];
+      if (!inner.some((el: any) => String(el.getAttribute('class') ?? '').includes('caption-1'))) continue;
+      const bold = inner.some(
+        (el: any) =>
+          /bold/i.test(String(el.getAttribute('class') ?? '')) || Number.parseInt(view.getComputedStyle(el).fontWeight, 10) >= 600,
+      );
+      found.push({ number: Number(text), borderWidth: Number.parseFloat(view.getComputedStyle(button).borderWidth) || 0, bold });
+    }
+    return found;
+  })) as PagerButton[];
+}
+
+/** The page bar: the current page and the last page shown (see `pagerOf`). */
+async function readPager(page: Page): Promise<{ current: number | null; last: number | null }> {
+  return pagerOf(await readPagerButtons(page));
 }
 
 /**
@@ -403,7 +494,11 @@ async function readPager(page: Page): Promise<{ current: number | null; last: nu
  * bar is RTL) and waits until the current page number moved past `from`.
  */
 async function flipToNextPage(page: Page, from: number): Promise<void> {
-  const anyNumber = page.locator('button.caption-1').filter({ hasText: /^\s*\d+\s*$/ }).first();
+  // Any number button of the bar: the class sits on the button or, for the current page, on an element inside it.
+  const anyNumber = page
+    .locator('button.caption-1, button:has([class*="caption-1"])')
+    .filter({ hasText: /^\s*\d+\s*$/ })
+    .first();
   const bar = anyNumber.locator('xpath=..');
   await bar.locator('button').first().click({ timeout: 10_000 });
   const deadline = Date.now() + PAGE_FLIP_SETTLE_MS;

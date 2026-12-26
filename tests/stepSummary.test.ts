@@ -544,3 +544,98 @@ test('document_fetch.file_split: a file that was not cut says why, and shows the
     { key: 'file_split_model_read', value: `סוג המסמך שהמודל זיהה: pension_provident · הפריט שהמודל ציין: ${BANK}` },
   ]);
 });
+
+test('document_fetch.files_filtered: the counts, and one line per downloaded file with its place and reason (openspec pension-all-year-files)', () => {
+  const rows = stepSummaryOf('document_fetch.files_filtered', {
+    clientName: 'דני',
+    provider: 'altshuler_shaham',
+    kept: 1,
+    dropped: 3,
+    files: [
+      { name: 'דוח שנתי מקוצר ואישורי מס', place: 'פנסיה', kept: true, reason: 'words_found' },
+      { name: 'פירוט הפקדות', place: 'פנסיה', kept: false, reason: 'words_not_found' },
+      { name: 'scan.pdf', place: null, kept: false, reason: 'no_text' },
+      { name: 'דוח שנתי מקוצר ואישורי מס', place: 'גמל', kept: false, reason: 'copy' },
+    ],
+  });
+  assert.deepEqual(rows, [
+    { key: 'files_filtered_result', value: 'נשמרו 1 · נזרקו 3' },
+    {
+      key: 'files_filtered_files',
+      items: [
+        'דוח שנתי מקוצר ואישורי מס (באתר: פנסיה) — נשמר — נמצאו בו המילים "אישור מס להצהרת הון"',
+        'פירוט הפקדות (באתר: פנסיה) — נזרק — המילים "אישור מס להצהרת הון" לא נמצאו בו',
+        'scan.pdf — נזרק — אין בו טקסט שאפשר לקרוא',
+        'דוח שנתי מקוצר ואישורי מס (באתר: גמל) — נזרק — עותק של קובץ אחר בהורדה הזו',
+      ],
+    },
+    { key: 'provider', value: 'altshuler_shaham' },
+  ]);
+});
+
+test('document_fetch.product_read: a file of an unmapped place — its place, the words that decided, the created item, and a file left out', () => {
+  const rows = stepSummaryOf('document_fetch.product_read', {
+    clientName: 'דני',
+    provider: 'harel',
+    accounts: [
+      {
+        accountNumber: '7741203',
+        files: ['managers.pdf'],
+        place: 'פוליסות חיים',
+        decidedBy: 'managers.pdf',
+        documentType: null,
+        kind: 'life_insurance_annual',
+        fromKind: 'other',
+        product: 'managers_insurance',
+        read: true,
+        decidedFrom: 'file_text',
+        title: 'שם חברת הביטוח',
+        item: 'ביטוח מנהלים — הראל',
+        created: true,
+        leftOut: null,
+      },
+      {
+        accountNumber: null,
+        files: ['risk.pdf'],
+        place: 'פוליסות חיים',
+        decidedBy: 'risk.pdf',
+        documentType: null,
+        kind: 'other',
+        fromKind: 'other',
+        product: 'life_insurance_no_savings',
+        read: true,
+        decidedFrom: 'file_text',
+        title: 'ללא מרכיב חיסכון',
+        item: null,
+        created: false,
+        leftOut: 'no_savings',
+      },
+      { accountNumber: null, files: ['car.pdf'], place: 'ביטוח כללי', decidedBy: null, documentType: 'bank_balances', kind: 'other', fromKind: 'other', product: null, read: false, decidedFrom: 'model', title: null, item: null, created: false, leftOut: 'not_a_list_document' },
+      { accountNumber: null, files: ['scan.pdf'], place: 'פוליסות חיים', decidedBy: null, documentType: null, kind: 'other', fromKind: 'other', product: null, read: false, decidedFrom: null, title: null, item: null, created: false, leftOut: 'could_not_be_read' },
+    ],
+  });
+  assert.deepEqual(rows[0], {
+    key: 'product_read_accounts',
+    items: [
+      'חשבון 7741203 (באתר: פוליסות חיים) — ביטוח מנהלים / פוליסת חיסכון · נקבע בקוד, לפי המילים "שם חברת הביטוח" בקובץ managers.pdf · פריט ברשימה: ביטוח מנהלים — הראל (נוצר במסירה הזו)',
+      'הקובץ risk.pdf (באתר: פוליסות חיים) — ביטוח חיים ללא מרכיב חיסכון · נקבע בקוד, לפי המילים "ללא מרכיב חיסכון" · לא נמסר — ביטוח חיים ללא מרכיב חיסכון אינו מסמך של הרשימה',
+      'הקובץ car.pdf (באתר: ביטוח כללי) — מוצר לא ידוע · נקבע בקריאת מודל (file_classification) · לא נמסר — התוכן נקרא, ואינו מסמך של הרשימה',
+      'הקובץ scan.pdf (באתר: פוליסות חיים) — לא נמסר — לא ניתן היה לקרוא את הקובץ, לא בקוד ולא בקריאת מודל',
+    ],
+  });
+});
+
+test('document_fetch.files_filtered: the lists the site showed follow the files, one line per list (openspec document-fetch)', () => {
+  const rows = stepSummaryOf('document_fetch.files_filtered', {
+    clientName: 'דני',
+    provider: 'migdal',
+    kept: 1,
+    dropped: 0,
+    files: [{ name: 'דוח שנתי מקוצר', place: 'דוח שנתי מקוצר / פנסיה', kept: true, reason: 'words_found' }],
+    siteLists: ['מוצר (דוח שנתי מקוצר): כל המוצרים · פנסיה · בריאות · השתלמות', 'שנה: כל השנים · 2025'],
+  });
+  assert.deepEqual(rows.at(-1), {
+    key: 'siteLists',
+    items: ['מוצר (דוח שנתי מקוצר): כל המוצרים · פנסיה · בריאות · השתלמות', 'שנה: כל השנים · 2025'],
+  });
+});

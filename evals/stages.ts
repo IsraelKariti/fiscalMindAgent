@@ -55,7 +55,7 @@ import {
   type VerificationResultPromptInput,
   type WaChannelState,
 } from '../src/agents/declarationOfCapital/prompt.js';
-import { getProviderSpec } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
+import { getProviderSpec, listedDocumentTypes, specForProfile } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
 import { documentTypeState } from '../src/agents/declarationOfCapital/documentFetch/typeState.js';
 import { rowCompanyUnknown, sitesForUnnamedRow } from '../src/agents/declarationOfCapital/companyClarification.js';
 import { localMinuteLabel } from '../src/agents/shared/sendAtGuard.js';
@@ -1162,7 +1162,7 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
       available: true,
       allowedActions: allowedDocumentFetchActions(t.state, true, clientOnWhatsapp),
       // The app's own per-document state (documentFetch/flow.ts), so the section carries the same item lines.
-      documentTypes: spec.documents.map((type) => {
+      documentTypes: listedDocumentTypes(specForProfile(spec, profile)).map((type) => {
         const state = documentTypeState(type, documents);
         return {
           key: state.key,
@@ -1197,7 +1197,7 @@ function decideInputs(c: DecideCase, ctx: DecideCtx) {
   const openQuestion = teamQuestions.find((q) => q.closed_at === null);
   decisionCtx.openTeamQuestion = openQuestion ? { id: openQuestion.id, question: openQuestion.question, askedAt: openQuestion.asked_at } : null;
   // Like documentFetch/flow.ts `sitesForUnnamedRows`: the sites a company answer would unlock for each row that names none.
-  const usableProviders = (c.fetch_credentials ?? []).map(getProviderSpec);
+  const usableProviders = (c.fetch_credentials ?? []).map((id) => specForProfile(getProviderSpec(id), profile));
   const companySites = new Map<string, string[]>();
   for (const d of documents) {
     if (!rowCompanyUnknown(d)) continue;

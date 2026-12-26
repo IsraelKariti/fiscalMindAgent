@@ -23,7 +23,7 @@ describe('noDocumentsMessage', () => {
     const message = noDocumentsMessage([pension('no_report'), gemel('tab_not_shown')], '2025');
     assert.ok(message);
     assert.match(message!, /2025/);
-    assert.match(message!, /פנסיה: the tab lists no short annual report/);
+    assert.match(message!, /פנסיה: the tab lists no report for the tax year/);
     assert.match(message!, /גמל: the tab is not shown/);
   });
 

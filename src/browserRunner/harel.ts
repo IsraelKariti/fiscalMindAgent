@@ -3,6 +3,7 @@ import { debugShot, humanPause, typeHuman } from './launch.js';
 import { logger } from '../util/logger.js';
 import { isDetailedReportName } from './reportNames.js';
 import { shotSelectOptions } from './optionShots.js';
+import { OTHER_KIND } from './protocol.js';
 import {
   NoDocumentsOnSiteError,
   OtpRejectedError,
@@ -27,28 +28,45 @@ const DESKTOP_VIEWPORT = { width: 1680, height: 950 };
 /** Filter values on the reports app (native selects, verified live 2026-07-27). */
 const ANNUAL_PERIOD_LABEL = 'שנתי';
 
-/** The document kinds this provider fetches, in the order the filter rounds run. */
-export type HarelKind = 'study_fund_annual' | 'pension_annual';
+/**
+ * The document kinds this provider fetches, in the order the filter rounds
+ * run. `other` (protocol.ts · OTHER_KIND) is the kind of the section "פוליסות
+ * חיים": the section does not say what a file is, the worker reads it.
+ */
+export type HarelKind = 'study_fund_annual' | 'pension_annual' | typeof OTHER_KIND;
 
 /**
- * Which תחום (sector) option of the reports app holds each kind. The option
+ * Which תחום (section) option of the reports app each search uses. The option
  * is matched by its visible label, never by position: "גמל והשתלמות" (value
- * 37, verified live 2026-07-27) for study funds and "פנסיה" (owner confirmed
- * 2026-11-24) for pension reports (openspec `harel-fetch`).
+ * 37, verified live 2026-07-27) for study funds, "פנסיה" (owner confirmed
+ * 2026-11-24) for pension reports, and "פוליסות חיים" (owner, 2026-12-26) for
+ * life policies, where managers insurance sits (openspec `harel-fetch`). No
+ * other section is searched: the sections "שיניים", "פוליסות בריאות" and
+ * "פוליסות בריאות קבוצתיות" are never opened.
  */
 const SECTOR_OF_KIND: Record<HarelKind, RegExp> = {
   study_fund_annual: /גמל והשתלמות/,
   pension_annual: /פנסיה/,
+  other: /פוליסות חיים/,
 };
 
-const KIND_ORDER: HarelKind[] = ['study_fund_annual', 'pension_annual'];
+const KIND_ORDER: HarelKind[] = ['study_fund_annual', 'pension_annual', OTHER_KIND];
+
+/**
+ * The searches a section list may lack without failing the download: the
+ * search of "פוליסות חיים" was added on 2026-12-26, and a download that worked
+ * before it must not start to fail because of it.
+ */
+const OPTIONAL_KINDS: ReadonlySet<HarelKind> = new Set<HarelKind>([OTHER_KIND]);
 
 /**
  * Maps each requested kind to the תחום option label that holds it. Pure, so
  * the resolution is unit-tested (tests/harelSectors.test.ts). Unknown keys are
- * ignored (the worker only sends this provider's keys); a kind with no matching
- * option throws an error that lists the labels seen, so a renamed option fails
- * the fetch loudly instead of filtering another sector.
+ * ignored (the worker also sends keys no search stands for, like the managers
+ * insurance key); a kind with no matching option throws an error that lists
+ * the labels seen, so a renamed option fails the fetch loudly instead of
+ * filtering another section. The search of "פוליסות חיים" is the exception: a
+ * list without that option gives no round for it and no error.
  */
 export function resolveHarelSectors(
   optionLabels: readonly string[],
@@ -56,10 +74,13 @@ export function resolveHarelSectors(
 ): Array<{ kind: HarelKind; label: string }> {
   const labels = optionLabels.map((l) => l.trim());
   const wanted = KIND_ORDER.filter((k) => kinds.includes(k));
-  return wanted.map((kind) => {
+  return wanted.flatMap((kind) => {
     const label = labels.find((l) => SECTOR_OF_KIND[kind].test(l));
-    if (!label) throw new Error(`harel: no תחום option for ${kind}; options: ${labels.join(' | ')}`);
-    return { kind, label };
+    if (!label) {
+      if (OPTIONAL_KINDS.has(kind)) return [];
+      throw new Error(`harel: no תחום option for ${kind}; options: ${labels.join(' | ')}`);
+    }
+    return [{ kind, label }];
   });
 }
 
@@ -103,8 +124,10 @@ interface ReportRow {
 }
 
 /**
- * Harel (הראל ביטוח ופיננסים) personal area — study-fund and pension annual
- * reports, two filter rounds in one login (openspec `harel-fetch`).
+ * Harel (הראל ביטוח ופיננסים) personal area — the annual reports of three
+ * sections, three filter rounds in one login (openspec `harel-fetch`): "גמל
+ * והשתלמות" (study funds and provident funds), "פנסיה", and "פוליסות חיים"
+ * (life policies, where managers insurance sits).
  * Whole flow verified LIVE 2026-07-27 with the user driving the OTP:
  *
  * 1. Login: harel-group.co.il PortalOTP page auto-opens an `.otp-login` modal —
@@ -120,9 +143,12 @@ interface ReportRow {
  *    cross-origin iframe#quarter-reports (www.hrl.co.il DimutWebDocs JSP app).
  *    The iframe's URL becomes empty after its ticket exchange, so it is always
  *    located via the iframe ELEMENT, never by frame URL.
- * 4. Filters: native selects #madorCurrentValue (תחום; גמל והשתלמות for study
- *    funds, פנסיה for pension reports — one round per kind, see
- *    SECTOR_OF_KIND), #repType (תקופה; שנתי = value '31/12/'), #repYear (שנה;
+ * 4. Filters: native selects #madorCurrentValue (תחום; the options seen on
+ *    2026-12-20: "הכל", "שיניים", "גמל והשתלמות", "פוליסות בריאות", "פוליסות
+ *    חיים", "פנסיה", "פוליסות בריאות קבוצתיות". Three are searched, one round
+ *    each, in this order: גמל והשתלמות, פנסיה, פוליסות חיים — see
+ *    SECTOR_OF_KIND; "הכל" and the health and dental sections are never
+ *    chosen), #repType (תקופה; שנתי = value '31/12/'), #repYear (שנה;
  *    value = the year string) — options picked by their visible label, NEVER
  *    by position. Before the first round the options of each of the three
  *    selects are recorded as a step picture (harel-07a/b/c-options-…, see
@@ -147,9 +173,12 @@ interface ReportRow {
  * (דוח תקופתי מקוצר / דוחות תקופתיים / אישור מס…), so every row the filters
  * produce is downloaded EXCEPT the full annual report (`isHarelFullReport`:
  * the type "דוחות תקופתיים", never downloaded) — nothing else is matched by
- * document name. Each row's kind is the round that produced it; a round that
- * delivers nothing (an empty table, or only full reports) is a kind with no
- * document (the other kind still arrives), and only both rounds delivering
+ * document name. Each row's kind is the round that produced it, and its
+ * section rides along as `siteGroup`. The rows of "פוליסות חיים" get the kind
+ * `other`: the worker reads what each file is from the file. A section list
+ * with no "פוליסות חיים" option is logged and that round is skipped. A round
+ * that delivers nothing (an empty table, or only full reports) is a kind with
+ * no document (the other kinds still arrive), and only every round delivering
  * nothing is "no documents on the site".
  */
 export const harelProvider: DocumentFetchProvider = {
@@ -241,8 +270,8 @@ export const harelProvider: DocumentFetchProvider = {
   },
 
   async downloadDocuments(page: Page, opts: { taxYear: number; documentKeys: string[] }): Promise<FetchedDocument[]> {
-    // Two kinds, one login (openspec `harel-fetch`): the filter runs once per
-    // requested kind (study fund, then pension), each round tagging its rows.
+    // Three searches, one login (openspec `harel-fetch`): the filter runs once
+    // per section (study fund, pension, life policies), each round tagging its rows.
     const year = String(opts.taxYear);
 
     await dismissOverlays(page);
@@ -293,6 +322,11 @@ export const harelProvider: DocumentFetchProvider = {
     const optionLabels = await reports.locator('#madorCurrentValue option').allTextContents();
     const rounds = resolveHarelSectors(optionLabels, opts.documentKeys);
     logger.info('harel fetch: sector rounds resolved', { year, rounds, optionLabels });
+    for (const kind of KIND_ORDER) {
+      if (opts.documentKeys.includes(kind) && !rounds.some((r) => r.kind === kind)) {
+        logger.warn('harel fetch: the section list has no option for this search, the search is skipped', { year, kind, optionLabels });
+      }
+    }
 
     const docs: FetchedDocument[] = [];
     const seenDocIds = new Set<string>();
@@ -427,6 +461,8 @@ async function fetchSectorRound(
         kind,
         // The row's פוליסה/חשבון cell: the worker groups the files of one account by it.
         accountNumber: row.accountNumber || null,
+        // The section as the site prints it, for the trace.
+        siteGroup: row.sector || sectorLabel,
       });
       logger.info('harel fetch: document captured', {
         year,

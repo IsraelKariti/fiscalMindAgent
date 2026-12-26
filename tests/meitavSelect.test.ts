@@ -2,7 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MEITAV_PHONE_PREFIXES,
+  chooseMeitavRows,
   meitavKindOf,
+  meitavSiteLists,
   normalizeMeitavTitle,
   selectMeitavRows,
   skippedDetailedMeitavTitles,
@@ -41,8 +43,11 @@ describe('meitav card kinds', () => {
     assert.equal(meitavKindOf('קופת גמל להשקעה'), 'pension_annual');
     assert.equal(meitavKindOf('קרן השתלמות'), 'study_fund_annual');
     assert.equal(meitavKindOf('השתלמות'), 'study_fund_annual');
+    // A card with a header nobody has seen is downloaded, never skipped: the worker reads its files.
+    assert.equal(meitavKindOf('חיסכון לכל ילד'), 'other');
+    assert.equal(meitavKindOf(''), 'other');
+    // A health or dental card is never downloaded.
     assert.equal(meitavKindOf('ביטוח בריאות'), null);
-    assert.equal(meitavKindOf(''), null);
   });
 });
 
@@ -71,17 +76,79 @@ describe('meitav row selection', () => {
     assert.equal(selectMeitavRows([row(0, 'דוח רבעוני יוני 2023')], 2023, 'pension_annual').length, 0);
   });
 
-  it('downloads the same title once within a kind, but keeps it for the other kind', () => {
-    const seen = new Set<string>();
+  it('downloads two rows with the same title inside one card: a title never drops a row', () => {
+    // Two pension funds (comprehensive and supplementary) can stand in one card, each with its own short report.
     const rows = [row(0, 'דוח שנתי מקוצר דצמבר 2023'), row(3, 'דוח שנתי מקוצר דצמבר 2023')];
-    assert.equal(selectMeitavRows(rows, 2023, 'pension_annual', seen).length, 1);
-    assert.equal(selectMeitavRows(rows, 2023, 'pension_annual', seen).length, 0);
-    assert.equal(selectMeitavRows(rows, 2023, 'study_fund_annual', seen).length, 1);
+    assert.deepEqual(
+      selectMeitavRows(rows, 2023, 'pension_annual').map((r) => r.index),
+      [0, 3],
+    );
+    // The same rows read again give the same answer: the choice remembers nothing.
+    assert.equal(selectMeitavRows(rows, 2023, 'pension_annual').length, 2);
+  });
+
+  it('gives each of two cards with the same title its own file', () => {
+    // Two pension funds, one card each.
+    const first = selectMeitavRows([row(0, 'דוח שנתי מקוצר דצמבר 2025')], 2025, 'pension_annual');
+    const second = selectMeitavRows([row(4, 'דוח שנתי מקוצר דצמבר 2025')], 2025, 'pension_annual');
+    assert.deepEqual([...first, ...second].map((r) => r.index), [0, 4]);
+  });
+
+  it('takes a row with another name, and drops the detailed and the quarterly rows with their reasons', () => {
+    const rows = [
+      row(0, 'דוח שנתי מפורט דצמבר 2025'),
+      row(1, 'דוח שנתי מקוצר דצמבר 2025'),
+      row(2, 'אישור מס 2025'),
+      row(3, 'דוח רבעוני ספטמבר 2025'),
+      row(4, 'דוח שנתי מקוצר דצמבר 2024'),
+    ];
+    const { taken, dropped } = chooseMeitavRows(rows, 2025, 'pension_annual');
+    assert.deepEqual(taken.map((r) => r.title), ['דוח שנתי מקוצר דצמבר 2025', 'אישור מס 2025']);
+    assert.deepEqual(dropped, [
+      { title: 'דוח שנתי מפורט דצמבר 2025', reason: 'detailed' },
+      { title: 'דוח רבעוני ספטמבר 2025', reason: 'part_year' },
+      { title: 'דוח שנתי מקוצר דצמבר 2024', reason: 'other_year' },
+    ]);
+  });
+
+  it('gives the rows of a card with an unknown header the kind "other"', () => {
+    const kind = meitavKindOf('חיסכון לכל ילד')!;
+    assert.deepEqual(selectMeitavRows([row(0, 'דוח שנתי מקוצר דצמבר 2025')], 2025, kind), [
+      { index: 0, title: 'דוח שנתי מקוצר דצמבר 2025', kind: 'other' },
+    ]);
   });
 
   it('normalizes the title whitespace and keeps the row index for the click', () => {
     assert.equal(normalizeMeitavTitle('  דוח שנתי  מקוצר דצמבר 2023 '), 'דוח שנתי מקוצר דצמבר 2023');
     const picked = selectMeitavRows([row(4, ' דוח שנתי  מקוצר דצמבר 2023 ')], 2023, 'study_fund_annual');
     assert.deepEqual(picked, [{ index: 4, title: 'דוח שנתי מקוצר דצמבר 2023', kind: 'study_fund_annual' }]);
+  });
+});
+
+// openspec `document-fetch`, "the lists a site showed stay in the trace": the
+// years and every card of the page with the reports it lists, also the cards
+// and the reports the download never takes.
+describe('meitav lists of the reports page', () => {
+  it('lists the years, then every card with its header and the name of every report', () => {
+    const lists = meitavSiteLists(['2026', '2025'], 2025, [
+      { header: 'קרן השתלמות', rows: [{ index: 0, title: 'דוח שנתי מקוצר  2025' }, { index: 1, title: 'דוח רבעוני יוני 2025' }] },
+      { header: 'פנסיה', rows: [{ index: 2, title: 'דוח שנתי מפורט 2025' }] },
+    ]);
+    assert.deepEqual(lists, [
+      { list: 'שנה', options: ['2026', '2025'] },
+      { list: 'כרטיס 1 של 2025: קרן השתלמות', options: ['דוח שנתי מקוצר 2025', 'דוח רבעוני יוני 2025'] },
+      { list: 'כרטיס 2 של 2025: פנסיה', options: ['דוח שנתי מפורט 2025'] },
+    ]);
+  });
+
+  it('still lists a card with no report, and a card with no header', () => {
+    const lists = meitavSiteLists(['2025'], 2025, [
+      { header: 'קופת גמל להשקעה', rows: [] },
+      { header: '', rows: [{ index: 0, title: 'דוח שנתי מקוצר 2025' }] },
+    ]);
+    assert.deepEqual(lists.slice(1), [
+      { list: 'כרטיס 1 של 2025: קופת גמל להשקעה', options: ['אין דוחות בכרטיס'] },
+      { list: 'כרטיס 2 של 2025: בלי כותרת', options: ['דוח שנתי מקוצר 2025'] },
+    ]);
   });
 });

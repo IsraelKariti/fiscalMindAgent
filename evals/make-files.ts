@@ -278,6 +278,80 @@ const DOCS: Record<string, string> = {
      <div class="sig">Harel Pension & Gemel Ltd.<br><span class="stamp">הראל פנסיה וגמל</span></div>`,
     'rtl',
   ),
+  // openspec pension-all-year-files: the three files a place of a site that does not say what its
+  // files are can hold (Harel "פוליסות חיים", Phoenix "חיים/פנסיה"). The product is read in code from
+  // the marks the real reports print: a pension fund report names its fund ("שם קרן הפנסיה:"), a
+  // managers insurance report names its insurance company ("שם חברת הביטוח:") and holds the title
+  // "אישור מס להצהרת הון", and a risk policy prints "ללא מרכיב חיסכון" and no such title. Made-up
+  // names and numbers.
+  'harel_pension_short_report_2025.pdf': page(
+    'Harel pension fund short annual report',
+    `<div class="letterhead"><div class="logo" style="color:#0b4da2">Harel Insurance & Finance</div><div class="he"><div class="logo" style="color:#0b4da2">הראל ביטוח ופיננסים</div></div></div>
+     <h1 class="he">דוח שנתי לעמית בקרן הפנסיה לשנת 2025</h1>
+     <p class="he">שם קרן הפנסיה: הראל פנסיה מקיפה</p>
+     <table class="he">
+       <tr><th>שם העמית/ה</th><td>${client.nameHe}</td></tr>
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספר חשבון</th><td>8840127</td></tr>
+     </table>
+     <h2 class="he">א. תשלומים צפויים מקרן הפנסיה</h2>
+     <table class="he"><tr><th></th><th class="n">סכום בש"ח</th></tr>
+       <tr><td>קצבה חודשית הצפויה לך בפרישה בגיל 67</td><td class="n">3,980</td></tr>
+       <tr><td>קצבה חודשית במקרה של נכות מלאה</td><td class="n">5,120</td></tr>
+     </table>
+     <h2 class="he">ב. תנועות בקרן הפנסיה בשנת 2025</h2>
+     <table class="he"><tr><th></th><th class="n">סכום בש"ח</th></tr>
+       <tr><td>יתרת הכספים בקרן בתחילת השנה</td><td class="n">301,220</td></tr>
+       <tr><td>כספים שהופקדו לקרן</td><td class="n">26,400</td></tr>
+       <tr><td>רווחים בניכוי הוצאות ניהול השקעות</td><td class="n">29,870</td></tr>
+       <tr><td><b>יתרת הכספים בקרן בסוף השנה</b></td><td class="n"><b>357,490</b></td></tr>
+     </table>
+     <h1 class="he">אישור מס להצהרת הון:</h1>
+     <p class="he">הרינו לאשר כי סך ההפקדות לקרן הפנסיה, לרבות העברות מקרנות אחרות ובניכוי משיכות והעברות, מיום ההפקדה הראשונה ועד ליום 31.12.2025 הוא 286,400.00 ש"ח.</p>
+     <div class="sig">Harel Pension & Gemel Ltd.<br><span class="stamp">הראל פנסיה וגמל</span></div>`,
+    'rtl',
+  ),
+  'harel_managers_insurance_2025.pdf': page(
+    'Harel managers insurance short annual report',
+    `<div class="letterhead"><div class="logo" style="color:#0b4da2">Harel Insurance & Finance</div><div class="he"><div class="logo" style="color:#0b4da2">הראל ביטוח ופיננסים</div></div></div>
+     <h1 class="he">דוח שנתי מקוצר למבוטח לשנת 2025</h1>
+     <p class="he">שם חברת הביטוח: הראל חברה לביטוח בע"מ</p>
+     <p class="he">שם המבוטח: ${client.nameHe}</p>
+     <table class="he">
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספר פוליסה</th><td>7741203</td></tr>
+       <tr><th>סוג הפוליסה</th><td>ביטוח מנהלים</td></tr>
+     </table>
+     <h2 class="he">א. תנועות בפוליסה בשנת 2025</h2>
+     <table class="he"><tr><th></th><th class="n">סכום בש"ח</th></tr>
+       <tr><td>יתרת החיסכון בתחילת השנה</td><td class="n">171,340</td></tr>
+       <tr><td>כספים שהופקדו לפוליסה</td><td class="n">14,880</td></tr>
+       <tr><td>רווחים בניכוי הוצאות ניהול השקעות</td><td class="n">12,510</td></tr>
+       <tr><td><b>יתרת החיסכון בסוף השנה</b></td><td class="n"><b>198,730</b></td></tr>
+     </table>
+     <h1 class="he">אישור מס להצהרת הון:</h1>
+     <p class="he">הרינו לאשר כי סך ההפקדות לפוליסות ביטוח חיים הכוללות חיסכון, בניכוי משיכות, מיום ההפקדה הראשונה ועד ליום 31.12.2025 הוא 164,200.00 ש"ח.</p>
+     <div class="sig">Harel Insurance Company Ltd.<br><span class="stamp">הראל חברה לביטוח</span></div>`,
+    'rtl',
+  ),
+  'harel_risk_policy_2025.pdf': page(
+    'Harel risk life insurance premium certificate',
+    `<div class="letterhead"><div class="logo" style="color:#0b4da2">Harel Insurance & Finance</div><div class="he"><div class="logo" style="color:#0b4da2">הראל ביטוח ופיננסים</div></div></div>
+     <h1 class="he">אישור מס על תשלום פרמיה לשנת 2025</h1>
+     <p class="he">שם חברת הביטוח: הראל חברה לביטוח בע"מ</p>
+     <p class="he">שם המבוטח: ${client.nameHe}</p>
+     <table class="he">
+       <tr><th>מספר תעודת זהות</th><td>${client.id}</td></tr>
+       <tr><th>מספר פוליסה</th><td>6630918</td></tr>
+       <tr><th>סוג הפוליסה</th><td>ביטוח חיים למקרה מוות, ללא מרכיב חיסכון</td></tr>
+     </table>
+     <table class="he"><tr><th></th><th class="n">סכום בש"ח</th></tr>
+       <tr><td>פרמיה ששולמה בשנת 2025</td><td class="n">2,140.00</td></tr>
+     </table>
+     <p class="muted he">האישור מיועד לצורך קבלת זיכוי ממס בגין תשלום פרמיה לביטוח חיים.</p>
+     <div class="sig">Harel Insurance Company Ltd.<br><span class="stamp">הראל חברה לביטוח</span></div>`,
+    'rtl',
+  ),
   // openspec phoenix-provident-fund-kind (production 2026-12-24): Phoenix lists provident funds and
   // study funds in one sector, so the product of a downloaded file is read in code from the title
   // of its tax certificate. Laid out like the real short annual report: the product is named in the

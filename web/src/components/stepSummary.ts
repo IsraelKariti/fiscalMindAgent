@@ -346,12 +346,13 @@ MAPPINGS['team_question.closed'] = (d) => ({
 });
 
 // The product read of a website download (openspec `harel-provident-fund-kind`,
-// `phoenix-provident-fund-kind`): one line per account of a site group that
-// holds two products — the product decided, how it was decided (by code from
-// the title in the text of the file, or by a file_classification call), the
-// file that decided it and the list item the read named; or that the product
-// could not be read. A site that gives no account number (Phoenix) has one
-// line per file, labelled by the file name.
+// `phoenix-provident-fund-kind`, `pension-all-year-files`): one line per
+// account whose files were read — the place on the site, the product decided,
+// how it was decided (by code from words in the text of the file, or by a
+// file_classification call), the file that decided it, and what happened: the
+// list item the files went to, or that they were left out and why; or that the
+// product could not be read. A site that gives no account number (Phoenix) has
+// one line per file, labelled by the file name.
 // document_fetch.file_split: how code read and cut one downloaded fund file
 // (openspec `altshuler-fetch`) — the product of each page, the parts and the
 // list item of each part.
@@ -406,32 +407,89 @@ MAPPINGS['document_fetch.file_split'] = (d) => {
   return { rows, consumed: ['filename', 'pageCount', 'pages', 'cut', 'notCutBecause', 'parts', 'modelRead'] };
 };
 
-const FETCH_KIND_HE: Record<string, string> = { pension_annual: 'קופת גמל / פנסיה', study_fund_annual: 'קרן השתלמות' };
+const FETCH_KIND_HE: Record<string, string> = {
+  pension_annual: 'קופת גמל / פנסיה',
+  study_fund_annual: 'קרן השתלמות',
+  life_insurance_annual: 'ביטוח מנהלים / פוליסת חיסכון',
+  // A place on the site that does not say what the file is (openspec `pension-all-year-files`).
+  other: 'מוצר לא ידוע',
+};
+// The product the text rule named for a file (productOfText.ts · TextProduct).
+const TEXT_PRODUCT_HE: Record<string, string> = {
+  study_fund: 'קרן השתלמות',
+  provident_fund: 'קופת גמל',
+  pension_fund: 'קרן פנסיה',
+  managers_insurance: 'ביטוח מנהלים / פוליסת חיסכון',
+  life_insurance_no_savings: 'ביטוח חיים ללא מרכיב חיסכון',
+};
+// Why the product read left a file out of the delivery (types.ts · LeftOutReason).
+const LEFT_OUT_HE: Record<string, string> = {
+  no_savings: 'לא נמסר — ביטוח חיים ללא מרכיב חיסכון אינו מסמך של הרשימה',
+  not_a_list_document: 'לא נמסר — התוכן נקרא, ואינו מסמך של הרשימה',
+  could_not_be_read: 'לא נמסר — לא ניתן היה לקרוא את הקובץ, לא בקוד ולא בקריאת מודל',
+};
 MAPPINGS['document_fetch.product_read'] = (d) => {
   const accounts = Array.isArray(d['accounts']) ? d['accounts'].filter(isRecord) : [];
   const items = accounts.map((a) => {
     const number = str(a['accountNumber']);
     const files = Array.isArray(a['files']) ? a['files'] : [];
     const ownFile = str(files[0]);
-    const account = number ? `חשבון ${number}` : ownFile ? `הקובץ ${ownFile}` : 'קובץ ללא מספר חשבון';
+    const place = str(a['place']);
+    const account = `${number ? `חשבון ${number}` : ownFile ? `הקובץ ${ownFile}` : 'קובץ ללא מספר חשבון'}${place ? ` (באתר: ${place})` : ''}`;
     const kind = str(a['kind']);
-    const product = (kind && FETCH_KIND_HE[kind]) ?? kind ?? '?';
-    if (a['read'] !== true) return `${account} — נשאר ${product}: לא ניתן היה לקרוא את המוצר מהקבצים`;
+    const textProduct = str(a['product']);
+    const product = (textProduct && TEXT_PRODUCT_HE[textProduct]) ?? (kind && FETCH_KIND_HE[kind]) ?? kind ?? '?';
+    const leftOut = str(a['leftOut']);
     const decidedBy = str(a['decidedBy']) ?? '?';
     const decidedFrom = str(a['decidedFrom']);
+    const title = str(a['title']) ?? '?';
     // An account holds several files, so the line names the one that decided; a line of one file already names it.
     const inFile = number ? ` בקובץ ${decidedBy}` : '';
+    // The title rule of a shared fund group keeps the product words of "אישור מס עבור …"; the rule that names a product keeps the words it found.
+    const byCode = textProduct ? `נקבע בקוד, לפי המילים "${title}"${inFile}` : `נקבע בקוד, לפי הכותרת "אישור מס עבור ${title}"${inFile}`;
+    if (leftOut) {
+      const outcome = LEFT_OUT_HE[leftOut] ?? `לא נמסר — ${leftOut}`;
+      // A file nothing could read has no way of deciding to show.
+      if (leftOut === 'could_not_be_read') return `${account} — ${outcome}`;
+      return `${account} — ${product} · ${decidedFrom === 'file_text' ? byCode : 'נקבע בקריאת מודל (file_classification)'} · ${outcome}`;
+    }
+    if (a['read'] !== true) return `${account} — נשאר ${product}: לא ניתן היה לקרוא את המוצר מהקבצים`;
     const how =
       decidedFrom === 'file_text'
-        ? `נקבע בקוד, לפי הכותרת "אישור מס עבור ${str(a['title']) ?? '?'}"${inFile}`
+        ? byCode
         : decidedFrom === 'model'
           ? `נקבע בקריאת מודל (file_classification)${number ? ` של הקובץ ${decidedBy}` : ''}`
           : // A step recorded before the way of the read was stored: every read was a model call.
             `נקבע לפי הקובץ ${decidedBy}`;
     const item = str(a['item']);
-    return `${account} — ${product} · ${how}${item ? ` · פריט ברשימה: ${item}` : ''}`;
+    const filed = item ? ` · פריט ברשימה: ${item}${a['created'] === true ? ' (נוצר במסירה הזו)' : ''}` : '';
+    return `${account} — ${product} · ${how}${filed}`;
   });
   return { rows: list('product_read_accounts', items), consumed: ['accounts'] };
+};
+
+// document_fetch.files_filtered: a site that keeps only capital declaration
+// files (openspec `document-fetch`) — every downloaded file, whether it was
+// kept, and why. A dropped file is not stored, so the line is all that stays.
+const KEEP_REASON_HE: Record<string, string> = {
+  words_found: 'נשמר — נמצאו בו המילים "אישור מס להצהרת הון"',
+  words_not_found: 'נזרק — המילים "אישור מס להצהרת הון" לא נמצאו בו',
+  no_text: 'נזרק — אין בו טקסט שאפשר לקרוא',
+  copy: 'נזרק — עותק של קובץ אחר בהורדה הזו',
+};
+MAPPINGS['document_fetch.files_filtered'] = (d) => {
+  const files = Array.isArray(d['files']) ? d['files'].filter(isRecord) : [];
+  const items = files.map((file) => {
+    const place = str(file['place']);
+    const reason = str(file['reason']) ?? '';
+    return `${str(file['name']) ?? '?'}${place ? ` (באתר: ${place})` : ''} — ${KEEP_REASON_HE[reason] ?? (file['kept'] === true ? 'נשמר' : 'נזרק')}`;
+  });
+  const kept = typeof d['kept'] === 'number' ? d['kept'] : files.filter((file) => file['kept'] === true).length;
+  const dropped = typeof d['dropped'] === 'number' ? d['dropped'] : files.length - kept;
+  return {
+    rows: [{ key: 'files_filtered_result', value: `נשמרו ${kept} · נזרקו ${dropped}` }, ...list('files_filtered_files', items)],
+    consumed: ['files', 'kept', 'dropped'],
+  };
 };
 
 /** The labelled rows of one step's detail, mapped keys first, then everything else in recorded order. */

@@ -5,34 +5,53 @@
  * comes back is data to validate, not objects to trust.
  */
 
+import { siteListLine, type SiteList } from '../../../browserRunner/protocol.js';
 import type { FundProduct } from './fundProduct.js';
 
 /**
- * What the product read of a download found for a file (openspec
- * `phoenix-provident-fund-kind`). Worker-side only: the runner never sends it
- * and the response schema of fetchClient.ts does not carry it.
+ * The kind of a downloaded file whose place on the site says nothing about
+ * what it is (browserRunner/protocol.ts · OTHER_KIND). What such a file is, is
+ * read from the file.
  */
-export interface FetchedProductRead {
-  /** How the product was decided: by code from the text of the file, or by a `file_classification` call. */
-  source: 'file_text' | 'model';
-  /** The product words of the tax certificate title the code found (for example "קופת גמל להשקעה"); null for a model read. */
-  title: string | null;
-  /** The list item the model call matched the file to; null for a read from the text, or when the call matched none. */
-  matchedDocumentId: string | null;
-}
+export const OTHER_KIND = 'other';
+/** The key of the managers insurance document type of the four insurance companies. */
+export const MANAGERS_INSURANCE_KIND = 'life_insurance_annual';
+
+/** Why the product read left a downloaded file out of the delivery (openspec `document-fetch`). */
+export type LeftOutReason =
+  /** The file is life insurance with no savings. */
+  | 'no_savings'
+  /** The content of the file was read, and it is no document type the site's provider offers. */
+  | 'not_a_list_document'
+  /** Neither code nor the model call could read the file. */
+  | 'could_not_be_read';
 
 /**
  * What the product read of a download found for a file (openspec
- * `phoenix-provident-fund-kind`). Worker-side only: the runner never sends it
- * and the response schema of fetchClient.ts does not carry it.
+ * `phoenix-provident-fund-kind`, `pension-all-year-files`). Worker-side only:
+ * the runner never sends it and the response schema of fetchClient.ts does not
+ * carry it.
  */
 export interface FetchedProductRead {
   /** How the product was decided: by code from the text of the file, or by a `file_classification` call. */
   source: 'file_text' | 'model';
-  /** The product words of the tax certificate title the code found (for example "קופת גמל להשקעה"); null for a model read. */
+  /** The words of the file the code decided by (for example "קופת גמל להשקעה", "שם קרן הפנסיה"); null for a model read. */
   title: string | null;
   /** The list item the model call matched the file to; null for a read from the text, or when the call matched none. */
   matchedDocumentId: string | null;
+  /**
+   * The product the text rule named (productOfText.ts · TextProduct), when the
+   * rule names one; unset for the title rule of the shared fund group and for
+   * a model read.
+   */
+  product?: string | null;
+  /** The kind the runner gave the file, before the read corrected it. */
+  fromKind?: string | null;
+  /**
+   * Set when the read decided that the file is no document of the list: the
+   * delivery then leaves the file out (not stored, not attached, not counted).
+   */
+  leftOut?: LeftOutReason | null;
 }
 
 export interface FetchedDocument {
@@ -59,6 +78,19 @@ export interface FetchedDocument {
    */
   accountNumber?: string | null;
   /**
+   * The place on the site the document came from, as the site prints it (a
+   * section, a sector, a product, a card header, a tab). Shown in the trace
+   * only; it decides nothing (openspec `document-fetch`).
+   */
+  siteGroup?: string | null;
+  /**
+   * Set by the delivery on a pension fund file whose text names its fund
+   * (pensionFundOfText.ts): the comprehensive or the supplementary fund. The
+   * item choice reads it when the list holds two pension fund items of the
+   * site (fetchedRows.ts · pensionFundTargetRow). Worker-side only.
+   */
+  pensionFund?: 'comprehensive' | 'supplementary' | null;
+  /**
    * Set by the delivery (fetchedKinds.ts · resolveFetchedKinds) on a file whose
    * product was read from its content; unset on every other file. The item
    * choice (fetchedRows.ts · readNamedRow) and the client wording read it.
@@ -82,6 +114,56 @@ export interface FetchedDocument {
    * the file holds, in part order. Read only for the label of that original.
    */
   fundProducts?: FundProduct[];
+}
+
+/** One search of a download that failed after earlier searches delivered files (runner protocol 8). */
+export interface FailedSearch {
+  search: string;
+  error: string;
+}
+
+/**
+ * The failed searches the runner reported with a download, kept per list of
+ * documents so `downloadDocuments` still answers a plain list (openspec
+ * `migdal-fetch`, "a later search that fails does not lose the files").
+ */
+const FAILED_SEARCHES = new WeakMap<readonly FetchedDocument[], FailedSearch[]>();
+
+/** Notes the failed searches of a download on its list of documents. */
+export function noteFailedSearches(docs: readonly FetchedDocument[], failed: readonly FailedSearch[]): void {
+  if (failed.length > 0) FAILED_SEARCHES.set(docs, [...failed]);
+}
+
+/** The failed searches of a download; empty when every search answered. */
+export function failedSearchesOf(docs: readonly FetchedDocument[]): FailedSearch[] {
+  return FAILED_SEARCHES.get(docs) ?? [];
+}
+
+/**
+ * The lists of choices the runner read on the reports page during a download
+ * (browserRunner/protocol.ts · SiteList), kept per list of documents like the
+ * failed searches (openspec `document-fetch`, "the lists a site showed stay in
+ * the trace").
+ */
+const SITE_LISTS = new WeakMap<readonly FetchedDocument[], SiteList[]>();
+
+/** Notes the lists of a download on its list of documents. */
+export function noteSiteLists(docs: readonly FetchedDocument[], lists: readonly SiteList[]): void {
+  if (lists.length > 0) SITE_LISTS.set(docs, [...lists]);
+}
+
+/** The lists of a download; empty when the runner sent none. */
+export function siteListsOf(docs: readonly FetchedDocument[]): SiteList[] {
+  return SITE_LISTS.get(docs) ?? [];
+}
+
+/**
+ * The lists as a step of the conversation holds them: one line of text per
+ * list, under the key `siteLists`, and no key at all when there is no list.
+ * Pure.
+ */
+export function siteListsDetail(lists: readonly SiteList[]): { siteLists?: string[] } {
+  return lists.length > 0 ? { siteLists: lists.map(siteListLine) } : {};
 }
 
 /**

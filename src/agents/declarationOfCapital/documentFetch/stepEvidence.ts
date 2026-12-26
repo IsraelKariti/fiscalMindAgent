@@ -204,7 +204,33 @@ export function evidenceDayOf(key: string): string | null {
   return /^debug\/(?:documentfetch|taxfetch)\/(\d{4}-\d{2}-\d{2})\//.exec(key)?.[1] ?? null;
 }
 
-/** Deletes evidence (and old flat failure shots) older than the retention window. Returns how many blobs were removed. */
+/**
+ * The steps whose evidence is kept for good (openspec `fetch-step-evidence`,
+ * "The pictures of the Meitav reports page are kept for good"), by the start
+ * of the step name: the Meitav reports page and its cards of the tax year
+ * (`meitav-06-reports-page`, `meitav-06a-options-year`, `meitav-07-year-<year>`
+ * and their `-part-N` pictures). The owner reads them later to learn which
+ * cards an account shows. The login steps of the same session are not in the
+ * list: they show the typed id number and the one-time code, and they age out.
+ */
+export const PERMANENT_STEP_PREFIXES = ['meitav-06', 'meitav-07'] as const;
+
+/**
+ * Is this blob the evidence of a step that is kept for good? Read from the
+ * key alone (`…/<sessionId>/<seq>-<step name>.<ext>`), so the cleanup needs no
+ * database row. An old flat failure shot (`<sessionId>-<stage>.png`) never
+ * matches. Pure.
+ */
+export function isPermanentEvidenceKey(key: string): boolean {
+  const m = /^debug\/(?:documentfetch|taxfetch)\/\d{4}-\d{2}-\d{2}\/[^/]+\/\d+-(.+)\.(?:png|html|mhtml|json)$/.exec(key);
+  return m !== null && PERMANENT_STEP_PREFIXES.some((prefix) => (m[1] as string).startsWith(prefix));
+}
+
+/**
+ * Deletes evidence (and old flat failure shots) older than the retention
+ * window, except the evidence of a step that is kept for good. Returns how
+ * many blobs were removed.
+ */
 export async function cleanupExpiredEvidence(now = new Date()): Promise<number> {
   const cutoff = now.getTime() - env.DOCUMENT_FETCH_DEBUG_RETENTION_DAYS * 24 * 60 * 60 * 1000;
   // The legacy prefix holds blobs written before the rename (2026-11-25); they
@@ -217,7 +243,7 @@ export async function cleanupExpiredEvidence(now = new Date()): Promise<number> 
     const dayOf = evidenceDayOf(blob.key);
     return dayOf ? new Date(`${dayOf}T00:00:00Z`).getTime() : 0;
   };
-  const expired = blobs.filter((b) => createdAt(b) < cutoff);
+  const expired = blobs.filter((b) => createdAt(b) < cutoff && !isPermanentEvidenceKey(b.key));
   for (const blob of expired) {
     await deleteBlob(blob.key);
   }

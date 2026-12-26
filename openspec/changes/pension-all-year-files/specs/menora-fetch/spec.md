@@ -24,7 +24,7 @@ After login the platform SHALL open the personal area's reports page ("הדוח�
 
 The owner decided (2026-12-26) that the download runs one filter: the report type "שנתי מקוצר / אישור מס והצהרת הון", the three sectors "פנסיה", "גמל והשתלמות" and "ביטוח חיים", picked by their exact label, and the tax year, then "בצע סינון" is pressed. The platform SHALL NOT select any other report type, SHALL NOT tick "כל התחומים", and SHALL NOT tick "ביטוח בריאות". A sector list with no "פנסיה" option or no "גמל והשתלמות" option SHALL fail the download with a clear error, as today. A sector list with no "ביטוח חיים" option SHALL NOT fail the download: the platform SHALL log it and run the filter with the two other sectors. A tax year the year list does not offer SHALL fail the fetch loudly (never another year).
 
-A filter answered with the site's no-results text SHALL end with the "no documents on the site" outcome. Otherwise every row the list shows SHALL be downloaded, except a row whose year is not the tax year, which SHALL be skipped and logged. The sector cell of a row SHALL only give the first guess of what the row is: `pension_annual` for the pension sector, `study_fund_annual` for the gemel/study-fund sector. A row of the sector "ביטוח חיים", where managers insurance is expected, has no first guess: it SHALL be downloaded, and what its file is, is decided from the file, as the shared requirement "What a downloaded file is, is decided from the file when its place does not say" states. Rows with the same title within one sector SHALL be downloaded once. The detailed annual report SHALL NOT be fetched.
+A filter answered with the site's no-results text SHALL end with the "no documents on the site" outcome. Otherwise every row the list shows SHALL be downloaded, except a row whose year is not the tax year, which SHALL be skipped and logged. The sector cell of a row SHALL only give the first guess of what the row is: `pension_annual` for the pension sector, `study_fund_annual` for the gemel/study-fund sector. A row of the sector "ביטוח חיים", where managers insurance is expected, has no first guess: it SHALL be downloaded, and what its file is, is decided from the file, as the shared requirement "What a downloaded file is, is decided from the file when its place does not say" states. Every row of the tax year that is not of a health sector SHALL give its own file: the platform SHALL NOT drop a row because another row carries the same title (owner, 2026-12-26). When two rows give the same file, the second one is dropped after the download as a copy, by its content, as the requirement "Menora keeps only the files that hold the capital declaration certificate" states. The detailed annual report SHALL NOT be fetched.
 
 #### Scenario: Short pension report for 2018
 - **WHEN** the tax year is 2018 and the filter lists "דוח שנתי מקוצר 2018 — מנורה מבטחים פנסיה מקיפה — פנסיה"
@@ -33,6 +33,10 @@ A filter answered with the site's no-results text SHALL end with the "no documen
 #### Scenario: Two pension funds and a managers insurance policy
 - **WHEN** the tax year is 2025 and the filter lists one row of the product "מנורה מבטחים פנסיה מקיפה" and one row of the product "מנורה מבטחים משלימה" in the sector "פנסיה", and one row in the sector "ביטוח חיים"
 - **THEN** all three rows are downloaded: the two pension rows tagged `pension_annual`, and what the "ביטוח חיים" file is, is decided from the file
+
+#### Scenario: Two rows with the same title
+- **WHEN** the tax year is 2025 and the filter lists two rows with the same report type, year, product and sector "פנסיה"
+- **THEN** both rows are downloaded, two files in all, both tagged `pension_annual`
 
 #### Scenario: One report type of the 23
 - **WHEN** the report type list offers the 23 types seen on the site

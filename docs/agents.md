@@ -1926,7 +1926,14 @@ capability** — there is no accountant button.
   scripts, opaque origin) inside a `sandbox=""` iframe, the MHTML is
   download-only. The daily `debug_cleanup` job (03:20 local) deletes
   evidence older than `DOCUMENT_FETCH_DEBUG_RETENTION_DAYS` (default 14); old flat
-  failure shots under the same prefix age out the same way. The dev-only
+  failure shots under the same prefix age out the same way. One exception:
+  the evidence of the Meitav reports page (steps named `meitav-06…` and
+  `meitav-07…`) is kept for good, so the owner can read later which cards
+  an account showed (`isPermanentEvidenceKey`, `PERMANENT_STEP_PREFIXES` in
+  `stepEvidence.ts`); the login steps of the same session still age out.
+  Those two Meitav steps hold every card: the runner scrolls through the
+  cards before the picture and adds `…-part-N` pictures for a card the
+  picture of the whole page does not hold (`cardShots.ts` · `shotEveryBox`). The dev-only
   `DOCUMENT_FETCH_DEBUG_DIR` PNG dump is unchanged.
 - **Failure diagnostics**: a failed runner step (login/OTP/download) answers
   its 502 with a full-page screenshot of the moment of failure plus an optional
@@ -1961,9 +1968,18 @@ capability** — there is no accountant button.
   rule of `documentFetch/fundProduct.ts`: "השתלמות" = study fund, "גמל
   להשקעה" = investment provident fund, "גמל" = provident fund, "פנסיה" =
   pension fund, both "גמל" and "פנסיה" = a general item that waits for both
-  tabs). The runner skips a tab that is not shown, does not offer the year or
-  lists no report (`downloadTabReport` in `altshulerShaham.ts`,
-  `noDocumentsMessage` in `altshulerTabs.ts`). At delivery code reads the
+  tabs). That item rule serves the offer only: Altshuler is a
+  `takesAllDocuments` provider like the other five fund sites (owner,
+  2026-12-26), so a session carries every key and a client who declared a
+  study fund only still gets the file of the "פנסיה" tab. The runner walks
+  every tab the page shows — a third tab gets the kind
+  `other` — and downloads every report of the tax year of each tab except the
+  quarterly and the detailed ones (`altshulerTabsToWalk`,
+  `chooseAltshulerReports` in `altshulerTabs.ts`); it never opens the area
+  "דוחות תקופתיים – פסגות" (`isPsagotAreaName`). It skips a tab that is not
+  shown, does not offer the year or lists no such report (`downloadTabReports`
+  in `altshulerShaham.ts`, `noDocumentsMessage` in `altshulerTabs.ts`). At
+  delivery code reads the
   fund of every page from its printed title — "דוח שנתי לעמית ב<product>" and
   "אישור מס עבור <product>"; a page with no title belongs to the page before —
   and cuts a file of several products into one part per product
@@ -1984,8 +2000,10 @@ capability** — there is no accountant button.
   `tests/fundProduct.test.ts`, `tests/fundPages.test.ts`,
   `tests/fundParts.test.ts`, `tests/altshulerSpec.test.ts` and
   `tests/altshulerTabs.test.ts`), `harel` (study-fund + pension annual reports in
-  one SMS-OTP login, openspec `harel-fetch`: two filter rounds on the
-  reports app, תחום גמל והשתלמות then פנסיה — options picked by label via
+  one SMS-OTP login, openspec `harel-fetch`: three filter rounds on the
+  reports app, תחום גמל והשתלמות, then פנסיה, then פוליסות חיים (where
+  managers insurance sits; its files get the kind `other`, and a list without
+  that option is logged and skipped) — options picked by label via
   the pure `resolveHarelSectors`, tested in `tests/harelSectors.test.ts` —
   each round downloads every row for the year across all result pages,
   except the account's full annual report (report type "דוחות תקופתיים",
@@ -2027,22 +2045,30 @@ capability** — there is no accountant button.
   `tests/pdfText.test.ts` and `tests/fetchedRows.test.ts`) and
   `phoenix` (pension + study fund in one SMS-OTP login, openspec
   `phoenix-fetch`: walks every page of my.fnx.co.il/mails/reports with the
-  page-bar buttons only — never the site's filters — and takes rows whose
-  תחום contains פנסיה / השתלמות and whose NAME carries the tax year, skipping
+  page-bar buttons only — never the site's filters; the open page is the
+  button with the bold number, the pure `pagerOf` — and takes the rows of
+  every תחום except health and dental (פנסיה → pension, השתלמות → study fund,
+  any other sector → the kind `other`, `phoenixKindOfSector`) whose NAME
+  carries the tax year, skipping
   names with רבעון and the detailed reports (a name holding the word מפורט
   or מלא — the shared pure `isDetailedReportName` in
   `browserRunner/reportNames.ts`, tested in
   `tests/detailedReportName.test.ts`; never downloaded, openspec
   `document-fetch`); the date column is the publication date and is ignored;
   identical names are several policies and are all downloaded; selection is
-  the pure `selectPhoenixRows` in `browserRunner/phoenix.ts`, tested in
+  the pure `choosePhoenixRows` (taken rows and dropped rows with their
+  reasons; `selectPhoenixRows` gives the taken ones) in
+  `browserRunner/phoenix.ts`, tested in
   `tests/phoenixSelect.test.ts`; the sector "גמל והשתלמות" holds provident
   funds too (קופת גמל, קופת גמל להשקעה) and the runner tags all its rows as a
   study fund, so the Phoenix study-fund type is flagged `productReadFromFile`
   with the same `productFromText` rule as Harel above — Phoenix returns no
   account number, so each file is decided on its own — and the client texts
   name "קופת הגמל" for a file read as a provident fund, "הפנסיה" only for a
-  file of the pension sector, which is never read; openspec
+  file of the pension sector. A file of that sector ("חיים/פנסיה") is read
+  too, since the sector also holds managers insurance: `pensionSectorKindOfText`
+  decides between a pension fund and managers insurance only
+  (`productReadKinds`); openspec
   `phoenix-provident-fund-kind`, tested in `tests/phoenixSpec.test.ts`; a
   worker-side spec in `documentFetch/providers.ts`
   mirrors each provider). Phoenix (and Harel) is a `takesAllDocuments` provider: the
@@ -2058,17 +2084,30 @@ capability** — there is no accountant button.
   … added to the list" sentence per created kind. Tested in
   `tests/fetchedRows.test.ts`. `migdal` (pension + study fund in one SMS-OTP
   login with the national id only — the site sends the code to the mobile
-  number it holds for that id; openspec `migdal-fetch`): two filter rounds on
+  number it holds for that id; openspec `migdal-fetch`): filter rounds on
   my.migdal.co.il/mymigdal/info/approvals using the page's own dropdowns —
-  report type "דוח שנתי מקוצר" for product פנסיה then השתלמות (the full
+  ONE report type, "דוח שנתי מקוצר", by its exact label (`migdalReportTypes`:
+  a list without it fails; the owner's decision of 2026-12-26: the types
+  "הצהרת הון" and "אישור מס" are not searched), for every product the
+  list offers except the placeholder, "כל המוצרים" and health (`migdalProducts`;
+  the kind of a file comes from its product label, `migdalKindOfProduct`:
+  פנסיה, השתלמות, any other → `other`). The full
   report type "דוח שנתי" is never searched: the detailed report is of no
-  use, openspec `document-fetch`), year by label (a year the dropdown lacks fails loudly; a product
+  use, openspec `document-fetch`. A failed search fails the download: the
+  rule that keeps the files of an earlier report type (`failureKeepsFiles`,
+  the failed searches on the delivery step) applies to no search while one
+  type is searched. The options of the three lists of the reports page
+  (report type, product per report type, year) go with the download answer
+  (`siteLists`) and are written on the filter step, or on the delivery step
+  when nothing is filtered, so the products a client's account showed stay
+  in the trace (`noteSiteLists`, `siteListsDetail`). Year by label (a year the dropdown lacks fails loudly; a product
   the account lacks ends its round quietly; "לא מצאנו נתונים לתצוגה" is an
   empty round) — every row of an answered round whose title carries the year
   is downloaded through the browser download event and tagged with the
   round's kind, so every short report of a product lands on the same
-  checklist row; health reports are never requested. The pure
-  `selectMigdalRows` in `browserRunner/migdal.ts` is tested in
+  checklist row (a row is never skipped because of its title: two rows with
+  one title are two files); health reports are never requested. The pure
+  `chooseMigdalRows` / `selectMigdalRows` in `browserRunner/migdal.ts` are tested in
   `tests/migdalSelect.test.ts`; Migdal is a `takesAllDocuments` provider like
   Harel and Phoenix (rows created at delivery are named " — מגדל").
   `scripts/migdalFetchSmoke.ts <id> [year]` is its live check.
@@ -2081,9 +2120,11 @@ capability** — there is no accountant button.
   crawled live 2026-11-24), sets the tax year in the page's MUI year picker
   (it lists only the years with reports, so a missing year is "no documents",
   not a failure), then reads every product card — the kind comes from the
-  card header (השתלמות → study fund, פנסיה/גמל → pension, anything else
-  skipped) — and downloads the card's "דוח שנתי מקוצר דצמבר <year>" row
-  (the detailed "דוח שנתי מפורט דצמבר <year>" row and quarterly rows never)
+  card header (השתלמות → study fund, פנסיה/גמל → pension, a health card
+  skipped, any other card → the kind `other`) — and downloads every row of
+  the year of the card (the detailed "דוח שנתי מפורט דצמבר <year>" row and
+  quarterly rows never; a row is never skipped because of its title, so two
+  rows with one title are two files, the pure `chooseMeitavRows`)
   through
   `captureNextPdf`: the row click opens the download URL in a popup that
   saves the PDF and closes itself. The pure `selectMeitavRows` /
@@ -2100,14 +2141,16 @@ capability** — there is no accountant button.
   2026-11-24) through the page's three Material-UI selects — report type
   "שנתי מקוצר / אישור מס והצהרת הון" ONLY (the owner's decision: the short
   report carries the tax certificate; the detailed one is not fetched),
-  sectors פנסיה + גמל והשתלמות (never "כל התחומים", which includes
-  insurance), the tax year (a fixed site range — a year outside it fails
+  sectors פנסיה + גמל והשתלמות, and ביטוח חיים when the list offers it
+  (managers insurance; its rows get the kind `other`; `menoraSectorsToTick`;
+  never "כל התחומים" or "ביטוח בריאות"), the tax year (a fixed site range — a year outside it fails
   loudly; a filter answered "לצערנו, לא נמצאו תוצאות" is "no documents") —
   then every result row is read from its button's aria-label ("סוג הדוח: …
   שנה: … מוצר: … תחום …"), tagged by its sector, titled "<type> <year> —
   <product>" and downloaded through `captureNextPdf` (the לצפיה click fetches
-  a base64 PDF and opens it as a blob in a viewer tab). The pure
-  `parseMenoraRowLabel` / `selectMenoraRows` / `normalizeMenoraPhone` in
+  a base64 PDF and opens it as a blob in a viewer tab); a row is never
+  skipped because of its title, so two rows with one title are two files. The pure
+  `parseMenoraRowLabel` / `chooseMenoraRows` / `selectMenoraRows` / `normalizeMenoraPhone` in
   `browserRunner/menora.ts` are tested in `tests/menoraSelect.test.ts`, the
   spec's row matching in `tests/menoraSpec.test.ts`; Menora is a
   `takesAllDocuments` provider (rows created at delivery are named
@@ -2117,6 +2160,46 @@ capability** — there is no accountant button.
   in-worker no-runner mock (`fetchClient.ts` — every real login emails a real
   citizen an OTP, so iterate on the mock). `scripts/documentFetchSmoke.ts` validates the
   real-site port once, interactively (no token/runner needed).
+- **The wide download and the keep rule** (openspec `pension-all-year-files`):
+  a fund site download takes every report of the tax year that is not
+  quarterly and not detailed, so that managers insurance (ביטוח מנהלים) and
+  both pension funds of a client (מקיפה, משלימה) are brought when they exist.
+  The runner never reads a file: it gives each file a kind from its place on
+  the site, the kind `other` (`OTHER_KIND`) for a place that does not say, and
+  the place itself (`siteGroup`). Runner protocol version 8.
+  At the start of `deliver`, for a site with `keepsOnlyCapitalDeclarationFiles`
+  (all six fund sites) and a client of the capital declaration agent,
+  `keepCapitalDeclarationFiles` (`documentFetch/keepCapitalDeclarationFiles.ts`)
+  keeps only the files whose text holds "אישור מס להצהרת הון"
+  (`holdsCapitalDeclarationCertificate` in `capitalDeclarationText.ts`: each
+  line as read, with its words reversed, with its letters reversed). A file
+  without the words, with no readable text, or with the same bytes as another
+  file is dropped before any model call and is never stored; the step
+  `document_fetch.files_filtered` lists every downloaded file with its place
+  and reason, and no line of a file. No file kept ends the session as "no
+  documents on the site".
+  Then the product read (`resolveFetchedKinds`) decides a file of the kind
+  `other`: code first (`productOfText` in `productOfText.ts` — pension fund,
+  managers insurance, study fund, provident fund, or life insurance with no
+  savings), one `file_classification` call only when code cannot decide. A
+  file decided as life insurance with no savings, as no type of the site, or
+  not readable at all is left out (`isLeftOut`): not stored, not attached,
+  not counted in the texts.
+  Managers insurance is a document type of Phoenix, Harel, Menora and Migdal
+  (`managersInsuranceType`, key `life_insurance_annual`, list type
+  `life_insurance_savings`; `namesManagersInsurance` says which list item
+  counts, and such an item is no pension item of the site). For an agent type
+  whose list has no such type the provider is described without it
+  (`specForProfile`). An item the list lacks is created at delivery like any
+  other kind (`planFetchedRows`), and the texts say "ביטוח המנהלים".
+  When the list holds two live pension items of a site, `pensionFundOfText`
+  reads which fund a pension file is and `pensionFundTargetRow`
+  (`fetchedRows.ts`) sends it to the item of its own fund.
+  Tested in `tests/keepCapitalDeclarationFiles.test.ts`,
+  `tests/capitalDeclarationText.test.ts`, `tests/productOfText.test.ts`,
+  `tests/pensionFundOfText.test.ts`, `tests/reportNames.test.ts`,
+  `tests/altshulerSelect.test.ts`, `tests/migdalSpec.test.ts`,
+  `tests/fetchedKinds.test.ts` and `tests/fetchedRows.test.ts`.
 - **Credentials**: `client_portal_credentials` (migration 025, plaintext, same
   precedent as the OAuth token tables), imported from the accountant's
   boards/sheets via the shared client-import mapping (two optional columns:

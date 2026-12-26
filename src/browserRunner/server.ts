@@ -12,8 +12,8 @@ import { phoenixProvider } from './phoenix.js';
 import { migdalProvider } from './migdal.js';
 import { meitavProvider } from './meitav.js';
 import { menoraProvider } from './menora.js';
-import { OtpRejectedError, stepFailureCode, type DocumentFetchProvider } from './providerTypes.js';
-import { RUNNER_PROTOCOL_VERSION, type FetchRoute } from './protocol.js';
+import { failedSearchesOf, OtpRejectedError, siteListsOf, stepFailureCode, type DocumentFetchProvider } from './providerTypes.js';
+import { boundedSiteLists, RUNNER_PROTOCOL_VERSION, type FetchRoute } from './protocol.js';
 import { logger } from '../util/logger.js';
 
 const PROVIDERS: Record<string, DocumentFetchProvider> = {
@@ -326,7 +326,10 @@ export function createRunnerApp(deps: RunnerAppDeps = {}): Express {
           title: doc.title ?? null,
           kind: doc.kind ?? null,
           accountNumber: doc.accountNumber ?? null,
+          siteGroup: doc.siteGroup ?? null,
         })),
+        failedSearches: failedSearchesOf(docs),
+        siteLists: boundedSiteLists(siteListsOf(docs)),
       });
     } catch (err) {
       logger.error('browser runner: download failed', err, { sessionId });

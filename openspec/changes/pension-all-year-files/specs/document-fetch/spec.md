@@ -12,7 +12,7 @@ The platform SHALL NOT require a section name, a product name, a report type nam
 
 One site is an exception, by a decision of the owner (2026-12-26): Harel. Its download searches three sections by name ("גמל והשתלמות", "פנסיה", "פוליסות חיים") and no other section, as the requirement "Harel documents are taken in three searches, one per named section" of the Harel capability states. Inside each of these searches the rule above holds: every row is downloaded except for a listed reason, and no row is picked by its report type name.
 
-Migdal is a second exception, by a decision of the owner on the same day. Its download searches three report types by name ("דוח שנתי מקוצר", "הצהרת הון", "אישור מס") and no other report type, as the requirement "Migdal documents are taken for three report types, with every product except health" of the Migdal capability states. Its products are not picked by name: every product is searched except health and dental.
+Migdal is a second exception, by a decision of the owner on the same day. Its download searches one report type by name ("דוח שנתי מקוצר") and no other report type, as the requirement "Migdal documents are taken for the short annual report, with every product except health" of the Migdal capability states. Its products are not picked by name: every product is searched except health and dental.
 
 Menora Mivtachim is a third exception, by a decision of the owner on the same day. Its download runs one filter, with one report type by name ("שנתי מקוצר / אישור מס והצהרת הון") and three sectors by name ("פנסיה", "גמל והשתלמות", "ביטוח חיים"), as the requirement "Menora short annual reports are taken per sector for the tax year with the reports page's own filters" of the Menora capability states. Inside that filter every row of the tax year is downloaded.
 
@@ -132,6 +132,8 @@ The download itself SHALL log every section, product and report type the site of
 ### Requirement: The Altshuler Shaham download takes every report of every tab except quarterly and detailed reports
 On the Altshuler Shaham reports page the platform SHALL walk every product tab the page shows, not a fixed pair of tab names. In each tab it SHALL pick the tax year, and SHALL download every report the tab lists for that year, except a report whose name names a quarter ("רבעון") and the detailed annual report. The download SHALL NOT click one report by its exact name, and SHALL NOT stop at the first report that fits. A tab that does not offer the tax year SHALL give no file and SHALL NOT fail the download.
 
+Every product tab SHALL be walked on every download, whatever the client's list holds and whatever the client declared (owner, 2026-12-26): the client's consent is to the download from the site, not to one tab. A fund that a kept file holds and the list lacks SHALL get its own list item at delivery, as the rule "A fund product the list lacks gets its own list item" states, and the client SHALL be told after the fact. With this, a download from each of the six fund sites brings every document of the site. The agent's offer of a download from a fund site SHALL say that the download brings every yearly document the client has on that site, and SHALL NOT ask the client to choose documents.
+
 The area "דוחות תקופתיים – פסגות" of the same page SHALL NOT be opened (owner, 2026-12-26).
 
 Every downloaded file then passes the rule "A site that keeps only capital declaration files drops every other downloaded file". What each kept file holds is read from the file, as the Altshuler Shaham rules on files of several funds state.
@@ -151,6 +153,10 @@ Every downloaded file then passes the rule "A site that keeps only capital decla
 #### Scenario: A third tab
 - **WHEN** the reports page shows a third product tab next to "פנסיה" and "גמל"
 - **THEN** the third tab is walked like the other two
+
+#### Scenario: The client declared a study fund only
+- **WHEN** the client's list holds a study fund item of Altshuler Shaham and no pension item, and the site's "פנסיה" tab lists a short report for the tax year whose text holds "אישור מס להצהרת הון"
+- **THEN** both tabs are walked, the pension file is kept, a pension fund item of Altshuler Shaham is added to the list, the file is filed under it, and the client's confirmation message says the pension fund was found and added
 
 #### Scenario: The other area of the page
 - **WHEN** the reports page shows the area "דוחות תקופתיים – פסגות"
@@ -217,6 +223,39 @@ A dropped file SHALL NOT be openable from the trace, because it is not stored.
 #### Scenario: Nothing was dropped
 - **WHEN** every downloaded file holds the words
 - **THEN** the step is still written and lists every file as kept
+
+### Requirement: The lists a site showed stay in the trace
+A site shows lists of choices on its reports page, and some lists differ from client to client (the product list of Migdal). The step pictures of a download are deleted after their retention time, so the options a client's account showed would be lost. When the download code of a site reads such a list, the runner SHALL send the name of the list and the label of every option with the download answer, in the order of the site, and the delivery SHALL write them on one trace step, one line per list, where they stay with the conversation.
+
+The lists SHALL be written once: on the step that lists the files of a filtered download when the site keeps only capital declaration files (that step is written also when no file is kept), else on the delivery step. The step SHALL show the lists under one label, after its other rows. A download whose answer holds no list SHALL write its steps as before, with no empty row.
+
+This change fills the lists for two sites. Migdal: the report type list, the product list of each report type it searches, and the year list. Meitav: the year list, and one list per card of the tax year, in the order of the page, named by the number of the card and its header (the product name), with the name of every report the card lists, also a report the download never takes; a card with no report is still listed, and the account number of a card is never part of a list. When a download of one of these sites ends with no file to return, no step holds the lists, so the error of that download SHALL name what the page offered: every option of the product lists for Migdal, the header of every card for Meitav.
+
+The runner and the worker SHALL each cut the lists to fixed limits (the number of lists, the options of one list, the characters of one label), so a broken page cannot fill a step.
+
+#### Scenario: A filtered Migdal download
+- **WHEN** a Migdal download reads the product list "כל המוצרים", "פנסיה", "בריאות", "השתלמות", "גמל" and brings two files, for a client of the capital declaration agent
+- **THEN** the step that lists the files of the filtered download shows a line for the product list with the five options, a line for the report type list and a line for the year list, and the delivery step does not repeat them
+
+#### Scenario: No file is kept
+- **WHEN** a Migdal download brings files and none holds the capital declaration certificate
+- **THEN** the step that lists the downloaded files still shows the lists
+
+#### Scenario: A client of another agent
+- **WHEN** a Migdal download runs for a client of the annual report agent, where no file is filtered
+- **THEN** the delivery step shows the lists
+
+#### Scenario: The site lists no document
+- **WHEN** a Migdal download reads the product list and every search answers empty
+- **THEN** the error of the download names the options of the product list
+
+#### Scenario: The cards of a Meitav download
+- **WHEN** a Meitav download of 2025 reads the cards "קרן השתלמות" (two reports) and "קופת גמל להשקעה" (no report)
+- **THEN** the step shows a line for the year list, a line "כרטיס 1 של 2025: קרן השתלמות" with the two report names, and a line "כרטיס 2 של 2025: קופת גמל להשקעה" that says the card lists no report
+
+#### Scenario: A site that sends no list
+- **WHEN** a Harel download ends, and its code sends no list
+- **THEN** its steps are written as before, with no row for lists
 
 ### Requirement: A pension fund file goes to the item of its own fund when the list holds two
 A client can hold two pension funds at one company: a comprehensive fund and a supplementary fund. For a downloaded file that is decided to be a pension fund report, code SHALL read which of the two funds the file is, from the text of the file and with no model call: from the line that names the fund ("שם קרן הפנסיה:") or from the title of the annual report. A fund name that holds "משלימה" or "כללית" is a supplementary fund. Any other pension fund name is a comprehensive fund. Every line SHALL be tested as it was read, with its words in the opposite order, and with its letters in the opposite order.

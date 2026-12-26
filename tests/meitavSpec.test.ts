@@ -20,8 +20,11 @@ describe('meitav provider spec', () => {
       [
         ['pension_annual', 'pension_provident'],
         ['study_fund_annual', 'study_fund'],
+        // A card with a header nobody has seen; Meitav is no insurance company, so it has no managers insurance type.
+        ['other', undefined],
       ],
     );
+    assert.equal(spec.keepsOnlyCapitalDeclarationFiles, true);
   });
 
   it('matches pension and study-fund rows that name Meitav', () => {

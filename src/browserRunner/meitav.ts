@@ -1,11 +1,14 @@
 import type { Page } from 'playwright';
+import { shotEveryBox } from './cardShots.js';
 import { debugShot, humanPause, typeHuman } from './launch.js';
 import { captureNextPdf } from './pdfCapture.js';
 import { logger } from '../util/logger.js';
-import { isDetailedReportName } from './reportNames.js';
+import { OTHER_KIND, type SiteList } from './protocol.js';
+import { isDetailedReportName, isHealthSectionName, isPartYearReportName, type DropReason } from './reportNames.js';
 import {
   NoDocumentsOnSiteError,
   OtpRejectedError,
+  noteSiteLists,
   requireCredential,
   type DocumentFetchProvider,
   type FetchedDocument,
@@ -47,7 +50,8 @@ const FORM_VALID_MS = 15_000;
 const PAGE_LOAD_MS = 60_000;
 const PICKER_MS = 10_000;
 
-export type MeitavKind = 'pension_annual' | 'study_fund_annual';
+/** `other` (protocol.ts · OTHER_KIND): a card whose header does not say what its files are — the worker reads the file. */
+export type MeitavKind = 'pension_annual' | 'study_fund_annual' | typeof OTHER_KIND;
 
 /** One report row as the page shows it. */
 export interface MeitavRow {
@@ -63,6 +67,12 @@ export interface SelectedMeitavRow {
   /** Title with whitespace collapsed — what the document is titled and labelled by. */
   title: string;
   kind: MeitavKind;
+}
+
+/** A row that is not downloaded, with the reason (openspec `document-fetch`). */
+export interface DroppedMeitavRow {
+  title: string;
+  reason: DropReason;
 }
 
 /** One product card: its header (product name) and its rows. */
@@ -88,11 +98,17 @@ export function splitMeitavPhone(phone: string): { prefix: string; digits: strin
   return { prefix, digits };
 }
 
-/** The document kind of a product card from its header, or null for a product the fetch does not take. */
+/**
+ * The first guess of what the rows of a product card are, from its header: a
+ * study fund, a pension or provident fund, or `other` for a header with no
+ * word the runner knows (such a card is downloaded too, never skipped). Null
+ * only for a health or dental card, whose rows are never downloaded.
+ */
 export function meitavKindOf(header: string): MeitavKind | null {
+  if (isHealthSectionName(header)) return null;
   if (/השתלמות/.test(header)) return 'study_fund_annual';
   if (/פנסיה|גמל/.test(header)) return 'pension_annual';
-  return null;
+  return OTHER_KIND;
 }
 
 /** Collapses whitespace in a row title. */
@@ -100,53 +116,83 @@ export function normalizeMeitavTitle(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+/** The name of the year list, as the site prints it, and the option of a card that lists no report. */
+export const MEITAV_YEAR_LIST_NAME = 'שנה';
+export const MEITAV_EMPTY_CARD = 'אין דוחות בכרטיס';
+
 /**
- * Whether a row is an annual report of the tax year, whatever its length:
- * titled "דוח שנתי …", not quarterly ("דוח רבעוני …"), and carrying the year.
+ * What the reports page showed, for the trace (openspec `document-fetch`, "the
+ * lists a site showed stay in the trace"): the years of the year list, then
+ * one list per card, in the order of the page: the header of the card (the
+ * product name) and the name of every report the card lists, also the reports
+ * the download never takes. A card with no report is still listed. The account
+ * number of a card is not part of its header. Pure.
  */
-function isMeitavAnnualRow(title: string, year: string): boolean {
-  return /דוח שנתי/.test(title) && !/רבעוני/.test(title) && title.includes(year);
+export function meitavSiteLists(years: readonly string[], taxYear: number, cards: readonly MeitavCard[]): SiteList[] {
+  return [
+    { list: MEITAV_YEAR_LIST_NAME, options: [...years] },
+    ...cards.map((card, index) => ({
+      list: `כרטיס ${index + 1} של ${taxYear}: ${normalizeMeitavTitle(card.header) || 'בלי כותרת'}`,
+      options: card.rows.length > 0 ? card.rows.map((row) => normalizeMeitavTitle(row.title)) : [MEITAV_EMPTY_CARD],
+    })),
+  ];
 }
 
 /**
- * Pure selection (openspec `meitav-fetch`): the short annual report of the
- * tax year — "דוח שנתי מקוצר דצמבר <year>" — tagged with the card's kind. The
- * detailed report ("דוח שנתי מפורט דצמבר <year>") is never taken (openspec
- * `document-fetch`: it is of no use), nor are quarterly reports ("דוח רבעוני
- * …") or a title without the year; the same title within a kind is
- * downloaded once (`seen` is shared across cards by the caller).
+ * The row choice of one card (openspec `meitav-fetch`, `document-fetch`),
+ * pure: every row whose title carries the tax year is taken, whatever the
+ * title says, tagged with the card's kind. A row is dropped only for a listed
+ * reason: another year (the title does not carry the tax year), a quarterly
+ * or monthly report ("דוח רבעוני …"), or the detailed annual report ("דוח
+ * שנתי מפורט דצמבר <year>", of no use). A row with a name nobody has seen
+ * ("אישור מס 2025") is downloaded.
+ *
+ * A row is never dropped because of its title alone (owner, 2026-12-26):
+ * two rows with the same title are two files, inside one card and in two
+ * cards. Two pension funds can stand in one card, each with its own "דוח
+ * שנתי מקוצר דצמבר <year>". When the two rows are the same file, the worker
+ * drops the second one as a copy, by its content.
  */
-export function selectMeitavRows(
-  rows: MeitavRow[],
-  taxYear: number,
-  kind: MeitavKind,
-  seen: Set<string> = new Set(),
-): SelectedMeitavRow[] {
+export function chooseMeitavRows(rows: MeitavRow[], taxYear: number, kind: MeitavKind): { taken: SelectedMeitavRow[]; dropped: DroppedMeitavRow[] } {
   const year = String(taxYear);
-  const selected: SelectedMeitavRow[] = [];
+  const taken: SelectedMeitavRow[] = [];
+  const dropped: DroppedMeitavRow[] = [];
   for (const row of rows) {
     const title = normalizeMeitavTitle(row.title);
-    if (!isMeitavAnnualRow(title, year) || isDetailedReportName(title)) continue;
-    const key = `${kind}|${title}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    selected.push({ index: row.index, title, kind });
+    if (!title) continue;
+    const reason: DropReason | null = !title.includes(year)
+      ? 'other_year'
+      : isPartYearReportName(title)
+        ? 'part_year'
+        : isDetailedReportName(title)
+          ? 'detailed'
+          : null;
+    if (reason) {
+      dropped.push({ title, reason });
+      continue;
+    }
+    taken.push({ index: row.index, title, kind });
   }
-  return selected;
+  return { taken, dropped };
+}
+
+/** The rows to download: the taken rows of `chooseMeitavRows`. */
+export function selectMeitavRows(rows: MeitavRow[], taxYear: number, kind: MeitavKind): SelectedMeitavRow[] {
+  return chooseMeitavRows(rows, taxYear, kind).taken;
 }
 
 /**
  * The detailed annual reports of the tax year among a card's rows — the rows
- * the selection leaves out on purpose. Pure; only the log line reads it.
+ * the choice leaves out as `detailed`. Pure.
  */
 export function skippedDetailedMeitavTitles(rows: MeitavRow[], taxYear: number): string[] {
-  const year = String(taxYear);
-  return rows.map((row) => normalizeMeitavTitle(row.title)).filter((title) => isMeitavAnnualRow(title, year) && isDetailedReportName(title));
+  return chooseMeitavRows(rows, taxYear, OTHER_KIND).dropped.filter((d) => d.reason === 'detailed').map((d) => d.title);
 }
 
 /**
- * Meitav (מיטב) — customer portal, gemel/pension/study-fund short annual
- * reports.
+ * Meitav (מיטב) — customer portal: every report of the tax year of every
+ * product card, except quarterly reports and the detailed annual report
+ * (openspec `meitav-fetch`).
  *
  * Login (reference project `meitav-vm-browser-login`, re-seen live
  * 2026-11-24): /v2/login/loginAmit is an AngularJS form (`form[name=loginAmit]`,
@@ -178,11 +224,15 @@ export function skippedDetailedMeitavTitles(rows: MeitavRow[], taxYear: number):
  * input#selectIdentity is a disabled identity picker. One card per product
  * (header = KupaName, "פנסיה" observed, then "מספר חשבון 18-…"), rows
  * div.reportsList > ul > li (img icon + span title, React onClick on the li).
- * Titles / SugDoch: 0 "דוח רבעוני <month> <year>" (quarters 1–3), 1 "דוח שנתי
- * מקוצר דצמבר <year>" (the one row taken), 2 "דוח שנתי מפורט דצמבר <year>"
- * (never taken). A study-fund card was
- * not observed (the owner holds none); its header is assumed to contain
- * "השתלמות".
+ * Titles / SugDoch: 0 "דוח רבעוני <month> <year>" (quarters 1–3, never
+ * taken), 1 "דוח שנתי מקוצר דצמבר <year>", 2 "דוח שנתי מפורט דצמבר <year>"
+ * (never taken). Every other row of the year is taken, whatever its name
+ * (`chooseMeitavRows`). Every card is walked: the header gives the first
+ * guess of the kind ("פנסיה" / "גמל" → pension, "השתלמות" → study fund), and
+ * a card with any other header gets the kind `other`, which the worker reads
+ * from the file. Two rows may carry the same title, in two cards or in one
+ * (two pension funds): each row gives its own file. A study-fund card was not observed (the owner holds
+ * none); its header is assumed to contain "השתלמות".
  *
  * Download: the row click calls window.open('/v2/api/periodicReports/
  * DownloadReport?statementid=<8 digits>&ReportEngUrl=December 2.pdf&
@@ -290,7 +340,9 @@ export const meitavProvider: DocumentFetchProvider = {
     await page.goto(REPORTS_URL, { waitUntil: 'domcontentloaded', timeout: PAGE_LOAD_MS });
     await page.locator(YEAR_INPUT).waitFor({ state: 'visible', timeout: PAGE_LOAD_MS });
     await waitForListLoaded(page);
-    await debugShot(page, 'meitav-06-reports-page');
+    // Every card of the page in a picture: the code scrolls through the cards
+    // first (see cardShots.ts). These pictures are kept for good by the worker.
+    await shotEveryBox(page, page.locator(REPORTS_LIST), 'meitav-06-reports-page');
 
     // The picker lists only the years with reports: a missing year is "nothing for that year".
     const years = await openYearPicker(page);
@@ -312,30 +364,36 @@ export const meitavProvider: DocumentFetchProvider = {
       { timeout: PICKER_MS },
     );
     await humanPause(page, 1_000, 3_000);
-    await debugShot(page, `meitav-07-year-${year}`);
+    // The cards of the tax year, every one in a picture, kept for good like the picture above.
+    await shotEveryBox(page, page.locator(REPORTS_LIST), `meitav-07-year-${year}`);
 
     const cards = await readCards(page);
+    // The years and every card with its reports, sent with the answer and kept on a step of the conversation.
+    const siteLists = meitavSiteLists(years, taxYear, cards);
     logger.info('meitav fetch: product cards', {
       year,
       cards: cards.map((c) => ({ header: c.header, rows: c.rows.map((r) => normalizeMeitavTitle(r.title)) })),
     });
 
     const docs: FetchedDocument[] = [];
-    const seen = new Set<string>();
     for (const card of cards) {
       const kind = meitavKindOf(card.header);
       if (!kind) {
-        logger.info('meitav fetch: card of a product the fetch does not take, skipped', { header: card.header });
+        logger.info('meitav fetch: card of a health product, never downloaded', { header: card.header, reason: 'health' });
         continue;
       }
       // The worker always sends every key (takesAllDocuments); honouring the
       // list here keeps the runner correct should that ever change.
       if (!wanted.has(kind)) continue;
-      const selected = selectMeitavRows(card.rows, taxYear, kind, seen);
-      const skippedDetailed = skippedDetailedMeitavTitles(card.rows, taxYear);
-      if (skippedDetailed.length > 0) {
-        logger.info('meitav fetch: detailed report skipped, never downloaded', { year, header: card.header, titles: skippedDetailed });
-      }
+      const choice = chooseMeitavRows(card.rows, taxYear, kind);
+      const selected = choice.taken;
+      logger.info('meitav fetch: rows of the card', {
+        year,
+        header: card.header,
+        kind,
+        taken: selected.map((r) => r.title),
+        dropped: choice.dropped,
+      });
       for (const row of selected) {
         await humanPause(page, 3_000, 8_000); // human cadence between downloads
         const { buffer } = await captureNextPdf(
@@ -353,14 +411,21 @@ export const meitavProvider: DocumentFetchProvider = {
           contentType: 'application/pdf',
           title: row.title,
           kind,
+          // The card's header (the product name), as the site prints it, for the trace.
+          siteGroup: card.header || null,
         });
         logger.info('meitav fetch: document captured', { year, title: row.title, kind, bytes: buffer.length });
       }
     }
 
     if (docs.length === 0) {
-      throw new NoDocumentsOnSiteError(`the account lists no short annual report for ${year} under any pension, gemel or study-fund card`);
+      // No file carries the lists on this path, so the error text names the cards the page showed.
+      const headers = cards.map((c) => normalizeMeitavTitle(c.header) || '?').join(' | ') || 'none';
+      throw new NoDocumentsOnSiteError(
+        `the account lists no report for ${year} under any card, apart from quarterly and detailed reports (the cards of the page: ${headers})`,
+      );
     }
+    noteSiteLists(docs, siteLists);
     return docs;
   },
 };

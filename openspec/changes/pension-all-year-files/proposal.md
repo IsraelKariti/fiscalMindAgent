@@ -6,7 +6,7 @@ The reason: the agent must also bring managers insurance (ביטוח מנהלי�
 
 Today every site is searched by names, and each of them misses documents because of it (read from the code and from the saved pages of real downloads, 2026-12-25):
 
-- **Migdal.** The code searches one report type, "דוח שנתי מקוצר", with two products, "פנסיה" and "השתלמות". The site offers twelve report types. One of them is named "הצהרת הון", and it was never searched. No life insurance product is searched.
+- **Migdal.** The code searches one report type, "דוח שנתי מקוצר", with two products, "פנסיה" and "השתלמות". The site offers twelve report types; the owner decided (2026-12-26) that only the short report is searched. No life insurance product is searched.
 - **Harel.** The code searches two sections by name, "גמל והשתלמות" and "פנסיה". The site has seven: "הכל", "שיניים", "גמל והשתלמות", "פוליסות בריאות", "פוליסות חיים", "פנסיה", "פוליסות בריאות קבוצתיות". Managers insurance sits in "פוליסות חיים" and never comes.
 - **Menora Mivtachim.** The code ticks two sectors by name, "פנסיה" and "גמל והשתלמות", and one report type. The sector "ביטוח חיים" is never ticked.
 - **Phoenix.** The code takes a row only when its sector holds "פנסיה" or "השתלמות". A row of any other sector is dropped. Also, a long list is read on page 1 only (2026-12-24: 11 pages, no pension file came).
@@ -32,12 +32,14 @@ When everything is downloaded, the worker gets files the site's place does not e
 **Per site**
 
 - Harel: a third search, in the section "פוליסות חיים", next to "גמל והשתלמות" and "פנסיה" (owner, 2026-12-26: the sections are picked by name, the "all sections" choice is not used). In each search every row is downloaded except the full report.
-- Menora Mivtachim: the one report type it takes today, "שנתי מקוצר / אישור מס והצהרת הון", and a third sector by name, "ביטוח חיים", next to "פנסיה" and "גמל והשתלמות" (owner, 2026-12-26). Still one filter.
-- Migdal: three report types by name, "דוח שנתי מקוצר", "הצהרת הון" and "אישור מס" (owner, 2026-12-26), each with every product the list offers except health. **BREAKING** for the rule of 2026-11-29: the report type "אישור מס" is searched again.
+- Menora Mivtachim: the one report type it takes today, "שנתי מקוצר / אישור מס והצהרת הון", and a third sector by name, "ביטוח חיים", next to "פנסיה" and "גמל והשתלמות" (owner, 2026-12-26). Still one filter. Every row of the tax year gives its own file: a row is never skipped because another row has the same title.
+- Migdal: the one report type it takes today, "דוח שנתי מקוצר", with every product the list offers except health. The owner decided (2026-12-26): the report types "הצהרת הון" and "אישור מס" are not searched.
+- Migdal: every row of the tax year gives its own file. A row is never skipped because another row has the same title.
+- Migdal: the options of the lists of its reports page (report type, product, year) are written on a step of the conversation, so the products a client's account showed stay after the step pictures are deleted.
+- Meitav: the step pictures of its reports page hold every card (the code scrolls through the cards first) and are kept for good; the cleanup after 14 days skips them. The cards of the page, with the name of every report of each card, are also written on a step of the conversation.
 - Phoenix: a row of any sector is taken, except health and dental. The row must still be of the tax year: the report name holds the year. Bug fix: the download reads every page of the list.
-- Meitav: every card, every row of the year that is not quarterly and not detailed. Every card gives its own files.
-- Altshuler Shaham: every tab the page shows, every report of the year that is not quarterly and not detailed. Two reports with the same name are both downloaded.
-- On Migdal, a search that fails after the main search delivered files no longer loses those files.
+- Meitav: every card, every row of the year that is not quarterly and not detailed. Every row gives its own file: a row is never skipped because another row has the same title, in another card or in the same card.
+- Altshuler Shaham: every tab the page shows, every report of the year that is not quarterly and not detailed. Two reports with the same name are both downloaded. Every tab is opened whatever the client declared: a client who declared a study fund only also gets the pension file, and the pension fund is added to the list.
 
 **All six fund sites keep only the files with the capital declaration certificate (owner, 2026-12-26)**
 
@@ -89,15 +91,16 @@ None.
 - `phoenix-fetch`: a row of any sector is taken; only the files that hold the capital declaration certificate are kept; every page of the list is read; a third document type; the product of a "חיים/פנסיה" file is read from the file.
 - `harel-fetch`: a third search, in the section "פוליסות חיים"; only the files that hold the capital declaration certificate are kept; a third document type.
 - `menora-fetch`: the same one report type, with a third sector by name, "ביטוח חיים"; only the files that hold the capital declaration certificate are kept; a third document type.
-- `migdal-fetch`: three report types by name, with every product except health; only the files that hold the capital declaration certificate are kept; a third document type.
-- `meitav-fetch`: every card and every row except the excluded ones; every card gives its own files.
+- `migdal-fetch`: the same one report type, with every product except health; only the files that hold the capital declaration certificate are kept; a third document type.
+- `meitav-fetch`: every card and every row except the excluded ones; every row gives its own file, whatever its title.
+- `fetch-step-evidence`: the evidence of the Meitav reports page is kept for good; every card of that page is in a step picture.
 
 ## Impact
 
 - Download code: all six files of `src/browserRunner/` for the sites, and the shared name rules in `reportNames.ts`.
 - Worker: `src/agents/declarationOfCapital/documentFetch/providers.ts`, `fetchedKinds.ts`, `fetchedRows.ts`, `deliver.ts`, `types.ts`, and two new files for the text rules.
-- A download brings more files. Seen so far: Harel adds the rows of "פוליסות חיים", Phoenix adds the rows of the other sections, Menora adds the rows of the sector "ביטוח חיים", Migdal runs three report types where it ran one.
-- A Migdal download takes longer: six to nine searches where it ran two, each with the waits of a human pace.
+- A download brings more files. Seen so far: Harel adds the rows of "פוליסות חיים", Phoenix adds the rows of the other sections, Menora adds the rows of the sector "ביטוח חיים", Migdal searches every product where it searched two.
+- A Migdal download can take a little longer: one search per product the account holds (two or three with the lists seen) where it ran two, each with the waits of a human pace.
 - More `file_classification` calls: one for every file whose place and text both say nothing. This is the app's existing paid stage. No new stage is added.
 - An item can get several files (a short report, a tax certificate, a capital declaration paper). The file check reads them in order, as it does today for Harel.
 - One new trace step for a filtered download, `document_fetch.files_filtered`, with its Hebrew text in the step modal.

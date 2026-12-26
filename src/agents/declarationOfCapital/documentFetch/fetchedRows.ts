@@ -3,7 +3,8 @@ import { getCatalogType, papersOf } from '../catalog.js';
 import { institutionLabelHe } from '../institutions.js';
 import type { FetchDocumentType, FetchProviderSpec } from './providers.js';
 import { typeOwnsFetched } from './providers.js';
-import type { FetchedDocument } from './types.js';
+import { OTHER_KIND, type FetchedDocument } from './types.js';
+import { namesSupplementaryFund } from './pensionFundOfText.js';
 import { FUND_ITEM_NAME_HE, FUND_PRODUCT_WORDS_HE, fundProductOfItemName, kindKeyOf, type FundProduct, type NamedFundProduct } from './fundProduct.js';
 import { cleanEmployer, employerKey } from '../splitChildNames.js';
 
@@ -173,6 +174,43 @@ export function readNamedRow<Row extends Pick<ClientDocumentRow, 'id' | 'name' |
   return holding.length === 1 ? holding[0]! : null;
 }
 
+/** The words of an item name that name a pension fund (Migdal's fund is "מקפת"). */
+const PENSION_FUND_NAME = /פנסיה|מקפת/;
+
+/**
+ * The list item of a pension fund file, by the fund the file names (openspec
+ * `document-fetch`, "A pension fund file goes to the item of its own fund when
+ * the list holds two"). A client can hold a comprehensive fund and a
+ * supplementary fund at one company, each with its own item; the kind alone
+ * cannot choose between them, the fund the file prints can
+ * (pensionFundOfText.ts, set on the file as `pensionFund`).
+ *
+ * `type` is the provider's pension document type; only its live items (not
+ * replaced, not marked as not needed) count. The rule answers only when the
+ * list holds two or more of them and exactly one names the supplementary fund
+ * ("משלימה" or "כללית"):
+ * - a supplementary fund file goes to that item;
+ * - a comprehensive fund file goes to the item that names a pension fund and
+ *   not the supplementary fund, when exactly one such item exists.
+ *
+ * Null in every other case: the caller then chooses as without this rule
+ * (`fetchedTargetRow`). Pure; never changes the list.
+ */
+export function pensionFundTargetRow<Row extends Pick<ClientDocumentRow, 'name' | 'status'>>(
+  type: Pick<FetchDocumentType, 'matchesRequiredDocument'>,
+  doc: Pick<FetchedDocument, 'pensionFund'>,
+  clientDocs: readonly Row[],
+): Row | null {
+  if (!doc.pensionFund) return null;
+  const live = clientDocs.filter((row) => !DEAD.has(row.status) && type.matchesRequiredDocument(row));
+  if (live.length < 2) return null;
+  const supplementary = live.filter((row) => namesSupplementaryFund(row.name));
+  if (supplementary.length !== 1) return null;
+  if (doc.pensionFund === 'supplementary') return supplementary[0]!;
+  const comprehensive = live.filter((row) => !namesSupplementaryFund(row.name) && PENSION_FUND_NAME.test(row.name));
+  return comprehensive.length === 1 ? comprehensive[0]! : null;
+}
+
 /**
  * The document-type keys a fetch will actually cover: the client-agreed set
  * (per-document consent) intersected with what is still pending; falls back to
@@ -181,6 +219,10 @@ export function readNamedRow<Row extends Pick<ClientDocumentRow, 'id' | 'name' |
  * (`takesAllDocuments`, openspec `phoenix-fetch`) ignores both: the session
  * always covers every key the provider offers, so the runner downloads the
  * kinds the list lacks too and delivery creates their rows.
+ *
+ * The key `other` (a place on the site nobody mapped) is always sent when the
+ * provider has that type: no list item stands for it, so it is never pending,
+ * and the runner must still walk such a place (openspec `document-fetch`).
  */
 export function effectiveFetchKeys(
   agreedKeys: string[] | null,
@@ -189,7 +231,9 @@ export function effectiveFetchKeys(
 ): string[] {
   if (spec.takesAllDocuments) return spec.documents.map((t) => t.key);
   const chosen = agreedKeys && agreedKeys.length > 0 ? agreedKeys.filter((k) => pendingKeys.includes(k)) : pendingKeys;
-  return chosen.length > 0 ? chosen : pendingKeys;
+  const keys = chosen.length > 0 ? chosen : pendingKeys;
+  const offersOther = spec.documents.some((t) => t.key === OTHER_KIND);
+  return offersOther && keys.length > 0 && !keys.includes(OTHER_KIND) ? [...keys, OTHER_KIND] : keys;
 }
 
 /** The document type of a provider that owns this fetched file, if any. */

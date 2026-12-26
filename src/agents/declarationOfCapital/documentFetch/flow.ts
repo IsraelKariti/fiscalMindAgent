@@ -7,7 +7,7 @@ import type { DocumentFetchSessionRow } from '../../../db/queries/documentFetchS
 import type { WaChannelState } from '../prompt.js';
 import type { DocumentFetchAction } from '../decisionSchema.js';
 import { effectiveFetchKeys } from './fetchedRows.js';
-import { getProviderSpec, listProviderSpecs, type FetchProviderSpec } from './providers.js';
+import { getProviderSpec, listedDocumentTypes, listProviderSpecs, specForProfile, type FetchProviderSpec, type FetchSpecProfile } from './providers.js';
 import { failedPromptState } from './types.js';
 import { documentTypeState, type DocumentFetchDocumentTypeState } from './typeState.js';
 import { rowCompanyUnknown, sitesForUnnamedRow } from '../companyClarification.js';
@@ -78,7 +78,8 @@ async function loadContextForProvider(
   waState: WaChannelState,
   clientOnWhatsapp: boolean,
 ): Promise<DocumentFetchContext | null> {
-  const documentTypes = spec.documents.map((t) => documentTypeState(t, documents));
+  // The type `other` stands for no list item, so the planner never sees it.
+  const documentTypes = listedDocumentTypes(spec).map((t) => documentTypeState(t, documents));
   const anyPending = documentTypes.some((t) => t.pendingDocumentId !== null);
   const hasCredentials = (await spec.buildCredentials(client)) !== null;
   const available = hasCredentials && anyPending && waState.allowed;
@@ -112,6 +113,8 @@ export async function loadDocumentFetchContexts(
   waState: WaChannelState,
   /** When the client last wrote on WhatsApp (phone-verified; email is spoof-adjacent) — the readiness signal for start_login. */
   lastInboundAt: Date | null,
+  /** The client's agent type profile: a provider is described by the document types its list has (providers.ts · specForProfile). */
+  profile?: FetchSpecProfile,
 ): Promise<DocumentFetchContext[]> {
   // start_login readiness: the browser login (which fires a real OTP at the
   // client) may only run once the conversation is live on WhatsApp — the client
@@ -121,7 +124,7 @@ export async function loadDocumentFetchContexts(
 
   const contexts: DocumentFetchContext[] = [];
   for (const spec of listProviderSpecs()) {
-    const ctx = await loadContextForProvider(spec, client, documents, waState, clientOnWhatsapp);
+    const ctx = await loadContextForProvider(specForProfile(spec, profile), client, documents, waState, clientOnWhatsapp);
     if (ctx) contexts.push(ctx);
   }
   return contexts;
@@ -139,13 +142,15 @@ export async function sitesForUnnamedRows(
   client: ClientRow,
   documents: ClientDocumentRow[],
   waState: WaChannelState,
+  /** The client's agent type profile, as for `loadDocumentFetchContexts`. */
+  profile?: FetchSpecProfile,
 ): Promise<Map<string, string[]>> {
   const sites = new Map<string, string[]>();
   const unnamed = documents.filter((d) => rowCompanyUnknown(d));
   if (!waState.allowed || unnamed.length === 0) return sites;
   const usable: FetchProviderSpec[] = [];
   for (const spec of listProviderSpecs()) {
-    if ((await spec.buildCredentials(client)) !== null) usable.push(spec);
+    if ((await spec.buildCredentials(client)) !== null) usable.push(specForProfile(spec, profile));
   }
   for (const doc of unnamed) {
     const names = sitesForUnnamedRow(doc.name, usable);

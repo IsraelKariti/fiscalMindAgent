@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import type { FailedSearch, SiteList } from './protocol.js';
 
 export interface FetchedDocument {
   buffer: Buffer;
@@ -24,6 +25,49 @@ export interface FetchedDocument {
    * the product once per account (openspec `harel-provident-fund-kind`).
    */
   accountNumber?: string | null;
+  /**
+   * The place on the site the document came from, as the site prints it: the
+   * section, the sector, the product, the card header or the tab (on Migdal
+   * the report type and the product). The worker shows it in the trace
+   * (openspec `document-fetch`); it decides nothing.
+   */
+  siteGroup?: string | null;
+}
+
+/**
+ * The searches of a download that failed after an earlier search delivered
+ * files (openspec `migdal-fetch`): the provider returns the files it has and
+ * leaves the failed searches here, for the server to send with the answer.
+ * Kept per array, so the return type of `downloadDocuments` stays a plain list.
+ */
+const FAILED_SEARCHES = new WeakMap<FetchedDocument[], FailedSearch[]>();
+
+/** Notes the failed searches of a download on its list of documents. */
+export function noteFailedSearches(docs: FetchedDocument[], failed: FailedSearch[]): void {
+  if (failed.length > 0) FAILED_SEARCHES.set(docs, failed);
+}
+
+/** The failed searches a provider noted on its list of documents; empty when none. */
+export function failedSearchesOf(docs: FetchedDocument[]): FailedSearch[] {
+  return FAILED_SEARCHES.get(docs) ?? [];
+}
+
+/**
+ * The lists of choices a provider read on the reports page during a download
+ * (openspec `document-fetch`), kept per array like the failed searches: the
+ * server sends them with the answer, and the worker writes them on a step of
+ * the conversation, where they stay after the step pictures are deleted.
+ */
+const SITE_LISTS = new WeakMap<FetchedDocument[], SiteList[]>();
+
+/** Notes the lists a provider read on its list of documents. */
+export function noteSiteLists(docs: FetchedDocument[], lists: SiteList[]): void {
+  if (lists.length > 0) SITE_LISTS.set(docs, lists);
+}
+
+/** The lists a provider noted on its list of documents; empty when none. */
+export function siteListsOf(docs: FetchedDocument[]): SiteList[] {
+  return SITE_LISTS.get(docs) ?? [];
 }
 
 /**

@@ -2057,11 +2057,6 @@ function makeWorkspaceApi(prefix: string) {
     getClientAnswers: (clientId: string) => request<{ answers: ClientAnswer[]; questionnaire: QuestionnaireState }>(`${prefix}/clients/${clientId}/answers`),
     /** The same answers as a PDF file (openspec `questionnaire-pdf`). */
     answersPdfUrl: (clientId: string) => tokenizedUrl(`${prefix}/clients/${clientId}/answers.pdf`),
-    addDocument: (clientId: string, args: { name: string; description?: string | null }) =>
-      request<{ document: ClientDocument }>(`${prefix}/clients/${clientId}/documents`, {
-        method: 'POST',
-        body: JSON.stringify(args),
-      }),
     updateDocument: (
       clientId: string,
       docId: string,

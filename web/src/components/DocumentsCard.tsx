@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { ApiError, type ClientDocument, type ClientFile, type DocumentStatus } from '../api';
 import { useWorkspaceApi } from '../agents/ApiContext';
 import type { MessageStringKey } from '../agents/types';
@@ -237,8 +237,6 @@ const CAPITAL_GROUPS: { key: string; status: DocumentStatus; labelKey: keyof Mes
 export function DocumentsCard({ clientId, documents, files, onChanged, titleKey, emptyTextKey, capital, onFocusMessage, onFocusFile, readOnly = false }: Props) {
   const { t } = useT();
   const api = useWorkspaceApi();
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<ClientFile | null>(null);
@@ -280,17 +278,6 @@ export function DocumentsCard({ clientId, documents, files, onChanged, titleKey,
 
   const setStatus = (doc: ClientDocument, status: DocumentStatus) =>
     run(() => api.updateDocument(clientId, doc.id, { status }));
-
-  const add = (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    run(async () => {
-      await api.addDocument(clientId, { name: trimmed, description: description.trim() || null });
-      setName('');
-      setDescription('');
-    });
-  };
 
   /** One row of the capital-declaration flow: status-specific controls + verification detail. */
   const capitalRow = (doc: ClientDocument) => {
@@ -578,26 +565,6 @@ export function DocumentsCard({ clientId, documents, files, onChanged, titleKey,
         )}
         {viewing && <FileViewModal clientId={clientId} file={viewing} onClose={() => setViewing(null)} />}
       </div>
-
-      {!readOnly && (
-      <form className="doc-add-form panel-footer" onSubmit={add}>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={t.docNamePlaceholder}
-          aria-label={t.docNameAria}
-        />
-        <input
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder={t.docDescPlaceholder}
-          aria-label={t.docDescAria}
-        />
-        <button className="btn btn-primary" type="submit" disabled={busy || !name.trim()}>
-          {t.addDocument}
-        </button>
-      </form>
-      )}
     </section>
   );
 }

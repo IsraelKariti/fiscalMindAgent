@@ -3948,16 +3948,6 @@ button.meta-chip:hover {
   overscroll-behavior: contain;
 }
 
-.panel-footer {
-  flex-shrink: 0;
-  padding: 12px 20px 16px;
-  border-top: 1px solid var(--border);
-}
-
-.doc-add-form.panel-footer {
-  margin-top: 0;
-}
-
 /* Below the dashboard breakpoint: drop the viewport lock, stack the panels,
    and let the page scroll normally again. */
 @media (max-width: 1100px) {

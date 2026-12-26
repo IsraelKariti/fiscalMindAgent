@@ -950,10 +950,7 @@ const he = {
   // A spreadsheet is shown as the text the model read (openspec spreadsheet-files).
   spreadsheetTextFailed: 'לא ניתן לטעון את תוכן הגיליון.',
   closeViewer: 'סגירה',
-  docNamePlaceholder: 'שם המסמך, למשל טופס 106',
   docNameAria: 'שם המסמך',
-  docDescPlaceholder: 'תיאור (אופציונלי, עוזר לסוכן להסביר את המסמך)',
-  docDescAria: 'תיאור המסמך',
   addDocument: 'הוספת מסמך',
 
   // Dashboard chart title + per-file analysis lines (DocumentsCard)

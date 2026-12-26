@@ -48,13 +48,6 @@ async function readAnswers(req: Request): Promise<{ client: ClientRow; taxYear: 
   return { client, taxYear, view: answersView(questions, await clientAnswers.listForClient(client.id), taxYear, client.questionnaire_approved_at) };
 }
 
-const DocumentCreateSchema = z
-  .object({
-    name: z.string().min(1).max(200),
-    description: z.string().max(2000).nullable().optional(),
-  })
-  .strict();
-
 const DocumentPatchSchema = z
   .object({
     name: z.string().min(1).max(200).optional(),
@@ -266,30 +259,6 @@ export function buildRouter(): Router {
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(answersPdfName(client.name, taxYear))}`);
       res.end(Buffer.from(file));
-    }),
-  );
-
-  router.post(
-    '/clients/:id/documents',
-    wrap(async (req, res) => {
-      const parsed = DocumentCreateSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({ error: 'Invalid document fields.', details: parsed.error.flatten() });
-        return;
-      }
-      const id = uuidParam(req.params.id);
-      const client = id ? await clients.getByIdForInstance(id, req.agentInstance!.id, clientScope(req)) : null;
-      if (!client) {
-        res.status(404).json({ error: 'Client not found.' });
-        return;
-      }
-      const document = await clientDocuments.insert({
-        clientId: client.id,
-        name: parsed.data.name,
-        description: parsed.data.description ?? null,
-      });
-      await onDocumentsChanged(client.id);
-      res.status(201).json({ document });
     }),
   );
 

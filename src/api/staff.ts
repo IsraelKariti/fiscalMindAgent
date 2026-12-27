@@ -47,7 +47,8 @@ export const addStaff: RequestHandler = async (req, res) => {
     refuse('own_email', "This is the account's own address.");
     return;
   }
-  if (await users.isAdminEmailInDb(email)) {
+  // A full admin or a read-only admin (openspec `admin-viewer-permissions`): a staff member holds no admin level.
+  if (await users.hasAdminLevelByEmail(email)) {
     refuse('admin_email', 'This address is an administrator account.');
     return;
   }

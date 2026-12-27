@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useViewer } from '../../agents/ApiContext';
 import {
   api,
   ApiError,
@@ -155,6 +156,7 @@ function CompareMain({ onOpenCall, onOpenChecks }: { onOpenCall: OpenCall; onOpe
  */
 function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: string | null; onOpenCall: OpenCall }) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [turn, setTurn] = useState(1);
@@ -272,7 +274,7 @@ function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: s
             {loaded.call.clientName && <span className="compare-detail-title">{displayClientName(loaded.call.clientName)}</span>}
             {shownNumber && shownNumber.total > 1 && <span className="compare-run-number">{t.adminCompareRunNumber(shownNumber.number, shownNumber.total)}</span>}
             {/* Only a call that is in the test set — it has a saved run — can leave it. */}
-            {loaded.runs.length > 0 && (
+            {loaded.runs.length > 0 && !viewOnly && (
               <button className="btn btn-ghost btn-small compare-remove" type="button" disabled={removing || running} onClick={() => setRemoveOpen(true)}>
                 {t.adminCompareRemove}
               </button>
@@ -449,6 +451,7 @@ function AnswerCheckCells({
   onReview: (saved: AnswerChecks, entry: AnswerCheckEntry, right: boolean) => void;
 }) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
 
   if (!saved)
     return (
@@ -485,11 +488,11 @@ function AnswerCheckCells({
               <span className="compare-check-name">{entry.name}</span>
               <ResultBadge result={entry.result} />
               {reviewable && (
-                <span className="compare-check-review" role="group">
-                  <button type="button" className={`btn btn-small ${entry.review?.right === true ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === true} onClick={() => onReview(saved, entry, true)}>
+                <span className="compare-check-review" role="group" title={viewOnly ? t.viewOnlyMarkTitle : undefined}>
+                  <button type="button" className={`btn btn-small ${entry.review?.right === true ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === true} disabled={viewOnly} onClick={() => onReview(saved, entry, true)}>
                     {t.adminChecksReviewRight}
                   </button>
-                  <button type="button" className={`btn btn-small ${entry.review?.right === false ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === false} onClick={() => onReview(saved, entry, false)}>
+                  <button type="button" className={`btn btn-small ${entry.review?.right === false ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === false} disabled={viewOnly} onClick={() => onReview(saved, entry, false)}>
                     {t.adminChecksReviewWrong}
                   </button>
                 </span>
@@ -554,6 +557,7 @@ function LoadedCall({
   onOpenModal: () => void;
 }) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const { call, options } = loaded;
   // A call is shown turn by turn only when it can be rerun: the stored requests are what defines its turns.
   const turns = options.rerunnable ? options.turns : 1;
@@ -640,20 +644,22 @@ function LoadedCall({
               <p className="muted">{t.adminCompareRefusal[options.reason]}</p>
             ) : (
               <>
-                <div className="compare-run-row">
-                  <Dropdown
-                    value={model}
-                    placeholder={t.adminComparePickModel}
-                    title={t.adminComparePickModel}
-                    listMinWidth={260}
-                    options={options.models.map((m) => ({ value: m, label: m === call.model ? `${modelLabel(m)} ${t.adminCompareOriginalMark}` : modelLabel(m) }))}
-                    onChange={onPickModel}
-                  />
-                  <button className="btn btn-primary" type="button" disabled={!model || running} onClick={onRun}>
-                    {t.adminCompareRun}
-                  </button>
-                  <span className="muted compare-paid-note">{t.adminComparePaidNote}</span>
-                </div>
+                {!viewOnly && (
+                  <div className="compare-run-row">
+                    <Dropdown
+                      value={model}
+                      placeholder={t.adminComparePickModel}
+                      title={t.adminComparePickModel}
+                      listMinWidth={260}
+                      options={options.models.map((m) => ({ value: m, label: m === call.model ? `${modelLabel(m)} ${t.adminCompareOriginalMark}` : modelLabel(m) }))}
+                      onChange={onPickModel}
+                    />
+                    <button className="btn btn-primary" type="button" disabled={!model || running} onClick={onRun}>
+                      {t.adminCompareRun}
+                    </button>
+                    <span className="muted compare-paid-note">{t.adminComparePaidNote}</span>
+                  </div>
+                )}
                 {running && <p className="compare-running">{t.adminCompareRunning}</p>}
                 {runError && (
                   <div className="error-banner compare-run-error">

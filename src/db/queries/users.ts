@@ -21,6 +21,8 @@ export interface UserListRow {
   name: string | null;
   hebrew_name: string | null;
   is_admin: boolean;
+  /** The read-only admin flag (migration 116). */
+  is_admin_viewer: boolean;
   created_at: string;
   mailbox_address: string | null;
   whitelisted: boolean;
@@ -36,7 +38,7 @@ export interface UserListRow {
  */
 export async function listAll(): Promise<UserListRow[]> {
   const { rows } = await pool.query<UserListRow>(
-    `SELECT u.id, u.email, u.name, w.hebrew_name, u.is_admin, u.created_at,
+    `SELECT u.id, u.email, u.name, w.hebrew_name, u.is_admin, u.is_admin_viewer, u.created_at,
             m.email_address AS mailbox_address,
             (w.email IS NOT NULL) AS whitelisted,
             ${signedInSql('u')} AS signed_in,
@@ -59,12 +61,16 @@ export async function listAll(): Promise<UserListRow[]> {
 
 /**
  * Permanently deletes an account; FK cascades take its agent instances,
- * clients, messages, documents and tokens with it. `NOT is_admin` is a second
- * line of defense under the handler's own guard — an admin row is never
- * deletable here regardless of caller bugs.
+ * clients, messages, documents and tokens with it. The admin-level condition
+ * is a second line of defense under the handler's own guard — the row of a
+ * full admin or of a read-only admin is never deletable here regardless of
+ * caller bugs.
  */
 export async function deleteById(id: string): Promise<UserRow | null> {
-  const { rows } = await pool.query<UserRow>('DELETE FROM users WHERE id = $1 AND NOT is_admin RETURNING *', [id]);
+  const { rows } = await pool.query<UserRow>(
+    'DELETE FROM users WHERE id = $1 AND NOT is_admin AND NOT is_admin_viewer RETURNING *',
+    [id],
+  );
   return rows[0] ?? null;
 }
 
@@ -73,27 +79,19 @@ export async function getByEmail(email: string): Promise<UserRow | null> {
   return rows[0] ?? null;
 }
 
+/** The user with this email, any casing (the email is the identity: openspec `google-sign-in`). */
+export async function getByEmailAnyCase(email: string): Promise<UserRow | null> {
+  const { rows } = await pool.query<UserRow>('SELECT * FROM users WHERE lower(email) = lower($1)', [email]);
+  return rows[0] ?? null;
+}
+
+/** The number of FULL admins (a read-only admin does not count: the last-admin rule is about full admins). */
 export async function countAdmins(): Promise<number> {
   const { rows } = await pool.query<{ count: string }>('SELECT count(*) FROM users WHERE is_admin');
   return Number(rows[0]?.count ?? 0);
 }
 
-export interface AdminListRow {
-  id: string;
-  email: string;
-  name: string | null;
-  created_at: string;
-}
-
-/** Everyone with admin access, oldest grant first — the admin panel's Admins section. */
-export async function listAdmins(): Promise<AdminListRow[]> {
-  const { rows } = await pool.query<AdminListRow>(
-    'SELECT id, email, name, created_at FROM users WHERE is_admin ORDER BY created_at',
-  );
-  return rows;
-}
-
-/** Alert-recipient addresses (adminAlert.ts). */
+/** Alert-recipient addresses (adminAlert.ts): full admins only, never a read-only admin. */
 export async function listAdminEmails(): Promise<string[]> {
   const { rows } = await pool.query<{ email: string }>('SELECT email FROM users WHERE is_admin');
   return rows.map((r) => r.email);
@@ -104,20 +102,26 @@ export async function isAdminEmailInDb(email: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-export async function setAdminByEmail(email: string, isAdmin: boolean): Promise<UserRow | null> {
+/**
+ * Sets the admin level of a person (openspec `admin-viewer-permissions`): the
+ * two flags are written together, so a person is never both a full admin and a
+ * read-only admin (the table also refuses that).
+ */
+export async function setAdminLevel(id: string, level: 'none' | 'viewer' | 'full'): Promise<UserRow | null> {
   const { rows } = await pool.query<UserRow>(
-    'UPDATE users SET is_admin = $2, updated_at = now() WHERE lower(email) = lower($1) RETURNING *',
-    [email, isAdmin],
+    'UPDATE users SET is_admin = $2, is_admin_viewer = $3, updated_at = now() WHERE id = $1 RETURNING *',
+    [id, level === 'full', level === 'viewer'],
   );
   return rows[0] ?? null;
 }
 
-export async function setAdminById(id: string, isAdmin: boolean): Promise<UserRow | null> {
-  const { rows } = await pool.query<UserRow>(
-    'UPDATE users SET is_admin = $2, updated_at = now() WHERE id = $1 RETURNING *',
-    [id, isAdmin],
+/** Whether the address (any casing) is a full admin or a read-only admin. */
+export async function hasAdminLevelByEmail(email: string): Promise<boolean> {
+  const { rows } = await pool.query(
+    'SELECT 1 FROM users WHERE lower(email) = lower($1) AND (is_admin OR is_admin_viewer)',
+    [email],
   );
-  return rows[0] ?? null;
+  return rows.length > 0;
 }
 
 /**

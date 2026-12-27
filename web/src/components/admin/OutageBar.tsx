@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type AccountantKeyHold, type LlmOutageState, type OutageProbeOutcome, type ProviderHold } from '../../api';
+import { useViewer } from '../../agents/ApiContext';
 import { useT } from '../../i18n';
 import { formatTimestamp } from '../../format';
 
@@ -17,6 +18,7 @@ import { formatTimestamp } from '../../format';
  */
 export function OutageBar() {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const [state, setState] = useState<LlmOutageState | null>(null);
   const [probing, setProbing] = useState(false);
   const [outcomes, setOutcomes] = useState<OutageProbeOutcome[] | null>(null);
@@ -82,9 +84,11 @@ export function OutageBar() {
         <div className="outage-bar-row">
           <span>{t.outageClientsWaiting(state?.clientsWaiting ?? 0)}</span>
           <span> · {t.outageNothingLost}</span>
-          <button type="button" className="btn btn-small" onClick={probe} disabled={probing}>
-            {probing ? t.outageProbing : t.outageRetryNow}
-          </button>
+          {!viewOnly && (
+            <button type="button" className="btn btn-small" onClick={probe} disabled={probing}>
+              {probing ? t.outageProbing : t.outageRetryNow}
+            </button>
+          )}
           {outcomes && outcomes.length === 0 && <span>{t.outageProbeFailed}</span>}
           {outcomes &&
             outcomes.map((o) => (

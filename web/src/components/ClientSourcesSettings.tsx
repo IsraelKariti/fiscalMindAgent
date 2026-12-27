@@ -10,7 +10,7 @@ import {
   type MondayConnection,
   type SpreadsheetMeta,
 } from '../api';
-import { useClientsRefresh, useWorkspaceApi } from '../agents/ApiContext';
+import { useClientsRefresh, useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import type { MessageStringKey } from '../agents/types';
 import { useT } from '../i18n';
 import { BoardMappingModal, type BoardMapping } from './BoardMappingModal';
@@ -75,6 +75,9 @@ interface Props {
 export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDescKey, sheetMappingDescKey, boardMappingDescKey, keyKind = 'email', withDocuments = false, withPortalCredentials = false, withStatusColumn = false, withDeclarationColumns = false, withFormLink = true, withSheets = true }: Props) {
   const { t } = useT();
   const refreshClients = useClientsRefresh();
+  // A read-only admin (openspec `admin-viewer-permissions`) reads the connections and the
+  // chosen sources: no connect, disconnect, picker, remove or import button is rendered.
+  const { viewOnly } = useViewer();
   const [connection, setConnection] = useState<MondayConnection | null>(null);
   const [gConnection, setGConnection] = useState<GoogleConnection | null>(null);
   const [settings, setSettings] = useState<ClientSourcesConfig | null>(null);
@@ -445,14 +448,16 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
     return (
       <>
         <span>{promptText}</span>
-        <button
-          type="button"
-          className="btn btn-primary btn-small"
-          onClick={() => runScan(origin, source)}
-          disabled={scanBusy}
-        >
-          {t.sourcesImportNow}
-        </button>
+        {!viewOnly && (
+          <button
+            type="button"
+            className="btn btn-primary btn-small"
+            onClick={() => runScan(origin, source)}
+            disabled={scanBusy}
+          >
+            {t.sourcesImportNow}
+          </button>
+        )}
       </>
     );
   };
@@ -462,7 +467,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
    * source's prompt/progress bar is not — so each source carries exactly one
    * import affordance at any time.
    */
-  const importNowButton = (origin: string, source: ClientImportSourceRef) => (
+  const importNowButton = (origin: string, source: ClientImportSourceRef) => viewOnly ? null : (
     <button
       type="button"
       className="btn btn-ghost btn-small"
@@ -506,15 +511,19 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
           }
           control={
             !connection.configured ? undefined : !connection.connected ? (
-              <button type="button" className="btn btn-primary" onClick={connect}>
-                {t.csConnectMonday}
-              </button>
+              viewOnly ? undefined : (
+                <button type="button" className="btn btn-primary" onClick={connect}>
+                  {t.csConnectMonday}
+                </button>
+              )
             ) : (
               <>
                 <span className="badge badge-success">{t.csMondayConnected}</span>
-                <button type="button" className="btn btn-ghost btn-small" onClick={disconnect}>
-                  {t.csDisconnect}
-                </button>
+                {!viewOnly && (
+                  <button type="button" className="btn btn-ghost btn-small" onClick={disconnect}>
+                    {t.csDisconnect}
+                  </button>
+                )}
               </>
             )
           }
@@ -538,9 +547,11 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                 )}
                 <li>
                   <span>{t.csMondayScopesStep2}</span>{' '}
-                  <button type="button" className="btn btn-primary btn-small" onClick={updateMondayScopes}>
-                    {t.csMondayScopesUpdate}
-                  </button>
+                  {!viewOnly && (
+                    <button type="button" className="btn btn-primary btn-small" onClick={updateMondayScopes}>
+                      {t.csMondayScopesUpdate}
+                    </button>
+                  )}
                 </li>
               </ol>
             </div>
@@ -554,7 +565,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
               control={
                 boards === null ? (
                   <span className="muted">{t.loading}</span>
-                ) : boards.length > 0 ? (
+                ) : boards.length > 0 && !viewOnly ? (
                   <button type="button" className="btn btn-ghost btn-small" onClick={() => setPickingBoards(true)}>
                     {t.csChooseBoards}
                   </button>
@@ -580,13 +591,15 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                         <div className="settings-source-head">
                           <span className="settings-list-name">{board?.name ?? chosen.boardName ?? chosen.boardId}</span>
                           {panelApi.scanNow && buttonShown && importNowButton(boardOrigin, boardSource)}
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-small"
-                            onClick={() => removeBoard(chosen.boardId)}
-                          >
-                            {t.csRemove}
-                          </button>
+                          {!viewOnly && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-small"
+                              onClick={() => removeBoard(chosen.boardId)}
+                            >
+                              {t.csRemove}
+                            </button>
+                          )}
                         </div>
                         <span className="muted settings-source-meta">
                           {chosen.crmLinkColumnId
@@ -648,15 +661,19 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
             }
             control={
               !gConnection.configured ? undefined : !gConnection.connected ? (
-                <button type="button" className="btn btn-primary" onClick={connectGoogle}>
-                  {t.csConnectGoogle}
-                </button>
+                viewOnly ? undefined : (
+                  <button type="button" className="btn btn-primary" onClick={connectGoogle}>
+                    {t.csConnectGoogle}
+                  </button>
+                )
               ) : (
                 <>
                   <span className="badge badge-success">{t.csGoogleConnected}</span>
-                  <button type="button" className="btn btn-ghost btn-small" onClick={disconnectGoogle}>
-                    {t.csDisconnect}
-                  </button>
+                  {!viewOnly && (
+                    <button type="button" className="btn btn-ghost btn-small" onClick={disconnectGoogle}>
+                      {t.csDisconnect}
+                    </button>
+                  )}
                 </>
               )
             }
@@ -667,9 +684,11 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                 title={t.csGoogleSheets}
                 description={t[sheetsDescKey]}
                 control={
-                  <button type="button" className="btn btn-ghost btn-small" onClick={addGoogleSheet}>
-                    {t.csAddGoogleSheet}
-                  </button>
+                  viewOnly ? undefined : (
+                    <button type="button" className="btn btn-ghost btn-small" onClick={addGoogleSheet}>
+                      {t.csAddGoogleSheet}
+                    </button>
+                  )
                 }
               />
               {pickFailed && <p className="settings-list-empty muted">{t.csPickerFailed}</p>}
@@ -687,13 +706,15 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                         <div className="settings-source-head">
                           <span className="settings-list-name">{sheet.spreadsheetName ?? sheet.spreadsheetId}</span>
                           {panelApi.scanNow && buttonShown && importNowButton(sheetKey, sheetSource)}
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-small"
-                            onClick={() => removeSheet(sheet.spreadsheetId, sheet.sheetTitle)}
-                          >
-                            {t.csRemove}
-                          </button>
+                          {!viewOnly && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-small"
+                              onClick={() => removeSheet(sheet.spreadsheetId, sheet.sheetTitle)}
+                            >
+                              {t.csRemove}
+                            </button>
+                          )}
                         </div>
                         <span className="muted settings-source-meta">
                           {t.csSheetTab}: {sheet.sheetTitle} ·{' '}

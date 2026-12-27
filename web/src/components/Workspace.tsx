@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { agentApi, api, type AgentInstance, type Client, type MailboxStatus, type RequestOpts } from '../api';
-import { ClientsRefreshProvider, WorkspaceApiProvider } from '../agents/ApiContext';
+import { ClientsRefreshProvider, useViewer, WorkspaceApiProvider } from '../agents/ApiContext';
 import { getAgentUI } from '../agents/registry';
 import { AgentsHome } from './AgentsHome';
 import { Sidebar } from './Sidebar';
@@ -17,6 +17,10 @@ import { useWorkspaceRoute } from './workspaceRoute';
 
 interface Props {
   userEmail: string | null;
+  /** The own workspace of a read-only admin who is an accountant (openspec `admin-viewer-permissions`): its addresses start with #/my. */
+  ownSide?: boolean;
+  /** Set with `ownSide`: goes back to the admin panel. */
+  onOpenAdminPanel?: () => void;
   /**
    * Set for a staff viewer (openspec `accountant-employee-access`): the
    * accountant whose workspace this employee reads. Everything is read-only —
@@ -49,6 +53,8 @@ interface Props {
  */
 export function Workspace({
   userEmail,
+  ownSide,
+  onOpenAdminPanel,
   viewer,
   impersonatingEmail,
   onStopImpersonating,
@@ -57,6 +63,8 @@ export function Workspace({
   hashRouting,
 }: Props) {
   const { t } = useT();
+  // A read-only admin who views this workspace as the accountant: every control that changes data hides.
+  const { viewOnly } = useViewer();
   const [agents, setAgents] = useState<AgentInstance[] | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [mailbox, setMailbox] = useState<MailboxStatus | null>(null);
@@ -72,10 +80,11 @@ export function Workspace({
 
   // Which agent workspace this shell shows and which view is open, driven by
   // the route (URL hash on standalone, in-memory on monday — workspaceRoute.ts).
-  // Impersonation prefixes /as/:email so the link names whose workspace it is.
+  // Impersonation prefixes /as/:email so the link names whose workspace it is;
+  // the own workspace of a read-only admin prefixes /my.
   const hashBase = useMemo(
-    () => (hashRouting ? (impersonatingEmail ? ['as', impersonatingEmail] : []) : null),
-    [hashRouting, impersonatingEmail],
+    () => (hashRouting ? (impersonatingEmail ? ['as', impersonatingEmail] : ownSide ? ['my'] : []) : null),
+    [hashRouting, impersonatingEmail, ownSide],
   );
   const [route, navigate, replaceRoute] = useWorkspaceRoute(hashBase);
   // Callbacks that outlive a render (loadClients) read the route through this.
@@ -206,7 +215,7 @@ export function Workspace({
   // agents at all (the none-enabled message inside) — boot never lands here
   // otherwise.
   if (route.kind === 'home') {
-    return <AgentsHome agents={agents} onSelectAgent={enterAgent} userEmail={userEmail} onLogout={onLogout} />;
+    return <AgentsHome agents={agents} onSelectAgent={enterAgent} userEmail={userEmail} onOpenAdminPanel={onOpenAdminPanel} onLogout={onLogout} />;
   }
   // A route naming an agent this account doesn't have: the boot effect is
   // already rewriting it to the default.
@@ -224,14 +233,15 @@ export function Workspace({
           settingsSelected={route.kind === 'settings'}
           onSelectClient={(clientId) => navigate({ kind: 'client', agentId: agent.id, clientId })}
           onSelectSettings={() => navigate({ kind: 'settings', agentId: agent.id })}
-          onAddClient={agentUI.importOnlyClients || viewer ? undefined : () => setAdding(true)}
-          onDeleteClient={viewer ? undefined : setDeleting}
+          onAddClient={agentUI.importOnlyClients || viewer || viewOnly ? undefined : () => setAdding(true)}
+          onDeleteClient={viewer || viewOnly ? undefined : setDeleting}
           showDeleted={showDeleted}
           onToggleShowDeleted={canShowDeleted ? setShowDeleted : undefined}
           viewer={Boolean(viewer)}
           userEmail={userEmail}
           impersonatingEmail={impersonatingEmail ?? null}
           onStopImpersonating={onStopImpersonating}
+          onOpenAdminPanel={onOpenAdminPanel}
           onLogout={onLogout}
         />
         <div className="main-column">
@@ -256,6 +266,11 @@ export function Workspace({
           {viewer && (
             <div className="viewer-notice" role="status">
               {t.viewerNotice(viewer.hebrewName ?? viewer.name ?? viewer.email)}
+            </div>
+          )}
+          {viewOnly && (
+            <div className="viewer-notice" role="status">
+              {t.viewOnlyMark}: {t.viewOnlyMarkTitle}
             </div>
           )}
           {route.kind === 'client' && (

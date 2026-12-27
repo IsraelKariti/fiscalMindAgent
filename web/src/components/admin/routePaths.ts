@@ -42,6 +42,7 @@
  *   #/site-access                        external-site access monitor
  *   #/site-access/sessions/:id           one fetch session's step evidence
  *   #/twilio                             Twilio phone numbers and who uses each
+ *   #/permissions                        who has which access, and the change of a person's access
  *   #/settings                           platform settings
  */
 export type AdminRoute =
@@ -62,6 +63,7 @@ export type AdminRoute =
   | { screen: 'llmCalls'; callId?: string }
   | { screen: 'compare'; callId?: string; runId?: string; checks?: { model: string; check?: string } }
   | { screen: 'llmStages' }
+  | { screen: 'permissions' }
   | { screen: 'settings' };
 
 /** The tabs of the agent type screen, in the order the screen shows them (openspec `admin-agent-type-page`, "The screen has tabs"); no tab in the address = the prompt tab. */
@@ -182,6 +184,8 @@ export function routeHash(route: AdminRoute): string {
       return `#/compare/${encodeURIComponent(route.callId)}${route.runId ? `/${encodeURIComponent(route.runId)}` : ''}`;
     case 'llmStages':
       return '#/llm-stages';
+    case 'permissions':
+      return '#/permissions';
     case 'settings':
       return '#/settings';
   }
@@ -193,6 +197,7 @@ export function parseHash(hash: string): AdminRoute {
     .split('/')
     .filter(Boolean)
     .map(decodeURIComponent);
+  if (parts[0] === 'permissions') return { screen: 'permissions' };
   if (parts[0] === 'settings') return { screen: 'settings' };
   if (parts[0] === 'usage') return { screen: 'usage' };
   if (parts[0] === 'site-access') {

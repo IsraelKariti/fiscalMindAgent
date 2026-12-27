@@ -34,6 +34,8 @@ interface Props {
   userEmail: string | null;
   impersonatingEmail: string | null;
   onStopImpersonating?: () => void;
+  /** Set in the own workspace of a read-only admin: the menu item that goes back to the admin panel. */
+  onOpenAdminPanel?: () => void;
   /** Absent in the monday iframe, where the identity is monday's — the logout button hides. */
   onLogout?: () => void;
 }
@@ -112,6 +114,7 @@ export function Sidebar({
   userEmail,
   impersonatingEmail,
   onStopImpersonating,
+  onOpenAdminPanel,
   onLogout,
 }: Props) {
   const { t } = useT();
@@ -392,6 +395,19 @@ export function Sidebar({
                 </div>
               )}
               {impersonatingEmail && <div className="account-menu-divider" />}
+              {onOpenAdminPanel && (
+                <button
+                  className="account-menu-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenAdminPanel();
+                  }}
+                >
+                  <span className="nav-item-icon">{icon.eye}</span>
+                  <span>{t.openAdminPanel}</span>
+                </button>
+              )}
               <button
                 className={`account-menu-item ${settingsSelected ? 'is-selected' : ''}`}
                 role="menuitem"

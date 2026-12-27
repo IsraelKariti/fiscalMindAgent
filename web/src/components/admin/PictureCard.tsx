@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useViewer } from '../../agents/ApiContext';
 import { useT } from '../../i18n';
 import { Spinner } from '../Spinner';
 
@@ -29,6 +30,7 @@ interface Props {
  */
 export function PictureCard({ title, description, pictureUrl, levelLabel, hasOwn, busy, onUpload, onRemove, notice }: Props) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const inputRef = useRef<HTMLInputElement>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -52,27 +54,29 @@ export function PictureCard({ title, description, pictureUrl, levelLabel, hasOwn
           <span className="doc-name">{levelLabel}</span>
           <span className="doc-desc muted">{t.pictureRequirements}</span>
         </span>
-        <span className="picture-actions">
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/png,image/jpeg"
-            hidden
-            onChange={(e) => {
-              pick(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
-          <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => inputRef.current?.click()}>
-            {busy ? <Spinner /> : null}
-            {hasOwn ? t.pictureReplace : t.pictureUpload}
-          </button>
-          {hasOwn && (
-            <button className="btn btn-ghost btn-small" disabled={busy} onClick={onRemove}>
-              {t.pictureRemove}
+        {!viewOnly && (
+          <span className="picture-actions">
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/png,image/jpeg"
+              hidden
+              onChange={(e) => {
+                pick(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => inputRef.current?.click()}>
+              {busy ? <Spinner /> : null}
+              {hasOwn ? t.pictureReplace : t.pictureUpload}
             </button>
-          )}
-        </span>
+            {hasOwn && (
+              <button className="btn btn-ghost btn-small" disabled={busy} onClick={onRemove}>
+                {t.pictureRemove}
+              </button>
+            )}
+          </span>
+        )}
       </div>
       {localError && <div className="error-banner">{localError}</div>}
       {notice && (notice.kind === 'error' ? <div className="error-banner">{notice.text}</div> : <p className="muted">{notice.text}</p>)}

@@ -10,6 +10,7 @@ import { probeSetAsideKeys, recoverAccountantIfFree } from '../orchestration/out
 import { env } from '../config/env.js';
 import { logger } from '../util/logger.js';
 import type { UserRow } from '../db/types.js';
+import { keyHintFor } from './adminViewerAccess.js';
 
 /**
  * The admin side of an accountant's dedicated Anthropic keys (openspec
@@ -54,7 +55,7 @@ async function canHaveKeys(target: UserRow): Promise<boolean> {
   return (await accountantStaff.findByEmail(target.email.toLowerCase())) === null;
 }
 
-async function keysReply(target: UserRow) {
+async function keysReply(target: UserRow, viewOnly = false) {
   const available = await canHaveKeys(target);
   const states = await keyRows.getState(target.id);
   const main = states.find((s) => s.slot === 'main') ?? null;
@@ -66,7 +67,8 @@ async function keysReply(target: UserRow) {
   ]);
   const view = (s: keyRows.KeyState | null) =>
     s && {
-      hint: s.hint,
+      // A read-only admin sees that the key exists, never its last characters (openspec `admin-viewer-permissions`).
+      hint: keyHintFor(viewOnly, s.hint),
       setAt: s.setAt,
       setAside: s.rejectedAt ? { kind: s.rejectedKind, error: s.rejectedError, at: s.rejectedAt, lastCheckedAt: s.lastCheckedAt } : null,
       calls: totals?.byHint.get(s.hint)?.calls ?? 0,
@@ -109,7 +111,7 @@ export const adminGetAnthropicKeys: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'Accountant not found.' });
     return;
   }
-  res.json(await keysReply(target));
+  res.json(await keysReply(target, req.adminViewOnly));
 };
 
 /**

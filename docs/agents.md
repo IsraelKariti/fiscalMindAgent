@@ -1661,6 +1661,74 @@ three after `requireMondayUser`:
   only: an employee who has only ever opened the monday object shows as not
   signed in yet.
 
+### Read-only admin (sees everything, changes nothing)
+
+A person holds one admin level: none, read-only admin or full admin (openspec
+`admin-viewer-permissions`; `users.is_admin` = full, `users.is_admin_viewer` =
+read-only, migration 116, a CHECK keeps them apart; `adminLevelOf` in
+`src/api/adminLevel.ts`). A read-only admin opens every admin screen and may
+"view as" any accountant, and no request of his changes anything. He never
+receives a credential. Alerts, the "last admin" count and the admin-only duties
+stay with full admins (`users.countAdmins`, `listAdminEmails`).
+
+- **One rule, two places.** `adminViewerMayRequest(method, path)`
+  (`src/api/adminViewerAccess.ts`, pure, `tests/adminViewerAccess.test.ts`):
+  every GET passes except the GETs that hand out a credential (the Google
+  picker token, the Google and monday connect links, a spreadsheet's meta),
+  and of the writes only start and stop "view as" pass. `requireAdmin`
+  (`src/api/requireAdmin.ts`) applies it to every `/admin` route, and
+  `adminViewerGate` (`auth.ts`, mounted right after `requireAuth`) applies it
+  to the workspace and account routes while he views as an accountant. A
+  refused request answers `403 { code: 'read_only' }`, the same code a staff
+  viewer gets. Both set `req.adminViewOnly`.
+- **Every admin route carries `requireAdmin`.** `tests/adminRoutesGuarded.test.ts`
+  reads `router.ts` and fails for an `/admin` route without it, and for a
+  changed order of the gates.
+- **The level is read on every request.** `requireAdmin` reads the users row,
+  and under a "view as" cookie `requireAuth` reads the real user too: when his
+  level is gone the cookie is cleared, the request answers
+  `409 { code: 'impersonation_ended' }` (the admin routes continue under his
+  own identity and are refused there), and the audit trail gets one
+  `admin.impersonation_expired` row with `reason: 'admin_access_removed'`.
+  A person lowered from full to read-only keeps his session and loses the writes.
+- **Credentials are held back in three replies**, by `req.adminViewOnly`: the
+  hint of a dedicated Anthropic key (`keyHintFor` → `••••`, in
+  `anthropicKeysAdmin.ts` and `llmAdmin.ts`) and `kickoffWebhookUrl` of the
+  client sources settings (left out).
+- **He can also be an accountant.** The read-only level goes together with an
+  activated accountant account; the full level does not, and a staff address
+  gets no admin level (`src/api/accessRules.ts`, pure, `tests/accessRules.test.ts`).
+  `GET /api/me` reports `adminLevel` and `ownWorkspace`. In his own workspace
+  he is an accountant like any other: the gates above act only on `/admin`
+  routes and under "view as". The SPA keeps his own workspace under `#/my/…`
+  (`App.tsx`, `ownSide`), with a control on each side to move to the other.
+- **The screens.** `ViewerContext.viewOnly` (`web/src/agents/ApiContext.tsx`)
+  is true for a read-only admin in the admin panel and in a workspace he views
+  as an accountant, never in his own. Every component that owns a control that
+  changes data reads it: a control that only starts a change is not rendered, a
+  control that also shows a value is disabled. The admin top bar and the
+  workspace show a fixed "צפייה בלבד" mark. `request()` (`web/src/api.ts`)
+  turns `403 read_only` into the Hebrew message `VIEW_ONLY_REFUSED_MESSAGE`, the net
+  under a control a screen missed.
+- **The permissions screen** (`#/permissions`, `AdminPermissions.tsx`): one
+  card per person with a line per kind of access. `GET /api/admin/people`
+  (`peopleAdmin.ts`, list built by the pure `peopleList.ts`) lists every users
+  row and every staff address. A full admin sets the level with
+  `PUT /api/admin/users/:userId/admin-access` and adds a person by email with
+  `POST /api/admin/people` (`adminAccess.ts`; an invited users row carries the
+  level until the first sign-in). The accountant account is activated and
+  deactivated through the whitelist routes (`activateAccountant` in
+  `accountantActivation.ts` is shared). A change that gives or raises a level
+  is audited as critical and alerts the full admins; lowering is a warning.
+  Nobody changes his own level, and the last full admin is not lowered. The
+  old `/api/admin/admins` routes are gone.
+
+**A new route that changes data is never a GET** (a read-only admin may send
+every GET). **A new GET that returns a credential** (a token, a secret, a
+link that signs a person in or that anyone may call) is added to
+`REFUSED_GETS` in `adminViewerAccess.ts` and to its test in the same commit,
+or its reply leaves the credential out when `req.adminViewOnly` is set.
+
 ## Adding an agent type (checklist)
 
 1. `src/agents/<type>/index.ts` — the `AgentTypeDefinition` (see

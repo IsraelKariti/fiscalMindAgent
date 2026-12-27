@@ -16,6 +16,10 @@ const KNOWN_ROUTES: Record<string, { action: `admin.${string}`; severity: AuditS
   'PUT /admin/kill-switch': { action: 'admin.kill_switch_set', severity: 'critical' },
   'POST /admin/llm-outage/probe': { action: 'admin.llm_outage_probed', severity: 'warning' },
   'POST /admin/whitelist': { action: 'admin.whitelist_added', severity: 'critical' },
+  // A person's admin level (openspec `admin-viewer-permissions`). The handler names the person as the
+  // target and the levels before and after, and sets the severity: critical when the level is given or raised.
+  'PUT /admin/users/:userId/admin-access': { action: 'admin.access_level_set', severity: 'warning' },
+  'POST /admin/people': { action: 'admin.person_added', severity: 'critical' },
   'DELETE /admin/whitelist/:email': { action: 'admin.whitelist_removed', severity: 'warning' },
   'PATCH /admin/whitelist/:email': { action: 'admin.whitelist_hebrew_name_set', severity: 'info' },
   'POST /admin/impersonate': { action: 'admin.impersonation_started', severity: 'warning' },
@@ -43,6 +47,14 @@ const KNOWN_ROUTES: Record<string, { action: `admin.${string}`; severity: AuditS
   'POST /admin/accountants/:userId/anthropic-keys/:slot/check': { action: 'admin.anthropic_key_checked', severity: 'info' },
 };
 
+const AUDIT_SEVERITIES: ReadonlySet<unknown> = new Set<AuditSeverity>(['info', 'warning', 'critical']);
+
+function auditTargetOf(value: unknown): { type: string; id: string } | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { type, id } = value as { type?: unknown; id?: unknown };
+  return typeof type === 'string' && typeof id === 'string' ? { type, id } : null;
+}
+
 /**
  * Called from requireAdmin, so every admin route — present and future — is
  * audited from one place. Records mutating requests (POST/PUT/PATCH/DELETE)
@@ -59,14 +71,19 @@ export function auditAdminMutation(req: Request, res: Response): void {
     const key = `${req.method} ${routePath}`;
     const known = KNOWN_ROUTES[key];
     const succeeded = res.statusCode < 400;
+    // What the handler chose to say about its own action: a severity that depends on the change
+    // (a raised admin level is critical, a lowered one is not) and the thing the action was about.
+    const severity = AUDIT_SEVERITIES.has(res.locals.auditSeverity) ? (res.locals.auditSeverity as AuditSeverity) : (known?.severity ?? 'info');
+    const target = succeeded ? auditTargetOf(res.locals.auditTarget) : null;
     recordAudit({
       actorType: 'admin',
       action: known?.action ?? `admin.${req.method.toLowerCase()}:${routePath}`,
       actorUserId: req.realUserId ?? null,
-      severity: succeeded ? (known?.severity ?? 'info') : 'info',
-      targetType: 'api_route',
-      targetId: key,
+      severity: succeeded ? severity : 'info',
+      targetType: target?.type ?? 'api_route',
+      targetId: target?.id ?? key,
       detail: {
+        ...(target ? { route: key } : {}),
         statusCode: res.statusCode,
         params: redactForAudit(req.params),
         body: redactForAudit(req.body),

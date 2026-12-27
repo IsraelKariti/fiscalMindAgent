@@ -1,0 +1,137 @@
+import { adminLevelOf, type AdminLevel } from './adminLevel.js';
+
+/**
+ * The list behind the admin permissions screen (openspec
+ * `admin-viewer-permissions`, capability `user-permissions`): one entry per
+ * person the platform knows, with every kind of access the person holds. Pure
+ * rules over rows already read, so the handler stays a thin read-and-serialize.
+ */
+
+/** The fields of a users row the list needs (users.listAll). */
+export interface PeopleUserRow {
+  id: string;
+  email: string;
+  name: string | null;
+  hebrew_name: string | null;
+  is_admin: boolean;
+  is_admin_viewer: boolean;
+  created_at: string | Date;
+  whitelisted: boolean;
+  signed_in: boolean;
+}
+
+/** One staff row (accountantStaff.listAllWithNames). */
+export interface PeopleStaffRow {
+  accountant_user_id: string;
+  email: string;
+  name: string | null;
+  signed_in: boolean;
+  created_at: string | Date;
+}
+
+/** One agent instance (agentInstances.listAllWithClientCounts). */
+export interface PeopleInstanceRow {
+  user_id: string;
+  agent_type: string;
+  enabled: boolean;
+}
+
+export const PERSON_KINDS = ['full', 'viewer', 'accountant', 'staff', 'none'] as const;
+export type PersonKind = (typeof PERSON_KINDS)[number];
+
+export interface Person {
+  /** Stable key of the card: the user id, or `staff:<email>` for a staff address that never signed in. */
+  key: string;
+  userId: string | null;
+  email: string;
+  name: string | null;
+  hebrewName: string | null;
+  signedIn: boolean;
+  adminLevel: AdminLevel;
+  /** Activated accountant. */
+  accountant: boolean;
+  /** The agent types of the accountant, enabled or not (types the platform no longer has are left out). */
+  agents: { agentType: string; enabled: boolean }[];
+  /** The accountant whose staff list holds this address. */
+  staffOf: { userId: string; email: string; name: string | null } | null;
+  createdAt: string | Date;
+}
+
+/** Every person: users first, then staff addresses that have no users row yet. */
+export function buildPeople(
+  userRows: PeopleUserRow[],
+  staffRows: PeopleStaffRow[],
+  instanceRows: PeopleInstanceRow[],
+  knownAgentTypes: ReadonlySet<string>,
+): Person[] {
+  const usersById = new Map(userRows.map((u) => [u.id, u]));
+  const staffByEmail = new Map(staffRows.map((s) => [s.email.toLowerCase(), s]));
+  const agentsByUser = new Map<string, { agentType: string; enabled: boolean }[]>();
+  for (const instance of instanceRows) {
+    if (!knownAgentTypes.has(instance.agent_type)) continue;
+    const entries = agentsByUser.get(instance.user_id) ?? [];
+    entries.push({ agentType: instance.agent_type, enabled: instance.enabled });
+    agentsByUser.set(instance.user_id, entries);
+  }
+  const staffOf = (row: PeopleStaffRow | undefined): Person['staffOf'] => {
+    const accountant = row ? usersById.get(row.accountant_user_id) : undefined;
+    return accountant ? { userId: accountant.id, email: accountant.email, name: accountant.hebrew_name ?? accountant.name } : null;
+  };
+
+  const people: Person[] = userRows.map((u) => ({
+    key: u.id,
+    userId: u.id,
+    email: u.email,
+    name: u.name,
+    hebrewName: u.hebrew_name,
+    signedIn: u.signed_in,
+    adminLevel: adminLevelOf(u),
+    accountant: u.whitelisted,
+    agents: u.whitelisted ? (agentsByUser.get(u.id) ?? []) : [],
+    staffOf: staffOf(staffByEmail.get(u.email.toLowerCase())),
+    createdAt: u.created_at,
+  }));
+  const userEmails = new Set(userRows.map((u) => u.email.toLowerCase()));
+  for (const row of staffRows) {
+    if (userEmails.has(row.email.toLowerCase())) continue;
+    people.push({
+      key: `staff:${row.email.toLowerCase()}`,
+      userId: null,
+      email: row.email,
+      name: row.name,
+      hebrewName: null,
+      signedIn: false,
+      adminLevel: 'none',
+      accountant: false,
+      agents: [],
+      staffOf: staffOf(row),
+      createdAt: row.created_at,
+    });
+  }
+  return people.sort(byKindThenEmail);
+}
+
+/** Every kind of access the person holds; `none` alone when he holds nothing. */
+export function kindsOf(person: Person): PersonKind[] {
+  const kinds: PersonKind[] = [];
+  if (person.adminLevel === 'full') kinds.push('full');
+  if (person.adminLevel === 'viewer') kinds.push('viewer');
+  if (person.accountant) kinds.push('accountant');
+  if (person.staffOf) kinds.push('staff');
+  return kinds.length > 0 ? kinds : ['none'];
+}
+
+function byKindThenEmail(a: Person, b: Person): number {
+  const rank = (p: Person): number => PERSON_KINDS.indexOf(kindsOf(p)[0]!);
+  return rank(a) - rank(b) || a.email.localeCompare(b.email);
+}
+
+/** The people that match the search text (name or email, any casing) and the kind filter. */
+export function filterPeople(people: Person[], opts: { q?: string; kind?: PersonKind }): Person[] {
+  const q = (opts.q ?? '').trim().toLowerCase();
+  return people.filter((p) => {
+    if (opts.kind && !kindsOf(p).includes(opts.kind)) return false;
+    if (!q) return true;
+    return [p.email, p.name ?? '', p.hebrewName ?? ''].some((text) => text.toLowerCase().includes(q));
+  });
+}

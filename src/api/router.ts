@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import { logger } from '../util/logger.js';
 import {
+  adminViewerGate,
   googleLoginCallback,
   logout,
   me,
@@ -36,17 +37,14 @@ import {
   adminDeleteAccountant,
   adminGetLlmBudget,
   adminGetModel,
-  adminGrantAdmin,
   adminListAccountantAgents,
   adminListAccountants,
-  adminListAdmins,
   adminListAlerts,
   adminListWhitelist,
   adminLlmUsageDaily,
   adminSiteAccess,
   adminSetSiteRoute,
   adminRemoveFromWhitelist,
-  adminRevokeAdmin,
   adminSetAgentEmail,
   adminSetAgentTaxYear,
   adminSetAgentCollectionWindow,
@@ -75,6 +73,8 @@ import {
   startImpersonation,
   stopImpersonation,
 } from './admin.js';
+import { adminAddPerson, adminSetAdminAccess } from './adminAccess.js';
+import { adminListPeople } from './peopleAdmin.js';
 import { adminGetQuestionForms, adminSetQuestionForm } from './questionFormsAdmin.js';
 import { adminGetFetchEvidence, adminServeFetchEvidence } from './fetchEvidenceAdmin.js';
 import {
@@ -165,6 +165,10 @@ apiRouter.get('/me', wrap(me));
 apiRouter.use('/monday', mondayRouter);
 
 apiRouter.use(requireAuth);
+// The read-only admin under a view-as session (openspec `admin-viewer-permissions`):
+// reads pass, every change is refused. Before the staff viewer is resolved, so
+// differing ids can only mean a view-as session here.
+apiRouter.use(adminViewerGate);
 // Staff viewers (openspec `accountant-employee-access`): an employee on an
 // accountant's staff list acts as the accountant, read-only. Order matters:
 // resolve the role, refuse what a viewer may not do, then the paid-access gate
@@ -209,9 +213,10 @@ apiRouter.get('/admin/kill-switch', wrap(requireAdmin), wrap(adminGetKillSwitch)
 apiRouter.get('/admin/llm-outage', wrap(requireAdmin), wrap(adminGetLlmOutage));
 apiRouter.post('/admin/llm-outage/probe', wrap(requireAdmin), wrap(adminProbeLlmOutage));
 apiRouter.put('/admin/kill-switch', wrap(requireAdmin), wrap(adminSetKillSwitch));
-apiRouter.get('/admin/admins', wrap(requireAdmin), wrap(adminListAdmins));
-apiRouter.post('/admin/admins', wrap(requireAdmin), wrap(adminGrantAdmin));
-apiRouter.delete('/admin/admins/:userId', wrap(requireAdmin), wrap(adminRevokeAdmin));
+// The permissions screen (openspec `admin-viewer-permissions`): every person with the access he holds, and his admin level.
+apiRouter.get('/admin/people', wrap(requireAdmin), wrap(adminListPeople));
+apiRouter.post('/admin/people', wrap(requireAdmin), wrap(adminAddPerson));
+apiRouter.put('/admin/users/:userId/admin-access', wrap(requireAdmin), wrap(adminSetAdminAccess));
 apiRouter.get('/admin/whitelist', wrap(requireAdmin), wrap(adminListWhitelist));
 apiRouter.post('/admin/whitelist', wrap(requireAdmin), wrap(adminAddToWhitelist));
 apiRouter.patch('/admin/whitelist/:email', wrap(requireAdmin), wrap(adminSetWhitelistHebrewName));
@@ -307,7 +312,11 @@ apiRouter.use(accountRouter);
 // the monday mount in monday.ts. Agent-scoped under /agents/:agentId.
 // Every GET under this mount is served to read-only staff viewers
 // (viewerReadOnlyGate lets only GET /agents* through for them): a new GET
-// route that changes anything must check `req.viewerRole` itself.
+// route that changes anything must check `req.viewerRole` itself. Every GET
+// here and on the account routes is also served to a read-only admin who views
+// as the accountant (adminViewerGate): a new route that changes data is never
+// a GET, and a new GET that returns a credential is added to the refused list
+// of adminViewerAccess.ts in the same commit.
 apiRouter.get('/agents', wrap(listAgents));
 apiRouter.use('/agents/:agentId', wrap(resolveAgentInstance), workspaceRouter);
 

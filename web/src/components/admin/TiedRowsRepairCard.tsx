@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type TiedRowsRepairState } from '../../api';
+import { useViewer } from '../../agents/ApiContext';
 import { formatTimestamp } from '../../format';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
@@ -16,6 +17,7 @@ const POLL_MS = 4000;
  */
 export function TiedRowsRepairCard() {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const [repair, setRepair] = useState<TiedRowsRepairState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -72,11 +74,13 @@ export function TiedRowsRepairCard() {
           ) : (
             <p>{nothing ? t.tiedRowsRepairNothing : t.tiedRowsRepairPreview(candidates.rows, candidates.clients)}</p>
           )}
-          <div className="btn-row">
-            <button className="btn btn-primary" type="button" disabled={running || starting || nothing} onClick={() => setConfirmOpen(true)}>
-              {t.tiedRowsRepairStart}
-            </button>
-          </div>
+          {!viewOnly && (
+            <div className="btn-row">
+              <button className="btn btn-primary" type="button" disabled={running || starting || nothing} onClick={() => setConfirmOpen(true)}>
+                {t.tiedRowsRepairStart}
+              </button>
+            </div>
+          )}
         </>
       )}
       {notice && <div className="error-banner">{notice}</div>}

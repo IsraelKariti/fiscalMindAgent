@@ -1,27 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   api,
   ApiError,
-  type AdminUser,
   type AppLogoState,
   type KillSwitchState,
   type LlmBudgetState,
   type MessageTimingState,
 } from '../../api';
+import { useViewer } from '../../agents/ApiContext';
 import { formatTimestamp, humanizePurpose } from '../../format';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
 import { PictureCard } from './PictureCard';
 import { TiedRowsRepairCard } from './TiedRowsRepairCard';
 
-interface Props {
-  /** The signed-in admin's email — their own row hides its remove button. */
-  userEmail: string | null;
-}
-
-/** Platform settings: admin access, the emergency kill switch, the spend cap and the message timing. The models live on each agent type's screen. */
-export function AdminSettings({ userEmail }: Props) {
+/** Platform settings: the emergency kill switch, the spend cap and the message timing. The models live on each agent type's screen, and who has admin access on the permissions screen. */
+export function AdminSettings() {
   const { t } = useT();
+  const { viewOnly } = useViewer();
 
   // Org-wide emergency stop: silences every agent at once (inbound, queued
   // sends, document fetches, daily scans) until switched back on.
@@ -148,114 +144,8 @@ export function AdminSettings({ userEmail }: Props) {
     }
   };
 
-  // Admin access is DB-managed (users.is_admin) and edited only here; every
-  // grant/revoke goes through the audited admin API.
-  const [admins, setAdmins] = useState<AdminUser[] | null>(null);
-  const [adminsError, setAdminsError] = useState<string | null>(null);
-  const [adminEmail, setAdminEmail] = useState('');
-  const [adminSaving, setAdminSaving] = useState(false);
-  const [adminRemoveConfirm, setAdminRemoveConfirm] = useState<AdminUser | null>(null);
-
-  const loadAdmins = useCallback(async () => {
-    setAdmins(null);
-    setAdminsError(null);
-    try {
-      setAdmins((await api.adminListAdmins()).admins);
-    } catch (err) {
-      setAdmins([]);
-      setAdminsError(err instanceof ApiError ? err.message : t.adminAdminsLoadFailed);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    void loadAdmins();
-  }, [loadAdmins]);
-
-  const grantAdmin = async () => {
-    const email = adminEmail.trim();
-    if (!email) return;
-    setAdminSaving(true);
-    setAdminsError(null);
-    try {
-      await api.adminGrantAdmin(email);
-      setAdminEmail('');
-      setAdmins((await api.adminListAdmins()).admins);
-    } catch (err) {
-      setAdminsError(err instanceof ApiError ? err.message : t.adminAdminsAddFailed);
-    } finally {
-      setAdminSaving(false);
-    }
-  };
-
-  const revokeAdmin = async (admin: AdminUser) => {
-    setAdminSaving(true);
-    setAdminsError(null);
-    try {
-      await api.adminRevokeAdmin(admin.id);
-      setAdmins((await api.adminListAdmins()).admins);
-    } catch (err) {
-      setAdminsError(err instanceof ApiError ? err.message : t.adminAdminsRemoveFailed);
-    } finally {
-      setAdminSaving(false);
-    }
-  };
-
   return (
     <section className="card">
-      <div className="settings-section">
-        <h3>{t.adminAdminsTitle}</h3>
-        <p className="muted">{t.adminAdminsDesc}</p>
-        {adminsError && <div className="error-banner">{adminsError}</div>}
-        {admins === null ? (
-          <p className="muted">{t.loading}</p>
-        ) : (
-          <ul className="doc-list">
-            {admins.map((a) => {
-              const isSelf = userEmail !== null && a.email.toLowerCase() === userEmail.toLowerCase();
-              return (
-                <li key={a.id} className="doc-row">
-                  <span className="doc-text">
-                    <span className="doc-name" dir="ltr">
-                      {a.email}
-                    </span>
-                    <span className="doc-desc muted">
-                      {isSelf ? `${t.adminAdminsYou} · ` : a.name ? `${a.name} · ` : ''}
-                      {formatTimestamp(a.createdAt)}
-                    </span>
-                  </span>
-                  {!isSelf && (
-                    <button
-                      className="btn btn-ghost btn-small"
-                      disabled={adminSaving}
-                      onClick={() => setAdminRemoveConfirm(a)}
-                    >
-                      {t.adminAdminsRemove}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <div className="model-picker" dir="ltr">
-          <input
-            type="email"
-            value={adminEmail}
-            placeholder={t.adminAdminsEmailPlaceholder}
-            disabled={adminSaving}
-            aria-label={t.adminAdminsEmailPlaceholder}
-            onChange={(e) => setAdminEmail(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void grantAdmin();
-            }}
-          />
-          <button className="btn btn-small" disabled={adminSaving || !adminEmail.trim()} onClick={() => void grantAdmin()}>
-            {adminSaving ? t.saving : t.adminAdminsAdd}
-          </button>
-        </div>
-      </div>
-
       <div className="settings-section">
         <h3>{t.killSwitchTitle}</h3>
         <p className="muted">{t.killSwitchDesc}</p>
@@ -270,13 +160,15 @@ export function AdminSettings({ userEmail }: Props) {
             ) : (
               <p className="muted">{t.killSwitchOffStatus}</p>
             )}
-            <button
-              className={`btn ${killSwitch.on ? 'btn-primary' : 'btn-danger'}`}
-              disabled={killSaving}
-              onClick={() => (killSwitch.on ? changeKillSwitch(false) : setKillConfirmOpen(true))}
-            >
-              {killSaving ? t.saving : killSwitch.on ? t.killSwitchTurnOff : t.killSwitchTurnOn}
-            </button>
+            {!viewOnly && (
+              <button
+                className={`btn ${killSwitch.on ? 'btn-primary' : 'btn-danger'}`}
+                disabled={killSaving}
+                onClick={() => (killSwitch.on ? changeKillSwitch(false) : setKillConfirmOpen(true))}
+              >
+                {killSaving ? t.saving : killSwitch.on ? t.killSwitchTurnOff : t.killSwitchTurnOn}
+              </button>
+            )}
             {killNotice === 'save_failed' && <div className="error-banner">{t.killSwitchSaveFailed}</div>}
           </>
         )}
@@ -302,7 +194,7 @@ export function AdminSettings({ userEmail }: Props) {
                   step={1}
                   dir="ltr"
                   value={budgetDraft.platform}
-                  disabled={budgetSaving}
+                  disabled={budgetSaving || viewOnly}
                   onChange={(e) => setBudgetDraft((d) => ({ ...d, platform: e.target.value }))}
                 />
               </label>
@@ -315,16 +207,18 @@ export function AdminSettings({ userEmail }: Props) {
                   step={1}
                   dir="ltr"
                   value={budgetDraft.instance}
-                  disabled={budgetSaving}
+                  disabled={budgetSaving || viewOnly}
                   onChange={(e) => setBudgetDraft((d) => ({ ...d, instance: e.target.value }))}
                 />
               </label>
             </div>
-            <div style={{ marginTop: 8 }}>
-              <button className="btn btn-primary" disabled={budgetSaving} onClick={() => void saveBudget()}>
-                {budgetSaving ? t.saving : t.save}
-              </button>
-            </div>
+            {!viewOnly && (
+              <div style={{ marginTop: 8 }}>
+                <button className="btn btn-primary" disabled={budgetSaving} onClick={() => void saveBudget()}>
+                  {budgetSaving ? t.saving : t.save}
+                </button>
+              </div>
+            )}
             {budgetNotice === 'saved' && <div className="ok-banner">{t.llmBudgetSaved}</div>}
             {budgetNotice === 'save_failed' && <div className="error-banner">{t.llmBudgetSaveFailed}</div>}
           </>
@@ -357,17 +251,19 @@ export function AdminSettings({ userEmail }: Props) {
                     step={1}
                     dir="ltr"
                     value={timingDraft[key]}
-                    disabled={timingSaving}
+                    disabled={timingSaving || viewOnly}
                     onChange={(e) => setTimingDraft((d) => ({ ...d, [key]: e.target.value }))}
                   />
                 </label>
               ))}
             </div>
-            <div style={{ marginTop: 8 }}>
-              <button className="btn btn-primary" disabled={timingSaving} onClick={() => void saveTiming()}>
-                {timingSaving ? t.saving : t.save}
-              </button>
-            </div>
+            {!viewOnly && (
+              <div style={{ marginTop: 8 }}>
+                <button className="btn btn-primary" disabled={timingSaving} onClick={() => void saveTiming()}>
+                  {timingSaving ? t.saving : t.save}
+                </button>
+              </div>
+            )}
             {timingNotice === 'saved' && <div className="ok-banner">{t.messageTimingSaved}</div>}
             {timingNotice === 'save_failed' && (
               <div className="error-banner">{timingError ? `${t.messageTimingSaveFailed} ${timingError}` : t.messageTimingSaveFailed}</div>
@@ -392,17 +288,6 @@ export function AdminSettings({ userEmail }: Props) {
         />
       )}
       {!appLogo && appLogoNotice && <div className="error-banner">{appLogoNotice.text}</div>}
-
-      {adminRemoveConfirm && (
-        <ConfirmModal
-          title={t.adminAdminsRemove}
-          note={t.adminAdminsRemoveConfirm(adminRemoveConfirm.email)}
-          confirmLabel={t.adminAdminsRemove}
-          danger
-          onConfirm={() => revokeAdmin(adminRemoveConfirm)}
-          onClose={() => setAdminRemoveConfirm(null)}
-        />
-      )}
 
       {killConfirmOpen && (
         <ConfirmModal

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, type AnthropicKeySlot, type AnthropicKeyView, type AnthropicKeysState } from '../../api';
+import { useViewer } from '../../agents/ApiContext';
 import { formatTimestamp, formatUsd } from '../../format';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
@@ -69,6 +70,7 @@ interface KeyRowProps {
 
 function KeyRow({ userId, slot, view, otherSet, onState }: KeyRowProps) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const [value, setValue] = useState('');
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<'save' | 'check' | 'remove' | null>(null);
@@ -160,7 +162,7 @@ function KeyRow({ userId, slot, view, otherSet, onState }: KeyRowProps) {
             )}
           </span>
         )}
-        {showField && !needsMain && (
+        {showField && !needsMain && !viewOnly && (
           <form className="anthropic-key-form" onSubmit={save}>
             <input
               type="password"
@@ -206,7 +208,7 @@ function KeyRow({ userId, slot, view, otherSet, onState }: KeyRowProps) {
           </span>
         )}
       </span>
-      {view && !editing && (
+      {view && !editing && !viewOnly && (
         <span className="btn-row admin-row-actions">
           <button className="btn btn-ghost btn-small" disabled={busy !== null} onClick={check}>
             {busy === 'check' ? t.outageProbing : t.anthropicKeyCheckAgain}

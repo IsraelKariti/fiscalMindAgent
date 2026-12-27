@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, type StaffAddRefusal, type StaffEntry } from '../api';
 import { formatTimestamp } from '../format';
 import { useT } from '../i18n';
+import { useViewer } from '../agents/ApiContext';
 import { ConfirmModal } from './ConfirmModal';
 import { SettingsGroup, SettingsRow } from './SettingsUI';
 import { Spinner } from './Spinner';
@@ -14,6 +15,8 @@ import { Spinner } from './Spinner';
  */
 export function StaffSettings() {
   const { t } = useT();
+  // A read-only admin (openspec `admin-viewer-permissions`) reads the list: no add, no remove.
+  const { viewOnly } = useViewer();
   const [staff, setStaff] = useState<StaffEntry[] | null>(null);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -88,12 +91,15 @@ export function StaffSettings() {
               placeholder={t.staffEmailPlaceholder}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              disabled={busy}
+              disabled={busy || viewOnly}
+              title={viewOnly ? t.viewOnlyMarkTitle : undefined}
               required
             />
-            <button className="btn btn-primary" type="submit" disabled={busy || !email.trim()}>
-              {busy ? <Spinner /> : t.staffAddButton}
-            </button>
+            {!viewOnly && (
+              <button className="btn btn-primary" type="submit" disabled={busy || !email.trim()}>
+                {busy ? <Spinner /> : t.staffAddButton}
+              </button>
+            )}
           </form>
           {error && <div className="error-banner">{error}</div>}
         </SettingsRow>
@@ -123,9 +129,11 @@ export function StaffSettings() {
                       {t.staffNotSignedIn}
                     </span>
                   )}
-                  <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setRemoving(entry)}>
-                    {t.staffRemove}
-                  </button>
+                  {!viewOnly && (
+                    <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setRemoving(entry)}>
+                      {t.staffRemove}
+                    </button>
+                  )}
                 </span>
               }
             />

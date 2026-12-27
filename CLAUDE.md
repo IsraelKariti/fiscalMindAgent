@@ -357,3 +357,11 @@ invariants:
   `enabled=false` (admin panel or `/api/admin/accountants/:userId/agents`).
 - After pulling a migration, run `npm run db:migrate` locally; production
   runs migrations during its deploy flow.
+- A read-only admin (`users.is_admin_viewer`, `docs/agents.md` "Read-only
+  admin") may send every GET and no other request. So a new route that
+  changes data is never a GET, and a new GET that returns a credential (a
+  token, a secret, a connect link, a webhook address) is added to
+  `REFUSED_GETS` in `src/api/adminViewerAccess.ts` and to
+  `tests/adminViewerAccess.test.ts` in the same commit. Every `/admin` route
+  starts with `wrap(requireAdmin)`. A new screen control that changes data
+  hides or is disabled when `useViewer().viewOnly` is true.

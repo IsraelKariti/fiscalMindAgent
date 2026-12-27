@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ApiError, type Client } from '../api';
-import { useWorkspaceApi } from '../agents/ApiContext';
+import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import { formatPhoneForDisplay, LOCALE } from '../format';
 import { useT } from '../i18n';
 import { ConfirmModal } from './ConfirmModal';
@@ -17,9 +17,11 @@ interface Props {
  * client's consent; the server records who enabled it and when, and lets the
  * agent start using the channel.
  */
-export function WhatsAppCard({ client, onSaved, readOnly = false }: Props) {
+export function WhatsAppCard({ client, onSaved, readOnly: readOnlyClient = false }: Props) {
   const { t } = useT();
   const api = useWorkspaceApi();
+  // A read-only admin (openspec `admin-viewer-permissions`) sees the status only, like a deleted client's view.
+  const readOnly = readOnlyClient || Boolean(useViewer().viewOnly);
   // Prefill in local Israeli format; the server normalizes either form to E.164.
   const [phone, setPhone] = useState(formatPhoneForDisplay(client.wa_phone ?? client.phone ?? ''));
   const [busy, setBusy] = useState(false);

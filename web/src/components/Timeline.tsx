@@ -853,7 +853,10 @@ export function Timeline({
   // Admin-only LLM trace. The toggle exists only for an admin viewer with a
   // clientId; the accountant never sees it and the endpoint behind it
   // (requireAdmin, checked on the REAL user) refuses their session anyway.
-  const { isAdmin } = useViewer();
+  const { isAdmin, viewOnly } = useViewer();
+  // A read-only admin (openspec `admin-viewer-permissions`) reads every notice
+  // of the conversation; the controls that change it are not rendered for him.
+  const noActions = readOnly || Boolean(viewOnly);
   const traceAvailable = isAdmin && clientId !== undefined;
   const [showCalls, setShowCalls] = useState<boolean>(() => readTraceToggle('calls'));
   const [showPlannerCalls, setShowPlannerCalls] = useState<boolean>(() => readTraceToggle('plannerCalls'));
@@ -1352,7 +1355,7 @@ export function Timeline({
               scheduled bubble carries its own control; this one covers the wait
               for a reply, the quiet window and the drafting states, without
               adding a row to a timeline that must end at the last message. */}
-          {showHeaderPause({ readOnly, goalStatus, paused, hasScheduled: nextScheduled != null }) && (
+          {showHeaderPause({ readOnly: noActions, goalStatus, paused, hasScheduled: nextScheduled != null }) && (
             <button
               type="button"
               className="btn btn-ghost btn-small header-pause-btn"
@@ -1505,7 +1508,7 @@ export function Timeline({
                 {nextScheduled.reviewPending && (
                   <span className="badge badge-pending review-pending-badge">{t.reviewWaitBadge}</span>
                 )}
-                {!readOnly && pendingReview && (
+                {!noActions && pendingReview && (
                   <button
                     type="button"
                     className="btn btn-primary btn-small approve-draft-btn"
@@ -1515,7 +1518,7 @@ export function Timeline({
                     {approveBusy ? t.approvingDraft : t.reviewApprove}
                   </button>
                 )}
-                {readOnly ? null : sendFailed ? (
+                {noActions ? null : sendFailed ? (
                   <>
                     <button
                       type="button"
@@ -1601,7 +1604,7 @@ export function Timeline({
                 <span>
                   {pausedKind === 'declined' ? t.declinedNotice : pausedKind === 'overdue' ? t.overdueNotice : t.pausedLine}
                 </span>
-                {!readOnly && (
+                {!noActions && (
                   <button
                     type="button"
                     className="btn btn-ghost btn-small resume-btn"
@@ -1648,9 +1651,11 @@ export function Timeline({
                       {t.agentWaitingOpenQuestions}
                     </button>
                   )}
-                  <button type="button" className="btn btn-ghost btn-small" onClick={retryDraft} disabled={retryBusy}>
-                    {retryBusy ? t.agentWaitingWriting : t.agentWaitingWriteNow}
-                  </button>
+                  {!noActions && (
+                    <button type="button" className="btn btn-ghost btn-small" onClick={retryDraft} disabled={retryBusy}>
+                      {retryBusy ? t.agentWaitingWriting : t.agentWaitingWriteNow}
+                    </button>
+                  )}
                 </span>
               </div>
             </li>
@@ -1665,14 +1670,16 @@ export function Timeline({
                   <path d="M12 9v4M12 17h.01" />
                 </svg>
                 <span>{activity === 'failed' ? (failedReason ?? t.draftingFailed) : t.draftingStuck}</span>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-small retry-draft-btn"
-                  onClick={retryDraft}
-                  disabled={retryBusy}
-                >
-                  {retryBusy ? t.retryingDraft : t.retryDraft}
-                </button>
+                {!noActions && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-small retry-draft-btn"
+                    onClick={retryDraft}
+                    disabled={retryBusy}
+                  >
+                    {retryBusy ? t.retryingDraft : t.retryDraft}
+                  </button>
+                )}
               </div>
             </li>
           )}

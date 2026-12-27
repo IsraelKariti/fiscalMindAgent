@@ -9,6 +9,7 @@ import {
   type OrphanedWaNumber,
 } from '../../api';
 import { getAgentUI, getAgentUIIfKnown } from '../../agents/registry';
+import { useViewer } from '../../agents/ApiContext';
 import { useT } from '../../i18n';
 import { AgentConversationsCard } from './AgentConversationsCard';
 import { ConfirmModal } from '../ConfirmModal';
@@ -126,6 +127,7 @@ interface Props {
  */
 export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: Props) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const ui = getAgentUI(agentType);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -343,7 +345,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
             <h2>{instance?.name ?? t[ui.nameKey]}</h2>
             {instance?.enabled && <span className="badge badge-success">{t.activeBadge}</span>}
           </div>
-          {agentInfo && (
+          {agentInfo && !viewOnly && (
             <button className="btn btn-ghost btn-small" disabled={busy} onClick={toggleEnabled}>
               {instance?.enabled ? t.adminAgentDisable : t.adminAgentEnable}
             </button>
@@ -371,38 +373,40 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
               </div>
             )}
 
-            <div className="wa-action-row">
-              <span className="doc-text">
-                <span className="doc-name">
-                  {instance.emailAddress ? t.adminAgentEmailChange : t.adminAgentEmailAssign}
+            {!viewOnly && (
+              <div className="wa-action-row">
+                <span className="doc-text">
+                  <span className="doc-name">
+                    {instance.emailAddress ? t.adminAgentEmailChange : t.adminAgentEmailAssign}
+                  </span>
+                  <span className="doc-desc muted">
+                    {instance.emailAddress ? t.adminAgentEmailChangeDesc : t.adminAgentEmailAssignDesc}
+                  </span>
                 </span>
-                <span className="doc-desc muted">
-                  {instance.emailAddress ? t.adminAgentEmailChangeDesc : t.adminAgentEmailAssignDesc}
+                <span className="wa-manual-entry" dir="ltr">
+                  <input
+                    dir="ltr"
+                    aria-label={t.adminAgentEmailTitle}
+                    placeholder={instance.suggestedEmailLocalPart ?? ''}
+                    value={emailLocalPart}
+                    disabled={busy}
+                    onChange={(e) => setEmailLocalPart(e.target.value)}
+                  />
+                  <span className="muted">@{agentInfo?.emailDomain}</span>
+                  <button
+                    className="btn btn-ghost btn-small"
+                    disabled={
+                      busy ||
+                      !emailLocalPart.trim() ||
+                      `${emailLocalPart.trim().toLowerCase()}@${agentInfo?.emailDomain}` === instance.emailAddress
+                    }
+                    onClick={() => (instance.emailAddress ? setConfirmingEmailChange(true) : setConfirmingEmailAssign(true))}
+                  >
+                    {t.adminAgentEmailSave}
+                  </button>
                 </span>
-              </span>
-              <span className="wa-manual-entry" dir="ltr">
-                <input
-                  dir="ltr"
-                  aria-label={t.adminAgentEmailTitle}
-                  placeholder={instance.suggestedEmailLocalPart ?? ''}
-                  value={emailLocalPart}
-                  disabled={busy}
-                  onChange={(e) => setEmailLocalPart(e.target.value)}
-                />
-                <span className="muted">@{agentInfo?.emailDomain}</span>
-                <button
-                  className="btn btn-ghost btn-small"
-                  disabled={
-                    busy ||
-                    !emailLocalPart.trim() ||
-                    `${emailLocalPart.trim().toLowerCase()}@${agentInfo?.emailDomain}` === instance.emailAddress
-                  }
-                  onClick={() => (instance.emailAddress ? setConfirmingEmailChange(true) : setConfirmingEmailAssign(true))}
-                >
-                  {t.adminAgentEmailSave}
-                </button>
-              </span>
-            </div>
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -417,34 +421,36 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
               {instance.taxYear ?? agentInfo?.defaultTaxYear}
             </div>
 
-            <div className="wa-action-row">
-              <span className="doc-text">
-                <span className="doc-name">{t.adminAgentTaxYearChange}</span>
-                <span className="doc-desc muted">{t.adminAgentTaxYearChangeDesc}</span>
-              </span>
-              <span className="wa-manual-entry" dir="ltr">
-                <span className="tax-year-dropdown">
-                  <Dropdown
-                    value={taxYearInput !== null ? String(taxYearInput) : ''}
-                    options={taxYearOptions(instance.taxYear ?? agentInfo?.defaultTaxYear ?? null)}
-                    onChange={(v) => setTaxYearInput(Number(v))}
-                  />
+            {!viewOnly && (
+              <div className="wa-action-row">
+                <span className="doc-text">
+                  <span className="doc-name">{t.adminAgentTaxYearChange}</span>
+                  <span className="doc-desc muted">{t.adminAgentTaxYearChangeDesc}</span>
                 </span>
-                <button
-                  className="btn btn-ghost btn-small"
-                  disabled={
-                    busy ||
-                    taxYearInput === null ||
-                    taxYearInput === (instance.taxYear ?? agentInfo?.defaultTaxYear)
-                  }
-                  onClick={() =>
-                    run(() => api.adminSetAgentTaxYear(instance.id, taxYearInput!), t.adminAgentTaxYearSaveFailed)
-                  }
-                >
-                  {t.adminAgentEmailSave}
-                </button>
-              </span>
-            </div>
+                <span className="wa-manual-entry" dir="ltr">
+                  <span className="tax-year-dropdown">
+                    <Dropdown
+                      value={taxYearInput !== null ? String(taxYearInput) : ''}
+                      options={taxYearOptions(instance.taxYear ?? agentInfo?.defaultTaxYear ?? null)}
+                      onChange={(v) => setTaxYearInput(Number(v))}
+                    />
+                  </span>
+                  <button
+                    className="btn btn-ghost btn-small"
+                    disabled={
+                      busy ||
+                      taxYearInput === null ||
+                      taxYearInput === (instance.taxYear ?? agentInfo?.defaultTaxYear)
+                    }
+                    onClick={() =>
+                      run(() => api.adminSetAgentTaxYear(instance.id, taxYearInput!), t.adminAgentTaxYearSaveFailed)
+                    }
+                  >
+                    {t.adminAgentEmailSave}
+                  </button>
+                </span>
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -459,31 +465,33 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
               {t.adminAgentWindowDays(instance.collectionWindowDays ?? 14)}
             </div>
 
-            <div className="wa-action-row">
-              <span className="doc-text">
-                <span className="doc-name">{t.adminAgentWindowChange}</span>
-                <span className="doc-desc muted">{t.adminAgentWindowChangeDesc}</span>
-              </span>
-              <span className="wa-manual-entry" dir="ltr">
-                <input
-                  type="number"
-                  min={1}
-                  max={365}
-                  value={windowInput}
-                  onChange={(e) => setWindowInput(e.target.value)}
-                  aria-label={t.adminAgentWindowTitle}
-                />
-                <button
-                  className="btn btn-ghost btn-small"
-                  disabled={busy || !windowValid || windowDays === (instance.collectionWindowDays ?? 14)}
-                  onClick={() =>
-                    run(() => api.adminSetAgentCollectionWindow(instance.id, windowDays!), t.adminAgentWindowSaveFailed)
-                  }
-                >
-                  {t.adminAgentEmailSave}
-                </button>
-              </span>
-            </div>
+            {!viewOnly && (
+              <div className="wa-action-row">
+                <span className="doc-text">
+                  <span className="doc-name">{t.adminAgentWindowChange}</span>
+                  <span className="doc-desc muted">{t.adminAgentWindowChangeDesc}</span>
+                </span>
+                <span className="wa-manual-entry" dir="ltr">
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={windowInput}
+                    onChange={(e) => setWindowInput(e.target.value)}
+                    aria-label={t.adminAgentWindowTitle}
+                  />
+                  <button
+                    className="btn btn-ghost btn-small"
+                    disabled={busy || !windowValid || windowDays === (instance.collectionWindowDays ?? 14)}
+                    onClick={() =>
+                      run(() => api.adminSetAgentCollectionWindow(instance.id, windowDays!), t.adminAgentWindowSaveFailed)
+                    }
+                  >
+                    {t.adminAgentEmailSave}
+                  </button>
+                </span>
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -521,13 +529,15 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                   </span>
                   <span className="doc-desc muted">{t.adminFirstMessageApprovalDesc}</span>
                 </span>
-                <button
-                  className="btn btn-ghost btn-small"
-                  disabled={busy}
-                  onClick={() => setConfirmingFirstMessageApproval(true)}
-                >
-                  {instance.firstMessageApproval === false ? t.adminFirstMessageApprovalEnable : t.adminFirstMessageApprovalDisable}
-                </button>
+                {!viewOnly && (
+                  <button
+                    className="btn btn-ghost btn-small"
+                    disabled={busy}
+                    onClick={() => setConfirmingFirstMessageApproval(true)}
+                  >
+                    {instance.firstMessageApproval === false ? t.adminFirstMessageApprovalEnable : t.adminFirstMessageApprovalDisable}
+                  </button>
+                )}
               </div>
             )}
 
@@ -539,13 +549,15 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                 </span>
                 <span className="doc-desc muted">{t.adminReviewModeDesc}</span>
               </span>
-              <button
-                className="btn btn-ghost btn-small"
-                disabled={busy}
-                onClick={() => setConfirmingReviewMode(true)}
-              >
-                {instance.reviewMode ? t.adminReviewModeDisable : t.adminReviewModeEnable}
-              </button>
+              {!viewOnly && (
+                <button
+                  className="btn btn-ghost btn-small"
+                  disabled={busy}
+                  onClick={() => setConfirmingReviewMode(true)}
+                >
+                  {instance.reviewMode ? t.adminReviewModeDisable : t.adminReviewModeEnable}
+                </button>
+              )}
             </div>
 
             <div className="wa-action-row danger">
@@ -556,13 +568,15 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                 </span>
                 <span className="doc-desc muted">{t.adminAgentPauseDesc}</span>
               </span>
-              <button
-                className={`btn btn-ghost btn-small ${instance.adminPaused ? '' : 'danger-action'}`}
-                disabled={busy}
-                onClick={() => setConfirmingAdminPause(true)}
-              >
-                {instance.adminPaused ? t.adminAgentResume : t.adminAgentPause}
-              </button>
+              {!viewOnly && (
+                <button
+                  className={`btn btn-ghost btn-small ${instance.adminPaused ? '' : 'danger-action'}`}
+                  disabled={busy}
+                  onClick={() => setConfirmingAdminPause(true)}
+                >
+                  {instance.adminPaused ? t.adminAgentResume : t.adminAgentPause}
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -630,107 +644,115 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                     )}
                   </div>
                 )}
-                <div className="wa-action-row">
-                  <span className="doc-text">
-                    <span className="doc-name">{t.adminWaDetachAction}</span>
-                    <span className="doc-desc muted">{t.adminWaDetachDesc}</span>
-                  </span>
-                  <button
-                    className="btn btn-ghost btn-small"
-                    disabled={busy}
-                    onClick={() => run(() => api.adminDeleteWaSender(instance.id), t.adminWaNumberSaveFailed)}
-                  >
-                    {t.adminWaDetachAction}
-                  </button>
-                </div>
-                <div className="wa-action-row danger">
-                  <span className="doc-text">
-                    <span className="doc-name">{t.adminWaNumberRelease}</span>
-                    <span className="doc-desc muted">{t.adminWaNumberReleaseTitle}</span>
-                  </span>
-                  <button
-                    className="btn btn-ghost btn-small danger-action"
-                    disabled={busy}
-                    onClick={() => setConfirmingRelease(true)}
-                  >
-                    {releasing ? (
-                      <>
-                        <Spinner />
-                        {t.adminWaNumberReleasing}
-                      </>
-                    ) : (
-                      t.adminWaNumberRelease
-                    )}
-                  </button>
-                </div>
+                {!viewOnly && (
+                  <>
+                    <div className="wa-action-row">
+                      <span className="doc-text">
+                        <span className="doc-name">{t.adminWaDetachAction}</span>
+                        <span className="doc-desc muted">{t.adminWaDetachDesc}</span>
+                      </span>
+                      <button
+                        className="btn btn-ghost btn-small"
+                        disabled={busy}
+                        onClick={() => run(() => api.adminDeleteWaSender(instance.id), t.adminWaNumberSaveFailed)}
+                      >
+                        {t.adminWaDetachAction}
+                      </button>
+                    </div>
+                    <div className="wa-action-row danger">
+                      <span className="doc-text">
+                        <span className="doc-name">{t.adminWaNumberRelease}</span>
+                        <span className="doc-desc muted">{t.adminWaNumberReleaseTitle}</span>
+                      </span>
+                      <button
+                        className="btn btn-ghost btn-small danger-action"
+                        disabled={busy}
+                        onClick={() => setConfirmingRelease(true)}
+                      >
+                        {releasing ? (
+                          <>
+                            <Spinner />
+                            {t.adminWaNumberReleasing}
+                          </>
+                        ) : (
+                          t.adminWaNumberRelease
+                        )}
+                      </button>
+                    </div>
+                  </>
+                )}
               </>
             ) : (
               <>
-                <p className="muted">{t.adminWaAssignLead}</p>
+                <p className="muted">{viewOnly ? t.adminWaNumberNone : t.adminWaAssignLead}</p>
                 {orphansError && <div className="error-banner">{orphansError}</div>}
 
-                <div className="wa-action-row">
-                  <span className="doc-text">
-                    <span className="doc-name">{t.adminWaPoolButton}</span>
-                    <span className="doc-desc muted">
-                      {orphans === null
-                        ? t.loading
-                        : orphans.length === 0
-                          ? t.adminWaOptionPoolEmpty
-                          : t.adminWaOptionPoolDesc(orphans.length)}
-                    </span>
-                  </span>
-                  <button
-                    className="btn btn-ghost btn-small"
-                    disabled={busy || orphans?.length === 0}
-                    onClick={() => setPoolPicking(true)}
-                  >
-                    {t.adminWaPoolSelect}
-                  </button>
-                </div>
+                {!viewOnly && (
+                  <>
+                    <div className="wa-action-row">
+                      <span className="doc-text">
+                        <span className="doc-name">{t.adminWaPoolButton}</span>
+                        <span className="doc-desc muted">
+                          {orphans === null
+                            ? t.loading
+                            : orphans.length === 0
+                              ? t.adminWaOptionPoolEmpty
+                              : t.adminWaOptionPoolDesc(orphans.length)}
+                        </span>
+                      </span>
+                      <button
+                        className="btn btn-ghost btn-small"
+                        disabled={busy || orphans?.length === 0}
+                        onClick={() => setPoolPicking(true)}
+                      >
+                        {t.adminWaPoolSelect}
+                      </button>
+                    </div>
 
-                <div className="wa-action-row">
-                  <span className="doc-text">
-                    <span className="doc-name">{t.adminWaNumberBuy}</span>
-                    <span className="doc-desc muted">{t.adminWaOptionBuyDesc}</span>
-                  </span>
-                  <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setConfirmingBuy(true)}>
-                    {buying ? (
-                      <>
-                        <Spinner />
-                        {t.adminWaNumberBuying}
-                      </>
-                    ) : (
-                      t.adminWaNumberBuy
-                    )}
-                  </button>
-                </div>
+                    <div className="wa-action-row">
+                      <span className="doc-text">
+                        <span className="doc-name">{t.adminWaNumberBuy}</span>
+                        <span className="doc-desc muted">{t.adminWaOptionBuyDesc}</span>
+                      </span>
+                      <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setConfirmingBuy(true)}>
+                        {buying ? (
+                          <>
+                            <Spinner />
+                            {t.adminWaNumberBuying}
+                          </>
+                        ) : (
+                          t.adminWaNumberBuy
+                        )}
+                      </button>
+                    </div>
 
-                <div className="wa-action-row">
-                  <span className="doc-text">
-                    <span className="doc-name">{t.adminWaOptionManualTitle}</span>
-                    <span className="doc-desc muted">{t.adminWaOptionManualDesc}</span>
-                  </span>
-                  <span className="wa-manual-entry">
-                    <input
-                      dir="ltr"
-                      aria-label={t.adminWaNumberLabel}
-                      placeholder="+15551234567"
-                      value={manualNumber}
-                      disabled={busy}
-                      onChange={(e) => setManualNumber(e.target.value)}
-                    />
-                    <button
-                      className="btn btn-ghost btn-small"
-                      disabled={busy || !manualNumber.trim()}
-                      onClick={() =>
-                        run(() => api.adminSetWaSender(instance.id, manualNumber.trim()), t.adminWaNumberSaveFailed)
-                      }
-                    >
-                      {t.adminWaNumberSave}
-                    </button>
-                  </span>
-                </div>
+                    <div className="wa-action-row">
+                      <span className="doc-text">
+                        <span className="doc-name">{t.adminWaOptionManualTitle}</span>
+                        <span className="doc-desc muted">{t.adminWaOptionManualDesc}</span>
+                      </span>
+                      <span className="wa-manual-entry">
+                        <input
+                          dir="ltr"
+                          aria-label={t.adminWaNumberLabel}
+                          placeholder="+15551234567"
+                          value={manualNumber}
+                          disabled={busy}
+                          onChange={(e) => setManualNumber(e.target.value)}
+                        />
+                        <button
+                          className="btn btn-ghost btn-small"
+                          disabled={busy || !manualNumber.trim()}
+                          onClick={() =>
+                            run(() => api.adminSetWaSender(instance.id, manualNumber.trim()), t.adminWaNumberSaveFailed)
+                          }
+                        >
+                          {t.adminWaNumberSave}
+                        </button>
+                      </span>
+                    </div>
+                  </>
+                )}
               </>
             )}
           </div>

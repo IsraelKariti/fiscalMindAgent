@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Message, TeamQuestion } from '../api';
-import { useWorkspaceApi } from '../agents/ApiContext';
+import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import { formatTimestamp } from '../format';
 import { useT } from '../i18n';
 
@@ -16,7 +16,7 @@ export function TeamQuestionsTab({
   clientId,
   questions,
   messages,
-  readOnly,
+  readOnly: readOnlyClient,
   onFocusMessage,
   onClosed,
 }: {
@@ -28,6 +28,8 @@ export function TeamQuestionsTab({
   onClosed: () => Promise<void>;
 }) {
   const { t } = useT();
+  // A read-only admin (openspec `admin-viewer-permissions`) reads the questions and closes none.
+  const readOnly = readOnlyClient || Boolean(useViewer().viewOnly);
   const open = questions.filter((q) => q.closedAt === null).length;
   // One question: its time sits in the header and its card repeats neither the
   // time nor the chip. Several questions: each card keeps its own.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { api, ApiError, type AgentInstance, type AgentTypeEmailInfo } from '../../api';
+import { useViewer } from '../../agents/ApiContext';
 import { getAgentUI, getAllAgentUIs } from '../../agents/registry';
 import { formatTimestamp, formatUsd, LOCALE } from '../../format';
 import { useT } from '../../i18n';
@@ -27,6 +28,7 @@ interface Props {
  */
 export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmingRevoke, setConfirmingRevoke] = useState(false);
@@ -168,7 +170,7 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
                 {busy ? t.justAMoment : t.enterAccount}
               </button>
             )}
-            {!row.whitelisted && (
+            {!row.whitelisted && !viewOnly && (
               <button className="btn btn-primary btn-small" disabled={busy} onClick={() => setNameModal('activate')}>
                 {t.activate}
               </button>
@@ -187,7 +189,7 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
             <dt>{t.hebrewNameLabel}</dt>
             <dd className="detail-copy-row">
               {row.hebrewName ?? <span className="muted">{t.hebrewNameNotSet}</span>}
-              {row.whitelisted && (
+              {row.whitelisted && !viewOnly && (
                 <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setNameModal('edit')}>
                   {t.edit}
                 </button>
@@ -243,7 +245,7 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
             <div>
               <h2>{t.adminAgentsTitle}</h2>
             </div>
-            {agentInfo && addableTypes.length > 0 && (
+            {agentInfo && addableTypes.length > 0 && !viewOnly && (
               <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setAddingAgent(true)}>
                 {t.adminAddAgent}
               </button>
@@ -371,23 +373,25 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
         </section>
       )}
 
-      <section className="card danger-zone">
-        <h3>{t.adminDangerZone}</h3>
-        {row.whitelisted && (
+      {!viewOnly && (
+        <section className="card danger-zone">
+          <h3>{t.adminDangerZone}</h3>
+          {row.whitelisted && (
+            <div className="danger-zone-row">
+              <p className="muted">{t.adminRevokeDesc}</p>
+              <button className="btn btn-ghost btn-small danger-action" disabled={busy} onClick={() => setConfirmingRevoke(true)}>
+                {t.revokeAccess}
+              </button>
+            </div>
+          )}
           <div className="danger-zone-row">
-            <p className="muted">{t.adminRevokeDesc}</p>
-            <button className="btn btn-ghost btn-small danger-action" disabled={busy} onClick={() => setConfirmingRevoke(true)}>
-              {t.revokeAccess}
+            <p className="muted">{t.adminDeleteDesc}</p>
+            <button className="btn btn-ghost btn-small danger-action" disabled={busy} onClick={() => setConfirmingDelete(true)}>
+              {t.deleteAccountTitle}
             </button>
           </div>
-        )}
-        <div className="danger-zone-row">
-          <p className="muted">{t.adminDeleteDesc}</p>
-          <button className="btn btn-ghost btn-small danger-action" disabled={busy} onClick={() => setConfirmingDelete(true)}>
-            {t.deleteAccountTitle}
-          </button>
-        </div>
-      </section>
+        </section>
+      )}
 
       <p className="muted admin-detail-note">{t.adminDetailNote}</p>
 

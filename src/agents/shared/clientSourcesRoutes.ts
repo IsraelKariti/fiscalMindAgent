@@ -52,7 +52,9 @@ export function registerClientSourceRoutes(
         googleConnected: googleToken !== null,
         // Manual-kickoff agents: the per-instance webhook URL the accountant
         // pastes into a monday Webhooks recipe to start a row's conversation.
-        ...(getAgentTypeIfKnown(req.agentInstance!.agent_type)?.manualKickoff
+        // Its token starts a client's conversation, so a read-only admin who
+        // views as the accountant does not receive it (openspec `admin-viewer-permissions`).
+        ...(getAgentTypeIfKnown(req.agentInstance!.agent_type)?.manualKickoff && !req.adminViewOnly
           ? { kickoffWebhookUrl: kickoffWebhookUrl(req.agentInstance!.id) }
           : {}),
       });

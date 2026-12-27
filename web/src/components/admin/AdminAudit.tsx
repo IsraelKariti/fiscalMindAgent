@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useViewer } from '../../agents/ApiContext';
 import { api, type AnomalyAlert, type AuditEvent } from '../../api';
 import { LOCALE } from '../../format';
 import { useT } from '../../i18n';
@@ -30,6 +31,7 @@ function detailSummary(detail: Record<string, unknown>): string {
  */
 export function AdminAudit() {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const [days, setDays] = useState<RangeDays>(7);
   const [events, setEvents] = useState<AuditEvent[] | null>(null);
   const [alerts, setAlerts] = useState<AnomalyAlert[] | null>(null);
@@ -106,9 +108,11 @@ export function AdminAudit() {
             <span className="muted" dir="ltr">
               {formatWhen(a.createdAt)}
             </span>
-            <button className="btn btn-small" disabled={ackingId === a.id} onClick={() => ack(a.id)}>
-              {ackingId === a.id ? t.auditAcking : t.auditAckButton}
-            </button>
+            {!viewOnly && (
+              <button className="btn btn-small" disabled={ackingId === a.id} onClick={() => ack(a.id)}>
+                {ackingId === a.id ? t.auditAcking : t.auditAckButton}
+              </button>
+            )}
           </div>
         ))}
         {ackedAlerts.length > 0 && (

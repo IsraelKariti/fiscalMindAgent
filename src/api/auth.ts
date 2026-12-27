@@ -9,6 +9,8 @@ import * as users from '../db/queries/users.js';
 import * as whitelist from '../db/queries/whitelist.js';
 import { recordAudit } from '../audit/audit.js';
 import { logger } from '../util/logger.js';
+import { adminLevelOf, type AdminLevel } from './adminLevel.js';
+import { adminViewerMayRequest } from './adminViewerAccess.js';
 import { evaluateImpersonationCookie, type ImpersonationCookieState } from './impersonationCookie.js';
 import { verifyMondayLinkToken } from './mondayAuth.js';
 import { READ_ONLY_ERROR, viewerMayRequest } from './viewerAccess.js';
@@ -28,6 +30,20 @@ declare global {
        * workspace (viewerReadOnlyGate). Undefined for everyone else.
        */
       viewerRole?: 'viewer';
+      /**
+       * The admin level of the REAL signed-in user (openspec
+       * `admin-viewer-permissions`). Set by requireAuth while a view-as
+       * session is active and by requireAdmin on admin routes; undefined on
+       * every other request.
+       */
+      adminLevel?: AdminLevel;
+      /**
+       * True when this request is served to a read-only admin AS a read-only
+       * admin: on an admin route, or while he views as an accountant. Never in
+       * his own workspace. A handler that returns a credential next to other
+       * data leaves the credential out when this is set.
+       */
+      adminViewOnly?: boolean;
     }
   }
 }
@@ -168,10 +184,14 @@ function sessionUserId(req: Request): string | null {
   return userId;
 }
 
-function setSessionCookie(res: Response, userId: string): void {
+/** The signed value of a session cookie for a user. Exported for the database tests of the access rules. */
+export function sessionCookieValue(userId: string): string {
   const expiresAt = String(Date.now() + SESSION_TTL_MS);
-  const value = `${userId}.${expiresAt}.${sign(`${userId}.${expiresAt}`)}`;
-  res.cookie(SESSION_COOKIE, value, {
+  return `${userId}.${expiresAt}.${sign(`${userId}.${expiresAt}`)}`;
+}
+
+function setSessionCookie(res: Response, userId: string): void {
+  res.cookie(SESSION_COOKIE, sessionCookieValue(userId), {
     httpOnly: true,
     sameSite: 'lax',
     secure: env.APP_BASE_URL.startsWith('https://'),
@@ -182,13 +202,18 @@ function setSessionCookie(res: Response, userId: string): void {
 
 /**
  * Impersonation cookie format: <adminUserId>.<targetUserId>.<expiresAtMs>.<hmac of the first three>.
- * Admin status is checked when the cookie is issued (POST /api/admin/impersonate); at request time
- * the cookie only takes effect when its adminUserId matches the real session user.
+ * The admin level is checked when the cookie is issued (POST /api/admin/impersonate) AND on every
+ * request made under it (requireAuth): the cookie only takes effect when its adminUserId matches the
+ * real session user and that user still holds an admin level.
  */
-export function setImpersonationCookie(res: Response, adminUserId: string, targetUserId: string): void {
+export function impersonationCookieValue(adminUserId: string, targetUserId: string): string {
   const expiresAt = String(Date.now() + IMPERSONATION_IDLE_MS);
   const payload = `${adminUserId}.${targetUserId}.${expiresAt}`;
-  res.cookie(IMPERSONATION_COOKIE, `${payload}.${sign(payload)}`, {
+  return `${payload}.${sign(payload)}`;
+}
+
+export function setImpersonationCookie(res: Response, adminUserId: string, targetUserId: string): void {
+  res.cookie(IMPERSONATION_COOKIE, impersonationCookieValue(adminUserId, targetUserId), {
     httpOnly: true,
     sameSite: 'lax',
     secure: env.APP_BASE_URL.startsWith('https://'),
@@ -363,7 +388,8 @@ export interface UserAccess {
  * someone is never a viewer).
  */
 export async function resolveAccess(user: UserRow, opts: { allowViewer?: boolean } = {}): Promise<UserAccess> {
-  if (user.is_admin || (await whitelist.isWhitelisted(user.email))) {
+  // Any admin level (full or read-only) may in, like an activated accountant.
+  if (adminLevelOf(user) !== 'none' || (await whitelist.isWhitelisted(user.email))) {
     return { whitelisted: true, role: 'accountant' };
   }
   if (opts.allowViewer === false) return { whitelisted: false, role: 'accountant' };
@@ -398,10 +424,14 @@ export const me: RequestHandler = async (req, res) => {
     return;
   }
 
+  const adminLevel = adminLevelOf(user);
   let impersonating: { id: string; email: string; name: string | null } | null = null;
   if (identity.effectiveUserId !== identity.realUserId) {
     const target = await users.getById(identity.effectiveUserId);
-    if (target) {
+    if (adminLevel === 'none') {
+      // The admin level was taken away while a view-as session was open: the session is over.
+      clearImpersonationCookie(res);
+    } else if (target) {
       impersonating = { id: target.id, email: target.email, name: target.name };
     } else {
       // Impersonated user was deleted — drop the impersonation.
@@ -414,7 +444,13 @@ export const me: RequestHandler = async (req, res) => {
   res.json({
     authenticated: true,
     user: { id: user.id, email: user.email, name: user.name, pictureUrl: user.picture_url },
+    // isAdmin = full admin only. adminLevel also names the read-only admin
+    // (openspec `admin-viewer-permissions`); ownWorkspace says that the person
+    // is an activated accountant in his own right, so a read-only admin can be
+    // offered his own workspace next to the admin panel.
     isAdmin: user.is_admin,
+    adminLevel,
+    ownWorkspace: adminLevel !== 'full' && (await whitelist.isWhitelisted(user.email)),
     ...access,
     // Non-null on non-production stacks — the GUI shows an environment banner.
     envName: env.ENV_NAME ?? null,
@@ -422,13 +458,56 @@ export const me: RequestHandler = async (req, res) => {
   });
 };
 
-export const requireAuth: RequestHandler = (req, res, next) => {
+export const requireAuth: RequestHandler = async (req, res, next) => {
+  try {
+    await authenticate(req, res, next);
+  } catch (err) {
+    next(err);
+  }
+};
+
+async function authenticate(req: Request, res: Response, next: () => void): Promise<void> {
   const identity = resolveIdentity(req);
   if (!identity) {
     res.status(401).json({ error: 'Not authenticated.' });
     return;
   }
   const { impersonation } = identity;
+  let effectiveUserId = identity.effectiveUserId;
+  if (impersonation.state === 'active') {
+    // A view-as session needs a CURRENT admin level (openspec
+    // `admin-impersonation`): the cookie alone is not enough, or a person whose
+    // admin level was taken away would keep the session, with the right to
+    // change data, for as long as he keeps using it.
+    req.adminLevel = adminLevelOf(await users.getById(identity.realUserId));
+    if (req.adminLevel === 'none') {
+      clearImpersonationCookie(res);
+      const revokedCookie = readCookie(req, IMPERSONATION_COOKIE) ?? '';
+      if (!auditedExpiredCookies.has(revokedCookie)) {
+        if (auditedExpiredCookies.size >= 500) auditedExpiredCookies.clear();
+        auditedExpiredCookies.add(revokedCookie);
+        recordAudit({
+          actorType: 'admin',
+          action: 'admin.impersonation_expired',
+          actorUserId: identity.realUserId,
+          targetType: 'user',
+          targetId: impersonation.targetUserId,
+          detail: { reason: 'admin_access_removed' },
+        });
+        logger.warn('impersonation ended: the admin level was removed', {
+          adminUserId: identity.realUserId,
+          targetUserId: impersonation.targetUserId,
+        });
+      }
+      // The admin panel is answered under his own identity (requireAdmin then
+      // refuses it); everything else must not be served at all.
+      if (!req.path.startsWith('/admin/')) {
+        res.status(409).json({ error: 'The view-as session ended.', code: 'impersonation_ended' });
+        return;
+      }
+      effectiveUserId = identity.realUserId;
+    }
+  }
   if (impersonation.state === 'expired') {
     clearImpersonationCookie(res);
     // The workspace fires its requests in parallel, so several carry the same
@@ -447,7 +526,12 @@ export const requireAuth: RequestHandler = (req, res, next) => {
       });
       logger.info('impersonation expired', { adminUserId: identity.realUserId, targetUserId: impersonation.targetUserId });
     }
-  } else if (impersonation.state === 'active' && impersonation.refresh && countsAsActivity(req)) {
+  } else if (
+    impersonation.state === 'active' &&
+    effectiveUserId !== identity.realUserId &&
+    impersonation.refresh &&
+    countsAsActivity(req)
+  ) {
     setImpersonationCookie(res, identity.realUserId, impersonation.targetUserId);
   }
   // A workspace that still believes it is viewing as someone must never be
@@ -455,12 +539,32 @@ export const requireAuth: RequestHandler = (req, res, next) => {
   // exit in another tab; another accountant's after a switch). The admin panel
   // is exempt so a new session can be started.
   const declared = declaredViewAs(req);
-  if (declared && declared !== identity.effectiveUserId && !req.path.startsWith('/admin/')) {
+  if (declared && declared !== effectiveUserId && !req.path.startsWith('/admin/')) {
     res.status(409).json({ error: 'The view-as session ended.', code: 'impersonation_ended' });
     return;
   }
-  req.userId = identity.effectiveUserId;
+  req.userId = effectiveUserId;
   req.realUserId = identity.realUserId;
+  next();
+}
+
+/**
+ * The read-only admin while he views as an accountant (openspec
+ * `admin-viewer-permissions`): every request under the session is checked
+ * against the rule of adminViewerAccess.ts, on the workspace, the account
+ * routes and the admin panel alike. Runs right after requireAuth, before the
+ * staff viewer is resolved, so differing ids here can only mean a view-as
+ * session. It never acts in his own workspace (the ids are equal there), so as
+ * an accountant in his own right he can do everything an accountant can.
+ */
+export const adminViewerGate: RequestHandler = (req, res, next) => {
+  if (req.realUserId !== req.userId && req.adminLevel === 'viewer') {
+    req.adminViewOnly = true;
+    if (!adminViewerMayRequest(req.method, req.path)) {
+      res.status(403).json(READ_ONLY_ERROR);
+      return;
+    }
+  }
   next();
 };
 
@@ -480,7 +584,7 @@ export const resolveStaffViewer: RequestHandler = async (req, res, next) => {
       return;
     }
     const user = await users.getById(req.realUserId!);
-    if (!user || user.is_admin || (await whitelist.isWhitelisted(user.email))) {
+    if (!user || adminLevelOf(user) !== 'none' || (await whitelist.isWhitelisted(user.email))) {
       next();
       return;
     }
@@ -505,7 +609,8 @@ export const viewerReadOnlyGate: RequestHandler = (req, res, next) => {
 };
 
 /**
- * Paid-access gate, keyed on the REAL signed-in user: admins always pass (which
+ * Paid-access gate, keyed on the REAL signed-in user: admins of either level
+ * (full or read-only) always pass (which
  * also covers impersonating a not-yet-whitelisted accountant); everyone else
  * needs their email in whitelisted_emails. Runs after requireAuth. A staff
  * viewer (resolveStaffViewer) passes on the strength of the staff row.
@@ -517,7 +622,7 @@ export const requireWhitelisted: RequestHandler = async (req, res, next) => {
       return;
     }
     const user = await users.getById(req.realUserId!);
-    if (user && (user.is_admin || (await whitelist.isWhitelisted(user.email)))) {
+    if (user && (adminLevelOf(user) !== 'none' || (await whitelist.isWhitelisted(user.email)))) {
       next();
       return;
     }

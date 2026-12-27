@@ -8842,3 +8842,106 @@ div.llm-query-item > .llm-query-item-text {
 .llm-call-fold-body .llm-pane-wrap {
   margin: 0;
 }
+
+/* The permissions screen (openspec `admin-viewer-permissions`): one card per
+   person over the full width, a line per kind of access he holds. */
+.permissions-screen,
+.permission-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.permission-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.permission-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.permission-card-head h3 {
+  margin: 0;
+}
+
+.permission-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.permission-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.permission-line-kind {
+  font-weight: 700;
+  margin-inline-end: 8px;
+}
+
+.permission-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.permission-level .seg-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.permission-level .seg-option.seg-active:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.permission-hint {
+  margin: 0;
+  font-size: 13px;
+}
+
+.permission-add-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.permission-add-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.permission-more {
+  align-self: center;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--info);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.link-button:hover {
+  color: var(--text);
+}

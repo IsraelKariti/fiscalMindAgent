@@ -191,3 +191,10 @@ test('the checks screen of a model has its own address, with and without an open
   // A call id still opens a call.
   assert.deepEqual(parseHash('#/compare/f956f701-9637-4b87-b619-02f338b10925'), { screen: 'compare', callId: 'f956f701-9637-4b87-b619-02f338b10925' });
 });
+
+// openspec `admin-viewer-permissions`: the permissions screen has its own address.
+
+test('the permissions screen has its own address', () => {
+  assert.equal(routeHash({ screen: 'permissions' }), '#/permissions');
+  assert.deepEqual(parseHash('#/permissions'), { screen: 'permissions' });
+});

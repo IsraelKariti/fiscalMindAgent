@@ -39,6 +39,13 @@ export function useClientsRefresh(): () => void {
 export interface Viewer {
   isAdmin: boolean;
   readOnly: boolean;
+  /**
+   * True for a read-only admin (openspec `admin-viewer-permissions`), in the
+   * admin panel and in a workspace he views as an accountant: he sees
+   * everything and every control that changes data hides or is disabled. The
+   * server refuses the change regardless. Never true in his own workspace.
+   */
+  viewOnly?: boolean;
 }
 
 const ViewerContext = createContext<Viewer>({ isAdmin: false, readOnly: false });

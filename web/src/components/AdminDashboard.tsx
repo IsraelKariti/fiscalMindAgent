@@ -10,6 +10,7 @@ import { AdminCompare } from './admin/AdminCompare';
 import { AdminLlmCalls } from './admin/AdminLlmCalls';
 import { AdminLlmStages } from './admin/AdminLlmStages';
 import { AdminOverview } from './admin/AdminOverview';
+import { AdminPermissions } from './admin/AdminPermissions';
 import { AdminReview } from './admin/AdminReview';
 import { AdminSettings } from './admin/AdminSettings';
 import { AdminSiteAccess } from './admin/AdminSiteAccess';
@@ -25,6 +26,12 @@ import { buildAccountantRows, type AccountantRow } from './admin/shared';
 
 interface Props {
   userEmail: string | null;
+  /** The signed-in admin: the permissions screen does not let a person change his own admin level. */
+  userId: string | null;
+  /** A read-only admin (openspec `admin-viewer-permissions`): the fixed "view only" mark shows on every screen. */
+  viewOnly: boolean;
+  /** Set for a read-only admin who is also an accountant: opens his own workspace. */
+  onOpenMyWorkspace?: () => void;
   onLogout: () => void;
 }
 
@@ -35,7 +42,7 @@ interface Props {
  * refresh and back/forward work), and platform settings. Impersonate is the
  * entry point into an accountant's own dashboard.
  */
-export function AdminDashboard({ userEmail, onLogout }: Props) {
+export function AdminDashboard({ userEmail, userId, viewOnly, onOpenMyWorkspace, onLogout }: Props) {
   const { t } = useT();
   const [route, navigate] = useAdminRoute();
   const [accountants, setAccountants] = useState<Accountant[] | null>(null);
@@ -85,6 +92,7 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
   // belong under the Accountants tab.
   const activeTab =
     route.screen === 'settings' ||
+    route.screen === 'permissions' ||
     route.screen === 'usage' ||
     route.screen === 'siteAccess' ||
     route.screen === 'fetchEvidence' ||
@@ -113,9 +121,19 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
           <img className="brand-mark" src="/petal-seal.svg" alt={t.logoAlt} />
           <span>FiscalMind</span>
           <span className="badge badge-neutral">{t.adminBadge}</span>
+          {viewOnly && (
+            <span className="badge badge-warning view-only-mark" role="status" title={t.viewOnlyMarkTitle}>
+              {t.viewOnlyMark}
+            </span>
+          )}
         </div>
         <div className="admin-topbar-account" title={t.googleAccountTitle}>
           <span className="muted">{userEmail ?? '…'}</span>
+          {onOpenMyWorkspace && (
+            <button className="btn btn-ghost btn-small" title={t.openMyWorkspaceTitle} onClick={onOpenMyWorkspace}>
+              {t.openMyWorkspace}
+            </button>
+          )}
           <button className="btn btn-ghost btn-small" onClick={onLogout}>
             {t.logout}
           </button>
@@ -234,6 +252,14 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
             {t.adminLlmStagesTab}
           </button>
           <button
+            className={`client-tab ${activeTab === 'permissions' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={activeTab === 'permissions'}
+            onClick={() => navigate({ screen: 'permissions' })}
+          >
+            {t.permissionsTab}
+          </button>
+          <button
             className={`client-tab ${activeTab === 'settings' ? 'active' : ''}`}
             role="tab"
             aria-selected={activeTab === 'settings'}
@@ -244,7 +270,7 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
         </nav>
 
         {error && <div className="error-banner">{error}</div>}
-        {!rows && !error && route.screen !== 'settings' && <div className="muted">{t.loading}</div>}
+        {!rows && !error && route.screen !== 'settings' && route.screen !== 'permissions' && <div className="muted">{t.loading}</div>}
 
         {route.screen === 'overview' && accountants && <AdminOverview accountants={accountants} />}
 
@@ -318,7 +344,15 @@ export function AdminDashboard({ userEmail, onLogout }: Props) {
 
         {route.screen === 'llmStages' && <AdminLlmStages onViewCalls={() => navigate({ screen: 'llmCalls' })} />}
 
-        {route.screen === 'settings' && <AdminSettings userEmail={userEmail} />}
+        {route.screen === 'permissions' && (
+          <AdminPermissions
+            currentUserId={userId}
+            onOpenAccountant={(email) => navigate({ screen: 'accountant', email })}
+            onChanged={() => refresh().catch(() => setError(t.accountantsRefreshFailed))}
+          />
+        )}
+
+        {route.screen === 'settings' && <AdminSettings />}
       </main>
     </div>
   );

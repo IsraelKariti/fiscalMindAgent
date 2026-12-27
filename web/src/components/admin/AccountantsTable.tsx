@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useViewer } from '../../agents/ApiContext';
 import { getAgentUI } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { AddAccountantModal } from '../AddAccountantModal';
@@ -13,6 +14,7 @@ interface Props {
 /** The accountant roster: a searchable, filterable full-width table; a row opens the accountant's page. */
 export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<RowStatus | 'all'>('all');
   const [adding, setAdding] = useState(false);
@@ -42,9 +44,11 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
           <h2>{t.accountantsLabel}</h2>
           <span className="badge badge-neutral">{rows.length === 1 ? t.oneAccount : t.nAccounts(rows.length)}</span>
         </div>
-        <button className="btn btn-primary" onClick={() => setAdding(true)}>
-          {t.addShort}
-        </button>
+        {!viewOnly && (
+          <button className="btn btn-primary" onClick={() => setAdding(true)}>
+            {t.addShort}
+          </button>
+        )}
       </div>
 
       {rows.length === 0 ? (

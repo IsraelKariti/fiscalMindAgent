@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useViewer } from '../../agents/ApiContext';
 import { api, ApiError, type QuestionForm } from '../../api';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
@@ -89,6 +90,7 @@ function FormAccount({
   onSaved: (forms: QuestionForm[]) => void;
 }) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const [value, setValue] = useState(account.flowId ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,11 +126,13 @@ function FormAccount({
       </div>
       <label>
         <span>{t.questionFormIdLabel}</span>
-        <span className="question-form-id">
-          <input type="text" inputMode="numeric" dir="ltr" value={value} disabled={saving} onChange={(e) => setValue(e.target.value)} />
-          <button type="submit" className="btn btn-primary" disabled={!canSave}>
-            {saving ? t.saving : t.questionFormSave}
-          </button>
+        <span className="question-form-id" title={viewOnly ? t.viewOnlyMarkTitle : undefined}>
+          <input type="text" inputMode="numeric" dir="ltr" value={value} disabled={saving || viewOnly} onChange={(e) => setValue(e.target.value)} />
+          {!viewOnly && (
+            <button type="submit" className="btn btn-primary" disabled={!canSave}>
+              {saving ? t.saving : t.questionFormSave}
+            </button>
+          )}
         </span>
       </label>
       {error && <div className="error-banner">{error}</div>}

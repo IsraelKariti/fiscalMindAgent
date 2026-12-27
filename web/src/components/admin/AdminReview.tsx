@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useViewer } from '../../agents/ApiContext';
 import { api, ApiError, type ReviewMessage } from '../../api';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
@@ -26,6 +27,7 @@ interface Props {
  */
 export function AdminReview({ onCountChanged }: Props) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const [messages, setMessages] = useState<ReviewMessage[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -140,29 +142,31 @@ export function AdminReview({ onCountChanged }: Props) {
               </p>
             )}
 
-            <div className="btn-row">
-              <button
-                className="btn btn-primary btn-small"
-                disabled={busy || m.clientAdminPaused}
-                onClick={() => setConfirming({ kind: 'approve', message: m })}
-              >
-                {t.reviewApprove}
-              </button>
-              <button
-                className="btn btn-ghost btn-small"
-                disabled={busy || m.clientAdminPaused}
-                onClick={() => setConfirming({ kind: 'regenerate', message: m })}
-              >
-                {t.reviewRegenerate}
-              </button>
-              <button
-                className={`btn btn-ghost btn-small ${m.clientAdminPaused ? '' : 'danger-action'}`}
-                disabled={busy}
-                onClick={() => setConfirming({ kind: m.clientAdminPaused ? 'resumeClient' : 'pauseClient', message: m })}
-              >
-                {m.clientAdminPaused ? t.reviewResumeClient : t.reviewPauseClient}
-              </button>
-            </div>
+            {!viewOnly && (
+              <div className="btn-row">
+                <button
+                  className="btn btn-primary btn-small"
+                  disabled={busy || m.clientAdminPaused}
+                  onClick={() => setConfirming({ kind: 'approve', message: m })}
+                >
+                  {t.reviewApprove}
+                </button>
+                <button
+                  className="btn btn-ghost btn-small"
+                  disabled={busy || m.clientAdminPaused}
+                  onClick={() => setConfirming({ kind: 'regenerate', message: m })}
+                >
+                  {t.reviewRegenerate}
+                </button>
+                <button
+                  className={`btn btn-ghost btn-small ${m.clientAdminPaused ? '' : 'danger-action'}`}
+                  disabled={busy}
+                  onClick={() => setConfirming({ kind: m.clientAdminPaused ? 'resumeClient' : 'pauseClient', message: m })}
+                >
+                  {m.clientAdminPaused ? t.reviewResumeClient : t.reviewPauseClient}
+                </button>
+              </div>
+            )}
           </section>
         );
       })}

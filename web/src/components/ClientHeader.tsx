@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type Client } from '../api';
-import { useWorkspaceApi } from '../agents/ApiContext';
+import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import { displayClientName, formatDateOnly, idNumberForDisplay, isDeclined, isOverdueStopped, LOCALE } from '../format';
 import { useT } from '../i18n';
 
@@ -128,9 +128,11 @@ function MetaChip({
   );
 }
 
-export function ClientHeader({ client, onSaved, withDueDate = false, readOnly = false }: Props) {
+export function ClientHeader({ client, onSaved, withDueDate = false, readOnly: readOnlyClient = false }: Props) {
   const { t } = useT();
   const api = useWorkspaceApi();
+  // A read-only admin (openspec `admin-viewer-permissions`) gets no Edit button either.
+  const readOnly = readOnlyClient || Boolean(useViewer().viewOnly);
   const [editing, setEditing] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => toDraft(client));

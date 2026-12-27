@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useViewer } from '../../agents/ApiContext';
 import { api, type AgentTypeJudge as AgentTypeJudgeData, type JudgeMode } from '../../api';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
@@ -35,6 +36,7 @@ function Code({ value }: { value: string }) {
  */
 export function AgentTypeJudge({ agentType, judgmentKey }: Props) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const [data, setData] = useState<AgentTypeJudgeData | null>(null);
   const [notice, setNotice] = useState<'saved' | 'load_failed' | 'save_failed' | null>(null);
   const [saving, setSaving] = useState(false);
@@ -101,10 +103,10 @@ export function AgentTypeJudge({ agentType, judgmentKey }: Props) {
 
       <section className="card agent-type-judge-mode" data-judge-mode={data.mode}>
         <h3>{t.agentTypeJudgeModeTitle}</h3>
-        <div className="agent-type-judge-modes" role="radiogroup" aria-label={t.agentTypeJudgeModeTitle}>
+        <div className="agent-type-judge-modes" role="radiogroup" aria-label={t.agentTypeJudgeModeTitle} title={viewOnly ? t.viewOnlyMarkTitle : undefined}>
           {data.modes.map((mode) => (
             <label key={mode} className={`agent-type-judge-option ${mode === data.mode ? 'active' : ''}`} data-judge-option={mode}>
-              <input type="radio" name={`judge-mode-${agentType}`} value={mode} checked={mode === data.mode} disabled={saving} onChange={() => void changeMode(mode)} />
+              <input type="radio" name={`judge-mode-${agentType}`} value={mode} checked={mode === data.mode} disabled={saving || viewOnly} onChange={() => void changeMode(mode)} />
               <span className="agent-type-judge-option-text">
                 <strong>{t.agentTypeJudgeModes[mode] ?? mode}</strong>
                 <span className="muted">{t.agentTypeJudgeModeNotes[mode] ?? ''}</span>

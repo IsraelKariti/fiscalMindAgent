@@ -54,12 +54,17 @@ import { getBudgetState, saveBudgetSettings } from '../llm/budget.js';
 import { getMessageTiming, MessageTimingError, saveMessageTiming } from '../orchestration/timingSettings.js';
 import { startTiedRowsRepair, tiedRowsRepairStatus } from '../agents/declarationOfCapital/tiedRowsRepair.js';
 import type { RepairStartRefusal } from '../agents/declarationOfCapital/tiedRowsRepairRules.js';
-import { auditAdminMutation } from '../audit/adminAudit.js';
 import { markNumberAsPooled } from '../twilio/provision.js';
 import { getAppLogoKey } from '../storage/agentPicture.js';
 import { effectivePictureUrl, logoUrl } from '../storage/logos.js';
 import { logger } from '../util/logger.js';
 import { clearImpersonationCookie, setImpersonationCookie } from './auth.js';
+import { ACCESS_REFUSAL_TEXT } from './accessRules.js';
+import { activateAccountant } from './accountantActivation.js';
+import { adminLevelOf } from './adminLevel.js';
+
+// The gate of every admin route lives in its own file (light imports, so its tests need no agent code).
+export { requireAdmin } from './requireAdmin.js';
 
 const ImpersonateSchema = z.object({ userId: z.string().uuid() }).strict();
 
@@ -83,32 +88,12 @@ const WhitelistHebrewNameSchema = z
   .strict();
 
 /**
- * Gates the admin endpoints on the REAL signed-in user (req.realUserId), so
- * they keep working — notably stop-impersonation — while impersonating.
- * Every admin route passes through here, which makes it the single hook that
- * writes mutating admin calls to the audit trail (auditAdminMutation).
- */
-export const requireAdmin: RequestHandler = async (req, res, next) => {
-  try {
-    const user = await users.getById(req.realUserId!);
-    if (!user || !user.is_admin) {
-      res.status(403).json({ error: 'Admin access required.' });
-      return;
-    }
-    auditAdminMutation(req, res);
-    next();
-  } catch (err) {
-    next(err);
-  }
-};
-
-/**
  * GET /api/admin/accountants — every accountant with their agent instances
  * (type, enabled, client count) and per-model Gemini usage, each model's
  * tokens priced at its own rates (cost null while the pricing registry has no
  * entry for it). Agent-specific progress lives on the per-agent admin pages,
- * not here. Admin accounts (users.is_admin) are not accountants and are
- * excluded. A staff viewer is not an accountant either: they are listed in
+ * not here. Full admin accounts (users.is_admin) are not accountants and are
+ * excluded; a read-only admin who is an accountant is listed like any other. A staff viewer is not an accountant either: they are listed in
  * their accountant's `staff` instead (openspec `accountant-staff-access`).
  */
 export const adminListAccountants: RequestHandler = async (_req, res) => {
@@ -683,7 +668,13 @@ export const adminSetAgentFirstMessageApproval: RequestHandler = async (req, res
   res.json({ on: updated?.first_message_approval ?? parsed.data.on });
 };
 
-/** POST /api/admin/impersonate — start viewing the given accountant's dashboard. */
+/**
+ * POST /api/admin/impersonate — start viewing the given accountant's dashboard.
+ * A read-only admin may start it too (adminViewerAccess.ts); what he may do
+ * under the session is decided per request (adminViewerGate). The target is
+ * never the caller himself and never a full admin; a read-only admin who is an
+ * accountant can be viewed like any accountant.
+ */
 export const startImpersonation: RequestHandler = async (req, res) => {
   const parsed = ImpersonateSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -1145,20 +1136,17 @@ export const adminAddToWhitelist: RequestHandler = async (req, res) => {
     return;
   }
   const email = parsed.data.email.toLowerCase();
-  if (await users.isAdminEmailInDb(email)) {
-    res.status(400).json({ error: 'Admin accounts already have access.' });
+  // One activation for this screen and the permissions screen (accountantActivation.ts):
+  // refused for a full admin and for an address on a staff list.
+  const activation = await activateAccountant(email, parsed.data.name ?? null, parsed.data.hebrewName ?? null);
+  if (!activation.ok) {
+    if (activation.refusal === 'full_admin') res.status(400).json({ error: 'Admin accounts already have access.', code: 'full_admin' });
+    else if (activation.refusal === 'duplicate') res.status(409).json({ error: 'This email is already whitelisted.', code: 'duplicate' });
+    else res.status(409).json({ error: ACCESS_REFUSAL_TEXT[activation.refusal], code: activation.refusal });
     return;
   }
-  const entry = await whitelist.add(email, parsed.data.name ?? null, parsed.data.hebrewName ?? null);
-  if (!entry) {
-    res.status(409).json({ error: 'This email is already whitelisted.' });
-    return;
-  }
-  // Activation creates the account right away (an invited row — no Google
-  // identity until first sign-in claims it), so the admin can configure the
-  // accountant's agents, addresses and WhatsApp numbers before they ever log in.
-  const invited = await users.createInvited(email, parsed.data.name ?? null);
-  logger.info('whitelist entry added', { adminUserId: req.realUserId, email, invitedUserId: invited?.id });
+  const { entry } = activation;
+  logger.info('whitelist entry added', { adminUserId: req.realUserId, email, invitedUserId: activation.invitedUserId });
   res.status(201).json({
     entry: { email: entry.email, name: entry.name, hebrewName: entry.hebrew_name, createdAt: entry.created_at },
   });
@@ -1184,42 +1172,6 @@ export const adminSetWhitelistHebrewName: RequestHandler = async (req, res) => {
   res.json({ ok: true });
 };
 
-const AdminGrantSchema = z.object({ email: z.string().email().max(320) }).strict();
-
-/** GET /api/admin/admins — everyone with admin access, oldest first. */
-export const adminListAdmins: RequestHandler = async (_req, res) => {
-  const admins = await users.listAdmins();
-  res.json({
-    admins: admins.map((a) => ({ id: a.id, email: a.email, name: a.name, createdAt: a.created_at })),
-  });
-};
-
-/**
- * POST /api/admin/admins — grant admin access to an existing account by email.
- * The account must have signed in at least once (there is no invite flow);
- * granting an unknown email would otherwise hand admin power to whoever
- * registers it later.
- */
-export const adminGrantAdmin: RequestHandler = async (req, res) => {
-  const parsed = AdminGrantSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: 'Enter a valid email address.' });
-    return;
-  }
-  const email = parsed.data.email.toLowerCase();
-  if (await users.isAdminEmailInDb(email)) {
-    res.status(409).json({ error: 'This account is already an admin.' });
-    return;
-  }
-  const user = await users.setAdminByEmail(email, true);
-  if (!user) {
-    res.status(404).json({ error: 'No account with this email — they must sign in once first.' });
-    return;
-  }
-  logger.warn('admin access granted', { adminUserId: req.realUserId, targetUserId: user.id, targetEmail: user.email });
-  res.status(201).json({ admin: { id: user.id, email: user.email, name: user.name, createdAt: user.created_at } });
-};
-
 /**
  * DELETE /api/admin/accountants/:userId — permanently delete an accountant's
  * account. FK cascades take everything they own: agent instances (whole-account
@@ -1239,8 +1191,8 @@ export const adminDeleteAccountant: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'Accountant not found.' });
     return;
   }
-  if (target.is_admin) {
-    res.status(400).json({ error: 'Cannot delete an admin account — revoke admin access first.' });
+  if (adminLevelOf(target) !== 'none') {
+    res.status(400).json({ error: 'Cannot delete an account with admin access — remove the admin access first.' });
     return;
   }
   // Their WhatsApp numbers survive the cascade (still owned on Twilio) and
@@ -1251,31 +1203,6 @@ export const adminDeleteAccountant: RequestHandler = async (req, res) => {
   await whitelist.remove(target.email.toLowerCase());
   for (const sender of senders) await markNumberAsPooled(sender.phone_number);
   logger.warn('accountant account deleted', { adminUserId: req.realUserId, targetUserId: target.id, targetEmail: target.email });
-  res.json({ ok: true });
-};
-
-/** DELETE /api/admin/admins/:userId — revoke admin access; never your own, never the last admin's. */
-export const adminRevokeAdmin: RequestHandler = async (req, res) => {
-  const userId = z.string().uuid().safeParse(req.params.userId);
-  if (!userId.success) {
-    res.status(404).json({ error: 'Admin not found.' });
-    return;
-  }
-  if (userId.data === req.realUserId) {
-    res.status(400).json({ error: 'You cannot revoke your own admin access.' });
-    return;
-  }
-  const target = await users.getById(userId.data);
-  if (!target || !target.is_admin) {
-    res.status(404).json({ error: 'Admin not found.' });
-    return;
-  }
-  if ((await users.countAdmins()) <= 1) {
-    res.status(409).json({ error: 'Cannot remove the last admin.' });
-    return;
-  }
-  await users.setAdminById(userId.data, false);
-  logger.warn('admin access revoked', { adminUserId: req.realUserId, targetUserId: target.id, targetEmail: target.email });
   res.json({ ok: true });
 };
 

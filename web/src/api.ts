@@ -1,3 +1,9 @@
+/**
+ * The text of a change the server refused in view-only mode (403 `read_only`: a staff viewer, or a read-only admin).
+ * It lives here and not in i18n.tsx because this file imports nothing: unit tests load it without React.
+ */
+export const VIEW_ONLY_REFUSED_MESSAGE = 'הפעולה אינה זמינה במצב צפייה בלבד';
+
 export type GoalStatus = 'pending' | 'complete';
 
 /** Per-agent scalar fields (clients.agent_fields JSONB). */
@@ -407,10 +413,10 @@ async function request<T>(path: string, init?: RequestInit, opts?: RequestOpts):
   }
   if (!res.ok) {
     const body = data as { error?: string; code?: string };
-    // A staff viewer's write refused by the server (openspec
-    // `accountant-employee-access`): the UI hides every such control, so this
-    // only happens from stale UI — no banner, like the ended view-as session.
-    if (res.status === 403 && body.code === 'read_only') throw new ApiError(403, '', body.code);
+    // A change refused in view-only mode (a staff viewer, or a read-only admin:
+    // openspec `admin-viewer-permissions`). The screens hide every such control;
+    // this message is the net under a control a screen missed.
+    if (res.status === 403 && body.code === 'read_only') throw new ApiError(403, VIEW_ONLY_REFUSED_MESSAGE, body.code);
     throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`, body.code, data);
   }
   return data as T;
@@ -436,7 +442,12 @@ async function uploadImage<T>(path: string, file: File): Promise<T> {
 export interface Me {
   authenticated: boolean;
   user?: { id: string; email: string; name: string | null; pictureUrl: string | null };
+  /** A full admin. A read-only admin is `adminLevel: 'viewer'` with `isAdmin: false`. */
   isAdmin?: boolean;
+  /** The admin level of the signed-in person (openspec `admin-viewer-permissions`): a read-only admin sees every admin screen and changes nothing. */
+  adminLevel?: AdminLevel;
+  /** A read-only admin who is also an activated accountant: he has a workspace of his own next to the admin panel. */
+  ownWorkspace?: boolean;
   /** Whether this account may use the app (admins are always true; a staff viewer too). */
   whitelisted?: boolean;
   /** 'viewer' = an employee on an accountant's staff list: read-only access to that accountant's workspace. */
@@ -1759,12 +1770,28 @@ export interface TwilioNumber {
   assignment: { agentInstanceId: string; agentType: string; accountantEmail: string; accountantName: string } | null;
 }
 
-/** An account with admin access (users.is_admin — DB-managed, not the env allowlist). */
-export interface AdminUser {
-  id: string;
+/** The admin level of a person: none, read-only admin, full admin (openspec `admin-viewer-permissions`). */
+export type AdminLevel = 'none' | 'viewer' | 'full';
+
+/** The kinds of access the permissions screen filters by. */
+export type PersonKind = 'full' | 'viewer' | 'accountant' | 'staff' | 'none';
+
+/** One person of the permissions screen, with every kind of access he holds. */
+export interface Person {
+  /** The users id, or `staff:<email>` for a staff address that never signed in. */
+  key: string;
+  userId: string | null;
   email: string;
   name: string | null;
-  createdAt: string;
+  hebrewName: string | null;
+  signedIn: boolean;
+  adminLevel: AdminLevel;
+  /** Activated accountant. */
+  accountant: boolean;
+  agents: { agentType: string; enabled: boolean }[];
+  /** The accountant whose staff list holds this address. */
+  staffOf: { userId: string; email: string; name: string | null } | null;
+  createdAt: string | null;
 }
 
 export interface WhitelistEntry {
@@ -2413,11 +2440,24 @@ export const api = {
   adminProbeLlmOutage: () => request<LlmOutageState & { outcomes: OutageProbeOutcome[] }>('/admin/llm-outage/probe', { method: 'POST' }),
   adminSetKillSwitch: (on: boolean) =>
     request<KillSwitchState>('/admin/kill-switch', { method: 'PUT', body: JSON.stringify({ on }) }),
-  adminListAdmins: () => request<{ admins: AdminUser[] }>('/admin/admins'),
-  adminGrantAdmin: (email: string) =>
-    request<{ admin: AdminUser }>('/admin/admins', { method: 'POST', body: JSON.stringify({ email }) }),
-  adminRevokeAdmin: (userId: string) =>
-    request<{ ok: true }>(`/admin/admins/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+  adminListPeople: (params: { q?: string; kind?: PersonKind; offset?: number; limit?: number }) => {
+    const query = new URLSearchParams();
+    if (params.q) query.set('q', params.q);
+    if (params.kind) query.set('kind', params.kind);
+    if (params.offset) query.set('offset', String(params.offset));
+    if (params.limit) query.set('limit', String(params.limit));
+    return request<{ people: Person[]; total: number }>(`/admin/people?${query.toString()}`);
+  },
+  adminSetAdminAccess: (userId: string, level: AdminLevel) =>
+    request<{ userId: string; level: AdminLevel }>(`/admin/users/${encodeURIComponent(userId)}/admin-access`, {
+      method: 'PUT',
+      body: JSON.stringify({ level }),
+    }),
+  adminAddPerson: (person: { email: string; name?: string; level: AdminLevel; accountant: boolean }) =>
+    request<{ userId: string; email: string; level: AdminLevel; accountant: boolean }>('/admin/people', {
+      method: 'POST',
+      body: JSON.stringify(person),
+    }),
   adminListWhitelist: () => request<{ entries: WhitelistEntry[] }>('/admin/whitelist'),
   adminAddToWhitelist: (email: string, name?: string, hebrewName?: string) =>
     request<{ entry: WhitelistEntry }>('/admin/whitelist', {

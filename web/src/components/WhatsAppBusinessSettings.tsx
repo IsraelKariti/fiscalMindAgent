@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type WaBusinessStatus } from '../api';
 import { useT } from '../i18n';
+import { useViewer } from '../agents/ApiContext';
 import { SettingsGroup, SettingsRow } from './SettingsUI';
 
 /** Minimal slice of the Facebook JS SDK the Embedded Signup popup needs. */
@@ -45,6 +46,8 @@ function loadFbSdk(appId: string): Promise<FbSdk> {
  */
 export function WhatsAppBusinessSettings() {
   const { t } = useT();
+  // A read-only admin (openspec `admin-viewer-permissions`) reads the connection: no connect, save or disconnect.
+  const { viewOnly } = useViewer();
   const [status, setStatus] = useState<WaBusinessStatus | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [manualId, setManualId] = useState('');
@@ -148,11 +151,13 @@ export function WhatsAppBusinessSettings() {
               <span className="settings-value" dir="ltr">
                 {status.wabaId}
               </span>
-              <button type="button" className="btn btn-ghost btn-small" onClick={disconnect} disabled={busy}>
-                {t.waBizDisconnect}
-              </button>
+              {!viewOnly && (
+                <button type="button" className="btn btn-ghost btn-small" onClick={disconnect} disabled={busy}>
+                  {t.waBizDisconnect}
+                </button>
+              )}
             </>
-          ) : status.embeddedSignup.configured ? (
+          ) : status.embeddedSignup.configured && !viewOnly ? (
             <button type="button" className="btn btn-primary" onClick={startEmbeddedSignup} disabled={busy}>
               {t.waBizConnectFb}
             </button>
@@ -173,16 +178,19 @@ export function WhatsAppBusinessSettings() {
                   placeholder={t.waBizManualPlaceholder}
                   value={manualId}
                   onChange={(e) => setManualId(e.target.value.trim())}
-                  disabled={busy}
+                  disabled={busy || viewOnly}
+                  title={viewOnly ? t.viewOnlyMarkTitle : undefined}
                 />
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-small"
-                  onClick={() => save(manualId, 'manual')}
-                  disabled={busy || !/^[0-9]{5,20}$/.test(manualId)}
-                >
-                  {t.waBizSave}
-                </button>
+                {!viewOnly && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-small"
+                    onClick={() => save(manualId, 'manual')}
+                    disabled={busy || !/^[0-9]{5,20}$/.test(manualId)}
+                  >
+                    {t.waBizSave}
+                  </button>
+                )}
               </>
             }
           />

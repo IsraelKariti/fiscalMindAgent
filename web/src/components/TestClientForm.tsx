@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, type Client, type TestClientInput } from '../api';
-import { useWorkspaceApi } from '../agents/ApiContext';
+import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import { useT } from '../i18n';
 import { SettingsGroup } from './SettingsUI';
 
@@ -28,6 +28,8 @@ function defaultTaxYear(): number {
 export function TestClientForm({ onCreated, withQuestionnaire = true }: Props) {
   const { t } = useT();
   const api = useWorkspaceApi();
+  // A read-only admin (openspec `admin-viewer-permissions`) sees the form with its fields off and no button that adds or creates.
+  const { viewOnly } = useViewer();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [taxYear, setTaxYear] = useState(String(defaultTaxYear()));
@@ -84,23 +86,23 @@ export function TestClientForm({ onCreated, withQuestionnaire = true }: Props) {
         <div className="test-client-fields">
           <label className="field">
             <span>{t.nameLabel}</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} required />
+            <input value={name} onChange={(e) => setName(e.target.value)} disabled={viewOnly} required />
           </label>
           <label className="field">
             <span>{t.phoneLabel}</span>
-            <input dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t.waPhonePlaceholder} required />
+            <input dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t.waPhonePlaceholder} disabled={viewOnly} required />
           </label>
           <label className="field">
             <span>{t.taxYearLabel}</span>
-            <input dir="ltr" inputMode="numeric" value={taxYear} onChange={(e) => setTaxYear(e.target.value)} required />
+            <input dir="ltr" inputMode="numeric" value={taxYear} onChange={(e) => setTaxYear(e.target.value)} disabled={viewOnly} required />
           </label>
           <label className="field">
             <span>{t.idNumberLabel}</span>
-            <input dir="ltr" inputMode="numeric" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
+            <input dir="ltr" inputMode="numeric" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} disabled={viewOnly} />
           </label>
           <label className="field">
             <span>{t.fileNumberLabel}</span>
-            <input dir="ltr" value={fileNumber} onChange={(e) => setFileNumber(e.target.value)} />
+            <input dir="ltr" value={fileNumber} onChange={(e) => setFileNumber(e.target.value)} disabled={viewOnly} />
           </label>
         </div>
       </SettingsGroup>
@@ -109,7 +111,7 @@ export function TestClientForm({ onCreated, withQuestionnaire = true }: Props) {
         <div className="test-client-fields">
           <label className="field">
             <span>{t.maritalStatusLabel}</span>
-            <select value={maritalStatus} onChange={(e) => setMaritalStatus(e.target.value as '' | 'married' | 'not_married')}>
+            <select value={maritalStatus} onChange={(e) => setMaritalStatus(e.target.value as '' | 'married' | 'not_married')} disabled={viewOnly}>
               <option value="">{t.maritalStatusUnknown}</option>
               <option value="married">{t.maritalStatusMarried}</option>
               <option value="not_married">{t.maritalStatusNotMarried}</option>
@@ -117,11 +119,11 @@ export function TestClientForm({ onCreated, withQuestionnaire = true }: Props) {
           </label>
           <label className="field">
             <span>{t.spouseNameLabel}</span>
-            <input value={spouseName} onChange={(e) => setSpouseName(e.target.value)} />
+            <input value={spouseName} onChange={(e) => setSpouseName(e.target.value)} disabled={viewOnly} />
           </label>
           <label className="field">
             <span>{t.spouseIdLabel}</span>
-            <input dir="ltr" inputMode="numeric" value={spouseIdNumber} onChange={(e) => setSpouseIdNumber(e.target.value)} />
+            <input dir="ltr" inputMode="numeric" value={spouseIdNumber} onChange={(e) => setSpouseIdNumber(e.target.value)} disabled={viewOnly} />
           </label>
         </div>
       </SettingsGroup>
@@ -157,25 +159,29 @@ export function TestClientForm({ onCreated, withQuestionnaire = true }: Props) {
             ))}
           </ul>
         )}
-        <div className="btn-row">
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={answers.length >= 40}
-            onClick={() => setAnswers([...answers, { question: '', answer: '' }])}
-          >
-            {t.addFormAnswer}
-          </button>
-        </div>
+        {!viewOnly && (
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={answers.length >= 40}
+              onClick={() => setAnswers([...answers, { question: '', answer: '' }])}
+            >
+              {t.addFormAnswer}
+            </button>
+          </div>
+        )}
       </SettingsGroup>
       )}
 
       {error && <div className="error-banner">{error}</div>}
-      <div className="btn-row">
-        <button className="btn btn-primary" type="submit" disabled={busy}>
-          {busy ? t.creating : t.createTestClient}
-        </button>
-      </div>
+      {!viewOnly && (
+        <div className="btn-row">
+          <button className="btn btn-primary" type="submit" disabled={busy}>
+            {busy ? t.creating : t.createTestClient}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

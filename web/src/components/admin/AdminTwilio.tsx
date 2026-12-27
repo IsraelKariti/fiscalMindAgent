@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useViewer } from '../../agents/ApiContext';
 import { api, ApiError, type TwilioNumber } from '../../api';
 import { getAgentUIIfKnown } from '../../agents/registry';
 import { formatTimestamp } from '../../format';
@@ -25,6 +26,7 @@ const STATUS_BADGE: Record<TwilioNumber['status'], string> = {
  */
 export function AdminTwilio({ onOpenAgent }: Props) {
   const { t } = useT();
+  const { viewOnly } = useViewer();
   const [numbers, setNumbers] = useState<TwilioNumber[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [releasing, setReleasing] = useState<string | null>(null);
@@ -102,7 +104,7 @@ export function AdminTwilio({ onOpenAgent }: Props) {
                   {n.dateCreated && t.adminTwilioBought(formatTimestamp(n.dateCreated))}
                   {!n.onTwilioAccount && t.adminTwilioNotOnAccount}
                 </span>
-                {n.status === 'available' && (
+                {n.status === 'available' && !viewOnly && (
                   <button
                     className="btn btn-ghost btn-small"
                     disabled={releasing !== null}

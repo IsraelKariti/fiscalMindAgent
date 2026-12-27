@@ -357,11 +357,20 @@ invariants:
   `enabled=false` (admin panel or `/api/admin/accountants/:userId/agents`).
 - After pulling a migration, run `npm run db:migrate` locally; production
   runs migrations during its deploy flow.
-- A read-only admin (`users.is_admin_viewer`, `docs/agents.md` "Read-only
-  admin") may send every GET and no other request. So a new route that
-  changes data is never a GET, and a new GET that returns a credential (a
-  token, a secret, a connect link, a webhook address) is added to
-  `REFUSED_GETS` in `src/api/adminViewerAccess.ts` and to
-  `tests/adminViewerAccess.test.ts` in the same commit. Every `/admin` route
-  starts with `wrap(requireAdmin)`. A new screen control that changes data
-  hides or is disabled when `useViewer().viewOnly` is true.
+- Admin access is a set of separate permissions per person (`user_permissions`,
+  `docs/agents.md` "Admin permissions"); only a full admin (`users.is_admin`)
+  needs none. The list is `src/api/permissions/catalog.ts`; its keys are
+  stored, so never rename one. Every `/admin` route starts with
+  `wrap(requirePermission('<key>'))`, `wrap(requireAnyAdmin)` or
+  `wrap(requireFullAdmin)` (`src/api/requireAdmin.ts`). A new admin action
+  gets its own row in the catalog (and in the table of
+  `openspec/specs/admin-permissions`), never the key of another action, and a
+  route that changes data is never guarded by a `screen.*` or `see.*` key. A
+  new workspace or account route gets a row in
+  `src/api/permissions/viewAsMap.ts`: under "view as" a limited admin is
+  refused every request the map does not know. A new reply that carries a
+  credential (a token, a secret, a connect link, a webhook address) sends it
+  only with the row that changes the thing. A new screen control, tab or list
+  is shown, and its request is sent, only when `useViewer().can('<key>')` is
+  true. `tests/adminRoutesGuarded.test.ts` and
+  `tests/viewAsPermissions.test.ts` fail until the route has its guard or row.

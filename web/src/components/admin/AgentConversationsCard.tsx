@@ -10,6 +10,7 @@ import {
 } from '../../api';
 import { displayClientName, formatTimestamp, formatUsd, LOCALE } from '../../format';
 import { useT } from '../../i18n';
+import { useViewer } from '../../agents/ApiContext';
 import { StepDetailModal, gateReasonOf, gateResultOf } from '../StepDetailModal';
 import { stepGlyph, stepKind, toolRefusalOf } from '../stepGlyph';
 import { placedSteps, stepOrderOf, summaryKeys } from '../timelineRows';
@@ -46,6 +47,7 @@ function interleave(c: AdminConversation, withSteps: boolean): TimelineEntry[] {
  */
 function ConversationModal({ clientId, onClose }: { clientId: string; onClose: () => void }) {
   const { t } = useT();
+  const { can } = useViewer();
   const [conversation, setConversation] = useState<AdminConversation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showSteps, setShowSteps] = useState(true);
@@ -128,7 +130,8 @@ function ConversationModal({ clientId, onClose }: { clientId: string; onClose: (
                   · {c.model} ·{' '}
                   {fullPriceInputTokens(c).toLocaleString(LOCALE)}/{c.outputTokens.toLocaleString(LOCALE)} tok · {c.cost === null ? '—' : formatUsd(c.cost)}
                   {c.status === 'error' && <span className="badge badge-danger">error</span>}{' '}
-                  <a href={`#/llm-calls/${encodeURIComponent(c.id)}`}>{t.adminConversationOpenCall}</a>
+                  {/* The link opens the calls screen. */}
+                  {can('screen.llm_calls') && <a href={`#/llm-calls/${encodeURIComponent(c.id)}`}>{t.adminConversationOpenCall}</a>}
                 </p>
               );
             }
@@ -152,6 +155,8 @@ function ConversationModal({ clientId, onClose }: { clientId: string; onClose: (
  */
 export function AgentConversationsCard({ instanceId }: { instanceId: string }) {
   const { t } = useT();
+  // "View" reads the conversation with the model calls and the code steps: it needs one of those two permissions.
+  const canView = useViewer().canAny('see.llm_calls', 'see.code_steps');
   const [clients, setClients] = useState<AdminClient[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -204,9 +209,11 @@ export function AgentConversationsCard({ instanceId }: { instanceId: string }) {
                     <td dir="auto">{c.lastMessageAt ? formatTimestamp(c.lastMessageAt) : '—'}</td>
                     <td dir="ltr">{c.cost ? formatUsd(c.cost) : '—'}</td>
                     <td>
-                      <button className="btn btn-ghost btn-small" onClick={() => setViewing(c.id)}>
-                        {t.adminConversationView}
-                      </button>
+                      {canView && (
+                        <button className="btn btn-ghost btn-small" onClick={() => setViewing(c.id)}>
+                          {t.adminConversationView}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

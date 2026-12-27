@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { type EmailSenderStatus, type MailboxStatus, type WaSenderStatus } from '../api';
-import { useWorkspaceApi } from '../agents/ApiContext';
+import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import type { MessageStringKey } from '../agents/types';
 import { useT } from '../i18n';
 import { CopyButton } from './CopyButton';
@@ -39,6 +39,24 @@ interface Props {
 
 type Tab = 'general' | 'agent' | 'staff' | 'test' | 'analytics' | 'documents' | 'dashboard';
 
+const TAB_ORDER: readonly Tab[] = ['general', 'agent', 'staff', 'test', 'analytics', 'documents', 'dashboard'];
+
+/**
+ * The permissions that open a tab of this screen (openspec
+ * `granular-permissions`). A limited admin with none of them has no settings
+ * screen: the workspace hides its menu item.
+ */
+export const SETTINGS_TAB_KEYS = [
+  'see.settings_connections',
+  'see.settings_client_sources',
+  'see.settings_staff',
+  'ws.test_client.add',
+  'ws.tax_advisor.reread',
+  'see.message_analytics',
+  'see.document_cost',
+  'see.agent_dashboard',
+] as const;
+
 export function Settings({
   mailbox,
   dashboard,
@@ -55,53 +73,68 @@ export function Settings({
   const [waSender, setWaSender] = useState<WaSenderStatus | null>(null);
   const [emailSender, setEmailSender] = useState<EmailSenderStatus | null>(null);
   const wsApi = useWorkspaceApi();
+  // A limited admin (openspec `granular-permissions`): each tab shows, and its
+  // requests are sent, only with its permission. For everybody else `can` is always true.
+  const { can, canAny } = useViewer();
+  const seeConnections = can('see.settings_connections');
+  // The agent panel holds the connections and the client sources: either row opens it.
+  const seeAgentPanel = canAny('see.settings_connections', 'see.settings_client_sources');
 
   // The agent panel gets its own tab only when the agent type asks for one.
   const tabbed = !viewerOnly && agentPanel != null && agentPanelTabKey != null;
+  const agentTab = tabbed && seeAgentPanel;
+  // The general tab: the agent's own addresses, and the agent panel when it has no tab of its own.
+  const generalTab = !viewerOnly && (seeConnections || (!tabbed && agentPanel != null && seeAgentPanel));
+  const staffTab = !viewerOnly && can('see.settings_staff');
   // The admin-only test tab exists only under view-as; a remembered 'test'
   // falls back to the general tab in the accountant's own session.
-  const testTab = !viewerOnly && Boolean(impersonating) && adminTestPanel != null;
+  const testTab = !viewerOnly && Boolean(impersonating) && adminTestPanel != null && canAny('ws.test_client.add', 'ws.tax_advisor.reread');
   // Same rule for the admin-only analytics tab.
-  const analyticsTab = !viewerOnly && Boolean(impersonating) && adminAnalyticsPanel != null;
+  const analyticsTab = !viewerOnly && Boolean(impersonating) && adminAnalyticsPanel != null && can('see.message_analytics');
   // Same rule for the admin-only documents tab.
-  const documentsTab = !viewerOnly && Boolean(impersonating) && adminDocumentsPanel != null;
+  const documentsTab = !viewerOnly && Boolean(impersonating) && adminDocumentsPanel != null && can('see.document_cost');
+  const dashboardTab = can('see.agent_dashboard');
+  const shown: Record<Tab, boolean> = {
+    general: generalTab,
+    agent: agentTab,
+    staff: staffTab,
+    test: testTab,
+    analytics: analyticsTab,
+    documents: documentsTab,
+    dashboard: dashboardTab,
+  };
   // Survives a refresh alongside fm.lastView, so the user lands back on the same tab.
+  // A remembered tab that is not shown falls back to the first tab that is.
   const [activeTab, setActiveTab] = useState<Tab>(() => {
-    if (viewerOnly) return 'dashboard';
-    const stored = sessionStorage.getItem('fm.settingsTab');
-    if (stored === 'dashboard') return 'dashboard';
-    if (stored === 'agent' && tabbed) return 'agent';
-    if (stored === 'staff') return 'staff';
-    if (stored === 'test' && testTab) return 'test';
-    if (stored === 'analytics' && analyticsTab) return 'analytics';
-    if (stored === 'documents' && documentsTab) return 'documents';
-    return 'general';
+    const stored = TAB_ORDER.find((tab) => tab === sessionStorage.getItem('fm.settingsTab'));
+    if (stored && shown[stored]) return stored;
+    return TAB_ORDER.find((tab) => shown[tab]) ?? 'general';
   });
   useEffect(() => {
     sessionStorage.setItem('fm.settingsTab', activeTab);
   }, [activeTab]);
 
   useEffect(() => {
-    if (viewerOnly) return;
+    if (viewerOnly || !seeConnections) return;
     wsApi.waSenderStatus().then(setWaSender).catch(() => setWaSender({ assigned: false, phoneNumber: null }));
-  }, [wsApi, viewerOnly]);
+  }, [wsApi, viewerOnly, seeConnections]);
 
   useEffect(() => {
-    if (viewerOnly) return;
+    if (viewerOnly || !seeConnections) return;
     wsApi.emailSender().then(setEmailSender).catch(() => setEmailSender({ assigned: false, emailAddress: null }));
-  }, [wsApi, viewerOnly]);
+  }, [wsApi, viewerOnly, seeConnections]);
 
   // Prefer the agent's own admin-assigned address; fall back to the legacy account mailbox.
   const address = (emailSender?.assigned ? emailSender.emailAddress : null) ?? (mailbox?.claimed ? mailbox.emailAddress : null);
 
   const tabItems: TabLineItem[] = [
-    ...(!viewerOnly ? [{ id: 'general', label: t.settingsTabGeneral }] : []),
-    ...(tabbed ? [{ id: 'agent', label: t[agentPanelTabKey!] }] : []),
-    ...(!viewerOnly ? [{ id: 'staff', label: t.settingsTabStaff }] : []),
+    ...(generalTab ? [{ id: 'general', label: t.settingsTabGeneral }] : []),
+    ...(agentTab ? [{ id: 'agent', label: t[agentPanelTabKey!] }] : []),
+    ...(staffTab ? [{ id: 'staff', label: t.settingsTabStaff }] : []),
     ...(testTab ? [{ id: 'test', label: t.settingsTabTest, adminOnly: true }] : []),
     ...(analyticsTab ? [{ id: 'analytics', label: t.settingsTabAnalytics, adminOnly: true }] : []),
     ...(documentsTab ? [{ id: 'documents', label: t.settingsTabDocuments, adminOnly: true }] : []),
-    { id: 'dashboard', label: t.navDashboard },
+    ...(dashboardTab ? [{ id: 'dashboard', label: t.navDashboard }] : []),
   ];
 
   return (
@@ -118,11 +151,11 @@ export function Settings({
       <TabLine ariaLabel={t.settingsTitle} tabs={tabItems} activeId={activeTab} onSelect={(id) => setActiveTab(id as Tab)} />
 
       <div className="settings-content">
-      {activeTab === 'dashboard' ? (
+      {dashboardTab && activeTab === 'dashboard' ? (
         dashboard
-      ) : tabbed && activeTab === 'agent' ? (
+      ) : agentTab && activeTab === 'agent' ? (
         agentPanel
-      ) : !viewerOnly && activeTab === 'staff' ? (
+      ) : staffTab && activeTab === 'staff' ? (
         <StaffSettings />
       ) : testTab && activeTab === 'test' ? (
         adminTestPanel
@@ -130,8 +163,11 @@ export function Settings({
         adminAnalyticsPanel
       ) : documentsTab && activeTab === 'documents' ? (
         adminDocumentsPanel
+      ) : !generalTab ? (
+        <p className="muted">{t.noPermissionToSee}</p>
       ) : (
         <>
+      {seeConnections && (
       <SettingsGroup title={t.settingsGroupChannels}>
         {!hideMailbox && (
           <SettingsRow
@@ -167,6 +203,7 @@ export function Settings({
           }
         />
       </SettingsGroup>
+      )}
 
           {!tabbed && agentPanel}
         </>

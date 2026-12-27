@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, setViewAs, type AdminLevel, type Me } from './api';
 import { Login } from './components/Login';
 import { Workspace } from './components/Workspace';
-import { ViewerProvider } from './agents/ApiContext';
+import { ViewerProvider, type ViewerValue } from './agents/ApiContext';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AccessPending } from './components/AccessPending';
 import { ImpersonationEndedModal } from './components/ImpersonationEndedModal';
@@ -17,10 +17,12 @@ export function App() {
   const { t } = useT();
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [user, setUser] = useState<Me['user'] | null>(null);
-  // The admin level (openspec `admin-viewer-permissions`): a read-only admin
-  // ('viewer') gets the admin panel and "view as" in view-only mode. When he is
-  // also an activated accountant (`ownWorkspace`), he has his own workspace too.
+  // The admin level (openspec `granular-permissions`): a limited admin holds
+  // separate permissions; each opens one screen, one item of a workspace he
+  // views as an accountant, or one action. When he is also an activated
+  // accountant (`ownWorkspace`), he has his own workspace too.
   const [adminLevel, setAdminLevel] = useState<AdminLevel>('none');
+  const [permissions, setPermissions] = useState<string[]>([]);
   const [ownWorkspace, setOwnWorkspace] = useState(false);
   const [whitelisted, setWhitelisted] = useState(false);
   const [impersonating, setImpersonating] = useState<Me['impersonating'] | null>(null);
@@ -43,11 +45,26 @@ export function App() {
   }, []);
 
   const anyAdmin = adminLevel !== 'none';
-  const viewOnly = adminLevel === 'viewer';
-  // The own workspace of a read-only admin who is an accountant lives under
+  const limited = adminLevel === 'limited';
+  // The own workspace of a limited admin who is an accountant lives under
   // #/my/..., so a reload keeps the side he was on. There he is an accountant
   // like any other: no admin controls, and his changes are served.
-  const ownSide = viewOnly && ownWorkspace && !impersonating && /^#\/my(\/|$)/.test(hash);
+  const ownSide = limited && ownWorkspace && !impersonating && /^#\/my(\/|$)/.test(hash);
+  // One value per side, kept stable so a screen's effects do not run again on every render.
+  const adminViewer = useMemo<ViewerValue>(
+    () => ({ isAdmin: true, readOnly: false, ...(limited ? { permissions: new Set(permissions) } : {}) }),
+    [limited, permissions],
+  );
+  const viewingAs = impersonating != null;
+  const staffViewer = viewingFor != null;
+  // isAdmin here always means "an admin viewing as an accountant": it reveals
+  // the LLM trace toggle. In his own workspace (ownSide) a limited admin is an
+  // accountant like any other, so his permissions do not apply there.
+  const workspaceViewer = useMemo<ViewerValue>(
+    () => ({ isAdmin: anyAdmin && viewingAs, readOnly: staffViewer, ...(limited && viewingAs ? { permissions: new Set(permissions) } : {}) }),
+    [anyAdmin, viewingAs, staffViewer, limited, permissions],
+  );
+  const can = (key: string): boolean => !limited || permissions.includes(key);
   // Admins get the platform overview shell, and enter an accountant's workspace
   // only by impersonating. A full admin has no agent, clients, or mailbox of his own.
   const adminMode = anyAdmin && !impersonating && !ownSide;
@@ -55,11 +72,12 @@ export function App() {
   useEffect(() => {
     api
       .me()
-      .then(({ authenticated, user: me, isAdmin: admin, adminLevel: level, ownWorkspace: own, whitelisted: allowed, impersonating: viewing, viewingFor: staffOf, envName: env }) => {
+      .then(({ authenticated, user: me, isAdmin: admin, adminLevel: level, permissions: held, ownWorkspace: own, whitelisted: allowed, impersonating: viewing, viewingFor: staffOf, envName: env }) => {
         setAuthed(authenticated);
         setEnvName(env ?? null);
         setUser(me ?? null);
         setAdminLevel(level ?? (admin ? 'full' : 'none'));
+        setPermissions(held ?? []);
         setOwnWorkspace(own ?? false);
         setWhitelisted(allowed ?? false);
         setViewingFor(staffOf ?? null);
@@ -98,6 +116,7 @@ export function App() {
     setAuthed(false);
     setUser(null);
     setAdminLevel('none');
+    setPermissions([]);
     setOwnWorkspace(false);
     setWhitelisted(false);
     setImpersonating(null);
@@ -118,14 +137,17 @@ export function App() {
       </>
     );
 
-  // Admin only (impersonating or not). Anyone else falls through to their own
-  // workspace, which boots past the unknown hash. Closing goes to #/: the admin
+  // Admin only (impersonating or not), and for a limited admin only with a
+  // permission that opens a step. Anyone else falls through to their own
+  // screens, which boot past the unknown hash. Closing goes to #/: the admin
   // overview, or the workspace's default agent while impersonating.
-  if (anyAdmin && !ownSide && isStepHash(hash))
+  const opensSteps = can('screen.audit') || can('screen.review') || can('screen.llm_calls') || can('see.code_steps');
+  const opensCalls = can('screen.llm_calls') || can('screen.model_testing') || can('see.llm_calls');
+  if (anyAdmin && !ownSide && opensSteps && isStepHash(hash))
     return (
       <>
         {envBanner}
-        <ViewerProvider value={{ isAdmin: true, readOnly: false, viewOnly }}>
+        <ViewerProvider value={adminViewer}>
           <StepLinkPage
             hash={hash}
             onClose={() => {
@@ -139,7 +161,7 @@ export function App() {
   // A call link (#/llm-calls/:id) while impersonating: the workspace router
   // would rewrite the hash. Without impersonation the admin dashboard's own
   // router opens the same address over the call browser (below).
-  if (anyAdmin && impersonating && isCallHash(hash))
+  if (anyAdmin && impersonating && opensCalls && isCallHash(hash))
     return (
       <>
         {envBanner}
@@ -156,13 +178,12 @@ export function App() {
     return (
       <>
         {envBanner}
-        <ViewerProvider value={{ isAdmin: true, readOnly: false, viewOnly }}>
+        <ViewerProvider value={adminViewer}>
           <AdminDashboard
             userEmail={user?.email ?? null}
             userId={user?.id ?? null}
-            viewOnly={viewOnly}
             onOpenMyWorkspace={
-              viewOnly && ownWorkspace
+              limited && ownWorkspace
                 ? () => {
                     window.location.hash = '#/my';
                   }
@@ -192,10 +213,7 @@ export function App() {
   return (
     <>
       {envBanner}
-      {/* isAdmin here always means "an admin impersonating": it reveals the LLM
-          trace toggle. In his own workspace (ownSide) a read-only admin is an
-          accountant like any other. viewOnly = a read-only admin impersonating. */}
-      <ViewerProvider value={{ isAdmin: anyAdmin && impersonating != null, readOnly: viewingFor != null, viewOnly: viewOnly && impersonating != null }}>
+      <ViewerProvider value={workspaceViewer}>
         <Workspace
           ownSide={ownSide}
           onOpenAdminPanel={

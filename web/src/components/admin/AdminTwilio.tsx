@@ -26,7 +26,9 @@ const STATUS_BADGE: Record<TwilioNumber['status'], string> = {
  */
 export function AdminTwilio({ onOpenAgent }: Props) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const { can } = useViewer();
+  // The owner line opens the agent's page, which belongs to the accountants screen.
+  const canOpenAgent = can('screen.accountants');
   const [numbers, setNumbers] = useState<TwilioNumber[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [releasing, setReleasing] = useState<string | null>(null);
@@ -86,6 +88,8 @@ export function AdminTwilio({ onOpenAgent }: Props) {
               {n.assignment && (
                 <button
                   className="twilio-card-owner"
+                  disabled={!canOpenAgent}
+                  style={canOpenAgent ? undefined : { cursor: 'default' }}
                   onClick={() => onOpenAgent(n.assignment!.accountantEmail, n.assignment!.agentType)}
                 >
                   <span className="twilio-card-field">
@@ -104,7 +108,7 @@ export function AdminTwilio({ onOpenAgent }: Props) {
                   {n.dateCreated && t.adminTwilioBought(formatTimestamp(n.dateCreated))}
                   {!n.onTwilioAccount && t.adminTwilioNotOnAccount}
                 </span>
-                {n.status === 'available' && !viewOnly && (
+                {n.status === 'available' && can('wa.release') && (
                   <button
                     className="btn btn-ghost btn-small"
                     disabled={releasing !== null}

@@ -61,10 +61,9 @@ import { logger } from '../util/logger.js';
 import { clearImpersonationCookie, setImpersonationCookie } from './auth.js';
 import { ACCESS_REFUSAL_TEXT } from './accessRules.js';
 import { activateAccountant } from './accountantActivation.js';
-import { adminLevelOf } from './adminLevel.js';
+import { adminLevelOfUser } from './permissions/access.js';
 
 // The gate of every admin route lives in its own file (light imports, so its tests need no agent code).
-export { requireAdmin } from './requireAdmin.js';
 
 const ImpersonateSchema = z.object({ userId: z.string().uuid() }).strict();
 
@@ -93,7 +92,7 @@ const WhitelistHebrewNameSchema = z
  * tokens priced at its own rates (cost null while the pricing registry has no
  * entry for it). Agent-specific progress lives on the per-agent admin pages,
  * not here. Full admin accounts (users.is_admin) are not accountants and are
- * excluded; a read-only admin who is an accountant is listed like any other. A staff viewer is not an accountant either: they are listed in
+ * excluded; a limited admin who is an accountant is listed like any other. A staff viewer is not an accountant either: they are listed in
  * their accountant's `staff` instead (openspec `accountant-staff-access`).
  */
 export const adminListAccountants: RequestHandler = async (_req, res) => {
@@ -670,9 +669,9 @@ export const adminSetAgentFirstMessageApproval: RequestHandler = async (req, res
 
 /**
  * POST /api/admin/impersonate — start viewing the given accountant's dashboard.
- * A read-only admin may start it too (adminViewerAccess.ts); what he may do
- * under the session is decided per request (adminViewerGate). The target is
- * never the caller himself and never a full admin; a read-only admin who is an
+ * A limited admin starts it with the permission `view_as.start`; what he may
+ * do under the session is decided per request (adminViewerGate). The target is
+ * never the caller himself and never a full admin; a limited admin who is an
  * accountant can be viewed like any accountant.
  */
 export const startImpersonation: RequestHandler = async (req, res) => {
@@ -1191,7 +1190,7 @@ export const adminDeleteAccountant: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'Accountant not found.' });
     return;
   }
-  if (adminLevelOf(target) !== 'none') {
+  if ((await adminLevelOfUser(target.id)) !== 'none') {
     res.status(400).json({ error: 'Cannot delete an account with admin access — remove the admin access first.' });
     return;
   }

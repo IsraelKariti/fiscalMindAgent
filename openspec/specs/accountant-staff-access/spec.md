@@ -26,7 +26,7 @@ An accountant SHALL be able to keep a list of email addresses of people who may 
 - **THEN** the entry stays in the list and nothing changes
 
 ### Requirement: Addresses that cannot be staff
-The system SHALL refuse to add an address that is already in use in a way that conflicts with the staff role, with a message naming the reason: the accountant's own address; an address already on another accountant's staff list; an address that is an activated accountant; an address that is an admin. An address already on this accountant's list SHALL be refused as a duplicate. A malformed address SHALL be refused.
+The system SHALL refuse to add an address that is already in use in a way that conflicts with the staff role, with a message naming the reason: the accountant's own address; an address already on another accountant's staff list; an address that is an activated accountant; an address that is a full admin or a read-only admin. An address already on this accountant's list SHALL be refused as a duplicate. A malformed address SHALL be refused.
 
 #### Scenario: Own address
 - **WHEN** an accountant tries to add their own sign-in email
@@ -39,6 +39,10 @@ The system SHALL refuse to add an address that is already in use in a way that c
 #### Scenario: Activated accountant
 - **WHEN** an accountant tries to add the sign-in email of another activated accountant
 - **THEN** the add is refused with a message saying that address is an accountant account
+
+#### Scenario: Read-only admin
+- **WHEN** an accountant tries to add the sign-in email of a person who is a read-only admin
+- **THEN** the add is refused with the same message as for the address of a full admin
 
 #### Scenario: Duplicate
 - **WHEN** an accountant adds an address that is already on their own list, in different letter case

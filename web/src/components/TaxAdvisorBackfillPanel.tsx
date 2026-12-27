@@ -14,8 +14,8 @@ import { SettingsGroup } from './SettingsUI';
 export function TaxAdvisorBackfillPanel() {
   const { t } = useT();
   const api = useWorkspaceApi();
-  // A read-only admin (openspec `admin-viewer-permissions`) reads what the action does and cannot start it.
-  const { viewOnly } = useViewer();
+  // A limited admin without the re-read row (openspec `granular-permissions`) gets no panel.
+  const canRun = useViewer().can('ws.tax_advisor.reread');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TaxAdvisorBackfillResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,17 +34,16 @@ export function TaxAdvisorBackfillPanel() {
     }
   };
 
+  if (!canRun) return null;
   return (
     <div className="tax-advisor-backfill">
       <SettingsGroup title={t.taxAdvisorBackfillTitle}>
         <p className="muted">{t.taxAdvisorBackfillLead}</p>
-        {!viewOnly && (
-          <div className="btn-row">
-            <button className="btn" type="button" disabled={busy} onClick={() => void run()}>
-              {busy ? t.taxAdvisorBackfillRunning : t.taxAdvisorBackfillRun}
-            </button>
-          </div>
-        )}
+        <div className="btn-row">
+          <button className="btn" type="button" disabled={busy} onClick={() => void run()}>
+            {busy ? t.taxAdvisorBackfillRunning : t.taxAdvisorBackfillRun}
+          </button>
+        </div>
         {error && <div className="error-banner">{error}</div>}
         {result && (
           <ul className="tax-advisor-backfill-counts">

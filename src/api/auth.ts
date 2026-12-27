@@ -9,8 +9,9 @@ import * as users from '../db/queries/users.js';
 import * as whitelist from '../db/queries/whitelist.js';
 import { recordAudit } from '../audit/audit.js';
 import { logger } from '../util/logger.js';
-import { adminLevelOf, type AdminLevel } from './adminLevel.js';
-import { adminViewerMayRequest } from './adminViewerAccess.js';
+import type { AdminLevel } from './adminLevel.js';
+import { adminLevelOfUser, loadAdminAccess, NO_PERMISSION_ERROR } from './permissions/access.js';
+import { viewAsPermissionFor } from './permissions/viewAsMap.js';
 import { evaluateImpersonationCookie, type ImpersonationCookieState } from './impersonationCookie.js';
 import { verifyMondayLinkToken } from './mondayAuth.js';
 import { READ_ONLY_ERROR, viewerMayRequest } from './viewerAccess.js';
@@ -32,18 +33,20 @@ declare global {
       viewerRole?: 'viewer';
       /**
        * The admin level of the REAL signed-in user (openspec
-       * `admin-viewer-permissions`). Set by requireAuth while a view-as
-       * session is active and by requireAdmin on admin routes; undefined on
-       * every other request.
+       * `granular-permissions`). Set by requireAuth while a view-as session
+       * is active and by the guards of the admin routes (requireAdmin.ts);
+       * undefined on every other request, so in his own workspace a limited
+       * admin is an accountant like any other. Read it through
+       * `can(req, key)` (permissions/access.ts).
        */
       adminLevel?: AdminLevel;
+      /** The permissions the real user holds (set together with adminLevel). */
+      adminPermissions?: ReadonlySet<string>;
       /**
-       * True when this request is served to a read-only admin AS a read-only
-       * admin: on an admin route, or while he views as an accountant. Never in
-       * his own workspace. A handler that returns a credential next to other
-       * data leaves the credential out when this is set.
+       * On an admin route a limited admin passed: the key that let him pass.
+       * A handler that serves more than one screen reads it to know which one.
        */
-      adminViewOnly?: boolean;
+      passedBy?: string;
     }
   }
 }
@@ -388,8 +391,8 @@ export interface UserAccess {
  * someone is never a viewer).
  */
 export async function resolveAccess(user: UserRow, opts: { allowViewer?: boolean } = {}): Promise<UserAccess> {
-  // Any admin level (full or read-only) may in, like an activated accountant.
-  if (adminLevelOf(user) !== 'none' || (await whitelist.isWhitelisted(user.email))) {
+  // Any admin level (full or limited) may in, like an activated accountant.
+  if ((await adminLevelOfUser(user.id)) !== 'none' || (await whitelist.isWhitelisted(user.email))) {
     return { whitelisted: true, role: 'accountant' };
   }
   if (opts.allowViewer === false) return { whitelisted: false, role: 'accountant' };
@@ -424,12 +427,14 @@ export const me: RequestHandler = async (req, res) => {
     return;
   }
 
-  const adminLevel = adminLevelOf(user);
+  const adminAccess = await loadAdminAccess(user.id);
+  const adminLevel = adminAccess.level;
+  const mayViewAs = adminLevel === 'full' || adminAccess.permissions.has('view_as.start');
   let impersonating: { id: string; email: string; name: string | null } | null = null;
   if (identity.effectiveUserId !== identity.realUserId) {
     const target = await users.getById(identity.effectiveUserId);
-    if (adminLevel === 'none') {
-      // The admin level was taken away while a view-as session was open: the session is over.
+    if (!mayViewAs) {
+      // The right to view as accountants was taken away while a session was open: the session is over.
       clearImpersonationCookie(res);
     } else if (target) {
       impersonating = { id: target.id, email: target.email, name: target.name };
@@ -444,12 +449,14 @@ export const me: RequestHandler = async (req, res) => {
   res.json({
     authenticated: true,
     user: { id: user.id, email: user.email, name: user.name, pictureUrl: user.picture_url },
-    // isAdmin = full admin only. adminLevel also names the read-only admin
-    // (openspec `admin-viewer-permissions`); ownWorkspace says that the person
-    // is an activated accountant in his own right, so a read-only admin can be
-    // offered his own workspace next to the admin panel.
+    // isAdmin = full admin only. adminLevel also names the limited admin
+    // (openspec `granular-permissions`), with the permissions he holds (a
+    // full admin holds all of them, so none is sent). ownWorkspace says that
+    // the person is an activated accountant in his own right, so a limited
+    // admin can be offered his own workspace next to the admin panel.
     isAdmin: user.is_admin,
     adminLevel,
+    ...(adminLevel === 'limited' ? { permissions: [...adminAccess.permissions] } : {}),
     ownWorkspace: adminLevel !== 'full' && (await whitelist.isWhitelisted(user.email)),
     ...access,
     // Non-null on non-production stacks — the GUI shows an environment banner.
@@ -475,12 +482,14 @@ async function authenticate(req: Request, res: Response, next: () => void): Prom
   const { impersonation } = identity;
   let effectiveUserId = identity.effectiveUserId;
   if (impersonation.state === 'active') {
-    // A view-as session needs a CURRENT admin level (openspec
-    // `admin-impersonation`): the cookie alone is not enough, or a person whose
-    // admin level was taken away would keep the session, with the right to
-    // change data, for as long as he keeps using it.
-    req.adminLevel = adminLevelOf(await users.getById(identity.realUserId));
-    if (req.adminLevel === 'none') {
+    // A view-as session needs the CURRENT right to view as accountants
+    // (openspec `admin-impersonation`): a full admin, or the "view as"
+    // permission. The cookie alone is not enough, or a person whose right was
+    // taken away would keep the session for as long as he keeps using it.
+    const access = await loadAdminAccess(identity.realUserId);
+    req.adminLevel = access.level;
+    req.adminPermissions = access.permissions;
+    if (access.level !== 'full' && !access.permissions.has('view_as.start')) {
       clearImpersonationCookie(res);
       const revokedCookie = readCookie(req, IMPERSONATION_COOKIE) ?? '';
       if (!auditedExpiredCookies.has(revokedCookie)) {
@@ -494,13 +503,17 @@ async function authenticate(req: Request, res: Response, next: () => void): Prom
           targetId: impersonation.targetUserId,
           detail: { reason: 'admin_access_removed' },
         });
-        logger.warn('impersonation ended: the admin level was removed', {
+        logger.warn('impersonation ended: the right to view as was removed', {
           adminUserId: identity.realUserId,
           targetUserId: impersonation.targetUserId,
         });
       }
-      // The admin panel is answered under his own identity (requireAdmin then
-      // refuses it); everything else must not be served at all.
+      // The admin panel is answered under his own identity (its guards then
+      // decide by what he still holds); everything else must not be served at all.
+      // The level stays on the request only under a session: outside one he is
+      // an accountant like any other in his own workspace.
+      req.adminLevel = undefined;
+      req.adminPermissions = undefined;
       if (!req.path.startsWith('/admin/')) {
         res.status(409).json({ error: 'The view-as session ended.', code: 'impersonation_ended' });
         return;
@@ -549,19 +562,21 @@ async function authenticate(req: Request, res: Response, next: () => void): Prom
 }
 
 /**
- * The read-only admin while he views as an accountant (openspec
- * `admin-viewer-permissions`): every request under the session is checked
- * against the rule of adminViewerAccess.ts, on the workspace, the account
- * routes and the admin panel alike. Runs right after requireAuth, before the
- * staff viewer is resolved, so differing ids here can only mean a view-as
- * session. It never acts in his own workspace (the ids are equal there), so as
- * an accountant in his own right he can do everything an accountant can.
+ * The limited admin while he views as an accountant (openspec
+ * `granular-permissions`): every request of the workspace and of the account
+ * routes under the session needs the permission that viewAsMap.ts names for
+ * it, and a request the map does not know is refused. The admin routes pass
+ * here: each has its own guard (requireAdmin.ts). Runs right after
+ * requireAuth, before the staff viewer is resolved, so differing ids here can
+ * only mean a view-as session. It never acts in his own workspace (the ids are
+ * equal there), so as an accountant in his own right he can do everything an
+ * accountant can.
  */
 export const adminViewerGate: RequestHandler = (req, res, next) => {
-  if (req.realUserId !== req.userId && req.adminLevel === 'viewer') {
-    req.adminViewOnly = true;
-    if (!adminViewerMayRequest(req.method, req.path)) {
-      res.status(403).json(READ_ONLY_ERROR);
+  if (req.realUserId !== req.userId && req.adminLevel === 'limited' && !req.path.startsWith('/admin/')) {
+    const key = viewAsPermissionFor(req.method, req.path, { deleted: req.query['deleted'] });
+    if (!key || !req.adminPermissions?.has(key)) {
+      res.status(403).json(NO_PERMISSION_ERROR);
       return;
     }
   }
@@ -584,7 +599,7 @@ export const resolveStaffViewer: RequestHandler = async (req, res, next) => {
       return;
     }
     const user = await users.getById(req.realUserId!);
-    if (!user || adminLevelOf(user) !== 'none' || (await whitelist.isWhitelisted(user.email))) {
+    if (!user || (await adminLevelOfUser(user.id)) !== 'none' || (await whitelist.isWhitelisted(user.email))) {
       next();
       return;
     }
@@ -610,7 +625,7 @@ export const viewerReadOnlyGate: RequestHandler = (req, res, next) => {
 
 /**
  * Paid-access gate, keyed on the REAL signed-in user: admins of either level
- * (full or read-only) always pass (which
+ * (full or limited) always pass (which
  * also covers impersonating a not-yet-whitelisted accountant); everyone else
  * needs their email in whitelisted_emails. Runs after requireAuth. A staff
  * viewer (resolveStaffViewer) passes on the strength of the staff row.
@@ -622,7 +637,7 @@ export const requireWhitelisted: RequestHandler = async (req, res, next) => {
       return;
     }
     const user = await users.getById(req.realUserId!);
-    if (user && (adminLevelOf(user) !== 'none' || (await whitelist.isWhitelisted(user.email)))) {
+    if (user && ((await adminLevelOfUser(user.id)) !== 'none' || (await whitelist.isWhitelisted(user.email)))) {
       next();
       return;
     }

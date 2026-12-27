@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type Accountant, type WhitelistEntry } from '../api';
 import { useT } from '../i18n';
+import { useViewer } from '../agents/ApiContext';
 import { AccountantPage } from './admin/AccountantPage';
 import { AccountantsTable } from './admin/AccountantsTable';
 import { AdminAgents } from './admin/AdminAgents';
@@ -11,6 +12,7 @@ import { AdminLlmCalls } from './admin/AdminLlmCalls';
 import { AdminLlmStages } from './admin/AdminLlmStages';
 import { AdminOverview } from './admin/AdminOverview';
 import { AdminPermissions } from './admin/AdminPermissions';
+import { AdminPerson } from './admin/AdminPerson';
 import { AdminReview } from './admin/AdminReview';
 import { AdminSettings } from './admin/AdminSettings';
 import { AdminSiteAccess } from './admin/AdminSiteAccess';
@@ -21,16 +23,14 @@ import { AdminVersions } from './admin/AdminVersions';
 import { AdminFallbacks } from './admin/AdminFallbacks';
 import { AgentPage } from './admin/AgentPage';
 import { OutageBar } from './admin/OutageBar';
-import { useAdminRoute } from './admin/route';
+import { ADMIN_TABS, firstAllowedTab, screenPermission, tabOf, useAdminRoute, type AdminTab } from './admin/route';
 import { buildAccountantRows, type AccountantRow } from './admin/shared';
 
 interface Props {
   userEmail: string | null;
-  /** The signed-in admin: the permissions screen does not let a person change his own admin level. */
+  /** The signed-in admin: nobody changes his own access. */
   userId: string | null;
-  /** A read-only admin (openspec `admin-viewer-permissions`): the fixed "view only" mark shows on every screen. */
-  viewOnly: boolean;
-  /** Set for a read-only admin who is also an accountant: opens his own workspace. */
+  /** Set for a limited admin who is also an accountant: opens his own workspace. */
   onOpenMyWorkspace?: () => void;
   onLogout: () => void;
 }
@@ -41,9 +41,21 @@ interface Props {
  * (each accountant and each of their agents on its own screen, hash-routed so
  * refresh and back/forward work), and platform settings. Impersonate is the
  * entry point into an accountant's own dashboard.
+ *
+ * A limited admin (openspec `granular-permissions`) sees only the tabs whose
+ * permission he holds, lands on the first of them, and the shell sends a
+ * request only when one of his permissions allows it.
  */
-export function AdminDashboard({ userEmail, userId, viewOnly, onOpenMyWorkspace, onLogout }: Props) {
+
+/** The screens that read the accountants list the shell loads. */
+const NEEDS_ACCOUNTANTS = ['screen.accountants', 'screen.overview', 'screen.agent_types', 'screen.usage', 'screen.llm_calls'] as const;
+
+export function AdminDashboard({ userEmail, userId, onOpenMyWorkspace, onLogout }: Props) {
   const { t } = useT();
+  const { can, canAny, limited } = useViewer();
+  const seesAccountants = canAny(...NEEDS_ACCOUNTANTS);
+  const seesAlerts = can('screen.audit');
+  const seesReview = can('screen.review');
   const [route, navigate] = useAdminRoute();
   const [accountants, setAccountants] = useState<Accountant[] | null>(null);
   const [whitelist, setWhitelist] = useState<WhitelistEntry[] | null>(null);
@@ -54,22 +66,24 @@ export function AdminDashboard({ userEmail, userId, viewOnly, onOpenMyWorkspace,
   // The review queue is time-critical (a held message delays a client reply),
   // so unlike the load-once alert badge this one polls while the admin is here.
   useEffect(() => {
+    if (!seesReview) return;
     const check = () => api.adminReviewCount().then(({ pendingCount }) => setPendingReviews(pendingCount)).catch(() => {});
     check();
     const timer = window.setInterval(check, 30_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [seesReview]);
 
   const refresh = useCallback(async () => {
+    // Aggregate only, per the dashboard convention — the alert list lives on #/audit.
+    if (seesAlerts) api.adminListAlerts().then(({ openCount }) => setOpenAlerts(openCount)).catch(() => {});
+    if (!seesAccountants) return;
     const [{ accountants: users }, { entries }] = await Promise.all([
       api.adminListAccountants(),
       api.adminListWhitelist(),
     ]);
     setAccountants(users);
     setWhitelist(entries);
-    // Aggregate only, per the dashboard convention — the alert list lives on #/audit.
-    api.adminListAlerts().then(({ openCount }) => setOpenAlerts(openCount)).catch(() => {});
-  }, []);
+  }, [seesAccountants, seesAlerts]);
 
   useEffect(() => {
     refresh().catch(() => setError(t.accountantsLoadFailed));
@@ -90,29 +104,36 @@ export function AdminDashboard({ userEmail, userId, viewOnly, onOpenMyWorkspace,
 
   // The routed screen highlights its top-level tab; accountant/agent pages
   // belong under the Accountants tab.
-  const activeTab =
-    route.screen === 'settings' ||
-    route.screen === 'permissions' ||
-    route.screen === 'usage' ||
-    route.screen === 'siteAccess' ||
-    route.screen === 'fetchEvidence' ||
-    route.screen === 'twilio' ||
-    route.screen === 'versions' ||
-    route.screen === 'fallbacks' ||
-    route.screen === 'audit' ||
-    route.screen === 'review' ||
-    route.screen === 'llmCalls' ||
-    route.screen === 'compare' ||
-    route.screen === 'llmStages' ||
-    route.screen === 'overview' ||
-    route.screen === 'agents' ||
-    route.screen === 'agentType'
-      ? route.screen === 'fetchEvidence'
-        ? 'siteAccess'
-        : route.screen === 'agentType'
-          ? 'agents'
-          : route.screen
-      : 'accountants';
+  const activeTab = tabOf(route);
+  const allowed = can(screenPermission(route));
+  const landing = firstAllowedTab(can);
+
+  // A screen the person may not open (a link, the default address): he lands on the first tab he holds.
+  useEffect(() => {
+    if (!allowed && landing) navigate({ screen: landing });
+  }, [allowed, landing, navigate]);
+
+  const tabLabel: Record<AdminTab, string> = {
+    overview: t.tabDashboard,
+    accountants: t.accountantsLabel,
+    agents: t.adminAgentsTitle,
+    usage: t.adminUsageTab,
+    siteAccess: t.adminSiteAccessTab,
+    twilio: t.adminTwilioTab,
+    versions: t.adminVersionsTab,
+    fallbacks: t.adminFallbacksTab,
+    audit: t.adminAuditTab,
+    review: t.adminReviewTab,
+    llmCalls: t.adminLlmCallsTab,
+    compare: t.adminCompareTab,
+    llmStages: t.adminLlmStagesTab,
+    permissions: t.permissionsTab,
+    settings: t.settings,
+  };
+  const tabBadge: Partial<Record<AdminTab, number>> = { audit: openAlerts, review: pendingReviews };
+  const tabs = ADMIN_TABS.filter((entry) => can(entry.permission));
+  // The screens that draw from the accountants list wait for it.
+  const waitsForRows = (NEEDS_ACCOUNTANTS as readonly string[]).includes(screenPermission(route));
 
   return (
     <div className="admin-shell">
@@ -121,9 +142,9 @@ export function AdminDashboard({ userEmail, userId, viewOnly, onOpenMyWorkspace,
           <img className="brand-mark" src="/petal-seal.svg" alt={t.logoAlt} />
           <span>FiscalMind</span>
           <span className="badge badge-neutral">{t.adminBadge}</span>
-          {viewOnly && (
-            <span className="badge badge-warning view-only-mark" role="status" title={t.viewOnlyMarkTitle}>
-              {t.viewOnlyMark}
+          {limited && (
+            <span className="badge badge-warning view-only-mark" role="status" title={t.limitedAccessMarkTitle}>
+              {t.limitedAccessMark}
             </span>
           )}
         </div>
@@ -144,134 +165,36 @@ export function AdminDashboard({ userEmail, userId, viewOnly, onOpenMyWorkspace,
       <main className={`admin-main ${route.screen === 'agentType' || route.screen === 'compare' ? 'admin-main-wide' : ''}`}>
         {/* A held model provider (openspec `llm-provider-outage`): red bar on every admin page, hidden otherwise. */}
         <OutageBar />
-        <nav className="client-tabs" role="tablist">
-          <button
-            className={`client-tab ${activeTab === 'overview' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'overview'}
-            onClick={() => navigate({ screen: 'overview' })}
-          >
-            {t.tabDashboard}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'accountants' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'accountants'}
-            onClick={() => navigate({ screen: 'accountants' })}
-          >
-            {t.accountantsLabel}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'agents' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'agents'}
-            onClick={() => navigate({ screen: 'agents' })}
-          >
-            {t.adminAgentsTitle}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'usage' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'usage'}
-            onClick={() => navigate({ screen: 'usage' })}
-          >
-            {t.adminUsageTab}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'siteAccess' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'siteAccess'}
-            onClick={() => navigate({ screen: 'siteAccess' })}
-          >
-            {t.adminSiteAccessTab}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'twilio' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'twilio'}
-            onClick={() => navigate({ screen: 'twilio' })}
-          >
-            {t.adminTwilioTab}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'versions' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'versions'}
-            onClick={() => navigate({ screen: 'versions' })}
-          >
-            {t.adminVersionsTab}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'fallbacks' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'fallbacks'}
-            onClick={() => navigate({ screen: 'fallbacks' })}
-          >
-            {t.adminFallbacksTab}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'audit' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'audit'}
-            onClick={() => navigate({ screen: 'audit' })}
-          >
-            {t.adminAuditTab}
-            {openAlerts > 0 && <span className="badge badge-danger">{openAlerts}</span>}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'review' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'review'}
-            onClick={() => navigate({ screen: 'review' })}
-          >
-            {t.adminReviewTab}
-            {pendingReviews > 0 && <span className="badge badge-danger">{pendingReviews}</span>}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'llmCalls' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'llmCalls'}
-            onClick={() => navigate({ screen: 'llmCalls' })}
-          >
-            {t.adminLlmCallsTab}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'compare' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'compare'}
-            onClick={() => navigate({ screen: 'compare' })}
-          >
-            {t.adminCompareTab}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'llmStages' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'llmStages'}
-            onClick={() => navigate({ screen: 'llmStages' })}
-          >
-            {t.adminLlmStagesTab}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'permissions' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'permissions'}
-            onClick={() => navigate({ screen: 'permissions' })}
-          >
-            {t.permissionsTab}
-          </button>
-          <button
-            className={`client-tab ${activeTab === 'settings' ? 'active' : ''}`}
-            role="tab"
-            aria-selected={activeTab === 'settings'}
-            onClick={() => navigate({ screen: 'settings' })}
-          >
-            {t.settings}
-          </button>
-        </nav>
+        {tabs.length > 0 && (
+          <nav className="client-tabs" role="tablist">
+            {tabs.map(({ tab }) => (
+              <button
+                key={tab}
+                className={`client-tab ${activeTab === tab ? 'active' : ''}`}
+                role="tab"
+                aria-selected={activeTab === tab}
+                onClick={() => navigate({ screen: tab })}
+              >
+                {tabLabel[tab]}
+                {(tabBadge[tab] ?? 0) > 0 && <span className="badge badge-danger">{tabBadge[tab]}</span>}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        {/* A limited admin whose permissions hold no screen (openspec `granular-permissions`, "Screen permissions"). */}
+        {!landing && (
+          <section className="card">
+            <h2>{t.adminNoScreenTitle}</h2>
+            <p className="muted">{t.adminNoScreenText}</p>
+          </section>
+        )}
 
         {error && <div className="error-banner">{error}</div>}
-        {!rows && !error && route.screen !== 'settings' && route.screen !== 'permissions' && <div className="muted">{t.loading}</div>}
+        {allowed && waitsForRows && !rows && !error && <div className="muted">{t.loading}</div>}
 
+        {allowed && (
+          <>
         {route.screen === 'overview' && accountants && <AdminOverview accountants={accountants} />}
 
         {route.screen === 'accountants' && rows && (
@@ -347,12 +270,25 @@ export function AdminDashboard({ userEmail, userId, viewOnly, onOpenMyWorkspace,
         {route.screen === 'permissions' && (
           <AdminPermissions
             currentUserId={userId}
-            onOpenAccountant={(email) => navigate({ screen: 'accountant', email })}
+            onOpenPerson={(personId) => navigate({ screen: 'person', userId: personId })}
+            onOpenAccountant={can('screen.accountants') ? (email) => navigate({ screen: 'accountant', email }) : undefined}
+            onChanged={() => refresh().catch(() => setError(t.accountantsRefreshFailed))}
+          />
+        )}
+
+        {route.screen === 'person' && (
+          <AdminPerson
+            userId={route.userId}
+            currentUserId={userId}
+            onBack={() => navigate({ screen: 'permissions' })}
+            onOpenAccountant={can('screen.accountants') ? (email) => navigate({ screen: 'accountant', email }) : undefined}
             onChanged={() => refresh().catch(() => setError(t.accountantsRefreshFailed))}
           />
         )}
 
         {route.screen === 'settings' && <AdminSettings />}
+          </>
+        )}
       </main>
     </div>
   );

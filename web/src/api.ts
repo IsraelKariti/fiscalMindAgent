@@ -1,8 +1,10 @@
 /**
- * The text of a change the server refused in view-only mode (403 `read_only`: a staff viewer, or a read-only admin).
+ * The text of a change the server refused in view-only mode (403 `read_only`: a staff viewer).
  * It lives here and not in i18n.tsx because this file imports nothing: unit tests load it without React.
  */
 export const VIEW_ONLY_REFUSED_MESSAGE = 'הפעולה אינה זמינה במצב צפייה בלבד';
+/** The text of a request the server refused because the signed-in admin does not hold its permission (403 `no_permission`: openspec `granular-permissions`). */
+export const NO_PERMISSION_MESSAGE = 'אין לך הרשאה לפעולה זו';
 
 export type GoalStatus = 'pending' | 'complete';
 
@@ -413,10 +415,12 @@ async function request<T>(path: string, init?: RequestInit, opts?: RequestOpts):
   }
   if (!res.ok) {
     const body = data as { error?: string; code?: string };
-    // A change refused in view-only mode (a staff viewer, or a read-only admin:
-    // openspec `admin-viewer-permissions`). The screens hide every such control;
-    // this message is the net under a control a screen missed.
+    // A change refused in view-only mode (a staff viewer), or a request an
+    // admin holds no permission for (openspec `granular-permissions`). The
+    // screens hide every such control and send no such request; these messages
+    // are the net under one a screen missed.
     if (res.status === 403 && body.code === 'read_only') throw new ApiError(403, VIEW_ONLY_REFUSED_MESSAGE, body.code);
+    if (res.status === 403 && body.code === 'no_permission') throw new ApiError(403, NO_PERMISSION_MESSAGE, body.code);
     throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`, body.code, data);
   }
   return data as T;
@@ -442,11 +446,13 @@ async function uploadImage<T>(path: string, file: File): Promise<T> {
 export interface Me {
   authenticated: boolean;
   user?: { id: string; email: string; name: string | null; pictureUrl: string | null };
-  /** A full admin. A read-only admin is `adminLevel: 'viewer'` with `isAdmin: false`. */
+  /** A full admin. A limited admin is `adminLevel: 'limited'` with `isAdmin: false`. */
   isAdmin?: boolean;
-  /** The admin level of the signed-in person (openspec `admin-viewer-permissions`): a read-only admin sees every admin screen and changes nothing. */
+  /** The admin level of the signed-in person (openspec `granular-permissions`): a limited admin holds separate permissions, a full admin needs none. */
   adminLevel?: AdminLevel;
-  /** A read-only admin who is also an activated accountant: he has a workspace of his own next to the admin panel. */
+  /** The permissions of a limited admin (the keys of the server's list). Not sent for anyone else. */
+  permissions?: string[];
+  /** A limited admin who is also an activated accountant: he has a workspace of his own next to the admin panel. */
   ownWorkspace?: boolean;
   /** Whether this account may use the app (admins are always true; a staff viewer too). */
   whitelisted?: boolean;
@@ -1770,11 +1776,38 @@ export interface TwilioNumber {
   assignment: { agentInstanceId: string; agentType: string; accountantEmail: string; accountantName: string } | null;
 }
 
-/** The admin level of a person: none, read-only admin, full admin (openspec `admin-viewer-permissions`). */
-export type AdminLevel = 'none' | 'viewer' | 'full';
+/** The admin level of a person: none, limited admin (holds at least one permission), full admin (openspec `granular-permissions`). */
+export type AdminLevel = 'none' | 'limited' | 'full';
 
 /** The kinds of access the permissions screen filters by. */
-export type PersonKind = 'full' | 'viewer' | 'accountant' | 'staff' | 'none';
+export type PersonKind = 'full' | 'limited' | 'accountant' | 'staff' | 'none';
+
+/** One permission of the server's list, as the person page shows it. */
+export interface PermissionRow {
+  key: string;
+  group: 'screen' | 'view_as' | 'see' | 'workspace' | 'action';
+  /** The card of the person page the row is shown in. */
+  section: string;
+  /** The rows this row needs: all of them. */
+  requires: string[];
+  /** The rows this row needs: at least one of them. */
+  requiresAny?: string[];
+  nameHe: string;
+  doesHe: string;
+}
+
+/** The list of permissions of the person page: the cards, the rows, and the rows of the shortcut "sees everything, changes nothing". */
+export interface PermissionCatalog {
+  sections: { id: string; titleHe: string }[];
+  permissions: PermissionRow[];
+  preset: string[];
+}
+
+/** The access a full admin chooses for a person: the full level, or a set of rows. */
+export interface ChosenAccess {
+  fullAdmin: boolean;
+  permissions: string[];
+}
 
 /** One person of the permissions screen, with every kind of access he holds. */
 export interface Person {
@@ -1786,6 +1819,8 @@ export interface Person {
   hebrewName: string | null;
   signedIn: boolean;
   adminLevel: AdminLevel;
+  /** The rows a limited admin holds, in the order of the list. Empty for anyone else. */
+  permissions: string[];
   /** Activated accountant. */
   accountant: boolean;
   agents: { agentType: string; enabled: boolean }[];
@@ -2448,13 +2483,17 @@ export const api = {
     if (params.limit) query.set('limit', String(params.limit));
     return request<{ people: Person[]; total: number }>(`/admin/people?${query.toString()}`);
   },
-  adminSetAdminAccess: (userId: string, level: AdminLevel) =>
-    request<{ userId: string; level: AdminLevel }>(`/admin/users/${encodeURIComponent(userId)}/admin-access`, {
+  /** One person by his id, with the rows he holds; null when there is no such person. */
+  adminGetPerson: (userId: string) =>
+    request<{ people: Person[]; total: number }>(`/admin/people?userId=${encodeURIComponent(userId)}`).then((r) => r.people[0] ?? null),
+  adminPermissionCatalog: () => request<PermissionCatalog>('/admin/permissions/catalog'),
+  adminSetPermissions: (userId: string, access: ChosenAccess) =>
+    request<{ userId: string } & ChosenAccess>(`/admin/users/${encodeURIComponent(userId)}/permissions`, {
       method: 'PUT',
-      body: JSON.stringify({ level }),
+      body: JSON.stringify(access),
     }),
-  adminAddPerson: (person: { email: string; name?: string; level: AdminLevel; accountant: boolean }) =>
-    request<{ userId: string; email: string; level: AdminLevel; accountant: boolean }>('/admin/people', {
+  adminAddPerson: (person: { email: string; name?: string; accountant: boolean } & ChosenAccess) =>
+    request<{ userId: string; email: string; accountant: boolean } & ChosenAccess>('/admin/people', {
       method: 'POST',
       body: JSON.stringify(person),
     }),

@@ -16,9 +16,9 @@ const KNOWN_ROUTES: Record<string, { action: `admin.${string}`; severity: AuditS
   'PUT /admin/kill-switch': { action: 'admin.kill_switch_set', severity: 'critical' },
   'POST /admin/llm-outage/probe': { action: 'admin.llm_outage_probed', severity: 'warning' },
   'POST /admin/whitelist': { action: 'admin.whitelist_added', severity: 'critical' },
-  // A person's admin level (openspec `admin-viewer-permissions`). The handler names the person as the
-  // target and the levels before and after, and sets the severity: critical when the level is given or raised.
-  'PUT /admin/users/:userId/admin-access': { action: 'admin.access_level_set', severity: 'warning' },
+  // A person's admin permissions (openspec `granular-permissions`). The handler names the person as the target and
+  // the rows added and taken away, and sets the severity: critical when a row or the full level is given.
+  'PUT /admin/users/:userId/permissions': { action: 'admin.permissions_set', severity: 'warning' },
   'POST /admin/people': { action: 'admin.person_added', severity: 'critical' },
   'DELETE /admin/whitelist/:email': { action: 'admin.whitelist_removed', severity: 'warning' },
   'PATCH /admin/whitelist/:email': { action: 'admin.whitelist_hebrew_name_set', severity: 'info' },
@@ -56,7 +56,7 @@ function auditTargetOf(value: unknown): { type: string; id: string } | null {
 }
 
 /**
- * Called from requireAdmin, so every admin route — present and future — is
+ * Called from the guards of requireAdmin.ts, so every admin route — present and future — is
  * audited from one place. Records mutating requests (POST/PUT/PATCH/DELETE)
  * once the response finishes, attributed to the REAL signed-in admin
  * (req.realUserId), which stays correct during impersonation. Rejected

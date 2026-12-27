@@ -17,7 +17,7 @@ import { TiedRowsRepairCard } from './TiedRowsRepairCard';
 /** Platform settings: the emergency kill switch, the spend cap and the message timing. The models live on each agent type's screen, and who has admin access on the permissions screen. */
 export function AdminSettings() {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const { can } = useViewer();
 
   // Org-wide emergency stop: silences every agent at once (inbound, queued
   // sends, document fetches, daily scans) until switched back on.
@@ -160,7 +160,7 @@ export function AdminSettings() {
             ) : (
               <p className="muted">{t.killSwitchOffStatus}</p>
             )}
-            {!viewOnly && (
+            {can('settings.kill_switch') && (
               <button
                 className={`btn ${killSwitch.on ? 'btn-primary' : 'btn-danger'}`}
                 disabled={killSaving}
@@ -194,7 +194,7 @@ export function AdminSettings() {
                   step={1}
                   dir="ltr"
                   value={budgetDraft.platform}
-                  disabled={budgetSaving || viewOnly}
+                  disabled={budgetSaving || !can('settings.budget')}
                   onChange={(e) => setBudgetDraft((d) => ({ ...d, platform: e.target.value }))}
                 />
               </label>
@@ -207,12 +207,12 @@ export function AdminSettings() {
                   step={1}
                   dir="ltr"
                   value={budgetDraft.instance}
-                  disabled={budgetSaving || viewOnly}
+                  disabled={budgetSaving || !can('settings.budget')}
                   onChange={(e) => setBudgetDraft((d) => ({ ...d, instance: e.target.value }))}
                 />
               </label>
             </div>
-            {!viewOnly && (
+            {can('settings.budget') && (
               <div style={{ marginTop: 8 }}>
                 <button className="btn btn-primary" disabled={budgetSaving} onClick={() => void saveBudget()}>
                   {budgetSaving ? t.saving : t.save}
@@ -251,13 +251,13 @@ export function AdminSettings() {
                     step={1}
                     dir="ltr"
                     value={timingDraft[key]}
-                    disabled={timingSaving || viewOnly}
+                    disabled={timingSaving || !can('settings.message_timing')}
                     onChange={(e) => setTimingDraft((d) => ({ ...d, [key]: e.target.value }))}
                   />
                 </label>
               ))}
             </div>
-            {!viewOnly && (
+            {can('settings.message_timing') && (
               <div style={{ marginTop: 8 }}>
                 <button className="btn btn-primary" disabled={timingSaving} onClick={() => void saveTiming()}>
                   {timingSaving ? t.saving : t.save}
@@ -285,6 +285,7 @@ export function AdminSettings() {
           onUpload={(file) => void changeAppLogo(() => api.adminUploadAppLogo(file))}
           onRemove={() => void changeAppLogo(() => api.adminDeleteAppLogo())}
           notice={appLogoNotice}
+          canEdit={can('settings.logo')}
         />
       )}
       {!appLogo && appLogoNotice && <div className="error-banner">{appLogoNotice.text}</div>}

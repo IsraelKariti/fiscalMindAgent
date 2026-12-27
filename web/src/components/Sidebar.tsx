@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Client } from '../api';
 import { advisorKeyOf, advisorOptionsOf, clientDotClass, clientDotState, clientMatchesQuery, contactLabel, countByDotColor, displayClientName, dotColorOf, formatTimestamp, formatUsd, isAdvisedBy, isAssignedTo, isDeclined, isOverdueStopped, type AdvisorChoice, type DotFilter } from '../format';
 import { dotTitle, useT } from '../i18n';
+import { useViewer } from '../agents/ApiContext';
 import { Dropdown } from './Dropdown';
 
 /**
@@ -18,7 +19,8 @@ interface Props {
   selectedClientId: string | null;
   settingsSelected: boolean;
   onSelectClient: (clientId: string) => void;
-  onSelectSettings: () => void;
+  /** Absent for a limited admin with no permission of the settings screen (openspec `granular-permissions`): the menu item hides. */
+  onSelectSettings?: () => void;
   /** Absent for inbound-only agents, whose clients enroll themselves — the + button hides. */
   onAddClient?: () => void;
   /** Absent for a staff viewer (read-only) — the per-row delete button hides. */
@@ -118,6 +120,8 @@ export function Sidebar({
   onLogout,
 }: Props) {
   const { t } = useT();
+  // A limited admin without the client list row (openspec `granular-permissions`): a short text stands in place of the list.
+  const canSeeClients = useViewer().can('see.clients');
   const [clientQuery, setClientQuery] = useState('');
   // The status control (openspec `client-search`): one pressed button, 'all' on load, not kept across reloads.
   const [statusFilter, setStatusFilter] = useState<DotFilter>('all');
@@ -365,7 +369,9 @@ export function Sidebar({
               </li>
             );
           })}
-          {clients.length === 0 && (
+          {!canSeeClients ? (
+            <li className="muted sidebar-empty">{t.noPermissionToSee}</li>
+          ) : clients.length === 0 && (
             <li className="muted sidebar-empty">{showDeleted ? t.sidebarNoDeleted : t.sidebarNoClients}</li>
           )}
           {clients.length > 0 && visibleClients.length === 0 && (
@@ -408,6 +414,7 @@ export function Sidebar({
                   <span>{t.openAdminPanel}</span>
                 </button>
               )}
+              {onSelectSettings && (
               <button
                 className={`account-menu-item ${settingsSelected ? 'is-selected' : ''}`}
                 role="menuitem"
@@ -420,6 +427,7 @@ export function Sidebar({
                 <span className="nav-item-icon">{icon.gear}</span>
                 <span>{t.settings}</span>
               </button>
+              )}
               {onLogout && (
                 <button
                   className="account-menu-item"

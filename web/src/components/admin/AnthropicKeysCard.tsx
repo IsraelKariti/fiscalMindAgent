@@ -70,7 +70,9 @@ interface KeyRowProps {
 
 function KeyRow({ userId, slot, view, otherSet, onState }: KeyRowProps) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const { can } = useViewer();
+  const canEdit = can('anthropic_keys.edit');
+  const canCheck = can('anthropic_keys.check');
   const [value, setValue] = useState('');
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<'save' | 'check' | 'remove' | null>(null);
@@ -162,7 +164,7 @@ function KeyRow({ userId, slot, view, otherSet, onState }: KeyRowProps) {
             )}
           </span>
         )}
-        {showField && !needsMain && !viewOnly && (
+        {showField && !needsMain && canEdit && (
           <form className="anthropic-key-form" onSubmit={save}>
             <input
               type="password"
@@ -208,30 +210,36 @@ function KeyRow({ userId, slot, view, otherSet, onState }: KeyRowProps) {
           </span>
         )}
       </span>
-      {view && !editing && !viewOnly && (
+      {view && !editing && (canEdit || canCheck) && (
         <span className="btn-row admin-row-actions">
-          <button className="btn btn-ghost btn-small" disabled={busy !== null} onClick={check}>
-            {busy === 'check' ? t.outageProbing : t.anthropicKeyCheckAgain}
-          </button>
-          <button
-            className="btn btn-ghost btn-small"
-            disabled={busy !== null}
-            onClick={() => {
-              setEditing(true);
-              setError(null);
-              setCheckOk(null);
-            }}
-          >
-            {t.anthropicKeyReplace}
-          </button>
-          <button
-            className="btn btn-ghost btn-small danger-action"
-            disabled={busy !== null || (slot === 'main' && otherSet)}
-            title={slot === 'main' && otherSet ? t.anthropicKeyErrors.remove_backup_first : undefined}
-            onClick={() => setConfirmingRemove(true)}
-          >
-            {t.anthropicKeyRemove}
-          </button>
+          {canCheck && (
+            <button className="btn btn-ghost btn-small" disabled={busy !== null} onClick={check}>
+              {busy === 'check' ? t.outageProbing : t.anthropicKeyCheckAgain}
+            </button>
+          )}
+          {canEdit && (
+            <button
+              className="btn btn-ghost btn-small"
+              disabled={busy !== null}
+              onClick={() => {
+                setEditing(true);
+                setError(null);
+                setCheckOk(null);
+              }}
+            >
+              {t.anthropicKeyReplace}
+            </button>
+          )}
+          {canEdit && (
+            <button
+              className="btn btn-ghost btn-small danger-action"
+              disabled={busy !== null || (slot === 'main' && otherSet)}
+              title={slot === 'main' && otherSet ? t.anthropicKeyErrors.remove_backup_first : undefined}
+              onClick={() => setConfirmingRemove(true)}
+            >
+              {t.anthropicKeyRemove}
+            </button>
+          )}
         </span>
       )}
       {confirmingRemove && view && (

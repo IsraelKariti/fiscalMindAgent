@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import type { WorkspaceApi } from '../api';
 
 /** The agent-scoped workspace API for the surrounding agent workspace (provided by Workspace). */
@@ -36,22 +36,40 @@ export function useClientsRefresh(): () => void {
  * (pause / resume / send now / retry); every other action control hides, and
  * the server refuses the other writes regardless.
  */
-export interface Viewer {
+export interface ViewerValue {
   isAdmin: boolean;
   readOnly: boolean;
   /**
-   * True for a read-only admin (openspec `admin-viewer-permissions`), in the
-   * admin panel and in a workspace he views as an accountant: he sees
-   * everything and every control that changes data hides or is disabled. The
-   * server refuses the change regardless. Never true in his own workspace.
+   * The permissions of a limited admin (openspec `granular-permissions`), in
+   * the admin panel and in a workspace he views as an accountant. Absent for
+   * everyone else: a full admin, an accountant, a staff viewer, and a limited
+   * admin in his own workspace are not limited by permissions.
    */
-  viewOnly?: boolean;
+  permissions?: ReadonlySet<string>;
 }
 
-const ViewerContext = createContext<Viewer>({ isAdmin: false, readOnly: false });
+export interface Viewer extends ViewerValue {
+  /** True for a limited admin where his permissions apply. */
+  limited: boolean;
+  /**
+   * Whether the viewer may use the thing a permission names: a screen, a tab,
+   * a list, a control. A screen shows the thing, and sends its request, only
+   * when this is true. The server checks the same permission regardless.
+   */
+  can: (key: string) => boolean;
+  /** True when the viewer holds at least one of the permissions: for a request that several screens share. */
+  canAny: (...keys: string[]) => boolean;
+}
+
+const ViewerContext = createContext<ViewerValue>({ isAdmin: false, readOnly: false });
 
 export const ViewerProvider = ViewerContext.Provider;
 
 export function useViewer(): Viewer {
-  return useContext(ViewerContext);
+  const value = useContext(ViewerContext);
+  return useMemo(() => {
+    const held = value.permissions;
+    const can = (key: string): boolean => held == null || held.has(key);
+    return { ...value, limited: held != null, can, canAny: (...keys: string[]) => keys.some(can) };
+  }, [value]);
 }

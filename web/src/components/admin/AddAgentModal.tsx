@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { api, ApiError, type AgentTypeEmailInfo, type OrphanedWaNumber } from '../../api';
 import { getAgentUI } from '../../agents/registry';
 import { useT } from '../../i18n';
+import { useViewer } from '../../agents/ApiContext';
 import { Dropdown } from '../Dropdown';
 import { taxYearOptions } from './shared';
 
@@ -31,6 +32,8 @@ interface Props {
  */
 export function AddAgentModal({ userId, addableTypes, emailInfoByType, emailDomain, defaultTaxYear, onAdded, onClose }: Props) {
   const { t } = useT();
+  // Giving the new agent a number is a permission of its own (`wa.assign`); without it the agent is created with no number.
+  const canAssignNumber = useViewer().can('wa.assign');
   const [agentType, setAgentType] = useState(addableTypes[0] ?? '');
   const [localPart, setLocalPart] = useState('');
   const [taxYear, setTaxYear] = useState(defaultTaxYear);
@@ -147,11 +150,15 @@ export function AddAgentModal({ userId, addableTypes, emailInfoByType, emailDoma
           </>
         )}
 
-        <p className="muted">{t.adminAddAgentWaLead}</p>
-        <label className="field">
-          <span>{t.adminWaNumberLabel}</span>
-          <Dropdown value={waChoice} options={waOptions} onChange={setWaChoice} />
-        </label>
+        {canAssignNumber && (
+          <>
+            <p className="muted">{t.adminAddAgentWaLead}</p>
+            <label className="field">
+              <span>{t.adminWaNumberLabel}</span>
+              <Dropdown value={waChoice} options={waOptions} onChange={setWaChoice} />
+            </label>
+          </>
+        )}
         {waChoice === WA_MANUAL && (
           <span className="wa-manual-entry" dir="ltr">
             <input

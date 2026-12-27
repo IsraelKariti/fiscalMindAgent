@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { AGENT_TYPE_TABS, checkHash, documentHash, functionHash, judgmentHash, parseHash, routeHash, sectionHash, stageHash, toolHash } from '../web/src/components/admin/routePaths.js';
+import { ADMIN_TABS, AGENT_TYPE_TABS, checkHash, documentHash, firstAllowedTab, functionHash, judgmentHash, parseHash, routeHash, screenPermission, sectionHash, stageHash, tabOf, toolHash } from '../web/src/components/admin/routePaths.js';
+import { PERMISSIONS } from '../src/api/permissions/catalog.js';
 
 // openspec `agent-type-model-settings`: the open tab of the agent type screen is part of the address.
 
@@ -192,9 +193,38 @@ test('the checks screen of a model has its own address, with and without an open
   assert.deepEqual(parseHash('#/compare/f956f701-9637-4b87-b619-02f338b10925'), { screen: 'compare', callId: 'f956f701-9637-4b87-b619-02f338b10925' });
 });
 
-// openspec `admin-viewer-permissions`: the permissions screen has its own address.
+// openspec `granular-permissions`: the permissions screen and the page of one person have their own addresses.
 
 test('the permissions screen has its own address', () => {
   assert.equal(routeHash({ screen: 'permissions' }), '#/permissions');
   assert.deepEqual(parseHash('#/permissions'), { screen: 'permissions' });
+});
+
+test('the page of one person has its own address, under the permissions tab', () => {
+  const userId = 'f956f701-9637-4b87-b619-02f338b10925';
+  assert.equal(routeHash({ screen: 'person', userId }), `#/permissions/${userId}`);
+  assert.deepEqual(parseHash(`#/permissions/${userId}`), { screen: 'person', userId });
+  assert.equal(tabOf({ screen: 'person', userId }), 'permissions');
+  assert.equal(screenPermission({ screen: 'person', userId }), 'screen.permissions');
+});
+
+test('every screen permission of the list opens exactly one tab, and every tab has one', () => {
+  const screenKeys = PERMISSIONS.filter((p) => p.group === 'screen').map((p) => p.key).sort();
+  assert.deepEqual(ADMIN_TABS.map((entry) => entry.permission).slice().sort(), screenKeys);
+  assert.equal(new Set(ADMIN_TABS.map((entry) => entry.tab)).size, ADMIN_TABS.length);
+});
+
+test('a page under a tab needs the permission of that tab', () => {
+  assert.equal(screenPermission({ screen: 'accountant', email: 'a@x.co' }), 'screen.accountants');
+  assert.equal(screenPermission({ screen: 'agent', email: 'a@x.co', agentType: 'declaration_of_capital' }), 'screen.accountants');
+  assert.equal(screenPermission({ screen: 'agentType', agentType: 'declaration_of_capital' }), 'screen.agent_types');
+  assert.equal(screenPermission({ screen: 'fetchEvidence', sessionId: 's1' }), 'screen.site_access');
+  assert.equal(screenPermission({ screen: 'compare' }), 'screen.model_testing');
+  assert.equal(screenPermission({ screen: 'overview' }), 'screen.overview');
+});
+
+test('a person lands on the first tab he holds, in the order of the panel', () => {
+  assert.equal(firstAllowedTab(() => true), 'overview');
+  assert.equal(firstAllowedTab((key) => key === 'screen.twilio' || key === 'screen.settings'), 'twilio');
+  assert.equal(firstAllowedTab((key) => key === 'outage.probe'), null);
 });

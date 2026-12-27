@@ -11,6 +11,7 @@ import {
   type LlmCallPayload,
   type LlmCallSummary,
 } from '../../api';
+import { useViewer } from '../../agents/ApiContext';
 import { displayClientName, formatTimestamp, formatUsd, humanizePurpose, LOCALE } from '../../format';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
@@ -520,7 +521,9 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
   // A call that read a file shows it beside the details, like a file step's
   // modal. The document is asked for (by call id) once the call says it has
   // one; a call without a file asks for nothing.
-  const doc = useDocumentOf(call?.clientFileId ? call.id : null, api.adminGetCallFile);
+  // It is a client's file: the calls screen and the model testing screen show it, and a workspace only to a viewer who may open files there.
+  const canOpenFile = useViewer().canAny('screen.llm_calls', 'screen.model_testing', 'see.files');
+  const doc = useDocumentOf(call?.clientFileId && canOpenFile ? call.id : null, api.adminGetCallFile);
   const twoPane = isTwoPane(doc);
 
   // The schema / tools as declared in the code, and — when the provider adapter
@@ -860,6 +863,8 @@ export function AdminLlmCalls({
   onViewCall: (callId: string | null) => void;
 }) {
   const { t } = useT();
+  // The client list of an agent belongs to the accountants screen: the client filter is shown, and its list asked for, only with that screen.
+  const canListClients = useViewer().can('screen.accountants');
   const [instanceFilter, setInstanceFilter] = useState('all');
   const [clientFilter, setClientFilter] = useState('all');
   const [purposeFilter, setPurposeFilter] = useState('all');
@@ -883,12 +888,12 @@ export function AdminLlmCalls({
   useEffect(() => {
     setInstanceClients(null);
     setClientFilter('all');
-    if (instanceFilter === 'all') return;
+    if (instanceFilter === 'all' || !canListClients) return;
     api
       .adminListInstanceClients(instanceFilter)
       .then(({ clients }) => setInstanceClients(clients))
       .catch(() => {});
-  }, [instanceFilter]);
+  }, [instanceFilter, canListClients]);
 
   const filters = useCallback(
     (before?: string) => ({
@@ -961,7 +966,7 @@ export function AdminLlmCalls({
               <Dropdown value={instanceFilter} options={instanceOptions} onChange={setInstanceFilter} />
             </span>
           </label>
-          {instanceFilter !== 'all' && (
+          {instanceFilter !== 'all' && canListClients && (
             <label className="muted">
               {t.adminLlmCallsFilterClient}{' '}
               <span className="tax-year-dropdown" style={{ minWidth: 180 }}>

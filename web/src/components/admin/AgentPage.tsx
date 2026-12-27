@@ -127,7 +127,7 @@ interface Props {
  */
 export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: Props) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const { can, canAny } = useViewer();
   const ui = getAgentUI(agentType);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -345,7 +345,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
             <h2>{instance?.name ?? t[ui.nameKey]}</h2>
             {instance?.enabled && <span className="badge badge-success">{t.activeBadge}</span>}
           </div>
-          {agentInfo && !viewOnly && (
+          {agentInfo && can(instance?.enabled ? 'agents.disable' : 'agents.enable') && (
             <button className="btn btn-ghost btn-small" disabled={busy} onClick={toggleEnabled}>
               {instance?.enabled ? t.adminAgentDisable : t.adminAgentEnable}
             </button>
@@ -373,7 +373,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
               </div>
             )}
 
-            {!viewOnly && (
+            {can('agents.email') && (
               <div className="wa-action-row">
                 <span className="doc-text">
                   <span className="doc-name">
@@ -421,7 +421,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
               {instance.taxYear ?? agentInfo?.defaultTaxYear}
             </div>
 
-            {!viewOnly && (
+            {can('agents.tax_year') && (
               <div className="wa-action-row">
                 <span className="doc-text">
                   <span className="doc-name">{t.adminAgentTaxYearChange}</span>
@@ -465,7 +465,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
               {t.adminAgentWindowDays(instance.collectionWindowDays ?? 14)}
             </div>
 
-            {!viewOnly && (
+            {can('agents.collection_window') && (
               <div className="wa-action-row">
                 <span className="doc-text">
                   <span className="doc-name">{t.adminAgentWindowChange}</span>
@@ -508,6 +508,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
             onUpload={(file) => void changeIcon(() => api.adminUploadAgentLogo(instance.id, file))}
             onRemove={() => void changeIcon(() => api.adminDeleteAgentLogo(instance.id))}
             notice={iconNotice}
+            canEdit={can('agents.logo')}
           />
         </section>
       )}
@@ -529,7 +530,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                   </span>
                   <span className="doc-desc muted">{t.adminFirstMessageApprovalDesc}</span>
                 </span>
-                {!viewOnly && (
+                {can('agents.first_message_approval') && (
                   <button
                     className="btn btn-ghost btn-small"
                     disabled={busy}
@@ -549,7 +550,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                 </span>
                 <span className="doc-desc muted">{t.adminReviewModeDesc}</span>
               </span>
-              {!viewOnly && (
+              {can('agents.review_mode') && (
                 <button
                   className="btn btn-ghost btn-small"
                   disabled={busy}
@@ -568,7 +569,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                 </span>
                 <span className="doc-desc muted">{t.adminAgentPauseDesc}</span>
               </span>
-              {!viewOnly && (
+              {can('agents.pause') && (
                 <button
                   className={`btn btn-ghost btn-small ${instance.adminPaused ? '' : 'danger-action'}`}
                   disabled={busy}
@@ -644,114 +645,116 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                     )}
                   </div>
                 )}
-                {!viewOnly && (
-                  <>
-                    <div className="wa-action-row">
-                      <span className="doc-text">
-                        <span className="doc-name">{t.adminWaDetachAction}</span>
-                        <span className="doc-desc muted">{t.adminWaDetachDesc}</span>
-                      </span>
-                      <button
-                        className="btn btn-ghost btn-small"
-                        disabled={busy}
-                        onClick={() => run(() => api.adminDeleteWaSender(instance.id), t.adminWaNumberSaveFailed)}
-                      >
-                        {t.adminWaDetachAction}
-                      </button>
-                    </div>
-                    <div className="wa-action-row danger">
-                      <span className="doc-text">
-                        <span className="doc-name">{t.adminWaNumberRelease}</span>
-                        <span className="doc-desc muted">{t.adminWaNumberReleaseTitle}</span>
-                      </span>
-                      <button
-                        className="btn btn-ghost btn-small danger-action"
-                        disabled={busy}
-                        onClick={() => setConfirmingRelease(true)}
-                      >
-                        {releasing ? (
-                          <>
-                            <Spinner />
-                            {t.adminWaNumberReleasing}
-                          </>
-                        ) : (
-                          t.adminWaNumberRelease
-                        )}
-                      </button>
-                    </div>
-                  </>
+                {can('wa.detach') && (
+                  <div className="wa-action-row">
+                    <span className="doc-text">
+                      <span className="doc-name">{t.adminWaDetachAction}</span>
+                      <span className="doc-desc muted">{t.adminWaDetachDesc}</span>
+                    </span>
+                    <button
+                      className="btn btn-ghost btn-small"
+                      disabled={busy}
+                      onClick={() => run(() => api.adminDeleteWaSender(instance.id), t.adminWaNumberSaveFailed)}
+                    >
+                      {t.adminWaDetachAction}
+                    </button>
+                  </div>
+                )}
+                {can('wa.release') && (
+                  <div className="wa-action-row danger">
+                    <span className="doc-text">
+                      <span className="doc-name">{t.adminWaNumberRelease}</span>
+                      <span className="doc-desc muted">{t.adminWaNumberReleaseTitle}</span>
+                    </span>
+                    <button
+                      className="btn btn-ghost btn-small danger-action"
+                      disabled={busy}
+                      onClick={() => setConfirmingRelease(true)}
+                    >
+                      {releasing ? (
+                        <>
+                          <Spinner />
+                          {t.adminWaNumberReleasing}
+                        </>
+                      ) : (
+                        t.adminWaNumberRelease
+                      )}
+                    </button>
+                  </div>
                 )}
               </>
             ) : (
               <>
-                <p className="muted">{viewOnly ? t.adminWaNumberNone : t.adminWaAssignLead}</p>
+                <p className="muted">{canAny('wa.assign', 'wa.buy') ? t.adminWaAssignLead : t.adminWaNumberNone}</p>
                 {orphansError && <div className="error-banner">{orphansError}</div>}
 
-                {!viewOnly && (
-                  <>
-                    <div className="wa-action-row">
-                      <span className="doc-text">
-                        <span className="doc-name">{t.adminWaPoolButton}</span>
-                        <span className="doc-desc muted">
-                          {orphans === null
-                            ? t.loading
-                            : orphans.length === 0
-                              ? t.adminWaOptionPoolEmpty
-                              : t.adminWaOptionPoolDesc(orphans.length)}
-                        </span>
+                {can('wa.assign') && (
+                  <div className="wa-action-row">
+                    <span className="doc-text">
+                      <span className="doc-name">{t.adminWaPoolButton}</span>
+                      <span className="doc-desc muted">
+                        {orphans === null
+                          ? t.loading
+                          : orphans.length === 0
+                            ? t.adminWaOptionPoolEmpty
+                            : t.adminWaOptionPoolDesc(orphans.length)}
                       </span>
+                    </span>
+                    <button
+                      className="btn btn-ghost btn-small"
+                      disabled={busy || orphans?.length === 0}
+                      onClick={() => setPoolPicking(true)}
+                    >
+                      {t.adminWaPoolSelect}
+                    </button>
+                  </div>
+                )}
+
+                {can('wa.buy') && (
+                  <div className="wa-action-row">
+                    <span className="doc-text">
+                      <span className="doc-name">{t.adminWaNumberBuy}</span>
+                      <span className="doc-desc muted">{t.adminWaOptionBuyDesc}</span>
+                    </span>
+                    <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setConfirmingBuy(true)}>
+                      {buying ? (
+                        <>
+                          <Spinner />
+                          {t.adminWaNumberBuying}
+                        </>
+                      ) : (
+                        t.adminWaNumberBuy
+                      )}
+                    </button>
+                  </div>
+                )}
+
+                {can('wa.assign') && (
+                  <div className="wa-action-row">
+                    <span className="doc-text">
+                      <span className="doc-name">{t.adminWaOptionManualTitle}</span>
+                      <span className="doc-desc muted">{t.adminWaOptionManualDesc}</span>
+                    </span>
+                    <span className="wa-manual-entry">
+                      <input
+                        dir="ltr"
+                        aria-label={t.adminWaNumberLabel}
+                        placeholder="+15551234567"
+                        value={manualNumber}
+                        disabled={busy}
+                        onChange={(e) => setManualNumber(e.target.value)}
+                      />
                       <button
                         className="btn btn-ghost btn-small"
-                        disabled={busy || orphans?.length === 0}
-                        onClick={() => setPoolPicking(true)}
+                        disabled={busy || !manualNumber.trim()}
+                        onClick={() =>
+                          run(() => api.adminSetWaSender(instance.id, manualNumber.trim()), t.adminWaNumberSaveFailed)
+                        }
                       >
-                        {t.adminWaPoolSelect}
+                        {t.adminWaNumberSave}
                       </button>
-                    </div>
-
-                    <div className="wa-action-row">
-                      <span className="doc-text">
-                        <span className="doc-name">{t.adminWaNumberBuy}</span>
-                        <span className="doc-desc muted">{t.adminWaOptionBuyDesc}</span>
-                      </span>
-                      <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setConfirmingBuy(true)}>
-                        {buying ? (
-                          <>
-                            <Spinner />
-                            {t.adminWaNumberBuying}
-                          </>
-                        ) : (
-                          t.adminWaNumberBuy
-                        )}
-                      </button>
-                    </div>
-
-                    <div className="wa-action-row">
-                      <span className="doc-text">
-                        <span className="doc-name">{t.adminWaOptionManualTitle}</span>
-                        <span className="doc-desc muted">{t.adminWaOptionManualDesc}</span>
-                      </span>
-                      <span className="wa-manual-entry">
-                        <input
-                          dir="ltr"
-                          aria-label={t.adminWaNumberLabel}
-                          placeholder="+15551234567"
-                          value={manualNumber}
-                          disabled={busy}
-                          onChange={(e) => setManualNumber(e.target.value)}
-                        />
-                        <button
-                          className="btn btn-ghost btn-small"
-                          disabled={busy || !manualNumber.trim()}
-                          onClick={() =>
-                            run(() => api.adminSetWaSender(instance.id, manualNumber.trim()), t.adminWaNumberSaveFailed)
-                          }
-                        >
-                          {t.adminWaNumberSave}
-                        </button>
-                      </span>
-                    </div>
-                  </>
+                    </span>
+                  </div>
                 )}
               </>
             )}

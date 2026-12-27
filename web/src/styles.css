@@ -8932,6 +8932,137 @@ div.llm-query-item > .llm-query-item-text {
   align-self: center;
 }
 
+.permission-card-open {
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  text-align: start;
+}
+
+.permission-card-open:hover {
+  text-decoration: underline;
+}
+
+/* The page of one person (openspec `granular-permissions`): a row per permission, each with its own switch. */
+.person-back {
+  align-self: flex-start;
+}
+
+.person-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.person-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+}
+
+.person-rows .person-row + .person-row {
+  border-top: 1px solid var(--border);
+}
+
+.person-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.person-row-name {
+  font-weight: 700;
+}
+
+.person-row-does {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.perm-switch {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  cursor: pointer;
+  transition: background var(--speed), border-color var(--speed);
+}
+
+.perm-switch-thumb {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: inset-inline-start var(--speed), background var(--speed);
+}
+
+.perm-switch-on {
+  background: var(--success-bg);
+  border-color: var(--success);
+}
+
+.perm-switch-on .perm-switch-thumb {
+  inset-inline-start: 22px;
+  background: var(--success);
+}
+
+.perm-switch:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+.perm-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.person-save-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: var(--surface-solid);
+  border-color: var(--border-strong);
+}
+
+.person-save-note {
+  color: var(--pending);
+}
+
+.person-save-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.person-confirm-line {
+  display: block;
+  margin-top: 6px;
+}
+
+.person-confirm-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 8px;
+  padding-inline-start: 16px;
+  font-weight: 700;
+}
+
 .link-button {
   padding: 0;
   border: none;

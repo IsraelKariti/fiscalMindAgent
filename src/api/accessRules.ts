@@ -1,15 +1,16 @@
-import type { AdminLevel } from './adminLevel.js';
+import { brokenRequires, isPermissionKey } from './permissions/catalog.js';
 
 /**
  * Which changes of a person's access are refused (openspec
- * `admin-viewer-permissions`, capability `user-permissions`). Pure: the
- * handlers of peopleAdmin.ts and admin.ts read the facts and ask here.
+ * `granular-permissions`, capability `user-permissions`). Pure: the handlers of
+ * adminAccess.ts and admin.ts read the facts and ask here.
  *
- * The kinds of access a person can hold: an admin level (none, read-only
- * admin, full admin), an accountant account (activated or not), staff of one
- * accountant. Allowed together: a read-only admin with an accountant account.
- * Not allowed: a full admin with an accountant account, and a staff member
- * with an admin level or with an accountant account.
+ * The kinds of access a person can hold: admin access (none, a limited admin
+ * with a set of permissions, or a full admin), an accountant account
+ * (activated or not), staff of one accountant. Allowed together: a limited
+ * admin with an accountant account. Not allowed: a full admin with an
+ * accountant account, and a staff member with any admin access or with an
+ * accountant account.
  */
 export type AccessRefusal =
   | 'own_level'
@@ -18,7 +19,9 @@ export type AccessRefusal =
   | 'full_admin'
   | 'staff_address'
   | 'nothing_chosen'
-  | 'already_listed';
+  | 'already_listed'
+  | 'unknown_permission'
+  | 'missing_requirement';
 
 /** The wording of each refusal (the SPA shows its own Hebrew text by the code). */
 export const ACCESS_REFUSAL_TEXT: Record<AccessRefusal, string> = {
@@ -28,46 +31,64 @@ export const ACCESS_REFUSAL_TEXT: Record<AccessRefusal, string> = {
   full_admin: 'A full admin cannot be an accountant.',
   staff_address: "This address is on an accountant's staff list.",
   nothing_chosen: 'Choose at least one kind of access.',
-  already_listed: 'This address is already listed: change the access on its card.',
+  already_listed: 'This address is already listed: change the access on its page.',
+  unknown_permission: 'The list holds a permission the platform does not know.',
+  missing_requirement: 'A permission is chosen without the permission it needs.',
 };
 
 export interface PersonAccess {
-  level: AdminLevel;
+  fullAdmin: boolean;
   /** Activated accountant (a row in whitelisted_emails). */
   accountant: boolean;
   /** The address is on an accountant's staff list. */
   staff: boolean;
 }
 
-/** Setting the admin level of an existing person. Null = allowed (also when nothing changes). */
-export function refuseLevelChange(args: {
+/** The admin access a full admin chose for a person: the full level, or a set of permissions (ignored for a full admin). */
+export interface ChosenAccess {
+  fullAdmin: boolean;
+  permissions: readonly string[];
+}
+
+function refuseChosen(to: ChosenAccess): AccessRefusal | null {
+  if (to.fullAdmin) return null;
+  if (!to.permissions.every(isPermissionKey)) return 'unknown_permission';
+  if (brokenRequires(to.permissions).length > 0) return 'missing_requirement';
+  return null;
+}
+
+/** Saving the admin access of an existing person. Null = allowed. */
+export function refuseAccessChange(args: {
   actorUserId: string;
   targetUserId: string;
   target: PersonAccess;
-  to: AdminLevel;
+  to: ChosenAccess;
   fullAdminCount: number;
 }): AccessRefusal | null {
   const { target, to } = args;
   if (args.targetUserId === args.actorUserId) return 'own_level';
-  if (target.level === to) return null;
-  if (target.level === 'full' && args.fullAdminCount <= 1) return 'last_full_admin';
-  if (to !== 'none' && target.staff) return 'staff_address';
-  if (to === 'full' && target.accountant) return 'accountant_account';
+  const chosen = refuseChosen(to);
+  if (chosen) return chosen;
+  if (target.fullAdmin && !to.fullAdmin && args.fullAdminCount <= 1) return 'last_full_admin';
+  if ((to.fullAdmin || to.permissions.length > 0) && target.staff) return 'staff_address';
+  if (to.fullAdmin && !target.fullAdmin && target.accountant) return 'accountant_account';
   return null;
 }
 
 /** Activating the accountant account of an address. Null = allowed. */
-export function refuseActivation(target: Pick<PersonAccess, 'level' | 'staff'>): AccessRefusal | null {
-  if (target.level === 'full') return 'full_admin';
+export function refuseActivation(target: Pick<PersonAccess, 'fullAdmin' | 'staff'>): AccessRefusal | null {
+  if (target.fullAdmin) return 'full_admin';
   if (target.staff) return 'staff_address';
   return null;
 }
 
 /** Adding a person by email with a chosen access. Null = allowed. */
-export function refuseNewPerson(args: { exists: boolean; staff: boolean; level: AdminLevel; accountant: boolean }): AccessRefusal | null {
+export function refuseNewPerson(args: { exists: boolean; staff: boolean; to: ChosenAccess; accountant: boolean }): AccessRefusal | null {
   if (args.exists) return 'already_listed';
   if (args.staff) return 'staff_address';
-  if (args.level === 'full' && args.accountant) return 'full_admin';
-  if (args.level === 'none' && !args.accountant) return 'nothing_chosen';
+  const chosen = refuseChosen(args.to);
+  if (chosen) return chosen;
+  if (args.to.fullAdmin && args.accountant) return 'full_admin';
+  if (!args.to.fullAdmin && args.to.permissions.length === 0 && !args.accountant) return 'nothing_chosen';
   return null;
 }

@@ -20,6 +20,12 @@ interface Props {
   onRemove: () => void;
   /** Error or result line from the parent (server errors, Twilio outcome). */
   notice?: { kind: 'error' | 'info'; text: string } | null;
+  /**
+   * Whether the viewer may replace and remove the picture: the parent passes
+   * `can(<the permission of its upload route>)`. Left out, a limited admin gets
+   * no buttons.
+   */
+  canEdit?: boolean;
 }
 
 /**
@@ -28,9 +34,10 @@ interface Props {
  * input is hidden behind a styled button; the type/size check here only gives
  * an instant message — the server checks the bytes itself.
  */
-export function PictureCard({ title, description, pictureUrl, levelLabel, hasOwn, busy, onUpload, onRemove, notice }: Props) {
+export function PictureCard({ title, description, pictureUrl, levelLabel, hasOwn, busy, onUpload, onRemove, notice, canEdit }: Props) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const { limited } = useViewer();
+  const editable = canEdit ?? !limited;
   const inputRef = useRef<HTMLInputElement>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -54,7 +61,7 @@ export function PictureCard({ title, description, pictureUrl, levelLabel, hasOwn
           <span className="doc-name">{levelLabel}</span>
           <span className="doc-desc muted">{t.pictureRequirements}</span>
         </span>
-        {!viewOnly && (
+        {editable && (
           <span className="picture-actions">
             <input
               ref={inputRef}

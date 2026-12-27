@@ -477,20 +477,23 @@ function FileBlockRow({ block, files, draft, showCost, held, closed, onToggle }:
   const open = !closed.has(file.id);
   const part = file.parent_file_id != null;
   const label = files.attachmentLabel(file);
+  const canOpenFile = useViewer().can('see.files');
   return (
     <li className={`timeline-file-block ${part ? 'timeline-file-block-part' : ''}`} data-file-block={file.id}>
       <div className="timeline-file-block-card" role="group" aria-label={label}>
         <div className="timeline-file-block-top">
           <BlockTop open={open} onToggle={() => onToggle(file.id)} glyph={part ? icon.scissors : icon.file} label={label} failed={block.failed} at={block.at} />
-          <button
-            type="button"
-            className="timeline-file-block-open"
-            title={t.fileBlockOpenFile}
-            aria-label={`${t.fileBlockOpenFile}: ${label}`}
-            onClick={() => files.onOpenFile(file)}
-          >
-            {icon.external}
-          </button>
+          {canOpenFile && (
+            <button
+              type="button"
+              className="timeline-file-block-open"
+              title={t.fileBlockOpenFile}
+              aria-label={`${t.fileBlockOpenFile}: ${label}`}
+              onClick={() => files.onOpenFile(file)}
+            >
+              {icon.external}
+            </button>
+          )}
         </div>
         {open && (
           <ol className="timeline-file-block-rows">
@@ -585,8 +588,12 @@ function AttachmentChip({
   const { t } = useT();
   // False once a thumbnail could not be produced: the chip then keeps the
   // icon-only look of a file that never had one.
-  const [previewable, setPreviewable] = useState(() => previewKind(file) !== null);
+  const [previewOk, setPreviewable] = useState(() => previewKind(file) !== null);
   const unavailable = useCallback(() => setPreviewable(false), []);
+  // Without the files permission (openspec `granular-permissions`) the chip
+  // names the file only: no thumbnail is fetched and the file does not open.
+  const canOpen = useViewer().can('see.files');
+  const previewable = previewOk && canOpen;
   const danger = file.analysis?.injection_suspected || file.analysis_status === 'blocked';
   return (
     <button
@@ -602,6 +609,7 @@ function AttachmentChip({
               ? t.analysisSplitTitle
               : file.filename
       }
+      disabled={!canOpen}
       onClick={(e) => {
         e.stopPropagation();
         onOpen(file);
@@ -853,14 +861,28 @@ export function Timeline({
   // Admin-only LLM trace. The toggle exists only for an admin viewer with a
   // clientId; the accountant never sees it and the endpoint behind it
   // (requireAdmin, checked on the REAL user) refuses their session anyway.
-  const { isAdmin, viewOnly } = useViewer();
-  // A read-only admin (openspec `admin-viewer-permissions`) reads every notice
-  // of the conversation; the controls that change it are not rendered for him.
-  const noActions = readOnly || Boolean(viewOnly);
-  const traceAvailable = isAdmin && clientId !== undefined;
-  const [showCalls, setShowCalls] = useState<boolean>(() => readTraceToggle('calls'));
-  const [showPlannerCalls, setShowPlannerCalls] = useState<boolean>(() => readTraceToggle('plannerCalls'));
-  const [showSteps, setShowSteps] = useState<boolean>(() => readTraceToggle('steps'));
+  const { isAdmin, can } = useViewer();
+  // Each control that changes the conversation checks its own permission
+  // (openspec `granular-permissions`): a limited admin reads every notice and
+  // gets only the controls he holds. A deleted client shows none. `can` is true
+  // for everyone else, the staff viewer included.
+  const canPause = !readOnly && can('ws.conversation.pause');
+  const canSend = !readOnly && can('ws.conversation.send');
+  const canRedraft = !readOnly && can('ws.conversation.redraft');
+  // Approving a draft that waits for the admin is an action of the review screen.
+  const canApprove = !readOnly && can('review.approve');
+  // The LLM calls and the code steps each have their own permission. With
+  // neither, the toggles are not shown and the trace is not requested.
+  const canCalls = can('see.llm_calls');
+  const canSteps = can('see.code_steps');
+  const traceAvailable = isAdmin && clientId !== undefined && (canCalls || canSteps);
+  const [callsOn, setShowCalls] = useState<boolean>(() => readTraceToggle('calls'));
+  const [plannerCallsOn, setShowPlannerCalls] = useState<boolean>(() => readTraceToggle('plannerCalls'));
+  const [stepsOn, setShowSteps] = useState<boolean>(() => readTraceToggle('steps'));
+  // A stored choice shows rows only with the permission of those rows.
+  const showCalls = callsOn && canCalls;
+  const showPlannerCalls = plannerCallsOn && canCalls;
+  const showSteps = stepsOn && canSteps;
   const [showCosts, setShowCosts] = useState<boolean>(() => readTraceToggle('costs'));
   const [showByFile, setShowByFile] = useState<boolean>(() => readTraceToggle('byFile'));
   // The blocks the admin closed (openspec `conversation-file-blocks`,
@@ -1317,19 +1339,25 @@ export function Timeline({
         <div className="panel-header-actions">
           {traceAvailable && (
             <>
-              <label className="muted timeline-trace-toggle" title={t.conversationTraceTitle}>
-                <input id="conversation-trace-calls" type="checkbox" checked={showCalls} onChange={(e) => toggleTrace('calls', e.target.checked)} />
-                {t.conversationTraceCalls}
-              </label>
+              {canCalls && (
+                <label className="muted timeline-trace-toggle" title={t.conversationTraceTitle}>
+                  <input id="conversation-trace-calls" type="checkbox" checked={showCalls} onChange={(e) => toggleTrace('calls', e.target.checked)} />
+                  {t.conversationTraceCalls}
+                </label>
+              )}
               {/* Always offered: with the LLM calls toggle off it shows the planner's calls alone. */}
-              <label className="muted timeline-trace-toggle" title={t.conversationTracePlannerCallsTitle}>
-                <input id="conversation-trace-planner-calls" type="checkbox" checked={showPlannerCalls} onChange={(e) => toggleTrace('plannerCalls', e.target.checked)} />
-                {t.conversationTracePlannerCalls}
-              </label>
-              <label className="muted timeline-trace-toggle" title={t.conversationTraceTitle}>
-                <input id="conversation-trace-steps" type="checkbox" checked={showSteps} onChange={(e) => toggleTrace('steps', e.target.checked)} />
-                {t.conversationTraceSteps}
-              </label>
+              {canCalls && (
+                <label className="muted timeline-trace-toggle" title={t.conversationTracePlannerCallsTitle}>
+                  <input id="conversation-trace-planner-calls" type="checkbox" checked={showPlannerCalls} onChange={(e) => toggleTrace('plannerCalls', e.target.checked)} />
+                  {t.conversationTracePlannerCalls}
+                </label>
+              )}
+              {canSteps && (
+                <label className="muted timeline-trace-toggle" title={t.conversationTraceTitle}>
+                  <input id="conversation-trace-steps" type="checkbox" checked={showSteps} onChange={(e) => toggleTrace('steps', e.target.checked)} />
+                  {t.conversationTraceSteps}
+                </label>
+              )}
               {/* Only the rows of the LLM calls and code steps toggles belong to a file; the stored choice survives while hidden. */}
               {(showCalls || showSteps) && (
                 <label className="muted timeline-trace-toggle" title={t.conversationTraceByFileTitle}>
@@ -1355,7 +1383,7 @@ export function Timeline({
               scheduled bubble carries its own control; this one covers the wait
               for a reply, the quiet window and the drafting states, without
               adding a row to a timeline that must end at the last message. */}
-          {showHeaderPause({ readOnly: noActions, goalStatus, paused, hasScheduled: nextScheduled != null }) && (
+          {showHeaderPause({ readOnly: !canPause, goalStatus, paused, hasScheduled: nextScheduled != null }) && (
             <button
               type="button"
               className="btn btn-ghost btn-small header-pause-btn"
@@ -1508,7 +1536,7 @@ export function Timeline({
                 {nextScheduled.reviewPending && (
                   <span className="badge badge-pending review-pending-badge">{t.reviewWaitBadge}</span>
                 )}
-                {!noActions && pendingReview && (
+                {canApprove && pendingReview && (
                   <button
                     type="button"
                     className="btn btn-primary btn-small approve-draft-btn"
@@ -1518,30 +1546,34 @@ export function Timeline({
                     {approveBusy ? t.approvingDraft : t.reviewApprove}
                   </button>
                 )}
-                {noActions ? null : sendFailed ? (
+                {readOnly ? null : sendFailed ? (
                   <>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-small retry-send-btn"
-                      onClick={retrySend}
-                      disabled={sendRetryBusy || regenBusy}
-                    >
-                      {sendRetryBusy ? t.retryingSend : t.retrySend}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-small regenerate-btn"
-                      onClick={regenerateDraft}
-                      disabled={regenBusy || sendRetryBusy}
-                    >
-                      {regenBusy ? t.regeneratingDraft : t.regenerateDraft}
-                    </button>
+                    {canSend && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-small retry-send-btn"
+                        onClick={retrySend}
+                        disabled={sendRetryBusy || regenBusy}
+                      >
+                        {sendRetryBusy ? t.retryingSend : t.retrySend}
+                      </button>
+                    )}
+                    {canRedraft && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-small regenerate-btn"
+                        onClick={regenerateDraft}
+                        disabled={regenBusy || sendRetryBusy}
+                      >
+                        {regenBusy ? t.regeneratingDraft : t.regenerateDraft}
+                      </button>
+                    )}
                   </>
                 ) : (
                   <>
                     {/* A draft awaiting admin approval cannot be sent by the accountant
                         (openspec `review-wait-visibility`): the badge says so, no control. */}
-                    {!nextScheduled.reviewPending && (
+                    {canSend && !nextScheduled.reviewPending && (
                       <button
                         type="button"
                         className="btn btn-ghost btn-small send-now-btn"
@@ -1552,7 +1584,7 @@ export function Timeline({
                       </button>
                     )}
                     {/* The weekly reminder is a fixed text (openspec `weekly-reminder`): nothing to redraft. */}
-                    {!nextScheduled.fixedReminder && (
+                    {canRedraft && !nextScheduled.fixedReminder && (
                       <button
                         type="button"
                         className="btn btn-ghost btn-small regenerate-btn"
@@ -1564,7 +1596,7 @@ export function Timeline({
                     )}
                     {/* A held message is already stopped (openspec `review-wait-visibility`):
                         pausing it would only block the admin's approval, so no pause control. */}
-                    {nextScheduled.heldAt == null && (
+                    {canPause && nextScheduled.heldAt == null && (
                       <button
                         type="button"
                         className="btn btn-ghost btn-small pause-btn"
@@ -1604,7 +1636,7 @@ export function Timeline({
                 <span>
                   {pausedKind === 'declined' ? t.declinedNotice : pausedKind === 'overdue' ? t.overdueNotice : t.pausedLine}
                 </span>
-                {!noActions && (
+                {canPause && (
                   <button
                     type="button"
                     className="btn btn-ghost btn-small resume-btn"
@@ -1651,7 +1683,7 @@ export function Timeline({
                       {t.agentWaitingOpenQuestions}
                     </button>
                   )}
-                  {!noActions && (
+                  {canRedraft && (
                     <button type="button" className="btn btn-ghost btn-small" onClick={retryDraft} disabled={retryBusy}>
                       {retryBusy ? t.agentWaitingWriting : t.agentWaitingWriteNow}
                     </button>
@@ -1670,7 +1702,7 @@ export function Timeline({
                   <path d="M12 9v4M12 17h.01" />
                 </svg>
                 <span>{activity === 'failed' ? (failedReason ?? t.draftingFailed) : t.draftingStuck}</span>
-                {!noActions && (
+                {canRedraft && (
                   <button
                     type="button"
                     className="btn btn-ghost btn-small retry-draft-btn"

@@ -68,6 +68,12 @@ export type MessageStringKey = { [K in keyof Messages]: Messages[K] extends stri
 export interface ClientTab {
   id: string;
   labelKey: MessageStringKey;
+  /**
+   * The permission that shows the tab to a limited admin who views as the
+   * accountant (openspec `granular-permissions`): without it the tab has no
+   * button and is never rendered. Everyone else sees every tab.
+   */
+  permission: string;
   render: (ctx: ClientTabContext) => ReactNode;
   /** A count shown as a chip on the tab button (openspec `team-questions`); null or 0 = no chip. */
   badge?: (ctx: ClientTabContext) => number | null;

@@ -23,7 +23,7 @@ import { availableModelOptions } from '../llm/modelSettings.js';
 import { getPricingForModel } from '../llm/pricing.js';
 import { recordAudit } from '../audit/audit.js';
 import * as llmCallReruns from '../db/queries/llmCallReruns.js';
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import * as agentInstances from '../db/queries/agentInstances.js';
 import * as auditEvents from '../db/queries/auditEvents.js';
 import * as clientDocuments from '../db/queries/clientDocuments.js';
@@ -39,7 +39,7 @@ import { resend } from '../resend/client.js';
 import { emailDeliveryStatus, isBlockedSendId } from '../resend/deliveryStatus.js';
 import { logger } from '../util/logger.js';
 import { resolveCallFile, resolveStepFile } from './stepFile.js';
-import { keyHintFor } from './adminViewerAccess.js';
+import { can, keyHintFor } from './permissions/access.js';
 import { refusedCheckOf } from '../agents/shared/refusedCheck.js';
 
 /** The steps that scheduled a draft: the message tools of both planner tool lists, and `send_reply` of the trails before the per-tool steps. */
@@ -186,8 +186,9 @@ export const adminGetClientConversation: RequestHandler = async (req, res) => {
     // The same conversation as the pipeline saw it: every LLM call and every
     // code step (gates, apply_*, send_reply) so the viewer can interleave them
     // with the messages into one timeline.
-    calls: calls.map((c) => ({ ...toAdminCall(c, req.adminViewOnly), discarded: discardedCallIds.has(c.id) })),
-    steps: steps.map((e) => ({ ...toAdminStep(e), discarded: discardedStepIds.has(e.id) })),
+    // A limited admin gets the calls and the steps each with its own permission (openspec `granular-permissions`).
+    calls: can(req, 'see.llm_calls') ? calls.map((c) => ({ ...toAdminCall(c, req), discarded: discardedCallIds.has(c.id) })) : [],
+    steps: can(req, 'see.code_steps') ? steps.map((e) => ({ ...toAdminStep(e), discarded: discardedStepIds.has(e.id) })) : [],
   });
 };
 
@@ -205,7 +206,7 @@ export const adminGetClientLlmCalls: RequestHandler = async (req, res) => {
     return;
   }
   const calls = await llmCalls.list({ clientId: client.id });
-  res.json({ calls: calls.map((c) => toAdminCall(c, req.adminViewOnly)) });
+  res.json({ calls: calls.map((c) => toAdminCall(c, req)) });
 };
 
 /** One audit row as a trace step — the shape both the conversation and the single-step endpoint emit. */
@@ -348,7 +349,7 @@ const CallsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-function toAdminCall(r: Omit<llmCalls.LlmCallRow, 'request' | 'response' | 'raw_usage'> & { client_name?: string | null }, viewOnly = false) {
+function toAdminCall(r: Omit<llmCalls.LlmCallRow, 'request' | 'response' | 'raw_usage'> & { client_name?: string | null }, req: Request) {
   return {
     id: r.id,
     createdAt: r.created_at,
@@ -389,8 +390,8 @@ function toAdminCall(r: Omit<llmCalls.LlmCallRow, 'request' | 'response' | 'raw_
     cost: r.cost,
     appVersion: r.app_version,
     // The last 4 characters of the dedicated Anthropic key the call was sent on (openspec `accountant-anthropic-key`); null for the generic key.
-    // A read-only admin sees that a dedicated key was used, never its characters (openspec `admin-viewer-permissions`).
-    dedicatedKeyHint: keyHintFor(viewOnly, r.dedicated_key_hint),
+    // Without the permission that changes the keys, an admin sees that a dedicated key was used, never its characters (openspec `granular-permissions`).
+    dedicatedKeyHint: keyHintFor(req, r.dedicated_key_hint),
     fallbackFromModel: r.fallback_from_model,
     fallbackFromProvider: r.fallback_from_provider,
     fallbackReason: r.fallback_reason,
@@ -410,7 +411,7 @@ export const adminListLlmCalls: RequestHandler = async (req, res) => {
   }
   const rows = await llmCalls.list(parsed.data);
   res.json({
-    calls: rows.map((r) => toAdminCall(r, req.adminViewOnly)),
+    calls: rows.map((r) => toAdminCall(r, req)),
     nextBefore: rows.length === parsed.data.limit ? (rows[rows.length - 1]?.created_at ?? null) : null,
   });
 };
@@ -634,7 +635,7 @@ export const adminGetLlmCall: RequestHandler = async (req, res) => {
   const client = row.client_id ? await clients.getAnyById(row.client_id) : null;
   res.json({
     call: {
-      ...toAdminCall(row, req.adminViewOnly),
+      ...toAdminCall(row, req),
       clientName: client?.name ?? null,
       // Which parts of the first turn were read from the prompt cache (openspec `planner-cache-block-map`); null when the call gets no cache map.
       cacheMap: await cacheMapOfCall(row.id),

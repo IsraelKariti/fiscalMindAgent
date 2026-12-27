@@ -1,4 +1,4 @@
-import type { RequestHandler, Response } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
 import { z } from 'zod';
 import * as keyRows from '../db/queries/accountantAnthropicKeys.js';
 import * as accountantStaff from '../db/queries/accountantStaff.js';
@@ -10,7 +10,7 @@ import { probeSetAsideKeys, recoverAccountantIfFree } from '../orchestration/out
 import { env } from '../config/env.js';
 import { logger } from '../util/logger.js';
 import type { UserRow } from '../db/types.js';
-import { keyHintFor } from './adminViewerAccess.js';
+import { keyHintFor } from './permissions/access.js';
 
 /**
  * The admin side of an accountant's dedicated Anthropic keys (openspec
@@ -55,7 +55,7 @@ async function canHaveKeys(target: UserRow): Promise<boolean> {
   return (await accountantStaff.findByEmail(target.email.toLowerCase())) === null;
 }
 
-async function keysReply(target: UserRow, viewOnly = false) {
+async function keysReply(target: UserRow, req: Request) {
   const available = await canHaveKeys(target);
   const states = await keyRows.getState(target.id);
   const main = states.find((s) => s.slot === 'main') ?? null;
@@ -67,8 +67,8 @@ async function keysReply(target: UserRow, viewOnly = false) {
   ]);
   const view = (s: keyRows.KeyState | null) =>
     s && {
-      // A read-only admin sees that the key exists, never its last characters (openspec `admin-viewer-permissions`).
-      hint: keyHintFor(viewOnly, s.hint),
+      // Without the permission to change the keys a person sees that the key exists, never its last characters (openspec `granular-permissions`).
+      hint: keyHintFor(req, s.hint),
       setAt: s.setAt,
       setAside: s.rejectedAt ? { kind: s.rejectedKind, error: s.rejectedError, at: s.rejectedAt, lastCheckedAt: s.lastCheckedAt } : null,
       calls: totals?.byHint.get(s.hint)?.calls ?? 0,
@@ -111,7 +111,7 @@ export const adminGetAnthropicKeys: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'Accountant not found.' });
     return;
   }
-  res.json(await keysReply(target, req.adminViewOnly));
+  res.json(await keysReply(target, req));
 };
 
 /**
@@ -147,7 +147,7 @@ export const adminSaveAnthropicKey: RequestHandler = async (req, res) => {
   res.locals.auditDetail = { accountant: target.email, slot, keyHint: hint };
   logger.info('dedicated anthropic key saved', { adminUserId: req.realUserId, targetUserId: userId, slot, hint });
   await recoverQuietly(userId);
-  res.json(await keysReply(target));
+  res.json(await keysReply(target, req));
 };
 
 /**
@@ -178,7 +178,7 @@ export const adminRemoveAnthropicKey: RequestHandler = async (req, res) => {
   res.locals.auditDetail = { accountant: target.email, slot, keyHint: key.hint, lastKey: states.length === 1 };
   logger.warn('dedicated anthropic key removed', { adminUserId: req.realUserId, targetUserId: userId, slot, hint: key.hint, lastKey: states.length === 1 });
   await recoverQuietly(userId);
-  res.json(await keysReply(target));
+  res.json(await keysReply(target, req));
 };
 
 /**
@@ -211,5 +211,5 @@ export const adminCheckAnthropicKey: RequestHandler = async (req, res) => {
   }
   res.locals.auditDetail = { accountant: target.email, slot, keyHint: stored.hint, ok: check.ok };
   logger.info('dedicated anthropic key checked by an admin', { adminUserId: req.realUserId, targetUserId: userId, slot, hint: stored.hint, ok: check.ok });
-  res.json({ ...(await keysReply(target)), check });
+  res.json({ ...(await keysReply(target, req)), check });
 };

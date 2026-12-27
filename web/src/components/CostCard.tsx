@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, type Message, type LlmCallSummary } from '../api';
 import { formatCompact, formatTimestamp, formatUsd, humanizePurpose, LOCALE } from '../format';
 import { useT } from '../i18n';
+import { useViewer } from '../agents/ApiContext';
 import { CallDetailModal } from './admin/AdminLlmCalls';
 import { MODEL_LABELS } from './admin/shared';
 import { ChartCard, ChartEmpty, NEUTRAL, SERIES } from './charts/common';
@@ -40,6 +41,11 @@ export function CostCard({ clientId, messages }: { clientId: string; messages: M
   const [calls, setCalls] = useState<LlmCallSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openCallId, setOpenCallId] = useState<string | null>(null);
+  // A limited admin (openspec `granular-permissions`): one call opens with a permission
+  // that reads calls, and the cost per message needs the conversation (the sent messages).
+  const { can, canAny } = useViewer();
+  const canOpenCall = canAny('screen.llm_calls', 'screen.model_testing', 'see.llm_calls');
+  const canConversation = can('see.conversation');
 
   useEffect(() => {
     let cancelled = false;
@@ -122,15 +128,17 @@ export function CostCard({ clientId, messages }: { clientId: string; messages: M
             )}
           </span>
         </div>
-        <div className="card stat-tile">
-          <span className="stat-label">{t.costPerMessageLabel}</span>
-          <span className="stat-value" dir="ltr">
-            {loaded && totals.costPerMessage !== null ? floorUsd(totals.costPerMessage, totals.unpriced) : '—'}
-          </span>
-          <span className="stat-context">
-            {totals.costPerMessage === null ? t.costNoMessagesSent : t.costPerMessageContext(sentMessages)}
-          </span>
-        </div>
+        {canConversation && (
+          <div className="card stat-tile">
+            <span className="stat-label">{t.costPerMessageLabel}</span>
+            <span className="stat-value" dir="ltr">
+              {loaded && totals.costPerMessage !== null ? floorUsd(totals.costPerMessage, totals.unpriced) : '—'}
+            </span>
+            <span className="stat-context">
+              {totals.costPerMessage === null ? t.costNoMessagesSent : t.costPerMessageContext(sentMessages)}
+            </span>
+          </div>
+        )}
       </div>
 
       {!loaded && <p className="muted">{t.loading}</p>}
@@ -204,9 +212,11 @@ export function CostCard({ clientId, messages }: { clientId: string; messages: M
                           <td>{formatTimestamp(c.createdAt)}</td>
                           <td dir="ltr">{formatUsd(c.cost ?? 0)}</td>
                           <td>
-                            <button type="button" className="btn btn-ghost btn-small" onClick={() => setOpenCallId(c.id)}>
-                              {t.costOpenCall}
-                            </button>
+                            {canOpenCall && (
+                              <button type="button" className="btn btn-ghost btn-small" onClick={() => setOpenCallId(c.id)}>
+                                {t.costOpenCall}
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}

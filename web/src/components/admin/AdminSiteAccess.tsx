@@ -101,7 +101,7 @@ function RouteGroup({
  */
 function RouteCard({ route: r, saving, onChange }: { route: SiteRoute; saving: boolean; onChange: (next: FetchRoute) => void }) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const canChange = useViewer().can('site_access.route');
   const labels: Record<FetchRoute, string> = { proxy: t.siteAccessRouteProxy, direct: t.siteAccessRouteDirect };
   return (
     <div className="card site-access-card">
@@ -112,7 +112,7 @@ function RouteCard({ route: r, saving, onChange }: { route: SiteRoute; saving: b
         className="seg-control site-route-switch"
         role="group"
         aria-label={t.siteAccessRouteLabel(r.nameHe)}
-        title={viewOnly ? t.viewOnlyMarkTitle : undefined}
+        title={canChange ? undefined : t.limitedAccessMarkTitle}
         style={{ '--seg-i': ROUTE_OPTIONS.indexOf(r.route), '--seg-n': ROUTE_OPTIONS.length } as CSSProperties}
       >
         <span className="seg-thumb" aria-hidden="true" />
@@ -122,7 +122,7 @@ function RouteCard({ route: r, saving, onChange }: { route: SiteRoute; saving: b
             type="button"
             className={`seg-option ${r.route === option ? 'seg-active' : ''}`}
             aria-pressed={r.route === option}
-            disabled={viewOnly || saving || r.route === option || (option === 'proxy' && !r.proxyAvailable)}
+            disabled={!canChange || saving || r.route === option || (option === 'proxy' && !r.proxyAvailable)}
             onClick={() => onChange(option)}
           >
             {labels[option]}

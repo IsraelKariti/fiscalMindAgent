@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, type LlmCallSummary } from '../api';
 import { formatCompact, formatTimestamp, formatUsd, humanizePurpose, LOCALE } from '../format';
 import { useT } from '../i18n';
+import { useViewer } from '../agents/ApiContext';
 import { CallDetailModal } from './admin/AdminLlmCalls';
 import { MODEL_LABELS } from './admin/shared';
 import { ChartCard, ChartEmpty, NEUTRAL, Seg, SERIES } from './charts/common';
@@ -75,6 +76,8 @@ export function CostGraphCard({ clientId }: { clientId: string }) {
   const [calls, setCalls] = useState<LlmCallSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openCallId, setOpenCallId] = useState<string | null>(null);
+  // A limited admin (openspec `granular-permissions`) opens one call only with a permission that reads calls.
+  const canOpenCall = useViewer().canAny('screen.llm_calls', 'screen.model_testing', 'see.llm_calls');
 
   const [initial] = useState(readStored);
   const [purpose, setPurpose] = useState<string | null>(initial.purpose);
@@ -297,9 +300,11 @@ export function CostGraphCard({ clientId }: { clientId: string }) {
                           <td dir="ltr">{formatCompact(c.inputTokens + c.outputTokens + c.thinkingTokens)}</td>
                           <td dir="ltr">{c.cost === null ? '—' : fmtCost(c.cost)}</td>
                           <td>
-                            <button type="button" className="btn btn-ghost btn-small" onClick={() => setOpenCallId(c.id)}>
-                              {t.costOpenCall}
-                            </button>
+                            {canOpenCall && (
+                              <button type="button" className="btn btn-ghost btn-small" onClick={() => setOpenCallId(c.id)}>
+                                {t.costOpenCall}
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}

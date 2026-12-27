@@ -10,7 +10,7 @@ import { answersView } from '../annualReport/answersView.js';
 import { answersPdfName, buildAnswersPdf } from '../annualReport/answersPdf.js';
 import { withClientLock } from '../../db/withClientLock.js';
 import { recordAudit } from '../../audit/audit.js';
-import { clientScope, isViewingAs } from '../../api/viewAs.js';
+import { canSeeDeleted, clientScope, isViewingAs } from '../../api/viewAs.js';
 import { removeFutureMessage } from '../../orchestration/removeFutureMessage.js';
 import { setFutureMessage } from '../../orchestration/setFutureMessage.js';
 import { resumeFutureMessage } from '../../orchestration/resumeFutureMessage.js';
@@ -42,7 +42,7 @@ async function readAnswers(req: Request): Promise<{ client: ClientRow; taxYear: 
   if (questions.length === 0) return { error: 'This agent has no intake questions.' };
   const id = uuidParam(req.params.id);
   // An admin viewing as also sees a deleted client's answers (openspec `soft-delete-clients`).
-  const client = id ? await clients.getByIdForInstance(id, req.agentInstance!.id, { includeDeleted: isViewingAs(req), ...clientScope(req) }) : null;
+  const client = id ? await clients.getByIdForInstance(id, req.agentInstance!.id, { includeDeleted: canSeeDeleted(req), ...clientScope(req) }) : null;
   if (!client) return { error: 'Client not found.' };
   const taxYear = capitalClientTaxYear(client, new Date());
   return { client, taxYear, view: answersView(questions, await clientAnswers.listForClient(client.id), taxYear, client.questionnaire_approved_at) };
@@ -207,7 +207,7 @@ export function buildRouter(): Router {
     wrap(async (req, res) => {
       const id = uuidParam(req.params.id);
       // Read route: an admin viewing as also sees a deleted client's list (openspec `soft-delete-clients`).
-      const client = id ? await clients.getByIdForInstance(id, req.agentInstance!.id, { includeDeleted: isViewingAs(req), ...clientScope(req) }) : null;
+      const client = id ? await clients.getByIdForInstance(id, req.agentInstance!.id, { includeDeleted: canSeeDeleted(req), ...clientScope(req) }) : null;
       if (!client) {
         res.status(404).json({ error: 'Client not found.' });
         return;

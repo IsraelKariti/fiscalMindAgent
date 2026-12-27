@@ -322,8 +322,8 @@ describe('the judge routes', () => {
   it('both routes are behind the admin check', async () => {
     const { readFileSync } = await import('node:fs');
     const router = readFileSync(new URL('../src/api/router.ts', import.meta.url), 'utf8');
-    assert.ok(router.includes("apiRouter.get('/admin/agent-types/:agentType/judge', wrap(requireAdmin), wrap(adminGetAgentTypeJudge));"));
-    assert.ok(router.includes("apiRouter.put('/admin/agent-types/:agentType/judge', wrap(requireAdmin), wrap(adminSetAgentTypeJudgeMode));"));
+    assert.ok(router.includes("apiRouter.get('/admin/agent-types/:agentType/judge', wrap(requirePermission('screen.agent_types')), wrap(adminGetAgentTypeJudge));"));
+    assert.ok(router.includes("apiRouter.put('/admin/agent-types/:agentType/judge', wrap(requirePermission('agent_types.judge_mode')), wrap(adminSetAgentTypeJudgeMode));"));
   });
 });
 

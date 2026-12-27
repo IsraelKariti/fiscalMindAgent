@@ -14,7 +14,7 @@ interface Props {
 /** The accountant roster: a searchable, filterable full-width table; a row opens the accountant's page. */
 export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const { can } = useViewer();
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<RowStatus | 'all'>('all');
   const [adding, setAdding] = useState(false);
@@ -44,7 +44,7 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
           <h2>{t.accountantsLabel}</h2>
           <span className="badge badge-neutral">{rows.length === 1 ? t.oneAccount : t.nAccounts(rows.length)}</span>
         </div>
-        {!viewOnly && (
+        {can('accountants.add') && (
           <button className="btn btn-primary" onClick={() => setAdding(true)}>
             {t.addShort}
           </button>

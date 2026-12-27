@@ -1,14 +1,17 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { refuseActivation, refuseLevelChange, refuseNewPerson, type PersonAccess } from '../src/api/accessRules.js';
+import { refuseAccessChange, refuseActivation, refuseNewPerson, type ChosenAccess, type PersonAccess } from '../src/api/accessRules.js';
 import { buildPeople, filterPeople, kindsOf, type PeopleStaffRow, type PeopleUserRow } from '../src/api/peopleList.js';
 
-// openspec `admin-viewer-permissions`, capability `user-permissions`: which
+// openspec `granular-permissions`, capability `user-permissions`: which
 // changes of a person's access are refused, and the list of the permissions screen.
 
-const person = (over: Partial<PersonAccess> = {}): PersonAccess => ({ level: 'none', accountant: false, staff: false, ...over });
-const change = (target: PersonAccess, to: 'none' | 'viewer' | 'full', over: { self?: boolean; fullAdminCount?: number } = {}) =>
-  refuseLevelChange({
+const person = (over: Partial<PersonAccess> = {}): PersonAccess => ({ fullAdmin: false, accountant: false, staff: false, ...over });
+const rows = (...permissions: string[]): ChosenAccess => ({ fullAdmin: false, permissions });
+const FULL: ChosenAccess = { fullAdmin: true, permissions: [] };
+const NONE = rows();
+const change = (target: PersonAccess, to: ChosenAccess, over: { self?: boolean; fullAdminCount?: number } = {}) =>
+  refuseAccessChange({
     actorUserId: 'actor',
     targetUserId: over.self ? 'actor' : 'target',
     target,
@@ -16,76 +19,82 @@ const change = (target: PersonAccess, to: 'none' | 'viewer' | 'full', over: { se
     fullAdminCount: over.fullAdminCount ?? 2,
   });
 
-describe('refuseLevelChange', () => {
-  it('accepts the read-only level for a plain person and for an activated accountant', () => {
-    assert.equal(change(person(), 'viewer'), null);
-    assert.equal(change(person({ accountant: true }), 'viewer'), null);
+describe('refuseAccessChange', () => {
+  it('accepts rows for a plain person and for an activated accountant', () => {
+    assert.equal(change(person(), rows('screen.usage')), null);
+    assert.equal(change(person({ accountant: true }), rows('screen.accountants', 'view_as.start')), null);
+    assert.equal(change(person({ accountant: true }), NONE), null);
   });
 
-  it('accepts the full level for a person who is not an accountant', () => {
-    assert.equal(change(person(), 'full'), null);
-    assert.equal(change(person({ level: 'viewer' }), 'full'), null);
+  it('refuses the full level for an activated accountant, and accepts it for a plain person', () => {
+    assert.equal(change(person({ accountant: true }), FULL), 'accountant_account');
+    assert.equal(change(person(), FULL), null);
   });
 
-  it('refuses the full level for an activated accountant', () => {
-    assert.equal(change(person({ accountant: true }), 'full'), 'accountant_account');
-    assert.equal(change(person({ level: 'viewer', accountant: true }), 'full'), 'accountant_account');
+  it('refuses any admin access for a staff address, and accepts taking access away from one', () => {
+    assert.equal(change(person({ staff: true }), rows('screen.usage')), 'staff_address');
+    assert.equal(change(person({ staff: true }), FULL), 'staff_address');
+    assert.equal(change(person({ staff: true }), NONE), null);
   });
 
-  it('refuses any admin level for a staff address, and still lets one be removed', () => {
-    assert.equal(change(person({ staff: true }), 'viewer'), 'staff_address');
-    assert.equal(change(person({ staff: true }), 'full'), 'staff_address');
-    assert.equal(change(person({ level: 'viewer', staff: true }), 'none'), null);
+  it('refuses a change of his own access, whatever it is', () => {
+    assert.equal(change(person({ fullAdmin: true }), NONE, { self: true }), 'own_level');
+    assert.equal(change(person({ fullAdmin: true }), FULL, { self: true }), 'own_level');
   });
 
-  it('refuses a change of the actor own level', () => {
-    assert.equal(change(person({ level: 'full' }), 'none', { self: true }), 'own_level');
-    assert.equal(change(person({ level: 'full' }), 'viewer', { self: true }), 'own_level');
+  it('refuses lowering the last full admin, and accepts it while another one exists', () => {
+    assert.equal(change(person({ fullAdmin: true }), NONE, { fullAdminCount: 1 }), 'last_full_admin');
+    assert.equal(change(person({ fullAdmin: true }), rows('screen.usage'), { fullAdminCount: 1 }), 'last_full_admin');
+    assert.equal(change(person({ fullAdmin: true }), rows('screen.usage'), { fullAdminCount: 2 }), null);
+    assert.equal(change(person({ fullAdmin: true }), FULL, { fullAdminCount: 1 }), null, 'nothing is lowered');
   });
 
-  it('refuses lowering the last full admin, whatever the number of read-only admins', () => {
-    assert.equal(change(person({ level: 'full' }), 'none', { fullAdminCount: 1 }), 'last_full_admin');
-    assert.equal(change(person({ level: 'full' }), 'viewer', { fullAdminCount: 1 }), 'last_full_admin');
-    assert.equal(change(person({ level: 'full' }), 'viewer', { fullAdminCount: 2 }), null);
+  it('refuses a row the list does not know, and a set that misses a row it needs', () => {
+    assert.equal(change(person(), rows('screen.usage', 'no.such.row')), 'unknown_permission');
+    assert.equal(change(person(), rows('view_as.start')), 'missing_requirement');
+    assert.equal(change(person(), rows('screen.accountants', 'view_as.start', 'ws.client.delete')), 'missing_requirement');
+    assert.equal(change(person(), rows('screen.accountants', 'view_as.start', 'see.clients', 'ws.client.delete')), null);
+    assert.equal(change(person(), rows('wa.release')), 'missing_requirement');
+    assert.equal(change(person(), rows('wa.release', 'screen.twilio')), null);
   });
 
-  it('accepts lowering a read-only admin while one full admin exists', () => {
-    assert.equal(change(person({ level: 'viewer', accountant: true }), 'none', { fullAdminCount: 1 }), null);
-  });
-
-  it('accepts a change that changes nothing', () => {
-    assert.equal(change(person({ level: 'full' }), 'full', { fullAdminCount: 1 }), null);
+  it('does not look at the rows when the full level is chosen', () => {
+    assert.equal(change(person(), { fullAdmin: true, permissions: ['no.such.row', 'view_as.start'] }), null);
   });
 });
 
 describe('refuseActivation', () => {
-  it('accepts a plain person and a read-only admin', () => {
-    assert.equal(refuseActivation({ level: 'none', staff: false }), null);
-    assert.equal(refuseActivation({ level: 'viewer', staff: false }), null);
-  });
-
-  it('refuses a full admin and a staff address', () => {
-    assert.equal(refuseActivation({ level: 'full', staff: false }), 'full_admin');
-    assert.equal(refuseActivation({ level: 'none', staff: true }), 'staff_address');
+  it('refuses a full admin and a staff address, and accepts everyone else', () => {
+    assert.equal(refuseActivation({ fullAdmin: true, staff: false }), 'full_admin');
+    assert.equal(refuseActivation({ fullAdmin: false, staff: true }), 'staff_address');
+    assert.equal(refuseActivation({ fullAdmin: false, staff: false }), null);
   });
 });
 
 describe('refuseNewPerson', () => {
-  const add = (over: Partial<Parameters<typeof refuseNewPerson>[0]> = {}) =>
-    refuseNewPerson({ exists: false, staff: false, level: 'viewer', accountant: false, ...over });
+  const add = (over: Partial<{ exists: boolean; staff: boolean; to: ChosenAccess; accountant: boolean }>) =>
+    refuseNewPerson({ exists: false, staff: false, to: rows('screen.usage'), accountant: false, ...over });
 
-  it('accepts a read-only admin, with and without an accountant account, and an accountant alone', () => {
-    assert.equal(add(), null);
+  it('accepts rows, an accountant account, both, and the full level alone', () => {
+    assert.equal(add({}), null);
+    assert.equal(add({ to: NONE, accountant: true }), null);
     assert.equal(add({ accountant: true }), null);
-    assert.equal(add({ level: 'none', accountant: true }), null);
-    assert.equal(add({ level: 'full' }), null);
+    assert.equal(add({ to: FULL }), null);
   });
 
-  it('refuses an address that is listed, a staff address, a full admin with an account, and no access at all', () => {
+  it('refuses an address that is already listed or on a staff list', () => {
     assert.equal(add({ exists: true }), 'already_listed');
     assert.equal(add({ staff: true }), 'staff_address');
-    assert.equal(add({ level: 'full', accountant: true }), 'full_admin');
-    assert.equal(add({ level: 'none', accountant: false }), 'nothing_chosen');
+  });
+
+  it('refuses a full admin who is also an accountant, and a person with nothing chosen', () => {
+    assert.equal(add({ to: FULL, accountant: true }), 'full_admin');
+    assert.equal(add({ to: NONE, accountant: false }), 'nothing_chosen');
+  });
+
+  it('refuses a row the list does not know and a set that misses a row it needs', () => {
+    assert.equal(add({ to: rows('no.such.row') }), 'unknown_permission');
+    assert.equal(add({ to: rows('view_as.start') }), 'missing_requirement');
   });
 });
 
@@ -94,7 +103,6 @@ describe('the permissions list', () => {
     name: null,
     hebrew_name: null,
     is_admin: false,
-    is_admin_viewer: false,
     created_at: '2026-01-01',
     whitelisted: false,
     signed_in: true,
@@ -104,7 +112,7 @@ describe('the permissions list', () => {
     user({ id: 'u-none', email: 'none@x.co' }),
     user({ id: 'u-staff', email: 'staff@x.co', name: 'Staff Member' }),
     user({ id: 'u-acc', email: 'acc@x.co', hebrew_name: 'משרד כהן', whitelisted: true }),
-    user({ id: 'u-both', email: 'both@x.co', name: 'Friend', is_admin_viewer: true, whitelisted: true, signed_in: false }),
+    user({ id: 'u-both', email: 'both@x.co', name: 'Friend', whitelisted: true, signed_in: false }),
     user({ id: 'u-full', email: 'owner@x.co', is_admin: true }),
   ];
   const staff: PeopleStaffRow[] = [
@@ -118,7 +126,11 @@ describe('the permissions list', () => {
     { user_id: 'u-none', agent_type: 'declaration_of_capital', enabled: true },
   ];
   const known = new Set(['annual_report_assistant', 'declaration_of_capital']);
-  const people = buildPeople(users, staff, instances, known);
+  const held = new Map([
+    ['u-both', ['view_as.start', 'screen.accountants', 'not.a.row']],
+    ['u-full', ['screen.usage']],
+  ]);
+  const people = buildPeople(users, staff, instances, known, held);
   const byEmail = (email: string) => people.find((p) => p.email === email)!;
 
   it('lists every person once, also a staff address that never signed in', () => {
@@ -130,9 +142,11 @@ describe('the permissions list', () => {
     assert.deepEqual(invited.staffOf, { userId: 'u-acc', email: 'acc@x.co', name: 'משרד כהן' });
   });
 
-  it('shows both kinds of access of a read-only admin who is an accountant, with his known agent types only', () => {
+  it('shows both kinds of access of a limited admin who is an accountant, with his rows and his known agent types only', () => {
     const friend = byEmail('both@x.co');
-    assert.deepEqual(kindsOf(friend), ['viewer', 'accountant']);
+    assert.deepEqual(kindsOf(friend), ['limited', 'accountant']);
+    assert.equal(friend.adminLevel, 'limited');
+    assert.deepEqual(friend.permissions, ['screen.accountants', 'view_as.start'], 'in the order of the list, a key it does not know left out');
     assert.deepEqual(friend.agents, [{ agentType: 'annual_report_assistant', enabled: true }]);
     assert.equal(friend.signedIn, false);
   });
@@ -144,7 +158,14 @@ describe('the permissions list', () => {
     assert.deepEqual(byEmail('none@x.co').agents, []);
   });
 
-  it('orders by kind of access: full admins, read-only admins, accountants, staff, no access', () => {
+  it('shows a full admin with no rows of his own, and a person with no rows as no admin', () => {
+    assert.equal(byEmail('owner@x.co').adminLevel, 'full');
+    assert.deepEqual(byEmail('owner@x.co').permissions, []);
+    assert.equal(byEmail('acc@x.co').adminLevel, 'none');
+    assert.deepEqual(byEmail('acc@x.co').permissions, []);
+  });
+
+  it('orders by kind of access: full admins, limited admins, accountants, staff, no access', () => {
     assert.deepEqual(
       people.map((p) => p.email),
       ['owner@x.co', 'both@x.co', 'acc@x.co', 'new-staff@x.co', 'staff@x.co', 'none@x.co'],
@@ -152,11 +173,11 @@ describe('the permissions list', () => {
   });
 
   it('filters by kind of access and searches the name and the email in any casing', () => {
-    assert.deepEqual(filterPeople(people, { kind: 'viewer' }).map((p) => p.email), ['both@x.co']);
+    assert.deepEqual(filterPeople(people, { kind: 'limited' }).map((p) => p.email), ['both@x.co']);
     assert.deepEqual(filterPeople(people, { kind: 'accountant' }).map((p) => p.email), ['both@x.co', 'acc@x.co']);
     assert.deepEqual(filterPeople(people, { kind: 'staff' }).map((p) => p.email), ['new-staff@x.co', 'staff@x.co']);
     assert.deepEqual(filterPeople(people, { q: 'FRIEND' }).map((p) => p.email), ['both@x.co']);
     assert.deepEqual(filterPeople(people, { q: 'כהן' }).map((p) => p.email), ['acc@x.co']);
-    assert.deepEqual(filterPeople(people, { q: 'owner@', kind: 'viewer' }), []);
+    assert.deepEqual(filterPeople(people, { q: 'owner@', kind: 'limited' }), []);
   });
 });

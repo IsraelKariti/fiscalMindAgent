@@ -11,7 +11,7 @@ import { DeleteClientModal } from './DeleteClientModal';
 import { Overview } from './Overview';
 import { MessageAnalyticsTab } from './MessageAnalyticsTab';
 import { DocumentCostTab } from './DocumentCostTab';
-import { Settings } from './Settings';
+import { Settings, SETTINGS_TAB_KEYS } from './Settings';
 import { useT } from '../i18n';
 import { useWorkspaceRoute } from './workspaceRoute';
 
@@ -63,8 +63,14 @@ export function Workspace({
   hashRouting,
 }: Props) {
   const { t } = useT();
-  // A read-only admin who views this workspace as the accountant: every control that changes data hides.
-  const { viewOnly } = useViewer();
+  // A limited admin who views this workspace as the accountant (openspec
+  // `granular-permissions`): each item shows, and its request is sent, only
+  // with its permission. For everybody else `can` is always true.
+  const { can, canAny, limited } = useViewer();
+  const canSeeClients = can('see.clients');
+  const canSeeConnections = can('see.settings_connections');
+  // With no tab of the settings screen allowed, the screen has nothing to show.
+  const canOpenSettings = canAny(...SETTINGS_TAB_KEYS);
   const [agents, setAgents] = useState<AgentInstance[] | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [mailbox, setMailbox] = useState<MailboxStatus | null>(null);
@@ -74,7 +80,7 @@ export function Workspace({
   // instance's deleted clients instead of the live roster. Never offered to
   // the accountant's own session (the API answers 403 anyway).
   const [showDeleted, setShowDeleted] = useState(false);
-  const canShowDeleted = Boolean(impersonatingEmail);
+  const canShowDeleted = Boolean(impersonatingEmail) && canSeeClients && can('see.deleted_clients');
   // The tabs slot of the top line (openspec `agent-switcher`): the open screen draws its tabs into it.
   const [topLineSlot, setTopLineSlot] = useState<HTMLElement | null>(null);
 
@@ -134,6 +140,8 @@ export function Workspace({
 
   const loadClients = useCallback(async (opts?: RequestOpts) => {
     if (!wsApi || !lastClientKey) return;
+    // Without the client list row the request is not sent: the list stays empty.
+    if (!canSeeClients) return;
     const { clients: list } = showDeleted ? await wsApi.listDeletedClients(opts) : await wsApi.listClients(opts);
     setClients(list);
     // An agent-level route — and a link to a client that no longer exists —
@@ -144,7 +152,7 @@ export function Workspace({
     if (current.kind !== 'agent' && current.kind !== 'client') return;
     if (current.kind === 'client' && list.some((c) => c.id === current.clientId)) return;
     const lastView = sessionStorage.getItem('fm.lastView');
-    if (lastView === 'overview' || lastView === 'settings') {
+    if (canOpenSettings && (lastView === 'overview' || lastView === 'settings')) {
       if (lastView === 'overview') sessionStorage.setItem('fm.settingsTab', 'dashboard');
       replaceRoute({ kind: 'settings', agentId: current.agentId });
       return;
@@ -153,7 +161,20 @@ export function Workspace({
     const restored = stored && list.some((c) => c.id === stored) ? stored : list[0]?.id;
     if (restored) replaceRoute({ kind: 'client', agentId: current.agentId, clientId: restored });
     else if (current.kind === 'client') replaceRoute({ kind: 'agent', agentId: current.agentId });
-  }, [wsApi, lastClientKey, replaceRoute, showDeleted]);
+  }, [wsApi, lastClientKey, replaceRoute, showDeleted, canSeeClients, canOpenSettings]);
+
+  // A route to a part this viewer may not see (a pasted link, the back button)
+  // falls back to a part he may see. Never runs for a viewer who sees everything.
+  useEffect(() => {
+    if (route.kind === 'client' && !canSeeClients) {
+      replaceRoute(canOpenSettings ? { kind: 'settings', agentId: route.agentId } : { kind: 'agent', agentId: route.agentId });
+    } else if (route.kind === 'agent' && !canSeeClients && canOpenSettings) {
+      replaceRoute({ kind: 'settings', agentId: route.agentId });
+    } else if (route.kind === 'settings' && !canOpenSettings) {
+      const first = clients[0];
+      replaceRoute(first ? { kind: 'client', agentId: route.agentId, clientId: first.id } : { kind: 'agent', agentId: route.agentId });
+    }
+  }, [route, canSeeClients, canOpenSettings, clients, replaceRoute]);
 
   useEffect(() => {
     if (route.kind === 'client' && lastClientKey) sessionStorage.setItem(lastClientKey, route.clientId);
@@ -168,7 +189,8 @@ export function Workspace({
   // gains or loses clients (import scan, daily auto-enroll, another tab), so the
   // sidebar fills the moment enrollment happens — no manual reload.
   useEffect(() => {
-    if (!wsApi) return;
+    // No list, no stream: its ticks only ask to read the list again.
+    if (!wsApi || !canSeeClients) return;
     let events: EventSource | null = null;
     let cancelled = false;
     wsApi.clientsEventsUrl().then((url) => {
@@ -181,16 +203,17 @@ export function Workspace({
       cancelled = true;
       events?.close();
     };
-  }, [wsApi, loadClients]);
+  }, [wsApi, loadClients, canSeeClients]);
   // Fire-and-forget variant for deep components (settings panels' "import now").
   const refreshClients = useCallback(() => {
     loadClients().catch(console.error);
   }, [loadClients]);
   useEffect(() => {
     // Account-level: refused for a staff viewer (and never shown to them).
-    if (viewer) return;
+    // The mailbox is one of the connections: not read without their row.
+    if (viewer || !canSeeConnections) return;
     api.mailboxStatus().then(setMailbox).catch(console.error);
-  }, [viewer]);
+  }, [viewer, canSeeConnections]);
 
   const clientDeleted = (client: Client) => {
     setDeleting(null);
@@ -222,6 +245,10 @@ export function Workspace({
   if (!agent || !wsApi) {
     return <div className="screen-center muted">{t.loading}</div>;
   }
+  // Without the client list row a client does not open: its requests would be refused.
+  const openClient = (clientId: string) => {
+    if (canSeeClients) navigate({ kind: 'client', agentId: agent.id, clientId });
+  };
   return (
     <WorkspaceApiProvider value={wsApi}>
     <ClientsRefreshProvider value={refreshClients}>
@@ -231,10 +258,10 @@ export function Workspace({
           clients={clients}
           selectedClientId={route.kind === 'client' ? route.clientId : null}
           settingsSelected={route.kind === 'settings'}
-          onSelectClient={(clientId) => navigate({ kind: 'client', agentId: agent.id, clientId })}
-          onSelectSettings={() => navigate({ kind: 'settings', agentId: agent.id })}
-          onAddClient={agentUI.importOnlyClients || viewer || viewOnly ? undefined : () => setAdding(true)}
-          onDeleteClient={viewer || viewOnly ? undefined : setDeleting}
+          onSelectClient={openClient}
+          onSelectSettings={canOpenSettings ? () => navigate({ kind: 'settings', agentId: agent.id }) : undefined}
+          onAddClient={agentUI.importOnlyClients || viewer || !can('ws.client.add') ? undefined : () => setAdding(true)}
+          onDeleteClient={viewer || !can('ws.client.delete') ? undefined : setDeleting}
           showDeleted={showDeleted}
           onToggleShowDeleted={canShowDeleted ? setShowDeleted : undefined}
           viewer={Boolean(viewer)}
@@ -268,12 +295,12 @@ export function Workspace({
               {t.viewerNotice(viewer.hebrewName ?? viewer.name ?? viewer.email)}
             </div>
           )}
-          {viewOnly && (
+          {limited && (
             <div className="viewer-notice" role="status">
-              {t.viewOnlyMark}: {t.viewOnlyMarkTitle}
+              {t.limitedAccessMark}: {t.limitedAccessMarkTitle}
             </div>
           )}
-          {route.kind === 'client' && (
+          {route.kind === 'client' && canSeeClients && (
             <ClientView
               key={route.clientId}
               clientId={route.clientId}
@@ -283,13 +310,13 @@ export function Workspace({
               admin={Boolean(impersonatingEmail)}
             />
           )}
-          {route.kind === 'settings' && (
+          {route.kind === 'settings' && canOpenSettings && (
             <Settings
               viewerOnly={Boolean(viewer)}
               mailbox={mailbox}
               dashboard={
                 <Overview
-                  onSelectClient={(clientId) => navigate({ kind: 'client', agentId: agent.id, clientId })}
+                  onSelectClient={openClient}
                 />
               }
               agentPanel={agentUI.settingsPanel?.()}
@@ -306,7 +333,7 @@ export function Workspace({
                 impersonatingEmail ? (
                   <MessageAnalyticsTab
                     agentInstanceId={agent.id}
-                    onOpenClient={(clientId) => navigate({ kind: 'client', agentId: agent.id, clientId })}
+                    onOpenClient={openClient}
                   />
                 ) : undefined
               }
@@ -314,7 +341,7 @@ export function Workspace({
                 impersonatingEmail ? (
                   <DocumentCostTab
                     agentInstanceId={agent.id}
-                    onOpenClient={(clientId) => navigate({ kind: 'client', agentId: agent.id, clientId })}
+                    onOpenClient={openClient}
                   />
                 ) : undefined
               }
@@ -322,7 +349,7 @@ export function Workspace({
           )}
           {route.kind === 'agent' && (
             <div className="screen-center muted">
-              {agentUI.importOnlyClients ? t.noClientsImportOnly : t.noClientsUseAdd}
+              {!canSeeClients ? t.noPermissionToSee : agentUI.importOnlyClients ? t.noClientsImportOnly : t.noClientsUseAdd}
             </div>
           )}
         </main>

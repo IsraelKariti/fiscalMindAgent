@@ -15,8 +15,8 @@ import { Spinner } from './Spinner';
  */
 export function StaffSettings() {
   const { t } = useT();
-  // A read-only admin (openspec `admin-viewer-permissions`) reads the list: no add, no remove.
-  const { viewOnly } = useViewer();
+  // A limited admin without the staff edit row (openspec `granular-permissions`) reads the list: no add, no remove.
+  const canEdit = useViewer().can('ws.staff.edit');
   const [staff, setStaff] = useState<StaffEntry[] | null>(null);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -82,6 +82,7 @@ export function StaffSettings() {
 
   return (
     <>
+      {canEdit && (
       <SettingsGroup title={t.staffTitle}>
         <SettingsRow title={t.staffAddTitle} description={t.staffAddDesc} stack>
           <form className="staff-add-form" onSubmit={add}>
@@ -91,19 +92,18 @@ export function StaffSettings() {
               placeholder={t.staffEmailPlaceholder}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              disabled={busy || viewOnly}
-              title={viewOnly ? t.viewOnlyMarkTitle : undefined}
+              disabled={busy}
               required
             />
-            {!viewOnly && (
-              <button className="btn btn-primary" type="submit" disabled={busy || !email.trim()}>
-                {busy ? <Spinner /> : t.staffAddButton}
-              </button>
-            )}
+            <button className="btn btn-primary" type="submit" disabled={busy || !email.trim()}>
+              {busy ? <Spinner /> : t.staffAddButton}
+            </button>
           </form>
           {error && <div className="error-banner">{error}</div>}
         </SettingsRow>
       </SettingsGroup>
+      )}
+      {!canEdit && error && <div className="error-banner">{error}</div>}
 
       <SettingsGroup title={t.staffListTitle}>
         {staff === null ? (
@@ -129,7 +129,7 @@ export function StaffSettings() {
                       {t.staffNotSignedIn}
                     </span>
                   )}
-                  {!viewOnly && (
+                  {canEdit && (
                     <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setRemoving(entry)}>
                       {t.staffRemove}
                     </button>

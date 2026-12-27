@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, type LlmOutageState, type LlmStage } from '../../api';
+import { useViewer } from '../../agents/ApiContext';
 import { getAgentUIIfKnown } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
@@ -219,6 +220,8 @@ function PromptVariant({ prompt, many }: { prompt: LlmStage['prompts'][number]; 
 
 function StageCard({ stage, onViewCalls, holds }: { stage: LlmStage; onViewCalls: () => void; holds: LlmOutageState['holds'] | null }) {
   const { t } = useT();
+  // The button opens the calls screen: shown only to a viewer who may open that screen.
+  const { can } = useViewer();
   const [open, setOpen] = useState(false);
   const many = stage.prompts.length > 1;
   return (
@@ -288,11 +291,13 @@ function StageCard({ stage, onViewCalls, holds }: { stage: LlmStage; onViewCalls
           ))}
           {/* The stage-level answer: its tools, or its schema unless every variant showed its own. */}
           {stage.tools ? <ToolsBlock tools={stage.tools} continuation={stage.continuation} /> : stage.schema && stage.prompts.some((p) => !p.schema) && <SchemaBlock schema={stage.schema} />}
-          <div style={{ marginTop: 8 }}>
-            <button type="button" className="btn" onClick={onViewCalls}>
-              {t.llmStageViewCalls}
-            </button>
-          </div>
+          {can('screen.llm_calls') && (
+            <div style={{ marginTop: 8 }}>
+              <button type="button" className="btn" onClick={onViewCalls}>
+                {t.llmStageViewCalls}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>

@@ -42,7 +42,8 @@
  *   #/site-access                        external-site access monitor
  *   #/site-access/sessions/:id           one fetch session's step evidence
  *   #/twilio                             Twilio phone numbers and who uses each
- *   #/permissions                        who has which access, and the change of a person's access
+ *   #/permissions                        who has which access
+ *   #/permissions/:userId                one person: his permissions, one row each
  *   #/settings                           platform settings
  */
 export type AdminRoute =
@@ -64,7 +65,61 @@ export type AdminRoute =
   | { screen: 'compare'; callId?: string; runId?: string; checks?: { model: string; check?: string } }
   | { screen: 'llmStages' }
   | { screen: 'permissions' }
+  | { screen: 'person'; userId: string }
   | { screen: 'settings' };
+
+/**
+ * The tabs of the admin panel in the order the panel shows them, each with the
+ * permission that opens it (openspec `granular-permissions`, "Screen
+ * permissions"). A limited admin sees only the tabs he holds; the first of
+ * them is the screen he lands on.
+ */
+export const ADMIN_TABS = [
+  { tab: 'overview', permission: 'screen.overview' },
+  { tab: 'accountants', permission: 'screen.accountants' },
+  { tab: 'agents', permission: 'screen.agent_types' },
+  { tab: 'usage', permission: 'screen.usage' },
+  { tab: 'siteAccess', permission: 'screen.site_access' },
+  { tab: 'twilio', permission: 'screen.twilio' },
+  { tab: 'versions', permission: 'screen.versions' },
+  { tab: 'fallbacks', permission: 'screen.fallbacks' },
+  { tab: 'audit', permission: 'screen.audit' },
+  { tab: 'review', permission: 'screen.review' },
+  { tab: 'llmCalls', permission: 'screen.llm_calls' },
+  { tab: 'compare', permission: 'screen.model_testing' },
+  { tab: 'llmStages', permission: 'screen.llm_stages' },
+  { tab: 'permissions', permission: 'screen.permissions' },
+  { tab: 'settings', permission: 'screen.settings' },
+] as const;
+export type AdminTab = (typeof ADMIN_TABS)[number]['tab'];
+
+/** The tab a screen belongs to: the pages of one accountant and of one of his agents sit under the accountants tab, and so on. */
+export function tabOf(route: AdminRoute): AdminTab {
+  switch (route.screen) {
+    case 'accountant':
+    case 'agent':
+      return 'accountants';
+    case 'agentType':
+      return 'agents';
+    case 'fetchEvidence':
+      return 'siteAccess';
+    case 'person':
+      return 'permissions';
+    default:
+      return route.screen;
+  }
+}
+
+/** The permission that opens a screen: the one of its tab. */
+export function screenPermission(route: AdminRoute): string {
+  const tab = tabOf(route);
+  return ADMIN_TABS.find((entry) => entry.tab === tab)!.permission;
+}
+
+/** The screen a person lands on when he may not open the one in the address: the first tab he holds, or none. */
+export function firstAllowedTab(can: (permission: string) => boolean): AdminTab | null {
+  return ADMIN_TABS.find((entry) => can(entry.permission))?.tab ?? null;
+}
 
 /** The tabs of the agent type screen, in the order the screen shows them (openspec `admin-agent-type-page`, "The screen has tabs"); no tab in the address = the prompt tab. */
 export const AGENT_TYPE_TABS = ['prompt', 'variables', 'tools', 'documents', 'stages', 'checks', 'judge', 'functions', 'models', 'forms'] as const;
@@ -186,6 +241,8 @@ export function routeHash(route: AdminRoute): string {
       return '#/llm-stages';
     case 'permissions':
       return '#/permissions';
+    case 'person':
+      return `#/permissions/${encodeURIComponent(route.userId)}`;
     case 'settings':
       return '#/settings';
   }
@@ -197,7 +254,7 @@ export function parseHash(hash: string): AdminRoute {
     .split('/')
     .filter(Boolean)
     .map(decodeURIComponent);
-  if (parts[0] === 'permissions') return { screen: 'permissions' };
+  if (parts[0] === 'permissions') return parts[1] ? { screen: 'person', userId: parts[1] } : { screen: 'permissions' };
   if (parts[0] === 'settings') return { screen: 'settings' };
   if (parts[0] === 'usage') return { screen: 'usage' };
   if (parts[0] === 'site-access') {

@@ -131,8 +131,8 @@ function MetaChip({
 export function ClientHeader({ client, onSaved, withDueDate = false, readOnly: readOnlyClient = false }: Props) {
   const { t } = useT();
   const api = useWorkspaceApi();
-  // A read-only admin (openspec `admin-viewer-permissions`) gets no Edit button either.
-  const readOnly = readOnlyClient || Boolean(useViewer().viewOnly);
+  // A limited admin (openspec `granular-permissions`) gets the Edit button only with its permission (the details and the deadline).
+  const readOnly = readOnlyClient || !useViewer().can('ws.client.edit');
   const [editing, setEditing] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => toDraft(client));

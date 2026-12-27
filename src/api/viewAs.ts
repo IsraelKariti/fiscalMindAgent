@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import { can } from './permissions/access.js';
 
 /**
  * True while an admin views the workspace as an accountant: requireAuth sets
@@ -23,8 +24,18 @@ export function isViewingAs(req: Request): boolean {
  * session also reaches the admin's test clients (openspec `admin-test-client`),
  * on every route, read or write; the accountant's own session never does
  * (they answer "client not found"). Every by-id client load of those routers
- * passes this (reads add `includeDeleted` on top).
+ * passes this (reads add `includeDeleted` on top). A limited admin reaches the
+ * test clients only with their permission (openspec `granular-permissions`).
  */
 export function clientScope(req: Request): { includeTest: boolean } {
-  return { includeTest: isViewingAs(req) };
+  return { includeTest: isViewingAs(req) && can(req, 'see.test_clients') };
+}
+
+/**
+ * Whether a READ of this request also shows deleted clients (openspec
+ * `soft-delete-clients`): an admin viewing as, and for a limited admin only
+ * with the permission to see them.
+ */
+export function canSeeDeleted(req: Request): boolean {
+  return isViewingAs(req) && can(req, 'see.deleted_clients');
 }

@@ -17,7 +17,7 @@ const POLL_MS = 4000;
  */
 export function TiedRowsRepairCard() {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const { can } = useViewer();
   const [repair, setRepair] = useState<TiedRowsRepairState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -74,7 +74,7 @@ export function TiedRowsRepairCard() {
           ) : (
             <p>{nothing ? t.tiedRowsRepairNothing : t.tiedRowsRepairPreview(candidates.rows, candidates.clients)}</p>
           )}
-          {!viewOnly && (
+          {can('settings.tied_rows_repair') && (
             <div className="btn-row">
               <button className="btn btn-primary" type="button" disabled={running || starting || nothing} onClick={() => setConfirmOpen(true)}>
                 {t.tiedRowsRepairStart}

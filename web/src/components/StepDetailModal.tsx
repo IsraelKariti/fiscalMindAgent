@@ -160,13 +160,19 @@ export function StepDetailModal({ step, onClose }: { step: AdminConversationStep
 
   const dialogRef = useRef<HTMLDivElement>(null);
 
+  const { isAdmin, can, canAny } = useViewer();
   // A file step asks for its document (by step id) on open; any other step asks for nothing.
-  const doc = useDocumentOf(isFileStep(step) ? step.id : null, api.adminGetStepFile);
+  // A limited admin (openspec `granular-permissions`) who opens the step by an admin screen
+  // sees its document; one who opens it by the code steps of a workspace needs the files
+  // permission too (the same rule as the server's filesRowWhenBySee). Without it nothing is asked.
+  const canDocument = canAny('screen.audit', 'screen.review', 'screen.llm_calls') || can('see.files');
+  const doc = useDocumentOf(isFileStep(step) && canDocument ? step.id : null, api.adminGetStepFile);
   const emailStatus = useEmailStatusOf(step);
   // A fetch-session step asks an admin's session for the step evidence gallery
-  // (openspec `fetch-step-evidence`); an accountant's view never asks.
-  const { isAdmin } = useViewer();
-  const evidenceSessionId = isAdmin && isFetchSessionStep(step) ? step.targetId : null;
+  // (openspec `fetch-step-evidence`); an accountant's view never asks, and a
+  // limited admin asks only with the site access screen or the evidence permission.
+  const canEvidence = canAny('screen.site_access', 'see.fetch_evidence');
+  const evidenceSessionId = isAdmin && canEvidence && isFetchSessionStep(step) ? step.targetId : null;
   const evidence = useFetchEvidence(evidenceSessionId);
   const evidencePane = evidence === 'loading' || hasEvidence(evidence);
   const twoPane = isTwoPane(doc) || evidencePane;

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { ClientDocument, ClientFile, Message, NextScheduled } from '../../api';
 import { useT, type Messages } from '../../i18n';
+import { useViewer } from '../../agents/ApiContext';
 import { ChartCard, ChartEmpty, NEUTRAL, SERIES } from './common';
 import { DonutChart, type DonutDatum } from './DonutChart';
 import { LineChart } from './LineChart';
@@ -36,6 +37,9 @@ interface Props {
 
 export function DashboardCharts({ documents, messages: messages, files, nextScheduled }: Props) {
   const { t } = useT();
+  // Without the files permission (openspec `granular-permissions`) the list of files is not loaded:
+  // the charts that count files are hidden, never drawn as "no files".
+  const canFiles = useViewer().can('see.files');
   const activity = useMemo(() => {
     const starts = weekStarts();
     const index = new Map(starts.map((d, i) => [d.getTime(), i]));
@@ -111,12 +115,13 @@ export function DashboardCharts({ documents, messages: messages, files, nextSche
     const links: SankeyLinkDef[] = [
       { source: 'requested', target: 'collected', value: collectedDocs.length },
       { source: 'requested', target: 'outstanding', value: outstanding },
-      { source: 'collected', target: 'attachment', value: viaAttachment },
-      { source: 'collected', target: 'manual', value: collectedDocs.length - viaAttachment },
+      // How a document was collected is read from the files: without them the split is not drawn.
+      { source: 'collected', target: 'attachment', value: canFiles ? viaAttachment : 0 },
+      { source: 'collected', target: 'manual', value: canFiles ? collectedDocs.length - viaAttachment : 0 },
       { source: 'outstanding', target: 'awaiting', value: outstanding },
     ];
     return { nodes, links };
-  }, [documents, files, nextScheduled, t]);
+  }, [documents, files, nextScheduled, t, canFiles]);
 
   const hasMessages = messages.some((e) => e.status !== 'draft');
 
@@ -137,13 +142,15 @@ export function DashboardCharts({ documents, messages: messages, files, nextSche
         )}
       </ChartCard>
 
-      <ChartCard title={t.filesByType}>
-        {files.length > 0 ? (
-          <DonutChart title={t.filesByType} data={filesByType} centerLabel={t.filesCenterLabel} />
-        ) : (
-          <ChartEmpty>{t.noFilesYet}</ChartEmpty>
-        )}
-      </ChartCard>
+      {canFiles && (
+        <ChartCard title={t.filesByType}>
+          {files.length > 0 ? (
+            <DonutChart title={t.filesByType} data={filesByType} centerLabel={t.filesCenterLabel} />
+          ) : (
+            <ChartEmpty>{t.noFilesYet}</ChartEmpty>
+          )}
+        </ChartCard>
+      )}
 
       <ChartCard title={t.documentJourney} subtitle={t.documentJourneySubtitle} span={2}>
         {documents.length > 0 ? (
@@ -153,27 +160,31 @@ export function DashboardCharts({ documents, messages: messages, files, nextSche
         )}
       </ChartCard>
 
-      <ChartCard title={t.filesByRequest}>
-        {files.length > 0 ? (
-          <DonutChart title={t.filesByRequestedDoc} data={filesByRequest} centerLabel={t.filesCenterLabel} />
-        ) : (
-          <ChartEmpty>{t.noFilesYet}</ChartEmpty>
-        )}
-      </ChartCard>
+      {canFiles && (
+        <ChartCard title={t.filesByRequest}>
+          {files.length > 0 ? (
+            <DonutChart title={t.filesByRequestedDoc} data={filesByRequest} centerLabel={t.filesCenterLabel} />
+          ) : (
+            <ChartEmpty>{t.noFilesYet}</ChartEmpty>
+          )}
+        </ChartCard>
+      )}
 
-      <ChartCard title={t.filesReceived} subtitle={t.cumulativeLastN(WEEKS)} span={3}>
-        {files.length > 0 ? (
-          <LineChart
-            title={t.filesOverTime}
-            labels={cumulativeFiles.labels}
-            series={[{ name: t.filesReceived, color: SERIES.green, values: cumulativeFiles.values }]}
-            area
-            height={170}
-          />
-        ) : (
-          <ChartEmpty>{t.noFilesYet}</ChartEmpty>
-        )}
-      </ChartCard>
+      {canFiles && (
+        <ChartCard title={t.filesReceived} subtitle={t.cumulativeLastN(WEEKS)} span={3}>
+          {files.length > 0 ? (
+            <LineChart
+              title={t.filesOverTime}
+              labels={cumulativeFiles.labels}
+              series={[{ name: t.filesReceived, color: SERIES.green, values: cumulativeFiles.values }]}
+              area
+              height={170}
+            />
+          ) : (
+            <ChartEmpty>{t.noFilesYet}</ChartEmpty>
+          )}
+        </ChartCard>
+      )}
     </div>
   );
 }

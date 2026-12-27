@@ -18,7 +18,7 @@ interface Props {
  */
 export function AgentTypeModels({ agentType }: Props) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const canChange = useViewer().can('agent_types.models');
   const [models, setModels] = useState<AgentTypeModelsState | null>(null);
   // The open provider outage holds (openspec `llm-provider-outage`): a chip next to a held provider's models.
   const [outage, setOutage] = useState<LlmOutageState | null>(null);
@@ -99,11 +99,11 @@ export function AgentTypeModels({ agentType }: Props) {
             <h3>
               {stageLabel} <HeldProviderChip provider={primaryProvider} holds={outage?.holds ?? null} />
             </h3>
-            <div className="agent-type-model-pickers" title={viewOnly ? t.viewOnlyMarkTitle : undefined}>
+            <div className="agent-type-model-pickers" title={canChange ? undefined : t.limitedAccessMarkTitle}>
               <label>
                 <span>{t.agentTypeModelLabel}</span>
                 <div className="model-picker model-picker--fill" dir="ltr">
-                  <select value={primary} disabled={saving || viewOnly} aria-label={stageLabel} onChange={(e) => changeModel(stage.purpose, e.target.value)}>
+                  <select value={primary} disabled={saving || !canChange} aria-label={stageLabel} onChange={(e) => changeModel(stage.purpose, e.target.value)}>
                     {/* The default model may predate the options list; keep it selectable. */}
                     {!models.options.includes(primary) && <option value={primary}>{primary}</option>}
                     {models.options.map((m) => (
@@ -121,7 +121,7 @@ export function AgentTypeModels({ agentType }: Props) {
                 <div className="model-picker model-picker--fill" dir="ltr">
                   <select
                     value={stage.backup ?? ''}
-                    disabled={saving || viewOnly}
+                    disabled={saving || !canChange}
                     aria-label={`${stageLabel} — ${t.llmBackupLabel}`}
                     onChange={(e) => changeBackup(stage.purpose, e.target.value)}
                   >
@@ -145,10 +145,10 @@ export function AgentTypeModels({ agentType }: Props) {
       {models.anthropicAvailable && (
         <section className="card" data-stage="cache-ttl">
           <h3>{t.llmCacheTtlLabel}</h3>
-          <div className="agent-type-model-pickers" title={viewOnly ? t.viewOnlyMarkTitle : undefined}>
+          <div className="agent-type-model-pickers" title={canChange ? undefined : t.limitedAccessMarkTitle}>
             <label>
               <div className="model-picker model-picker--fill">
-                <select value={models.cacheTtl} disabled={saving || viewOnly} aria-label={t.llmCacheTtlLabel} onChange={(e) => changeCacheTtl(e.target.value as CacheTtl)}>
+                <select value={models.cacheTtl} disabled={saving || !canChange} aria-label={t.llmCacheTtlLabel} onChange={(e) => changeCacheTtl(e.target.value as CacheTtl)}>
                   <option value="5m">{t.cacheTtl5m}</option>
                   <option value="1h">{t.cacheTtl1h}</option>
                 </select>

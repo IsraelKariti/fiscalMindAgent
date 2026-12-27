@@ -9,6 +9,7 @@ import { EMAIL_CAPABLE, PHONE_CAPABLE, listBoards } from './mondayData.js';
 import { getAgentTypeIfKnown } from '../registry.js';
 import { scanClientImportInstance } from './clientImportScan.js';
 import { kickoffWebhookUrl } from './kickoffWebhook.js';
+import { can } from '../../api/permissions/access.js';
 
 /** Express 4 does not catch rejected async handlers; route errors through next() so they 500 instead of hanging. */
 function wrap(handler: RequestHandler): RequestHandler {
@@ -52,9 +53,9 @@ export function registerClientSourceRoutes(
         googleConnected: googleToken !== null,
         // Manual-kickoff agents: the per-instance webhook URL the accountant
         // pastes into a monday Webhooks recipe to start a row's conversation.
-        // Its token starts a client's conversation, so a read-only admin who
-        // views as the accountant does not receive it (openspec `admin-viewer-permissions`).
-        ...(getAgentTypeIfKnown(req.agentInstance!.agent_type)?.manualKickoff && !req.adminViewOnly
+        // Its token starts a client's conversation, so a limited admin who views
+        // as the accountant receives it only with its permission (openspec `granular-permissions`).
+        ...(getAgentTypeIfKnown(req.agentInstance!.agent_type)?.manualKickoff && can(req, 'ws.kickoff_link.see')
           ? { kickoffWebhookUrl: kickoffWebhookUrl(req.agentInstance!.id) }
           : {}),
       });

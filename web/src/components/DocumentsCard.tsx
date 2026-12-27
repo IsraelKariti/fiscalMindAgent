@@ -234,11 +234,16 @@ const CAPITAL_GROUPS: { key: string; status: DocumentStatus; labelKey: keyof Mes
   { key: 'not_required_accountant', status: 'not_required', labelKey: 'groupNotRequiredAccountant', match: (doc) => notRequiredSource(doc) === 'accountant' },
 ];
 
-export function DocumentsCard({ clientId, documents, files, onChanged, titleKey, emptyTextKey, capital, onFocusMessage, onFocusFile, readOnly: readOnlyClient = false }: Props) {
+export function DocumentsCard({ clientId, documents, files: clientFiles, onChanged, titleKey, emptyTextKey, capital, onFocusMessage: focusMessage, onFocusFile: focusFile, readOnly: readOnlyClient = false }: Props) {
   const { t } = useT();
   const api = useWorkspaceApi();
-  // A read-only admin (openspec `admin-viewer-permissions`) gets no row actions either; files still open.
-  const readOnly = readOnlyClient || Boolean(useViewer().viewOnly);
+  // A limited admin (openspec `granular-permissions`) gets the row actions only with their permission.
+  const { can } = useViewer();
+  const readOnly = readOnlyClient || !can('ws.documents.edit');
+  // The files (their rows, view, download, the zip) need the files permission; the jumps into the conversation need its permission.
+  const files = can('see.files') ? clientFiles : [];
+  const onFocusMessage = can('see.conversation') ? focusMessage : undefined;
+  const onFocusFile = can('see.conversation') ? focusFile : undefined;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<ClientFile | null>(null);

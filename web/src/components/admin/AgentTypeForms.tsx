@@ -90,7 +90,7 @@ function FormAccount({
   onSaved: (forms: QuestionForm[]) => void;
 }) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const canChange = useViewer().can('agent_types.forms');
   const [value, setValue] = useState(account.flowId ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,9 +126,9 @@ function FormAccount({
       </div>
       <label>
         <span>{t.questionFormIdLabel}</span>
-        <span className="question-form-id" title={viewOnly ? t.viewOnlyMarkTitle : undefined}>
-          <input type="text" inputMode="numeric" dir="ltr" value={value} disabled={saving || viewOnly} onChange={(e) => setValue(e.target.value)} />
-          {!viewOnly && (
+        <span className="question-form-id" title={canChange ? undefined : t.limitedAccessMarkTitle}>
+          <input type="text" inputMode="numeric" dir="ltr" value={value} disabled={saving || !canChange} onChange={(e) => setValue(e.target.value)} />
+          {canChange && (
             <button type="submit" className="btn btn-primary" disabled={!canSave}>
               {saving ? t.saving : t.questionFormSave}
             </button>

@@ -28,8 +28,8 @@ export function TeamQuestionsTab({
   onClosed: () => Promise<void>;
 }) {
   const { t } = useT();
-  // A read-only admin (openspec `admin-viewer-permissions`) reads the questions and closes none.
-  const readOnly = readOnlyClient || Boolean(useViewer().viewOnly);
+  // A limited admin without the answer permission (openspec `granular-permissions`) reads the questions and closes none.
+  const readOnly = readOnlyClient || !useViewer().can('ws.team_question.answer');
   const open = questions.filter((q) => q.closedAt === null).length;
   // One question: its time sits in the header and its card repeats neither the
   // time nor the chip. Several questions: each card keeps its own.

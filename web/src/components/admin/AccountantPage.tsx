@@ -28,7 +28,7 @@ interface Props {
  */
 export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const { can } = useViewer();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmingRevoke, setConfirmingRevoke] = useState(false);
@@ -136,6 +136,11 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
     }
   };
 
+  // Each action of the danger zone has its own permission. Deleting a row with
+  // no account only removes its access, so it needs the permission of that.
+  const canRevoke = row.whitelisted && can('accountants.deactivate');
+  const canDelete = can(row.user ? 'accountants.delete' : 'accountants.deactivate');
+
   const deleteAccount = async () => {
     setBusy(true);
     setError(null);
@@ -165,12 +170,12 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
             <StatusBadge row={row} />
           </div>
           <span className="btn-row admin-row-actions">
-            {row.user && (
+            {row.user && can('view_as.start') && (
               <button className="btn btn-primary btn-small" disabled={busy} onClick={impersonate}>
                 {busy ? t.justAMoment : t.enterAccount}
               </button>
             )}
-            {!row.whitelisted && !viewOnly && (
+            {!row.whitelisted && can('accountants.add') && (
               <button className="btn btn-primary btn-small" disabled={busy} onClick={() => setNameModal('activate')}>
                 {t.activate}
               </button>
@@ -189,7 +194,7 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
             <dt>{t.hebrewNameLabel}</dt>
             <dd className="detail-copy-row">
               {row.hebrewName ?? <span className="muted">{t.hebrewNameNotSet}</span>}
-              {row.whitelisted && !viewOnly && (
+              {row.whitelisted && can('accountants.rename') && (
                 <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setNameModal('edit')}>
                   {t.edit}
                 </button>
@@ -245,7 +250,7 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
             <div>
               <h2>{t.adminAgentsTitle}</h2>
             </div>
-            {agentInfo && addableTypes.length > 0 && !viewOnly && (
+            {agentInfo && addableTypes.length > 0 && can('agents.enable') && (
               <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setAddingAgent(true)}>
                 {t.adminAddAgent}
               </button>
@@ -373,10 +378,10 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
         </section>
       )}
 
-      {!viewOnly && (
+      {(canRevoke || canDelete) && (
         <section className="card danger-zone">
           <h3>{t.adminDangerZone}</h3>
-          {row.whitelisted && (
+          {canRevoke && (
             <div className="danger-zone-row">
               <p className="muted">{t.adminRevokeDesc}</p>
               <button className="btn btn-ghost btn-small danger-action" disabled={busy} onClick={() => setConfirmingRevoke(true)}>
@@ -384,12 +389,14 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
               </button>
             </div>
           )}
-          <div className="danger-zone-row">
-            <p className="muted">{t.adminDeleteDesc}</p>
-            <button className="btn btn-ghost btn-small danger-action" disabled={busy} onClick={() => setConfirmingDelete(true)}>
-              {t.deleteAccountTitle}
-            </button>
-          </div>
+          {canDelete && (
+            <div className="danger-zone-row">
+              <p className="muted">{t.adminDeleteDesc}</p>
+              <button className="btn btn-ghost btn-small danger-action" disabled={busy} onClick={() => setConfirmingDelete(true)}>
+                {t.deleteAccountTitle}
+              </button>
+            </div>
+          )}
         </section>
       )}
 

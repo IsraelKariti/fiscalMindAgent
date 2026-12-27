@@ -31,7 +31,7 @@ function detailSummary(detail: Record<string, unknown>): string {
  */
 export function AdminAudit() {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const { can } = useViewer();
   const [days, setDays] = useState<RangeDays>(7);
   const [events, setEvents] = useState<AuditEvent[] | null>(null);
   const [alerts, setAlerts] = useState<AnomalyAlert[] | null>(null);
@@ -108,7 +108,7 @@ export function AdminAudit() {
             <span className="muted" dir="ltr">
               {formatWhen(a.createdAt)}
             </span>
-            {!viewOnly && (
+            {can('alerts.ack') && (
               <button className="btn btn-small" disabled={ackingId === a.id} onClick={() => ack(a.id)}>
                 {ackingId === a.id ? t.auditAcking : t.auditAckButton}
               </button>

@@ -1,0 +1,134 @@
+## ADDED Requirements
+
+### Requirement: A person holds admin access, an accountant account or a staff place
+A person on the platform SHALL hold any of these kinds of access, and no other kind:
+
+- Admin access: none, limited admin, or full admin. A limited admin holds a set of the admin permissions, at least one. A full admin holds all of them.
+- An accountant account: activated or not activated.
+- Staff of one accountant: the person's address is on that accountant's staff list.
+
+These combinations SHALL be allowed: a limited admin with an activated accountant account; an accountant account alone; admin access alone; staff alone. These SHALL NOT be allowed, and a change that would create one SHALL be refused with a message naming the reason: a full admin with an activated accountant account; a staff member with any admin permission; a staff member with an activated accountant account.
+
+A person SHALL NOT be a limited admin and a full admin at the same time: making a person a full admin SHALL replace his set of permissions.
+
+#### Scenario: Limited admin and accountant together
+- **WHEN** a full admin gives admin permissions to an activated accountant
+- **THEN** the change is accepted, and the person is both
+
+#### Scenario: Full admin for an activated accountant
+- **WHEN** a full admin makes an activated accountant a full admin
+- **THEN** the change is refused with a message saying the accountant account must be deactivated first
+
+#### Scenario: An accountant account for a full admin
+- **WHEN** a full admin activates an accountant account for a person who is a full admin
+- **THEN** the change is refused with a message saying a full admin cannot be an accountant
+
+#### Scenario: Admin access for a staff member
+- **WHEN** a full admin gives an admin permission to a person whose address is on an accountant's staff list
+- **THEN** the change is refused with a message saying the address is on a staff list
+
+### Requirement: The permissions screen lists every person and opens his page
+The admin panel SHALL have a screen named "הרשאות", in Hebrew and right to left, that shows one card per person, over the full width, and no table. The screen SHALL list every person the platform knows: every full admin, every limited admin, every accountant whether activated or not, every staff member, and every person who was added and has not signed in yet. Staff addresses that have never signed in SHALL be listed too.
+
+Each card SHALL show the person's name when known, the email address, whether the person has signed in yet, and one line per kind of access the person holds. Each line SHALL say in plain words what that access allows:
+
+- full admin: sees and changes everything;
+- limited admin: the line names the screens he sees, and says whether he may view as accountants and whether he may change anything;
+- accountant: has a workspace of his own with its agents and clients, and the line names the agent types enabled for him;
+- staff: views the workspace of the named accountant and may pause, resume and send.
+
+A person with no access at all SHALL be shown with a line that says so.
+
+The card of a person SHALL open the page of that person. A staff address that never signed in has no page: its card SHALL link to the page of its accountant only.
+
+The screen SHALL have a search box that matches the name and the email address, and a filter by kind of access. The card of an accountant SHALL link to that accountant's page, and the card of a staff member SHALL link to the page of his accountant.
+
+A person who holds the permission to see this screen and is not a full admin SHALL see every card and every person's page, and SHALL see no control that changes anything on them.
+
+#### Scenario: A person with two kinds of access
+- **WHEN** a person is a limited admin and an activated accountant with one agent type enabled
+- **THEN** his card shows two lines: the limited admin line, and the accountant line naming the agent type
+
+#### Scenario: A staff member
+- **WHEN** a person's address is on an accountant's staff list
+- **THEN** his card shows the staff line with the name of the accountant, and no control changes it on this screen
+
+#### Scenario: Filtering
+- **WHEN** the admin chooses the filter "limited admin"
+- **THEN** only the cards of limited admins are shown
+
+#### Scenario: Opening a person
+- **WHEN** a full admin clicks the card of a person
+- **THEN** the page of that person opens, at an address of its own that can be reloaded and shared
+
+#### Scenario: A limited admin opens the screen
+- **WHEN** a limited admin who holds the permission to see the permissions screen opens it and then opens a person's page
+- **THEN** he sees every card, and on the page every row with its state, and no control that changes a person's access
+
+### Requirement: A full admin changes a person's access on the person's page
+Every person SHALL have a page of his own. The page SHALL show the person's name, email address and whether he signed in, the control of the full admin level, the control of the accountant account, and every admin permission as a row of its own. The rows SHALL be in groups: the screens, "view as", what the person reads in a workspace under "view as", the actions in a workspace under "view as", and the actions of the admin dashboard, grouped by the screen they are on. Each row SHALL show the Hebrew name of the permission, one sentence that says what it allows, and a switch.
+
+A full admin SHALL be able to switch each row on or off on its own, and SHALL save all the changes of the page with one control. The page SHALL have two shortcuts: one that switches on every screen row, the "view as" row and every reading row ("sees everything, changes nothing"), and one that switches every row off. For a full admin the rows SHALL be shown as all on and not changeable one by one.
+
+On the same page a full admin SHALL be able to make the person a full admin or take that away, and to activate or deactivate the accountant account. Activating from this page SHALL do exactly what activating from the accountants screen does, and deactivating SHALL keep the person's data, as today. Which agent types an accountant has, and the staff list of an accountant, SHALL NOT be changed from this page: it links to the screen where they are changed.
+
+A full admin SHALL be able to add a person by email address and choose his access. A person added this way who has not signed in yet SHALL get the chosen access at his first sign-in with that address.
+
+A change SHALL take effect on the person's next request, without a new sign-in.
+
+Every save that takes a permission away, and every change that gives the full admin level, SHALL ask for a confirmation in a dialog of the app, not a browser popup, that names the person and lists the rows added and the rows taken away.
+
+Only a full admin SHALL be able to make these changes. The server SHALL refuse them from anyone else.
+
+#### Scenario: The owner's example
+- **WHEN** a full admin opens the page of a person, switches on "see the conversation" and saves
+- **THEN** "see the client list", "view as an accountant" and "see the accountants screen" are switched on with it, and on his next request the person sees the accountants list, can enter an accountant's workspace, reads the client list and the conversations there, sees no file and no document, and can change nothing
+
+#### Scenario: One more row for one person
+- **WHEN** a full admin later switches on "pause and resume a conversation" for the same person and saves
+- **THEN** that person can pause a conversation under "view as", and another person with the first rows only still cannot
+
+#### Scenario: The shortcut
+- **WHEN** a full admin uses the shortcut "sees everything, changes nothing" on a person's page and saves
+- **THEN** the person holds every screen row, the "view as" row and every reading row, and no row of an action
+
+#### Scenario: Taking a row away
+- **WHEN** a full admin switches off a row a person holds and saves
+- **THEN** a dialog names the person and the row, and after the confirmation the person's next request of that action is refused
+
+#### Scenario: Adding a person who never signed in
+- **WHEN** a full admin adds an email address with two permissions, and later that person signs in with Google for the first time
+- **THEN** the person holds those two permissions from his first sign-in
+
+#### Scenario: A limited admin tries to change access
+- **WHEN** a limited admin sends the request that changes a person's permissions
+- **THEN** the server refuses and nothing changes
+
+### Requirement: Every save of a person's access is audited and alerted
+Every change of a person's admin access SHALL be recorded in the audit trail with the acting admin as the actor, the person as the target, the permissions added, the permissions taken away, and whether the full admin level was given or taken. One save of a person's page SHALL be one entry. A change that adds a permission or gives the full admin level SHALL be recorded as critical and SHALL raise one alert to the full admins, as activating an accountant does today.
+
+#### Scenario: A person gets two permissions
+- **WHEN** a full admin gives a person two rows in one save
+- **THEN** the audit trail holds one critical entry with the acting admin, the person and the two rows as added, and the full admins receive one alert
+
+#### Scenario: A row is taken away
+- **WHEN** a full admin takes one row away from a person
+- **THEN** the audit trail holds one entry that names the row as taken away, and no alert is raised
+
+## REMOVED Requirements
+
+### Requirement: The kinds of access a person can hold
+**Reason**: It names the read-only admin level, which this change replaces with separate permissions. The requirement "A person holds admin access, an accountant account or a staff place" replaces it.
+**Migration**: A read-only admin becomes a limited admin with the rows of "sees everything, changes nothing". The allowed and refused combinations stay the same.
+
+### Requirement: The permissions screen shows the access of every person
+**Reason**: It names the read-only admin level, which this change replaces with separate permissions. The requirement "The permissions screen lists every person and opens his page" replaces it.
+**Migration**: None. The screen keeps its address; the controls of a card move to the page of the person.
+
+### Requirement: A full admin changes a person's access from the screen
+**Reason**: It names the read-only admin level, which this change replaces with separate permissions. The requirement "A full admin changes a person's access on the person's page" replaces it.
+**Migration**: The level control of a card is replaced by the rows of the person's page. The shortcut "sees everything, changes nothing" gives what the read-only level gave.
+
+### Requirement: Changes of access are audited and alerted
+**Reason**: It names the read-only admin level, which this change replaces with separate permissions. The requirement "Every save of a person's access is audited and alerted" replaces it.
+**Migration**: None. The old audit entries stay as they are; new entries list the rows added and taken away.

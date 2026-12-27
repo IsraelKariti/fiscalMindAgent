@@ -18,7 +18,7 @@ import { formatTimestamp } from '../../format';
  */
 export function OutageBar() {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const { can } = useViewer();
   const [state, setState] = useState<LlmOutageState | null>(null);
   const [probing, setProbing] = useState(false);
   const [outcomes, setOutcomes] = useState<OutageProbeOutcome[] | null>(null);
@@ -68,9 +68,12 @@ export function OutageBar() {
           <span> — {hold.kind === 'unreadable' ? t.anthropicKeyUnreadable : (t.outageKindLabels[hold.kind] ?? hold.kind)}</span>
           <span> — {t.outageSince(formatTimestamp(hold.since))}</span>
           <span> — {t.outageClientsWaiting(hold.waitingClients)}</span>
-          <a className="outage-bar-link" href={`#/accountants/${encodeURIComponent(hold.email)}`}>
-            {t.outageAccountantKeysOpen}
-          </a>
+          {/* The link opens the accountant's page: shown only to a viewer who may open the accountants screen. */}
+          {can('screen.accountants') && (
+            <a className="outage-bar-link" href={`#/accountants/${encodeURIComponent(hold.email)}`}>
+              {t.outageAccountantKeysOpen}
+            </a>
+          )}
           {hold.error && (
             <details className="outage-bar-error">
               <summary>{t.outageErrorDetails}</summary>
@@ -84,7 +87,7 @@ export function OutageBar() {
         <div className="outage-bar-row">
           <span>{t.outageClientsWaiting(state?.clientsWaiting ?? 0)}</span>
           <span> · {t.outageNothingLost}</span>
-          {!viewOnly && (
+          {can('outage.probe') && (
             <button type="button" className="btn btn-small" onClick={probe} disabled={probing}>
               {probing ? t.outageProbing : t.outageRetryNow}
             </button>

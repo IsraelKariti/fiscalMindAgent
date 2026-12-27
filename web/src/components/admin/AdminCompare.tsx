@@ -156,7 +156,7 @@ function CompareMain({ onOpenCall, onOpenChecks }: { onOpenCall: OpenCall; onOpe
  */
 function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: string | null; onOpenCall: OpenCall }) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const canRemove = useViewer().can('model_testing.remove');
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [turn, setTurn] = useState(1);
@@ -274,7 +274,7 @@ function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: s
             {loaded.call.clientName && <span className="compare-detail-title">{displayClientName(loaded.call.clientName)}</span>}
             {shownNumber && shownNumber.total > 1 && <span className="compare-run-number">{t.adminCompareRunNumber(shownNumber.number, shownNumber.total)}</span>}
             {/* Only a call that is in the test set — it has a saved run — can leave it. */}
-            {loaded.runs.length > 0 && !viewOnly && (
+            {loaded.runs.length > 0 && canRemove && (
               <button className="btn btn-ghost btn-small compare-remove" type="button" disabled={removing || running} onClick={() => setRemoveOpen(true)}>
                 {t.adminCompareRemove}
               </button>
@@ -451,7 +451,7 @@ function AnswerCheckCells({
   onReview: (saved: AnswerChecks, entry: AnswerCheckEntry, right: boolean) => void;
 }) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const canReview = useViewer().can('model_testing.judge');
 
   if (!saved)
     return (
@@ -488,11 +488,11 @@ function AnswerCheckCells({
               <span className="compare-check-name">{entry.name}</span>
               <ResultBadge result={entry.result} />
               {reviewable && (
-                <span className="compare-check-review" role="group" title={viewOnly ? t.viewOnlyMarkTitle : undefined}>
-                  <button type="button" className={`btn btn-small ${entry.review?.right === true ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === true} disabled={viewOnly} onClick={() => onReview(saved, entry, true)}>
+                <span className="compare-check-review" role="group" title={canReview ? undefined : t.limitedAccessMarkTitle}>
+                  <button type="button" className={`btn btn-small ${entry.review?.right === true ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === true} disabled={!canReview} onClick={() => onReview(saved, entry, true)}>
                     {t.adminChecksReviewRight}
                   </button>
-                  <button type="button" className={`btn btn-small ${entry.review?.right === false ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === false} disabled={viewOnly} onClick={() => onReview(saved, entry, false)}>
+                  <button type="button" className={`btn btn-small ${entry.review?.right === false ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === false} disabled={!canReview} onClick={() => onReview(saved, entry, false)}>
                     {t.adminChecksReviewWrong}
                   </button>
                 </span>
@@ -557,7 +557,7 @@ function LoadedCall({
   onOpenModal: () => void;
 }) {
   const { t } = useT();
-  const { viewOnly } = useViewer();
+  const canRerun = useViewer().can('model_testing.rerun');
   const { call, options } = loaded;
   // A call is shown turn by turn only when it can be rerun: the stored requests are what defines its turns.
   const turns = options.rerunnable ? options.turns : 1;
@@ -644,7 +644,7 @@ function LoadedCall({
               <p className="muted">{t.adminCompareRefusal[options.reason]}</p>
             ) : (
               <>
-                {!viewOnly && (
+                {canRerun && (
                   <div className="compare-run-row">
                     <Dropdown
                       value={model}

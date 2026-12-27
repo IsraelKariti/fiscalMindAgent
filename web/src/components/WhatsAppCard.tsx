@@ -20,8 +20,8 @@ interface Props {
 export function WhatsAppCard({ client, onSaved, readOnly: readOnlyClient = false }: Props) {
   const { t } = useT();
   const api = useWorkspaceApi();
-  // A read-only admin (openspec `admin-viewer-permissions`) sees the status only, like a deleted client's view.
-  const readOnly = readOnlyClient || Boolean(useViewer().viewOnly);
+  // A limited admin without the WhatsApp permission (openspec `granular-permissions`) sees the status only, like a deleted client's view.
+  const readOnly = readOnlyClient || !useViewer().can('ws.client.whatsapp');
   // Prefill in local Israeli format; the server normalizes either form to E.164.
   const [phone, setPhone] = useState(formatPhoneForDisplay(client.wa_phone ?? client.phone ?? ''));
   const [busy, setBusy] = useState(false);

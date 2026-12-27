@@ -69,11 +69,11 @@ import {
   adminSetAgentTypeCacheTtl,
   adminSetAgentTypePurposeModel,
   adminSetWhitelistHebrewName,
-  requireAdmin,
   startImpersonation,
   stopImpersonation,
 } from './admin.js';
-import { adminAddPerson, adminSetAdminAccess } from './adminAccess.js';
+import { adminAddPerson, adminGetPermissionCatalog, adminSetPermissions } from './adminAccess.js';
+import { filesRowWhenBySee, oneClientWhenBySee, requireAnyAdmin, requireFullAdmin, requirePermission } from './requireAdmin.js';
 import { adminListPeople } from './peopleAdmin.js';
 import { adminGetQuestionForms, adminSetQuestionForm } from './questionFormsAdmin.js';
 import { adminGetFetchEvidence, adminServeFetchEvidence } from './fetchEvidenceAdmin.js';
@@ -165,9 +165,9 @@ apiRouter.get('/me', wrap(me));
 apiRouter.use('/monday', mondayRouter);
 
 apiRouter.use(requireAuth);
-// The read-only admin under a view-as session (openspec `admin-viewer-permissions`):
-// reads pass, every change is refused. Before the staff viewer is resolved, so
-// differing ids can only mean a view-as session here.
+// The limited admin under a view-as session (openspec `granular-permissions`):
+// every request needs the permission viewAsMap.ts names for it. Before the
+// staff viewer is resolved, so differing ids can only mean a view-as session here.
 apiRouter.use(adminViewerGate);
 // Staff viewers (openspec `accountant-employee-access`): an employee on an
 // accountant's staff list acts as the accountant, read-only. Order matters:
@@ -178,132 +178,134 @@ apiRouter.use(viewerReadOnlyGate);
 // Paid-access gate: everything below is whitelist-only (admins always pass).
 apiRouter.use(wrap(requireWhitelisted));
 
-apiRouter.get('/admin/accountants', wrap(requireAdmin), wrap(adminListAccountants));
-apiRouter.get('/admin/accountants/:userId/agents', wrap(requireAdmin), wrap(adminListAccountantAgents));
-apiRouter.post('/admin/accountants/:userId/agents', wrap(requireAdmin), wrap(adminEnableAgent));
-apiRouter.delete('/admin/accountants/:userId/agents/:agentType', wrap(requireAdmin), wrap(adminDisableAgent));
-apiRouter.delete('/admin/accountants/:userId', wrap(requireAdmin), wrap(adminDeleteAccountant));
-apiRouter.get('/admin/accountants/:userId/anthropic-keys', wrap(requireAdmin), wrap(adminGetAnthropicKeys));
-apiRouter.put('/admin/accountants/:userId/anthropic-keys/:slot', wrap(requireAdmin), wrap(adminSaveAnthropicKey));
-apiRouter.delete('/admin/accountants/:userId/anthropic-keys/:slot', wrap(requireAdmin), wrap(adminRemoveAnthropicKey));
-apiRouter.post('/admin/accountants/:userId/anthropic-keys/:slot/check', wrap(requireAdmin), wrap(adminCheckAnthropicKey));
-apiRouter.post('/admin/impersonate', wrap(requireAdmin), wrap(startImpersonation));
-apiRouter.post('/admin/impersonate/stop', wrap(requireAdmin), wrap(stopImpersonation));
-apiRouter.get('/admin/llm-usage/daily', wrap(requireAdmin), wrap(adminLlmUsageDaily));
-apiRouter.get('/admin/site-access', wrap(requireAdmin), wrap(adminSiteAccess));
-apiRouter.put('/admin/site-access/routes/:provider', wrap(requireAdmin), wrap(adminSetSiteRoute));
+apiRouter.get('/admin/accountants', wrap(requirePermission('screen.accountants', 'screen.overview', 'screen.agent_types', 'screen.usage', 'screen.llm_calls')), wrap(adminListAccountants));
+apiRouter.get('/admin/accountants/:userId/agents', wrap(requirePermission('screen.accountants')), wrap(adminListAccountantAgents));
+apiRouter.post('/admin/accountants/:userId/agents', wrap(requirePermission('agents.enable')), wrap(adminEnableAgent));
+apiRouter.delete('/admin/accountants/:userId/agents/:agentType', wrap(requirePermission('agents.disable')), wrap(adminDisableAgent));
+apiRouter.delete('/admin/accountants/:userId', wrap(requirePermission('accountants.delete')), wrap(adminDeleteAccountant));
+apiRouter.get('/admin/accountants/:userId/anthropic-keys', wrap(requirePermission('screen.accountants')), wrap(adminGetAnthropicKeys));
+apiRouter.put('/admin/accountants/:userId/anthropic-keys/:slot', wrap(requirePermission('anthropic_keys.edit')), wrap(adminSaveAnthropicKey));
+apiRouter.delete('/admin/accountants/:userId/anthropic-keys/:slot', wrap(requirePermission('anthropic_keys.edit')), wrap(adminRemoveAnthropicKey));
+apiRouter.post('/admin/accountants/:userId/anthropic-keys/:slot/check', wrap(requirePermission('anthropic_keys.check')), wrap(adminCheckAnthropicKey));
+apiRouter.post('/admin/impersonate', wrap(requirePermission('view_as.start')), wrap(startImpersonation));
+apiRouter.post('/admin/impersonate/stop', wrap(requireAnyAdmin), wrap(stopImpersonation));
+apiRouter.get('/admin/llm-usage/daily', wrap(requirePermission('screen.usage')), wrap(adminLlmUsageDaily));
+apiRouter.get('/admin/site-access', wrap(requirePermission('screen.site_access')), wrap(adminSiteAccess));
+apiRouter.put('/admin/site-access/routes/:provider', wrap(requirePermission('site_access.route')), wrap(adminSetSiteRoute));
 // Step evidence of a website fetch (openspec `fetch-step-evidence`): admin-only, streamed, HTML sandboxed.
-apiRouter.get('/admin/document-fetch/:sessionId/evidence', wrap(requireAdmin), wrap(adminGetFetchEvidence));
-apiRouter.get('/admin/document-fetch/:sessionId/evidence/:seq/:part', wrap(requireAdmin), wrap(adminServeFetchEvidence));
-apiRouter.get('/admin/version-cost', wrap(requireAdmin), wrap(adminGetVersionCost));
-apiRouter.get('/admin/llm-fallbacks', wrap(requireAdmin), wrap(adminGetLlmFallbacks));
-apiRouter.get('/admin/audit-events', wrap(requireAdmin), wrap(adminAuditEvents));
-apiRouter.get('/admin/alerts', wrap(requireAdmin), wrap(adminListAlerts));
-apiRouter.post('/admin/alerts/:id/ack', wrap(requireAdmin), wrap(adminAckAlert));
-apiRouter.get('/admin/model', wrap(requireAdmin), wrap(adminGetModel));
-apiRouter.put('/admin/model', wrap(requireAdmin), wrap(adminSetModel));
-apiRouter.get('/admin/llm-budget', wrap(requireAdmin), wrap(adminGetLlmBudget));
-apiRouter.put('/admin/llm-budget', wrap(requireAdmin), wrap(adminSetLlmBudget));
-apiRouter.get('/admin/message-timing', wrap(requireAdmin), wrap(adminGetMessageTiming));
-apiRouter.put('/admin/message-timing', wrap(requireAdmin), wrap(adminSetMessageTiming));
+apiRouter.get('/admin/document-fetch/:sessionId/evidence', wrap(requirePermission('screen.site_access', 'see.fetch_evidence')), wrap(adminGetFetchEvidence));
+apiRouter.get('/admin/document-fetch/:sessionId/evidence/:seq/:part', wrap(requirePermission('screen.site_access', 'see.fetch_evidence')), wrap(adminServeFetchEvidence));
+apiRouter.get('/admin/version-cost', wrap(requirePermission('screen.versions')), wrap(adminGetVersionCost));
+apiRouter.get('/admin/llm-fallbacks', wrap(requirePermission('screen.fallbacks')), wrap(adminGetLlmFallbacks));
+apiRouter.get('/admin/audit-events', wrap(requirePermission('screen.audit')), wrap(adminAuditEvents));
+apiRouter.get('/admin/alerts', wrap(requirePermission('screen.audit')), wrap(adminListAlerts));
+apiRouter.post('/admin/alerts/:id/ack', wrap(requirePermission('alerts.ack')), wrap(adminAckAlert));
+apiRouter.get('/admin/model', wrap(requirePermission('screen.settings')), wrap(adminGetModel));
+apiRouter.put('/admin/model', wrap(requirePermission('agent_types.models')), wrap(adminSetModel));
+apiRouter.get('/admin/llm-budget', wrap(requirePermission('screen.settings')), wrap(adminGetLlmBudget));
+apiRouter.put('/admin/llm-budget', wrap(requirePermission('settings.budget')), wrap(adminSetLlmBudget));
+apiRouter.get('/admin/message-timing', wrap(requirePermission('screen.settings')), wrap(adminGetMessageTiming));
+apiRouter.put('/admin/message-timing', wrap(requirePermission('settings.message_timing')), wrap(adminSetMessageTiming));
 // The one-press repair of rows that have a file attached and were never checked (openspec `tied-rows-repair`).
-apiRouter.get('/admin/tied-rows-repair', wrap(requireAdmin), wrap(adminGetTiedRowsRepair));
-apiRouter.post('/admin/tied-rows-repair', wrap(requireAdmin), wrap(adminStartTiedRowsRepair));
-apiRouter.get('/admin/kill-switch', wrap(requireAdmin), wrap(adminGetKillSwitch));
-apiRouter.get('/admin/llm-outage', wrap(requireAdmin), wrap(adminGetLlmOutage));
-apiRouter.post('/admin/llm-outage/probe', wrap(requireAdmin), wrap(adminProbeLlmOutage));
-apiRouter.put('/admin/kill-switch', wrap(requireAdmin), wrap(adminSetKillSwitch));
-// The permissions screen (openspec `admin-viewer-permissions`): every person with the access he holds, and his admin level.
-apiRouter.get('/admin/people', wrap(requireAdmin), wrap(adminListPeople));
-apiRouter.post('/admin/people', wrap(requireAdmin), wrap(adminAddPerson));
-apiRouter.put('/admin/users/:userId/admin-access', wrap(requireAdmin), wrap(adminSetAdminAccess));
-apiRouter.get('/admin/whitelist', wrap(requireAdmin), wrap(adminListWhitelist));
-apiRouter.post('/admin/whitelist', wrap(requireAdmin), wrap(adminAddToWhitelist));
-apiRouter.patch('/admin/whitelist/:email', wrap(requireAdmin), wrap(adminSetWhitelistHebrewName));
-apiRouter.delete('/admin/whitelist/:email', wrap(requireAdmin), wrap(adminRemoveFromWhitelist));
+apiRouter.get('/admin/tied-rows-repair', wrap(requirePermission('screen.settings')), wrap(adminGetTiedRowsRepair));
+apiRouter.post('/admin/tied-rows-repair', wrap(requirePermission('settings.tied_rows_repair')), wrap(adminStartTiedRowsRepair));
+apiRouter.get('/admin/kill-switch', wrap(requirePermission('screen.settings')), wrap(adminGetKillSwitch));
+apiRouter.get('/admin/llm-outage', wrap(requireAnyAdmin), wrap(adminGetLlmOutage));
+apiRouter.post('/admin/llm-outage/probe', wrap(requirePermission('outage.probe')), wrap(adminProbeLlmOutage));
+apiRouter.put('/admin/kill-switch', wrap(requirePermission('settings.kill_switch')), wrap(adminSetKillSwitch));
+// The permissions screen (openspec `granular-permissions`): every person with the access he holds, the list of
+// permissions, and the save of a person's permissions (a full admin only).
+apiRouter.get('/admin/people', wrap(requirePermission('screen.permissions')), wrap(adminListPeople));
+apiRouter.post('/admin/people', wrap(requireFullAdmin), wrap(adminAddPerson));
+apiRouter.put('/admin/users/:userId/permissions', wrap(requireFullAdmin), wrap(adminSetPermissions));
+apiRouter.get('/admin/permissions/catalog', wrap(requirePermission('screen.permissions')), adminGetPermissionCatalog);
+apiRouter.get('/admin/whitelist', wrap(requirePermission('screen.accountants', 'screen.overview', 'screen.agent_types', 'screen.usage', 'screen.llm_calls')), wrap(adminListWhitelist));
+apiRouter.post('/admin/whitelist', wrap(requirePermission('accountants.add')), wrap(adminAddToWhitelist));
+apiRouter.patch('/admin/whitelist/:email', wrap(requirePermission('accountants.rename')), wrap(adminSetWhitelistHebrewName));
+apiRouter.delete('/admin/whitelist/:email', wrap(requirePermission('accountants.deactivate')), wrap(adminRemoveFromWhitelist));
 
-apiRouter.post('/admin/agent-emails', wrap(requireAdmin), wrap(adminSetAgentEmail));
-apiRouter.post('/admin/agent-tax-year', wrap(requireAdmin), wrap(adminSetAgentTaxYear));
-apiRouter.post('/admin/agent-collection-window', wrap(requireAdmin), wrap(adminSetAgentCollectionWindow));
-apiRouter.post('/admin/agent-first-message-approval', wrap(requireAdmin), wrap(adminSetAgentFirstMessageApproval));
+apiRouter.post('/admin/agent-emails', wrap(requirePermission('agents.email')), wrap(adminSetAgentEmail));
+apiRouter.post('/admin/agent-tax-year', wrap(requirePermission('agents.tax_year')), wrap(adminSetAgentTaxYear));
+apiRouter.post('/admin/agent-collection-window', wrap(requirePermission('agents.collection_window')), wrap(adminSetAgentCollectionWindow));
+apiRouter.post('/admin/agent-first-message-approval', wrap(requirePermission('agents.first_message_approval')), wrap(adminSetAgentFirstMessageApproval));
 // Sender pictures (061): the app logo and per-agent icons, raw image bodies.
-apiRouter.get('/admin/app-logo', wrap(requireAdmin), wrap(adminGetAppLogo));
-apiRouter.put('/admin/app-logo', wrap(requireAdmin), logoBodyParser, wrap(adminUploadAppLogo));
-apiRouter.delete('/admin/app-logo', wrap(requireAdmin), wrap(adminDeleteAppLogo));
-apiRouter.put('/admin/agents/:agentInstanceId/logo', wrap(requireAdmin), logoBodyParser, wrap(adminUploadAgentLogo));
-apiRouter.delete('/admin/agents/:agentInstanceId/logo', wrap(requireAdmin), wrap(adminDeleteAgentLogo));
+apiRouter.get('/admin/app-logo', wrap(requirePermission('screen.settings')), wrap(adminGetAppLogo));
+apiRouter.put('/admin/app-logo', wrap(requirePermission('settings.logo')), logoBodyParser, wrap(adminUploadAppLogo));
+apiRouter.delete('/admin/app-logo', wrap(requirePermission('settings.logo')), wrap(adminDeleteAppLogo));
+apiRouter.put('/admin/agents/:agentInstanceId/logo', wrap(requirePermission('agents.logo')), logoBodyParser, wrap(adminUploadAgentLogo));
+apiRouter.delete('/admin/agents/:agentInstanceId/logo', wrap(requirePermission('agents.logo')), wrap(adminDeleteAgentLogo));
 // Pilot supervision (048): declaration_of_capital message review + hidden pauses.
-apiRouter.get('/admin/review/messages', wrap(requireAdmin), wrap(adminListReviewMessages));
-apiRouter.get('/admin/review/count', wrap(requireAdmin), wrap(adminReviewCount));
-apiRouter.post('/admin/review/messages/:messageId/approve', wrap(requireAdmin), wrap(adminApproveReviewMessage));
-apiRouter.post('/admin/review/messages/:messageId/regenerate', wrap(requireAdmin), wrap(adminRegenerateReviewMessage));
-apiRouter.post('/admin/agent-review-mode', wrap(requireAdmin), wrap(adminSetAgentReviewMode));
-apiRouter.post('/admin/agent-admin-pause', wrap(requireAdmin), wrap(adminSetAgentAdminPause));
-apiRouter.post('/admin/clients/:clientId/admin-pause', wrap(requireAdmin), wrap(adminSetClientAdminPause));
+apiRouter.get('/admin/review/messages', wrap(requirePermission('screen.review')), wrap(adminListReviewMessages));
+apiRouter.get('/admin/review/count', wrap(requirePermission('screen.review')), wrap(adminReviewCount));
+apiRouter.post('/admin/review/messages/:messageId/approve', wrap(requirePermission('review.approve')), wrap(adminApproveReviewMessage));
+apiRouter.post('/admin/review/messages/:messageId/regenerate', wrap(requirePermission('review.regenerate')), wrap(adminRegenerateReviewMessage));
+apiRouter.post('/admin/agent-review-mode', wrap(requirePermission('agents.review_mode')), wrap(adminSetAgentReviewMode));
+apiRouter.post('/admin/agent-admin-pause', wrap(requirePermission('agents.pause')), wrap(adminSetAgentAdminPause));
+apiRouter.post('/admin/clients/:clientId/admin-pause', wrap(requirePermission('review.pause_client')), wrap(adminSetClientAdminPause));
 // Per-call LLM observability (049): admin-only conversation and call browsers.
-apiRouter.get('/admin/agents/:agentInstanceId/clients', wrap(requireAdmin), wrap(adminListInstanceClients));
-apiRouter.get('/admin/agents/:agentInstanceId/message-analytics', wrap(requireAdmin), wrap(adminGetMessageAnalytics));
-apiRouter.get('/admin/agents/:agentInstanceId/document-cost', wrap(requireAdmin), wrap(adminGetDocumentCost));
-apiRouter.get('/admin/clients/:clientId/conversation', wrap(requireAdmin), wrap(adminGetClientConversation));
-apiRouter.get('/admin/clients/:clientId/llm-calls', wrap(requireAdmin), wrap(adminGetClientLlmCalls));
-apiRouter.get('/admin/audit-events/:id', wrap(requireAdmin), wrap(adminGetAuditEvent));
-apiRouter.get('/admin/audit-events/:id/file', wrap(requireAdmin), wrap(adminGetStepFile));
-apiRouter.get('/admin/audit-events/:id/email-status', wrap(requireAdmin), wrap(adminGetStepEmailStatus));
-apiRouter.get('/admin/audit-events/:id/file/view', wrap(requireAdmin), wrap(adminServeStepFile('inline')));
-apiRouter.get('/admin/audit-events/:id/file/download', wrap(requireAdmin), wrap(adminServeStepFile('attachment')));
-apiRouter.get('/admin/llm-calls', wrap(requireAdmin), wrap(adminListLlmCalls));
-apiRouter.get('/admin/llm-calls/:id', wrap(requireAdmin), wrap(adminGetLlmCall));
-apiRouter.get('/admin/llm-calls/:id/payload', wrap(requireAdmin), wrap(adminGetLlmCallPayload));
+apiRouter.get('/admin/agents/:agentInstanceId/clients', wrap(requirePermission('screen.accountants')), wrap(adminListInstanceClients));
+apiRouter.get('/admin/agents/:agentInstanceId/message-analytics', wrap(requirePermission('see.message_analytics')), wrap(adminGetMessageAnalytics));
+apiRouter.get('/admin/agents/:agentInstanceId/document-cost', wrap(requirePermission('see.document_cost')), wrap(adminGetDocumentCost));
+apiRouter.get('/admin/clients/:clientId/conversation', wrap(requirePermission('see.llm_calls', 'see.code_steps')), wrap(adminGetClientConversation));
+apiRouter.get('/admin/clients/:clientId/llm-calls', wrap(requirePermission('see.llm_calls', 'see.cost')), wrap(adminGetClientLlmCalls));
+apiRouter.get('/admin/audit-events/:id', wrap(requirePermission('screen.audit', 'screen.review', 'screen.llm_calls', 'see.code_steps')), wrap(adminGetAuditEvent));
+apiRouter.get('/admin/audit-events/:id/file', wrap(requirePermission('screen.audit', 'screen.review', 'screen.llm_calls', 'see.code_steps')), wrap(adminGetStepFile));
+apiRouter.get('/admin/audit-events/:id/email-status', wrap(requirePermission('screen.audit', 'screen.review', 'screen.llm_calls', 'see.code_steps')), wrap(adminGetStepEmailStatus));
+apiRouter.get('/admin/audit-events/:id/file/view', wrap(requirePermission('screen.audit', 'screen.review', 'screen.llm_calls', 'see.code_steps')), filesRowWhenBySee, wrap(adminServeStepFile('inline')));
+apiRouter.get('/admin/audit-events/:id/file/download', wrap(requirePermission('screen.audit', 'screen.review', 'screen.llm_calls', 'see.code_steps')), filesRowWhenBySee, wrap(adminServeStepFile('attachment')));
+apiRouter.get('/admin/llm-calls', wrap(requirePermission('screen.llm_calls', 'screen.model_testing', 'see.llm_calls')), oneClientWhenBySee, wrap(adminListLlmCalls));
+apiRouter.get('/admin/llm-calls/:id', wrap(requirePermission('screen.llm_calls', 'screen.model_testing', 'see.llm_calls')), wrap(adminGetLlmCall));
+apiRouter.get('/admin/llm-calls/:id/payload', wrap(requirePermission('screen.llm_calls', 'screen.model_testing', 'see.llm_calls')), wrap(adminGetLlmCallPayload));
 // The model comparison screen (openspec `admin-model-comparison`): a stored planner turn sent again on another model.
-apiRouter.get('/admin/llm-calls/:id/rerun-options', wrap(requireAdmin), wrap(adminGetLlmCallRerunOptions));
-apiRouter.post('/admin/llm-calls/:id/rerun', wrap(requireAdmin), wrap(adminRerunLlmCall));
-apiRouter.get('/admin/llm-calls/:id/reruns', wrap(requireAdmin), wrap(adminListLlmCallReruns));
-apiRouter.delete('/admin/llm-calls/:id/reruns', wrap(requireAdmin), wrap(adminRemoveLlmCallFromTesting));
-apiRouter.get('/admin/llm-call-reruns/:runId', wrap(requireAdmin), wrap(adminGetLlmCallRerun));
+apiRouter.get('/admin/llm-calls/:id/rerun-options', wrap(requirePermission('screen.model_testing')), wrap(adminGetLlmCallRerunOptions));
+apiRouter.post('/admin/llm-calls/:id/rerun', wrap(requirePermission('model_testing.rerun')), wrap(adminRerunLlmCall));
+apiRouter.get('/admin/llm-calls/:id/reruns', wrap(requirePermission('screen.model_testing')), wrap(adminListLlmCallReruns));
+apiRouter.delete('/admin/llm-calls/:id/reruns', wrap(requirePermission('model_testing.remove')), wrap(adminRemoveLlmCallFromTesting));
+apiRouter.get('/admin/llm-call-reruns/:runId', wrap(requirePermission('screen.model_testing')), wrap(adminGetLlmCallRerun));
 // The rule checks of the model testing tab (openspec `model-comparison-checks`): a Claude Code session reads
 // the waiting answers, the request of a turn and one answer, and writes its results; the app calls no model.
 // Every answer has a grade of its own and every model a score: no route compares two answers.
-apiRouter.get('/admin/llm-call-checks/waiting', wrap(requireAdmin), wrap(adminListWaitingAnswers));
-apiRouter.get('/admin/llm-call-checks/models', wrap(requireAdmin), wrap(adminListModelScores));
-apiRouter.get('/admin/llm-call-checks/calls', wrap(requireAdmin), wrap(adminListGradedCalls));
-apiRouter.get('/admin/llm-call-checks/model', wrap(requireAdmin), wrap(adminGetModelChecks));
-apiRouter.get('/admin/llm-call-checks/failed', wrap(requireAdmin), wrap(adminListFailedAnswers));
-apiRouter.get('/admin/llm-call-checks/request/:callId/:turn', wrap(requireAdmin), wrap(adminGetCheckRequest));
-apiRouter.get('/admin/llm-call-checks/answer/:callId/:turn', wrap(requireAdmin), wrap(adminGetAnswerToJudge));
-apiRouter.put('/admin/llm-call-checks/answer/:callId/:turn', wrap(requireAdmin), wrap(adminWriteAnswerChecks));
-apiRouter.put('/admin/llm-call-checks/:id/reviews/:key', wrap(requireAdmin), wrap(adminReviewAnswerCheck));
-apiRouter.get('/admin/llm-calls/:id/file', wrap(requireAdmin), wrap(adminGetCallFile));
-apiRouter.get('/admin/llm-calls/:id/file/view', wrap(requireAdmin), wrap(adminServeCallFile('inline')));
-apiRouter.get('/admin/llm-calls/:id/file/download', wrap(requireAdmin), wrap(adminServeCallFile('attachment')));
-apiRouter.get('/admin/llm-stages', wrap(requireAdmin), wrap(adminListLlmStages));
-apiRouter.get('/admin/agent-types/:agentType', wrap(requireAdmin), wrap(adminGetAgentType));
-apiRouter.get('/admin/agent-types/:agentType/documents', wrap(requireAdmin), wrap(adminGetAgentTypeDocuments));
-apiRouter.get('/admin/agent-types/:agentType/stages', wrap(requireAdmin), wrap(adminGetAgentTypeStages));
-apiRouter.get('/admin/agent-types/:agentType/functions', wrap(requireAdmin), wrap(adminGetAgentTypeFunctions));
-apiRouter.get('/admin/agent-types/:agentType/checks', wrap(requireAdmin), wrap(adminGetAgentTypeChecks));
-apiRouter.get('/admin/agent-types/:agentType/tools', wrap(requireAdmin), wrap(adminGetAgentTypeTools));
-apiRouter.get('/admin/agent-types/:agentType/judge', wrap(requireAdmin), wrap(adminGetAgentTypeJudge));
-apiRouter.put('/admin/agent-types/:agentType/judge', wrap(requireAdmin), wrap(adminSetAgentTypeJudgeMode));
-apiRouter.get('/admin/agent-types/:agentType/models', wrap(requireAdmin), wrap(adminGetAgentTypeModels));
-apiRouter.put('/admin/agent-types/:agentType/models/purpose', wrap(requireAdmin), wrap(adminSetAgentTypePurposeModel));
-apiRouter.put('/admin/agent-types/:agentType/models/purpose/backup', wrap(requireAdmin), wrap(adminSetAgentTypePurposeBackupModel));
-apiRouter.put('/admin/agent-types/:agentType/models/cache-ttl', wrap(requireAdmin), wrap(adminSetAgentTypeCacheTtl));
+apiRouter.get('/admin/llm-call-checks/waiting', wrap(requirePermission('screen.model_testing')), wrap(adminListWaitingAnswers));
+apiRouter.get('/admin/llm-call-checks/models', wrap(requirePermission('screen.model_testing')), wrap(adminListModelScores));
+apiRouter.get('/admin/llm-call-checks/calls', wrap(requirePermission('screen.model_testing')), wrap(adminListGradedCalls));
+apiRouter.get('/admin/llm-call-checks/model', wrap(requirePermission('screen.model_testing')), wrap(adminGetModelChecks));
+apiRouter.get('/admin/llm-call-checks/failed', wrap(requirePermission('screen.model_testing')), wrap(adminListFailedAnswers));
+apiRouter.get('/admin/llm-call-checks/request/:callId/:turn', wrap(requirePermission('screen.model_testing')), wrap(adminGetCheckRequest));
+apiRouter.get('/admin/llm-call-checks/answer/:callId/:turn', wrap(requirePermission('screen.model_testing')), wrap(adminGetAnswerToJudge));
+apiRouter.put('/admin/llm-call-checks/answer/:callId/:turn', wrap(requirePermission('model_testing.judge')), wrap(adminWriteAnswerChecks));
+apiRouter.put('/admin/llm-call-checks/:id/reviews/:key', wrap(requirePermission('model_testing.judge')), wrap(adminReviewAnswerCheck));
+apiRouter.get('/admin/llm-calls/:id/file', wrap(requirePermission('screen.llm_calls', 'screen.model_testing', 'see.llm_calls')), wrap(adminGetCallFile));
+apiRouter.get('/admin/llm-calls/:id/file/view', wrap(requirePermission('screen.llm_calls', 'screen.model_testing', 'see.llm_calls')), filesRowWhenBySee, wrap(adminServeCallFile('inline')));
+apiRouter.get('/admin/llm-calls/:id/file/download', wrap(requirePermission('screen.llm_calls', 'screen.model_testing', 'see.llm_calls')), filesRowWhenBySee, wrap(adminServeCallFile('attachment')));
+apiRouter.get('/admin/llm-stages', wrap(requirePermission('screen.llm_stages')), wrap(adminListLlmStages));
+apiRouter.get('/admin/agent-types/:agentType', wrap(requirePermission('screen.agent_types')), wrap(adminGetAgentType));
+apiRouter.get('/admin/agent-types/:agentType/documents', wrap(requirePermission('screen.agent_types')), wrap(adminGetAgentTypeDocuments));
+apiRouter.get('/admin/agent-types/:agentType/stages', wrap(requirePermission('screen.agent_types')), wrap(adminGetAgentTypeStages));
+apiRouter.get('/admin/agent-types/:agentType/functions', wrap(requirePermission('screen.agent_types')), wrap(adminGetAgentTypeFunctions));
+apiRouter.get('/admin/agent-types/:agentType/checks', wrap(requirePermission('screen.agent_types')), wrap(adminGetAgentTypeChecks));
+apiRouter.get('/admin/agent-types/:agentType/tools', wrap(requirePermission('screen.agent_types')), wrap(adminGetAgentTypeTools));
+apiRouter.get('/admin/agent-types/:agentType/judge', wrap(requirePermission('screen.agent_types')), wrap(adminGetAgentTypeJudge));
+apiRouter.put('/admin/agent-types/:agentType/judge', wrap(requirePermission('agent_types.judge_mode')), wrap(adminSetAgentTypeJudgeMode));
+apiRouter.get('/admin/agent-types/:agentType/models', wrap(requirePermission('screen.agent_types')), wrap(adminGetAgentTypeModels));
+apiRouter.put('/admin/agent-types/:agentType/models/purpose', wrap(requirePermission('agent_types.models')), wrap(adminSetAgentTypePurposeModel));
+apiRouter.put('/admin/agent-types/:agentType/models/purpose/backup', wrap(requirePermission('agent_types.models')), wrap(adminSetAgentTypePurposeBackupModel));
+apiRouter.put('/admin/agent-types/:agentType/models/cache-ttl', wrap(requirePermission('agent_types.models')), wrap(adminSetAgentTypeCacheTtl));
 // The WhatsApp forms of the questions with several answers (openspec `whatsapp-question-forms`).
-apiRouter.get('/admin/agent-types/:agentType/question-forms', wrap(requireAdmin), wrap(adminGetQuestionForms));
-apiRouter.put('/admin/agent-types/:agentType/question-forms/:formKey', wrap(requireAdmin), wrap(adminSetQuestionForm));
-apiRouter.get('/admin/wa-senders', wrap(requireAdmin), wrap(adminListWaSenders));
-apiRouter.post('/admin/wa-senders', wrap(requireAdmin), wrap(adminUpsertWaSender));
-apiRouter.post('/admin/wa-senders/provision', wrap(requireAdmin), wrap(adminProvisionWaSender));
-apiRouter.get('/admin/wa-senders/:agentInstanceId/status', wrap(requireAdmin), wrap(adminGetWaSenderStatus));
-apiRouter.get('/admin/wa-senders/:agentInstanceId/display-name-default', wrap(requireAdmin), wrap(adminGetWaDisplayNameDefault));
-apiRouter.delete('/admin/wa-senders/:agentInstanceId', wrap(requireAdmin), wrap(adminDeleteWaSender));
-apiRouter.post('/admin/wa-senders/:agentInstanceId/release', wrap(requireAdmin), wrap(adminReleaseWaSender));
-apiRouter.get('/admin/wa-numbers', wrap(requireAdmin), wrap(adminListWaNumbers));
-apiRouter.get('/admin/wa-numbers/orphaned', wrap(requireAdmin), wrap(adminListOrphanedWaNumbers));
-apiRouter.post('/admin/wa-numbers/release', wrap(requireAdmin), wrap(adminReleaseOrphanedWaNumber));
-apiRouter.get('/admin/wa-templates', wrap(requireAdmin), wrap(adminListWaTemplates));
-apiRouter.post('/admin/wa-templates', wrap(requireAdmin), wrap(adminCreateWaTemplate));
-apiRouter.delete('/admin/wa-templates/:id', wrap(requireAdmin), wrap(adminDeleteWaTemplate));
+apiRouter.get('/admin/agent-types/:agentType/question-forms', wrap(requirePermission('screen.agent_types')), wrap(adminGetQuestionForms));
+apiRouter.put('/admin/agent-types/:agentType/question-forms/:formKey', wrap(requirePermission('agent_types.forms')), wrap(adminSetQuestionForm));
+apiRouter.get('/admin/wa-senders', wrap(requirePermission('screen.accountants', 'screen.twilio')), wrap(adminListWaSenders));
+apiRouter.post('/admin/wa-senders', wrap(requirePermission('wa.assign')), wrap(adminUpsertWaSender));
+apiRouter.post('/admin/wa-senders/provision', wrap(requirePermission('wa.buy')), wrap(adminProvisionWaSender));
+apiRouter.get('/admin/wa-senders/:agentInstanceId/status', wrap(requirePermission('screen.accountants', 'screen.twilio')), wrap(adminGetWaSenderStatus));
+apiRouter.get('/admin/wa-senders/:agentInstanceId/display-name-default', wrap(requirePermission('screen.accountants', 'screen.twilio')), wrap(adminGetWaDisplayNameDefault));
+apiRouter.delete('/admin/wa-senders/:agentInstanceId', wrap(requirePermission('wa.detach')), wrap(adminDeleteWaSender));
+apiRouter.post('/admin/wa-senders/:agentInstanceId/release', wrap(requirePermission('wa.release')), wrap(adminReleaseWaSender));
+apiRouter.get('/admin/wa-numbers', wrap(requirePermission('screen.accountants', 'screen.twilio')), wrap(adminListWaNumbers));
+apiRouter.get('/admin/wa-numbers/orphaned', wrap(requirePermission('screen.accountants', 'screen.twilio')), wrap(adminListOrphanedWaNumbers));
+apiRouter.post('/admin/wa-numbers/release', wrap(requirePermission('wa.release')), wrap(adminReleaseOrphanedWaNumber));
+apiRouter.get('/admin/wa-templates', wrap(requirePermission('screen.accountants', 'screen.twilio')), wrap(adminListWaTemplates));
+apiRouter.post('/admin/wa-templates', wrap(requirePermission('wa.templates')), wrap(adminCreateWaTemplate));
+apiRouter.delete('/admin/wa-templates/:id', wrap(requirePermission('wa.templates')), wrap(adminDeleteWaTemplate));
 
 // Account-level routes shared by every agent (mailbox, monday connection).
 apiRouter.use(accountRouter);
@@ -312,11 +314,10 @@ apiRouter.use(accountRouter);
 // the monday mount in monday.ts. Agent-scoped under /agents/:agentId.
 // Every GET under this mount is served to read-only staff viewers
 // (viewerReadOnlyGate lets only GET /agents* through for them): a new GET
-// route that changes anything must check `req.viewerRole` itself. Every GET
-// here and on the account routes is also served to a read-only admin who views
-// as the accountant (adminViewerGate): a new route that changes data is never
-// a GET, and a new GET that returns a credential is added to the refused list
-// of adminViewerAccess.ts in the same commit.
+// route that changes anything must check `req.viewerRole` itself. A limited
+// admin who views as the accountant (adminViewerGate) is served a request here
+// and on the account routes only when permissions/viewAsMap.ts has a row for
+// it: a new route gets its row in the same commit.
 apiRouter.get('/agents', wrap(listAgents));
 apiRouter.use('/agents/:agentId', wrap(resolveAgentInstance), workspaceRouter);
 

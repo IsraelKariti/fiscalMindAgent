@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import * as accountantStaff from '../db/queries/accountantStaff.js';
+import * as userPermissions from '../db/queries/userPermissions.js';
 import * as users from '../db/queries/users.js';
 import * as whitelist from '../db/queries/whitelist.js';
 import { recordAudit } from '../audit/audit.js';
@@ -47,8 +48,8 @@ export const addStaff: RequestHandler = async (req, res) => {
     refuse('own_email', "This is the account's own address.");
     return;
   }
-  // A full admin or a read-only admin (openspec `admin-viewer-permissions`): a staff member holds no admin level.
-  if (await users.hasAdminLevelByEmail(email)) {
+  // A full admin or a limited admin (openspec `granular-permissions`): a staff member holds no admin access.
+  if (await userPermissions.hasAdminAccessByEmail(email)) {
     refuse('admin_email', 'This address is an administrator account.');
     return;
   }

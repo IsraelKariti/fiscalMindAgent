@@ -75,12 +75,21 @@ interface Props {
 export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDescKey, sheetMappingDescKey, boardMappingDescKey, keyKind = 'email', withDocuments = false, withPortalCredentials = false, withStatusColumn = false, withDeclarationColumns = false, withFormLink = true, withSheets = true }: Props) {
   const { t } = useT();
   const refreshClients = useClientsRefresh();
-  // A read-only admin (openspec `admin-viewer-permissions`) reads the connections and the
-  // chosen sources: no connect, disconnect, picker, remove or import button is rendered.
-  const { viewOnly } = useViewer();
+  // A limited admin (openspec `granular-permissions`): the connections and the chosen
+  // sources are two reading rows, each with its own request. Each connect, disconnect,
+  // picker, remove and import control has an action row. For everybody else `can` is always true.
+  const { can } = useViewer();
+  const seeConnections = can('see.settings_connections');
+  const seeSources = can('see.settings_client_sources');
+  const editIntegrations = can('ws.integrations.edit');
+  const editSources = can('ws.client_sources.edit');
+  const canImport = can('ws.client_sources.import');
+  const seeKickoffLink = can('ws.kickoff_link.see');
   const [connection, setConnection] = useState<MondayConnection | null>(null);
   const [gConnection, setGConnection] = useState<GoogleConnection | null>(null);
   const [settings, setSettings] = useState<ClientSourcesConfig | null>(null);
+  // What the sources reply says about the two accounts: used when the connections themselves are not read.
+  const [sourcesConnected, setSourcesConnected] = useState({ monday: false, google: false });
   const [kickoffUrl, setKickoffUrl] = useState<string | null>(null);
   const [kickoffCopied, setKickoffCopied] = useState(false);
   const [boards, setBoards] = useState<MondayBoardMeta[] | null>(null);
@@ -120,20 +129,22 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
 
   const load = useCallback(async () => {
     try {
-      const [conn, gConn, { settings: current, kickoffWebhookUrl }] = await Promise.all([
-        api.mondayConnection(),
-        api.googleConnection(),
-        panelApi.getSettings(),
+      // A request is sent only with its row; the board list is read with a live token, so it needs the edit row.
+      const [conn, gConn, sources] = await Promise.all([
+        seeConnections ? api.mondayConnection() : null,
+        seeConnections ? api.googleConnection() : null,
+        seeSources ? panelApi.getSettings() : null,
       ]);
       setConnection(conn);
       setGConnection(gConn);
-      setSettings(current);
-      setKickoffUrl(kickoffWebhookUrl ?? null);
-      if (conn.connected) await loadBoards();
+      setSettings(sources?.settings ?? null);
+      setKickoffUrl(sources?.kickoffWebhookUrl ?? null);
+      setSourcesConnected({ monday: sources?.mondayConnected ?? false, google: sources?.googleConnected ?? false });
+      if ((conn ? conn.connected : sources?.mondayConnected) && editSources) await loadBoards();
     } catch {
       setLoadFailed(true);
     }
-  }, [panelApi, loadBoards]);
+  }, [panelApi, loadBoards, seeConnections, seeSources, editSources]);
 
   useEffect(() => {
     load().catch(() => setLoadFailed(true));
@@ -448,7 +459,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
     return (
       <>
         <span>{promptText}</span>
-        {!viewOnly && (
+        {canImport && (
           <button
             type="button"
             className="btn btn-primary btn-small"
@@ -467,7 +478,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
    * source's prompt/progress bar is not — so each source carries exactly one
    * import affordance at any time.
    */
-  const importNowButton = (origin: string, source: ClientImportSourceRef) => viewOnly ? null : (
+  const importNowButton = (origin: string, source: ClientImportSourceRef) => !canImport ? null : (
     <button
       type="button"
       className="btn btn-ghost btn-small"
@@ -478,7 +489,8 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
     </button>
   );
 
-  if (!connection || !settings) {
+  if (!seeConnections && !seeSources) return null;
+  if ((seeConnections && !connection) || (seeSources && !settings)) {
     return (
       <SettingsGroup title={t.csSettingsTitle}>
         <SettingsRow
@@ -494,10 +506,13 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
   ) : saved ? (
     <span className="settings-group-status settings-group-status-ok">{t.csSaved}</span>
   ) : undefined;
+  const mondayConnected = connection ? connection.connected : sourcesConnected.monday;
+  const googleConnected = gConnection ? gConnection.connected : sourcesConnected.google;
 
   return (
     <>
       <SettingsGroup title={t.csSettingsTitle} aside={savedAside}>
+        {connection && (
         <SettingsRow
           title={t.csMondayAccount}
           description={
@@ -511,7 +526,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
           }
           control={
             !connection.configured ? undefined : !connection.connected ? (
-              viewOnly ? undefined : (
+              !editIntegrations ? undefined : (
                 <button type="button" className="btn btn-primary" onClick={connect}>
                   {t.csConnectMonday}
                 </button>
@@ -519,7 +534,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
             ) : (
               <>
                 <span className="badge badge-success">{t.csMondayConnected}</span>
-                {!viewOnly && (
+                {editIntegrations && (
                   <button type="button" className="btn btn-ghost btn-small" onClick={disconnect}>
                     {t.csDisconnect}
                   </button>
@@ -528,7 +543,8 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
             )
           }
         />
-        {connection.connected && connection.missingScopes.length > 0 && (
+        )}
+        {connection && connection.connected && connection.missingScopes.length > 0 && (
           <div className="settings-notice-warning" role="status">
             <div className="settings-row-text">
               <span className="settings-row-title">{t.csMondayScopesTitle}</span>
@@ -547,7 +563,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                 )}
                 <li>
                   <span>{t.csMondayScopesStep2}</span>{' '}
-                  {!viewOnly && (
+                  {editIntegrations && (
                     <button type="button" className="btn btn-primary btn-small" onClick={updateMondayScopes}>
                       {t.csMondayScopesUpdate}
                     </button>
@@ -557,15 +573,17 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
             </div>
           </div>
         )}
-        {connection.connected && (
+        {/* The sources are read without the connections, and monday is not connected: the group says so instead of standing empty. */}
+        {!connection && !mondayConnected && <SettingsRow title={t.csBoards} description={t.csConnectFirstHint} />}
+        {mondayConnected && settings && (
           <div className="settings-subsection">
             <SettingsRow
               title={t.csBoards}
               description={t[boardsDescKey]}
               control={
-                boards === null ? (
+                !editSources ? undefined : boards === null ? (
                   <span className="muted">{t.loading}</span>
-                ) : boards.length > 0 && !viewOnly ? (
+                ) : boards.length > 0 ? (
                   <button type="button" className="btn btn-ghost btn-small" onClick={() => setPickingBoards(true)}>
                     {t.csChooseBoards}
                   </button>
@@ -591,7 +609,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                         <div className="settings-source-head">
                           <span className="settings-list-name">{board?.name ?? chosen.boardName ?? chosen.boardId}</span>
                           {panelApi.scanNow && buttonShown && importNowButton(boardOrigin, boardSource)}
-                          {!viewOnly && (
+                          {editSources && (
                             <button
                               type="button"
                               className="btn btn-ghost btn-small"
@@ -630,7 +648,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                 </ul>
               )
             )}
-            {kickoffUrl && settings.boards.length > 0 && (
+            {kickoffUrl && seeKickoffLink && settings.boards.length > 0 && (
               <SettingsRow
                 title={t.sourcesKickoffTitle}
                 description={withDeclarationColumns ? t.sourcesKickoffDescDeclaration : t.sourcesKickoffDesc}
@@ -648,8 +666,9 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
         )}
       </SettingsGroup>
 
-      {withSheets && gConnection && (
+      {withSheets && (gConnection || (googleConnected && settings)) && (
         <SettingsGroup title={t.csGoogleSettingsTitle} aside={savedAside}>
+          {gConnection && (
           <SettingsRow
             title={t.csGoogleAccount}
             description={
@@ -661,7 +680,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
             }
             control={
               !gConnection.configured ? undefined : !gConnection.connected ? (
-                viewOnly ? undefined : (
+                !editIntegrations ? undefined : (
                   <button type="button" className="btn btn-primary" onClick={connectGoogle}>
                     {t.csConnectGoogle}
                   </button>
@@ -669,7 +688,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
               ) : (
                 <>
                   <span className="badge badge-success">{t.csGoogleConnected}</span>
-                  {!viewOnly && (
+                  {editIntegrations && (
                     <button type="button" className="btn btn-ghost btn-small" onClick={disconnectGoogle}>
                       {t.csDisconnect}
                     </button>
@@ -678,13 +697,14 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
               )
             }
           />
-          {gConnection.connected && (
+          )}
+          {googleConnected && settings && (
             <div className="settings-subsection">
               <SettingsRow
                 title={t.csGoogleSheets}
                 description={t[sheetsDescKey]}
                 control={
-                  viewOnly ? undefined : (
+                  !editSources ? undefined : (
                     <button type="button" className="btn btn-ghost btn-small" onClick={addGoogleSheet}>
                       {t.csAddGoogleSheet}
                     </button>
@@ -706,7 +726,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                         <div className="settings-source-head">
                           <span className="settings-list-name">{sheet.spreadsheetName ?? sheet.spreadsheetId}</span>
                           {panelApi.scanNow && buttonShown && importNowButton(sheetKey, sheetSource)}
-                          {!viewOnly && (
+                          {editSources && (
                             <button
                               type="button"
                               className="btn btn-ghost btn-small"
@@ -757,7 +777,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
         />
       )}
 
-      {pickingBoards && boards && (
+      {pickingBoards && boards && settings && (
         <SourcePickerModal
           title={t.csChooseBoards}
           items={boards.map((board) => ({ id: board.id, name: board.name }))}
@@ -814,6 +834,8 @@ export function ClientImportSettings({
   withImportScan?: boolean;
 }) {
   const wsApi = useWorkspaceApi();
+  // The WhatsApp Business account is one of the connections: not rendered, and not read, without their row.
+  const seeConnections = useViewer().can('see.settings_connections');
   const panelApi = useMemo<ClientSourcesPanelApi>(
     () => ({
       getSettings: wsApi.sourcesGetSettings,
@@ -840,7 +862,7 @@ export function ClientImportSettings({
         withFormLink={withFormLink}
         withSheets={withSheets}
       />
-      <WhatsAppBusinessSettings />
+      {seeConnections && <WhatsAppBusinessSettings />}
     </>
   );
 }

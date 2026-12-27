@@ -42,7 +42,9 @@ import { streamFilesZip, zipDownloadName, zipEntriesFor } from './filesZip.js';
 import { downloadBlob } from '../storage/blob.js';
 import { DueDateSchema } from './schemas.js';
 import { attachOpenTeamQuestion, attachRosterCost, toTeamQuestion, toWorkspaceClient, toWorkspaceMessage } from './workspaceSerialize.js';
-import { clientScope, isViewingAs } from './viewAs.js';
+import { canSeeDeleted, clientScope, isViewingAs } from './viewAs.js';
+import { can } from './permissions/access.js';
+import { clientFor, partFor } from './permissions/workspaceReplies.js';
 import { accountantName } from '../agents/declarationOfCapital/teamQuestions.js';
 
 /** Express 4 does not catch rejected async handlers; route errors through next() so they 500 instead of hanging. */
@@ -135,7 +137,7 @@ workspaceRouter.get(
   '/clients',
   wrap(async (req, res) => {
     if (req.query['deleted'] === '1') {
-      if (!isViewingAs(req)) {
+      if (!canSeeDeleted(req)) {
         res.status(403).json({ error: 'Deleted clients are visible to an administrator only.' });
         return;
       }
@@ -160,7 +162,9 @@ async function withOpenTeamQuestion<T extends { id: string }>(rows: T[]) {
  * viewer and the monday embed get the rows exactly as before.
  */
 async function withRosterCost<T extends { id: string }>(req: Parameters<RequestHandler>[0], rows: T[]) {
-  return attachRosterCost(rows, isViewingAs(req) ? await llmCalls.costByClient(rows.map((r) => r.id)) : null);
+  // A limited admin sees the cost and each client's details only with their permissions (openspec `granular-permissions`).
+  const limited = rows.map((row) => clientFor(req, row));
+  return attachRosterCost(limited, isViewingAs(req) && can(req, 'see.cost') ? await llmCalls.costByClient(rows.map((r) => r.id)) : null);
 }
 
 /**
@@ -169,7 +173,7 @@ async function withRosterCost<T extends { id: string }>(req: Parameters<RequestH
  * every change to a deleted client answers "not found".
  */
 async function readableClient(req: Parameters<RequestHandler>[0], id: string | null) {
-  return id ? clients.getByIdForInstance(id, req.agentInstance!.id, { includeDeleted: isViewingAs(req), ...clientScope(req) }) : null;
+  return id ? clients.getByIdForInstance(id, req.agentInstance!.id, { includeDeleted: canSeeDeleted(req), ...clientScope(req) }) : null;
 }
 
 // SSE stream of "this instance's client roster changed" ticks (import scan, daily
@@ -331,15 +335,19 @@ workspaceRouter.get(
       };
     }
 
+    // One reply, several items: a limited admin who views as the accountant
+    // gets each part only with the permission that shows it (openspec
+    // `granular-permissions`); everyone else gets all of it.
     res.json({
-      client: toWorkspaceClient(client),
-      nextScheduled,
+      client: clientFor(req, toWorkspaceClient(client)),
+      // The waiting draft is part of the conversation.
+      nextScheduled: partFor(req, 'see.conversation', nextScheduled, null),
       // The queued planner run (openspec `turn-activity-states`): a timer wait
       // shows nothing on the page, which refetches when it is due.
       planWaitUntil: nextScheduled ? null : ((await queuedReplanUntil(client.id))?.toISOString() ?? null),
-      documents: await clientDocuments.listForClient(client.id),
+      documents: can(req, 'see.documents') ? await clientDocuments.listForClient(client.id) : [],
       // The agent's questions to the team, newest first (openspec `team-questions`): the questions tab.
-      teamQuestions: (await teamQuestions.listForClient(client.id)).map(toTeamQuestion),
+      teamQuestions: can(req, 'see.team_questions') ? (await teamQuestions.listForClient(client.id)).map(toTeamQuestion) : [],
     });
   }),
 );

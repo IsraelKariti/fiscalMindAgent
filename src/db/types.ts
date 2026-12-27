@@ -44,8 +44,6 @@ export interface UserRow {
   picture_url: string | null;
   /** DB-managed admin flag (migration 033) — the only thing that grants admin access. */
   is_admin: boolean;
-  /** The read-only admin flag (migration 116, openspec `admin-viewer-permissions`). Never true together with is_admin. */
-  is_admin_viewer: boolean;
   created_at: Date;
   updated_at: Date;
 }

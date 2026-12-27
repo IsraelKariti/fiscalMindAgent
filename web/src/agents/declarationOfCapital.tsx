@@ -23,6 +23,7 @@ export const clientTabs: ClientTab[] = [
   {
     id: 'conversation',
     labelKey: 'tabConversation',
+    permission: 'see.conversation',
     render: (ctx) => (
       <div className="tab-pane tab-pane-fill" role="tabpanel">
         <Timeline
@@ -71,6 +72,7 @@ export const clientTabs: ClientTab[] = [
   {
     id: 'dashboard',
     labelKey: 'tabDashboard',
+    permission: 'see.client_dashboard',
     render: (ctx) => (
       <div className="tab-pane tab-pane-dashboard" role="tabpanel">
         <StatTiles
@@ -95,6 +97,7 @@ export const clientTabs: ClientTab[] = [
   {
     id: 'documents',
     labelKey: 'tabDocuments',
+    permission: 'see.documents',
     render: (ctx) => {
       return (
         <div className="tab-pane panel-stack" role="tabpanel">
@@ -122,6 +125,7 @@ export const clientTabs: ClientTab[] = [
     // (a deleted client's read-only view does).
     id: 'questions',
     labelKey: 'tabQuestions',
+    permission: 'see.team_questions',
     badge: (ctx) => ctx.teamQuestions.filter((q) => q.closedAt === null).length,
     render: (ctx) => (
       <div className="tab-pane panel-stack" role="tabpanel">
@@ -143,6 +147,7 @@ export const clientTabs: ClientTab[] = [
   {
     id: 'details',
     labelKey: 'tabDetails',
+    permission: 'see.client_details',
     render: (ctx) => (
       <div className="tab-pane panel-stack" role="tabpanel">
         <ClientHeader
@@ -172,6 +177,7 @@ export const clientTabs: ClientTab[] = [
     // client filled before the conversation, as stored at enrollment.
     id: 'questionnaire',
     labelKey: 'tabQuestionnaire',
+    permission: 'see.questionnaire_form',
     adminOnly: true,
     render: (ctx) => (
       <div className="tab-pane panel-stack" role="tabpanel">
@@ -184,6 +190,7 @@ export const clientTabs: ClientTab[] = [
     // spend went — totals, per call type, per model, per day, costliest calls.
     id: 'cost',
     labelKey: 'tabCost',
+    permission: 'see.cost',
     adminOnly: true,
     render: (ctx) => (
       <div className="tab-pane tab-pane-dashboard" role="tabpanel">
@@ -197,6 +204,7 @@ export const clientTabs: ClientTab[] = [
     // week / month, read as cost / calls / tokens; a clicked bucket lists its calls.
     id: 'cost-graph',
     labelKey: 'tabCostGraph',
+    permission: 'see.cost',
     adminOnly: true,
     render: (ctx) => (
       <div className="tab-pane tab-pane-dashboard" role="tabpanel">

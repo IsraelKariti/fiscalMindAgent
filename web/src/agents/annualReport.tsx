@@ -18,6 +18,7 @@ const CHANNELS: readonly MessageChannel[] = ['whatsapp'];
 const answersTab: ClientTab = {
   id: 'answers',
   labelKey: 'tabAnswers',
+  permission: 'see.answers',
   render: (ctx) => (
     <div className="tab-pane panel-stack" role="tabpanel">
       <AnswersCard clientId={ctx.client.id} messages={ctx.messages} focusMessage={ctx.focusMessage} />

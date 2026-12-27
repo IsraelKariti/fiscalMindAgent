@@ -46,8 +46,8 @@ function loadFbSdk(appId: string): Promise<FbSdk> {
  */
 export function WhatsAppBusinessSettings() {
   const { t } = useT();
-  // A read-only admin (openspec `admin-viewer-permissions`) reads the connection: no connect, save or disconnect.
-  const { viewOnly } = useViewer();
+  // A limited admin without the WhatsApp Business edit row (openspec `granular-permissions`) reads the connection: no connect, save or disconnect.
+  const canEdit = useViewer().can('ws.whatsapp_business.edit');
   const [status, setStatus] = useState<WaBusinessStatus | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [manualId, setManualId] = useState('');
@@ -151,20 +151,20 @@ export function WhatsAppBusinessSettings() {
               <span className="settings-value" dir="ltr">
                 {status.wabaId}
               </span>
-              {!viewOnly && (
+              {canEdit && (
                 <button type="button" className="btn btn-ghost btn-small" onClick={disconnect} disabled={busy}>
                   {t.waBizDisconnect}
                 </button>
               )}
             </>
-          ) : status.embeddedSignup.configured && !viewOnly ? (
+          ) : status.embeddedSignup.configured && canEdit ? (
             <button type="button" className="btn btn-primary" onClick={startEmbeddedSignup} disabled={busy}>
               {t.waBizConnectFb}
             </button>
           ) : undefined
         }
       />
-      {!status.connected && (
+      {!status.connected && canEdit && (
         <div className="settings-subsection">
           <SettingsRow
             title={t.waBizManualLabel}
@@ -178,19 +178,16 @@ export function WhatsAppBusinessSettings() {
                   placeholder={t.waBizManualPlaceholder}
                   value={manualId}
                   onChange={(e) => setManualId(e.target.value.trim())}
-                  disabled={busy || viewOnly}
-                  title={viewOnly ? t.viewOnlyMarkTitle : undefined}
+                  disabled={busy}
                 />
-                {!viewOnly && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-small"
-                    onClick={() => save(manualId, 'manual')}
-                    disabled={busy || !/^[0-9]{5,20}$/.test(manualId)}
-                  >
-                    {t.waBizSave}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-small"
+                  onClick={() => save(manualId, 'manual')}
+                  disabled={busy || !/^[0-9]{5,20}$/.test(manualId)}
+                >
+                  {t.waBizSave}
+                </button>
               </>
             }
           />

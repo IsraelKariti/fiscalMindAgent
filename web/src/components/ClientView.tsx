@@ -9,10 +9,10 @@ import {
   type RequestOpts,
   type TeamQuestion,
 } from '../api';
-import { useWorkspaceApi } from '../agents/ApiContext';
+import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import type { AgentTypeUI, ClientTabContext } from '../agents/types';
 import { useT } from '../i18n';
-import { formatTimestamp, isDeclined, isOverdueStopped } from '../format';
+import { displayClientName, formatTimestamp, isDeclined, isOverdueStopped } from '../format';
 import { resolveTurnActivity, type TurnActivity } from './turnActivity';
 import { TabLine } from './TabLine';
 
@@ -59,7 +59,11 @@ export function ClientView({
   const [teamQuestions, setTeamQuestions] = useState<TeamQuestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const showAdminTabs = admin && !viewer;
-  const tabs = agentUI.clientTabs.filter((tab) => !tab.adminOnly || showAdminTabs);
+  // A limited admin sees a tab only with its permission (openspec `granular-permissions`); `can` is true for everyone else.
+  const { can, limited } = useViewer();
+  const canConversation = can('see.conversation');
+  const canFiles = can('see.files');
+  const tabs = agentUI.clientTabs.filter((tab) => (!tab.adminOnly || showAdminTabs) && can(tab.permission));
   const [activeTab, setActiveTab] = useState<string>(() => {
     const stored = lastViewedTab.get(clientId);
     return stored && tabs.some((tab) => tab.id === stored) ? stored : (tabs[0]?.id ?? '');
@@ -104,18 +108,19 @@ export function ClientView({
   // something the user did — it must not keep an admin's view-as session alive.
   const load = useCallback(async (opts?: RequestOpts) => {
     try {
+      // The messages and the files are asked for only with their permission: a request that would be refused is not sent.
       const [detail, thread, received] = await Promise.all([
         api.getClient(clientId, opts),
-        api.listMessages(clientId, opts),
-        api.listFiles(clientId, opts),
+        canConversation ? api.listMessages(clientId, opts) : null,
+        canFiles ? api.listFiles(clientId, opts) : null,
       ]);
       setClient(detail.client);
       setNextScheduled(detail.nextScheduled);
       setPlanWaitUntil(detail.planWaitUntil ?? null);
       setDocuments(detail.documents);
       setTeamQuestions(detail.teamQuestions ?? []);
-      setMessages(thread.messages);
-      setFiles(received.files);
+      setMessages(thread?.messages ?? []);
+      setFiles(received?.files ?? []);
       setError(null);
     } catch (err) {
       // The app shell shows its own dialog for an ended view-as session.
@@ -126,7 +131,7 @@ export function ClientView({
       const detail = err instanceof Error ? err.message : String(err);
       setError(`${t.clientLoadFailed} [${detail}]`);
     }
-  }, [api, clientId, t]);
+  }, [api, clientId, t, canConversation, canFiles]);
 
   // Server-pushed refresh: the API streams a tick whenever this client's state changes
   // (reply stored, scheduled message canceled for redrafting, new draft scheduled, goal
@@ -213,6 +218,9 @@ export function ClientView({
   if (error) return <div className="error-banner">{error}</div>;
   if (!client) return <div className="muted">{t.loading}</div>;
 
+  // The tab in view; a tab the viewer may not see (or one that is gone) gives way to the first one he may see.
+  const shownTab = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
+
   const ctx: ClientTabContext = {
     api,
     client,
@@ -247,7 +255,7 @@ export function ClientView({
       {tabs.length > 1 && (
         <TabLine
           ariaLabel={t.clientSectionsAria}
-          activeId={activeTab}
+          activeId={shownTab?.id ?? ''}
           onSelect={selectTab}
           tabs={tabs.map((tab) => ({
             id: tab.id,
@@ -257,7 +265,18 @@ export function ClientView({
           }))}
         />
       )}
-      {tabs.find((tab) => tab.id === activeTab)?.render(ctx)}
+      {shownTab?.render(ctx)}
+      {/* A limited admin with no permission for any tab of a client: the name and one line, no empty tab. */}
+      {limited && tabs.length === 0 && (
+        <section className="card client-header">
+          <div className="client-header-top">
+            <div className="client-header-id">
+              <h2>{displayClientName(client.name)}</h2>
+            </div>
+          </div>
+          <p className="muted">{t.noPermissionToSee}</p>
+        </section>
+      )}
     </div>
   );
 }

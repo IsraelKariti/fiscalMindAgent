@@ -1,8 +1,9 @@
 import { adminLevelOf, type AdminLevel } from './adminLevel.js';
+import { PERMISSION_KEYS } from './permissions/catalog.js';
 
 /**
  * The list behind the admin permissions screen (openspec
- * `admin-viewer-permissions`, capability `user-permissions`): one entry per
+ * `granular-permissions`, capability `user-permissions`): one entry per
  * person the platform knows, with every kind of access the person holds. Pure
  * rules over rows already read, so the handler stays a thin read-and-serialize.
  */
@@ -14,7 +15,6 @@ export interface PeopleUserRow {
   name: string | null;
   hebrew_name: string | null;
   is_admin: boolean;
-  is_admin_viewer: boolean;
   created_at: string | Date;
   whitelisted: boolean;
   signed_in: boolean;
@@ -36,7 +36,7 @@ export interface PeopleInstanceRow {
   enabled: boolean;
 }
 
-export const PERSON_KINDS = ['full', 'viewer', 'accountant', 'staff', 'none'] as const;
+export const PERSON_KINDS = ['full', 'limited', 'accountant', 'staff', 'none'] as const;
 export type PersonKind = (typeof PERSON_KINDS)[number];
 
 export interface Person {
@@ -48,6 +48,8 @@ export interface Person {
   hebrewName: string | null;
   signedIn: boolean;
   adminLevel: AdminLevel;
+  /** The permissions a limited admin holds, in the order of the catalog (empty for everyone else: a full admin holds all). */
+  permissions: string[];
   /** Activated accountant. */
   accountant: boolean;
   /** The agent types of the accountant, enabled or not (types the platform no longer has are left out). */
@@ -63,6 +65,7 @@ export function buildPeople(
   staffRows: PeopleStaffRow[],
   instanceRows: PeopleInstanceRow[],
   knownAgentTypes: ReadonlySet<string>,
+  permissionsByUser: ReadonlyMap<string, readonly string[]> = new Map(),
 ): Person[] {
   const usersById = new Map(userRows.map((u) => [u.id, u]));
   const staffByEmail = new Map(staffRows.map((s) => [s.email.toLowerCase(), s]));
@@ -78,6 +81,11 @@ export function buildPeople(
     return accountant ? { userId: accountant.id, email: accountant.email, name: accountant.hebrew_name ?? accountant.name } : null;
   };
 
+  const rowsOf = (u: PeopleUserRow): string[] => {
+    if (u.is_admin) return [];
+    const held = new Set(permissionsByUser.get(u.id) ?? []);
+    return PERMISSION_KEYS.filter((key) => held.has(key));
+  };
   const people: Person[] = userRows.map((u) => ({
     key: u.id,
     userId: u.id,
@@ -85,7 +93,8 @@ export function buildPeople(
     name: u.name,
     hebrewName: u.hebrew_name,
     signedIn: u.signed_in,
-    adminLevel: adminLevelOf(u),
+    adminLevel: adminLevelOf({ isAdmin: u.is_admin, permissions: rowsOf(u) }),
+    permissions: rowsOf(u),
     accountant: u.whitelisted,
     agents: u.whitelisted ? (agentsByUser.get(u.id) ?? []) : [],
     staffOf: staffOf(staffByEmail.get(u.email.toLowerCase())),
@@ -102,6 +111,7 @@ export function buildPeople(
       hebrewName: null,
       signedIn: false,
       adminLevel: 'none',
+      permissions: [],
       accountant: false,
       agents: [],
       staffOf: staffOf(row),
@@ -115,7 +125,7 @@ export function buildPeople(
 export function kindsOf(person: Person): PersonKind[] {
   const kinds: PersonKind[] = [];
   if (person.adminLevel === 'full') kinds.push('full');
-  if (person.adminLevel === 'viewer') kinds.push('viewer');
+  if (person.adminLevel === 'limited') kinds.push('limited');
   if (person.accountant) kinds.push('accountant');
   if (person.staffOf) kinds.push('staff');
   return kinds.length > 0 ? kinds : ['none'];

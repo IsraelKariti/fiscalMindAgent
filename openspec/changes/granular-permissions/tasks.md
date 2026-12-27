@@ -41,6 +41,6 @@
 
 ## 7. Deploy and live check (owner)
 
-- [ ] 7.1 Commit and push; verify on the sandbox that migration 117 ran and the new version answers
+- [x] 7.1 Commit and push; verify on the sandbox that migration 117 ran and the new version answers
 - [ ] 7.2 On the sandbox, give a second Google account the rows of the example ("see the accountants screen", "view as an accountant", "see the client list", "see the conversation"); as that account: one screen in the navigation, enter an accountant, read the list and a conversation, no file opens, no control that changes anything; then give "pause and resume a conversation" and check that only that control appears and works
 - [ ] 7.3 Run the production deploy (owner's yes needed), then set the friend's rows on his page

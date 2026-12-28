@@ -125,7 +125,7 @@ A person who passes a route by a `see.*` key and holds none of its screen keys r
 
 The accountants list is one request that five screens share (`AdminDashboard` loads it once). It is served to a person who holds any of those five screens. So a person with only the costs screen receives the accountants' names: the costs screen shows them anyway.
 
-`PUT /admin/users/:userId/admin-access` goes. `PUT /admin/users/:userId/permissions { fullAdmin, permissions[] }` saves the whole access of a person in one transaction and writes one audit entry (`admin.permissions_set`: `added`, `removed`, `fullAdmin` before and after; critical and alerted when a row was added or the full level given, else a warning). `POST /admin/people` takes the same two fields in place of `level`.
+`PUT /admin/users/:userId/admin-access` goes. `PUT /admin/users/:userId/permissions { fullAdmin, permissions[] }` saves the whole access of a person in one transaction and writes one audit entry (`admin.permissions_set`: `added`, `removed`, `fullAdmin` before and after; critical and alerted when a the full level or every row of "sees everything" is given, else a warning: one row given alerts nobody, by the owner's choice of 2026-12-28, as each switch is saved on its own). `POST /admin/people` takes the same two fields in place of `level`.
 
 ### 5. "View as": one pure map from a request to its permission
 

@@ -5,7 +5,7 @@ import * as userPermissions from '../db/queries/userPermissions.js';
 import * as users from '../db/queries/users.js';
 import * as whitelist from '../db/queries/whitelist.js';
 import { logger } from '../util/logger.js';
-import { ACCESS_REFUSAL_TEXT, refuseAccessChange, refuseNewPerson, type AccessRefusal, type ChosenAccess } from './accessRules.js';
+import { ACCESS_REFUSAL_TEXT, accessChangeAlerts, refuseAccessChange, refuseNewPerson, type AccessRefusal, type ChosenAccess } from './accessRules.js';
 import { PERMISSIONS, PERMISSION_KEYS, PERMISSION_SECTIONS, PRESET_SEES_EVERYTHING, isPermissionKey } from './permissions/catalog.js';
 
 /**
@@ -102,8 +102,8 @@ export const adminSetPermissions: RequestHandler = async (req, res) => {
   }
   res.locals.auditTarget = { type: 'user', id: target.id };
   res.locals.auditDetail = { person: target.email, added, removed, fullAdminBefore: target.is_admin, fullAdminAfter: to.fullAdmin };
-  // Giving a permission or the full level is critical and alerts the full admins; only taking away is a warning.
-  res.locals.auditSeverity = added.length > 0 || fullGiven ? 'critical' : 'warning';
+  // The full level and "sees everything" are critical and alert the full admins; any other change is a warning (accessChangeAlerts).
+  res.locals.auditSeverity = accessChangeAlerts({ fullGiven, before: held, after: to.fullAdmin ? [] : rows }) ? 'critical' : 'warning';
   logger.warn('admin permissions set', {
     adminUserId: req.realUserId,
     targetUserId: target.id,
@@ -160,8 +160,8 @@ export const adminAddPerson: RequestHandler = async (req, res) => {
   }
   if (userId) res.locals.auditTarget = { type: 'user', id: userId };
   res.locals.auditDetail = { person: email, added: rows, removed: [], fullAdminBefore: false, fullAdminAfter: to.fullAdmin };
-  // As a save: giving a row or the full level is critical and alerts the full admins; a person added with nothing is not.
-  res.locals.auditSeverity = to.fullAdmin || rows.length > 0 ? 'critical' : 'warning';
+  // As a save: the full level and "sees everything" are critical and alert the full admins; a person added with less is not.
+  res.locals.auditSeverity = accessChangeAlerts({ fullGiven: to.fullAdmin, before: [], after: rows }) ? 'critical' : 'warning';
   logger.warn('person added', { adminUserId: req.realUserId, email, fullAdmin: to.fullAdmin, permissions: rows, userId });
   res.status(201).json({ userId, email, fullAdmin: to.fullAdmin, permissions: rows });
 };

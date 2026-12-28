@@ -1755,9 +1755,11 @@ admin" count and the changes of a person's access stay with full admins
   row carries the rows until the first sign-in). He may be added with no
   access at all, and adding never creates an accountant account: that is the
   activation, a step of its own on the accountants screen. Both routes are
-  `requireFullAdmin`. A save that gives a row or the full level is audited as
-  critical (`admin.permissions_set`) and alerts the full admins; one that only
-  takes rows away is a warning. Nobody changes his own access, and the last
+  `requireFullAdmin`. A save that gives the full level, or after which the
+  person holds every row of "sees everything", is audited as critical
+  (`admin.permissions_set`) and alerts the full admins; any other save, also
+  one that gives a row, is a warning (`accessChangeAlerts` in
+  `accessRules.ts`). Nobody changes his own access, and the last
   full admin is not lowered.
 
 **A new admin route** starts with a guard and names its permission. **A new

@@ -1,4 +1,4 @@
-import { brokenRequires, isPermissionKey } from './permissions/catalog.js';
+import { PRESET_SEES_EVERYTHING, brokenRequires, isPermissionKey } from './permissions/catalog.js';
 
 /**
  * Which changes of a person's access are refused (openspec
@@ -90,4 +90,23 @@ export function refuseNewPerson(args: { exists: boolean; staff: boolean; to: Cho
   if (args.staff) return 'staff_address';
   const chosen = refuseChosen(args.to);
   return chosen;
+}
+
+/** Whether a set of rows holds every row of "sees everything, changes nothing". */
+function seesEverything(rows: Iterable<string>): boolean {
+  const held = new Set(rows);
+  return [...PRESET_SEES_EVERYTHING].every((key) => held.has(key));
+}
+
+/**
+ * Whether a change of access alerts the full admins (a critical audit entry).
+ * Two changes do: the full level is given, and the person now holds every row
+ * of "sees everything, changes nothing" and did not before. Any other change,
+ * also a row that is given, is recorded as a warning and alerts nobody: the
+ * page of a person saves each switch on its own, and the owner chose not to get
+ * an alert per switch (2026-12-28).
+ */
+export function accessChangeAlerts(args: { fullGiven: boolean; before: Iterable<string>; after: Iterable<string> }): boolean {
+  if (args.fullGiven) return true;
+  return seesEverything(args.after) && !seesEverything(args.before);
 }

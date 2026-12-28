@@ -507,12 +507,12 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
       run([adminAccess.adminSetPermissions], { realUserId: actor, userId: actor, method: 'PUT', params: { userId }, body: body as Request['body'] });
     const locals = (answer: { req: Request }): Record<string, unknown> => (answer.req.res?.locals ?? {}) as Record<string, unknown>;
 
-    test('giving rows is stored and marked critical, with the rows added; taking one away is a warning', async () => {
+    test('giving rows is stored with the rows added, as a warning; "sees everything" is critical', async () => {
       const p = await person('rows');
       const given = await save(full, p.id, { fullAdmin: false, permissions: ['view_as.start', 'screen.accountants'] });
       assert.equal(given.status, 200);
       assert.deepEqual(await rowsOf(p.id), ['screen.accountants', 'view_as.start']);
-      assert.equal(locals(given)['auditSeverity'], 'critical');
+      assert.equal(locals(given)['auditSeverity'], 'warning', 'rows given one by one alert nobody');
       assert.deepEqual(locals(given)['auditTarget'], { type: 'user', id: p.id });
       assert.deepEqual(locals(given)['auditDetail'], {
         person: p.email,
@@ -531,8 +531,17 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
       assert.deepEqual((locals(lowered)['auditDetail'] as { removed: string[] }).removed, ['view_as.start']);
 
       const mixed = await save(full, p.id, { fullAdmin: false, permissions: ['screen.usage'] });
-      assert.equal(locals(mixed)['auditSeverity'], 'critical', 'one row added, one taken: a row was given');
+      assert.equal(locals(mixed)['auditSeverity'], 'warning');
       assert.deepEqual(await rowsOf(p.id), ['screen.usage']);
+
+      // Every row of "sees everything": the full admins are alerted, once.
+      const preset = [...catalog.PRESET_SEES_EVERYTHING];
+      const seesAll = await save(full, p.id, { fullAdmin: false, permissions: preset });
+      assert.equal(seesAll.status, 200);
+      assert.equal(locals(seesAll)['auditSeverity'], 'critical');
+      const oneMore = await save(full, p.id, { fullAdmin: false, permissions: [...preset, 'ws.client.delete'] });
+      assert.equal(oneMore.status, 200);
+      assert.equal(locals(oneMore)['auditSeverity'], 'warning', 'he already saw everything');
     });
 
     test('a set that misses a row one of its rows needs is refused and nothing is saved', async () => {
@@ -599,7 +608,10 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
       assert.equal(row.google_sub, null, 'invited: no Google identity yet');
       assert.deepEqual(await rowsOf(row.id), ['screen.accountants', 'view_as.start']);
       assert.equal(await whitelist.isWhitelisted(email), false, 'adding creates no accountant account');
-      assert.equal(locals(created)['auditSeverity'], 'critical');
+      assert.equal(locals(created)['auditSeverity'], 'warning', 'a few rows alert nobody');
+      const withPreset = await add({ email: fresh('added-preset'), fullAdmin: false, permissions: [...catalog.PRESET_SEES_EVERYTHING] });
+      assert.equal(withPreset.status, 201);
+      assert.equal(locals(withPreset)['auditSeverity'], 'critical');
 
       const again = await add({ email, fullAdmin: false, permissions: ['screen.usage'] });
       assert.equal(again.status, 409);
@@ -658,7 +670,7 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
       } as unknown as Request;
       const res = {
         statusCode: 200,
-        // Taking a row away: a warning. (Giving one is critical and would email the full admins of this database.)
+        // Taking a row away: a warning. (The full level or "sees everything" is critical and would email the full admins of this database.)
         locals: {
           auditSeverity: 'warning',
           auditTarget: { type: 'user', id: p.id },

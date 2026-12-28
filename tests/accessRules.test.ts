@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { refuseAccessChange, refuseActivation, refuseNewPerson, type ChosenAccess, type PersonAccess } from '../src/api/accessRules.js';
+import { accessChangeAlerts, refuseAccessChange, refuseActivation, refuseNewPerson, type ChosenAccess, type PersonAccess } from '../src/api/accessRules.js';
+import { PRESET_SEES_EVERYTHING } from '../src/api/permissions/catalog.js';
 import { buildPeople, filterPeople, kindsOf, type PeopleStaffRow, type PeopleUserRow } from '../src/api/peopleList.js';
 
 // openspec `granular-permissions`, capability `user-permissions`: which
@@ -60,6 +61,29 @@ describe('refuseAccessChange', () => {
 
   it('does not look at the rows when the full level is chosen', () => {
     assert.equal(change(person(), { fullAdmin: true, permissions: ['no.such.row', 'view_as.start'] }), null);
+  });
+});
+
+describe('accessChangeAlerts', () => {
+  const preset = [...PRESET_SEES_EVERYTHING];
+
+  it('alerts when the full level is given', () => {
+    assert.equal(accessChangeAlerts({ fullGiven: true, before: [], after: [] }), true);
+    assert.equal(accessChangeAlerts({ fullGiven: true, before: preset, after: [] }), true);
+  });
+
+  it('alerts when a person comes to hold every row of "sees everything"', () => {
+    assert.equal(accessChangeAlerts({ fullGiven: false, before: [], after: preset }), true);
+    assert.equal(accessChangeAlerts({ fullGiven: false, before: preset.slice(1), after: preset }), true, 'the last row of the set');
+    assert.equal(accessChangeAlerts({ fullGiven: false, before: ['ws.client.delete'], after: [...preset, 'ws.client.delete'] }), true);
+  });
+
+  it('does not alert for rows given one by one, for a person who already saw everything, or for rows taken away', () => {
+    assert.equal(accessChangeAlerts({ fullGiven: false, before: [], after: ['screen.accountants', 'view_as.start', 'see.clients', 'see.conversation'] }), false);
+    assert.equal(accessChangeAlerts({ fullGiven: false, before: preset, after: [...preset, 'ws.client.delete'] }), false);
+    assert.equal(accessChangeAlerts({ fullGiven: false, before: preset, after: preset.slice(1) }), false);
+    assert.equal(accessChangeAlerts({ fullGiven: false, before: preset, after: [] }), false);
+    assert.equal(accessChangeAlerts({ fullGiven: false, before: [], after: preset.slice(1) }), false, 'one row short of the set');
   });
 });
 

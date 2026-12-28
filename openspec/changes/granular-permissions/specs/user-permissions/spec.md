@@ -143,11 +143,19 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 - **THEN** the server refuses and nothing changes
 
 ### Requirement: Every save of a person's access is audited and alerted
-Every change of a person's admin access SHALL be recorded in the audit trail with the acting admin as the actor, the person as the target, the permissions added, the permissions taken away, and whether the full admin level was given or taken. One save SHALL be one entry; as every change of the page is saved at once, each switch and each choice of the access level is one entry. A change that adds a permission or gives the full admin level SHALL be recorded as critical and SHALL raise one alert to the full admins, as activating an accountant does today.
+Every change of a person's admin access SHALL be recorded in the audit trail with the acting admin as the actor, the person as the target, the permissions added, the permissions taken away, and whether the full admin level was given or taken. One save SHALL be one entry; as every change of the page is saved at once, each switch and each choice of the access level is one entry. A change that gives the full admin level, and a change after which the person holds every row of "sees everything, changes nothing" and did not before, SHALL be recorded as critical and SHALL raise one alert to the full admins, as activating an accountant does today. Any other change, also one that gives a row, SHALL be recorded and SHALL raise no alert: each switch is saved on its own, and the owner chose not to get an alert per switch.
 
 #### Scenario: A person gets two permissions
 - **WHEN** a full admin switches on a row that brings one more row with it
-- **THEN** the audit trail holds one critical entry with the acting admin, the person and the two rows as added, and the full admins receive one alert
+- **THEN** the audit trail holds one entry with the acting admin, the person and the two rows as added, and no alert is raised
+
+#### Scenario: A person gets "sees everything"
+- **WHEN** a full admin chooses "sees everything, changes nothing" for a person and confirms
+- **THEN** the audit trail holds one critical entry with the rows added, and the full admins receive one alert
+
+#### Scenario: A person becomes a full admin
+- **WHEN** a full admin chooses "full admin" for a person and confirms
+- **THEN** the audit trail holds one critical entry, and the full admins receive one alert
 
 #### Scenario: A row is taken away
 - **WHEN** a full admin takes one row away from a person

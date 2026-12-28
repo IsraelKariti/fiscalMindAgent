@@ -17,7 +17,7 @@ const KNOWN_ROUTES: Record<string, { action: `admin.${string}`; severity: AuditS
   'POST /admin/llm-outage/probe': { action: 'admin.llm_outage_probed', severity: 'warning' },
   'POST /admin/whitelist': { action: 'admin.whitelist_added', severity: 'critical' },
   // A person's admin permissions (openspec `granular-permissions`). The handler names the person as the target and
-  // the rows added and taken away, and sets the severity: critical when a row or the full level is given.
+  // the rows added and taken away, and sets the severity: critical when the full level or "sees everything" is given (accessChangeAlerts).
   'PUT /admin/users/:userId/permissions': { action: 'admin.permissions_set', severity: 'warning' },
   'POST /admin/people': { action: 'admin.person_added', severity: 'critical' },
   'DELETE /admin/whitelist/:email': { action: 'admin.whitelist_removed', severity: 'warning' },

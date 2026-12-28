@@ -25,29 +25,6 @@ An accountant SHALL be able to keep a list of email addresses of people who may 
 - **WHEN** the accountant chooses remove on an entry and closes the dialog without confirming
 - **THEN** the entry stays in the list and nothing changes
 
-### Requirement: Addresses that cannot be staff
-The system SHALL refuse to add an address that is already in use in a way that conflicts with the staff role, with a message naming the reason: the accountant's own address; an address already on another accountant's staff list; an address that is an activated accountant; an address that is a full admin or a read-only admin. An address already on this accountant's list SHALL be refused as a duplicate. A malformed address SHALL be refused.
-
-#### Scenario: Own address
-- **WHEN** an accountant tries to add their own sign-in email
-- **THEN** the add is refused with a message saying this is the account's own address
-
-#### Scenario: Staff of another accountant
-- **WHEN** accountant B tries to add an address that is already on accountant A's staff list
-- **THEN** the add is refused with a message saying the address already belongs to another account's staff, and accountant A's list is unchanged
-
-#### Scenario: Activated accountant
-- **WHEN** an accountant tries to add the sign-in email of another activated accountant
-- **THEN** the add is refused with a message saying that address is an accountant account
-
-#### Scenario: Read-only admin
-- **WHEN** an accountant tries to add the sign-in email of a person who is a read-only admin
-- **THEN** the add is refused with the same message as for the address of a full admin
-
-#### Scenario: Duplicate
-- **WHEN** an accountant adds an address that is already on their own list, in different letter case
-- **THEN** the add is refused as a duplicate and the list keeps one entry
-
 ### Requirement: A listed employee signs in as a read-only viewer of the accountant's workspace
 When a person reaches the workspace using an address on an accountant's staff list, on any sign-in surface (Google sign-in in the standalone app, or the FiscalMind custom object inside monday), the system SHALL open that accountant's workspace for them as a viewer: the same agents, client list, client conversations, documents tab and agent dashboard the accountant sees, with the test client and deleted clients excluded as they are for the accountant. The workspace SHALL state plainly that the viewer is looking at the named accountant's account, that they may start, pause and resume conversations, and that they cannot change anything else. The viewer's own session SHALL be used; no sharing of the accountant's login is needed. The surfaces SHALL agree: an address that is a viewer under Google sign-in is a viewer in the monday object, and one refused in the standalone app is refused in monday.
 
@@ -249,3 +226,26 @@ The search box of the admin accountants list SHALL also match the email address 
 #### Scenario: Search matching the accountant directly
 - **WHEN** the search text matches accountant A's own name or email
 - **THEN** accountant A's row is shown without a staff note
+
+### Requirement: Addresses that cannot be on a staff list
+The system SHALL refuse to add an address that is already in use in a way that conflicts with the staff role, with a message naming the reason: the accountant's own address; an address already on another accountant's staff list; an address that is an activated accountant; an address that is a full admin or a limited admin (a person who holds any admin permission). An address already on this accountant's list SHALL be refused as a duplicate. A malformed address SHALL be refused.
+
+#### Scenario: Own address
+- **WHEN** an accountant tries to add their own sign-in email
+- **THEN** the add is refused with a message saying this is the account's own address
+
+#### Scenario: Staff of another accountant
+- **WHEN** accountant B tries to add an address that is already on accountant A's staff list
+- **THEN** the add is refused with a message saying the address already belongs to another account's staff, and accountant A's list is unchanged
+
+#### Scenario: Activated accountant
+- **WHEN** an accountant tries to add the sign-in email of another activated accountant
+- **THEN** the add is refused with a message saying that address is an accountant account
+
+#### Scenario: Limited admin
+- **WHEN** an accountant tries to add the sign-in email of a person who holds one admin permission
+- **THEN** the add is refused with the same message as for the address of a full admin
+
+#### Scenario: Duplicate
+- **WHEN** an accountant adds an address that is already on their own list, in different letter case
+- **THEN** the add is refused as a duplicate and the list keeps one entry

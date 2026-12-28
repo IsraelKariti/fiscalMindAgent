@@ -1785,7 +1785,7 @@ export type PersonKind = 'full' | 'limited' | 'accountant' | 'staff' | 'none';
 /** One permission of the server's list, as the person page shows it. */
 export interface PermissionRow {
   key: string;
-  group: 'screen' | 'view_as' | 'see' | 'workspace' | 'action';
+  group: 'screen' | 'view_as' | 'see' | 'data' | 'workspace' | 'action';
   /** The card of the person page the row is shown in. */
   section: string;
   /** The rows this row needs: all of them. */

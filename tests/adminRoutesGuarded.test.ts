@@ -50,6 +50,19 @@ describe('the admin routes of src/api/router.ts', () => {
     assert.deepEqual(wrong, []);
   });
 
+  it('open only reads by an analysis data permission: every route behind a `data.*` key is a GET with that key alone', () => {
+    const behindData = adminRoutes.filter((r) => keysOf(r.handlers).some((key) => key.startsWith('data.')));
+    assert.ok(behindData.length >= 8, `only ${behindData.length} routes behind a data key`);
+    for (const r of behindData) {
+      assert.equal(r.verb, 'get', `${r.verb.toUpperCase()} ${r.path}`);
+      assert.equal(keysOf(r.handlers).length, 1, `${r.path}: a data page is opened by its own permission only`);
+      assert.ok(r.path.startsWith('/admin/analysis-data/'), r.path);
+    }
+    for (const p of PERMISSIONS.filter((row) => row.group === 'data')) {
+      assert.ok(behindData.some((r) => keysOf(r.handlers)[0] === p.key), `${p.key} opens no data page`);
+    }
+  });
+
   it('give every permission of the list a route or a row of the "view as" map: none is a row with no effect', () => {
     const used = new Set([...adminRoutes.flatMap((r) => keysOf(r.handlers)), ...VIEW_AS_KEYS]);
     // Decided inside a reply, not by a route of their own: the test clients and the cost in the client list,
@@ -65,7 +78,8 @@ describe('the admin routes of src/api/router.ts', () => {
     const fullOnly = adminRoutes.filter((r) => r.handlers.startsWith('wrap(requireFullAdmin)')).map((r) => `${r.verb.toUpperCase()} ${r.path}`);
     assert.deepEqual(fullOnly.sort(), ['POST /admin/people', 'PUT /admin/users/:userId/permissions']);
     const anyAdmin = adminRoutes.filter((r) => r.handlers.startsWith('wrap(requireAnyAdmin)')).map((r) => `${r.verb.toUpperCase()} ${r.path}`);
-    assert.deepEqual(anyAdmin.sort(), ['GET /admin/llm-outage', 'POST /admin/impersonate/stop']);
+    // The list of the data pages for analysis is open to every admin: it holds only the pages the person may read.
+    assert.deepEqual(anyAdmin.sort(), ['GET /admin/analysis-data', 'GET /admin/llm-outage', 'POST /admin/impersonate/stop']);
   });
 
   it('are the only routes under /admin: no router is mounted there', () => {

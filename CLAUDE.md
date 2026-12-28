@@ -338,6 +338,23 @@ Not reachable: a direct connection to the production Postgres (firewall
 allows Azure IPs only) and the app-setting secrets (blocked by the permission
 filter). Do not try them.
 
+## Analysis data
+
+The data pages for analysis (`/api/admin/analysis-data/...`, openspec
+`analysis-data`, `docs/analysis-data.md`) give a person numbers with no
+personal data. Keep them that way:
+
+- A data page changes only in its definition file
+  (`src/api/analysisData/pages/`), together with the approved column list of
+  `tests/analysisDataDb.test.ts` and `docs/analysis-data.md`.
+- A column is an id, a code of a fixed list, a yes/no, a date, a number or a
+  cost. It is never a free text (a name, a message, an error text, a file
+  name) and never a whole JSON value. A text column with no `CHECK` list in
+  the database is mapped to a code list with `other`.
+- A data route is a GET behind its `data.*` key, written out in `router.ts`.
+- A change of an address, a filter or a refusal code also changes
+  `skills/fiscalmind-analysis-data/SKILL.md`.
+
 ## Multi-agent architecture
 
 The app is a multi-agent platform (agent-type registries, per-instance

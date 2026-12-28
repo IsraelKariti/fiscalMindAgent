@@ -13,17 +13,40 @@ import {
 } from '../src/api/permissions/catalog.js';
 import { adminLevelOf } from '../src/api/adminLevel.js';
 
-// The list of admin permissions (openspec `granular-permissions`). The keys
+// The list of admin permissions (openspec `admin-permissions`). The keys
 // are stored in user_permissions, so the list may grow and a key never changes.
 
-const PREFIX: Record<string, string> = { screen: 'screen.', view_as: 'view_as.', see: 'see.', workspace: 'ws.' };
+const PREFIX: Record<string, string> = { screen: 'screen.', view_as: 'view_as.', see: 'see.', data: 'data.', workspace: 'ws.' };
+
+/** The keys a migration gives, read from its SQL: the list between two marks of the file. */
+const keysBetween = (file: string, from: string, to: string): string[] => {
+  const sql = readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
+  const start = sql.indexOf(from);
+  const end = sql.indexOf(to, start);
+  assert.ok(start >= 0 && end > start, `${file}: the list between "${from}" and "${to}" was not found`);
+  return [...sql.slice(start, end).matchAll(/'([a-z_.]+)'/g)].map((m) => m[1]!);
+};
 
 describe('the permission catalog', () => {
-  it('has the 91 rows of the spec, each key once', () => {
-    assert.equal(PERMISSIONS.length, 91);
-    assert.equal(new Set(PERMISSION_KEYS).size, 91);
+  it('has the 95 rows of the spec, each key once', () => {
+    assert.equal(PERMISSIONS.length, 95);
+    assert.equal(new Set(PERMISSION_KEYS).size, 95);
     const count = (group: string): number => PERMISSIONS.filter((p) => p.group === group).length;
-    assert.deepEqual([count('screen'), count('view_as'), count('see'), count('workspace'), count('action')], [15, 1, 21, 17, 37]);
+    assert.deepEqual([count('screen'), count('view_as'), count('see'), count('data'), count('workspace'), count('action')], [15, 1, 21, 4, 17, 37]);
+  });
+
+  it('gives the analysis data rows no row they need: each stands alone, and opens no screen', () => {
+    const data = PERMISSIONS.filter((p) => p.group === 'data');
+    assert.deepEqual(data.map((p) => p.key), ['data.usage', 'data.clients', 'data.documents', 'data.downloads']);
+    for (const p of data) {
+      assert.deepEqual([p.requires, p.requiresAny], [[], undefined], p.key);
+      assert.equal(p.section, 'data', p.key);
+      assert.deepEqual(closeUnder([p.key]), [p.key], p.key);
+    }
+    // No other row needs a data row either: switching one off takes nothing with it.
+    for (const p of PERMISSIONS) {
+      for (const key of [...p.requires, ...(p.requiresAny ?? [])]) assert.notEqual(permissionRow(key)?.group, 'data', `${p.key} needs ${key}`);
+    }
   });
 
   it('names every key by its group', () => {
@@ -124,17 +147,26 @@ describe('brokenRequires', () => {
 });
 
 describe('the shortcut "sees everything, changes nothing"', () => {
-  it('is every screen, "view as" and every reading row, and no action', () => {
-    assert.equal(PRESET_SEES_EVERYTHING.length, 37);
-    for (const key of PRESET_SEES_EVERYTHING) assert.ok(['screen', 'view_as', 'see'].includes(permissionRow(key)!.group), key);
+  it('is every screen, "view as", every reading row and every analysis data row, and no action', () => {
+    assert.equal(PRESET_SEES_EVERYTHING.length, 41);
+    for (const key of PRESET_SEES_EVERYTHING) assert.ok(['screen', 'view_as', 'see', 'data'].includes(permissionRow(key)!.group), key);
+    for (const p of PERMISSIONS.filter((row) => row.group === 'data')) assert.ok(PRESET_SEES_EVERYTHING.includes(p.key), p.key);
     assert.deepEqual(brokenRequires(PRESET_SEES_EVERYTHING), []);
   });
 
-  it('is what migration 117 gives to a read-only admin', () => {
-    const sql = readFileSync(new URL('../migrations/117_user_permissions.sql', import.meta.url), 'utf8');
-    const list = sql.slice(sql.indexOf('unnest(ARRAY['), sql.indexOf(']) AS p'));
-    const keys = [...list.matchAll(/'([a-z_.]+)'/g)].map((m) => m[1]!);
-    assert.deepEqual(keys, [...PRESET_SEES_EVERYTHING]);
+  it('is what migrations 117 and 118 give: the read-only admin of 117, then the analysis data rows of 118', () => {
+    const from117 = keysBetween('117_user_permissions.sql', 'unnest(ARRAY[', ']) AS p');
+    const from118 = keysBetween('118_analysis_data_permissions.sql', 'unnest(ARRAY[', ']) AS p');
+    assert.equal(from117.length, 37);
+    assert.deepEqual(from118, ['data.usage', 'data.clients', 'data.documents', 'data.downloads']);
+    assert.deepEqual([...from117, ...from118], [...PRESET_SEES_EVERYTHING]);
+  });
+
+  it('migration 118 gives the new rows to a person who holds exactly the 37 rows of migration 117', () => {
+    const holder = keysBetween('118_analysis_data_permissions.sql', 'permission = ANY (ARRAY[', ']::text[])');
+    assert.deepEqual(holder, keysBetween('117_user_permissions.sql', 'unnest(ARRAY[', ']) AS p'));
+    const sql = readFileSync(new URL('../migrations/118_analysis_data_permissions.sql', import.meta.url), 'utf8');
+    assert.match(sql, /HAVING count\(\*\) = 37/);
   });
 });
 

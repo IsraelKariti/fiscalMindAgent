@@ -1678,9 +1678,26 @@ admin" count and the changes of a person's access stay with full admins
   `screen` (one per tab of the admin panel), `view_as` (`view_as.start`),
   `see` (one per item of a workspace under "view as": the client list, the
   conversation, the files, the documents, the LLM calls, the code steps, each
-  settings part, ...), `workspace` (`ws.*`: one per action under "view as"),
-  `action` (one per action of the admin panel). Keys are stored: never rename
-  one. The spec tables of `openspec/specs/admin-permissions` list the same rows.
+  settings part, ...), `data` (`data.*`: one per subject of the data pages
+  for analysis, see below), `workspace` (`ws.*`: one per action under "view
+  as"), `action` (one per action of the admin panel). Keys are stored: never
+  rename one. The spec tables of `openspec/specs/admin-permissions` list the
+  same rows.
+- **The data pages for analysis** (openspec `analysis-data`,
+  `docs/analysis-data.md`): read-only routes under
+  `/api/admin/analysis-data/` that return rows with no personal data, for a
+  person whose AI assistant computes usage and success numbers. Four rows
+  (`data.usage`, `data.clients`, `data.documents`, `data.downloads`) open
+  eight pages; a data row needs no other row and opens no screen, and the
+  "sees everything" shortcut holds the four (migration 118). The list
+  `GET /admin/analysis-data` is behind `requireAnyAdmin` and returns the
+  pages the caller holds. A page is one definition file in
+  `src/api/analysisData/pages/`; `tests/analysisDataDb.test.ts`
+  (`npm run test:db`) holds the approved columns and fails when a personal
+  value of a seeded client is in a reply. `tests/adminRoutesGuarded.test.ts`
+  fails for a route behind a `data.*` key that is not a GET. The skill a
+  person gives to his assistant is `skills/fiscalmind-analysis-data/`
+  (`npm run pack:skill`).
 - **Every admin route starts with a guard** of `src/api/requireAdmin.ts`:
   `requirePermission('<key>', ...)` (a full admin passes; a limited admin
   passes with any one of the keys), `requireAnyAdmin`, or `requireFullAdmin`.

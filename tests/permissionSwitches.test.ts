@@ -39,6 +39,11 @@ describe('switching a row on', () => {
   it('leaves the set as it is for a key the list does not know', () => {
     assert.deepEqual(sorted(on(['screen.usage'], 'no.such.row')), ['screen.usage']);
   });
+
+  it('an analysis data row switches on no other row: it stands alone, with no screen', () => {
+    assert.deepEqual(sorted(on([], 'data.documents')), ['data.documents']);
+    assert.deepEqual(sorted(on(['screen.usage'], 'data.usage')), ['data.usage', 'screen.usage']);
+  });
 });
 
 describe('switching a row off', () => {
@@ -55,6 +60,14 @@ describe('switching a row off', () => {
 
   it('touches nothing else', () => {
     assert.deepEqual(sorted(off(['screen.usage', 'screen.audit', 'alerts.ack'], 'alerts.ack')), ['screen.audit', 'screen.usage']);
+  });
+
+  it('an analysis data row takes no other row with it, so the page has nothing to warn about', () => {
+    const held = ['data.usage', 'data.documents', 'screen.usage'];
+    const after = off(held, 'data.documents');
+    assert.deepEqual(sorted(after), ['data.usage', 'screen.usage']);
+    assert.deepEqual(changedRows(PERMISSIONS, new Set(held), after), { added: [], removed: ['data.documents'] });
+    for (const key of ['screen.usage', 'screen.accountants', 'view_as.start']) assert.ok(off([...PERMISSION_KEYS], key).has('data.usage'), key);
   });
 
   it('leaves a set the server accepts, whatever row is switched off from every row', () => {

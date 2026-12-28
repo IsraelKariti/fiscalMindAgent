@@ -1,6 +1,5 @@
 /**
- * The list of admin permissions (openspec `granular-permissions`, capability
- * `admin-permissions`). One row = one thing a person who is not a full admin
+ * The list of admin permissions (openspec capability `admin-permissions`). One row = one thing a person who is not a full admin
  * may see or do. A full admin holds every row, always. A person with at least
  * one row is a "limited admin".
  *
@@ -16,10 +15,12 @@
  * Groups: `screen` = one admin screen; `view_as` = entering an accountant's
  * workspace; `see` = one item a person reads inside that workspace;
  * `workspace` = one action inside that workspace; `action` = one action of the
- * admin dashboard. `requires` = the rows a row is granted together with (all
+ * admin dashboard; `data` = one subject of the data pages for analysis
+ * (src/api/analysisData/): rows with no personal data, read by a script. A
+ * `data` row needs no other row and opens no screen. `requires` = the rows a row is granted together with (all
  * of them); `requiresAny` = at least one of them.
  */
-export type PermissionGroup = 'screen' | 'view_as' | 'see' | 'workspace' | 'action';
+export type PermissionGroup = 'screen' | 'view_as' | 'see' | 'data' | 'workspace' | 'action';
 
 export interface PermissionRow {
   key: string;
@@ -40,6 +41,7 @@ export const PERMISSION_SECTIONS = [
   { id: 'see_client', titleHe: 'מה רואים אצל לקוח' },
   { id: 'see_agent_work', titleHe: 'מה רואים מעבודת הסוכן' },
   { id: 'see_settings', titleHe: 'מה רואים בהגדרות החשבון' },
+  { id: 'data', titleHe: 'נתונים לניתוח' },
   { id: 'ws_clients', titleHe: 'פעולות על לקוחות, בחשבון של רואה חשבון' },
   { id: 'ws_conversation', titleHe: 'פעולות בשיחה, בחשבון של רואה חשבון' },
   { id: 'ws_settings', titleHe: 'שינוי הגדרות, בחשבון של רואה חשבון' },
@@ -116,6 +118,12 @@ export const PERMISSIONS: readonly PermissionRow[] = [
   row('see.settings_connections', 'see', 'see_settings', START, 'החיבורים של החשבון', 'רואה את מצב החיבורים: monday, Google, WhatsApp Business, תיבת הדואר, וכתובת האימייל ומספר ה-WhatsApp של הסוכן.'),
   row('see.settings_client_sources', 'see', 'see_settings', START, 'מקורות הלקוחות', 'רואה מאילו לוחות וגיליונות מגיעים הלקוחות, ואת מיפוי העמודות שלהם.'),
   row('see.settings_staff', 'see', 'see_settings', START, 'רשימת הצוות', 'רואה את רשימת אנשי הצוות של רואה החשבון.'),
+
+  // ── The data pages for analysis: rows with no personal data ──
+  row('data.usage', 'data', 'data', [], 'נתוני שימוש ועלות', 'קורא שורה לכל קריאה למודל: שלב, מודל, טוקנים, עלות ומשך. בלי הבקשה ובלי התשובה.'),
+  row('data.clients', 'data', 'data', [], 'נתוני לקוחות והודעות', 'קורא שורה לכל סוכן, לכל לקוח ולכל הודעה: מצב ותאריכים. בלי שם, טלפון או תוכן ההודעה.'),
+  row('data.documents', 'data', 'data', [], 'נתוני מסמכים וקבצים', 'קורא שורה לכל מסמך, לכל אירוע של מסמך ולכל קובץ: סוג, מצב ותאריכים. בלי שם הקובץ ובלי התוכן שלו.'),
+  row('data.downloads', 'data', 'data', [], 'נתוני הורדות מאתרים', 'קורא שורה לכל הורדה מאתר חיצוני: האתר, התוצאה והתאריכים.'),
 
   // ── Actions in a workspace under "view as" ──
   row('ws.client.add', 'workspace', 'ws_clients', CLIENTS, 'הוספת לקוח', 'מוסיף לקוח לרשימה.'),
@@ -219,7 +227,11 @@ export function brokenRequires(keys: Iterable<string>): string[] {
   });
 }
 
-/** "Sees everything, changes nothing": every screen, the "view as" row and every reading row. What the read-only admin of migration 116 had. */
+/**
+ * "Sees everything, changes nothing": every screen, the "view as" row, every
+ * reading row and every analysis data row. What the read-only admin of
+ * migration 116 had, and the data rows migration 118 gave him.
+ */
 export const PRESET_SEES_EVERYTHING: readonly string[] = PERMISSIONS.filter(
-  (p) => p.group === 'screen' || p.group === 'view_as' || p.group === 'see',
+  (p) => p.group === 'screen' || p.group === 'view_as' || p.group === 'see' || p.group === 'data',
 ).map((p) => p.key);

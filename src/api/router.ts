@@ -73,6 +73,7 @@ import {
   stopImpersonation,
 } from './admin.js';
 import { adminAddPerson, adminGetPermissionCatalog, adminSetPermissions } from './adminAccess.js';
+import { adminListAnalysisData, adminReadAnalysisData } from './analysisDataAdmin.js';
 import { filesRowWhenBySee, oneClientWhenBySee, requireAnyAdmin, requireFullAdmin, requirePermission } from './requireAdmin.js';
 import { adminListPeople } from './peopleAdmin.js';
 import { adminGetQuestionForms, adminSetQuestionForm } from './questionFormsAdmin.js';
@@ -219,6 +220,18 @@ apiRouter.get('/admin/people', wrap(requirePermission('screen.permissions')), wr
 apiRouter.post('/admin/people', wrap(requireFullAdmin), wrap(adminAddPerson));
 apiRouter.put('/admin/users/:userId/permissions', wrap(requireFullAdmin), wrap(adminSetPermissions));
 apiRouter.get('/admin/permissions/catalog', wrap(requirePermission('screen.permissions')), adminGetPermissionCatalog);
+// The data pages for analysis (openspec `analysis-data`): rows with no personal data, read by a person's own script.
+// The list is open to every admin and holds only the pages he may read. Each page is its own route with its own
+// `data.*` permission (src/api/analysisData/pages/), and every route here is a GET: a data page changes nothing.
+apiRouter.get('/admin/analysis-data', wrap(requireAnyAdmin), adminListAnalysisData);
+apiRouter.get('/admin/analysis-data/llm-calls', wrap(requirePermission('data.usage')), wrap(adminReadAnalysisData('llm-calls')));
+apiRouter.get('/admin/analysis-data/agents', wrap(requirePermission('data.clients')), wrap(adminReadAnalysisData('agents')));
+apiRouter.get('/admin/analysis-data/clients', wrap(requirePermission('data.clients')), wrap(adminReadAnalysisData('clients')));
+apiRouter.get('/admin/analysis-data/messages', wrap(requirePermission('data.clients')), wrap(adminReadAnalysisData('messages')));
+apiRouter.get('/admin/analysis-data/documents', wrap(requirePermission('data.documents')), wrap(adminReadAnalysisData('documents')));
+apiRouter.get('/admin/analysis-data/document-events', wrap(requirePermission('data.documents')), wrap(adminReadAnalysisData('document-events')));
+apiRouter.get('/admin/analysis-data/files', wrap(requirePermission('data.documents')), wrap(adminReadAnalysisData('files')));
+apiRouter.get('/admin/analysis-data/website-downloads', wrap(requirePermission('data.downloads')), wrap(adminReadAnalysisData('website-downloads')));
 apiRouter.get('/admin/whitelist', wrap(requirePermission('screen.accountants', 'screen.overview', 'screen.agent_types', 'screen.usage', 'screen.llm_calls')), wrap(adminListWhitelist));
 apiRouter.post('/admin/whitelist', wrap(requirePermission('accountants.add')), wrap(adminAddToWhitelist));
 apiRouter.patch('/admin/whitelist/:email', wrap(requirePermission('accountants.rename')), wrap(adminSetWhitelistHebrewName));

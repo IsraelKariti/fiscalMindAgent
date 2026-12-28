@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { changedRows, inListOrder, switchOff, switchOn } from '../web/src/components/admin/permissionSwitches.js';
+import { changedRows, inListOrder, levelOf, switchOff, switchOn } from '../web/src/components/admin/permissionSwitches.js';
 import { PERMISSIONS, PERMISSION_KEYS, PRESET_SEES_EVERYTHING, brokenRequires, closeUnder } from '../src/api/permissions/catalog.js';
 
 // openspec `granular-permissions`, "Dependencies": the switches of the person
@@ -72,5 +72,23 @@ describe('what a save changes', () => {
 
   it('the shortcut "sees everything, changes nothing" is a set the server accepts', () => {
     assert.deepEqual(brokenRequires(PRESET_SEES_EVERYTHING), []);
+  });
+});
+
+describe('the access level switch', () => {
+  const preset = [...PRESET_SEES_EVERYTHING];
+
+  it('names the full level, no row at all, and exactly the rows of the shortcut', () => {
+    assert.equal(levelOf(true, new Set(), preset), 'full');
+    assert.equal(levelOf(true, new Set(['screen.usage']), preset), 'full');
+    assert.equal(levelOf(false, new Set(), preset), 'none');
+    assert.equal(levelOf(false, new Set(preset), preset), 'preset');
+  });
+
+  it('names nothing for rows chosen one by one', () => {
+    assert.equal(levelOf(false, new Set(['screen.accountants']), preset), null);
+    assert.equal(levelOf(false, new Set(preset.slice(1)), preset), null);
+    assert.equal(levelOf(false, new Set([...preset, 'ws.client.delete']), preset), null);
+    assert.equal(levelOf(false, new Set([...preset.slice(1), 'ws.client.delete']), preset), null, 'the same count, other rows');
   });
 });

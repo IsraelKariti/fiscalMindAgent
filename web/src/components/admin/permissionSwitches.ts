@@ -56,6 +56,22 @@ export function switchOff(rows: readonly SwitchRow[], held: ReadonlySet<string>,
   return next;
 }
 
+/** The choices of the access level switch of the person page, in the order they are shown. */
+export const ACCESS_LEVELS = ['none', 'preset', 'full'] as const;
+export type AccessLevel = (typeof ACCESS_LEVELS)[number];
+
+/**
+ * The choice of the access level switch that describes a person: the full
+ * level, no row at all, or exactly the rows of "sees everything, changes
+ * nothing". Null = none of them: his rows were chosen one by one.
+ */
+export function levelOf(fullAdmin: boolean, held: ReadonlySet<string>, preset: readonly string[]): AccessLevel | null {
+  if (fullAdmin) return 'full';
+  if (held.size === 0) return 'none';
+  if (held.size === new Set(preset).size && preset.every((key) => held.has(key))) return 'preset';
+  return null;
+}
+
 /** The keys of a set in the order of the list, without a key the list does not know. */
 export function inListOrder(rows: readonly SwitchRow[], held: ReadonlySet<string>): string[] {
   return rows.map((row) => row.key).filter((key) => held.has(key));

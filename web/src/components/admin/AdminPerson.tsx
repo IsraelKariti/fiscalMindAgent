@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, type PermissionCatalog, type PermissionRow, type Person } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
-import { changedRows, inListOrder, switchOff, switchOn } from './permissionSwitches';
+import { AccessLevelSwitch } from './AccessLevelSwitch';
+import { ACCESS_LEVELS, changedRows, inListOrder, levelOf, switchOff, switchOn, type AccessLevel } from './permissionSwitches';
 
 interface Props {
   userId: string;
@@ -14,23 +15,36 @@ interface Props {
   onOpenAccountant?: (email: string) => void;
 }
 
-/** What a save would send, shown in the confirmation dialog. */
-interface PendingSave {
-  added: string[];
+/** The admin access of a person as the switches show it. A full admin holds no rows. */
+interface Access {
+  fullAdmin: boolean;
+  held: ReadonlySet<string>;
+}
+
+/** A change that waits for a yes in the dialog. */
+interface PendingChange {
+  to: Access;
+  /** The choice of the access level switch, or null for one row whose switching off takes other rows with it. */
+  level: AccessLevel | null;
+  /** The rows the person loses, named in the dialog. */
   removed: string[];
-  toFull: boolean;
   fromFull: boolean;
 }
 
+const NO_ACCESS: Access = { fullAdmin: false, held: new Set() };
+
 /**
  * The page of one person (openspec `granular-permissions`, capability
- * `user-permissions`): the full admin level and every admin permission as a row
- * of its own, a card per group. The page holds permissions only: an accountant
- * account is activated and deactivated on the accountants screen. A full admin switches
- * each row on its own; a row switches on the rows it needs and switches off the
- * rows that need it. Nothing is sent until "save", and one save sends the whole
- * set. A person who only holds the permissions screen sees every row with its
- * state and no control.
+ * `user-permissions`): the access level as one switch of three choices, and
+ * every admin permission as a row of its own, a card per group. The page holds
+ * permissions only: an accountant account is activated and deactivated on the
+ * accountants screen.
+ *
+ * Every change is saved at once, and each save sends the whole set: there is no
+ * "save" button. A row switches on the rows it needs and switches off the rows
+ * that need it. A choice of the access level, and a row whose switching off
+ * takes other rows with it, ask first in a dialog. A person who only holds the
+ * permissions screen sees every row with its state and no control.
  */
 export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }: Props) {
   const { t } = useT();
@@ -38,25 +52,31 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
   const [catalog, setCatalog] = useState<PermissionCatalog | null>(null);
   /** undefined = loading, null = no such person. */
   const [person, setPerson] = useState<Person | null | undefined>(undefined);
-  const [fullAdmin, setFullAdmin] = useState(false);
-  const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
+  /** What the switches show: the stored access, or the last change on its way to the server. */
+  const [view, setView] = useState<Access>(NO_ACCESS);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [pendingSave, setPendingSave] = useState<PendingSave | null>(null);
+  const [pending, setPending] = useState<PendingChange | null>(null);
+  // The same as `view`, readable by a click that comes before the next render.
+  const viewRef = useRef<Access>(NO_ACCESS);
+  // Saves go out one after the other, in the order of the clicks; the last one decides.
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const turnRef = useRef(0);
+  const shownUserRef = useRef(userId);
+  shownUserRef.current = userId;
 
   /** Shows the stored access of the person on the switches. */
   const show = useCallback((p: Person | null) => {
+    const access: Access = { fullAdmin: p?.adminLevel === 'full', held: new Set(p?.adminLevel === 'full' ? [] : (p?.permissions ?? [])) };
+    viewRef.current = access;
     setPerson(p);
-    setFullAdmin(p?.adminLevel === 'full');
-    setHeld(new Set(p?.permissions ?? []));
+    setView(access);
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     setPerson(undefined);
     setError(null);
-    setSaved(false);
+    setPending(null);
     Promise.all([api.adminPermissionCatalog(), api.adminGetPerson(userId)])
       .then(([list, p]) => {
         if (cancelled) return;
@@ -89,58 +109,58 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
     );
 
   const isSelf = currentUserId !== null && person.userId === currentUserId;
-  const wasFull = person.adminLevel === 'full';
-  const storedRows = new Set(person.permissions);
   // Only a full admin changes access; nobody changes his own; a staff address holds no admin access.
   const editable = !limited && !isSelf && !person.staffOf;
   const shownName = person.hebrewName ?? person.name ?? person.email;
-
-  const change = wasFull && fullAdmin ? { added: [], removed: [] } : changedRows(rows, wasFull ? new Set() : storedRows, fullAdmin ? new Set() : held);
-  const dirty = fullAdmin !== wasFull || (!fullAdmin && (change.added.length > 0 || change.removed.length > 0));
+  const { fullAdmin, held } = view;
+  const level = levelOf(fullAdmin, held, catalog.preset);
 
   const refusalText = (err: unknown): string => {
     if (err instanceof ApiError) return (err.code && t.permissionsRefusal[err.code]) || err.message || t.permissionsSaveFailed;
     return t.permissionsSaveFailed;
   };
 
-  const reload = async () => show(await api.adminGetPerson(userId));
+  /** Shows a change on the switches and saves it. The whole set goes in one request. */
+  const apply = (to: Access) => {
+    viewRef.current = to;
+    setView(to);
+    setError(null);
+    const turn = ++turnRef.current;
+    const forUser = userId;
+    queueRef.current = queueRef.current.then(async () => {
+      try {
+        const stored = await api.adminSetPermissions(forUser, { fullAdmin: to.fullAdmin, permissions: to.fullAdmin ? [] : inListOrder(rows, to.held) });
+        if (shownUserRef.current !== forUser) return;
+        setPerson((current) =>
+          current ? { ...current, adminLevel: stored.fullAdmin ? 'full' : stored.permissions.length > 0 ? 'limited' : 'none', permissions: stored.permissions } : current,
+        );
+      } catch (err) {
+        if (shownUserRef.current !== forUser) return;
+        setError(refusalText(err));
+        // The switches go back to what is stored, unless a later click is still on its way.
+        if (turn === turnRef.current) await api.adminGetPerson(forUser).then(show, () => {});
+      }
+    });
+  };
 
   const toggle = (key: string) => {
-    setSaved(false);
-    setHeld((current) => (current.has(key) ? switchOff(rows, current, key) : switchOn(rows, current, key)));
+    const now = viewRef.current;
+    if (now.fullAdmin) return;
+    const next = now.held.has(key) ? switchOff(rows, now.held, key) : switchOn(rows, now.held, key);
+    const to: Access = { fullAdmin: false, held: next };
+    const { removed } = changedRows(rows, now.held, next);
+    // Switching one row on or off is saved at once. When other rows go off with it, the dialog names them first.
+    if (removed.length > 1) setPending({ to, level: null, removed, fromFull: false });
+    else apply(to);
   };
 
-  const send = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.adminSetPermissions(userId, { fullAdmin, permissions: fullAdmin ? [] : inListOrder(rows, held) });
-      await reload();
-      setSaved(true);
-    } catch (err) {
-      setError(refusalText(err));
-    } finally {
-      setBusy(false);
-    }
+  /** A choice of the access level replaces every row at once, so it always asks first. */
+  const chooseLevel = (chosen: AccessLevel) => {
+    const now = viewRef.current;
+    const to: Access = chosen === 'full' ? { fullAdmin: true, held: new Set() } : { fullAdmin: false, held: new Set(chosen === 'preset' ? catalog.preset : []) };
+    const removed = chosen === 'preset' && !now.fullAdmin ? changedRows(rows, now.held, to.held).removed : [];
+    setPending({ to, level: chosen, removed, fromFull: now.fullAdmin && chosen !== 'full' });
   };
-
-  const save = () => {
-    if (!dirty) return;
-    const toFull = fullAdmin && !wasFull;
-    const fromFull = !fullAdmin && wasFull;
-    // A save that takes a row away, and every change of the full level, asks first. Only giving rows does not.
-    if (change.removed.length > 0 || toFull || fromFull) setPendingSave({ ...change, toFull, fromFull });
-    else void send();
-  };
-
-  // The dialog draws its note inside one paragraph, so the lines are spans.
-  const rowNames = (keys: string[]) => (
-    <span className="person-confirm-rows">
-      {keys.map((key) => (
-        <span key={key}>{nameOf.get(key) ?? key}</span>
-      ))}
-    </span>
-  );
 
   return (
     <section className="permissions-screen person-page">
@@ -177,52 +197,29 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
         )}
       </div>
 
-      {error && <div className="error-banner">{error}</div>}
-
       <div className="card permission-card">
-        <PermissionSwitchRow
-          name={t.personFullTitle}
-          does={t.personFullDesc}
-          on={fullAdmin}
-          disabled={!editable || busy || (person.accountant && !fullAdmin)}
-          onToggle={() => {
-            setSaved(false);
-            setFullAdmin((current) => !current);
-          }}
-        />
-        {editable && person.accountant && !fullAdmin && <p className="muted permission-hint">{t.personFullBlockedByAccountant}</p>}
-      </div>
-
-      {editable && (
-        <div className="card permission-card">
-          <h3>{t.personShortcutsTitle}</h3>
-          <p className="muted permission-hint">{t.personShortcutsDesc}</p>
-          <div className="permission-controls">
-            <button
-              className="btn btn-small"
-              disabled={busy || fullAdmin}
-              onClick={() => {
-                setSaved(false);
-                setHeld(new Set(catalog.preset));
-              }}
-            >
-              {t.personShortcutSeesAll}
-            </button>
-            <button
-              className="btn btn-ghost btn-small"
-              disabled={busy || fullAdmin}
-              onClick={() => {
-                setSaved(false);
-                setHeld(new Set());
-              }}
-            >
-              {t.personShortcutNone}
-            </button>
-          </div>
+        <h3>{t.personLevelTitle}</h3>
+        <p className="muted permission-hint">{t.personLevelDesc}</p>
+        <div className="person-level">
+          <AccessLevelSwitch
+            label={t.personLevelTitle}
+            options={ACCESS_LEVELS.map((key) => ({
+              key,
+              label: t.personLevelOption[key],
+              // A full admin cannot be an accountant.
+              blocked: key === 'full' && person.accountant,
+              blockedTitle: t.personFullBlockedByAccountant,
+            }))}
+            value={level}
+            disabled={!editable}
+            onChange={chooseLevel}
+          />
         </div>
-      )}
-
-      {fullAdmin && <p className="muted permission-hint">{t.personFullRowsHint}</p>}
+        {level === null && <p className="muted permission-hint">{t.personLevelCustom}</p>}
+        {fullAdmin && <p className="muted permission-hint">{t.personFullRowsHint}</p>}
+        {editable && person.accountant && !fullAdmin && <p className="muted permission-hint">{t.personFullBlockedByAccountant}</p>}
+        {editable && !fullAdmin && <p className="muted permission-hint">{t.personRowsSaveHint}</p>}
+      </div>
 
       {catalog.sections.map((section) => {
         const sectionRows = rows.filter((row) => row.section === section.id);
@@ -237,7 +234,7 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
                   name={row.nameHe}
                   does={row.doesHe}
                   on={fullAdmin || held.has(row.key)}
-                  disabled={!editable || busy || fullAdmin}
+                  disabled={!editable || fullAdmin}
                   onToggle={() => toggle(row.key)}
                 />
               ))}
@@ -246,48 +243,41 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
         );
       })}
 
-      {editable && (
-        <div className="card person-save-bar">
-          <span className={dirty ? 'person-save-note' : 'muted'} role="status">
-            {saved && !dirty ? t.personSaved : dirty ? t.personUnsaved : t.personNoChanges}
-          </span>
-          <div className="person-save-actions">
-            <button className="btn btn-ghost" disabled={busy || !dirty} onClick={() => show(person)}>
-              {t.personDiscard}
-            </button>
-            <button className="btn btn-primary" disabled={busy || !dirty} onClick={save}>
-              {busy ? t.saving : t.save}
-            </button>
-          </div>
+      {error && (
+        <div className="card person-error-bar" role="alert">
+          <span>{error}</span>
+          <button className="btn btn-ghost btn-small" onClick={() => setError(null)}>
+            {t.close}
+          </button>
         </div>
       )}
 
-      {pendingSave && (
+      {pending && (
         <ConfirmModal
           title={t.permissionsConfirmTitle}
           note={
             <>
               <span className="person-confirm-line">{t.personConfirmIntro(person.email)}</span>
-              {pendingSave.toFull && <span className="person-confirm-line">{t.personConfirmToFull}</span>}
-              {pendingSave.fromFull && <span className="person-confirm-line">{t.personConfirmFromFull}</span>}
-              {pendingSave.added.length > 0 && (
+              {pending.level && <span className="person-confirm-line">{t.personConfirmLevel[pending.level]}</span>}
+              {pending.fromFull && <span className="person-confirm-line">{t.personConfirmFromFull}</span>}
+              {pending.removed.length > 0 && (
                 <>
-                  <span className="person-confirm-line">{t.personConfirmAdded}</span>
-                  {rowNames(pendingSave.added)}
-                </>
-              )}
-              {pendingSave.removed.length > 0 && (
-                <>
-                  <span className="person-confirm-line">{t.personConfirmRemoved}</span>
-                  {rowNames(pendingSave.removed)}
+                  <span className="person-confirm-line">{pending.level ? t.personConfirmRemoved : t.personConfirmRemovedWith}</span>
+                  {/* The dialog draws its note inside one paragraph, so the lines are spans. */}
+                  <span className="person-confirm-rows">
+                    {pending.removed.map((key) => (
+                      <span key={key}>{nameOf.get(key) ?? key}</span>
+                    ))}
+                  </span>
                 </>
               )}
             </>
           }
           confirmLabel={t.permissionsConfirm}
-          danger={pendingSave.removed.length > 0 || pendingSave.fromFull}
-          onConfirm={() => void send()}
-          onClose={() => setPendingSave(null)}
+          warning
+          danger={pending.level !== 'preset' || pending.removed.length > 0 || pending.fromFull}
+          onConfirm={() => apply(pending.to)}
+          onClose={() => setPending(null)}
         />
       )}
     </section>

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, type PermissionCatalog, type Person, type PersonKind } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
 import { getAgentUI } from '../../agents/registry';
 import { useT } from '../../i18n';
+import { AccessLevelSwitch } from './AccessLevelSwitch';
 
 interface Props {
   /** The signed-in admin: his own card is marked. */
@@ -11,7 +12,6 @@ interface Props {
   onOpenPerson: (userId: string) => void;
   /** Opens the page of an accountant, where his agent types are changed. Absent when the viewer may not open that screen. */
   onOpenAccountant?: (email: string) => void;
-  /** A person was added with an accountant account: the roster of the other screens reloads. */
 }
 
 /** The admin access a new person starts with; every row is then chosen on his page. */
@@ -193,7 +193,13 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
               disabled={adding}
               onChange={(e) => setAddName(e.target.value)}
             />
-            <StartAccessSwitch label={t.permissionsAddAccess} value={addAccess} disabled={adding || !catalog} onChange={setAddAccess} />
+            <AccessLevelSwitch
+              label={t.permissionsAddAccess}
+              options={START_ACCESS.map((key) => ({ key, label: t.permissionsAddAccessOption[key] ?? key }))}
+              value={addAccess}
+              disabled={adding || !catalog}
+              onChange={setAddAccess}
+            />
             <button
               className="btn btn-primary"
               disabled={adding || !catalog || !addEmail.trim()}
@@ -298,42 +304,5 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
       )}
 
     </section>
-  );
-}
-
-/** The admin access a new person starts with, as one switch; the chosen one is the pressed button. */
-function StartAccessSwitch({
-  label,
-  value,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: StartAccess;
-  disabled: boolean;
-  onChange: (access: StartAccess) => void;
-}) {
-  const { t } = useT();
-  return (
-    <div
-      className="seg-control permission-level"
-      role="group"
-      aria-label={label}
-      style={{ '--seg-i': START_ACCESS.indexOf(value), '--seg-n': START_ACCESS.length } as CSSProperties}
-    >
-      <span className="seg-thumb" aria-hidden="true" />
-      {START_ACCESS.map((access) => (
-        <button
-          key={access}
-          type="button"
-          className={`seg-option ${value === access ? 'seg-active' : ''}`}
-          aria-pressed={value === access}
-          disabled={disabled || value === access}
-          onClick={() => onChange(access)}
-        >
-          {t.permissionsAddAccessOption[access]}
-        </button>
-      ))}
-    </div>
   );
 }

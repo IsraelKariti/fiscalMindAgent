@@ -22,7 +22,7 @@ A scan of the routes gives the size: 64 admin GETs and 50 admin routes that chan
 - Permissions per accountant ("may view as accountant A only"). The rows apply to every accountant.
 - Changes to staff viewers (`viewerAccess.ts`) and to an accountant's own workspace.
 - A permission that lets a limited admin change permissions.
-- Groups or roles that people share. The two shortcuts of the page fill the rows; nothing is stored but the rows.
+- Groups or roles that people share. The access level switch of the page replaces the rows; nothing is stored but the rows.
 
 ## Decisions
 
@@ -183,7 +183,7 @@ Each place that reads `viewOnly` today becomes `!can('<the key of that control>'
 - The mark in the header says "גישה מוגבלת" for a limited admin.
 - `web/src/api.ts`: `403 no_permission` becomes a Hebrew "no permission" message. `403 read_only` stays for staff viewers.
 
-The person page `AdminPerson` (`#/permissions/<userId>`): the header, the full admin switch, then one card per group (the page holds permissions only; an accountant account is activated on the accountants screen) with a row per permission (name, sentence, switch). The action rows are in one card per screen, in the order of the navigation. Switching follows `requires` on the client (decision 1), the two shortcuts fill the switches, and nothing is sent until "save". The save shows one in-app dialog that lists the rows added and removed when a row is removed or the full level is given. The cards of `AdminPermissions` become links to this page and lose their controls; the add-a-person form stays there, with the email, the accountant choice and the shortcut choice, and opens the new person's page after the add.
+The person page `AdminPerson` (`#/permissions/<userId>`): the header, one access level switch of three choices ("no access", "sees everything, changes nothing", "full admin"; `AccessLevelSwitch`, which the add form also uses), then one card per group (the page holds permissions only; an accountant account is activated on the accountants screen) with a row per permission (name, sentence, switch). The action rows are in one card per screen, in the order of the navigation. Switching follows `requires` on the client (decision 1). There is no save bar (the owner asked for it on 2026-12-28): every change is saved at once, each save sends the whole set, and the saves of quick clicks go out one after the other. A choice of the access level, and a row whose switching off takes other rows with it, ask first in one in-app warning dialog; one row on or off does not. A refused save shows a message that stays in view and the stored access again. The cards of `AdminPermissions` become links to this page and lose their controls; the add-a-person form stays there, with the email and the same three choices of access (it starts on "no access yet" and never creates an accountant account), and opens the new person's page after the add.
 
 ### 7. Tests
 
@@ -197,7 +197,7 @@ The person page `AdminPerson` (`#/permissions/<userId>`): the header, the full a
 
 - [About 115 route guards and about 30 components change in one change] → The route guard test fails for a route left on the old guard, and the old guard is deleted, so the compiler finds every use. The components are found by `viewOnly`, which is deleted too.
 - [A key is mapped to the wrong route or control] → The server is the lock and its map is tested row by row. A wrong key on a control only hides or shows a control: the server still decides.
-- [91 rows are a lot to read on one page] → Groups with a card each, the two shortcuts, and the rule that a row switches on what it needs. The owner's example is a few switches.
+- [91 rows are a lot to read on one page] → Groups with a card each, the access level switch, and the rule that a row switches on what it needs. The owner's example is a few switches.
 - [One reply holds several items: `GET clients/:id` carries the client, his documents and his team questions] → The handler builds the reply part by part and leaves a part out without its key. A test reads the reply for a person with each single key.
 - [The dashboard tab of a client is drawn from the messages and the documents, so the server cannot guard it alone] → Its row needs `see.conversation` and `see.documents`, and only the screen hides the tab.
 - [A limited admin with the costs screen sees the accountants' names] → Stated in decision 4. The costs screen shows them itself.

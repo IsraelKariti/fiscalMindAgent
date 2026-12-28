@@ -9020,7 +9020,8 @@ div.llm-query-item > .llm-query-item-text {
   opacity: 0.6;
 }
 
-.person-save-bar {
+/* A save that failed: it stays in view wherever the page is scrolled to. */
+.person-error-bar {
   position: sticky;
   bottom: 12px;
   z-index: 5;
@@ -9031,16 +9032,14 @@ div.llm-query-item > .llm-query-item-text {
   gap: 12px;
   padding: 12px 18px;
   background: var(--surface-solid);
-  border-color: var(--border-strong);
+  border-color: rgba(251, 113, 133, 0.45);
+  color: var(--error);
 }
 
-.person-save-note {
-  color: var(--pending);
-}
-
-.person-save-actions {
+.person-level {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 0;
 }
 
 .person-confirm-line {
@@ -9052,6 +9051,8 @@ div.llm-query-item > .llm-query-item-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  max-height: 40vh;
+  overflow-y: auto;
   margin: 4px 0 8px;
   padding-inline-start: 16px;
   font-weight: 700;

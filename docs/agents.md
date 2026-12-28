@@ -1738,15 +1738,18 @@ admin" count and the changes of a person's access stay with full admins
   card per person with a line per kind of access; `GET /api/admin/people`
   (`peopleAdmin.ts`, list built by the pure `peopleList.ts`). A card opens
   **the page of the person** (`#/permissions/<userId>`, `AdminPerson.tsx`):
-  the full admin switch and a switch per row, a card per group. The page
-  holds permissions only: an accountant account is activated and deactivated
-  on the accountants screen. The web app reads the list of rows from
+  one access level switch of three choices ("no access", "sees everything,
+  changes nothing", "full admin"; `AccessLevelSwitch.tsx`) and a switch per
+  row, a card per group. The page holds permissions only: an accountant
+  account is activated and deactivated on the accountants screen. The web app reads the list of rows from
   `GET /api/admin/permissions/catalog`. A switch follows `requires` on the
   client (`admin/permissionSwitches.ts`, pure,
-  `tests/permissionSwitches.test.ts`), two shortcuts fill the switches, and
-  one save sends the whole set with
+  `tests/permissionSwitches.test.ts`). The page has no save button: every
+  change is saved at once, and each save sends the whole set with
   `PUT /api/admin/users/:userId/permissions { fullAdmin, permissions }`
   (`adminAccess.ts`; the server refuses a set that misses a needed row). A
+  choice of the access level, and a row whose switching off takes other rows
+  with it, ask first in a warning dialog; one row on or off does not. A
   person is added by email with `POST /api/admin/people` (an invited users
   row carries the rows until the first sign-in). He may be added with no
   access at all, and adding never creates an accountant account: that is the

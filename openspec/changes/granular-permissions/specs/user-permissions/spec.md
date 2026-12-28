@@ -66,35 +66,53 @@ A person who holds the permission to see this screen and is not a full admin SHA
 - **THEN** he sees every card, and on the page every row with its state, and no control that changes a person's access
 
 ### Requirement: A full admin changes a person's access on the person's page
-Every person SHALL have a page of his own. The page SHALL show the person's name, email address and whether he signed in, the control of the full admin level, and every admin permission as a row of its own. The page SHALL hold permissions only: it SHALL have no control that activates or deactivates an accountant account. The rows SHALL be in groups: the screens, "view as", what the person reads in a workspace under "view as", the actions in a workspace under "view as", and the actions of the admin dashboard, grouped by the screen they are on. Each row SHALL show the Hebrew name of the permission, one sentence that says what it allows, and a switch.
+Every person SHALL have a page of his own. The page SHALL show the person's name, email address and whether he signed in, one access level switch, and every admin permission as a row of its own. The page SHALL hold permissions only: it SHALL have no control that activates or deactivates an accountant account. The rows SHALL be in groups: the screens, "view as", what the person reads in a workspace under "view as", the actions in a workspace under "view as", and the actions of the admin dashboard, grouped by the screen they are on. Each row SHALL show the Hebrew name of the permission, one sentence that says what it allows, and a switch.
 
-A full admin SHALL be able to switch each row on or off on its own, and SHALL save all the changes of the page with one control. The page SHALL have two shortcuts: one that switches on every screen row, the "view as" row and every reading row ("sees everything, changes nothing"), and one that switches every row off. For a full admin the rows SHALL be shown as all on and not changeable one by one.
+A full admin SHALL be able to switch each row on or off on its own. Every change SHALL be saved at once, without a "save" control: the page SHALL have no save bar, and a switch SHALL show its new state as soon as it is pressed. When the server refuses a save, the page SHALL show a message that stays in view and SHALL show the stored access again.
 
-On the same page a full admin SHALL be able to make the person a full admin or take that away. An accountant account, the agent types an accountant has, and the staff list of an accountant SHALL NOT be changed from this page: an accountant account is activated and deactivated on the accountants screen, as before this change.
+The page SHALL have one access level switch with three choices: "no access" (every row off), "sees everything, changes nothing" (every screen row, the "view as" row and every reading row), and "full admin". The switch SHALL show the choice that describes the person, and no choice when his rows were chosen one by one. Choosing one SHALL replace the whole access of the person. For a full admin the rows SHALL be shown as all on and not changeable one by one.
+
+On the same page a full admin SHALL be able to make the person a full admin or take that away, with the access level switch. An accountant account, the agent types an accountant has, and the staff list of an accountant SHALL NOT be changed from this page: an accountant account is activated and deactivated on the accountants screen, as before this change.
 
 A full admin SHALL be able to add a person by email address and choose his access: no access yet (the choice the form starts with), every reading permission, or the full admin level. A person added this way who has not signed in yet SHALL get the chosen access at his first sign-in with that address. Adding a person SHALL NOT create an accountant account: the form has no control for it, and the account is activated only by its own step on the accountants screen. A limited admin who has an activated accountant account SHALL use his own workspace in full, whatever permissions he holds.
 
 A change SHALL take effect on the person's next request, without a new sign-in.
 
-Every save that takes a permission away, and every change that gives the full admin level, SHALL ask for a confirmation in a dialog of the app, not a browser popup, that names the person and lists the rows added and the rows taken away.
+Every choice of the access level switch SHALL ask first in a warning dialog of the app, not a browser popup, that names the person, says what he gets or loses, and lists the rows he loses when the choice is "sees everything, changes nothing". Switching off a row that other rows need SHALL ask first in the same kind of dialog, which lists every row that goes off. Switching one row on, and switching off a row that no other held row needs, SHALL be saved without a dialog.
 
 Only a full admin SHALL be able to make these changes. The server SHALL refuse them from anyone else.
 
 #### Scenario: The owner's example
-- **WHEN** a full admin opens the page of a person, switches on "see the conversation" and saves
-- **THEN** "see the client list", "view as an accountant" and "see the accountants screen" are switched on with it, and on his next request the person sees the accountants list, can enter an accountant's workspace, reads the client list and the conversations there, sees no file and no document, and can change nothing
+- **WHEN** a full admin opens the page of a person and switches on "see the conversation"
+- **THEN** "see the client list", "view as an accountant" and "see the accountants screen" are switched on with it, the four rows are saved at once with no further click, and on his next request the person sees the accountants list, can enter an accountant's workspace, reads the client list and the conversations there, sees no file and no document, and can change nothing
 
 #### Scenario: One more row for one person
-- **WHEN** a full admin later switches on "pause and resume a conversation" for the same person and saves
+- **WHEN** a full admin later switches on "pause and resume a conversation" for the same person
 - **THEN** that person can pause a conversation under "view as", and another person with the first rows only still cannot
 
-#### Scenario: The shortcut
-- **WHEN** a full admin uses the shortcut "sees everything, changes nothing" on a person's page and saves
-- **THEN** the person holds every screen row, the "view as" row and every reading row, and no row of an action
+#### Scenario: The access level "sees everything, changes nothing"
+- **WHEN** a full admin chooses "sees everything, changes nothing" on the access level switch of a person who holds one action row, and confirms the dialog
+- **THEN** the dialog named the person and the action row he loses, and the person holds every screen row, the "view as" row and every reading row, and no row of an action
+
+#### Scenario: A choice of the access level is cancelled
+- **WHEN** a full admin chooses "full admin" on the access level switch and closes the dialog without confirming
+- **THEN** nothing is saved and the switch shows the choice it showed before
+
+#### Scenario: Rows chosen one by one
+- **WHEN** a person holds the four rows of the owner's example
+- **THEN** no choice of the access level switch is pressed
 
 #### Scenario: Taking a row away
-- **WHEN** a full admin switches off a row a person holds and saves
-- **THEN** a dialog names the person and the row, and after the confirmation the person's next request of that action is refused
+- **WHEN** a full admin switches off a row a person holds, which no other row of his needs
+- **THEN** it is saved at once with no dialog, and the person's next request of that action is refused
+
+#### Scenario: Taking away a row that other rows need
+- **WHEN** a full admin switches off "see the accountants screen" for a person who also holds "view as an accountant" and "see the client list"
+- **THEN** a dialog names the person and the three rows, nothing changes until the confirmation, and after it the three rows are off
+
+#### Scenario: A save is refused
+- **WHEN** the server refuses the save of a switch
+- **THEN** the page shows a message that stays in view, and the switch shows the stored state again
 
 #### Scenario: Adding a person who never signed in
 - **WHEN** a full admin adds an email address with two permissions, and later that person signs in with Google for the first time
@@ -121,10 +139,10 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 - **THEN** the server refuses and nothing changes
 
 ### Requirement: Every save of a person's access is audited and alerted
-Every change of a person's admin access SHALL be recorded in the audit trail with the acting admin as the actor, the person as the target, the permissions added, the permissions taken away, and whether the full admin level was given or taken. One save of a person's page SHALL be one entry. A change that adds a permission or gives the full admin level SHALL be recorded as critical and SHALL raise one alert to the full admins, as activating an accountant does today.
+Every change of a person's admin access SHALL be recorded in the audit trail with the acting admin as the actor, the person as the target, the permissions added, the permissions taken away, and whether the full admin level was given or taken. One save SHALL be one entry; as every change of the page is saved at once, each switch and each choice of the access level is one entry. A change that adds a permission or gives the full admin level SHALL be recorded as critical and SHALL raise one alert to the full admins, as activating an accountant does today.
 
 #### Scenario: A person gets two permissions
-- **WHEN** a full admin gives a person two rows in one save
+- **WHEN** a full admin switches on a row that brings one more row with it
 - **THEN** the audit trail holds one critical entry with the acting admin, the person and the two rows as added, and the full admins receive one alert
 
 #### Scenario: A row is taken away

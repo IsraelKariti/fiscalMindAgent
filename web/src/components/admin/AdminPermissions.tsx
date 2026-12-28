@@ -42,8 +42,11 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
   const [error, setError] = useState<string | null>(null);
   const [addEmail, setAddEmail] = useState('');
   const [addName, setAddName] = useState('');
-  const [addAccess, setAddAccess] = useState<StartAccess>('preset');
+  const [addAccess, setAddAccess] = useState<StartAccess>('none');
   const [addAccountant, setAddAccountant] = useState(false);
+  // "Own accountant account only" always comes with the account, a full admin never has one,
+  // and between the two the box decides.
+  const addsAccountant = addAccess === 'none' ? true : addAccess === 'full' ? false : addAccountant;
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
@@ -121,7 +124,7 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
     setAdding(true);
     setError(null);
     try {
-      const accountant = addAccess === 'full' ? false : addAccountant;
+      const accountant = addsAccountant;
       const added = await api.adminAddPerson({
         email,
         ...(addName.trim() ? { name: addName.trim() } : {}),
@@ -202,15 +205,15 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
             <label className="permission-add-check">
               <input
                 type="checkbox"
-                checked={addAccess !== 'full' && addAccountant}
-                disabled={adding || addAccess === 'full'}
+                checked={addsAccountant}
+                disabled={adding || addAccess !== 'preset'}
                 onChange={(e) => setAddAccountant(e.target.checked)}
               />
               <span>{t.permissionsAddAccountant}</span>
             </label>
             <button
               className="btn btn-primary"
-              disabled={adding || !catalog || !addEmail.trim() || (addAccess === 'none' && !addAccountant)}
+              disabled={adding || !catalog || !addEmail.trim()}
               onClick={() => void addPerson()}
             >
               {adding ? t.saving : t.permissionsAddButton}

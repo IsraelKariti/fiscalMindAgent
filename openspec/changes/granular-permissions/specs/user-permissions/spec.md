@@ -100,6 +100,10 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 - **WHEN** a full admin adds an email address with two permissions, and later that person signs in with Google for the first time
 - **THEN** the person holds those two permissions from his first sign-in
 
+#### Scenario: Adding a person with his own accountant account only
+- **WHEN** a full admin adds an email address with the starting point "accountant account only", which is the one the form starts with
+- **THEN** the person gets an accountant account and no permission, his page opens with every row switched off, and after his sign-in he sees his own workspace and no admin screen
+
 #### Scenario: A limited admin tries to change access
 - **WHEN** a limited admin sends the request that changes a person's permissions
 - **THEN** the server refuses and nothing changes

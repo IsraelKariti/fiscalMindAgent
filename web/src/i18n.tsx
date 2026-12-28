@@ -373,7 +373,7 @@ const he = {
   permissionsLineLimitedNoChanges: 'אינו משנה דבר.',
   permissionsOpenPerson: 'להרשאות של האדם הזה',
   permissionsAddAccess: 'גישת ניהול להתחלה',
-  permissionsAddAccessOption: { none: 'ללא', preset: 'רואה הכול, לא משנה דבר', full: 'מנהל מלא' } as Record<string, string>,
+  permissionsAddAccessOption: { none: 'חשבון רואה חשבון בלבד', preset: 'רואה הכול, לא משנה דבר', full: 'מנהל מלא' } as Record<string, string>,
   permissionsAddAfterHint: 'אחרי ההוספה נפתח העמוד של האדם, ושם בוחרים כל הרשאה בנפרד.',
   personBack: 'לכל האנשים',
   personNotFound: 'האדם הזה לא נמצא.',

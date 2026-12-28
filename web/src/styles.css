@@ -8947,6 +8947,62 @@ div.llm-query-item > .llm-query-item-text {
   flex-direction: column;
 }
 
+/* A group of permissions: a box that opens and closes. The whole top line is the button. */
+.person-section-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.person-section-top h3 {
+  flex: 1;
+  margin: 0;
+}
+
+.person-section-top:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+
+.person-section-state {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.person-section-state-on {
+  color: var(--success);
+}
+
+/* Closed: the chevron points to the side the text runs to (left in the right-to-left page). */
+.person-section-chevron {
+  flex: none;
+  color: var(--text-muted, currentColor);
+  transform: rotate(90deg);
+  transition: transform var(--speed, 0.2s) ease;
+}
+
+[dir='ltr'] .person-section-chevron {
+  transform: rotate(-90deg);
+}
+
+.person-section.open .person-section-chevron {
+  transform: none;
+}
+
+.person-section.open .person-rows {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
 .person-row {
   display: flex;
   align-items: center;

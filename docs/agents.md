@@ -1740,7 +1740,8 @@ admin" count and the changes of a person's access stay with full admins
   **the page of the person** (`#/permissions/<userId>`, `AdminPerson.tsx`):
   one access level switch of three choices ("no access", "sees everything,
   changes nothing", "full admin"; `AccessLevelSwitch.tsx`) and a switch per
-  row, a card per group. The page holds permissions only: an accountant
+  row, in a box per group that opens and closes (closed at first; its top
+  line says in words whether rows of it are on). The page holds permissions only: an accountant
   account is activated and deactivated on the accountants screen. The web app reads the list of rows from
   `GET /api/admin/permissions/catalog`. A switch follows `requires` on the
   client (`admin/permissionSwitches.ts`, pure,

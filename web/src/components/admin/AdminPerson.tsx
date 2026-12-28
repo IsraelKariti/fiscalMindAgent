@@ -36,7 +36,8 @@ const NO_ACCESS: Access = { fullAdmin: false, held: new Set() };
 /**
  * The page of one person (openspec `granular-permissions`, capability
  * `user-permissions`): the access level as one switch of three choices, and
- * every admin permission as a row of its own, a card per group. The page holds
+ * every admin permission as a row of its own, in a box per group that opens
+ * and closes (closed at first). The page holds
  * permissions only: an accountant account is activated and deactivated on the
  * accountants screen.
  *
@@ -56,6 +57,8 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
   const [view, setView] = useState<Access>(NO_ACCESS);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingChange | null>(null);
+  /** The groups that are open. Every group starts closed; a save does not close one. */
+  const [openSections, setOpenSections] = useState<ReadonlySet<string>>(new Set());
   // The same as `view`, readable by a click that comes before the next render.
   const viewRef = useRef<Access>(NO_ACCESS);
   // Saves go out one after the other, in the order of the clicks; the last one decides.
@@ -77,6 +80,7 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
     setPerson(undefined);
     setError(null);
     setPending(null);
+    setOpenSections(new Set());
     Promise.all([api.adminPermissionCatalog(), api.adminGetPerson(userId)])
       .then(([list, p]) => {
         if (cancelled) return;
@@ -224,21 +228,45 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
       {catalog.sections.map((section) => {
         const sectionRows = rows.filter((row) => row.section === section.id);
         if (sectionRows.length === 0) return null;
+        const open = openSections.has(section.id);
+        const onRows = fullAdmin ? sectionRows.length : sectionRows.filter((row) => held.has(row.key)).length;
         return (
-          <div key={section.id} className="card permission-card">
-            <h3>{section.titleHe}</h3>
-            <div className="person-rows">
-              {sectionRows.map((row) => (
-                <PermissionSwitchRow
-                  key={row.key}
-                  name={row.nameHe}
-                  does={row.doesHe}
-                  on={fullAdmin || held.has(row.key)}
-                  disabled={!editable || fullAdmin}
-                  onToggle={() => toggle(row.key)}
-                />
-              ))}
-            </div>
+          <div key={section.id} className={`card permission-card person-section ${open ? 'open' : ''}`}>
+            <button
+              type="button"
+              className="person-section-top"
+              aria-expanded={open}
+              onClick={() =>
+                setOpenSections((current) => {
+                  const next = new Set(current);
+                  if (!next.delete(section.id)) next.add(section.id);
+                  return next;
+                })
+              }
+            >
+              <h3>{section.titleHe}</h3>
+              {/* Whether rows of the closed box are on, in words: the admin screens show no counts. */}
+              <span className={`person-section-state ${onRows > 0 ? 'person-section-state-on' : 'muted'}`}>
+                {onRows === 0 ? t.personSectionNone : onRows === sectionRows.length ? t.personSectionAll : t.personSectionSome}
+              </span>
+              <svg className="person-section-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+            {open && (
+              <div className="person-rows">
+                {sectionRows.map((row) => (
+                  <PermissionSwitchRow
+                    key={row.key}
+                    name={row.nameHe}
+                    does={row.doesHe}
+                    on={fullAdmin || held.has(row.key)}
+                    disabled={!editable || fullAdmin}
+                    onToggle={() => toggle(row.key)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         );
       })}

@@ -66,7 +66,7 @@ A person who holds the permission to see this screen and is not a full admin SHA
 - **THEN** he sees every card, and on the page every row with its state, and no control that changes a person's access
 
 ### Requirement: A full admin changes a person's access on the person's page
-Every person SHALL have a page of his own. The page SHALL show the person's name, email address and whether he signed in, one access level switch, and every admin permission as a row of its own. The page SHALL hold permissions only: it SHALL have no control that activates or deactivates an accountant account. The rows SHALL be in groups: the screens, "view as", what the person reads in a workspace under "view as", the actions in a workspace under "view as", and the actions of the admin dashboard, grouped by the screen they are on. Each row SHALL show the Hebrew name of the permission, one sentence that says what it allows, and a switch.
+Every person SHALL have a page of his own. The page SHALL show the person's name, email address and whether he signed in, one access level switch, and every admin permission as a row of its own. The page SHALL hold permissions only: it SHALL have no control that activates or deactivates an accountant account. The rows SHALL be in groups: the screens, "view as", what the person reads in a workspace under "view as", the actions in a workspace under "view as", and the actions of the admin dashboard, grouped by the screen they are on. Each row SHALL show the Hebrew name of the permission, one sentence that says what it allows, and a switch. Each group SHALL be a box that opens and closes: every box SHALL be closed when the page opens, its top line SHALL show the name of the group and say in words, without a number, whether all, some or none of its rows are on, and saving a switch SHALL NOT close its box.
 
 A full admin SHALL be able to switch each row on or off on its own. Every change SHALL be saved at once, without a "save" control: the page SHALL have no save bar, and a switch SHALL show its new state as soon as it is pressed. When the server refuses a save, the page SHALL show a message that stays in view and SHALL show the stored access again.
 
@@ -97,6 +97,10 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 #### Scenario: A choice of the access level is cancelled
 - **WHEN** a full admin chooses "full admin" on the access level switch and closes the dialog without confirming
 - **THEN** nothing is saved and the switch shows the choice it showed before
+
+#### Scenario: The groups open and close
+- **WHEN** a full admin opens the page of a person who holds one screen row
+- **THEN** every group is closed, the top line of the screens group says some of its rows are on, and a click on it shows its rows with their switches
 
 #### Scenario: Rows chosen one by one
 - **WHEN** a person holds the four rows of the owner's example

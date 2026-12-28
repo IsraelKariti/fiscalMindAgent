@@ -18,7 +18,6 @@ export type AccessRefusal =
   | 'accountant_account'
   | 'full_admin'
   | 'staff_address'
-  | 'nothing_chosen'
   | 'already_listed'
   | 'unknown_permission'
   | 'missing_requirement';
@@ -30,7 +29,6 @@ export const ACCESS_REFUSAL_TEXT: Record<AccessRefusal, string> = {
   accountant_account: 'This person is an activated accountant: deactivate the accountant account first.',
   full_admin: 'A full admin cannot be an accountant.',
   staff_address: "This address is on an accountant's staff list.",
-  nothing_chosen: 'Choose at least one kind of access.',
   already_listed: 'This address is already listed: change the access on its page.',
   unknown_permission: 'The list holds a permission the platform does not know.',
   missing_requirement: 'A permission is chosen without the permission it needs.',
@@ -82,13 +80,14 @@ export function refuseActivation(target: Pick<PersonAccess, 'fullAdmin' | 'staff
   return null;
 }
 
-/** Adding a person by email with a chosen access. Null = allowed. */
-export function refuseNewPerson(args: { exists: boolean; staff: boolean; to: ChosenAccess; accountant: boolean }): AccessRefusal | null {
+/**
+ * Adding a person by email with a chosen access. Null = allowed. A person may
+ * be added with no access at all: the rows are chosen on his page afterwards.
+ * Adding never creates an accountant account (that is the activation).
+ */
+export function refuseNewPerson(args: { exists: boolean; staff: boolean; to: ChosenAccess }): AccessRefusal | null {
   if (args.exists) return 'already_listed';
   if (args.staff) return 'staff_address';
   const chosen = refuseChosen(args.to);
-  if (chosen) return chosen;
-  if (args.to.fullAdmin && args.accountant) return 'full_admin';
-  if (!args.to.fullAdmin && args.to.permissions.length === 0 && !args.accountant) return 'nothing_chosen';
-  return null;
+  return chosen;
 }

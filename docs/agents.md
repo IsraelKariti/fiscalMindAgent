@@ -1747,7 +1747,9 @@ admin" count and the changes of a person's access stay with full admins
   `PUT /api/admin/users/:userId/permissions { fullAdmin, permissions }`
   (`adminAccess.ts`; the server refuses a set that misses a needed row). A
   person is added by email with `POST /api/admin/people` (an invited users
-  row carries the rows until the first sign-in). Both routes are
+  row carries the rows until the first sign-in). He may be added with no
+  access at all, and adding never creates an accountant account: that is the
+  activation, a step of its own on his page. Both routes are
   `requireFullAdmin`. A save that gives a row or the full level is audited as
   critical (`admin.permissions_set`) and alerts the full admins; one that only
   takes rows away is a warning. Nobody changes his own access, and the last

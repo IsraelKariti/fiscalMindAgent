@@ -589,31 +589,52 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
       assert.equal((await save(full, limited, { fullAdmin: false })).status, 400);
     });
 
-    test('adding a person by email: the invited row carries the rows and the accountant account', async () => {
+    test('adding a person by email: the invited row carries the rows, and never an accountant account', async () => {
       const email = fresh('added');
       const add = (body: Record<string, unknown>) => run([adminAccess.adminAddPerson], { realUserId: full, userId: full, method: 'POST', body });
-      const created = await add({ email: email.toUpperCase(), fullAdmin: false, permissions: ['screen.accountants', 'view_as.start'], accountant: true });
+      const created = await add({ email: email.toUpperCase(), fullAdmin: false, permissions: ['screen.accountants', 'view_as.start'] });
       assert.equal(created.status, 201);
       const row = await users.getByEmailAnyCase(email);
       assert.ok(row);
       assert.equal(row.google_sub, null, 'invited: no Google identity yet');
       assert.deepEqual(await rowsOf(row.id), ['screen.accountants', 'view_as.start']);
-      assert.equal(await whitelist.isWhitelisted(email), true);
+      assert.equal(await whitelist.isWhitelisted(email), false, 'adding creates no accountant account');
       assert.equal(locals(created)['auditSeverity'], 'critical');
 
-      const again = await add({ email, fullAdmin: false, permissions: ['screen.usage'], accountant: false });
+      const again = await add({ email, fullAdmin: false, permissions: ['screen.usage'] });
       assert.equal(again.status, 409);
       assert.equal(again.body?.code, 'already_listed');
-      assert.equal((await add({ email: fresh('nothing'), fullAdmin: false, permissions: [], accountant: false })).body?.code, 'nothing_chosen');
-      assert.equal((await add({ email: fresh('fullacc'), fullAdmin: true, permissions: [], accountant: true })).body?.code, 'full_admin');
-      assert.equal((await add({ email: fresh('brokenadd'), fullAdmin: false, permissions: ['view_as.start'], accountant: false })).body?.code, 'missing_requirement');
-      assert.equal((await add({ email: 'not an email', fullAdmin: false, permissions: ['screen.usage'], accountant: false })).status, 400);
+      assert.equal((await add({ email: fresh('brokenadd'), fullAdmin: false, permissions: ['view_as.start'] })).body?.code, 'missing_requirement');
+      assert.equal((await add({ email: 'not an email', fullAdmin: false, permissions: ['screen.usage'] })).status, 400);
+      // The old form sent the accountant account with the add: the route no longer takes it.
+      const withAccount = fresh('withaccount');
+      assert.equal((await add({ email: withAccount, fullAdmin: false, permissions: ['screen.usage'], accountant: true })).status, 400);
+      assert.equal(await users.getByEmailAnyCase(withAccount), null);
+      assert.equal(await whitelist.isWhitelisted(withAccount), false);
       assert.equal(await users.getByEmailAnyCase(`brokenadd-${stamp}@test.invalid`), null, 'a refused add creates no row');
 
       const rowsOnly = fresh('added-limited');
-      assert.equal((await add({ email: rowsOnly, fullAdmin: false, permissions: ['screen.usage'], accountant: false })).status, 201);
+      assert.equal((await add({ email: rowsOnly, fullAdmin: false, permissions: ['screen.usage'] })).status, 201);
       assert.deepEqual(await rowsOf((await users.getByEmailAnyCase(rowsOnly))!.id), ['screen.usage']);
       assert.equal(await whitelist.isWhitelisted(rowsOnly), false);
+
+      // No access yet: the person is listed with nothing, and nobody is alerted.
+      const nothing = fresh('nothing');
+      const bare = await add({ email: nothing, fullAdmin: false, permissions: [] });
+      assert.equal(bare.status, 201);
+      const bareRow = await users.getByEmailAnyCase(nothing);
+      assert.ok(bareRow);
+      assert.equal((bare.body as unknown as { userId: string }).userId, bareRow.id, 'the reply names the row, so the page of the person opens');
+      assert.equal(bareRow.is_admin, false);
+      assert.deepEqual(await rowsOf(bareRow.id), []);
+      assert.equal(await whitelist.isWhitelisted(nothing), false);
+      assert.equal(locals(bare)['auditSeverity'], 'warning');
+
+      const fullOne = fresh('added-full');
+      const fullAdded = await add({ email: fullOne, fullAdmin: true, permissions: [] });
+      assert.equal(fullAdded.status, 201);
+      assert.equal((await users.getByEmailAnyCase(fullOne))?.is_admin, true);
+      assert.equal(locals(fullAdded)['auditSeverity'], 'critical');
     });
 
     test('the list of permissions is served for the person page', async () => {

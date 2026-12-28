@@ -8922,12 +8922,6 @@ div.llm-query-item > .llm-query-item-text {
   gap: 10px;
 }
 
-.permission-add-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .permission-more {
   align-self: center;
 }

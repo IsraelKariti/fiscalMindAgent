@@ -12,7 +12,6 @@ interface Props {
   /** Opens the page of an accountant, where his agent types are changed. Absent when the viewer may not open that screen. */
   onOpenAccountant?: (email: string) => void;
   /** A person was added with an accountant account: the roster of the other screens reloads. */
-  onChanged: () => void;
 }
 
 /** The admin access a new person starts with; every row is then chosen on his page. */
@@ -30,7 +29,7 @@ const PAGE = 50;
  * control. Agent types and staff lists are changed on their own screens: the
  * card links there.
  */
-export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant, onChanged }: Props) {
+export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant }: Props) {
   const { t } = useT();
   const { limited } = useViewer();
   // The names of the rows, for the line of a limited admin.
@@ -43,10 +42,6 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
   const [addEmail, setAddEmail] = useState('');
   const [addName, setAddName] = useState('');
   const [addAccess, setAddAccess] = useState<StartAccess>('none');
-  const [addAccountant, setAddAccountant] = useState(false);
-  // "Own accountant account only" always comes with the account, a full admin never has one,
-  // and between the two the box decides.
-  const addsAccountant = addAccess === 'none' ? true : addAccess === 'full' ? false : addAccountant;
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
@@ -124,16 +119,13 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
     setAdding(true);
     setError(null);
     try {
-      const accountant = addsAccountant;
       const added = await api.adminAddPerson({
         email,
         ...(addName.trim() ? { name: addName.trim() } : {}),
         fullAdmin: addAccess === 'full',
         permissions: addAccess === 'preset' ? (catalog?.preset ?? []) : [],
-        accountant,
       });
-      if (accountant) onChanged();
-      // Each row is chosen on the page of the new person.
+      // Each row is chosen on the page of the new person; an accountant account is activated there too, never here.
       onOpenPerson(added.userId);
     } catch (err) {
       setError(refusalText(err));
@@ -202,15 +194,6 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
               onChange={(e) => setAddName(e.target.value)}
             />
             <StartAccessSwitch label={t.permissionsAddAccess} value={addAccess} disabled={adding || !catalog} onChange={setAddAccess} />
-            <label className="permission-add-check">
-              <input
-                type="checkbox"
-                checked={addsAccountant}
-                disabled={adding || addAccess !== 'preset'}
-                onChange={(e) => setAddAccountant(e.target.checked)}
-              />
-              <span>{t.permissionsAddAccountant}</span>
-            </label>
             <button
               className="btn btn-primary"
               disabled={adding || !catalog || !addEmail.trim()}

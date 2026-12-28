@@ -2492,8 +2492,8 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(access),
     }),
-  adminAddPerson: (person: { email: string; name?: string; accountant: boolean } & ChosenAccess) =>
-    request<{ userId: string; email: string; accountant: boolean } & ChosenAccess>('/admin/people', {
+  adminAddPerson: (person: { email: string; name?: string } & ChosenAccess) =>
+    request<{ userId: string; email: string } & ChosenAccess>('/admin/people', {
       method: 'POST',
       body: JSON.stringify(person),
     }),

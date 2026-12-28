@@ -72,7 +72,7 @@ A full admin SHALL be able to switch each row on or off on its own, and SHALL sa
 
 On the same page a full admin SHALL be able to make the person a full admin or take that away, and to activate or deactivate the accountant account. Activating from this page SHALL do exactly what activating from the accountants screen does, and deactivating SHALL keep the person's data, as today. Which agent types an accountant has, and the staff list of an accountant, SHALL NOT be changed from this page: it links to the screen where they are changed.
 
-A full admin SHALL be able to add a person by email address and choose his access. A person added this way who has not signed in yet SHALL get the chosen access at his first sign-in with that address.
+A full admin SHALL be able to add a person by email address and choose his access: no access yet (the choice the form starts with), every reading permission, or the full admin level. A person added this way who has not signed in yet SHALL get the chosen access at his first sign-in with that address. Adding a person SHALL NOT create an accountant account: the form has no control for it, and the account is activated only by its own step, on the person's page or on the accountants screen. A limited admin who has an activated accountant account SHALL use his own workspace in full, whatever permissions he holds.
 
 A change SHALL take effect on the person's next request, without a new sign-in.
 
@@ -100,9 +100,17 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 - **WHEN** a full admin adds an email address with two permissions, and later that person signs in with Google for the first time
 - **THEN** the person holds those two permissions from his first sign-in
 
-#### Scenario: Adding a person with his own accountant account only
-- **WHEN** a full admin adds an email address with the starting point "accountant account only", which is the one the form starts with
-- **THEN** the person gets an accountant account and no permission, his page opens with every row switched off, and after his sign-in he sees his own workspace and no admin screen
+#### Scenario: Adding a person with no access yet
+- **WHEN** a full admin adds an email address with the starting point "no access yet", which is the one the form starts with
+- **THEN** the person is listed with no permission and no accountant account, and his page opens with every row switched off
+
+#### Scenario: Adding never creates an accountant account
+- **WHEN** a full admin adds a person with any starting point
+- **THEN** no accountant account is created for that address
+
+#### Scenario: An admin who later gets an accountant account
+- **WHEN** a full admin activates the accountant account of a limited admin who holds one permission only
+- **THEN** that person works in his own workspace in full: he adds clients, changes his settings and pauses his conversations, and his admin permissions limit only what he does in the admin panel and under "view as"
 
 #### Scenario: A limited admin tries to change access
 - **WHEN** a limited admin sends the request that changes a person's permissions

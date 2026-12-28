@@ -272,7 +272,6 @@ export function AdminDashboard({ userEmail, userId, onOpenMyWorkspace, onLogout 
             currentUserId={userId}
             onOpenPerson={(personId) => navigate({ screen: 'person', userId: personId })}
             onOpenAccountant={can('screen.accountants') ? (email) => navigate({ screen: 'accountant', email }) : undefined}
-            onChanged={() => refresh().catch(() => setError(t.accountantsRefreshFailed))}
           />
         )}
 

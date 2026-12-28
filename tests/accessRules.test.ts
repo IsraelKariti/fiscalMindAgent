@@ -72,24 +72,18 @@ describe('refuseActivation', () => {
 });
 
 describe('refuseNewPerson', () => {
-  const add = (over: Partial<{ exists: boolean; staff: boolean; to: ChosenAccess; accountant: boolean }>) =>
-    refuseNewPerson({ exists: false, staff: false, to: rows('screen.usage'), accountant: false, ...over });
+  const add = (over: Partial<{ exists: boolean; staff: boolean; to: ChosenAccess }>) =>
+    refuseNewPerson({ exists: false, staff: false, to: rows('screen.usage'), ...over });
 
-  it('accepts rows, an accountant account, both, and the full level alone', () => {
+  it('accepts rows, the full level, and a person with no access yet', () => {
     assert.equal(add({}), null);
-    assert.equal(add({ to: NONE, accountant: true }), null);
-    assert.equal(add({ accountant: true }), null);
     assert.equal(add({ to: FULL }), null);
+    assert.equal(add({ to: NONE }), null);
   });
 
   it('refuses an address that is already listed or on a staff list', () => {
     assert.equal(add({ exists: true }), 'already_listed');
     assert.equal(add({ staff: true }), 'staff_address');
-  });
-
-  it('refuses a full admin who is also an accountant, and a person with nothing chosen', () => {
-    assert.equal(add({ to: FULL, accountant: true }), 'full_admin');
-    assert.equal(add({ to: NONE, accountant: false }), 'nothing_chosen');
   });
 
   it('refuses a row the list does not know and a set that misses a row it needs', () => {

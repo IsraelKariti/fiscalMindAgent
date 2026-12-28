@@ -6,7 +6,6 @@ import * as users from '../db/queries/users.js';
 import * as whitelist from '../db/queries/whitelist.js';
 import { logger } from '../util/logger.js';
 import { ACCESS_REFUSAL_TEXT, refuseAccessChange, refuseNewPerson, type AccessRefusal, type ChosenAccess } from './accessRules.js';
-import { activateAccountant } from './accountantActivation.js';
 import { PERMISSIONS, PERMISSION_KEYS, PERMISSION_SECTIONS, PRESET_SEES_EVERYTHING, isPermissionKey } from './permissions/catalog.js';
 
 /**
@@ -31,7 +30,6 @@ function refuse(res: Parameters<RequestHandler>[1], status: number, code: Access
 /** Bad input (the caller sent it wrong) is 400; a conflict with the stored state is 409. */
 const BAD_INPUT: ReadonlySet<AccessRefusal> = new Set<AccessRefusal>([
   'own_level',
-  'nothing_chosen',
   'full_admin',
   'unknown_permission',
   'missing_requirement',
@@ -121,19 +119,18 @@ const AddPersonSchema = z
   .object({
     email: z.string().email().max(320),
     name: z.string().min(1).max(200).nullable().optional(),
-    hebrewName: z.string().min(1).max(200).nullable().optional(),
     ...ChosenAccessShape,
-    accountant: z.boolean(),
   })
   .strict();
 
 /**
- * POST /api/admin/people { email, name?, hebrewName?, fullAdmin, permissions,
- * accountant } — add a person who is not listed yet, with the chosen access.
- * The row is an invited one (no Google identity): the person gets the access
- * at his first Google sign-in with this address, and only the owner of the
- * address can make that sign-in. The accountant part is the activation of the
- * accountants screen (accountantActivation.ts).
+ * POST /api/admin/people { email, name?, fullAdmin, permissions } — add a
+ * person who is not listed yet, with the chosen access, which may be none (the
+ * rows are then chosen on his page). The row is an invited one (no Google
+ * identity): the person gets the access at his first Google sign-in with this
+ * address, and only the owner of the address can make that sign-in. Adding
+ * never creates an accountant account: that is the activation, a step of its
+ * own on the person's page or the accountants screen.
  */
 export const adminAddPerson: RequestHandler = async (req, res) => {
   const parsed = AddPersonSchema.safeParse(req.body);
@@ -142,7 +139,6 @@ export const adminAddPerson: RequestHandler = async (req, res) => {
     return;
   }
   const email = parsed.data.email.toLowerCase();
-  const { accountant } = parsed.data;
   const to: ChosenAccess = { fullAdmin: parsed.data.fullAdmin, permissions: parsed.data.permissions };
   const name = parsed.data.name ?? null;
   const [existing, staff, activated] = await Promise.all([
@@ -150,22 +146,12 @@ export const adminAddPerson: RequestHandler = async (req, res) => {
     accountantStaff.findByEmail(email),
     whitelist.isWhitelisted(email),
   ]);
-  const refusal = refuseNewPerson({ exists: existing !== null || activated, staff: staff !== null, to, accountant });
+  const refusal = refuseNewPerson({ exists: existing !== null || activated, staff: staff !== null, to });
   if (refusal) {
     refuse(res, BAD_INPUT.has(refusal) ? 400 : 409, refusal);
     return;
   }
-  let userId: string | null = null;
-  if (accountant) {
-    const activation = await activateAccountant(email, name, parsed.data.hebrewName ?? null);
-    if (!activation.ok) {
-      refuse(res, 409, activation.refusal === 'duplicate' ? 'already_listed' : activation.refusal);
-      return;
-    }
-    userId = activation.invitedUserId;
-  } else {
-    userId = (await users.createInvited(email, name))?.id ?? null;
-  }
+  let userId: string | null = (await users.createInvited(email, name))?.id ?? null;
   // Lost a race with a sign-in or another add: the row exists now, so take it.
   userId ??= (await users.getByEmailAnyCase(email))?.id ?? null;
   const rows = storedRows(to);
@@ -173,8 +159,9 @@ export const adminAddPerson: RequestHandler = async (req, res) => {
     await userPermissions.replaceAccess(userId, { fullAdmin: to.fullAdmin, permissions: rows, grantedBy: req.realUserId ?? null });
   }
   if (userId) res.locals.auditTarget = { type: 'user', id: userId };
-  res.locals.auditDetail = { person: email, added: rows, removed: [], fullAdminBefore: false, fullAdminAfter: to.fullAdmin, accountant };
-  res.locals.auditSeverity = 'critical';
-  logger.warn('person added with access', { adminUserId: req.realUserId, email, fullAdmin: to.fullAdmin, permissions: rows, accountant, userId });
-  res.status(201).json({ userId, email, fullAdmin: to.fullAdmin, permissions: rows, accountant });
+  res.locals.auditDetail = { person: email, added: rows, removed: [], fullAdminBefore: false, fullAdminAfter: to.fullAdmin };
+  // As a save: giving a row or the full level is critical and alerts the full admins; a person added with nothing is not.
+  res.locals.auditSeverity = to.fullAdmin || rows.length > 0 ? 'critical' : 'warning';
+  logger.warn('person added', { adminUserId: req.realUserId, email, fullAdmin: to.fullAdmin, permissions: rows, userId });
+  res.status(201).json({ userId, email, fullAdmin: to.fullAdmin, permissions: rows });
 };

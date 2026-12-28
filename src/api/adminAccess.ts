@@ -130,7 +130,7 @@ const AddPersonSchema = z
  * identity): the person gets the access at his first Google sign-in with this
  * address, and only the owner of the address can make that sign-in. Adding
  * never creates an accountant account: that is the activation, a step of its
- * own on the person's page or the accountants screen.
+ * own on the accountants screen.
  */
 export const adminAddPerson: RequestHandler = async (req, res) => {
   const parsed = AddPersonSchema.safeParse(req.body);

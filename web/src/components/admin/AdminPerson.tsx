@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type PermissionCatalog, type PermissionRow, type Person } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
-import { getAgentUI } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
 import { changedRows, inListOrder, switchOff, switchOn } from './permissionSwitches';
@@ -11,10 +10,8 @@ interface Props {
   /** The signed-in admin: nobody changes his own access. */
   currentUserId: string | null;
   onBack: () => void;
-  /** Opens the page of an accountant, where his agent types are changed. Absent when the viewer may not open that screen. */
+  /** Opens the page of an accountant (the link of a staff address). Absent when the viewer may not open that screen. */
   onOpenAccountant?: (email: string) => void;
-  /** An accountant account was activated or deactivated: the roster of the other screens reloads. */
-  onChanged: () => void;
 }
 
 /** What a save would send, shown in the confirmation dialog. */
@@ -27,14 +24,15 @@ interface PendingSave {
 
 /**
  * The page of one person (openspec `granular-permissions`, capability
- * `user-permissions`): the full admin level, the accountant account, and every
- * admin permission as a row of its own, a card per group. A full admin switches
+ * `user-permissions`): the full admin level and every admin permission as a row
+ * of its own, a card per group. The page holds permissions only: an accountant
+ * account is activated and deactivated on the accountants screen. A full admin switches
  * each row on its own; a row switches on the rows it needs and switches off the
  * rows that need it. Nothing is sent until "save", and one save sends the whole
  * set. A person who only holds the permissions screen sees every row with its
  * state and no control.
  */
-export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant, onChanged }: Props) {
+export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }: Props) {
   const { t } = useT();
   const { limited } = useViewer();
   const [catalog, setCatalog] = useState<PermissionCatalog | null>(null);
@@ -46,7 +44,6 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant, o
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pendingSave, setPendingSave] = useState<PendingSave | null>(null);
-  const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
 
   /** Shows the stored access of the person on the switches. */
   const show = useCallback((p: Person | null) => {
@@ -97,10 +94,6 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant, o
   // Only a full admin changes access; nobody changes his own; a staff address holds no admin access.
   const editable = !limited && !isSelf && !person.staffOf;
   const shownName = person.hebrewName ?? person.name ?? person.email;
-  const agentNames = person.agents
-    .filter((a) => a.enabled)
-    .map((a) => t[getAgentUI(a.agentType).nameKey])
-    .join(', ');
 
   const change = wasFull && fullAdmin ? { added: [], removed: [] } : changedRows(rows, wasFull ? new Set() : storedRows, fullAdmin ? new Set() : held);
   const dirty = fullAdmin !== wasFull || (!fullAdmin && (change.added.length > 0 || change.removed.length > 0));
@@ -138,22 +131,6 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant, o
     // A save that takes a row away, and every change of the full level, asks first. Only giving rows does not.
     if (change.removed.length > 0 || toFull || fromFull) setPendingSave({ ...change, toFull, fromFull });
     else void send();
-  };
-
-  /** Activates or deactivates the accountant account: saved at once, like on the accountants screen. */
-  const setAccountant = async (run: () => Promise<unknown>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await run();
-      // The switches the admin has not saved yet stay as he left them.
-      setPerson(await api.adminGetPerson(userId));
-      onChanged();
-    } catch (err) {
-      setError(refusalText(err));
-    } finally {
-      setBusy(false);
-    }
   };
 
   // The dialog draws its note inside one paragraph, so the lines are spans.
@@ -214,37 +191,6 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant, o
           }}
         />
         {editable && person.accountant && !fullAdmin && <p className="muted permission-hint">{t.personFullBlockedByAccountant}</p>}
-      </div>
-
-      <div className="card permission-card">
-        <h3>{t.personAccountantTitle}</h3>
-        <p className="person-row-does">
-          {person.accountant ? (agentNames ? t.personAccountantOn(agentNames) : t.personAccountantOnNoAgents) : t.personAccountantOff}{' '}
-          {person.accountant && onOpenAccountant && (
-            <button className="link-button" onClick={() => onOpenAccountant(person.email)}>
-              {t.permissionsOpenAccountant}
-            </button>
-          )}
-        </p>
-        {editable && (
-          <div className="permission-controls">
-            {person.accountant ? (
-              <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setConfirmingDeactivate(true)}>
-                {t.permissionsDeactivate}
-              </button>
-            ) : (
-              <button
-                className="btn btn-small"
-                disabled={busy || wasFull || fullAdmin}
-                title={wasFull || fullAdmin ? t.personAccountantBlockedByFull : undefined}
-                onClick={() => void setAccountant(() => api.adminAddToWhitelist(person.email, person.name ?? undefined, person.hebrewName ?? undefined))}
-              >
-                {t.permissionsActivate}
-              </button>
-            )}
-            {person.accountant && <span className="muted permission-hint">{t.permissionsAgentsHint}</span>}
-          </div>
-        )}
       </div>
 
       {editable && (
@@ -342,17 +288,6 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant, o
           danger={pendingSave.removed.length > 0 || pendingSave.fromFull}
           onConfirm={() => void send()}
           onClose={() => setPendingSave(null)}
-        />
-      )}
-
-      {confirmingDeactivate && (
-        <ConfirmModal
-          title={t.permissionsConfirmTitle}
-          note={t.permissionsConfirmDeactivate(person.email)}
-          confirmLabel={t.permissionsConfirm}
-          danger
-          onConfirm={() => void setAccountant(() => api.adminRemoveFromWhitelist(person.email))}
-          onClose={() => setConfirmingDeactivate(false)}
         />
       )}
     </section>

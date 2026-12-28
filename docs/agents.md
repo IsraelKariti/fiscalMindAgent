@@ -1738,8 +1738,9 @@ admin" count and the changes of a person's access stay with full admins
   card per person with a line per kind of access; `GET /api/admin/people`
   (`peopleAdmin.ts`, list built by the pure `peopleList.ts`). A card opens
   **the page of the person** (`#/permissions/<userId>`, `AdminPerson.tsx`):
-  the full admin switch, the accountant account, and a switch per row, a card
-  per group. The web app reads the list of rows from
+  the full admin switch and a switch per row, a card per group. The page
+  holds permissions only: an accountant account is activated and deactivated
+  on the accountants screen. The web app reads the list of rows from
   `GET /api/admin/permissions/catalog`. A switch follows `requires` on the
   client (`admin/permissionSwitches.ts`, pure,
   `tests/permissionSwitches.test.ts`), two shortcuts fill the switches, and
@@ -1749,7 +1750,7 @@ admin" count and the changes of a person's access stay with full admins
   person is added by email with `POST /api/admin/people` (an invited users
   row carries the rows until the first sign-in). He may be added with no
   access at all, and adding never creates an accountant account: that is the
-  activation, a step of its own on his page. Both routes are
+  activation, a step of its own on the accountants screen. Both routes are
   `requireFullAdmin`. A save that gives a row or the full level is audited as
   critical (`admin.permissions_set`) and alerts the full admins; one that only
   takes rows away is a warning. Nobody changes his own access, and the last

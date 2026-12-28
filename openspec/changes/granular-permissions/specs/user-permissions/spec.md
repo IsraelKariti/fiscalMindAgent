@@ -66,13 +66,13 @@ A person who holds the permission to see this screen and is not a full admin SHA
 - **THEN** he sees every card, and on the page every row with its state, and no control that changes a person's access
 
 ### Requirement: A full admin changes a person's access on the person's page
-Every person SHALL have a page of his own. The page SHALL show the person's name, email address and whether he signed in, the control of the full admin level, the control of the accountant account, and every admin permission as a row of its own. The rows SHALL be in groups: the screens, "view as", what the person reads in a workspace under "view as", the actions in a workspace under "view as", and the actions of the admin dashboard, grouped by the screen they are on. Each row SHALL show the Hebrew name of the permission, one sentence that says what it allows, and a switch.
+Every person SHALL have a page of his own. The page SHALL show the person's name, email address and whether he signed in, the control of the full admin level, and every admin permission as a row of its own. The page SHALL hold permissions only: it SHALL have no control that activates or deactivates an accountant account. The rows SHALL be in groups: the screens, "view as", what the person reads in a workspace under "view as", the actions in a workspace under "view as", and the actions of the admin dashboard, grouped by the screen they are on. Each row SHALL show the Hebrew name of the permission, one sentence that says what it allows, and a switch.
 
 A full admin SHALL be able to switch each row on or off on its own, and SHALL save all the changes of the page with one control. The page SHALL have two shortcuts: one that switches on every screen row, the "view as" row and every reading row ("sees everything, changes nothing"), and one that switches every row off. For a full admin the rows SHALL be shown as all on and not changeable one by one.
 
-On the same page a full admin SHALL be able to make the person a full admin or take that away, and to activate or deactivate the accountant account. Activating from this page SHALL do exactly what activating from the accountants screen does, and deactivating SHALL keep the person's data, as today. Which agent types an accountant has, and the staff list of an accountant, SHALL NOT be changed from this page: it links to the screen where they are changed.
+On the same page a full admin SHALL be able to make the person a full admin or take that away. An accountant account, the agent types an accountant has, and the staff list of an accountant SHALL NOT be changed from this page: an accountant account is activated and deactivated on the accountants screen, as before this change.
 
-A full admin SHALL be able to add a person by email address and choose his access: no access yet (the choice the form starts with), every reading permission, or the full admin level. A person added this way who has not signed in yet SHALL get the chosen access at his first sign-in with that address. Adding a person SHALL NOT create an accountant account: the form has no control for it, and the account is activated only by its own step, on the person's page or on the accountants screen. A limited admin who has an activated accountant account SHALL use his own workspace in full, whatever permissions he holds.
+A full admin SHALL be able to add a person by email address and choose his access: no access yet (the choice the form starts with), every reading permission, or the full admin level. A person added this way who has not signed in yet SHALL get the chosen access at his first sign-in with that address. Adding a person SHALL NOT create an accountant account: the form has no control for it, and the account is activated only by its own step on the accountants screen. A limited admin who has an activated accountant account SHALL use his own workspace in full, whatever permissions he holds.
 
 A change SHALL take effect on the person's next request, without a new sign-in.
 
@@ -108,8 +108,12 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 - **WHEN** a full admin adds a person with any starting point
 - **THEN** no accountant account is created for that address
 
+#### Scenario: The page of a person has no accountant account control
+- **WHEN** a full admin opens the page of a person who has no accountant account
+- **THEN** the page shows the full admin switch and the permission rows, and no button that activates an accountant account
+
 #### Scenario: An admin who later gets an accountant account
-- **WHEN** a full admin activates the accountant account of a limited admin who holds one permission only
+- **WHEN** a full admin adds the address of a limited admin who holds one permission only on the accountants screen
 - **THEN** that person works in his own workspace in full: he adds clients, changes his settings and pauses his conversations, and his admin permissions limit only what he does in the admin panel and under "view as"
 
 #### Scenario: A limited admin tries to change access

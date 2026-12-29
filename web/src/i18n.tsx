@@ -421,13 +421,13 @@ const he = {
   // The tab of the permissions with no picture: two groups, and for each row in plain words what it reveals or allows.
   // A change of a column of a data page (docs/analysis-data.md) also changes its lines here.
   personUndrawn: {
-    dataTitle: 'נתונים לניתוח',
+    dataTitle: 'הרשאות ניתוח',
     dataIntro:
       'להרשאות האלה אין מסך. מי שמחזיק בהן יכול לבקש מהשרת טבלאות של נתונים, ישירות מהדפדפן שלו. כך עובד גם עוזר AI בדפדפן, כמו Claude: הוא שולח בקשות בשם האדם, ומקבל רק את מה שהאדם רשאי לקבל. הטבלאות מחזירות מזהים, מצבים, תאריכים ומספרים. הן אף פעם לא מחזירות שם, טלפון, אימייל, תוכן של הודעה או שם של קובץ. הן לקריאה בלבד: אי אפשר לשנות דרכן דבר.',
     dataWarning:
       'שימו לב: גם בלי שמות, זה לא אנונימי. מזהה של לקוח יחד עם התאריכים והמסמכים שלו מתאר אדם אחד. מי שמחזיק גם בהרשאה שמראה שמות, למשל מסך רואי החשבון, יכול לדעת מי הלקוח.',
-    otherTitle: 'הרשאות אחרות שאין להן כפתור בהעתק',
-    otherIntro: 'ההרשאות האלה אינן טבלאות נתונים. לכל אחת כתוב מה היא מתירה, ולמה אין לה כפתור בהעתק של האפליקציה.',
+    otherTitle: 'הרשאות אחרות',
+    otherIntro: 'להרשאות האלה אין כפתור בהעתק של האפליקציה, והן אינן טבלאות נתונים. לכל אחת כתוב מה היא מתירה, ולמה אין לה כפתור בהעתק של האפליקציה.',
     labels: { shows: 'מה זה מגלה', hides: 'מה זה לא מגלה', allows: 'מה זה מתיר', why: 'למה אין לה כפתור' },
     // The server addresses the permission opens (web/src/sample/undrawnAddresses.ts).
     addressLabel: (count: number) => (count === 1 ? 'הכתובת בשרת' : 'הכתובות בשרת'),

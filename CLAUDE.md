@@ -403,8 +403,8 @@ invariants:
   `<Gate permission="<key>">` (`web/src/agents/Gate.tsx`), and a new tab names
   its key in its tab table. To draw a permission there, its screen gets
   fictional answers in `web/src/sample/fixtures/` and its key an entry in
-  `web/src/sample/drawn/`; without them it is a switch under the button
-  "permissions with no picture". Fictional data is invented: no real person, address or
+  `web/src/sample/drawn/`; without them it is a card with a switch in the tab
+  "other permissions" ("הרשאות אחרות"). Fictional data is invented: no real person, address or
   phone number. `tests/drawnPermissions.test.ts` and
   `npm run check:permission-sample` fail for a listed key the sample does not
   show.

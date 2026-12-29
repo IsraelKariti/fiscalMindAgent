@@ -9393,6 +9393,11 @@ div.llm-query-item > .llm-query-item-text {
   background: var(--surface-raised);
 }
 
+/* The text takes the whole width of the card, so a line of addresses is not cut at the width of the sentences above it. */
+.perm-sample-rows .person-row-text {
+  flex: 1;
+}
+
 .perm-sample-rows .person-row-name {
   font-size: 16px;
   margin-bottom: 4px;

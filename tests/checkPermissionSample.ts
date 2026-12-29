@@ -212,28 +212,35 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   await frame.locator('[data-permission="screen.accountants"].perm-held').first().waitFor({ timeout: 10000 });
   await frame.locator('[data-permission="screen.audit"].perm-off').first().waitFor({ timeout: 10000 });
 
-  // The third button of the card shows exactly the permissions the sample does not draw, in place of the sample.
-  await page.locator('.perm-sample-sides button').nth(2).click();
-  await page.locator('.perm-sample-rows').waitFor({ timeout: 8000 });
-  if (await page.locator('iframe.perm-sample-frame').isVisible()) fail('person page: the sample is still shown next to the rows of the permissions with no picture');
-  if (await page.locator('.perm-sample-bar').isVisible()) fail('person page: the bar of the open tab is still shown next to the rows of the permissions with no picture');
-  if ((await page.locator('.person-section-top').count()) > 0) fail('person page: the rows of the permissions with no picture are still a box of their own');
-  const boxNames = await page.locator('.perm-sample-rows .person-row-name').allTextContents();
-  // The analysis data rows come first, as a group of their own, then the rest; inside a group the order is the order of the list.
+  // After the two tabs of the sample come two tabs of cards, in place of the sample: the analysis permissions (the
+  // `data.*` rows, each a table read from the server), then the other permissions the sample does not draw.
   const undrawn = PERMISSIONS.filter((row) => !(row.key in DRAWN_PERMISSIONS));
-  const wantNames = [...undrawn.filter((row) => row.key.startsWith('data.')), ...undrawn.filter((row) => !row.key.startsWith('data.'))].map((row) => row.nameHe);
-  // Every row says in plain words what it reveals or allows.
-  const rowCount = await page.locator('.perm-sample-rows .person-row').count();
-  const explained = await page.locator('.perm-sample-rows .person-row:has(.person-row-note)').count();
-  // Every row is a card of its own and names the server addresses it opens.
-  const withAddress = await page.locator('.perm-sample-rows .person-row:has(.person-row-addresses code)').count();
-  if (withAddress !== rowCount) fail(`person page: ${rowCount - withAddress} of the permissions with no picture name no server address`);
-  if (explained !== rowCount) fail(`person page: ${rowCount - explained} of the permissions with no picture have no plain explanation`);
-  if ((await page.locator('.perm-sample-rows-data .person-row').count()) !== undrawn.filter((row) => row.key.startsWith('data.')).length) fail('person page: the analysis data rows are not a group of their own');
-  if (boxNames.length !== wantNames.length || wantNames.some((name, i) => boxNames[i] !== name)) fail(`person page: the box shows ${boxNames.length} rows, and ${wantNames.length} permissions are not drawn`);
   for (const key of Object.keys(DRAWN_PERMISSIONS)) if (key.startsWith('data.')) fail(`${key}: an analysis data permission is listed as drawn`);
-  // The picture is of the rows themselves: the tab is longer than one screen.
-  if (shots) await page.locator('.perm-sample-rows').screenshot({ path: join(shots, 'person-page-rows.png') });
+  if ((await page.locator('.perm-sample-sides button').count()) !== 4) fail('person page: the sample card does not have four tabs (two of the sample, two of cards)');
+  for (const group of ['data', 'other'] as const) {
+    await page.locator(`.perm-sample-sides button[data-rows="${group}"]`).click();
+    await page.locator(`.perm-sample-rows-${group}`).waitFor({ timeout: 8000 });
+    if (await page.locator('iframe.perm-sample-frame').isVisible()) fail(`person page: the sample is still shown next to the cards of the tab "${group}"`);
+    if (await page.locator('.perm-sample-bar').isVisible()) fail(`person page: the bar of the open tab is still shown next to the cards of the tab "${group}"`);
+    if ((await page.locator('.person-section-top').count()) > 0) fail('person page: the permissions with no picture are still a box of their own');
+    if ((await page.locator('.perm-sample-sides button[aria-selected="true"]').count()) !== 1) fail(`person page: with the tab "${group}" open, not exactly one tab is marked as open`);
+    // The tab holds exactly the permissions of its group, in the order of the list.
+    const wantNames = undrawn.filter((row) => (row.key.startsWith('data.') ? 'data' : 'other') === group).map((row) => row.nameHe);
+    const boxNames = await page.locator('.perm-sample-rows .person-row-name').allTextContents();
+    if (boxNames.length !== wantNames.length || wantNames.some((name, i) => boxNames[i] !== name)) fail(`person page: the tab "${group}" shows ${boxNames.length} cards, and ${wantNames.length} permissions belong to it`);
+    // Every card says in plain words what it reveals or allows, and names the server addresses it opens.
+    const rowCount = await page.locator('.perm-sample-rows .person-row').count();
+    const explained = await page.locator('.perm-sample-rows .person-row:has(.person-row-note)').count();
+    const withAddress = await page.locator('.perm-sample-rows .person-row:has(.person-row-addresses code)').count();
+    if (explained !== rowCount) fail(`person page: ${rowCount - explained} cards of the tab "${group}" have no plain explanation`);
+    if (withAddress !== rowCount) fail(`person page: ${rowCount - withAddress} cards of the tab "${group}" name no server address`);
+    // The analysis tab holds only addresses of the data pages, and the other tab none of them.
+    const addresses = await page.locator('.perm-sample-rows .person-row-addresses code').allTextContents();
+    const ofData = addresses.filter((address) => address.includes('/api/admin/analysis-data/')).length;
+    if (ofData !== (group === 'data' ? addresses.length : 0)) fail(`person page: the tab "${group}" mixes the addresses of the data pages with other addresses`);
+    // The picture is of the tabs with the cards: the tab can be longer than one screen.
+    if (shots) await page.locator('.perm-sample-book').screenshot({ path: join(shots, `person-page-rows-${group}.png`) });
+  }
   // Back to the sample: it is where it was, on the accountants tab.
   await page.locator('.perm-sample-sides button').first().click();
   await page.locator('iframe.perm-sample-frame').waitFor({ state: 'visible', timeout: 8000 });

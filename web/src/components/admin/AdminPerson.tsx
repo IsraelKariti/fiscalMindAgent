@@ -297,16 +297,17 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
           fullAdmin={fullAdmin}
           editable={editable}
           onToggle={toggle}
-          rowsPane={
-            boxRows.length > 0 ? (
-              <div className="perm-sample-rows">
-                {/* Two groups: the analysis data (tables a person or his AI assistant reads from the server), then the rest. Each row says in plain words what it reveals or allows. */}
-                {(['data', 'other'] as const).map((group) => {
-                  const groupRows = boxRows.filter((row) => (row.key.startsWith('data.') ? 'data' : 'other') === group);
-                  if (groupRows.length === 0) return null;
-                  return (
-                    <section key={group} className={`person-rows perm-sample-rows-group perm-sample-rows-${group}`}>
-                      <h4>{group === 'data' ? t.personUndrawn.dataTitle : t.personUndrawn.otherTitle}</h4>
+          // Two tabs of cards: the analysis data (tables a person or his AI assistant reads from the server), then the rest. Each card says in plain words what it reveals or allows.
+          rowPanes={(['data', 'other'] as const).flatMap((group) => {
+            const groupRows = boxRows.filter((row) => (row.key.startsWith('data.') ? 'data' : 'other') === group);
+            if (groupRows.length === 0) return [];
+            return [
+              {
+                key: group,
+                title: group === 'data' ? t.personUndrawn.dataTitle : t.personUndrawn.otherTitle,
+                pane: (
+                  <div className="perm-sample-rows">
+                    <section className={`person-rows perm-sample-rows-group perm-sample-rows-${group}`}>
                       <p className="muted permission-hint">{group === 'data' ? t.personUndrawn.dataIntro : t.personUndrawn.otherIntro}</p>
                       {group === 'data' && <p className="permission-hint perm-sample-rows-warning">{t.personUndrawn.dataWarning}</p>}
                       {groupRows.map((row) => (
@@ -322,11 +323,11 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
                         />
                       ))}
                     </section>
-                  );
-                })}
-              </div>
-            ) : null
-          }
+                  </div>
+                ),
+              },
+            ];
+          })}
         />
       )}
 

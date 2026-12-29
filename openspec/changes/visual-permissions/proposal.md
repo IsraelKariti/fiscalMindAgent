@@ -13,7 +13,7 @@ The owner wants to see it: a copy of the real app with fictional data, where he 
 - A permission the person holds keeps its real look and gets a frame in the purple of the app. A permission he does not hold is grey with a broken line (in the real app he would not see it). The open tab gets a green frame. The tabs use the same two marks.
 - A line shows the sentence of the permission under the pointer, and which permissions go on with it.
 - A switch above the sample moves between the admin dashboard and the account of a fictional accountant, so the "view as" permission, the reading permissions and the workspace actions are given the same way.
-- A permission with nothing to show (the four analysis data permissions, and any permission the sample does not draw yet) stays a row with a switch. A third button next to the two buttons of the sample shows these rows in place of the sample.
+- A permission with nothing to show (the four analysis data permissions, and any permission the sample does not draw yet) stays a row with a switch. Two tabs next to the two tabs of the sample show these rows as cards in place of the sample: "הרשאות ניתוח" for the analysis data permissions and "הרשאות אחרות" for the rest.
 - The rules of the page do not change: a permission switches on the permissions it needs and off the ones that need it, every change is saved at once, the warning dialog and the three access level buttons stay, a full admin is shown as holding everything, and a person who only holds the permissions screen sees the marks and changes nothing.
 - The sample is the app's own screens with fictional data, not drawings made by hand, so it keeps looking like the real app when a screen changes.
 

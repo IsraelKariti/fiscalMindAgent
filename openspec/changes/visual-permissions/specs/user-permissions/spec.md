@@ -52,8 +52,8 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 - **THEN** the page shows the sample of the app with the tab of that screen marked as held and every other tab marked as not held, no group box of rows, and the button "הרשאות בלי תמונה" next to the two buttons of the sample
 
 #### Scenario: The groups open and close
-- **WHEN** he presses the button "הרשאות בלי תמונה"
-- **THEN** the rows with their switches take the place of the sample, among them the four analysis data rows, a switch he presses is saved without leaving the rows, and a press on "לוח הניהול" shows the sample again
+- **WHEN** he presses the tab "הרשאות ניתוח" or the tab "הרשאות אחרות"
+- **THEN** the cards of that tab with their switches take the place of the sample, the four analysis data permissions in the first tab and the other permissions with no picture in the second, a switch he presses is saved without leaving the tab, and a press on "לוח הניהול" shows the sample again
 
 #### Scenario: Rows chosen one by one
 - **WHEN** a person holds the four rows of the owner's example
@@ -105,7 +105,7 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 
 #### Scenario: The page of a person has no accountant account control
 - **WHEN** a full admin opens the page of an admin who has no accountant account
-- **THEN** the page shows the three access level buttons, the sample with its button of the permissions with no picture, and no button that activates an accountant account
+- **THEN** the page shows the three access level buttons, the sample with its two tabs of the permissions with no picture, and no button that activates an accountant account
 
 #### Scenario: An admin who later gets an accountant account
 - **WHEN** a full admin adds the address of a limited admin who holds one permission only on the accountants screen

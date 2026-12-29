@@ -1777,9 +1777,9 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
   admin; "sees everything, changes
   nothing"; "full admin"), each of which sets every row at once and none of
   which is drawn as chosen (the one that would change nothing is disabled),
-  the sample of the app (see the next point), whose third button "הרשאות בלי תמונה"
-  shows, in place of the sample, a switch for every row the sample does not
-  draw, and a "remove admin" button,
+  the sample of the app (see the next point), whose tabs "הרשאות ניתוח" and "הרשאות אחרות"
+  show, in place of the sample, a card with a switch for every row the
+  sample does not draw, and a "remove admin" button,
   which takes every row with it. The page holds permissions only: an accountant
   account is activated and deactivated on the accountants screen. The web app reads the list of rows from
   `GET /api/admin/permissions/catalog`. A switch follows `requires` on the
@@ -1840,8 +1840,9 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
     place or part is shown. A permission that is not listed is a row of the
     box: the four `data.*` rows, a control inside a dialog
     (`see.fetch_evidence`), a control no agent type shows (`ws.client.add`),
-    and every new permission until its screen is drawn. The box shows the
-    `data.*` rows as a group of their own, and each row says in plain Hebrew
+    and every new permission until its screen is drawn. On the page they
+    are two tabs of cards after the two tabs of the sample: "הרשאות ניתוח"
+    (the `data.*` rows) and "הרשאות אחרות" (the rest). Each card says in plain Hebrew
     what it reveals or allows (`personUndrawn` in `web/src/i18n.tsx`); a
     change of a column of a data page also changes its lines there. Each row
     is a card that names the server addresses its permission opens
@@ -1862,7 +1863,7 @@ shown, and its request sent, only when `can('<its key>')` is true: the control
 is wrapped in `<Gate permission="<its key>">`, a tab names its key in its tab
 table. To draw it in the sample of the app, its screen gets fictional answers
 in `web/src/sample/fixtures/` and its key an entry in `web/src/sample/drawn/`;
-without them it is a switch under the button "הרשאות בלי תמונה".
+without them it is a card with a switch in the tab "הרשאות אחרות".
 
 ## Adding an agent type (checklist)
 

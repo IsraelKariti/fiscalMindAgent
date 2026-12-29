@@ -17,8 +17,15 @@ interface Props {
   editable: boolean;
   /** Switches one permission by the rules of the page: it saves, and asks first when other permissions go off with it. */
   onToggle: (key: string) => void;
-  /** The rows of the permissions the sample does not draw: the third view of the card. Null when every permission is drawn. */
-  rowsPane: ReactNode;
+  /** The permissions the sample does not draw, as tabs of cards after the two tabs of the sample: one tab per group. Empty when every permission is drawn. */
+  rowPanes: readonly RowPane[];
+}
+
+/** One tab of cards of the sample card: its key, the label of its tab and its content. */
+export interface RowPane {
+  key: string;
+  title: string;
+  pane: ReactNode;
 }
 
 /** The account side is offered once the sample draws something of it. */
@@ -32,7 +39,7 @@ const ACCOUNT_DRAWN = Object.values(DRAWN_PERMISSIONS).some((drawn) => sideOfHas
  * that a permission decides is itself the control. The frame only shows and
  * reports; the page keeps the access and saves it.
  */
-export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onToggle, rowsPane }: Props) {
+export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onToggle, rowPanes }: Props) {
   const { t } = useT();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -44,8 +51,10 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
   const [picked, setPicked] = useState<string | null>(null);
   const [height, setHeight] = useState(640);
   /** What the card shows: the sample of the app, or the rows of the permissions with no picture. */
-  const [view, setView] = useState<'sample' | 'rows'>('sample');
-  const showRows = view === 'rows' && rowsPane != null;
+  // 'sample', or the key of the open tab of cards.
+  const [view, setView] = useState<string>('sample');
+  const rowPane = rowPanes.find((pane) => pane.key === view) ?? null;
+  const showRows = rowPane != null;
   const showRowsRef = useRef(showRows);
   showRowsRef.current = showRows;
 
@@ -150,8 +159,8 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
       <p className="muted permission-hint">{t.personSampleNote}</p>
 
       <div className="perm-sample-book">
-        {/* Three tabs of one box: the open one is joined to the box under it. */}
-        {(ACCOUNT_DRAWN || rowsPane != null) && (
+        {/* The tabs of one box: the open one is joined to the box under it. */}
+        {(ACCOUNT_DRAWN || rowPanes.length > 0) && (
           <div className="perm-sample-sides" role="tablist" aria-label={t.personSampleSideLabel}>
             {(ACCOUNT_DRAWN ? (['admin', 'account'] as const) : (['admin'] as const)).map((side) => {
               const open = !showRows && place?.side === side;
@@ -171,12 +180,20 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
                 </button>
               );
             })}
-            {/* The permissions the sample does not draw: rows with switches, in place of the sample. */}
-            {rowsPane != null && (
-              <button type="button" role="tab" className={`perm-sample-tab ${showRows ? 'active' : ''}`} aria-selected={showRows} onClick={() => setView('rows')}>
-                {t.personBoxTitle}
+            {/* The permissions the sample does not draw: a tab of cards with switches per group, in place of the sample. */}
+            {rowPanes.map((pane) => (
+              <button
+                key={pane.key}
+                type="button"
+                role="tab"
+                className={`perm-sample-tab ${rowPane?.key === pane.key ? 'active' : ''}`}
+                aria-selected={rowPane?.key === pane.key}
+                data-rows={pane.key}
+                onClick={() => setView(pane.key)}
+              >
+                {pane.title}
               </button>
-            )}
+            ))}
           </div>
         )}
 
@@ -224,7 +241,7 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
             </p>
           </div>
 
-          {showRows && rowsPane}
+          {rowPane?.pane}
           {/* The frame stays loaded while the rows are shown, so the sample is where the admin left it. */}
           <iframe ref={frameRef} className="perm-sample-frame" title={t.personSampleFrameTitle} src={`${SAMPLE_PATH}${SIDE_HASH.admin}`} scrolling="no" style={{ height }} hidden={showRows} />
         </div>

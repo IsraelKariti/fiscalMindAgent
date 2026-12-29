@@ -21,6 +21,10 @@
  * one group of screens (a file of web/src/sample/drawn/) and skips part 2;
  * `--dist <folder>` builds the web app into that folder and serves it from
  * there, so two walks can run at the same time; `--page-only` skips part 1.
+ *
+ * The file is in tests/, not in scripts/: the server image builds scripts/
+ * (`tsc -p .` in the Dockerfile) without the web folder, and this file imports
+ * from it. In scripts/ it broke the image build, and so every deploy.
  */
 import { spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';

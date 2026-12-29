@@ -18,8 +18,10 @@ export interface SampleState {
   editable: boolean;
   /** The Hebrew name of each permission, from the list of the server. */
   names: Readonly<Record<string, string>>;
-  /** A part of the sample was pressed: the page switches its permission. */
-  toggle: (key: string) => void;
+  /** The permission the bar above the sample speaks of because its part was pressed; null when the bar speaks of the open tab. */
+  picked: string | null;
+  /** A part of the sample was pressed: the bar of the page now speaks of its permission. Null: a tab was pressed, the bar speaks of the open tab again. A press never gives or takes a permission. */
+  pick: (key: string | null) => void;
   /** The permission under the pointer; null when the pointer left it. */
   hover: (key: string | null) => void;
   /** The permission under keyboard focus; null when the focus left it. */

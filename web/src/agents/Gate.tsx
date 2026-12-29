@@ -2,7 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type ReactNode, type SyntheticEv
 import { useT } from '../i18n';
 import { useSample, type SampleState } from '../sample/sampleContext';
 import { useViewer } from './ApiContext';
-import { gateShows, sampleMark, sampleToggles } from './gateRules';
+import { gateShows, sampleMark, samplePicks } from './gateRules';
 
 interface Props {
   /** The permission that shows the element. */
@@ -11,7 +11,8 @@ interface Props {
   anyOf?: readonly string[];
   /**
    * `part` (the default): a button, a list, a card. In the sample a press on it
-   * switches the permission and does not run the element's own action.
+   * picks the permission for the bar above the sample and does not run the
+   * element's own action.
    * `place`: a tab. In the sample a press opens it, and only its mark is drawn.
    */
   kind?: 'part' | 'place';
@@ -30,7 +31,8 @@ interface Props {
  * viewer holds the permission, the same as `can(key) && ...`. In the sample of
  * the app on the page of a person it always renders them, marks them as held
  * or not held by the person of that page, and for a part turns a press into a
- * switch of the permission.
+ * pick: the bar of the page then speaks of the permission, and only its one
+ * button gives or takes it.
  */
 export function Gate({ permission, anyOf, kind = 'part', shownAlways = false, children }: Props) {
   const { can } = useViewer();
@@ -50,7 +52,8 @@ function SampleGate({ permission, kind, sample, children }: { permission?: strin
   const { t } = useT();
   const ref = useRef<HTMLSpanElement>(null);
   const mark = sampleMark(sample.held, sample.fullAdmin, permission);
-  const toggles = sampleToggles(kind, sample.editable, sample.fullAdmin, permission);
+  const picks = samplePicks(kind, permission);
+  const picked = permission !== undefined && sample.picked === permission;
   const label = permission ? `${sample.names[permission] ?? permission}: ${mark === 'held' ? t.sampleHeld : t.sampleNotHeld}` : '';
 
   // The wrapper has no box of its own (display: contents), so the marks, the
@@ -63,7 +66,7 @@ function SampleGate({ permission, kind, sample, children }: { permission?: strin
       if (!(el instanceof HTMLElement) || el.classList.contains('perm-gate')) continue;
       el.title = label;
       if (kind !== 'part') continue;
-      el.setAttribute('aria-pressed', mark === 'held' ? 'true' : 'false');
+      el.setAttribute('aria-pressed', picked ? 'true' : 'false');
       if (!el.matches(NATIVE_FOCUS)) {
         el.tabIndex = 0;
         el.setAttribute('role', 'button');
@@ -80,7 +83,11 @@ function SampleGate({ permission, kind, sample, children }: { permission?: strin
     if (!own(event)) return;
     event.preventDefault();
     event.stopPropagation();
-    if (toggles && permission) sample.toggle(permission);
+    if (picks && permission) sample.pick(permission);
+  };
+  // A press on a tab opens it as in the app, and the bar speaks of the open tab again.
+  const openPlace = (event: SyntheticEvent) => {
+    if (own(event)) sample.pick(null);
   };
   const keyPress = (event: KeyboardEvent) => {
     // Enter or space on an element this gate made focusable. A real button turns the key into a click itself.
@@ -99,12 +106,12 @@ function SampleGate({ permission, kind, sample, children }: { permission?: strin
   return (
     <span
       ref={ref}
-      className={`perm-gate perm-${kind} perm-${mark}`}
+      className={`perm-gate perm-${kind} perm-${mark}${picked ? ' perm-picked' : ''}`}
       style={{ display: 'contents' }}
       data-permission={permission}
       // A list of choices opens when the mouse goes down, before the press: stop it there too.
       onMouseDownCapture={part ? (event) => own(event) && event.preventDefault() : undefined}
-      onClickCapture={part ? press : undefined}
+      onClickCapture={part ? press : kind === 'place' ? openPlace : undefined}
       onSubmitCapture={part ? press : undefined}
       onKeyDownCapture={part ? keyPress : undefined}
       onMouseOver={permission ? point : undefined}

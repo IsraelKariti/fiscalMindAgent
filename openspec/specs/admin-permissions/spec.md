@@ -7,7 +7,9 @@ Defines the list of separate admin permissions, what each one allows, and how th
 ## Requirements
 
 ### Requirement: Admin access is a set of separate permissions
-Admin access of a person who is not a full admin SHALL be a set of permissions. Each permission SHALL be granted or not granted on its own, so two people can hold different combinations. A person who is not a full admin and holds at least one permission is a limited admin. A full admin SHALL hold every permission, always.
+Admin access of a person who is not a full admin SHALL be a set of permissions. Each permission SHALL be granted or not granted on its own, so two people can hold different combinations. A person who was made an admin and is not a full admin is a limited admin, whether he holds permissions or none. A person who was not made an admin SHALL hold no permission. A full admin SHALL hold every permission, always.
+
+A limited admin who holds no permission SHALL be able to open the admin panel and nothing in it: no screen, no "view as", and no action.
 
 Each permission SHALL have a fixed key, a Hebrew name and one Hebrew sentence that says what it allows. The keys SHALL NOT change once stored.
 
@@ -20,6 +22,10 @@ The permissions SHALL be exactly the rows of the six groups below: screens, "vie
 #### Scenario: A full admin
 - **WHEN** a full admin opens any screen or does any action
 - **THEN** it is allowed, with no row granted to him one by one
+
+#### Scenario: An admin with no permission
+- **WHEN** a person who was made an admin and holds no permission asks for the data of any admin screen, or tries to view as an accountant
+- **THEN** the server refuses the request, and the admin panel shows him the page that says he has no screen to open
 
 ### Requirement: A screen permission opens one admin screen
 Each admin screen SHALL have one permission. A person who holds it SHALL see the screen in the navigation and SHALL be able to read everything on it. A person who does not hold it SHALL NOT see it in the navigation, and the server SHALL refuse the data of that screen.

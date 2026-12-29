@@ -218,6 +218,11 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   // The bar is above the frame, and the frame shows no scroll bar of its own.
   await press(frame.locator('[data-permission="screen.accountants"].perm-place > *').first());
   await page.locator('.perm-sample-bar-name', { hasText: PERMISSIONS.find((row) => row.key === 'screen.accountants')!.nameHe }).waitFor({ timeout: 8000 });
+  // The line under the bar names the tab while the pointer is on it, and nothing after the pointer left the sample.
+  await frame.locator('[data-permission="screen.accountants"].perm-place > *').first().hover();
+  await page.locator('.perm-sample-line strong').waitFor({ timeout: 8000 });
+  await page.locator('.perm-sample-sides').hover();
+  await page.locator('.perm-sample-line strong').waitFor({ state: 'detached', timeout: 8000 }).catch(() => fail('person page: the line still names a permission after the pointer left the sample'));
   // Measured lower down the page: the bar scrolls with the page and never covers the sample.
   await page.locator('.admin-main').evaluate((el) => el.scrollTo(0, 500));
   const barBottom = await page.locator('.perm-sample-bar').evaluate((el) => el.getBoundingClientRect().bottom);

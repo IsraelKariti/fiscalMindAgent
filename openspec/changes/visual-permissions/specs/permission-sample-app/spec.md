@@ -53,7 +53,7 @@ Every button, link, list, chip, card or tab content that a permission shows or h
 
 A part the person holds SHALL keep its real look and get the green frame; a part he does not hold SHALL be grey with a broken line. When one permission decides several parts, every one of them SHALL carry the mark and switch it.
 
-The page SHALL show the Hebrew name and the sentence of the permission of the part under the pointer, under keyboard focus, or pressed last, and SHALL name the permissions that go on together with it. Every control of the sample SHALL be reachable and pressable with the keyboard, and SHALL say its permission and its state to a screen reader.
+The page SHALL show the Hebrew name and the sentence of the permission of the part under the pointer or under keyboard focus, and SHALL name the permissions that go on together with it. When the pointer and the keyboard focus are on no place and no part, the page SHALL name no permission there, also right after a press. Every control of the sample SHALL be reachable and pressable with the keyboard, and SHALL say its permission and its state to a screen reader.
 
 #### Scenario: The add button
 - **WHEN** a full admin presses the "+ הוספה" button of the accountants screen in the sample, for a person who holds that screen and not the permission to add an accountant

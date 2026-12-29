@@ -89,6 +89,10 @@ function SampleGate({ permission, kind, sample, children }: { permission?: strin
   const point = (event: SyntheticEvent) => {
     if (permission && own(event)) sample.hover(permission);
   };
+  // Only focus that came from the keyboard counts: a press with the mouse also moves the focus, and it stays after the pointer left.
+  const focus = (event: SyntheticEvent) => {
+    if (permission && own(event) && event.target instanceof HTMLElement && event.target.matches(':focus-visible')) sample.focus(permission);
+  };
   // A gate of several permissions is drawn as it is: it catches nothing.
   const part = kind === 'part' && permission !== undefined;
 
@@ -105,7 +109,8 @@ function SampleGate({ permission, kind, sample, children }: { permission?: strin
       onKeyDownCapture={part ? keyPress : undefined}
       onMouseOver={permission ? point : undefined}
       onMouseLeave={permission ? () => sample.hover(null) : undefined}
-      onFocusCapture={permission ? point : undefined}
+      onFocusCapture={permission ? focus : undefined}
+      onBlurCapture={permission ? () => sample.focus(null) : undefined}
     >
       {children}
     </span>

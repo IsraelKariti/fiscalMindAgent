@@ -37,7 +37,6 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
   const [readyCount, setReadyCount] = useState(0);
   const [place, setPlace] = useState<{ key: string; side: SampleSide } | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [pressed, setPressed] = useState<string | null>(null);
   const [height, setHeight] = useState(640);
   const onToggleRef = useRef(onToggle);
   onToggleRef.current = onToggle;
@@ -61,7 +60,6 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
           setReadyCount((count) => count + 1);
           break;
         case 'fm-sample-toggle':
-          setPressed(message.key);
           // A press changes nothing for a full admin, or for a viewer who may not change this person's access.
           if (!lockedRef.current) onToggleRef.current(message.key);
           break;
@@ -117,8 +115,8 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
   const placeRow = place ? byKey.get(place.key) : undefined;
   const placeHeld = place ? has(place.key) : false;
 
-  // The line under the bar: the part under the pointer, or the one pressed last.
-  const lineKey = hovered ?? pressed;
+  // The line under the bar: the part under the pointer or under keyboard focus. With neither, the line is empty.
+  const lineKey = hovered;
   const lineRow = lineKey ? byKey.get(lineKey) : undefined;
   const together = useMemo(() => {
     if (!lineRow || fullAdmin) return null;
@@ -166,7 +164,6 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
             disabled={!place || !editable || fullAdmin}
             onClick={() => {
               if (!place) return;
-              setPressed(place.key);
               onToggle(place.key);
             }}
           >

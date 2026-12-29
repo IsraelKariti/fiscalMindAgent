@@ -20,8 +20,10 @@ export interface SampleState {
   names: Readonly<Record<string, string>>;
   /** A part of the sample was pressed: the page switches its permission. */
   toggle: (key: string) => void;
-  /** The permission under the pointer or under keyboard focus; null when none. */
+  /** The permission under the pointer; null when the pointer left it. */
   hover: (key: string | null) => void;
+  /** The permission under keyboard focus; null when the focus left it. */
+  focus: (key: string | null) => void;
   /** A screen of the account says which of its tabs is open (the permission of the tab), or null when it closes. */
   openTab: (permission: string | null) => void;
 }

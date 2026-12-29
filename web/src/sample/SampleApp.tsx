@@ -102,15 +102,41 @@ export function SampleApp() {
     document.documentElement.classList.toggle('sample-place-off', !placeHeld);
   }, [placeHeld]);
 
-  const state = useMemo<SampleState>(
-    () => ({
+  // The line of the page names the permission under the pointer, else the one under keyboard focus.
+  // With neither, the line is empty.
+  const pointed = useRef<{ pointer: string | null; focus: string | null }>({ pointer: null, focus: null });
+  const point = useCallback(
+    (next: Partial<{ pointer: string | null; focus: string | null }>) => {
+      const before = pointed.current.pointer ?? pointed.current.focus;
+      pointed.current = { ...pointed.current, ...next };
+      const key = pointed.current.pointer ?? pointed.current.focus;
+      if (key !== before) post({ type: 'fm-sample-hover', key });
+    },
+    [post],
+  );
+  // The pointer is on no marked thing: it moved to a plain part of the screen, or it left the sample.
+  // A marked thing that a screen change removed from under the pointer reports no leave of its own.
+  useEffect(() => {
+    const onOver = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest('.perm-gate[data-permission]')) point({ pointer: null });
+    };
+    const onLeave = () => point({ pointer: null });
+    document.addEventListener('mouseover', onOver);
+    document.documentElement.addEventListener('mouseleave', onLeave);
+    return () => {
+      document.removeEventListener('mouseover', onOver);
+      document.documentElement.removeEventListener('mouseleave', onLeave);
+    };
+  }, [point]);
+  const state = useMemo<SampleState>(() => {
+    return {
       ...shown,
       toggle: (key) => post({ type: 'fm-sample-toggle', key }),
-      hover: (key) => post({ type: 'fm-sample-hover', key }),
+      hover: (key) => point({ pointer: key }),
+      focus: (key) => point({ focus: key }),
       openTab: setOpenTab,
-    }),
-    [shown, post],
-  );
+    };
+  }, [shown, post, point]);
 
   return (
     <SampleContext.Provider value={state}>

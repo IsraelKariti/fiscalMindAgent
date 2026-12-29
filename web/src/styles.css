@@ -9177,16 +9177,11 @@ div.llm-query-item > .llm-query-item-text {
   gap: 12px;
 }
 
-/* The place switch, the bar and the line stay in view while the sample scrolls under them. */
+/* The place switch, the bar and the line sit above the sample and scroll with the page: nothing covers the sample. */
 .perm-sample-top {
-  position: sticky;
-  top: -8px;
-  z-index: 3;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 8px 0;
-  background: var(--surface-solid);
 }
 
 .perm-sample-sides {

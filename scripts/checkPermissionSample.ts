@@ -191,8 +191,7 @@ async function openPersonPage(browser: Browser, origin: string, viewer: 'full' |
 
 /**
  * Presses an element of the frame after bringing it to the middle of the window.
- * Lower down the page the bar stays over the top of the frame, and a press on a
- * tab under it would land on the bar.
+ * The frame is taller than the window, so its element can be outside the view.
  */
 async function press(target: Locator): Promise<void> {
   await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -219,8 +218,8 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   // The bar is above the frame, and the frame shows no scroll bar of its own.
   await press(frame.locator('[data-permission="screen.accountants"].perm-place > *').first());
   await page.locator('.perm-sample-bar-name', { hasText: PERMISSIONS.find((row) => row.key === 'screen.accountants')!.nameHe }).waitFor({ timeout: 8000 });
-  // Measured at the top of the page: lower down the bar stays in view over the sample.
-  await page.locator('.admin-main').evaluate((el) => el.scrollTo(0, 0));
+  // Measured lower down the page: the bar scrolls with the page and never covers the sample.
+  await page.locator('.admin-main').evaluate((el) => el.scrollTo(0, 500));
   const barBottom = await page.locator('.perm-sample-bar').evaluate((el) => el.getBoundingClientRect().bottom);
   const frameTop = await page.locator('iframe.perm-sample-frame').evaluate((el) => el.getBoundingClientRect().top);
   if (barBottom > frameTop) fail('person page: the bar is not above the sample');

@@ -154,7 +154,7 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
           <div className="perm-sample-bar-text">
             <span className="perm-sample-bar-name">
               {placeRow?.nameHe ?? place?.key ?? '…'}
-              {place && <span className={`badge ${placeHeld ? 'badge-success' : 'badge-neutral'}`}>{placeHeld ? t.personSampleHeld : t.personSampleNotHeld}</span>}
+              {place && <span className={`badge ${placeHeld ? 'perm-sample-held' : 'badge-neutral'}`}>{placeHeld ? t.personSampleHeld : t.personSampleNotHeld}</span>}
             </span>
             {placeRow && <span className="muted">{placeRow.doesHe}</span>}
           </div>
@@ -175,7 +175,7 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
           {lineRow ? (
             <>
               <strong>{lineRow.nameHe}</strong>
-              <span className={`badge ${has(lineRow.key) ? 'badge-success' : 'badge-neutral'}`}>{has(lineRow.key) ? t.personSampleHeld : t.personSampleNotHeld}</span>
+              <span className={`badge ${has(lineRow.key) ? 'perm-sample-held' : 'badge-neutral'}`}>{has(lineRow.key) ? t.personSampleHeld : t.personSampleNotHeld}</span>
               <span>{lineRow.doesHe}</span>
               {together && <span className="muted">{together.on ? t.personSampleGoesOffWith(together.names) : t.personSampleGoesOnWith(together.names)}</span>}
             </>

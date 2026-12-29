@@ -107,7 +107,7 @@ Two checks keep the list true: a `node --test` file (each listed key is a catalo
 
 ### 9. The two marks are drawn by styles of the sample document
 
-Held: the element's own look plus a 2px solid green outline. Not held: grey (`saturate(0)`), a 2px broken outline, lower contrast. An open place that is not held puts the grey on its screen. The outline is solid or broken, so the states differ without color. The styles apply only under the sample root class, so the normal app is untouched.
+Held: the element's own look plus a 2px solid outline in the purple of the app (`--primary`); a held tab also gets a light purple fill. Not held: grey (`saturate(0)`), a 2px broken outline, lower contrast. The open tab (`aria-selected`) gets a green outline in place of it, solid when held and broken when not, and is not greyed, since the grey would hide the green. The owner asked for this split after the first build: green says "open now", purple says "has access". The bar above the sample speaks of the open tab, so it has the same green line. An open place that is not held puts the grey on its screen. The outline is solid or broken, so the states differ without color. The styles apply only under the sample root class, so the normal app is untouched.
 
 ## Risks / Trade-offs
 

@@ -1820,7 +1820,8 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
   - `Gate` (`web/src/agents/Gate.tsx`, rules in `gateRules.ts`) wraps an
     element that a permission shows. In the normal app it renders its
     children when `can(key)` is true. In the sample it always renders them,
-    marks them (held: a full green line; not held: grey with a broken line)
+    marks them (held: a full purple line; not held: grey with a broken line;
+    the open tab: a green line)
     and turns a press into a switch of the permission. `kind="place"` is a
     tab: the press opens it. `shownAlways` is a control the normal app shows
     switched off without the permission. Where a flag also decides a request

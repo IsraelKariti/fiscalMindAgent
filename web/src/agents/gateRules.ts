@@ -16,7 +16,7 @@ export function gateShows(can: (key: string) => boolean, permission?: string, an
 export type SampleMark = 'held' | 'off' | 'none';
 
 /**
- * The mark of a gate in the sample: `held` (the element's own look and a green
+ * The mark of a gate in the sample: `held` (the element's own look and a purple
  * frame), `off` (grey with a broken line), or `none` for a gate of several
  * permissions, which is drawn as it is and is no control.
  */

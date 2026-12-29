@@ -9189,6 +9189,7 @@ div.llm-query-item > .llm-query-item-text {
   gap: 6px;
 }
 
+/* The bar speaks of the open tab, so it carries the same green line: full when the person holds it, broken when he does not. */
 .perm-sample-bar {
   display: flex;
   align-items: center;
@@ -9197,11 +9198,19 @@ div.llm-query-item > .llm-query-item-text {
   padding: 10px 14px;
   border-radius: 10px;
   border: 2px solid var(--success);
-  background: var(--surface);
+  background: var(--primary-soft);
 }
 
 .perm-sample-bar-off {
-  border: 2px dashed var(--text-muted);
+  border-style: dashed;
+  background: var(--surface);
+}
+
+/* "Has access", in the purple of a held permission. */
+.perm-sample-held {
+  background: var(--primary-soft);
+  color: #c4b5fd;
+  border-color: rgba(139, 92, 246, 0.45);
 }
 
 .perm-sample-bar-text {
@@ -9269,9 +9278,9 @@ html.sample-root,
   min-height: 560px;
 }
 
-/* A part the person holds keeps its own look and gets a full green line. */
+/* A part the person holds keeps its own look and gets a full line in the purple of the app. */
 .sample-root .perm-gate.perm-held > * {
-  outline: 2px solid var(--success);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -9300,6 +9309,23 @@ html.sample-root,
 .sample-root .perm-gate.perm-place > * {
   outline-offset: -3px;
   border-radius: 8px;
+}
+
+/* A tab the person holds also gets a light purple fill, so it still reads as held when it is the open one. */
+.sample-root .perm-gate.perm-place.perm-held > * {
+  background: var(--primary-soft);
+}
+
+/* The open tab gets the green line: full when the person holds it, broken when he does not. The grey would hide the green, so the open tab is not greyed. */
+.sample-root .perm-gate.perm-place > [aria-selected='true'] {
+  outline-color: var(--success);
+  outline-width: 3px;
+  filter: none;
+  opacity: 1;
+}
+
+.sample-root .perm-gate.perm-place.perm-off > [aria-selected='true'] {
+  color: var(--text-muted);
 }
 
 /* The tab row of the admin dashboard stays in one row inside the frame, which is narrower than a window. */

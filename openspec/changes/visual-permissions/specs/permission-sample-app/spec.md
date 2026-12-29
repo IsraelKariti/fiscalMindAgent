@@ -34,7 +34,7 @@ A place is a thing a person opens: a tab of the admin dashboard, the account of 
 
 Above the tab row the page SHALL show a bar for the place that is open. The bar SHALL show the Hebrew name of the permission of that place, the sentence that says what it allows, whether the person holds it, and one button: "מתן גישה" when he does not hold it, "ביטול גישה" when he does. The bar SHALL never be between the tab row and the screen under it.
 
-A place the person holds SHALL keep its real look and get a green frame. A place he does not hold SHALL be grey with a broken line. The screen of an open place the person does not hold SHALL be shown grey. The two marks SHALL differ by more than color.
+A place the person holds SHALL keep its real look and get a frame in the purple of the app. A place he does not hold SHALL be grey with a broken line. The open place SHALL get a green frame in place of it: a full line when the person holds it, a broken line when he does not. The screen of an open place the person does not hold SHALL be shown grey. The two marks SHALL differ by more than color.
 
 #### Scenario: Opening a tab changes nothing
 - **WHEN** a full admin presses a tab of the sample that the person does not hold
@@ -42,7 +42,7 @@ A place the person holds SHALL keep its real look and get a green frame. A place
 
 #### Scenario: Giving a screen
 - **WHEN** he presses "מתן גישה" in the bar
-- **THEN** the permission of the open screen is saved for the person, the tab gets the green frame, the screen is no longer grey, and the button says "ביטול גישה"
+- **THEN** the permission of the open screen is saved for the person, the green frame of the open tab becomes a full line, the screen is no longer grey, and the button says "ביטול גישה"
 
 #### Scenario: The bar is above the tab row
 - **WHEN** the sample is open on any place
@@ -51,13 +51,13 @@ A place the person holds SHALL keep its real look and get a green frame. A place
 ### Requirement: A control or a part of a screen that a permission decides is itself the control
 Every button, link, list, chip, card or tab content that a permission shows or hides in the real app, and that the sample draws, SHALL be a control of that permission in the sample. A press on it SHALL switch the permission on or off and SHALL NOT run the action of the real control: no dialog opens, nothing is added, sent, bought or deleted.
 
-A part the person holds SHALL keep its real look and get the green frame; a part he does not hold SHALL be grey with a broken line. When one permission decides several parts, every one of them SHALL carry the mark and switch it.
+A part the person holds SHALL keep its real look and get the purple frame; a part he does not hold SHALL be grey with a broken line. When one permission decides several parts, every one of them SHALL carry the mark and switch it.
 
 The page SHALL show the Hebrew name and the sentence of the permission of the part under the pointer or under keyboard focus, and SHALL name the permissions that go on together with it. When the pointer and the keyboard focus are on no place and no part, the page SHALL name no permission there, also right after a press. Every control of the sample SHALL be reachable and pressable with the keyboard, and SHALL say its permission and its state to a screen reader.
 
 #### Scenario: The add button
 - **WHEN** a full admin presses the "+ הוספה" button of the accountants screen in the sample, for a person who holds that screen and not the permission to add an accountant
-- **THEN** no add dialog opens, the permission to add an accountant is saved for the person, and the button shows its real look with the green frame
+- **THEN** no add dialog opens, the permission to add an accountant is saved for the person, and the button shows its real look with the purple frame
 
 #### Scenario: A part that is not held
 - **WHEN** the sample shows the page of a fictional accountant for a person who does not hold the permission to delete an accountant account
@@ -65,7 +65,7 @@ The page SHALL show the Hebrew name and the sentence of the permission of the pa
 
 #### Scenario: One permission, several parts
 - **WHEN** a permission decides a button on two pages of the sample and the full admin switches it on from one of them
-- **THEN** both buttons carry the green frame
+- **THEN** both buttons carry the purple frame
 
 ### Requirement: The sample includes the account of an accountant
 Above the sample the page SHALL have a switch between two places: the admin dashboard and the account of a fictional accountant. The account SHALL look like the workspace an admin sees under "view as": the agents, the client list, the page of a client with its tabs, the conversation, the documents, and the account settings, all with fictional data.
@@ -74,7 +74,7 @@ In the account the bar SHALL carry the "view as" permission while no narrower pl
 
 #### Scenario: Seeing what "view as" opens
 - **WHEN** a full admin moves the switch to the account of an accountant, for a person who holds the "view as" permission and the client list
-- **THEN** he sees the workspace of a fictional accountant with a list of fictional clients in the green frame, and the test clients, the deleted clients and the agent dashboard grey with a broken line
+- **THEN** he sees the workspace of a fictional accountant with a list of fictional clients in the purple frame, and the test clients, the deleted clients and the agent dashboard grey with a broken line
 
 #### Scenario: A tab of a client
 - **WHEN** he opens a fictional client and presses its documents tab
@@ -87,11 +87,11 @@ In the account the bar SHALL carry the "view as" permission while no narrower pl
 ### Requirement: The sample follows the rules of the person page
 A press in the sample SHALL follow every rule of the person page (capability `user-permissions`): a permission switches on the permissions it needs and switches off the permissions that need it; every change is saved at once with no "save" control; switching off a permission that other held permissions need asks first in the warning dialog of the app, which lists them; a refused save shows a message that stays in view, and the sample shows the stored access again.
 
-For a full admin the sample SHALL show every place and part with the green frame, and no press SHALL change anything. For a viewer who may not change access (an admin who only holds the permissions screen, the person looking at his own page, a staff address) the sample SHALL show the marks, places SHALL still open, and no press SHALL change anything. After an access level button is pressed and confirmed, the sample SHALL show the new set.
+For a full admin the sample SHALL show every place and part with the frame of a held permission, and no press SHALL change anything. For a viewer who may not change access (an admin who only holds the permissions screen, the person looking at his own page, a staff address) the sample SHALL show the marks, places SHALL still open, and no press SHALL change anything. After an access level button is pressed and confirmed, the sample SHALL show the new set.
 
 #### Scenario: A part that needs other permissions
 - **WHEN** a full admin presses the conversation tab of a fictional client and gives it, for a person with no permission
-- **THEN** the conversation, the client list, the "view as" permission and the accountants screen are saved at once, and all four carry the green frame where the sample draws them
+- **THEN** the conversation, the client list, the "view as" permission and the accountants screen are saved at once, and all four carry the frame of a held permission where the sample draws them
 
 #### Scenario: Taking a screen that other permissions need
 - **WHEN** he presses "ביטול גישה" on the accountants screen for a person who also holds the "view as" permission and the client list
@@ -103,7 +103,7 @@ For a full admin the sample SHALL show every place and part with the green frame
 
 #### Scenario: The sample of a full admin
 - **WHEN** a full admin opens the page of another full admin
-- **THEN** every tab and every part of the sample carries the green frame, and no press changes anything
+- **THEN** every tab and every part of the sample carries the frame of a held permission, and no press changes anything
 
 ### Requirement: Every permission is a part of the sample or a row of the box
 Every permission of the list SHALL be reachable on the person page in exactly one of two forms: as a place or a part of the sample, or as a row in the box of the permissions the sample does not draw. The four analysis data permissions SHALL always be rows of the box, because they open no screen. A permission that is added to the list later and has no part in the sample SHALL appear as a row of the box without further work.

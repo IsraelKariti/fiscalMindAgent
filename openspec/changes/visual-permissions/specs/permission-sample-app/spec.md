@@ -105,18 +105,18 @@ For a full admin the sample SHALL show every place and part with the frame of a 
 - **WHEN** a full admin opens the page of another full admin
 - **THEN** every tab and every part of the sample carries the frame of a held permission, and no press changes anything
 
-### Requirement: Every permission is a part of the sample or a row of the box
-Every permission of the list SHALL be reachable on the person page in exactly one of two forms: as a place or a part of the sample, or as a row in the box of the permissions the sample does not draw. The four analysis data permissions SHALL always be rows of the box, because they open no screen. A permission that is added to the list later and has no part in the sample SHALL appear as a row of the box without further work.
+### Requirement: Every permission is a part of the sample or a row of the permissions with no picture
+Every permission of the list SHALL be reachable on the person page in exactly one of two forms: as a place or a part of the sample, or as a row of the view "הרשאות בלי תמונה" (the permissions the sample does not draw), which the third button of the sample card shows in place of the sample. The four analysis data permissions SHALL always be rows of that view, because they open no screen. A permission that is added to the list later and has no part in the sample SHALL appear as a row of that view without further work.
 
 For a permission that is a part of the sample, the fictional data SHALL be such that the part is shown: the full admin can reach it by opening places of the sample. The checks of the project SHALL fail when a permission is recorded as drawn and the sample does not show its part.
 
 #### Scenario: A permission the sample does not draw
-- **WHEN** a full admin opens the box of the permissions with no picture
+- **WHEN** a full admin presses the button of the permissions with no picture
 - **THEN** it holds the four analysis data permissions and every other permission the sample does not draw, each with its name, its sentence and a switch, and none of them is a part of the sample
 
 #### Scenario: A new permission
 - **WHEN** a permission is added to the list and no screen of the sample draws it
-- **THEN** it is a row of the box on the person page, and a full admin can switch it
+- **THEN** it is a row of the permissions with no picture on the person page, and a full admin can switch it
 
 #### Scenario: A drawn permission that the sample lost
 - **WHEN** a permission is recorded as drawn and a change of a screen or of the fictional data makes its part no longer shown anywhere in the sample

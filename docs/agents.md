@@ -1777,9 +1777,9 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
   admin; "sees everything, changes
   nothing"; "full admin"), each of which sets every row at once and none of
   which is drawn as chosen (the one that would change nothing is disabled),
-  the sample of the app (see the next point), one box "הרשאות בלי תמונה" with
-  a switch for every row the sample does not draw (closed at first; its top
-  line says in words whether rows of it are on), and a "remove admin" button,
+  the sample of the app (see the next point), whose third button "הרשאות בלי תמונה"
+  shows, in place of the sample, a switch for every row the sample does not
+  draw, and a "remove admin" button,
   which takes every row with it. The page holds permissions only: an accountant
   account is activated and deactivated on the accountants screen. The web app reads the list of rows from
   `GET /api/admin/permissions/catalog`. A switch follows `requires` on the
@@ -1855,7 +1855,7 @@ shown, and its request sent, only when `can('<its key>')` is true: the control
 is wrapped in `<Gate permission="<its key>">`, a tab names its key in its tab
 table. To draw it in the sample of the app, its screen gets fictional answers
 in `web/src/sample/fixtures/` and its key an entry in `web/src/sample/drawn/`;
-without them it is a switch in the box "הרשאות בלי תמונה".
+without them it is a switch under the button "הרשאות בלי תמונה".
 
 ## Adding an agent type (checklist)
 

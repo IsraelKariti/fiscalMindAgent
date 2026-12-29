@@ -287,9 +287,37 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
         </div>
       )}
 
-      {admin && !inSample && <PermissionSample rows={rows} catalog={catalog} held={held} fullAdmin={fullAdmin} editable={editable} onToggle={toggle} />}
+      {/* The permissions the sample does not draw are the third view of the sample card: rows with switches. */}
+      {admin && !inSample && (
+        <PermissionSample
+          rows={rows}
+          catalog={catalog}
+          held={held}
+          fullAdmin={fullAdmin}
+          editable={editable}
+          onToggle={toggle}
+          rowsPane={
+            boxRows.length > 0 ? (
+              <div className="person-rows perm-sample-rows">
+                <p className="muted permission-hint person-box-hint">{t.personBoxHint}</p>
+                {boxRows.map((row) => (
+                  <PermissionSwitchRow
+                    key={row.key}
+                    name={row.nameHe}
+                    does={row.doesHe}
+                    on={fullAdmin || held.has(row.key)}
+                    disabled={!editable || fullAdmin}
+                    onToggle={() => toggle(row.key)}
+                  />
+                ))}
+              </div>
+            ) : null
+          }
+        />
+      )}
 
-      {admin && boxRows.length > 0 && (() => {
+      {/* Inside the sample of the app this page draws no sample of its own: every permission is a row of one box. */}
+      {admin && inSample && boxRows.length > 0 && (() => {
         const onRows = fullAdmin ? boxRows.length : boxRows.filter((row) => held.has(row.key)).length;
         return (
           <div className={`card permission-card person-section ${boxOpen ? 'open' : ''}`}>
@@ -305,7 +333,6 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
             </button>
             {boxOpen && (
               <div className="person-rows">
-                {!inSample && <p className="muted permission-hint person-box-hint">{t.personBoxHint}</p>}
                 {boxRows.map((row) => (
                   <PermissionSwitchRow
                     key={row.key}

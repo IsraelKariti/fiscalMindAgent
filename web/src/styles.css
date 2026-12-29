@@ -9255,6 +9255,17 @@ div.llm-query-item > .llm-query-item-text {
   padding-top: 10px;
 }
 
+/* The rows of the permissions with no picture take the place of the sample: the bar, the line and the frame are hidden, the frame stays loaded. */
+.perm-sample-bar[hidden],
+.perm-sample-line[hidden],
+.perm-sample-frame[hidden] {
+  display: none;
+}
+
+.perm-sample-rows .person-box-hint {
+  padding-top: 0;
+}
+
 /* Inside the frame. The document is as tall as its content, so the page scrolls as a whole and the frame shows no scroll bar. */
 html.sample-root,
 .sample-root body,

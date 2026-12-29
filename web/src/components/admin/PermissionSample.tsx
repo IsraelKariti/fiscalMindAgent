@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PermissionCatalog, PermissionRow } from '../../api';
 import { useT } from '../../i18n';
 import { DRAWN_PERMISSIONS } from '../../sample/drawnPermissions';
@@ -17,6 +17,8 @@ interface Props {
   editable: boolean;
   /** Switches one permission by the rules of the page: it saves, and asks first when other permissions go off with it. */
   onToggle: (key: string) => void;
+  /** The rows of the permissions the sample does not draw: the third view of the card. Null when every permission is drawn. */
+  rowsPane: ReactNode;
 }
 
 /** The account side is offered once the sample draws something of it. */
@@ -30,7 +32,7 @@ const ACCOUNT_DRAWN = Object.values(DRAWN_PERMISSIONS).some((drawn) => sideOfHas
  * that a permission decides is itself the control. The frame only shows and
  * reports; the page keeps the access and saves it.
  */
-export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onToggle }: Props) {
+export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onToggle, rowsPane }: Props) {
   const { t } = useT();
   const frameRef = useRef<HTMLIFrameElement>(null);
   /** Goes up each time the frame says it is ready (also after it reloads), so the access is sent again. */
@@ -38,6 +40,11 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
   const [place, setPlace] = useState<{ key: string; side: SampleSide } | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [height, setHeight] = useState(640);
+  /** What the card shows: the sample of the app, or the rows of the permissions with no picture. */
+  const [view, setView] = useState<'sample' | 'rows'>('sample');
+  const showRows = view === 'rows' && rowsPane != null;
+  const showRowsRef = useRef(showRows);
+  showRowsRef.current = showRows;
   const onToggleRef = useRef(onToggle);
   onToggleRef.current = onToggle;
   const lockedRef = useRef(false);
@@ -70,7 +77,8 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
           setHovered(message.key);
           break;
         case 'fm-sample-height':
-          setHeight(message.height);
+          // A hidden frame has no height of its own to report.
+          if (!showRowsRef.current) setHeight(message.height);
           break;
       }
     };
@@ -133,24 +141,36 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
       <p className="muted permission-hint">{t.personSampleNote}</p>
 
       <div className="perm-sample-top">
-        {ACCOUNT_DRAWN && (
+        {(ACCOUNT_DRAWN || rowsPane != null) && (
           <div className="perm-sample-sides" role="group" aria-label={t.personSampleSideLabel}>
-            {(['admin', 'account'] as const).map((side) => (
-              <button
-                key={side}
-                type="button"
-                className={`btn btn-small ${place?.side === side ? 'btn-primary' : 'btn-ghost'}`}
-                aria-pressed={place?.side === side}
-                onClick={() => post({ type: 'fm-sample-go', hash: SIDE_HASH[side] })}
-              >
-                {t.personSampleSide[side]}
+            {(ACCOUNT_DRAWN ? (['admin', 'account'] as const) : (['admin'] as const)).map((side) => {
+              const open = !showRows && place?.side === side;
+              return (
+                <button
+                  key={side}
+                  type="button"
+                  className={`btn btn-small ${open ? 'btn-primary' : 'btn-ghost'}`}
+                  aria-pressed={open}
+                  onClick={() => {
+                    setView('sample');
+                    post({ type: 'fm-sample-go', hash: SIDE_HASH[side] });
+                  }}
+                >
+                  {t.personSampleSide[side]}
+                </button>
+              );
+            })}
+            {/* The permissions the sample does not draw: rows with switches, in place of the sample. */}
+            {rowsPane != null && (
+              <button type="button" className={`btn btn-small ${showRows ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={showRows} onClick={() => setView('rows')}>
+                {t.personBoxTitle}
               </button>
-            ))}
+            )}
           </div>
         )}
 
         {/* The bar of the open place. It is above the sample, never between its tab row and its screen. */}
-        <div className={`perm-sample-bar ${placeHeld ? 'perm-sample-bar-held' : 'perm-sample-bar-off'}`}>
+        <div className={`perm-sample-bar ${placeHeld ? 'perm-sample-bar-held' : 'perm-sample-bar-off'}`} hidden={showRows}>
           <div className="perm-sample-bar-text">
             <span className="perm-sample-bar-name">
               {placeRow?.nameHe ?? place?.key ?? '…'}
@@ -171,7 +191,7 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
           </button>
         </div>
 
-        <p className="perm-sample-line" aria-live="polite">
+        <p className="perm-sample-line" aria-live="polite" hidden={showRows}>
           {lineRow ? (
             <>
               <strong>{lineRow.nameHe}</strong>
@@ -185,7 +205,9 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
         </p>
       </div>
 
-      <iframe ref={frameRef} className="perm-sample-frame" title={t.personSampleFrameTitle} src={`${SAMPLE_PATH}${SIDE_HASH.admin}`} scrolling="no" style={{ height }} />
+      {showRows && rowsPane}
+      {/* The frame stays loaded while the rows are shown, so the sample is where the admin left it. */}
+      <iframe ref={frameRef} className="perm-sample-frame" title={t.personSampleFrameTitle} src={`${SAMPLE_PATH}${SIDE_HASH.admin}`} scrolling="no" style={{ height }} hidden={showRows} />
     </div>
   );
 }

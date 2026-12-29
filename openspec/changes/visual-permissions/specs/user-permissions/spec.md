@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: A full admin changes a person's access on the person's page
-Every person SHALL have a page of his own. The page SHALL show the person's name, email address and whether he signed in. For an admin the page SHALL also show three access level buttons and every admin permission; for a person who is not an admin it SHALL show neither (see "A person becomes an admin by an explicit step"). The page SHALL hold permissions only: it SHALL have no control that activates or deactivates an accountant account. Every permission SHALL be shown in exactly one of two forms. A permission that the sample of the app draws (capability `permission-sample-app`) SHALL be a place or a part of the sample: the sample shows the admin dashboard and the account of an accountant with fictional data, and the place or the part itself shows whether the person holds the permission and switches it. Every other permission SHALL be a row in one box, the permissions with no picture: each row SHALL show the Hebrew name of the permission, one sentence that says what it allows, and a switch. The box SHALL open and close: it SHALL be closed when the page opens, its top line SHALL say in words, without a number, whether all, some or none of its rows are on, and saving a switch SHALL NOT close it. A permission the sample draws SHALL NOT be shown as a row as well.
+Every person SHALL have a page of his own. The page SHALL show the person's name, email address and whether he signed in. For an admin the page SHALL also show three access level buttons and every admin permission; for a person who is not an admin it SHALL show neither (see "A person becomes an admin by an explicit step"). The page SHALL hold permissions only: it SHALL have no control that activates or deactivates an accountant account. Every permission SHALL be shown in exactly one of two forms. A permission that the sample of the app draws (capability `permission-sample-app`) SHALL be a place or a part of the sample: the sample shows the admin dashboard and the account of an accountant with fictional data, and the place or the part itself shows whether the person holds the permission and switches it. Every other permission SHALL be a row of the view "הרשאות בלי תמונה" of the sample card: the card SHALL have a button with that name next to its buttons of the admin dashboard and of the account of an accountant, a press on it SHALL show the rows in place of the sample, and a press on one of the other two SHALL show the sample again, where the admin left it. The page SHALL open on the sample. Each row SHALL show the Hebrew name of the permission, one sentence that says what it allows, and a switch, and saving a switch SHALL NOT leave the rows. A permission the sample draws SHALL NOT be shown as a row as well.
 
 A full admin SHALL be able to switch each permission of an admin on or off on its own, by its place or part of the sample or by its row. Every change SHALL be saved at once, without a "save" control: the page SHALL have no save bar, and a part of the sample or a switch SHALL show its new state as soon as it is pressed. When the server refuses a save, the page SHALL show a message that stays in view and SHALL show the stored access again.
 
@@ -37,7 +37,7 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 
 #### Scenario: The button "no access"
 - **WHEN** a full admin presses "no permissions", the button that was named "no access", on the page of an admin who holds several rows, and confirms the dialog
-- **THEN** every row of the page is off, the person holds no admin permission, he is still an admin, and the page still shows the sample and the box
+- **THEN** every row of the page is off, the person holds no admin permission, he is still an admin, and the page still shows the sample and the button of the permissions with no picture
 
 #### Scenario: A choice of the access level is cancelled
 - **WHEN** a full admin presses "full admin" and closes the dialog without confirming
@@ -49,11 +49,11 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 
 #### Scenario: The page shows the sample and one box
 - **WHEN** a full admin opens the page of an admin who holds one screen row and nothing else
-- **THEN** the page shows the sample of the app with the tab of that screen marked as held and every other tab marked as not held, no group box of rows, and one closed box of the permissions with no picture whose top line says none of its rows are on
+- **THEN** the page shows the sample of the app with the tab of that screen marked as held and every other tab marked as not held, no group box of rows, and the button "הרשאות בלי תמונה" next to the two buttons of the sample
 
 #### Scenario: The groups open and close
-- **WHEN** he presses the top line of the box, the one group of rows the page still has
-- **THEN** the box shows its rows with their switches, among them the four analysis data rows, and a switch he presses is saved without closing the box
+- **WHEN** he presses the button "הרשאות בלי תמונה"
+- **THEN** the rows with their switches take the place of the sample, among them the four analysis data rows, a switch he presses is saved without leaving the rows, and a press on "לוח הניהול" shows the sample again
 
 #### Scenario: Rows chosen one by one
 - **WHEN** a person holds the four rows of the owner's example
@@ -61,7 +61,7 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 
 #### Scenario: The page of a full admin
 - **WHEN** a full admin opens the page of another full admin
-- **THEN** every permission is shown as held, in the sample and in the box, and cannot be switched, the page says in words that the person is a full admin, the "full admin" button is not pressable, and the other two buttons are
+- **THEN** every permission is shown as held, in the sample and in the rows of the permissions with no picture, and cannot be switched, the page says in words that the person is a full admin, the "full admin" button is not pressable, and the other two buttons are
 
 #### Scenario: The full admin button for an activated accountant
 - **WHEN** a full admin opens the page of an admin who has an activated accountant account
@@ -105,7 +105,7 @@ Only a full admin SHALL be able to make these changes. The server SHALL refuse t
 
 #### Scenario: The page of a person has no accountant account control
 - **WHEN** a full admin opens the page of an admin who has no accountant account
-- **THEN** the page shows the three access level buttons, the sample and the box of rows, and no button that activates an accountant account
+- **THEN** the page shows the three access level buttons, the sample with its button of the permissions with no picture, and no button that activates an accountant account
 
 #### Scenario: An admin who later gets an accountant account
 - **WHEN** a full admin adds the address of a limited admin who holds one permission only on the accountants screen

@@ -420,7 +420,7 @@ const he = {
   personSampleGoesOffWith: (names: string) => `נכבות יחד איתה: ${names}.`,
   personSampleFrameTitle: 'דוגמה של האפליקציה עם נתונים בדויים',
   personBoxTitle: 'הרשאות בלי תמונה',
-  personBoxHint: 'ההרשאות האלה אינן מצוירות בדוגמה שלמעלה. לכל אחת יש מתג משלה.',
+  personBoxHint: 'להרשאות האלה אין כפתור או מסך בהעתק של האפליקציה. לכל אחת יש כאן מתג משלה.',
   // What a marked part of the sample says to a screen reader and in its tooltip.
   sampleHeld: 'יש גישה',
   sampleNotHeld: 'אין גישה',

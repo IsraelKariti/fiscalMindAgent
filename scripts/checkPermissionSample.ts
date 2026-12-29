@@ -208,12 +208,20 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   await frame.locator('[data-permission="screen.accountants"].perm-held').first().waitFor({ timeout: 10000 });
   await frame.locator('[data-permission="screen.audit"].perm-off').first().waitFor({ timeout: 10000 });
 
-  // The box holds exactly the permissions the sample does not draw.
-  await page.locator('.person-section-top').click();
-  const boxNames = await page.locator('.person-rows .person-row-name').allTextContents();
+  // The third button of the card shows exactly the permissions the sample does not draw, in place of the sample.
+  await page.locator('.perm-sample-sides button').nth(2).click();
+  await page.locator('.perm-sample-rows').waitFor({ timeout: 8000 });
+  if (await page.locator('iframe.perm-sample-frame').isVisible()) fail('person page: the sample is still shown next to the rows of the permissions with no picture');
+  if (await page.locator('.perm-sample-bar').isVisible()) fail('person page: the bar of the open tab is still shown next to the rows of the permissions with no picture');
+  if ((await page.locator('.person-section-top').count()) > 0) fail('person page: the rows of the permissions with no picture are still a box of their own');
+  const boxNames = await page.locator('.perm-sample-rows .person-row-name').allTextContents();
   const wantNames = PERMISSIONS.filter((row) => !(row.key in DRAWN_PERMISSIONS)).map((row) => row.nameHe);
   if (boxNames.length !== wantNames.length || wantNames.some((name, i) => boxNames[i] !== name)) fail(`person page: the box shows ${boxNames.length} rows, and ${wantNames.length} permissions are not drawn`);
   for (const key of Object.keys(DRAWN_PERMISSIONS)) if (key.startsWith('data.')) fail(`${key}: an analysis data permission is listed as drawn`);
+  if (shots) await page.screenshot({ path: join(shots, 'person-page-rows.png') });
+  // Back to the sample: it is where it was, on the accountants tab.
+  await page.locator('.perm-sample-sides button').first().click();
+  await page.locator('iframe.perm-sample-frame').waitFor({ state: 'visible', timeout: 8000 });
 
   // The bar is above the frame, and the frame shows no scroll bar of its own.
   await press(frame.locator('[data-permission="screen.accountants"].perm-place > *').first());

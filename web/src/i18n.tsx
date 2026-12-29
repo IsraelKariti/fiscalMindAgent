@@ -414,7 +414,7 @@ const he = {
   permissionsOpenAccountant: 'לעמוד רואה החשבון',
   permissionsOpenStaffAccountant: 'לעמוד של רואה החשבון',
   permissionsStaffHint: 'רשימת הצוות משתנה בהגדרות של רואה החשבון.',
-  permissionsAddTitle: 'הוספת אדם',
+  permissionsAddTitle: 'הוספת מנהל',
   permissionsAddDesc: 'אדם שנוסף כאן ועדיין לא התחבר יקבל את הגישה בהתחברות הראשונה שלו עם Google בכתובת הזאת.',
   permissionsAddEmail: 'אימייל',
   permissionsAddName: 'שם (לא חובה)',

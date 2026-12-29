@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { type Client } from '../api';
-import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
+import { useWorkspaceApi } from '../agents/ApiContext';
+import { Gate } from '../agents/Gate';
 import { displayClientName, formatDateOnly, idNumberForDisplay, isDeclined, isOverdueStopped, LOCALE } from '../format';
 import { useT } from '../i18n';
 
@@ -131,8 +132,6 @@ function MetaChip({
 export function ClientHeader({ client, onSaved, withDueDate = false, readOnly: readOnlyClient = false }: Props) {
   const { t } = useT();
   const api = useWorkspaceApi();
-  // A limited admin (openspec `granular-permissions`) gets the Edit button only with its permission (the details and the deadline).
-  const readOnly = readOnlyClient || !useViewer().can('ws.client.edit');
   const [editing, setEditing] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => toDraft(client));
@@ -203,7 +202,10 @@ export function ClientHeader({ client, onSaved, withDueDate = false, readOnly: r
             </span>
           )}
         </div>
-        {readOnly ? null : !editing ? (
+        {/* A limited admin (openspec `granular-permissions`) gets the Edit button only with its permission (the details and the deadline). */}
+        {readOnlyClient ? null : (
+          <Gate permission="ws.client.edit">
+            {!editing ? (
           <button
             className="btn btn-ghost"
             onClick={() => {
@@ -222,6 +224,8 @@ export function ClientHeader({ client, onSaved, withDueDate = false, readOnly: r
               {busy ? t.saving : t.save}
             </button>
           </div>
+            )}
+          </Gate>
         )}
       </div>
 

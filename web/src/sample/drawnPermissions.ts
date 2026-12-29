@@ -9,55 +9,39 @@
 // drawn here, and the four analysis data permissions (`data.*`) are never
 // listed: they open no screen.
 //
-// Two checks keep the list true: tests/drawnPermissions.test.ts (each key is a
-// permission of the list and is named by a `Gate` or a tab table of the web
-// sources) and `npm run check:permission-sample` (the sample shows an element
-// with the key at its address).
+// The list is kept in one file per group of screens (./drawn/), next to the
+// fictional data of the same group (./fixtures/). Two checks keep it true:
+// tests/drawnPermissions.test.ts (each key is a permission of the list and is
+// named by a `Gate` or a tab table of the web sources) and `npm run
+// check:permission-sample` (the sample shows an element with the key at its
+// address).
+import { ACCOUNTANTS_DRAWN } from './drawn/accountants.js';
+import { OVERVIEW_DRAWN } from './drawn/overview.js';
+import { AGENT_TYPES_DRAWN } from './drawn/agentTypes.js';
+import { MONITORING_DRAWN } from './drawn/monitoring.js';
+import { LLM_DRAWN } from './drawn/llm.js';
+import { SETTINGS_DRAWN } from './drawn/settings.js';
+import { WORKSPACE_DRAWN } from './drawn/workspace.js';
+import { CLIENT_DRAWN } from './drawn/client.js';
+import { ACCOUNT_SETTINGS_DRAWN } from './drawn/accountSettings.js';
+import type { DrawnPermission } from './drawn/types.js';
 
-export interface DrawnPermission {
-  /** The address of the sample (the hash) on which the place or the part is shown. */
-  hash: string;
-  /**
-   * Places of the account to open first, in order, when the address alone does
-   * not show the part: each is the permission of a tab of a client or of the
-   * account settings.
-   */
-  open?: readonly string[];
-}
+export type { DrawnPermission } from './drawn/types.js';
 
-const DANA = '#/accountants/dana.levi%40example.com';
-const YOSSI = '#/accountants/yossi.cohen%40example.com';
-const NOA = '#/accountants/noa.peretz%40example.com';
-const DANA_CAPITAL = `${DANA}/agents/declaration_of_capital`;
-const DANA_ANNUAL = `${DANA}/agents/annual_report_assistant`;
-const YOSSI_CAPITAL = `${YOSSI}/agents/declaration_of_capital`;
-
-export const DRAWN_PERMISSIONS: Readonly<Record<string, DrawnPermission>> = {
-  // The accountants tab, the page of an accountant, the page of an agent.
-  'screen.accountants': { hash: '#/accountants' },
-  'accountants.add': { hash: '#/accountants' },
-  'view_as.start': { hash: DANA },
-  'accountants.rename': { hash: DANA },
-  'accountants.deactivate': { hash: DANA },
-  'accountants.delete': { hash: NOA },
-  'anthropic_keys.edit': { hash: DANA },
-  'anthropic_keys.check': { hash: DANA },
-  'agents.enable': { hash: YOSSI },
-  'agents.disable': { hash: DANA_CAPITAL },
-  'agents.email': { hash: DANA_CAPITAL },
-  'agents.tax_year': { hash: DANA_CAPITAL },
-  'agents.collection_window': { hash: DANA_CAPITAL },
-  'agents.first_message_approval': { hash: DANA_CAPITAL },
-  'agents.review_mode': { hash: DANA_CAPITAL },
-  'agents.pause': { hash: DANA_CAPITAL },
-  'agents.logo': { hash: DANA_CAPITAL },
-  'wa.detach': { hash: DANA_CAPITAL },
-  'wa.release': { hash: DANA_CAPITAL },
-  'wa.assign': { hash: DANA_ANNUAL },
-  'wa.buy': { hash: DANA_ANNUAL },
-  // The red bar of a held model provider, on every screen of the admin dashboard.
-  'outage.probe': { hash: '#/accountants' },
+/** The drawn permissions per group of screens; the walk of the sample can open one group alone. */
+export const DRAWN_GROUPS: Readonly<Record<string, Readonly<Record<string, DrawnPermission>>>> = {
+  accountants: ACCOUNTANTS_DRAWN,
+  overview: OVERVIEW_DRAWN,
+  agentTypes: AGENT_TYPES_DRAWN,
+  monitoring: MONITORING_DRAWN,
+  llm: LLM_DRAWN,
+  settings: SETTINGS_DRAWN,
+  workspace: WORKSPACE_DRAWN,
+  client: CLIENT_DRAWN,
+  accountSettings: ACCOUNT_SETTINGS_DRAWN,
 };
+
+export const DRAWN_PERMISSIONS: Readonly<Record<string, DrawnPermission>> = Object.assign({}, ...Object.values(DRAWN_GROUPS));
 
 /** Whether the sample draws a permission. */
 export function isDrawn(key: string): boolean {

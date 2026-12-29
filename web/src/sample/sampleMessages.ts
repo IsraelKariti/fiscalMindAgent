@@ -40,7 +40,8 @@ export function placeOf(hash: string, openTabPermission: string | null): string 
 
 /** Page to frame. */
 export type PageMessage =
-  | { type: 'fm-sample-state'; held: string[]; fullAdmin: boolean; editable: boolean; names: Record<string, string> }
+  /** `catalog` is the list of permissions as the server gave it to the page: the permissions screen inside the sample shows it. */
+  | { type: 'fm-sample-state'; held: string[]; fullAdmin: boolean; editable: boolean; names: Record<string, string>; catalog: object | null }
   | { type: 'fm-sample-go'; hash: string }
   /** The part of the frame that is in view, so a dialog of the sample opens where the person looks. */
   | { type: 'fm-sample-view'; top: number; height: number };
@@ -69,7 +70,7 @@ export function readPageMessage(data: unknown): PageMessage | null {
       const { held, fullAdmin, editable, names } = data;
       if (!isStrings(held) || typeof fullAdmin !== 'boolean' || typeof editable !== 'boolean' || !isRecord(names)) return null;
       if (!Object.values(names).every((name) => typeof name === 'string')) return null;
-      return { type: 'fm-sample-state', held, fullAdmin, editable, names: names as Record<string, string> };
+      return { type: 'fm-sample-state', held, fullAdmin, editable, names: names as Record<string, string>, catalog: isRecord(data.catalog) ? data.catalog : null };
     }
     case 'fm-sample-go':
       // Only an address inside the sample: a hash, never another page.

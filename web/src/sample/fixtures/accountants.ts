@@ -142,12 +142,12 @@ const AGENTS_OF: Record<string, AgentInstance[]> = {
 
 const CLIENTS_OF: Record<string, AdminClient[]> = {
   [AGENT_ID.danaCapital]: [
-    { id: '00000000-0000-4000-8000-000000001001', name: 'אורי בן דוד', emailAddress: 'uri.bendavid@example.com', waPhone: '+972500000021', goalStatus: 'pending', paused: false, adminPaused: false, createdAt: daysAgo(12), lastMessageAt: minutesAgo(95), cost: 0.84 },
-    { id: '00000000-0000-4000-8000-000000001002', name: 'שירה גולן', emailAddress: 'shira.golan@example.com', waPhone: '+972500000022', goalStatus: 'complete', paused: false, adminPaused: false, createdAt: daysAgo(30), lastMessageAt: daysAgo(3, 16, 20), cost: 1.37 },
-    { id: '00000000-0000-4000-8000-000000001003', name: 'אלון שגיא', emailAddress: 'alon.sagi@example.com', waPhone: '+972500000023', goalStatus: 'pending', paused: true, adminPaused: false, createdAt: daysAgo(8), lastMessageAt: daysAgo(2, 9, 5), cost: 0.29 },
+    { id: '00000000-0000-4000-8000-000000001001', name: 'אורי בן דוד', emailAddress: 'uri.bendavid@example.com', waPhone: '+972500000021', goalStatus: 'pending', paused: false, adminPaused: false, createdAt: daysAgo(12), lastMessageAt: minutesAgo(95), cost: 0.0412 },
+    { id: '00000000-0000-4000-8000-000000001002', name: 'שירה גולן', emailAddress: 'shira.golan@example.com', waPhone: '+972500000022', goalStatus: 'complete', paused: false, adminPaused: false, createdAt: daysAgo(30), lastMessageAt: daysAgo(3, 16, 20), cost: 0.0161 },
+    { id: '00000000-0000-4000-8000-000000001003', name: 'אלון שגיא', emailAddress: 'alon.sagi@example.com', waPhone: '+972500000023', goalStatus: 'pending', paused: true, adminPaused: false, createdAt: daysAgo(8), lastMessageAt: daysAgo(5, 11, 38), cost: 0.0479 },
   ],
   [AGENT_ID.danaAnnual]: [
-    { id: '00000000-0000-4000-8000-000000001101', name: 'מאיה רוזן', emailAddress: 'maya.rozen@example.com', waPhone: '+972500000031', goalStatus: 'pending', paused: false, adminPaused: false, createdAt: daysAgo(20), lastMessageAt: daysAgo(1, 11, 40), cost: 0.52 },
+    { id: '00000000-0000-4000-8000-000000001101', name: 'מאיה רוזן', emailAddress: 'maya.rozen@example.com', waPhone: '+972500000031', goalStatus: 'pending', paused: false, adminPaused: false, createdAt: daysAgo(20), lastMessageAt: daysAgo(1, 11, 40), cost: 0.0048 },
   ],
   [AGENT_ID.yossiCapital]: [],
 };

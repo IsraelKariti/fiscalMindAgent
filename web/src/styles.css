@@ -9318,6 +9318,31 @@ html.sample-root,
   opacity: 0.55;
 }
 
+/* The account of an accountant. The real workspace fills the window and scrolls inside its panes; in the frame it gets a fixed height, so it does the same. */
+.sample-root .app {
+  height: 860px;
+}
+
+.sample-root .screen-center {
+  min-height: 400px;
+}
+
+/* The tabs of a client and of the account settings: narrower, so more of them stay on the line. The hidden copy that is measured gets the same width. */
+.sample-root .tab-line .client-tab {
+  padding-inline: 9px;
+}
+
+.sample-root.sample-place-off .app .main > * {
+  filter: saturate(0);
+  opacity: 0.55;
+}
+
+/* The "limited access" badge and notice speak to the viewer of the real app. The sample has no such viewer. */
+.sample-root .view-only-mark,
+.sample-root .viewer-notice-dismissable {
+  display: none;
+}
+
 /* A dialog of the sample opens in the part of the frame that is in view. */
 .sample-root .modal-backdrop {
   top: var(--sample-view-top, 0);

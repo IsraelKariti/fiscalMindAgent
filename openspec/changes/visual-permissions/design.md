@@ -72,6 +72,9 @@ New in `web/src/agents/`: `<Gate permission="accountants.add">…</Gate>` (and `
 - Normal app: it renders its children when `can(key)` is true, and nothing otherwise. The same result as `can(key) && …` today.
 - Sample mode: it always renders its children, adds `data-permission`, the held / not held class, `role` and label for a screen reader, makes the element focusable, and catches the press in the capture phase so the real handler never runs. The press is sent to the page (decision 6).
 - `kind="place"` for a tab: the press is not caught (the tab opens), only the mark is drawn. The tab rows (`ADMIN_TABS`, the client tabs, the settings tabs) are places.
+- `shownAlways` for a control the normal app shows to everybody and switches off without the permission (`disabled={!canChange}`): the gate hides nothing in the normal app, and in the sample it marks the control and catches its press.
+- The client list is both a permission (`see.clients`) and the way to a client. Its rows are a place (a press opens the client), and the search box and the status buttons above it are the control of the permission: they exist only with the list.
+- A tab of the account settings that two permissions open (the test tab) is named by the first of them, the test client form.
 
 The 114 uses are moved to `Gate` where they show or hide an element. A `can()` that only gates a request or a handler stays, and gets a `Gate` around the element that the handler belongs to when there is one. In sample mode `can()` is true, so requests the screens send are answered by fixtures.
 
@@ -97,6 +100,8 @@ Order on the page: the person card, the access level card, then the sample block
 - a new catalog key with no entry is a row of the box at once (spec: "A new permission");
 - the work can ship screen by screen: a key moves from the box to the sample when its screen is done;
 - `data.*` keys are never listed.
+- a key whose control the app never shows, or shows only inside a dialog, is not listed either and stays a row of the box. Found while building: `ws.client.add` (both agent types take their clients from an import only, so no add button is shown), `ws.client_sources.import` (both agent types turn the "import now" button off), `see.fetch_evidence` (it only opens a part of the step dialog), `wa.templates` (no control in the web app).
+- the list is kept in one file per group of screens (`web/src/sample/drawn/`), next to the fictional data of the same group (`web/src/sample/fixtures/`), and the walk can open one group alone (`--group`).
 
 Two checks keep the list true: a `node --test` file (each listed key is a catalog key, is not a `data.*` key, and is the `permission` of a `Gate` or of a tab table in the web sources), and a Playwright walk (`npm run check:permission-sample`) that opens each listed route of the built web app and fails with the key when no element with that `data-permission` is on it. The walk needs no sign-in and no server data, since sample mode sends nothing.
 

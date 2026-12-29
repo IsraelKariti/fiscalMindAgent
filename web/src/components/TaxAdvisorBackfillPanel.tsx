@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ApiError, type TaxAdvisorBackfillResult } from '../api';
 import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
+import { Gate } from '../agents/Gate';
 import { useT } from '../i18n';
 import { SettingsGroup } from './SettingsUI';
 
@@ -36,6 +37,7 @@ export function TaxAdvisorBackfillPanel() {
 
   if (!canRun) return null;
   return (
+    <Gate permission="ws.tax_advisor.reread">
     <div className="tax-advisor-backfill">
       <SettingsGroup title={t.taxAdvisorBackfillTitle}>
         <p className="muted">{t.taxAdvisorBackfillLead}</p>
@@ -71,5 +73,6 @@ export function TaxAdvisorBackfillPanel() {
         )}
       </SettingsGroup>
     </div>
+    </Gate>
   );
 }

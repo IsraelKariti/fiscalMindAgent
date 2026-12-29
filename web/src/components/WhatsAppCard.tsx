@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ApiError, type Client } from '../api';
 import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
+import { Gate } from '../agents/Gate';
 import { formatPhoneForDisplay, LOCALE } from '../format';
 import { useT } from '../i18n';
 import { ConfirmModal } from './ConfirmModal';
@@ -72,12 +73,15 @@ export function WhatsAppCard({ client, onSaved, readOnly: readOnlyClient = false
           {client.wa_opted_in_at && (
             <span className="muted">{t.waOptedInOn(new Date(client.wa_opted_in_at).toLocaleDateString(LOCALE))}</span>
           )}
+          <Gate permission="ws.client.whatsapp">
           <button className="btn btn-ghost" onClick={() => setEnabled(false)} disabled={busy}>
             {busy ? t.saving : t.waDisable}
           </button>
+          </Gate>
         </div>
       ) : (
         <div className="btn-row">
+          <Gate permission="ws.client.whatsapp">
           <label className="field">
             <span>{t.waPhoneLabel}</span>
             <input
@@ -90,6 +94,7 @@ export function WhatsAppCard({ client, onSaved, readOnly: readOnlyClient = false
           <button className="btn btn-primary" onClick={() => setShowConfirm(true)} disabled={busy || !phone.trim()}>
             {busy ? t.saving : t.waEnable}
           </button>
+          </Gate>
         </div>
       )}
       {showConfirm && (

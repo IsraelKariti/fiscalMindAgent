@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PermissionRow } from '../../api';
+import type { PermissionCatalog, PermissionRow } from '../../api';
 import { useT } from '../../i18n';
 import { DRAWN_PERMISSIONS } from '../../sample/drawnPermissions';
 import { readFrameMessage, SAMPLE_PATH, SIDE_HASH, sideOfHash, trustedSender, type PageMessage, type SampleSide } from '../../sample/sampleMessages';
@@ -8,6 +8,8 @@ import { changedRows, switchOff, switchOn } from './permissionSwitches';
 interface Props {
   /** Every permission of the server's list. */
   rows: PermissionRow[];
+  /** The whole list as the server gave it: the permissions screen inside the sample shows it. */
+  catalog: PermissionCatalog;
   /** What the person holds, as the page shows it now. */
   held: ReadonlySet<string>;
   fullAdmin: boolean;
@@ -28,7 +30,7 @@ const ACCOUNT_DRAWN = Object.values(DRAWN_PERMISSIONS).some((drawn) => sideOfHas
  * that a permission decides is itself the control. The frame only shows and
  * reports; the page keeps the access and saves it.
  */
-export function PermissionSample({ rows, held, fullAdmin, editable, onToggle }: Props) {
+export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onToggle }: Props) {
   const { t } = useT();
   const frameRef = useRef<HTMLIFrameElement>(null);
   /** Goes up each time the frame says it is ready (also after it reloads), so the access is sent again. */
@@ -81,8 +83,8 @@ export function PermissionSample({ rows, held, fullAdmin, editable, onToggle }: 
   // The frame shows what the page shows: after it loads, and after every change (also one the server refused).
   useEffect(() => {
     if (readyCount === 0) return;
-    post({ type: 'fm-sample-state', held: [...held], fullAdmin, editable, names });
-  }, [readyCount, held, fullAdmin, editable, names, post]);
+    post({ type: 'fm-sample-state', held: [...held], fullAdmin, editable, names, catalog });
+  }, [readyCount, held, fullAdmin, editable, names, catalog, post]);
 
   // The frame is as tall as its content, so a dialog of the sample must open in the part of it that is in view.
   useEffect(() => {

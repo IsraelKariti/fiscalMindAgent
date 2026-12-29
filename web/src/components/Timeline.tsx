@@ -34,6 +34,7 @@ import { mergeTrace, summaryKeys, type TraceEntry } from './timelineRows';
 import { fullPriceInputTokens } from './tokens';
 import { childPagesShort } from './childPages';
 import { processingInputsOf, showHeaderPause, type TurnActivity } from './turnActivity';
+import { Gate } from '../agents/Gate';
 
 type ChannelFilter = 'all' | MessageChannel;
 
@@ -484,6 +485,7 @@ function FileBlockRow({ block, files, draft, showCost, held, closed, onToggle }:
         <div className="timeline-file-block-top">
           <BlockTop open={open} onToggle={() => onToggle(file.id)} glyph={part ? icon.scissors : icon.file} label={label} failed={block.failed} at={block.at} />
           {canOpenFile && (
+            <Gate permission="see.files">
             <button
               type="button"
               className="timeline-file-block-open"
@@ -493,6 +495,7 @@ function FileBlockRow({ block, files, draft, showCost, held, closed, onToggle }:
             >
               {icon.external}
             </button>
+            </Gate>
           )}
         </div>
         {open && (
@@ -596,6 +599,7 @@ function AttachmentChip({
   const previewable = previewOk && canOpen;
   const danger = file.analysis?.injection_suspected || file.analysis_status === 'blocked';
   return (
+    <Gate permission="see.files" shownAlways>
     <button
       type="button"
       className={`attachment-chip ${previewable ? 'attachment-chip-card' : ''} ${danger ? 'attachment-chip-danger' : ''} ${highlighted ? 'highlighted' : ''}`}
@@ -622,6 +626,7 @@ function AttachmentChip({
         <span className="attachment-chip-size">{formatFileSize(file.size_bytes)}</span>
       </span>
     </button>
+    </Gate>
   );
 }
 
@@ -1340,23 +1345,29 @@ export function Timeline({
           {traceAvailable && (
             <>
               {canCalls && (
+                <Gate permission="see.llm_calls">
                 <label className="muted timeline-trace-toggle" title={t.conversationTraceTitle}>
                   <input id="conversation-trace-calls" type="checkbox" checked={showCalls} onChange={(e) => toggleTrace('calls', e.target.checked)} />
                   {t.conversationTraceCalls}
                 </label>
+                </Gate>
               )}
               {/* Always offered: with the LLM calls toggle off it shows the planner's calls alone. */}
               {canCalls && (
+                <Gate permission="see.llm_calls">
                 <label className="muted timeline-trace-toggle" title={t.conversationTracePlannerCallsTitle}>
                   <input id="conversation-trace-planner-calls" type="checkbox" checked={showPlannerCalls} onChange={(e) => toggleTrace('plannerCalls', e.target.checked)} />
                   {t.conversationTracePlannerCalls}
                 </label>
+                </Gate>
               )}
               {canSteps && (
+                <Gate permission="see.code_steps">
                 <label className="muted timeline-trace-toggle" title={t.conversationTraceTitle}>
                   <input id="conversation-trace-steps" type="checkbox" checked={showSteps} onChange={(e) => toggleTrace('steps', e.target.checked)} />
                   {t.conversationTraceSteps}
                 </label>
+                </Gate>
               )}
               {/* Only the rows of the LLM calls and code steps toggles belong to a file; the stored choice survives while hidden. */}
               {(showCalls || showSteps) && (
@@ -1384,6 +1395,7 @@ export function Timeline({
               for a reply, the quiet window and the drafting states, without
               adding a row to a timeline that must end at the last message. */}
           {showHeaderPause({ readOnly: !canPause, goalStatus, paused, hasScheduled: nextScheduled != null }) && (
+            <Gate permission="ws.conversation.pause">
             <button
               type="button"
               className="btn btn-ghost btn-small header-pause-btn"
@@ -1394,6 +1406,7 @@ export function Timeline({
               <span className="paused-icon">{icon.pause}</span>
               {pauseBusy ? t.pausing : t.pauseSchedule}
             </button>
+            </Gate>
           )}
           {(messages.length > 0 || nextScheduled) && (
             <button
@@ -1537,6 +1550,7 @@ export function Timeline({
                   <span className="badge badge-pending review-pending-badge">{t.reviewWaitBadge}</span>
                 )}
                 {canApprove && pendingReview && (
+                  <Gate permission="review.approve">
                   <button
                     type="button"
                     className="btn btn-primary btn-small approve-draft-btn"
@@ -1545,10 +1559,12 @@ export function Timeline({
                   >
                     {approveBusy ? t.approvingDraft : t.reviewApprove}
                   </button>
+                  </Gate>
                 )}
                 {readOnly ? null : sendFailed ? (
                   <>
                     {canSend && (
+                      <Gate permission="ws.conversation.send">
                       <button
                         type="button"
                         className="btn btn-ghost btn-small retry-send-btn"
@@ -1557,8 +1573,10 @@ export function Timeline({
                       >
                         {sendRetryBusy ? t.retryingSend : t.retrySend}
                       </button>
+                      </Gate>
                     )}
                     {canRedraft && (
+                      <Gate permission="ws.conversation.redraft">
                       <button
                         type="button"
                         className="btn btn-ghost btn-small regenerate-btn"
@@ -1567,6 +1585,7 @@ export function Timeline({
                       >
                         {regenBusy ? t.regeneratingDraft : t.regenerateDraft}
                       </button>
+                      </Gate>
                     )}
                   </>
                 ) : (
@@ -1574,6 +1593,7 @@ export function Timeline({
                     {/* A draft awaiting admin approval cannot be sent by the accountant
                         (openspec `review-wait-visibility`): the badge says so, no control. */}
                     {canSend && !nextScheduled.reviewPending && (
+                      <Gate permission="ws.conversation.send">
                       <button
                         type="button"
                         className="btn btn-ghost btn-small send-now-btn"
@@ -1582,9 +1602,11 @@ export function Timeline({
                       >
                         {t.sendNow}
                       </button>
+                      </Gate>
                     )}
                     {/* The weekly reminder is a fixed text (openspec `weekly-reminder`): nothing to redraft. */}
                     {canRedraft && !nextScheduled.fixedReminder && (
+                      <Gate permission="ws.conversation.redraft">
                       <button
                         type="button"
                         className="btn btn-ghost btn-small regenerate-btn"
@@ -1593,10 +1615,12 @@ export function Timeline({
                       >
                         {regenBusy ? t.regeneratingDraft : t.regenerateDraft}
                       </button>
+                      </Gate>
                     )}
                     {/* A held message is already stopped (openspec `review-wait-visibility`):
                         pausing it would only block the admin's approval, so no pause control. */}
                     {canPause && nextScheduled.heldAt == null && (
+                      <Gate permission="ws.conversation.pause">
                       <button
                         type="button"
                         className="btn btn-ghost btn-small pause-btn"
@@ -1605,6 +1629,7 @@ export function Timeline({
                       >
                         {t.pauseSchedule}
                       </button>
+                      </Gate>
                     )}
                   </>
                 )}
@@ -1637,6 +1662,7 @@ export function Timeline({
                   {pausedKind === 'declined' ? t.declinedNotice : pausedKind === 'overdue' ? t.overdueNotice : t.pausedLine}
                 </span>
                 {canPause && (
+                  <Gate permission="ws.conversation.pause">
                   <button
                     type="button"
                     className="btn btn-ghost btn-small resume-btn"
@@ -1645,6 +1671,7 @@ export function Timeline({
                   >
                     {pauseBusy ? t.resuming : t.resumeSchedule}
                   </button>
+                  </Gate>
                 )}
               </div>
             </li>
@@ -1684,9 +1711,11 @@ export function Timeline({
                     </button>
                   )}
                   {canRedraft && (
+                    <Gate permission="ws.conversation.redraft">
                     <button type="button" className="btn btn-ghost btn-small" onClick={retryDraft} disabled={retryBusy}>
                       {retryBusy ? t.agentWaitingWriting : t.agentWaitingWriteNow}
                     </button>
+                    </Gate>
                   )}
                 </span>
               </div>
@@ -1703,6 +1732,7 @@ export function Timeline({
                 </svg>
                 <span>{activity === 'failed' ? (failedReason ?? t.draftingFailed) : t.draftingStuck}</span>
                 {canRedraft && (
+                  <Gate permission="ws.conversation.redraft">
                   <button
                     type="button"
                     className="btn btn-ghost btn-small retry-draft-btn"
@@ -1711,6 +1741,7 @@ export function Timeline({
                   >
                     {retryBusy ? t.retryingDraft : t.retryDraft}
                   </button>
+                  </Gate>
                 )}
               </div>
             </li>

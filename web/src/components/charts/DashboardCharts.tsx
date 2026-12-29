@@ -7,6 +7,7 @@ import { DonutChart, type DonutDatum } from './DonutChart';
 import { LineChart } from './LineChart';
 import { SankeyChart, type SankeyLinkDef, type SankeyNodeDef } from './SankeyChart';
 import { startOfWeek, weekLabel, WEEKS, weekStarts } from './weeks';
+import { Gate } from '../../agents/Gate';
 
 const FILE_KINDS = [
   { id: 'pdf', labelKey: 'filePdf', color: SERIES.violet },
@@ -143,6 +144,7 @@ export function DashboardCharts({ documents, messages: messages, files, nextSche
       </ChartCard>
 
       {canFiles && (
+        <Gate permission="see.files">
         <ChartCard title={t.filesByType}>
           {files.length > 0 ? (
             <DonutChart title={t.filesByType} data={filesByType} centerLabel={t.filesCenterLabel} />
@@ -150,6 +152,7 @@ export function DashboardCharts({ documents, messages: messages, files, nextSche
             <ChartEmpty>{t.noFilesYet}</ChartEmpty>
           )}
         </ChartCard>
+        </Gate>
       )}
 
       <ChartCard title={t.documentJourney} subtitle={t.documentJourneySubtitle} span={2}>
@@ -161,6 +164,7 @@ export function DashboardCharts({ documents, messages: messages, files, nextSche
       </ChartCard>
 
       {canFiles && (
+        <Gate permission="see.files">
         <ChartCard title={t.filesByRequest}>
           {files.length > 0 ? (
             <DonutChart title={t.filesByRequestedDoc} data={filesByRequest} centerLabel={t.filesCenterLabel} />
@@ -168,9 +172,11 @@ export function DashboardCharts({ documents, messages: messages, files, nextSche
             <ChartEmpty>{t.noFilesYet}</ChartEmpty>
           )}
         </ChartCard>
+        </Gate>
       )}
 
       {canFiles && (
+        <Gate permission="see.files">
         <ChartCard title={t.filesReceived} subtitle={t.cumulativeLastN(WEEKS)} span={3}>
           {files.length > 0 ? (
             <LineChart
@@ -184,6 +190,7 @@ export function DashboardCharts({ documents, messages: messages, files, nextSche
             <ChartEmpty>{t.noFilesYet}</ChartEmpty>
           )}
         </ChartCard>
+        </Gate>
       )}
     </div>
   );

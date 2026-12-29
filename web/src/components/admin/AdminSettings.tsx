@@ -185,6 +185,8 @@ export function AdminSettings() {
         ) : (
           <>
             <p className="muted">{t.llmBudgetSpentToday(budget.spentTodayUsd, budget.platformDailyUsd)}</p>
+            {/* The fields are shown to everybody and locked without the permission: in the sample of the app they are part of its control. */}
+            <Gate permission="settings.budget" shownAlways>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <span>{t.llmBudgetPlatformLabel}</span>
@@ -213,6 +215,7 @@ export function AdminSettings() {
                 />
               </label>
             </div>
+            </Gate>
             <Gate permission="settings.budget">
               <div style={{ marginTop: 8 }}>
                 <button className="btn btn-primary" disabled={budgetSaving} onClick={() => void saveBudget()}>
@@ -235,6 +238,7 @@ export function AdminSettings() {
           <p className="muted">{t.loading}</p>
         ) : (
           <>
+            <Gate permission="settings.message_timing" shownAlways>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
               {(
                 [
@@ -258,6 +262,7 @@ export function AdminSettings() {
                 </label>
               ))}
             </div>
+            </Gate>
             <Gate permission="settings.message_timing">
               <div style={{ marginTop: 8 }}>
                 <button className="btn btn-primary" disabled={timingSaving} onClick={() => void saveTiming()}>

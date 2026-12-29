@@ -1777,7 +1777,8 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
   admin; "sees everything, changes
   nothing"; "full admin"), each of which sets every row at once and none of
   which is drawn as chosen (the one that would change nothing is disabled),
-  a switch per row, in a box per group that opens and closes (closed at first; its top
+  the sample of the app (see the next point), one box "הרשאות בלי תמונה" with
+  a switch for every row the sample does not draw (closed at first; its top
   line says in words whether rows of it are on), and a "remove admin" button,
   which takes every row with it. The page holds permissions only: an accountant
   account is activated and deactivated on the accountants screen. The web app reads the list of rows from
@@ -1806,11 +1807,54 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
   `accessRules.ts`). Nobody changes his own access, and the last
   full admin is not lowered.
 
+- **The sample of the app** (openspec `visual-permissions`, capability
+  `permission-sample-app`): on the page of a person, a permission is given and
+  taken by pressing the thing it opens, in a copy of the real app with
+  fictional data.
+  - The copy is the web app itself, in a frame at `/permission-sample`
+    (`main.tsx` → `web/src/sample/boot.tsx`, `SampleApp.tsx`). In that mode
+    `api.ts` answers every GET from the table of fictional answers
+    (`web/src/sample/fixtures/`, one file per group of screens;
+    `sampleTransport.ts`) and refuses every other method before it is sent.
+    Nothing reaches the server. Every name, address and number is invented.
+  - `Gate` (`web/src/agents/Gate.tsx`, rules in `gateRules.ts`) wraps an
+    element that a permission shows. In the normal app it renders its
+    children when `can(key)` is true. In the sample it always renders them,
+    marks them (held: a full green line; not held: grey with a broken line)
+    and turns a press into a switch of the permission. `kind="place"` is a
+    tab: the press opens it. `shownAlways` is a control the normal app shows
+    switched off without the permission. Where a flag also decides a request
+    or a handler (`const canEdit = can('x')`), the flag stays and the `Gate`
+    goes around the element inside it.
+  - The page (`PermissionSample.tsx`) draws, above the frame, the switch
+    between the admin dashboard and the account of an accountant, the bar of
+    the open place with its one button ("מתן גישה" / "ביטול גישה"), and the
+    sentence of the permission under the pointer. Page and frame talk in
+    checked messages (`sampleMessages.ts`). The frame only shows the access
+    and reports a press; the page keeps the access, follows `requires`, asks
+    in its dialog and saves, as before.
+  - `web/src/sample/drawnPermissions.ts` (one file per group in `drawn/`)
+    lists the permissions the sample draws, each with the address where its
+    place or part is shown. A permission that is not listed is a row of the
+    box: the four `data.*` rows, a control inside a dialog
+    (`see.fetch_evidence`), a control no agent type shows (`ws.client.add`),
+    and every new permission until its screen is drawn.
+  - Checks: `tests/gate.test.ts`, `tests/sampleTransport.test.ts`,
+    `tests/sampleMessages.test.ts`, `tests/drawnPermissions.test.ts`, and the
+    browser walk `npm run check:permission-sample` (builds the web app, opens
+    every listed address, and fails for a listed permission with no element,
+    for a request with no fictional answer, and for any request sent to the
+    server; then checks the page of a person with mocked answers).
+
 **A new admin route** starts with a guard and names its permission. **A new
 action** gets its own row in `catalog.ts` (Hebrew name and sentence, the screen
 row it needs) and in the spec table, never the key of another action. **A new
 workspace route** gets a row in `viewAsMap.ts`. **A new control or tab** is
-shown, and its request sent, only when `can('<its key>')` is true.
+shown, and its request sent, only when `can('<its key>')` is true: the control
+is wrapped in `<Gate permission="<its key>">`, a tab names its key in its tab
+table. To draw it in the sample of the app, its screen gets fictional answers
+in `web/src/sample/fixtures/` and its key an entry in `web/src/sample/drawn/`;
+without them it is a switch in the box "הרשאות בלי תמונה".
 
 ## Adding an agent type (checklist)
 

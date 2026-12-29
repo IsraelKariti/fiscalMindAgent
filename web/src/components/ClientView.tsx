@@ -12,6 +12,7 @@ import {
 import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import type { AgentTypeUI, ClientTabContext } from '../agents/types';
 import { useT } from '../i18n';
+import { useSampleOpenTab } from '../sample/sampleContext';
 import { displayClientName, formatTimestamp, isDeclined, isOverdueStopped } from '../format';
 import { resolveTurnActivity, type TurnActivity } from './turnActivity';
 import { TabLine } from './TabLine';
@@ -215,11 +216,13 @@ export function ClientView({
     return () => clearTimeout(timer);
   }, [load, activity, planWaitUntil]);
 
-  if (error) return <div className="error-banner">{error}</div>;
-  if (!client) return <div className="muted">{t.loading}</div>;
-
   // The tab in view; a tab the viewer may not see (or one that is gone) gives way to the first one he may see.
   const shownTab = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
+  // In the sample of the app (openspec `visual-permissions`) the bar above the sample names the open tab.
+  useSampleOpenTab(client && !error ? shownTab?.permission : null);
+
+  if (error) return <div className="error-banner">{error}</div>;
+  if (!client) return <div className="muted">{t.loading}</div>;
 
   const ctx: ClientTabContext = {
     api,
@@ -262,6 +265,7 @@ export function ClientView({
             label: t[tab.labelKey],
             adminOnly: tab.adminOnly,
             badge: tab.badge?.(ctx) ?? 0,
+            permission: tab.permission,
           }))}
         />
       )}

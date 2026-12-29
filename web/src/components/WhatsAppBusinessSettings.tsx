@@ -3,6 +3,7 @@ import { api, type WaBusinessStatus } from '../api';
 import { useT } from '../i18n';
 import { useViewer } from '../agents/ApiContext';
 import { SettingsGroup, SettingsRow } from './SettingsUI';
+import { Gate } from '../agents/Gate';
 
 /** Minimal slice of the Facebook JS SDK the Embedded Signup popup needs. */
 interface FbSdk {
@@ -152,19 +153,24 @@ export function WhatsAppBusinessSettings() {
                 {status.wabaId}
               </span>
               {canEdit && (
+                <Gate permission="ws.whatsapp_business.edit">
                 <button type="button" className="btn btn-ghost btn-small" onClick={disconnect} disabled={busy}>
                   {t.waBizDisconnect}
                 </button>
+                </Gate>
               )}
             </>
           ) : status.embeddedSignup.configured && canEdit ? (
+            <Gate permission="ws.whatsapp_business.edit">
             <button type="button" className="btn btn-primary" onClick={startEmbeddedSignup} disabled={busy}>
               {t.waBizConnectFb}
             </button>
+            </Gate>
           ) : undefined
         }
       />
       {!status.connected && canEdit && (
+        <Gate permission="ws.whatsapp_business.edit">
         <div className="settings-subsection">
           <SettingsRow
             title={t.waBizManualLabel}
@@ -192,6 +198,7 @@ export function WhatsAppBusinessSettings() {
             }
           />
         </div>
+        </Gate>
       )}
       {error && <p className="settings-list-empty muted">{error}</p>}
     </SettingsGroup>

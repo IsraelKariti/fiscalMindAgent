@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ViewerProvider, type ViewerValue } from '../agents/ApiContext';
 import { AdminDashboard } from '../components/AdminDashboard';
 import { Workspace } from '../components/Workspace';
+import { setSampleCatalog } from './sampleCatalog';
 import { SampleContext, type SampleState } from './sampleContext';
 import { placeOf, readPageMessage, SAMPLE_ACCOUNT_EMAIL, sideOfHash, trustedSender, type FrameMessage } from './sampleMessages';
 import { SAMPLE_VIEWER } from './fixtures/people';
@@ -57,7 +58,10 @@ export function SampleApp() {
       if (!trustedSender(event, window.location.origin, pageRef.current)) return;
       const message = readPageMessage(event.data);
       if (!message) return;
-      if (message.type === 'fm-sample-state') setShown({ held: new Set(message.held), fullAdmin: message.fullAdmin, editable: message.editable, names: message.names });
+      if (message.type === 'fm-sample-state') {
+        setSampleCatalog(message.catalog);
+        setShown({ held: new Set(message.held), fullAdmin: message.fullAdmin, editable: message.editable, names: message.names });
+      }
       else if (message.type === 'fm-sample-go') window.location.hash = message.hash;
       else {
         const root = document.documentElement;

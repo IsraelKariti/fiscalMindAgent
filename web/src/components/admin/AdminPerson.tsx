@@ -287,7 +287,7 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
         </div>
       )}
 
-      {admin && !inSample && <PermissionSample rows={rows} held={held} fullAdmin={fullAdmin} editable={editable} onToggle={toggle} />}
+      {admin && !inSample && <PermissionSample rows={rows} catalog={catalog} held={held} fullAdmin={fullAdmin} editable={editable} onToggle={toggle} />}
 
       {admin && boxRows.length > 0 && (() => {
         const onRows = fullAdmin ? boxRows.length : boxRows.filter((row) => held.has(row.key)).length;

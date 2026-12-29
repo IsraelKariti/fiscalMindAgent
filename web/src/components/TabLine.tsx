@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Gate } from '../agents/Gate';
 import { useT } from '../i18n';
 import { chevronDown, useMenuDismiss, useTopLineSlot } from './AgentSwitcher';
 import { fitTabs } from './tabFit';
@@ -11,6 +12,12 @@ export interface TabLineItem {
   adminOnly?: boolean;
   /** Number badge on the tab; hidden when 0 or absent. */
   badge?: number;
+  /**
+   * The permission that shows the tab (openspec `visual-permissions`). The
+   * caller already left out a tab the viewer may not see; this only lets the
+   * sample of the app mark the tab as a place of that permission.
+   */
+  permission?: string;
 }
 
 /** Space between two tabs — keep in step with `.client-tabs { gap }` in styles.css. */
@@ -95,7 +102,16 @@ export function TabLine({
       {(tab.badge ?? 0) > 0 && <span className="tab-badge">{tab.badge}</span>}
     </>
   );
-  const tabButton = (tab: TabLineItem) => (
+  // A tab with a permission is a place of the sample of the app: the caller filtered the tabs, so the gate hides nothing.
+  const asPlace = (tab: TabLineItem, element: ReactElement) =>
+    tab.permission ? (
+      <Gate key={tab.id} permission={tab.permission} kind="place" shownAlways>
+        {element}
+      </Gate>
+    ) : (
+      element
+    );
+  const tabButton = (tab: TabLineItem) => asPlace(tab,
     <button
       key={tab.id}
       type="button"
@@ -106,7 +122,7 @@ export function TabLine({
       onClick={() => onSelect(tab.id)}
     >
       {inner(tab)}
-    </button>
+    </button>,
   );
 
   // No top line around (not inside a workspace): the plain tab row, in place.
@@ -143,7 +159,7 @@ export function TabLine({
             <div className="top-menu tab-more-menu" role="menu">
               {hidden.map((i) => {
                 const tab = tabs[i]!;
-                return (
+                return asPlace(tab,
                   <button
                     key={tab.id}
                     type="button"
@@ -156,7 +172,7 @@ export function TabLine({
                     }}
                   >
                     <span className="tab-more-item-label">{inner(tab)}</span>
-                  </button>
+                  </button>,
                 );
               })}
             </div>

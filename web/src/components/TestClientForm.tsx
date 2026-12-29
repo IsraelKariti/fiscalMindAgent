@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, type Client, type TestClientInput } from '../api';
 import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
+import { Gate } from '../agents/Gate';
 import { useT } from '../i18n';
 import { SettingsGroup } from './SettingsUI';
 
@@ -80,6 +81,7 @@ export function TestClientForm({ onCreated, withQuestionnaire = true }: Props) {
 
   if (!canAdd) return null;
   return (
+    <Gate permission="ws.test_client.add">
     <form className="test-client-form" onSubmit={submit}>
       <p className="muted test-client-lead">{t.testClientLead}</p>
 
@@ -180,5 +182,6 @@ export function TestClientForm({ onCreated, withQuestionnaire = true }: Props) {
         </button>
       </div>
     </form>
+    </Gate>
   );
 }

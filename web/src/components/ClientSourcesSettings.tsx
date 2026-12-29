@@ -11,6 +11,7 @@ import {
   type SpreadsheetMeta,
 } from '../api';
 import { useClientsRefresh, useViewer, useWorkspaceApi } from '../agents/ApiContext';
+import { Gate } from '../agents/Gate';
 import type { MessageStringKey } from '../agents/types';
 import { useT } from '../i18n';
 import { BoardMappingModal, type BoardMapping } from './BoardMappingModal';
@@ -460,6 +461,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
       <>
         <span>{promptText}</span>
         {canImport && (
+          <Gate permission="ws.client_sources.import">
           <button
             type="button"
             className="btn btn-primary btn-small"
@@ -468,6 +470,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
           >
             {t.sourcesImportNow}
           </button>
+          </Gate>
         )}
       </>
     );
@@ -479,6 +482,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
    * import affordance at any time.
    */
   const importNowButton = (origin: string, source: ClientImportSourceRef) => !canImport ? null : (
+    <Gate permission="ws.client_sources.import">
     <button
       type="button"
       className="btn btn-ghost btn-small"
@@ -487,6 +491,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
     >
       {t.sourcesImportNow}
     </button>
+    </Gate>
   );
 
   if (!seeConnections && !seeSources) return null;
@@ -527,17 +532,21 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
           control={
             !connection.configured ? undefined : !connection.connected ? (
               !editIntegrations ? undefined : (
+                <Gate permission="ws.integrations.edit">
                 <button type="button" className="btn btn-primary" onClick={connect}>
                   {t.csConnectMonday}
                 </button>
+                </Gate>
               )
             ) : (
               <>
                 <span className="badge badge-success">{t.csMondayConnected}</span>
                 {editIntegrations && (
+                  <Gate permission="ws.integrations.edit">
                   <button type="button" className="btn btn-ghost btn-small" onClick={disconnect}>
                     {t.csDisconnect}
                   </button>
+                  </Gate>
                 )}
               </>
             )
@@ -564,9 +573,11 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                 <li>
                   <span>{t.csMondayScopesStep2}</span>{' '}
                   {editIntegrations && (
+                    <Gate permission="ws.integrations.edit">
                     <button type="button" className="btn btn-primary btn-small" onClick={updateMondayScopes}>
                       {t.csMondayScopesUpdate}
                     </button>
+                    </Gate>
                   )}
                 </li>
               </ol>
@@ -584,9 +595,11 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                 !editSources ? undefined : boards === null ? (
                   <span className="muted">{t.loading}</span>
                 ) : boards.length > 0 ? (
+                  <Gate permission="ws.client_sources.edit">
                   <button type="button" className="btn btn-ghost btn-small" onClick={() => setPickingBoards(true)}>
                     {t.csChooseBoards}
                   </button>
+                  </Gate>
                 ) : undefined
               }
             />
@@ -610,6 +623,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                           <span className="settings-list-name">{board?.name ?? chosen.boardName ?? chosen.boardId}</span>
                           {panelApi.scanNow && buttonShown && importNowButton(boardOrigin, boardSource)}
                           {editSources && (
+                            <Gate permission="ws.client_sources.edit">
                             <button
                               type="button"
                               className="btn btn-ghost btn-small"
@@ -617,6 +631,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                             >
                               {t.csRemove}
                             </button>
+                            </Gate>
                           )}
                         </div>
                         <span className="muted settings-source-meta">
@@ -649,6 +664,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
               )
             )}
             {kickoffUrl && seeKickoffLink && settings.boards.length > 0 && (
+              <Gate permission="ws.kickoff_link.see">
               <SettingsRow
                 title={t.sourcesKickoffTitle}
                 description={withDeclarationColumns ? t.sourcesKickoffDescDeclaration : t.sourcesKickoffDesc}
@@ -661,6 +677,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                   </button>
                 </div>
               </SettingsRow>
+              </Gate>
             )}
           </div>
         )}
@@ -681,17 +698,21 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
             control={
               !gConnection.configured ? undefined : !gConnection.connected ? (
                 !editIntegrations ? undefined : (
+                  <Gate permission="ws.integrations.edit">
                   <button type="button" className="btn btn-primary" onClick={connectGoogle}>
                     {t.csConnectGoogle}
                   </button>
+                  </Gate>
                 )
               ) : (
                 <>
                   <span className="badge badge-success">{t.csGoogleConnected}</span>
                   {editIntegrations && (
+                    <Gate permission="ws.integrations.edit">
                     <button type="button" className="btn btn-ghost btn-small" onClick={disconnectGoogle}>
                       {t.csDisconnect}
                     </button>
+                    </Gate>
                   )}
                 </>
               )
@@ -705,9 +726,11 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                 description={t[sheetsDescKey]}
                 control={
                   !editSources ? undefined : (
+                    <Gate permission="ws.client_sources.edit">
                     <button type="button" className="btn btn-ghost btn-small" onClick={addGoogleSheet}>
                       {t.csAddGoogleSheet}
                     </button>
+                    </Gate>
                   )
                 }
               />
@@ -727,6 +750,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                           <span className="settings-list-name">{sheet.spreadsheetName ?? sheet.spreadsheetId}</span>
                           {panelApi.scanNow && buttonShown && importNowButton(sheetKey, sheetSource)}
                           {editSources && (
+                            <Gate permission="ws.client_sources.edit">
                             <button
                               type="button"
                               className="btn btn-ghost btn-small"
@@ -734,6 +758,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
                             >
                               {t.csRemove}
                             </button>
+                            </Gate>
                           )}
                         </div>
                         <span className="muted settings-source-meta">

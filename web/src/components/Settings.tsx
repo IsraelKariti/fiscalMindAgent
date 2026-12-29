@@ -3,6 +3,7 @@ import { type EmailSenderStatus, type MailboxStatus, type WaSenderStatus } from 
 import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import type { MessageStringKey } from '../agents/types';
 import { useT } from '../i18n';
+import { useSampleOpenTab } from '../sample/sampleContext';
 import { CopyButton } from './CopyButton';
 import { SettingsGroup, SettingsRow } from './SettingsUI';
 import { StaffSettings } from './StaffSettings';
@@ -127,15 +128,19 @@ export function Settings({
   // Prefer the agent's own admin-assigned address; fall back to the legacy account mailbox.
   const address = (emailSender?.assigned ? emailSender.emailAddress : null) ?? (mailbox?.claimed ? mailbox.emailAddress : null);
 
+  // `permission` names the tab for the sample of the app (openspec `visual-permissions`).
+  // The test tab opens with either of two permissions; the sample names it by the first, the test client form.
   const tabItems: TabLineItem[] = [
-    ...(generalTab ? [{ id: 'general', label: t.settingsTabGeneral }] : []),
-    ...(agentTab ? [{ id: 'agent', label: t[agentPanelTabKey!] }] : []),
-    ...(staffTab ? [{ id: 'staff', label: t.settingsTabStaff }] : []),
-    ...(testTab ? [{ id: 'test', label: t.settingsTabTest, adminOnly: true }] : []),
-    ...(analyticsTab ? [{ id: 'analytics', label: t.settingsTabAnalytics, adminOnly: true }] : []),
-    ...(documentsTab ? [{ id: 'documents', label: t.settingsTabDocuments, adminOnly: true }] : []),
-    ...(dashboardTab ? [{ id: 'dashboard', label: t.navDashboard }] : []),
+    ...(generalTab ? [{ id: 'general', label: t.settingsTabGeneral, permission: 'see.settings_connections' }] : []),
+    ...(agentTab ? [{ id: 'agent', label: t[agentPanelTabKey!], permission: 'see.settings_client_sources' }] : []),
+    ...(staffTab ? [{ id: 'staff', label: t.settingsTabStaff, permission: 'see.settings_staff' }] : []),
+    ...(testTab ? [{ id: 'test', label: t.settingsTabTest, adminOnly: true, permission: 'ws.test_client.add' }] : []),
+    ...(analyticsTab ? [{ id: 'analytics', label: t.settingsTabAnalytics, adminOnly: true, permission: 'see.message_analytics' }] : []),
+    ...(documentsTab ? [{ id: 'documents', label: t.settingsTabDocuments, adminOnly: true, permission: 'see.document_cost' }] : []),
+    ...(dashboardTab ? [{ id: 'dashboard', label: t.navDashboard, permission: 'see.agent_dashboard' }] : []),
   ];
+  // The bar above the sample names the open tab.
+  useSampleOpenTab(tabItems.find((tab) => tab.id === activeTab)?.permission);
 
   return (
     <div

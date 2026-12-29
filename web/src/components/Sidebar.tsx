@@ -3,6 +3,7 @@ import type { Client } from '../api';
 import { advisorKeyOf, advisorOptionsOf, clientDotClass, clientDotState, clientMatchesQuery, contactLabel, countByDotColor, displayClientName, dotColorOf, formatTimestamp, formatUsd, isAdvisedBy, isAssignedTo, isDeclined, isOverdueStopped, type AdvisorChoice, type DotFilter } from '../format';
 import { dotTitle, useT } from '../i18n';
 import { useViewer } from '../agents/ApiContext';
+import { Gate } from '../agents/Gate';
 import { Dropdown } from './Dropdown';
 
 /**
@@ -224,17 +225,21 @@ export function Sidebar({
           {onAddClient && !showDeleted && (
             <>
               <span className="side-heading-rule" />
+              <Gate permission="ws.client.add">
               <button className="icon-btn" onClick={onAddClient} title={t.addClient}>
                 {icon.plus}
               </button>
+              </Gate>
             </>
           )}
         </div>
         {onToggleShowDeleted && (
+          <Gate permission="see.deleted_clients">
           <label className="muted sidebar-deleted-toggle" title={t.sidebarDeletedToggleTitle}>
             <input type="checkbox" checked={showDeleted} onChange={(e) => onToggleShowDeleted(e.target.checked)} />
             {t.sidebarDeletedToggle}
           </label>
+          </Gate>
         )}
         {(hasAdvisors || forMeCount > 0) && (
           // Two equal columns; a control shown alone keeps its own half (openspec `client-search`, `team-questions`).
@@ -277,7 +282,9 @@ export function Sidebar({
             )}
           </div>
         )}
+        {/* The search box and the status buttons stand for the client list (openspec `visual-permissions`): they exist only with it. */}
         {clients.length > 0 && (
+          <Gate permission="see.clients" shownAlways>
           <input
             type="search"
             className="sidebar-search"
@@ -286,8 +293,10 @@ export function Sidebar({
             value={clientQuery}
             onChange={(e) => setClientQuery(e.target.value)}
           />
+          </Gate>
         )}
         {clients.length > 0 && (
+          <Gate permission="see.clients" shownAlways>
           <div className="status-filter" role="radiogroup" aria-label={t.statusFilterLabel}>
             {STATUS_BUTTONS.map(({ key, dot }) => (
               <button
@@ -304,7 +313,9 @@ export function Sidebar({
               </button>
             ))}
           </div>
+          </Gate>
         )}
+        <Gate permission="see.clients" kind="place" shownAlways>
         <ul className="client-list">
           {visibleClients.map((client) => {
             const dot = dotFor(client);
@@ -324,14 +335,18 @@ export function Sidebar({
                         </span>
                       )}
                       {client.isTest && (
+                        <Gate permission="see.test_clients" shownAlways>
                         <span className="admin-chip client-item-test-badge" title={t.testClientBadgeTitle}>
                           {t.testClientBadge}
                         </span>
+                        </Gate>
                       )}
                       {client.cost !== undefined && (
+                        <Gate permission="see.cost" shownAlways>
                         <span className="client-item-cost" dir="ltr" title={t.rosterCostTitle}>
                           {formatRosterCost(client.cost)}
                         </span>
+                        </Gate>
                       )}
                     </span>
                     <span className="client-item-email muted" dir="ltr">
@@ -352,6 +367,7 @@ export function Sidebar({
                   </span>
                 </button>
                 {!client.deletedAt && onDeleteClient && (
+                <Gate permission="ws.client.delete">
                 <button
                   className="client-delete"
                   title={t.deleteClientAction(displayClientName(client.name))}
@@ -365,6 +381,7 @@ export function Sidebar({
                     <path d="M14 11v6" />
                   </svg>
                 </button>
+                </Gate>
                 )}
               </li>
             );
@@ -378,6 +395,7 @@ export function Sidebar({
             <li className="muted sidebar-empty">{t.sidebarNoMatches}</li>
           )}
         </ul>
+        </Gate>
 
       </div>
 

@@ -6,6 +6,7 @@ import { useViewer } from '../agents/ApiContext';
 import { ConfirmModal } from './ConfirmModal';
 import { SettingsGroup, SettingsRow } from './SettingsUI';
 import { Spinner } from './Spinner';
+import { Gate } from '../agents/Gate';
 
 /**
  * The accountant's staff list (openspec `accountant-employee-access`): the
@@ -83,6 +84,7 @@ export function StaffSettings() {
   return (
     <>
       {canEdit && (
+        <Gate permission="ws.staff.edit">
       <SettingsGroup title={t.staffTitle}>
         <SettingsRow title={t.staffAddTitle} description={t.staffAddDesc} stack>
           <form className="staff-add-form" onSubmit={add}>
@@ -102,6 +104,7 @@ export function StaffSettings() {
           {error && <div className="error-banner">{error}</div>}
         </SettingsRow>
       </SettingsGroup>
+        </Gate>
       )}
       {!canEdit && error && <div className="error-banner">{error}</div>}
 
@@ -130,9 +133,11 @@ export function StaffSettings() {
                     </span>
                   )}
                   {canEdit && (
+                    <Gate permission="ws.staff.edit">
                     <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setRemoving(entry)}>
                       {t.staffRemove}
                     </button>
+                    </Gate>
                   )}
                 </span>
               }

@@ -3,6 +3,7 @@ import type { Message, TeamQuestion } from '../api';
 import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import { formatTimestamp } from '../format';
 import { useT } from '../i18n';
+import { Gate } from '../agents/Gate';
 
 /**
  * The questions tab (openspec `team-questions`): one card per question the
@@ -145,6 +146,7 @@ function TeamQuestionCard({
         </div>
       )}
       {isOpen && !readOnly && (
+        <Gate permission="ws.team_question.answer">
         <div className="team-question-actions">
           {!handled ? (
             <>
@@ -192,6 +194,7 @@ function TeamQuestionCard({
             </div>
           )}
         </div>
+        </Gate>
       )}
     </li>
   );

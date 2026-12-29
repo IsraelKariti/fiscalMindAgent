@@ -47,7 +47,11 @@ test('a message of the frame with a wrong shape is dropped', () => {
 
 test('the messages of the page are read by their shape', () => {
   const state = { type: 'fm-sample-state', held: ['screen.audit'], fullAdmin: false, editable: true, names: { 'screen.audit': 'ביקורת' } };
-  assert.deepEqual(readPageMessage(state), state);
+  // The list of permissions comes with the access; a message without it, or with a wrong one, carries none.
+  assert.deepEqual(readPageMessage(state), { ...state, catalog: null });
+  assert.deepEqual(readPageMessage({ ...state, catalog: 'all' }), { ...state, catalog: null });
+  const catalog = { sections: [], permissions: [], preset: [] };
+  assert.deepEqual(readPageMessage({ ...state, catalog }), { ...state, catalog });
   assert.deepEqual(readPageMessage({ type: 'fm-sample-go', hash: '#/accountants' }), { type: 'fm-sample-go', hash: '#/accountants' });
   assert.deepEqual(readPageMessage({ type: 'fm-sample-view', top: 120, height: 600 }), { type: 'fm-sample-view', top: 120, height: 600 });
 });

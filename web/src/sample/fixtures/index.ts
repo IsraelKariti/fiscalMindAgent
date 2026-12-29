@@ -5,6 +5,25 @@
 // own empty or error state.
 import type { Fixture } from '../sampleTransport';
 import { ACCOUNTANTS_FIXTURES } from './accountants';
+import { OVERVIEW_FIXTURES } from './overview';
+import { AGENT_TYPES_FIXTURES } from './agentTypes';
+import { MONITORING_FIXTURES } from './monitoring';
+import { LLM_FIXTURES } from './llm';
+import { SETTINGS_FIXTURES } from './settings';
+import { WORKSPACE_FIXTURES } from './workspace';
+import { CLIENT_FIXTURES } from './client';
+import { ACCOUNT_SETTINGS_FIXTURES } from './accountSettings';
 import { SHELL_FIXTURES } from './shell';
 
-export const FIXTURES: Fixture[] = [...ACCOUNTANTS_FIXTURES, ...SHELL_FIXTURES];
+export const FIXTURES: Fixture[] = [
+  ...ACCOUNTANTS_FIXTURES,
+  ...OVERVIEW_FIXTURES,
+  ...AGENT_TYPES_FIXTURES,
+  ...MONITORING_FIXTURES,
+  ...LLM_FIXTURES,
+  ...SETTINGS_FIXTURES,
+  ...WORKSPACE_FIXTURES,
+  ...CLIENT_FIXTURES,
+  ...ACCOUNT_SETTINGS_FIXTURES,
+  ...SHELL_FIXTURES,
+];

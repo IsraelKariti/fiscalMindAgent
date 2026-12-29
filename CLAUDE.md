@@ -393,3 +393,14 @@ invariants:
   is shown, and its request is sent, only when `useViewer().can('<key>')` is
   true. `tests/adminRoutesGuarded.test.ts` and
   `tests/viewAsPermissions.test.ts` fail until the route has its guard or row.
+- The page of a person gives a permission by a press on the thing it opens, in
+  a copy of the app with fictional data (`docs/agents.md` "The sample of the
+  app"). So a new control that a permission shows is wrapped in
+  `<Gate permission="<key>">` (`web/src/agents/Gate.tsx`), and a new tab names
+  its key in its tab table. To draw a permission there, its screen gets
+  fictional answers in `web/src/sample/fixtures/` and its key an entry in
+  `web/src/sample/drawn/`; without them it is a switch in the box "permissions
+  with no picture". Fictional data is invented: no real person, address or
+  phone number. `tests/drawnPermissions.test.ts` and
+  `npm run check:permission-sample` fail for a listed key the sample does not
+  show.

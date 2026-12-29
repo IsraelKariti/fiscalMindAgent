@@ -16,9 +16,11 @@
  *    needs, that the bar gives the open place, and that a viewer who may not
  *    change access changes nothing.
  *
- * Flags: `--no-build` uses the files already in web/dist; `--shots <folder>`
- * saves a picture of every address; `--only <text>` opens only the addresses
- * that contain the text.
+ * Flags: `--no-build` uses the files already built; `--shots <folder>` saves a
+ * picture of every address; `--group <name>` opens only the permissions of
+ * one group of screens (a file of web/src/sample/drawn/) and skips part 2;
+ * `--dist <folder>` builds the web app into that folder and serves it from
+ * there, so two walks can run at the same time; `--page-only` skips part 1.
  */
 import { spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
@@ -26,12 +28,11 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { PERMISSION_SECTIONS, PERMISSIONS, PRESET_SEES_EVERYTHING } from '../src/api/permissions/catalog.js';
-import { DRAWN_PERMISSIONS } from '../web/src/sample/drawnPermissions.js';
+import { DRAWN_GROUPS, DRAWN_PERMISSIONS } from '../web/src/sample/drawnPermissions.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const DIST = join(ROOT, 'web', 'dist');
 const SAMPLE_PATH = '/permission-sample';
 
 const args = process.argv.slice(2);
@@ -41,7 +42,9 @@ const option = (name: string): string | null => {
   return at >= 0 ? (args[at + 1] ?? null) : null;
 };
 const shots = option('--shots');
-const only = option('--only');
+const group = option('--group');
+const ownDist = option('--dist');
+const DIST = ownDist ? resolve(ownDist) : join(ROOT, 'web', 'dist');
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -82,8 +85,9 @@ const fileName = (hash: string): string => hash.replace(/^#\/?/, '').replace(/%4
 async function walkSample(browser: Browser, origin: string): Promise<void> {
   // One visit per address and list of places to open: the permissions drawn there are checked together.
   const visits = new Map<string, { hash: string; open: readonly string[]; keys: string[] }>();
-  for (const [key, drawn] of Object.entries(DRAWN_PERMISSIONS)) {
-    if (only && !drawn.hash.includes(only)) continue;
+  const listed = group ? DRAWN_GROUPS[group] : DRAWN_PERMISSIONS;
+  if (!listed) throw new Error(`no group "${group}": the groups are ${Object.keys(DRAWN_GROUPS).join(', ')}`);
+  for (const [key, drawn] of Object.entries(listed)) {
     const id = `${drawn.hash} ${(drawn.open ?? []).join('>')}`;
     const visit = visits.get(id) ?? { hash: drawn.hash, open: drawn.open ?? [], keys: [] };
     visit.keys.push(key);
@@ -105,7 +109,14 @@ async function walkSample(browser: Browser, origin: string): Promise<void> {
 
     await page.goto(`${origin}${SAMPLE_PATH}${visit.hash}`);
     try {
-      for (const place of visit.open) await page.locator(`[data-permission="${place}"].perm-place > *`).first().click({ timeout: 8000 });
+      for (const place of visit.open) {
+        const tab = page.locator(`[data-permission="${place}"].perm-place > *`).first();
+        // The screen loads first; then a tab that has no room on the line is in the list behind the arrow.
+        await page.locator('.tab-line, .client-tabs').first().waitFor({ timeout: 8000 });
+        await page.waitForTimeout(300);
+        if ((await tab.count()) === 0 && (await page.locator('.tab-more-btn').count()) > 0) await page.locator('.tab-line > .tab-more-wrap > .tab-more-btn').click({ timeout: 4000 });
+        await tab.click({ timeout: 8000 });
+      }
     } catch {
       fail(`${label}: a place to open first is not shown`);
     }
@@ -178,6 +189,16 @@ async function openPersonPage(browser: Browser, origin: string, viewer: 'full' |
   return { page, saves };
 }
 
+/**
+ * Presses an element of the frame after bringing it to the middle of the window.
+ * Lower down the page the bar stays over the top of the frame, and a press on a
+ * tab under it would land on the bar.
+ */
+async function press(target: Locator): Promise<void> {
+  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await target.click();
+}
+
 async function checkPersonPage(browser: Browser, origin: string): Promise<void> {
   console.log('person page: a full admin changes the access of a limited admin');
   const { page, saves } = await openPersonPage(browser, origin, 'full', ['screen.accountants']);
@@ -196,7 +217,7 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   for (const key of Object.keys(DRAWN_PERMISSIONS)) if (key.startsWith('data.')) fail(`${key}: an analysis data permission is listed as drawn`);
 
   // The bar is above the frame, and the frame shows no scroll bar of its own.
-  await frame.locator('[data-permission="screen.accountants"].perm-place > *').first().click();
+  await press(frame.locator('[data-permission="screen.accountants"].perm-place > *').first());
   await page.locator('.perm-sample-bar-name', { hasText: PERMISSIONS.find((row) => row.key === 'screen.accountants')!.nameHe }).waitFor({ timeout: 8000 });
   // Measured at the top of the page: lower down the bar stays in view over the sample.
   await page.locator('.admin-main').evaluate((el) => el.scrollTo(0, 0));
@@ -208,14 +229,14 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   if (scrolls) fail('person page: the sample is longer than its frame, so it would scroll inside');
 
   // A press on a part gives its permission, and nothing of the real control runs.
-  await frame.locator('[data-permission="accountants.add"] > *').first().click();
+  await press(frame.locator('[data-permission="accountants.add"] > *').first());
   await page.waitForTimeout(400);
   if (!sameSet(saves.at(-1)?.permissions, ['screen.accountants', 'accountants.add'])) fail(`person page: pressing "add" saved ${JSON.stringify(saves.at(-1))}`);
   if ((await frame.locator('.modal').count()) > 0) fail('person page: pressing "add" opened the dialog of the real button');
   await frame.locator('[data-permission="accountants.add"].perm-held').first().waitFor({ timeout: 8000 }).catch(() => fail('person page: the pressed part did not get the full line'));
 
   // The bar gives the open place, with the permissions it needs.
-  await frame.locator('[data-permission="screen.audit"].perm-place > *').first().click();
+  await press(frame.locator('[data-permission="screen.audit"].perm-place > *').first());
   await page.locator('.perm-sample-bar-name', { hasText: PERMISSIONS.find((row) => row.key === 'screen.audit')!.nameHe }).waitFor({ timeout: 8000 });
   if ((await frame.locator('html.sample-place-off').count()) !== 1) fail('person page: the screen of a tab that is not held is not grey');
   await page.locator('.perm-sample-bar button').click();
@@ -224,7 +245,7 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   if ((await frame.locator('html.sample-place-off').count()) !== 0) fail('person page: the screen stayed grey after its tab was given');
 
   // Taking a screen that other permissions need asks first, and changes nothing until the yes.
-  await frame.locator('[data-permission="screen.accountants"].perm-place > *').first().click();
+  await press(frame.locator('[data-permission="screen.accountants"].perm-place > *').first());
   await page.locator('.perm-sample-bar-name', { hasText: PERMISSIONS.find((row) => row.key === 'screen.accountants')!.nameHe }).waitFor({ timeout: 8000 });
   const before = saves.length;
   await page.locator('.perm-sample-bar button').click();
@@ -250,10 +271,10 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   const full = await openPersonPage(browser, origin, 'full', [], 'full');
   const fullFrame = full.page.frameLocator('iframe.perm-sample-frame');
   await fullFrame.locator('[data-permission="screen.accountants"].perm-held').first().waitFor({ timeout: 10000 });
-  await fullFrame.locator('[data-permission="screen.accountants"].perm-place > *').first().click();
+  await press(fullFrame.locator('[data-permission="screen.accountants"].perm-place > *').first());
   await fullFrame.locator('[data-permission="accountants.add"].perm-held').first().waitFor({ timeout: 8000 }).catch(() => fail('person page: a part is not marked as held for a full admin'));
   if ((await fullFrame.locator('.perm-gate.perm-off').count()) > 0) fail('person page: the sample of a full admin shows a part as not held');
-  await fullFrame.locator('[data-permission="accountants.add"] > *').first().click();
+  await press(fullFrame.locator('[data-permission="accountants.add"] > *').first());
   await full.page.waitForTimeout(400);
   if (full.saves.length > 0) fail('person page: a press on the sample of a full admin was saved');
   if (!(await full.page.locator('.perm-sample-bar button').isDisabled())) fail('person page: the button of the bar is not locked on the page of a full admin');
@@ -263,18 +284,53 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   const locked = await openPersonPage(browser, origin, 'limited', ['screen.accountants']);
   const lockedFrame = locked.page.frameLocator('iframe.perm-sample-frame');
   await lockedFrame.locator('[data-permission="screen.accountants"].perm-held').first().waitFor({ timeout: 10000 });
-  await lockedFrame.locator('[data-permission="screen.accountants"].perm-place > *').first().click();
-  await lockedFrame.locator('[data-permission="accountants.add"] > *').first().click();
+  await press(lockedFrame.locator('[data-permission="screen.accountants"].perm-place > *').first());
+  await press(lockedFrame.locator('[data-permission="accountants.add"] > *').first());
   await locked.page.waitForTimeout(400);
   if (locked.saves.length > 0) fail('person page: a press of a viewer who may not change access was saved');
   if (!(await locked.page.locator('.perm-sample-bar button').isDisabled())) fail('person page: the button of the bar is not locked for a viewer who may not change access');
   await locked.page.close();
+
+  console.log('person page: the account of an accountant');
+  const account = await openPersonPage(browser, origin, 'full', []);
+  const accountFrame = account.page.frameLocator('iframe.perm-sample-frame');
+  const nameOf = (key: string) => PERMISSIONS.find((row) => row.key === key)!.nameHe;
+  const barNames = (key: string) => account.page.locator('.perm-sample-bar-name', { hasText: nameOf(key) }).waitFor({ timeout: 10000 });
+  // The switch above the sample opens the account, and the bar names the open tab of the client.
+  await account.page.locator('.perm-sample-sides button').nth(1).click();
+  await accountFrame.locator('[data-permission="see.clients"]').first().waitFor({ timeout: 10000 }).catch(() => fail('person page: the switch did not open the account of an accountant'));
+  await barNames('see.conversation').catch(() => fail('person page: the bar does not name the open tab of the client'));
+  // Giving the conversation gives the permissions it needs, in one save, and all are marked.
+  await account.page.locator('.perm-sample-bar button').click();
+  await account.page.waitForTimeout(400);
+  if (account.saves.length !== 1 || !sameSet(account.saves[0]?.permissions, ['see.conversation', 'see.clients', 'view_as.start', 'screen.accountants']))
+    fail(`person page: giving the conversation saved ${JSON.stringify(account.saves)}`);
+  for (const key of ['see.conversation', 'see.clients'])
+    await accountFrame.locator(`[data-permission="${key}"].perm-held`).first().waitFor({ timeout: 8000 }).catch(() => fail(`person page: ${key} is not marked as held in the account`));
+  // A press on "pause" switches its permission and pauses nothing.
+  await press(accountFrame.locator('[data-permission="ws.conversation.pause"] > *').first());
+  await account.page.waitForTimeout(400);
+  if (!sameSet(account.saves.at(-1)?.permissions, ['see.conversation', 'see.clients', 'view_as.start', 'screen.accountants', 'ws.conversation.pause']))
+    fail(`person page: pressing "pause" saved ${JSON.stringify(account.saves.at(-1))}`);
+  if ((await accountFrame.locator('.modal').count()) > 0) fail('person page: pressing "pause" opened a dialog of the real button');
+  // The bar follows the tab that is opened, also a settings tab.
+  await press(accountFrame.locator('[data-permission="see.client_details"].perm-place > *').first());
+  await barNames('see.client_details').catch(() => fail('person page: the bar did not follow the client tab that was opened'));
+  if ((await accountFrame.locator('html.sample-place-off').count()) !== 1) fail('person page: the screen of a client tab that is not held is not grey');
+  if (shots) await account.page.screenshot({ path: join(shots, 'person-page-account.png'), fullPage: true });
+  // Back to the admin dashboard.
+  await account.page.locator('.perm-sample-sides button').first().click();
+  await barNames('screen.overview').catch(() => fail('person page: the switch did not go back to the admin dashboard'));
+  await account.page.close();
 }
 
 async function main(): Promise<void> {
   if (!flag('--no-build')) {
     console.log('building the web app');
-    const built = spawnSync('npm', ['run', 'build', '--prefix', 'web'], { cwd: ROOT, stdio: 'inherit', shell: true });
+    // Into its own folder the build skips the type check of the whole web app: another walk may be changing other files.
+    const built = ownDist
+      ? spawnSync('npx', ['vite', 'build', '--outDir', `"${DIST}"`, '--emptyOutDir', '--logLevel', 'warn'], { cwd: join(ROOT, 'web'), stdio: 'inherit', shell: true })
+      : spawnSync('npm', ['run', 'build', '--prefix', 'web'], { cwd: ROOT, stdio: 'inherit', shell: true });
     if (built.status !== 0) process.exit(built.status ?? 1);
   }
   if (!existsSync(join(DIST, 'index.html'))) throw new Error('web/dist has no built app: run without --no-build');
@@ -283,8 +339,15 @@ async function main(): Promise<void> {
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const browser = await chromium.launch();
   try {
-    await walkSample(browser, origin);
-    if (!only) await checkPersonPage(browser, origin);
+    if (!flag('--page-only')) await walkSample(browser, origin);
+    if (!group) await checkPersonPage(browser, origin);
+  } catch (error) {
+    // A step that never came: with --shots, a picture of every open page says where it stopped.
+    if (shots) {
+      let n = 0;
+      for (const context of browser.contexts()) for (const open of context.pages()) await open.screenshot({ path: join(shots, `stopped-${(n += 1)}.png`), fullPage: true }).catch(() => {});
+    }
+    fail(`the walk stopped: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`);
   } finally {
     await browser.close();
     server.close();
@@ -295,7 +358,7 @@ async function main(): Promise<void> {
     for (const text of failures) console.log(`- ${text}`);
     process.exit(1);
   }
-  console.log(`\nThe sample shows every one of its ${Object.keys(DRAWN_PERMISSIONS).length} drawn permissions, and sent nothing to the server.`);
+  console.log(`\nThe sample shows every one of its ${Object.keys(group ? DRAWN_GROUPS[group]! : DRAWN_PERMISSIONS).length} drawn permissions${group ? ` of the group "${group}"` : ''}, and sent nothing to the server.`);
 }
 
 main().catch((error) => {

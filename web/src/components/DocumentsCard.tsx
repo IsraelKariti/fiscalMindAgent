@@ -7,6 +7,7 @@ import { FileViewModal } from './FileViewModal';
 import { notRequiredSource } from './notRequiredSource';
 import { childPagesOf, childPagesShort } from './childPages';
 import { useT, type Messages } from '../i18n';
+import { Gate } from '../agents/Gate';
 
 interface Props {
   clientId: string;
@@ -73,6 +74,7 @@ function FileActions({
   const api = useWorkspaceApi();
   return (
     <span className="doc-actions">
+      <Gate permission="see.files">
       <button className="icon-btn" type="button" title={t.viewFile} onClick={() => onView(file)}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
@@ -91,6 +93,7 @@ function FileActions({
           <line x1="12" y1="15" x2="12" y2="3" />
         </svg>
       </button>
+      </Gate>
       {onFocusFile && file.message_id && (
         <button
           className="icon-btn"
@@ -344,7 +347,11 @@ export function DocumentsCard({ clientId, documents, files: clientFiles, onChang
             {doc.description && <span className="doc-desc muted">{doc.description}</span>}
           </span>
           <span className={`badge ${badge.className}`}>{badge.label}</span>
-          {!readOnly && <ActionMenu items={actions} label={t.rowActions} disabled={busy} />}
+          {!readOnly && (
+            <Gate permission="ws.documents.edit">
+              <ActionMenu items={actions} label={t.rowActions} disabled={busy} />
+            </Gate>
+          )}
         </div>
         {linked.length > 0 && (
           <ul className="doc-file-list">
@@ -442,12 +449,14 @@ export function DocumentsCard({ clientId, documents, files: clientFiles, onChang
             className="doc-check"
             title={doc.status === 'collected' ? t.markPending : doc.status === 'claimed' ? t.confirmClaimedTitle : t.markCollected}
           >
+            <Gate permission="ws.documents.edit" shownAlways>
             <input
               type="checkbox"
               checked={doc.status === 'collected'}
               disabled={busy || readOnly}
               onChange={() => setStatus(doc, doc.status === 'collected' ? 'pending' : 'collected')}
             />
+            </Gate>
             <span className="doc-text">
               <span className="doc-name">{doc.name}</span>
               {doc.description && <span className="doc-desc muted">{doc.description}</span>}
@@ -462,9 +471,11 @@ export function DocumentsCard({ clientId, documents, files: clientFiles, onChang
             {doc.status === 'collected' ? t.collectedStatus : doc.status === 'claimed' ? t.claimedStatus : t.pendingStatus}
           </span>
           {!readOnly && (
+            <Gate permission="ws.documents.edit">
             <button className="chip-x" title={t.removeDocument} disabled={busy} onClick={() => run(() => api.deleteDocument(clientId, doc.id))}>
               ×
             </button>
+            </Gate>
           )}
         </div>
         {showFileList && (
@@ -490,6 +501,7 @@ export function DocumentsCard({ clientId, documents, files: clientFiles, onChang
         <div className="panel-header-actions">
           {/* Same rule as the server (isZipFile in filesZip.ts): the original of a split file is not in the zip. */}
           {files.some((file) => file.analysis_status !== 'split') && (
+            <Gate permission="see.files">
             <button
               className="btn btn-ghost btn-small"
               type="button"
@@ -503,6 +515,7 @@ export function DocumentsCard({ clientId, documents, files: clientFiles, onChang
               </svg>{' '}
               {t.downloadAllFiles}
             </button>
+            </Gate>
           )}
           {inGoal.length > 0 && (
             <span className={`badge ${done === inGoal.length ? 'badge-success' : 'badge-pending'}`}>

@@ -41,7 +41,7 @@ export function placeOf(hash: string, openTabPermission: string | null): string 
 /** Page to frame. */
 export type PageMessage =
   /** `catalog` is the list of permissions as the server gave it to the page: the permissions screen inside the sample shows it. */
-  | { type: 'fm-sample-state'; held: string[]; fullAdmin: boolean; editable: boolean; names: Record<string, string>; catalog: object | null; picked: string | null }
+  | { type: 'fm-sample-state'; held: string[]; fullAdmin: boolean; editable: boolean; names: Record<string, string>; catalog: object | null }
   | { type: 'fm-sample-go'; hash: string }
   /** The part of the frame that is in view, so a dialog of the sample opens where the person looks. */
   | { type: 'fm-sample-view'; top: number; height: number };
@@ -49,8 +49,7 @@ export type PageMessage =
 /** Frame to page. */
 export type FrameMessage =
   | { type: 'fm-sample-ready' }
-  /** A part was pressed (its permission), or a tab (null): what the bar of the page speaks of. Never a change of access. */
-  | { type: 'fm-sample-pick'; key: string | null }
+  | { type: 'fm-sample-toggle'; key: string }
   | { type: 'fm-sample-place'; key: string; side: SampleSide }
   | { type: 'fm-sample-hover'; key: string | null }
   | { type: 'fm-sample-height'; height: number };
@@ -71,7 +70,7 @@ export function readPageMessage(data: unknown): PageMessage | null {
       const { held, fullAdmin, editable, names } = data;
       if (!isStrings(held) || typeof fullAdmin !== 'boolean' || typeof editable !== 'boolean' || !isRecord(names)) return null;
       if (!Object.values(names).every((name) => typeof name === 'string')) return null;
-      return { type: 'fm-sample-state', held, fullAdmin, editable, names: names as Record<string, string>, catalog: isRecord(data.catalog) ? data.catalog : null, picked: typeof data.picked === 'string' && data.picked !== '' ? data.picked : null };
+      return { type: 'fm-sample-state', held, fullAdmin, editable, names: names as Record<string, string>, catalog: isRecord(data.catalog) ? data.catalog : null };
     }
     case 'fm-sample-go':
       // Only an address inside the sample: a hash, never another page.
@@ -91,8 +90,8 @@ export function readFrameMessage(data: unknown): FrameMessage | null {
   switch (data.type) {
     case 'fm-sample-ready':
       return { type: 'fm-sample-ready' };
-    case 'fm-sample-pick':
-      return data.key === null || (typeof data.key === 'string' && data.key !== '') ? { type: 'fm-sample-pick', key: data.key } : null;
+    case 'fm-sample-toggle':
+      return typeof data.key === 'string' && data.key !== '' ? { type: 'fm-sample-toggle', key: data.key } : null;
     case 'fm-sample-place':
       return typeof data.key === 'string' && data.key !== '' && (data.side === 'admin' || data.side === 'account') ? { type: 'fm-sample-place', key: data.key, side: data.side } : null;
     case 'fm-sample-hover':

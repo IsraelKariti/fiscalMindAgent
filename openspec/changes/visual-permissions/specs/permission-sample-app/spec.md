@@ -1,6 +1,6 @@
 ## Purpose
 
-The sample of the app on the page of a person: a copy of the real admin dashboard and of an accountant's account, filled with fictional data, on which a full admin sees what each permission opens, chooses the thing by pressing it, and gives or takes its permission with the one button of the bar above the sample.
+The sample of the app on the page of a person: a copy of the real admin dashboard and of an accountant's account, filled with fictional data, on which a full admin sees what each permission opens and gives or takes it by pressing the thing itself.
 
 ## ADDED Requirements
 
@@ -30,11 +30,11 @@ The sample SHALL take the height of its content: it SHALL have no scroll bar of 
 - **THEN** the page scrolls as a whole, and the sample shows no scroll bar inside it
 
 ### Requirement: A place of the sample is a permission that a bar above the sample gives and takes
-A place is a thing a person opens: a tab of the admin dashboard, the account of an accountant, a tab of a client, a tab of the account settings. A press on a place in the sample SHALL only open it. No press inside the sample SHALL give or take a permission, on a place or on a part: the button of the bar is the only control of the page that changes a permission the sample draws.
+A place is a thing a person opens: a tab of the admin dashboard, the account of an accountant, a tab of a client, a tab of the account settings. A press on a place in the sample SHALL only open it.
 
-Above the tab row the page SHALL show one bar. The bar SHALL speak of the part that was pressed last on the open screen, and of the open place when no part was pressed since the place was opened. The bar SHALL show the Hebrew name of that permission, the sentence that says what it allows, whether the person holds it, the names of the other permissions its button would switch together with it, and one button: "מתן גישה" when he does not hold it, "ביטול גישה" when he does. The bar SHALL never be between the tab row and the screen under it.
+Above the tab row the page SHALL show a bar for the place that is open. The bar SHALL show the Hebrew name of the permission of that place, the sentence that says what it allows, whether the person holds it, and one button: "מתן גישה" when he does not hold it, "ביטול גישה" when he does. The bar SHALL never be between the tab row and the screen under it.
 
-A place the person holds SHALL keep its real look and get a frame in the purple of the app. A place he does not hold SHALL be grey with a broken line. The thing the bar speaks of (the open place, or the part that was pressed) SHALL get a green frame in place of it: a full line when the person holds it, a broken line when he does not. The screen of an open place the person does not hold SHALL be shown grey. The two marks SHALL differ by more than color.
+A place the person holds SHALL keep its real look and get a frame in the purple of the app. A place he does not hold SHALL be grey with a broken line. The open place SHALL get a green frame in place of it: a full line when the person holds it, a broken line when he does not. The screen of an open place the person does not hold SHALL be shown grey. The two marks SHALL differ by more than color.
 
 #### Scenario: Opening a tab changes nothing
 - **WHEN** a full admin presses a tab of the sample that the person does not hold
@@ -49,7 +49,7 @@ A place the person holds SHALL keep its real look and get a frame in the purple 
 - **THEN** the bar is above the tab row, and nothing of the page is between the tab row and the screen
 
 ### Requirement: A control or a part of a screen that a permission decides is itself the control
-Every button, link, list, chip, card or tab content that a permission shows or hides in the real app, and that the sample draws, SHALL be a part of that permission in the sample. A press on it SHALL choose it: the bar SHALL then speak of its permission, and the part SHALL get the green frame. The press SHALL NOT change any permission, of the part or of the place it is in, and SHALL NOT run the action of the real control: no dialog opens, nothing is added, sent, bought or deleted. A press on a place, or opening another screen, SHALL make the bar speak of the open place again.
+Every button, link, list, chip, card or tab content that a permission shows or hides in the real app, and that the sample draws, SHALL be a control of that permission in the sample. A press on it SHALL switch the permission on or off and SHALL NOT run the action of the real control: no dialog opens, nothing is added, sent, bought or deleted.
 
 A part the person holds SHALL keep its real look and get the purple frame; a part he does not hold SHALL be grey with a broken line. When one permission decides several parts, every one of them SHALL carry the mark and switch it.
 
@@ -57,26 +57,20 @@ The page SHALL show the Hebrew name and the sentence of the permission of the pa
 
 #### Scenario: The add button
 - **WHEN** a full admin presses the "+ הוספה" button of the accountants screen in the sample, for a person who holds that screen and not the permission to add an accountant
-- **THEN** no add dialog opens, nothing is saved, the bar names the permission to add an accountant with the button "מתן גישה", and the add button gets the green broken frame
-- **WHEN** he then presses "מתן גישה" in the bar
-- **THEN** the permission to add an accountant is saved for the person, and the button shows its real look with a full frame
-
-#### Scenario: A press on a part of a tab that is not held
-- **WHEN** a full admin opens the site access tab for a person who does not hold it and presses the route switch of a site
-- **THEN** nothing is saved, the tab is still grey with a broken line, and the bar names the route permission and says that the site access screen goes on together with it
+- **THEN** no add dialog opens, the permission to add an accountant is saved for the person, and the button shows its real look with the purple frame
 
 #### Scenario: A part that is not held
 - **WHEN** the sample shows the page of a fictional accountant for a person who does not hold the permission to delete an accountant account
 - **THEN** the delete button is shown grey with a broken line, and the line of the page says what the permission allows when the pointer is on it
 
 #### Scenario: One permission, several parts
-- **WHEN** a permission decides a button on two pages of the sample and the full admin chooses it on one of them and gives it with the bar
+- **WHEN** a permission decides a button on two pages of the sample and the full admin switches it on from one of them
 - **THEN** both buttons carry the purple frame
 
 ### Requirement: The sample includes the account of an accountant
 Above the sample the page SHALL have a switch between two places: the admin dashboard and the account of a fictional accountant. The account SHALL look like the workspace an admin sees under "view as": the agents, the client list, the page of a client with its tabs, the conversation, the documents, and the account settings, all with fictional data.
 
-In the account the bar SHALL carry the "view as" permission while no narrower place is open, and the permission of the open client tab or settings tab when one is open. The reading permissions and the workspace actions SHALL be parts by the same rules as in the admin dashboard. The "enter the account" button on the page of a fictional accountant SHALL be the part of the "view as" permission and SHALL NOT move the sample to the account: only the switch above the sample does.
+In the account the bar SHALL carry the "view as" permission while no narrower place is open, and the permission of the open client tab or settings tab when one is open. The reading permissions and the workspace actions SHALL be controls by the same rules as in the admin dashboard. The "enter the account" button on the page of a fictional accountant SHALL be the control of the "view as" permission and SHALL NOT move the sample to the account: only the switch above the sample does.
 
 #### Scenario: Seeing what "view as" opens
 - **WHEN** a full admin moves the switch to the account of an accountant, for a person who holds the "view as" permission and the client list
@@ -88,10 +82,10 @@ In the account the bar SHALL carry the "view as" permission while no narrower pl
 
 #### Scenario: A workspace action
 - **WHEN** he presses the pause button of a fictional conversation
-- **THEN** no conversation is paused, nothing is saved, and the bar names the permission to pause and resume a conversation, which its button gives
+- **THEN** no conversation is paused, and the permission to pause and resume a conversation is switched for the person
 
 ### Requirement: The sample follows the rules of the person page
-The button of the bar SHALL follow every rule of the person page (capability `user-permissions`): a permission switches on the permissions it needs and switches off the permissions that need it; every change is saved at once with no "save" control; switching off a permission that other held permissions need asks first in the warning dialog of the app, which lists them; a refused save shows a message that stays in view, and the sample shows the stored access again.
+A press in the sample SHALL follow every rule of the person page (capability `user-permissions`): a permission switches on the permissions it needs and switches off the permissions that need it; every change is saved at once with no "save" control; switching off a permission that other held permissions need asks first in the warning dialog of the app, which lists them; a refused save shows a message that stays in view, and the sample shows the stored access again.
 
 For a full admin the sample SHALL show every place and part with the frame of a held permission, and no press SHALL change anything. For a viewer who may not change access (an admin who only holds the permissions screen, the person looking at his own page, a staff address) the sample SHALL show the marks, places SHALL still open, and no press SHALL change anything. After an access level button is pressed and confirmed, the sample SHALL show the new set.
 

@@ -85,11 +85,9 @@ Alternative considered: no refactor, and a table of CSS selectors per permission
 The frame is only a view. `AdminPerson` stays the owner of the access, the save queue and the dialog.
 
 - Page to frame: `{ held, fullAdmin, editable }` after load and after every change.
-- Frame to page: `{ pick: key | null }` for a pressed part (null for a pressed tab or another screen; see the correction below), `{ place: key }` when the open place changes (derived from the route with the existing `screenPermission(route)`, and its workspace twin), `{ hover: key | null }` for the sentence line, `{ height }` from a `ResizeObserver` so the frame takes the height of its content and never scrolls inside.
+- Frame to page: `{ toggle: key }` for a pressed part, `{ place: key }` when the open place changes (derived from the route with the existing `screenPermission(route)`, and its workspace twin), `{ hover: key | null }` for the sentence line, `{ height }` from a `ResizeObserver` so the frame takes the height of its content and never scrolls inside.
 
-Both sides check `event.origin === location.origin` and that the source is the expected window. Nothing new is saved or computed.
-
-**Correction after the first build (the owner's rule): no press inside the sample changes a permission.** The first build let a press on a part switch its permission. With the rule "a permission switches on what it needs", a press on the route switch of a site, on a tab the person did not hold, also gave the tab, with no word before it. Now the frame has no message that changes access. A press on a part sends `pick`: the bar of the page speaks of that permission (`picked ?? place`), the part gets the green line, and the bar says which other permissions its button would switch together with it. The one button of the bar runs the existing `toggle(key)`. The page sends `picked` back with the access, so the frame draws the green line on the part and not on the open tab. A pressed tab, another address or another client tab sends `pick: null`.
+Both sides check `event.origin === location.origin` and that the source is the expected window. `toggle` runs the existing `toggle(key)`; nothing new is saved or computed. A frame message is ignored when `editable` is false or the person is a full admin.
 
 ### 7. The bar, the place switch and the sentence line are part of the page, outside the frame
 

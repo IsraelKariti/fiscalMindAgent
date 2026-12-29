@@ -1808,10 +1808,9 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
   full admin is not lowered.
 
 - **The sample of the app** (openspec `visual-permissions`, capability
-  `permission-sample-app`): on the page of a person, the admin chooses the
-  thing a permission opens by pressing it, in a copy of the real app with
-  fictional data, and gives or takes the permission with the one button of
-  the bar above the copy. No press inside the copy changes a permission.
+  `permission-sample-app`): on the page of a person, a permission is given and
+  taken by pressing the thing it opens, in a copy of the real app with
+  fictional data.
   - The copy is the web app itself, in a frame at `/permission-sample`
     (`main.tsx` → `web/src/sample/boot.tsx`, `SampleApp.tsx`). In that mode
     `api.ts` answers every GET from the table of fictional answers
@@ -1822,9 +1821,9 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
     element that a permission shows. In the normal app it renders its
     children when `can(key)` is true. In the sample it always renders them,
     marks them (held: a full purple line; not held: grey with a broken line;
-    what the bar speaks of: a green line)
-    and turns a press into a pick: the bar then speaks of that permission.
-    `kind="place"` is a tab: the press opens it. `shownAlways` is a control the normal app shows
+    the open tab: a green line)
+    and turns a press into a switch of the permission. `kind="place"` is a
+    tab: the press opens it. `shownAlways` is a control the normal app shows
     switched off without the permission. Where a flag also decides a request
     or a handler (`const canEdit = can('x')`), the flag stays and the `Gate`
     goes around the element inside it.

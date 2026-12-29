@@ -9262,12 +9262,6 @@ div.llm-query-item > .llm-query-item-text {
   background: transparent;
 }
 
-/* What the button of the bar switches together with the permission: said before the press. */
-.perm-sample-bar-with {
-  font-size: 13px;
-  color: var(--pending);
-}
-
 /* "Has access", in the purple of a held permission. */
 .perm-sample-held {
   background: var(--primary-soft);
@@ -9390,20 +9384,15 @@ html.sample-root,
   background: var(--primary-soft);
 }
 
-/*
- * The green line is on what the bar of the page speaks of: the part that was
- * pressed, else the open tab. Full when the person holds it, broken when he
- * does not. The grey would hide the green, so the chosen thing is not greyed.
- */
-.sample-root:not(.sample-picked) .perm-gate.perm-place > [aria-selected='true'],
-.sample-root .perm-gate.perm-picked > * {
+/* The open tab gets the green line: full when the person holds it, broken when he does not. The grey would hide the green, so the open tab is not greyed. */
+.sample-root .perm-gate.perm-place > [aria-selected='true'] {
   outline-color: var(--success);
   outline-width: 3px;
   filter: none;
   opacity: 1;
 }
 
-.sample-root:not(.sample-picked) .perm-gate.perm-place.perm-off > [aria-selected='true'] {
+.sample-root .perm-gate.perm-place.perm-off > [aria-selected='true'] {
   color: var(--text-muted);
 }
 

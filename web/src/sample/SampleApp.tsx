@@ -22,11 +22,10 @@ interface Shown {
   fullAdmin: boolean;
   editable: boolean;
   names: Readonly<Record<string, string>>;
-  picked: string | null;
 }
 
 /** Before the page of the person sends his access, and when the sample is opened on its own: nothing is held, and no press changes anything. */
-const NOTHING: Shown = { held: new Set(), fullAdmin: false, editable: false, names: {}, picked: null };
+const NOTHING: Shown = { held: new Set(), fullAdmin: false, editable: false, names: {} };
 
 const nothing = () => {};
 
@@ -61,7 +60,7 @@ export function SampleApp() {
       if (!message) return;
       if (message.type === 'fm-sample-state') {
         setSampleCatalog(message.catalog);
-        setShown({ held: new Set(message.held), fullAdmin: message.fullAdmin, editable: message.editable, names: message.names, picked: message.picked });
+        setShown({ held: new Set(message.held), fullAdmin: message.fullAdmin, editable: message.editable, names: message.names });
       }
       else if (message.type === 'fm-sample-go') window.location.hash = message.hash;
       else {
@@ -96,14 +95,6 @@ export function SampleApp() {
   const side = sideOfHash(hash);
   const place = placeOf(hash, side === 'account' ? openTab : null);
   useEffect(() => post({ type: 'fm-sample-place', key: place, side }), [post, place, side]);
-
-  // Another screen or another tab: the part that was picked may be gone, so the bar speaks of the open tab again.
-  useEffect(() => post({ type: 'fm-sample-pick', key: null }), [post, hash, openTab]);
-  // While a part is picked, the green line is on it and not on the open tab.
-  const picked = shown.picked;
-  useEffect(() => {
-    document.documentElement.classList.toggle('sample-picked', picked !== null);
-  }, [picked]);
 
   // The screen of an open place the person does not hold is shown grey.
   const placeHeld = shown.fullAdmin || shown.held.has(place);
@@ -140,7 +131,7 @@ export function SampleApp() {
   const state = useMemo<SampleState>(() => {
     return {
       ...shown,
-      pick: (key) => post({ type: 'fm-sample-pick', key }),
+      toggle: (key) => post({ type: 'fm-sample-toggle', key }),
       hover: (key) => point({ pointer: key }),
       focus: (key) => point({ focus: key }),
       openTab: setOpenTab,

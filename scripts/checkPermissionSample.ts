@@ -240,32 +240,12 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   const scrolls = await frame.locator('html').evaluate((el) => el.scrollHeight > el.clientHeight + 1);
   if (scrolls) fail('person page: the sample is longer than its frame, so it would scroll inside');
 
-  // A press on a part gives nothing: it only picks the part for the bar, and nothing of the real control runs.
-  const savesBeforePress = saves.length;
+  // A press on a part gives its permission, and nothing of the real control runs.
   await press(frame.locator('[data-permission="accountants.add"] > *').first());
-  await page.locator('.perm-sample-bar-name', { hasText: PERMISSIONS.find((row) => row.key === 'accountants.add')!.nameHe }).waitFor({ timeout: 8000 }).catch(() => fail('person page: the bar does not name the part that was pressed'));
   await page.waitForTimeout(400);
-  if (saves.length !== savesBeforePress) fail(`person page: a press on a part of the sample changed access: ${JSON.stringify(saves.at(-1))}`);
+  if (!sameSet(saves.at(-1)?.permissions, ['screen.accountants', 'accountants.add'])) fail(`person page: pressing "add" saved ${JSON.stringify(saves.at(-1))}`);
   if ((await frame.locator('.modal').count()) > 0) fail('person page: pressing "add" opened the dialog of the real button');
-  await frame.locator('[data-permission="accountants.add"].perm-picked.perm-off').first().waitFor({ timeout: 8000 }).catch(() => fail('person page: the pressed part is not marked as chosen, or it was given'));
-  // Only the button of the bar gives it.
-  await page.locator('.perm-sample-bar button').click();
-  await page.waitForTimeout(400);
-  if (!sameSet(saves.at(-1)?.permissions, ['screen.accountants', 'accountants.add'])) fail(`person page: the bar button on "add" saved ${JSON.stringify(saves.at(-1))}`);
-  await frame.locator('[data-permission="accountants.add"].perm-held').first().waitFor({ timeout: 8000 }).catch(() => fail('person page: the part did not get the full line after the bar button'));
-
-  // The case the owner met: a press on the route switch of a site, on a tab the person does not hold, gives neither the switch nor the tab.
-  // The bar says before the press of its button that the tab goes on with it.
-  await press(frame.locator('[data-permission="screen.site_access"].perm-place > *').first());
-  await page.locator('.perm-sample-bar-name', { hasText: PERMISSIONS.find((row) => row.key === 'screen.site_access')!.nameHe }).waitFor({ timeout: 8000 });
-  const savesBeforeRoute = saves.length;
-  await press(frame.locator('[data-permission="site_access.route"] > *').first());
-  await page.locator('.perm-sample-bar-name', { hasText: PERMISSIONS.find((row) => row.key === 'site_access.route')!.nameHe }).waitFor({ timeout: 8000 }).catch(() => fail('person page: the bar does not name the route switch that was pressed'));
-  await page.waitForTimeout(400);
-  if (saves.length !== savesBeforeRoute) fail(`person page: a press on the route switch changed access: ${JSON.stringify(saves.at(-1))}`);
-  if ((await frame.locator('[data-permission="screen.site_access"].perm-held').count()) > 0) fail('person page: a press on the route switch gave the site access tab');
-  if (!(await page.locator('.perm-sample-bar-with').isVisible())) fail('person page: the bar does not say that the tab goes on with the route switch');
-  if (shots) await page.screenshot({ path: join(shots, 'person-page-picked.png') });
+  await frame.locator('[data-permission="accountants.add"].perm-held').first().waitFor({ timeout: 8000 }).catch(() => fail('person page: the pressed part did not get the full line'));
 
   // The bar gives the open place, with the permissions it needs.
   await press(frame.locator('[data-permission="screen.audit"].perm-place > *').first());
@@ -339,16 +319,11 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
     fail(`person page: giving the conversation saved ${JSON.stringify(account.saves)}`);
   for (const key of ['see.conversation', 'see.clients'])
     await accountFrame.locator(`[data-permission="${key}"].perm-held`).first().waitFor({ timeout: 8000 }).catch(() => fail(`person page: ${key} is not marked as held in the account`));
-  // A press on "pause" gives nothing and pauses nothing; the button of the bar then gives it.
-  const accountSaves = account.saves.length;
+  // A press on "pause" switches its permission and pauses nothing.
   await press(accountFrame.locator('[data-permission="ws.conversation.pause"] > *').first());
-  await barNames('ws.conversation.pause').catch(() => fail('person page: the bar does not name the "pause" button that was pressed'));
-  await account.page.waitForTimeout(400);
-  if (account.saves.length !== accountSaves) fail(`person page: a press on "pause" changed access: ${JSON.stringify(account.saves.at(-1))}`);
-  await account.page.locator('.perm-sample-bar button').click();
   await account.page.waitForTimeout(400);
   if (!sameSet(account.saves.at(-1)?.permissions, ['see.conversation', 'see.clients', 'view_as.start', 'screen.accountants', 'ws.conversation.pause']))
-    fail(`person page: the bar button on "pause" saved ${JSON.stringify(account.saves.at(-1))}`);
+    fail(`person page: pressing "pause" saved ${JSON.stringify(account.saves.at(-1))}`);
   if ((await accountFrame.locator('.modal').count()) > 0) fail('person page: pressing "pause" opened a dialog of the real button');
   // The bar follows the tab that is opened, also a settings tab.
   await press(accountFrame.locator('[data-permission="see.client_details"].perm-place > *').first());

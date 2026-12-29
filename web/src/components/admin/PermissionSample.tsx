@@ -39,16 +39,14 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
   const [readyCount, setReadyCount] = useState(0);
   const [place, setPlace] = useState<{ key: string; side: SampleSide } | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  /** The permission of the part that was pressed in the sample: the bar speaks of it. Null: the bar speaks of the open tab. */
+  const [picked, setPicked] = useState<string | null>(null);
   const [height, setHeight] = useState(640);
   /** What the card shows: the sample of the app, or the rows of the permissions with no picture. */
   const [view, setView] = useState<'sample' | 'rows'>('sample');
   const showRows = view === 'rows' && rowsPane != null;
   const showRowsRef = useRef(showRows);
   showRowsRef.current = showRows;
-  const onToggleRef = useRef(onToggle);
-  onToggleRef.current = onToggle;
-  const lockedRef = useRef(false);
-  lockedRef.current = !editable || fullAdmin;
 
   const byKey = useMemo(() => new Map(rows.map((row) => [row.key, row])), [rows]);
   const names = useMemo(() => Object.fromEntries(rows.map((row) => [row.key, row.nameHe])), [rows]);
@@ -66,9 +64,9 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
         case 'fm-sample-ready':
           setReadyCount((count) => count + 1);
           break;
-        case 'fm-sample-toggle':
-          // A press changes nothing for a full admin, or for a viewer who may not change this person's access.
-          if (!lockedRef.current) onToggleRef.current(message.key);
+        case 'fm-sample-pick':
+          // A press in the sample never changes access: it only says what the bar speaks of. The one button of the bar gives and takes.
+          setPicked(message.key);
           break;
         case 'fm-sample-place':
           setPlace({ key: message.key, side: message.side });
@@ -89,8 +87,8 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
   // The frame shows what the page shows: after it loads, and after every change (also one the server refused).
   useEffect(() => {
     if (readyCount === 0) return;
-    post({ type: 'fm-sample-state', held: [...held], fullAdmin, editable, names, catalog });
-  }, [readyCount, held, fullAdmin, editable, names, catalog, post]);
+    post({ type: 'fm-sample-state', held: [...held], fullAdmin, editable, names, catalog, picked });
+  }, [readyCount, held, fullAdmin, editable, names, catalog, picked, post]);
 
   // The frame is as tall as its content, so a dialog of the sample must open in the part of it that is in view.
   useEffect(() => {
@@ -120,20 +118,28 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
   }, [readyCount, height, post]);
 
   const has = (key: string) => fullAdmin || held.has(key);
-  const placeRow = place ? byKey.get(place.key) : undefined;
-  const placeHeld = place ? has(place.key) : false;
+  // The bar speaks of the part that was pressed, else of the open tab. Its button is the only thing that gives or takes a permission.
+  const barKey = picked ?? place?.key ?? null;
+  const barRow = barKey ? byKey.get(barKey) : undefined;
+  const barHeld = barKey ? has(barKey) : false;
+  /** The other permissions that a switch of this one switches with it, by the rules of the page. */
+  const goesWith = useCallback(
+    (key: string) => {
+      if (fullAdmin) return null;
+      const on = held.has(key);
+      const next = on ? switchOff(rows, held, key) : switchOn(rows, held, key);
+      const { added, removed } = changedRows(rows, held, next);
+      const others = (on ? removed : added).filter((other) => other !== key).map((other) => names[other] ?? other);
+      return others.length > 0 ? { on, names: others.join(', ') } : null;
+    },
+    [held, fullAdmin, rows, names],
+  );
+  const barTogether = useMemo(() => (barKey ? goesWith(barKey) : null), [barKey, goesWith]);
 
   // The line under the bar: the part under the pointer or under keyboard focus. With neither, the line is empty.
   const lineKey = hovered;
   const lineRow = lineKey ? byKey.get(lineKey) : undefined;
-  const together = useMemo(() => {
-    if (!lineRow || fullAdmin) return null;
-    const on = held.has(lineRow.key);
-    const next = on ? switchOff(rows, held, lineRow.key) : switchOn(rows, held, lineRow.key);
-    const { added, removed } = changedRows(rows, held, next);
-    const others = (on ? removed : added).filter((key) => key !== lineRow.key).map((key) => names[key] ?? key);
-    return others.length > 0 ? { on, names: others.join(', ') } : null;
-  }, [lineRow, held, fullAdmin, rows, names]);
+  const together = useMemo(() => (lineRow ? goesWith(lineRow.key) : null), [lineRow, goesWith]);
 
   return (
     <div className="card permission-card perm-sample">
@@ -174,24 +180,26 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
         <div className="perm-sample-panel" role="tabpanel">
           <div className="perm-sample-top" hidden={showRows}>
             {/* The bar of the open place. It is above the sample, never between its tab row and its screen. */}
-            <div className={`perm-sample-bar ${placeHeld ? 'perm-sample-bar-held' : 'perm-sample-bar-off'}`} hidden={showRows}>
+            <div className={`perm-sample-bar ${barHeld ? 'perm-sample-bar-held' : 'perm-sample-bar-off'}`} hidden={showRows}>
               <div className="perm-sample-bar-text">
                 <span className="perm-sample-bar-name">
-                  {placeRow?.nameHe ?? place?.key ?? '…'}
-                  {place && <span className={`badge ${placeHeld ? 'perm-sample-held' : 'badge-neutral'}`}>{placeHeld ? t.personSampleHeld : t.personSampleNotHeld}</span>}
+                  {barRow?.nameHe ?? barKey ?? '…'}
+                  {barKey && <span className={`badge ${barHeld ? 'perm-sample-held' : 'badge-neutral'}`}>{barHeld ? t.personSampleHeld : t.personSampleNotHeld}</span>}
                 </span>
-                {placeRow && <span className="muted">{placeRow.doesHe}</span>}
+                {barRow && <span className="muted">{barRow.doesHe}</span>}
+                {/* Said before the press: the button also switches these. */}
+                {barTogether && <span className="perm-sample-bar-with">{barTogether.on ? t.personSampleGoesOffWith(barTogether.names) : t.personSampleGoesOnWith(barTogether.names)}</span>}
               </div>
               <button
                 type="button"
-                className={`btn btn-small ${placeHeld ? 'btn-ghost' : 'btn-primary'}`}
-                disabled={!place || !editable || fullAdmin}
+                className={`btn btn-small ${barHeld ? 'btn-ghost' : 'btn-primary'}`}
+                disabled={!barKey || !editable || fullAdmin}
                 onClick={() => {
-                  if (!place) return;
-                  onToggle(place.key);
+                  if (!barKey) return;
+                  onToggle(barKey);
                 }}
               >
-                {placeHeld ? t.personSampleTake : t.personSampleGive}
+                {barHeld ? t.personSampleTake : t.personSampleGive}
               </button>
             </div>
 

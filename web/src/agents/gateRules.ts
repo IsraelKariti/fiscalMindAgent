@@ -25,7 +25,12 @@ export function sampleMark(held: ReadonlySet<string>, fullAdmin: boolean, permis
   return fullAdmin || held.has(permission) ? 'held' : 'off';
 }
 
-/** Whether a press on a part of the sample switches its permission: only one permission, only a part, and only when the viewer may change the person's access. */
-export function sampleToggles(kind: 'part' | 'place', editable: boolean, fullAdmin: boolean, permission?: string): boolean {
-  return permission !== undefined && kind === 'part' && editable && !fullAdmin;
+/**
+ * Whether a press on a gate of the sample picks its permission for the bar
+ * above the sample: a part of one permission. A press never gives or takes a
+ * permission: only the one button of the bar does. A tab opens, and the bar
+ * then speaks of the tab.
+ */
+export function samplePicks(kind: 'part' | 'place', permission?: string): boolean {
+  return permission !== undefined && kind === 'part';
 }

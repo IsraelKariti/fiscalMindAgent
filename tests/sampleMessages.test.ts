@@ -21,7 +21,11 @@ test('a message is read only from the same site and from the expected window', (
 
 test('the messages of the frame are read by their shape', () => {
   assert.deepEqual(readFrameMessage({ type: 'fm-sample-ready' }), { type: 'fm-sample-ready' });
-  assert.deepEqual(readFrameMessage({ type: 'fm-sample-toggle', key: 'accountants.add' }), { type: 'fm-sample-toggle', key: 'accountants.add' });
+  // A press in the sample only picks what the bar of the page speaks of: a part, or null for the open tab.
+  assert.deepEqual(readFrameMessage({ type: 'fm-sample-pick', key: 'accountants.add' }), { type: 'fm-sample-pick', key: 'accountants.add' });
+  assert.deepEqual(readFrameMessage({ type: 'fm-sample-pick', key: null }), { type: 'fm-sample-pick', key: null });
+  // The frame has no message that gives or takes a permission.
+  assert.equal(readFrameMessage({ type: 'fm-sample-toggle', key: 'accountants.add' }), null);
   assert.deepEqual(readFrameMessage({ type: 'fm-sample-place', key: 'screen.audit', side: 'admin' }), { type: 'fm-sample-place', key: 'screen.audit', side: 'admin' });
   assert.deepEqual(readFrameMessage({ type: 'fm-sample-hover', key: null }), { type: 'fm-sample-hover', key: null });
   assert.deepEqual(readFrameMessage({ type: 'fm-sample-height', height: 900 }), { type: 'fm-sample-height', height: 900 });
@@ -30,12 +34,12 @@ test('the messages of the frame are read by their shape', () => {
 test('a message of the frame with a wrong shape is dropped', () => {
   for (const data of [
     null,
-    'fm-sample-toggle',
+    'fm-sample-pick',
     [],
     { type: 'other' },
-    { type: 'fm-sample-toggle' },
-    { type: 'fm-sample-toggle', key: '' },
-    { type: 'fm-sample-toggle', key: 7 },
+    { type: 'fm-sample-pick' },
+    { type: 'fm-sample-pick', key: '' },
+    { type: 'fm-sample-pick', key: 7 },
     { type: 'fm-sample-place', key: 'screen.audit', side: 'elsewhere' },
     { type: 'fm-sample-hover', key: 7 },
     { type: 'fm-sample-height', height: 0 },
@@ -48,10 +52,13 @@ test('a message of the frame with a wrong shape is dropped', () => {
 test('the messages of the page are read by their shape', () => {
   const state = { type: 'fm-sample-state', held: ['screen.audit'], fullAdmin: false, editable: true, names: { 'screen.audit': 'ביקורת' } };
   // The list of permissions comes with the access; a message without it, or with a wrong one, carries none.
-  assert.deepEqual(readPageMessage(state), { ...state, catalog: null });
-  assert.deepEqual(readPageMessage({ ...state, catalog: 'all' }), { ...state, catalog: null });
+  assert.deepEqual(readPageMessage(state), { ...state, catalog: null, picked: null });
+  assert.deepEqual(readPageMessage({ ...state, catalog: 'all' }), { ...state, catalog: null, picked: null });
   const catalog = { sections: [], permissions: [], preset: [] };
-  assert.deepEqual(readPageMessage({ ...state, catalog }), { ...state, catalog });
+  assert.deepEqual(readPageMessage({ ...state, catalog }), { ...state, catalog, picked: null });
+  // The part the bar speaks of comes with the access, so the sample draws the green line on it.
+  assert.deepEqual(readPageMessage({ ...state, picked: 'accountants.add' }), { ...state, catalog: null, picked: 'accountants.add' });
+  assert.deepEqual(readPageMessage({ ...state, picked: 7 }), { ...state, catalog: null, picked: null });
   assert.deepEqual(readPageMessage({ type: 'fm-sample-go', hash: '#/accountants' }), { type: 'fm-sample-go', hash: '#/accountants' });
   assert.deepEqual(readPageMessage({ type: 'fm-sample-view', top: 120, height: 600 }), { type: 'fm-sample-view', top: 120, height: 600 });
 });

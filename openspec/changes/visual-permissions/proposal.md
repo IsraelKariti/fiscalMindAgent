@@ -2,14 +2,14 @@
 
 The page of a person (`#/permissions/<userId>`) shows every admin permission as a row with a name, one sentence and a switch. A full admin who gives access must read the sentence and remember what the screen, the tab or the button looks like. He cannot see what he gives.
 
-The owner wants to see it: a copy of the real app with fictional data, where he opens a tab, sees what is in it, and gives the permission by pressing the real thing itself. The look was agreed in a mock-up (https://claude.ai/artifact/JvFqJQWrihQhPcVqtfaADK).
+The owner wants to see it: a copy of the real app with fictional data, where he opens a tab, sees what is in it, chooses the real thing by pressing it, and gives the permission with one button above the copy. The look was agreed in a mock-up (https://claude.ai/artifact/JvFqJQWrihQhPcVqtfaADK).
 
 ## What Changes
 
 - The person page shows a **sample of the app**: the real admin dashboard, with its real tab row and its real screens, filled with fictional data (fictional accountants, clients, messages, costs). It replaces the boxes of switch rows.
 - A tab of the sample is the permission of that screen. A press on a tab only opens it, so the owner sees what the screen holds.
-- A bar **above** the tab row names the open screen, says whether the person sees it, and has one button: "מתן גישה" or "ביטול גישה". The bar is never between the tab row and the screen.
-- Every button or part of a screen that a permission controls is itself the control: a press switches the permission on or off, and does not run the action.
+- A bar **above** the tab row names the open screen, or the part that was pressed, says whether the person holds it, and has one button: "מתן גישה" or "ביטול גישה". This button is the only thing that gives or takes a permission the sample draws. The bar is never between the tab row and the screen.
+- Every button or part of a screen that a permission controls can be chosen: a press makes the bar speak of its permission, changes no permission, and does not run the action.
 - A permission the person holds keeps its real look and gets a frame in the purple of the app. A permission he does not hold is grey with a broken line (in the real app he would not see it). The open tab gets a green frame. The tabs use the same two marks.
 - A line shows the sentence of the permission under the pointer, and which permissions go on with it.
 - A switch above the sample moves between the admin dashboard and the account of a fictional accountant, so the "view as" permission, the reading permissions and the workspace actions are given the same way.

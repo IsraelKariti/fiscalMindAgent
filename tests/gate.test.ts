@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gateShows, sampleMark, sampleToggles } from '../web/src/agents/gateRules.js';
+import { gateShows, sampleMark, samplePicks } from '../web/src/agents/gateRules.js';
 
 // openspec `visual-permissions`: the decisions of `Gate`. In the normal app a
 // gate shows its element exactly when `can(key) && ...` showed it before.
@@ -46,14 +46,10 @@ test('a gate of several permissions carries no mark in the sample', () => {
   assert.equal(sampleMark(new Set(['wa.buy']), false, undefined), 'none');
 });
 
-test('a press switches a permission only on a part, and only when the viewer may change access', () => {
-  assert.equal(sampleToggles('part', true, false, 'alerts.ack'), true);
-  // A tab opens; the bar above the sample switches it.
-  assert.equal(sampleToggles('place', true, false, 'screen.audit'), false);
-  // A viewer who only holds the permissions screen.
-  assert.equal(sampleToggles('part', false, false, 'alerts.ack'), false);
-  // The page of a full admin.
-  assert.equal(sampleToggles('part', true, true, 'alerts.ack'), false);
+test('a press picks the permission of a part for the bar; it never switches a permission', () => {
+  assert.equal(samplePicks('part', 'alerts.ack'), true);
+  // A tab opens, and the bar then speaks of the tab.
+  assert.equal(samplePicks('place', 'screen.audit'), false);
   // A gate of several permissions.
-  assert.equal(sampleToggles('part', true, false, undefined), false);
+  assert.equal(samplePicks('part', undefined), false);
 });

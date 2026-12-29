@@ -225,6 +225,9 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   // Every row says in plain words what it reveals or allows.
   const rowCount = await page.locator('.perm-sample-rows .person-row').count();
   const explained = await page.locator('.perm-sample-rows .person-row:has(.person-row-note)').count();
+  // Every row is a card of its own and names the server addresses it opens.
+  const withAddress = await page.locator('.perm-sample-rows .person-row:has(.person-row-addresses code)').count();
+  if (withAddress !== rowCount) fail(`person page: ${rowCount - withAddress} of the permissions with no picture name no server address`);
   if (explained !== rowCount) fail(`person page: ${rowCount - explained} of the permissions with no picture have no plain explanation`);
   if ((await page.locator('.perm-sample-rows-data .person-row').count()) !== undrawn.filter((row) => row.key.startsWith('data.')).length) fail('person page: the analysis data rows are not a group of their own');
   if (boxNames.length !== wantNames.length || wantNames.some((name, i) => boxNames[i] !== name)) fail(`person page: the box shows ${boxNames.length} rows, and ${wantNames.length} permissions are not drawn`);

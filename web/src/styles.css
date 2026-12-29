@@ -9380,6 +9380,44 @@ div.llm-query-item > .llm-query-item-text {
   color: var(--pending);
 }
 
+/* In this tab every permission is a card of its own: a frame, a raised background and a gap, so one is told from the next at a glance. */
+.perm-sample-rows .person-rows {
+  gap: 12px;
+}
+
+.perm-sample-rows .person-row,
+.perm-sample-rows .person-rows .person-row + .person-row {
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.perm-sample-rows .person-row-name {
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+
+/* The server addresses of a card: one chip per address, left to right. */
+.person-row-addresses {
+  max-width: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.person-row-addresses code {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* What a row reveals or allows, in plain words: a label and a sentence per line. */
 .person-row-note {
   font-size: 13px;

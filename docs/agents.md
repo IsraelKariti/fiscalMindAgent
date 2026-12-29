@@ -1843,7 +1843,10 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
     and every new permission until its screen is drawn. The box shows the
     `data.*` rows as a group of their own, and each row says in plain Hebrew
     what it reveals or allows (`personUndrawn` in `web/src/i18n.tsx`); a
-    change of a column of a data page also changes its lines there.
+    change of a column of a data page also changes its lines there. Each row
+    is a card that names the server addresses its permission opens
+    (`web/src/sample/undrawnAddresses.ts`); `tests/undrawnAddresses.test.ts`
+    fails when a list there is not the routes the server guards with the key.
   - Checks: `tests/gate.test.ts`, `tests/sampleTransport.test.ts`,
     `tests/sampleMessages.test.ts`, `tests/drawnPermissions.test.ts`, and the
     browser walk `npm run check:permission-sample` (builds the web app, opens

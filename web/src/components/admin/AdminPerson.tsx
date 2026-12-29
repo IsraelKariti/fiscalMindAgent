@@ -4,6 +4,7 @@ import { useViewer } from '../../agents/ApiContext';
 import { useT } from '../../i18n';
 import { undrawnRows } from '../../sample/drawnPermissions';
 import { useSample } from '../../sample/sampleContext';
+import { UNDRAWN_ADDRESSES } from '../../sample/undrawnAddresses';
 import { ConfirmModal } from '../ConfirmModal';
 import { PermissionSample } from './PermissionSample';
 import { ACCESS_LEVELS, changedRows, inListOrder, levelOf, switchOff, switchOn, type AccessLevel } from './permissionSwitches';
@@ -314,6 +315,7 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
                           name={row.nameHe}
                           does={row.doesHe}
                           note={t.personUndrawn.notes[row.key]}
+                          addresses={UNDRAWN_ADDRESSES[row.key]}
                           on={fullAdmin || held.has(row.key)}
                           disabled={!editable || fullAdmin}
                           onToggle={() => toggle(row.key)}
@@ -421,6 +423,7 @@ function PermissionSwitchRow({
   name,
   does,
   note,
+  addresses,
   on,
   disabled,
   onToggle,
@@ -429,6 +432,8 @@ function PermissionSwitchRow({
   does: string;
   /** In plain words what the permission reveals or allows, for a row with no picture in the sample. */
   note?: { shows?: string; hides?: string; allows?: string; why?: string };
+  /** The server addresses the permission opens, each as "METHOD /path". */
+  addresses?: readonly string[];
   on: boolean;
   disabled: boolean;
   onToggle: () => void;
@@ -446,6 +451,17 @@ function PermissionSwitchRow({
             <strong>{t.personUndrawn.labels[kind]}:</strong> {note![kind]}
           </span>
         ))}
+        {addresses && addresses.length > 0 && (
+          <span className="person-row-note person-row-addresses">
+            <strong>{t.personUndrawn.addressLabel(addresses.length)}:</strong>
+            {/* An address is English and reads left to right, also inside the Hebrew line. */}
+            {addresses.map((address) => (
+              <code key={address} dir="ltr">
+                {address}
+              </code>
+            ))}
+          </span>
+        )}
       </div>
       <button
         type="button"

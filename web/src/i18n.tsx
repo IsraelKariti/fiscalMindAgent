@@ -429,6 +429,8 @@ const he = {
     otherTitle: 'הרשאות אחרות שאין להן כפתור בהעתק',
     otherIntro: 'ההרשאות האלה אינן טבלאות נתונים. לכל אחת כתוב מה היא מתירה, ולמה אין לה כפתור בהעתק של האפליקציה.',
     labels: { shows: 'מה זה מגלה', hides: 'מה זה לא מגלה', allows: 'מה זה מתיר', why: 'למה אין לה כפתור' },
+    // The server addresses the permission opens (web/src/sample/undrawnAddresses.ts).
+    addressLabel: (count: number) => (count === 1 ? 'הכתובת בשרת' : 'הכתובות בשרת'),
     notes: {
       'data.usage': {
         shows: 'כל קריאה של האפליקציה למודל AI: מתי, עבור איזה לקוח (מזהה בלבד), באיזה שלב ובאיזה מודל, כמה זמן היא לקחה, כמה טוקנים, כמה היא עלתה, ואם היא נכשלה או עברה למודל גיבוי.',

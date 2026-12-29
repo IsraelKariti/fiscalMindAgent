@@ -3,9 +3,12 @@ import { PERMISSION_KEYS } from './permissions/catalog.js';
 
 /**
  * The list behind the admin permissions screen (openspec
- * `granular-permissions`, capability `user-permissions`): one entry per
- * person the platform knows, with every kind of access the person holds. Pure
- * rules over rows already read, so the handler stays a thin read-and-serialize.
+ * `granular-permissions` and `explicit-admin-mark`, capability
+ * `user-permissions`): one entry per person the platform knows, with every
+ * kind of access the person holds. The screen lists the admins only
+ * (`adminsOnly` of filterPeople); the page of one person reads any person.
+ * Pure rules over rows already read, so the handler stays a thin
+ * read-and-serialize.
  */
 
 /** The fields of a users row the list needs (users.listAll). */
@@ -15,6 +18,7 @@ export interface PeopleUserRow {
   name: string | null;
   hebrew_name: string | null;
   is_admin: boolean;
+  is_limited_admin: boolean;
   created_at: string | Date;
   whitelisted: boolean;
   signed_in: boolean;
@@ -48,7 +52,7 @@ export interface Person {
   hebrewName: string | null;
   signedIn: boolean;
   adminLevel: AdminLevel;
-  /** The permissions a limited admin holds, in the order of the catalog (empty for everyone else: a full admin holds all). */
+  /** The permissions a limited admin holds, in the order of the catalog, none when he has none yet (empty for everyone else: a full admin holds all, a person who is not an admin holds none). */
   permissions: string[];
   /** Activated accountant. */
   accountant: boolean;
@@ -82,7 +86,7 @@ export function buildPeople(
   };
 
   const rowsOf = (u: PeopleUserRow): string[] => {
-    if (u.is_admin) return [];
+    if (u.is_admin || !u.is_limited_admin) return [];
     const held = new Set(permissionsByUser.get(u.id) ?? []);
     return PERMISSION_KEYS.filter((key) => held.has(key));
   };
@@ -93,7 +97,7 @@ export function buildPeople(
     name: u.name,
     hebrewName: u.hebrew_name,
     signedIn: u.signed_in,
-    adminLevel: adminLevelOf({ isAdmin: u.is_admin, permissions: rowsOf(u) }),
+    adminLevel: adminLevelOf({ isAdmin: u.is_admin, isLimitedAdmin: u.is_limited_admin }),
     permissions: rowsOf(u),
     accountant: u.whitelisted,
     agents: u.whitelisted ? (agentsByUser.get(u.id) ?? []) : [],
@@ -136,10 +140,14 @@ function byKindThenEmail(a: Person, b: Person): number {
   return rank(a) - rank(b) || a.email.localeCompare(b.email);
 }
 
-/** The people that match the search text (name or email, any casing) and the kind filter. */
-export function filterPeople(people: Person[], opts: { q?: string; kind?: PersonKind }): Person[] {
+/** The kinds the permissions screen filters by: it lists admins only. */
+export const ADMIN_KINDS = ['full', 'limited'] as const satisfies readonly PersonKind[];
+
+/** The people that match the search text (name or email, any casing) and the kind filter; with `adminsOnly`, the admins among them. */
+export function filterPeople(people: Person[], opts: { q?: string; kind?: PersonKind; adminsOnly?: boolean }): Person[] {
   const q = (opts.q ?? '').trim().toLowerCase();
   return people.filter((p) => {
+    if (opts.adminsOnly && p.adminLevel === 'none') return false;
     if (opts.kind && !kindsOf(p).includes(opts.kind)) return false;
     if (!q) return true;
     return [p.email, p.name ?? '', p.hebrewName ?? ''].some((text) => text.toLowerCase().includes(q));

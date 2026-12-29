@@ -14,20 +14,22 @@ interface Props {
   onOpenAccountant?: (email: string) => void;
 }
 
-/** The admin access a new person starts with; every row is then chosen on his page. */
+/** The access a new admin starts with (`none` = an admin with no permission yet); every row is then chosen on his page. */
 const START_ACCESS = ['none', 'preset', 'full'] as const;
 type StartAccess = (typeof START_ACCESS)[number];
-const KINDS: PersonKind[] = ['full', 'limited', 'accountant', 'staff', 'none'];
+const KINDS: PersonKind[] = ['full', 'limited'];
 const PAGE = 50;
 
 /**
- * The permissions screen (openspec `granular-permissions`, capability
- * `user-permissions`): one card per person the platform knows, with a line per
- * kind of access he holds. A card opens the page of the person, where a full
- * admin changes his access (AdminPerson). A full admin also adds a person by
- * email here. A limited admin who holds this screen sees every card and no
- * control. Agent types and staff lists are changed on their own screens: the
- * card links there.
+ * The permissions screen (openspec `granular-permissions` and
+ * `explicit-admin-mark`, capability `user-permissions`): one card per admin
+ * (full or limited, with permissions or with none yet), with a line per kind
+ * of access he holds. An accountant, a staff member and a person with no access
+ * are not listed. A card opens the page of the person, where a full admin
+ * changes his access (AdminPerson). A full admin also makes an admin of an
+ * email address here, new or already known, also an activated accountant. A
+ * limited admin who holds this screen sees every card and no control. Agent
+ * types are changed on their own screen: the card links there.
  */
 export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant }: Props) {
   const { t } = useT();
@@ -103,6 +105,8 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
 
   /** What a limited admin may do, in plain words: the screens he sees, whether he enters accountants' workspaces, whether he changes anything. */
   const limitedLine = (p: Person): string => {
+    // An admin who was made one and holds nothing yet.
+    if (p.permissions.length === 0) return t.permissionsLineLimitedNoRows;
     const rows = (catalog?.permissions ?? []).filter((row) => p.permissions.includes(row.key));
     const screens = rows.filter((row) => row.group === 'screen').map((row) => row.nameHe);
     const changes = rows.some((row) => row.group === 'workspace' || row.group === 'action');
@@ -125,7 +129,7 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
         fullAdmin: addAccess === 'full',
         permissions: addAccess === 'preset' ? (catalog?.preset ?? []) : [],
       });
-      // Each row is chosen on the page of the new person; an accountant account is activated there too, never here.
+      // The person is an admin now. Each row is chosen on his page; an accountant account is never made or changed here.
       onOpenPerson(added.userId);
     } catch (err) {
       setError(refusalText(err));
@@ -219,8 +223,7 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
         {(people ?? []).map((p) => {
           const isSelf = currentUserId !== null && p.userId === currentUserId;
           const names = agentNames(p);
-          const noAccess = p.adminLevel === 'none' && !p.accountant && !p.staffOf;
-          // A staff address that never signed in has no page of its own.
+          // Every listed person is an admin, so he has a users row and a page.
           const personId = p.userId;
           return (
             <article key={p.key} className="card permission-card">
@@ -271,18 +274,6 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
                     )}
                   </li>
                 )}
-                {p.staffOf && (
-                  <li>
-                    <span className="permission-line-kind">{t.permissionsKind['staff']}</span>
-                    {t.permissionsLineStaff(p.staffOf.name ?? p.staffOf.email)}{' '}
-                    {onOpenAccountant && (
-                      <button className="link-button" onClick={() => p.staffOf && onOpenAccountant(p.staffOf.email)}>
-                        {t.permissionsOpenStaffAccountant}
-                      </button>
-                    )}
-                  </li>
-                )}
-                {noAccess && <li className="muted">{t.permissionsLineNone}</li>}
               </ul>
 
               {personId && (

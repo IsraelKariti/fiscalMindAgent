@@ -999,6 +999,7 @@ function accountantRow(ctx: DecideCtx): UserRow {
     hebrew_name: ctx.accountant.hebrew_name,
     picture_url: null,
     is_admin: false,
+    is_limited_admin: false,
     created_at: at,
     updated_at: at,
   };

@@ -88,10 +88,12 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
     const email = fresh(tag);
     return { id: (await users.signInByEmail({ googleSub: `sub-${tag}-${stamp}`, email, name: tag, pictureUrl: null })).id, email };
   };
-  /** The person holds exactly these rows and the rows they need. */
+  /** The person is an admin who holds exactly these rows and the rows they need (none: an admin with no permission yet). */
   const grant = (id: string, keys: string[]): Promise<void> =>
-    userPermissions.replaceAccess(id, { fullAdmin: false, permissions: catalog.closeUnder(keys), grantedBy: null });
-  const makeFull = (id: string): Promise<void> => userPermissions.replaceAccess(id, { fullAdmin: true, permissions: [], grantedBy: null });
+    userPermissions.replaceAccess(id, { admin: true, fullAdmin: false, permissions: catalog.closeUnder(keys), grantedBy: null });
+  const makeFull = (id: string): Promise<void> => userPermissions.replaceAccess(id, { admin: true, fullAdmin: true, permissions: [], grantedBy: null });
+  /** The person stops being an admin: the mark and every row go. */
+  const removeAdmin = (id: string): Promise<void> => userPermissions.replaceAccess(id, { admin: false, fullAdmin: false, permissions: [], grantedBy: null });
   const rowsOf = async (id: string): Promise<string[]> => [...((await userPermissions.accessOfUser(id))?.permissions ?? [])].sort();
 
   /** A signed-in request of `realUserId`; with `viewAs` it also carries a valid view-as cookie for that accountant. */
@@ -207,12 +209,40 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
       await grant(p.id, ['screen.permissions']);
       assert.equal((await admin(p.id, guard)).passed, true);
       await grant(p.id, []);
+      assert.equal((await admin(p.id, guard)).body?.code, 'no_permission', 'his last row went off: he is still an admin');
+      await removeAdmin(p.id);
       assert.equal((await admin(p.id, guard)).body?.error, 'Admin access required.');
+    });
+
+    test('an admin with no permission yet opens the admin panel and nothing in it', async () => {
+      const p = await person('no-rows-yet');
+      await grant(p.id, []);
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, isLimitedAdmin: true, permissions: [] });
+      const any = await admin(p.id, [guards.requireAnyAdmin]);
+      assert.equal(any.passed, true);
+      assert.equal(any.req.adminLevel, 'limited');
+      for (const key of ['screen.overview', 'screen.accountants', 'screen.permissions', 'view_as.start', 'data.usage']) {
+        const refused = await admin(p.id, [guards.requirePermission(key)]);
+        assert.equal(refused.status, 403, key);
+        assert.equal(refused.body?.code, 'no_permission', key);
+      }
+      assert.equal((await admin(p.id, [guards.requireFullAdmin])).body?.code, 'no_permission');
+      // He may in, like any admin, though he is no accountant.
+      assert.deepEqual(await auth.resolveAccess((await users.getById(p.id))!), { whitelisted: true, role: 'accountant' });
+      await removeAdmin(p.id);
+      assert.equal((await auth.resolveAccess((await users.getById(p.id))!)).whitelisted, false);
     });
 
     test('a stored key the list does not know gives nothing', async () => {
       const p = await person('unknown-key');
       await pool.query("INSERT INTO user_permissions (user_id, permission) VALUES ($1, 'no.such.row')", [p.id]);
+      assert.equal((await admin(p.id, [guards.requireAnyAdmin])).body?.error, 'Admin access required.');
+    });
+
+    test('a stored row of a person who was not made an admin gives nothing', async () => {
+      const p = await person('row-no-mark');
+      await pool.query("INSERT INTO user_permissions (user_id, permission) VALUES ($1, 'screen.usage')", [p.id]);
+      assert.equal((await admin(p.id, [guards.requirePermission('screen.usage')])).body?.error, 'Admin access required.');
       assert.equal((await admin(p.id, [guards.requireAnyAdmin])).body?.error, 'Admin access required.');
     });
 
@@ -418,16 +448,19 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
       await grant(p.id, ['screen.usage']);
       assert.deepEqual(await rowsOf(p.id), ['screen.usage']);
       await makeFull(p.id);
-      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: true, permissions: [] });
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: true, isLimitedAdmin: false, permissions: [] });
       await grant(p.id, []);
-      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, permissions: [] });
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, isLimitedAdmin: true, permissions: [] });
+      await grant(p.id, ['screen.usage']);
+      await removeAdmin(p.id);
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, isLimitedAdmin: false, permissions: [] }, 'removing the admin takes the rows too');
       assert.equal(await userPermissions.accessOfUser('00000000-0000-4000-8000-000000000000'), null);
     });
 
     test('a row that stays keeps who gave it', async () => {
       const p = await person('giver');
-      await userPermissions.replaceAccess(p.id, { fullAdmin: false, permissions: ['screen.usage'], grantedBy: full });
-      await userPermissions.replaceAccess(p.id, { fullAdmin: false, permissions: ['screen.usage', 'screen.audit'], grantedBy: null });
+      await userPermissions.replaceAccess(p.id, { admin: true, fullAdmin: false, permissions: ['screen.usage'], grantedBy: full });
+      await userPermissions.replaceAccess(p.id, { admin: true, fullAdmin: false, permissions: ['screen.usage', 'screen.audit'], grantedBy: null });
       const { rows } = await pool.query<{ permission: string; granted_by: string | null }>(
         'SELECT permission, granted_by FROM user_permissions WHERE user_id = $1 ORDER BY permission',
         [p.id],
@@ -509,7 +542,7 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
 
     test('giving rows is stored with the rows added, as a warning; "sees everything" is critical', async () => {
       const p = await person('rows');
-      const given = await save(full, p.id, { fullAdmin: false, permissions: ['view_as.start', 'screen.accountants'] });
+      const given = await save(full, p.id, { admin: true, fullAdmin: false, permissions: ['view_as.start', 'screen.accountants'] });
       assert.equal(given.status, 200);
       assert.deepEqual(await rowsOf(p.id), ['screen.accountants', 'view_as.start']);
       assert.equal(locals(given)['auditSeverity'], 'warning', 'rows given one by one alert nobody');
@@ -518,28 +551,30 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
         person: p.email,
         added: ['screen.accountants', 'view_as.start'],
         removed: [],
+        adminBefore: false,
+        adminAfter: true,
         fullAdminBefore: false,
         fullAdminAfter: false,
       });
       const { rows } = await pool.query<{ granted_by: string }>('SELECT DISTINCT granted_by FROM user_permissions WHERE user_id = $1', [p.id]);
       assert.deepEqual(rows, [{ granted_by: full }]);
 
-      const lowered = await save(full, p.id, { fullAdmin: false, permissions: ['screen.accountants'] });
+      const lowered = await save(full, p.id, { admin: true, fullAdmin: false, permissions: ['screen.accountants'] });
       assert.equal(lowered.status, 200);
       assert.deepEqual(await rowsOf(p.id), ['screen.accountants']);
       assert.equal(locals(lowered)['auditSeverity'], 'warning');
       assert.deepEqual((locals(lowered)['auditDetail'] as { removed: string[] }).removed, ['view_as.start']);
 
-      const mixed = await save(full, p.id, { fullAdmin: false, permissions: ['screen.usage'] });
+      const mixed = await save(full, p.id, { admin: true, fullAdmin: false, permissions: ['screen.usage'] });
       assert.equal(locals(mixed)['auditSeverity'], 'warning');
       assert.deepEqual(await rowsOf(p.id), ['screen.usage']);
 
       // Every row of "sees everything": the full admins are alerted, once.
       const preset = [...catalog.PRESET_SEES_EVERYTHING];
-      const seesAll = await save(full, p.id, { fullAdmin: false, permissions: preset });
+      const seesAll = await save(full, p.id, { admin: true, fullAdmin: false, permissions: preset });
       assert.equal(seesAll.status, 200);
       assert.equal(locals(seesAll)['auditSeverity'], 'critical');
-      const oneMore = await save(full, p.id, { fullAdmin: false, permissions: [...preset, 'ws.client.delete'] });
+      const oneMore = await save(full, p.id, { admin: true, fullAdmin: false, permissions: [...preset, 'ws.client.delete'] });
       assert.equal(oneMore.status, 200);
       assert.equal(locals(oneMore)['auditSeverity'], 'warning', 'he already saw everything');
     });
@@ -547,10 +582,10 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
     test('a set that misses a row one of its rows needs is refused and nothing is saved', async () => {
       const p = await person('broken');
       await grant(p.id, ['screen.usage']);
-      const refused = await save(full, p.id, { fullAdmin: false, permissions: ['ws.client.delete', 'view_as.start', 'screen.accountants'] });
+      const refused = await save(full, p.id, { admin: true, fullAdmin: false, permissions: ['ws.client.delete', 'view_as.start', 'screen.accountants'] });
       assert.equal(refused.status, 400);
       assert.equal(refused.body?.code, 'missing_requirement');
-      const unknown = await save(full, p.id, { fullAdmin: false, permissions: ['screen.usage', 'no.such.row'] });
+      const unknown = await save(full, p.id, { admin: true, fullAdmin: false, permissions: ['screen.usage', 'no.such.row'] });
       assert.equal(unknown.status, 400);
       assert.equal(unknown.body?.code, 'unknown_permission');
       assert.deepEqual(await rowsOf(p.id), ['screen.usage']);
@@ -559,43 +594,156 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
     test('rows go together with an accountant account; the full level does not', async () => {
       const p = await person('combo');
       await whitelist.add(p.email, null, null);
-      assert.equal((await save(full, p.id, { fullAdmin: false, permissions: ['screen.usage'] })).status, 200);
-      const refused = await save(full, p.id, { fullAdmin: true, permissions: [] });
+      assert.equal((await save(full, p.id, { admin: true, fullAdmin: false, permissions: ['screen.usage'] })).status, 200);
+      const refused = await save(full, p.id, { admin: true, fullAdmin: true, permissions: [] });
       assert.equal(refused.status, 409);
       assert.equal(refused.body?.code, 'accountant_account');
-      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, permissions: ['screen.usage'] }, 'a refused change leaves the access as it was');
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, isLimitedAdmin: true, permissions: ['screen.usage'] }, 'a refused change leaves the access as it was');
     });
 
     test('the full level replaces the rows, and lowering gives the chosen rows back', async () => {
       const p = await person('to-full');
       await grant(p.id, ['screen.usage']);
-      const raised = await save(full, p.id, { fullAdmin: true, permissions: ['screen.usage'] });
+      const raised = await save(full, p.id, { admin: true, fullAdmin: true, permissions: ['screen.usage'] });
       assert.equal(raised.status, 200);
       assert.equal(locals(raised)['auditSeverity'], 'critical');
-      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: true, permissions: [] });
-      const lowered = await save(full, p.id, { fullAdmin: false, permissions: ['screen.audit'] });
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: true, isLimitedAdmin: false, permissions: [] });
+      const lowered = await save(full, p.id, { admin: true, fullAdmin: false, permissions: ['screen.audit'] });
       assert.equal(lowered.status, 200);
-      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, permissions: ['screen.audit'] });
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, isLimitedAdmin: true, permissions: ['screen.audit'] });
+    });
+
+    test('a person is made an admin with no permission, stays one when his last row goes off, and is removed with his rows', async () => {
+      const p = await person('made');
+      await whitelist.add(p.email, null, null);
+      const made = await save(full, p.id, { admin: true, fullAdmin: false, permissions: [] });
+      assert.equal(made.status, 200);
+      assert.deepEqual(made.body, { userId: p.id, admin: true, fullAdmin: false, permissions: [] });
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, isLimitedAdmin: true, permissions: [] });
+      assert.equal(locals(made)['auditSeverity'], 'warning', 'an admin with no permission alerts nobody');
+      assert.deepEqual(locals(made)['auditDetail'], {
+        person: p.email,
+        added: [],
+        removed: [],
+        adminBefore: false,
+        adminAfter: true,
+        fullAdminBefore: false,
+        fullAdminAfter: false,
+      });
+      assert.equal(await whitelist.isWhitelisted(p.email), true, 'his accountant account is as it was');
+
+      assert.equal((await save(full, p.id, { admin: true, fullAdmin: false, permissions: ['screen.usage', 'screen.audit'] })).status, 200);
+      assert.equal((await save(full, p.id, { admin: true, fullAdmin: false, permissions: [] })).status, 200);
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, isLimitedAdmin: true, permissions: [] }, 'no row is left, and he is still an admin');
+
+      await grant(p.id, ['screen.usage', 'screen.audit']);
+      const removed = await save(full, p.id, { admin: false, fullAdmin: false, permissions: [] });
+      assert.equal(removed.status, 200);
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, isLimitedAdmin: false, permissions: [] });
+      assert.equal(locals(removed)['auditSeverity'], 'warning');
+      assert.deepEqual(locals(removed)['auditDetail'], {
+        person: p.email,
+        added: [],
+        removed: ['screen.usage', 'screen.audit'],
+        adminBefore: true,
+        adminAfter: false,
+        fullAdminBefore: false,
+        fullAdminAfter: false,
+      });
+      assert.equal(await whitelist.isWhitelisted(p.email), true);
+    });
+
+    test('a permission for a person who is not an admin is refused and nothing is saved', async () => {
+      const p = await person('not-admin-rows');
+      const rows = await save(full, p.id, { admin: false, fullAdmin: false, permissions: ['screen.usage'] });
+      assert.equal(rows.status, 400);
+      assert.equal(rows.body?.code, 'not_admin');
+      const fullLevel = await save(full, p.id, { admin: false, fullAdmin: true, permissions: [] });
+      assert.equal(fullLevel.status, 400);
+      assert.equal(fullLevel.body?.code, 'not_admin');
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, isLimitedAdmin: false, permissions: [] });
+    });
+
+    test('removing a full admin takes the full level away, and never from the last one', async () => {
+      const p = await person('second-full');
+      await makeFull(p.id);
+      const removed = await save(full, p.id, { admin: false, fullAdmin: false, permissions: [] });
+      assert.equal(removed.status, 200);
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, isLimitedAdmin: false, permissions: [] });
+      assert.equal((locals(removed)['auditDetail'] as { fullAdminBefore: boolean }).fullAdminBefore, true);
     });
 
     test('a staff address gets no admin access', async () => {
       const p = await person('staff-rows');
       await accountantStaff.add(accountant, p.email, accountant);
-      const refused = await save(full, p.id, { fullAdmin: false, permissions: ['screen.usage'] });
+      const refused = await save(full, p.id, { admin: true, fullAdmin: false, permissions: ['screen.usage'] });
       assert.equal(refused.status, 409);
       assert.equal(refused.body?.code, 'staff_address');
-      assert.deepEqual(await rowsOf(p.id), []);
+      const bare = await save(full, p.id, { admin: true, fullAdmin: false, permissions: [] });
+      assert.equal(bare.status, 409, 'also an admin with no permission');
+      assert.equal(bare.body?.code, 'staff_address');
+      assert.deepEqual(await userPermissions.accessOfUser(p.id), { isAdmin: false, isLimitedAdmin: false, permissions: [] });
     });
 
     test('nobody changes his own access; an unknown person and a wrong body are refused', async () => {
-      const own = await save(full, full, { fullAdmin: false, permissions: [] });
+      const own = await save(full, full, { admin: true, fullAdmin: false, permissions: [] });
       assert.equal(own.status, 400);
       assert.equal(own.body?.code, 'own_level');
       assert.equal((await users.getById(full))?.is_admin, true);
-      assert.equal((await save(full, '00000000-0000-4000-8000-000000000000', { fullAdmin: false, permissions: [] })).status, 404);
-      assert.equal((await save(full, 'not-an-id', { fullAdmin: false, permissions: [] })).status, 404);
+      assert.equal((await save(full, '00000000-0000-4000-8000-000000000000', { admin: true, fullAdmin: false, permissions: [] })).status, 404);
+      assert.equal((await save(full, 'not-an-id', { admin: true, fullAdmin: false, permissions: [] })).status, 404);
       assert.equal((await save(full, limited, { level: 'viewer' })).status, 400);
-      assert.equal((await save(full, limited, { fullAdmin: false })).status, 400);
+      assert.equal((await save(full, limited, { admin: true, fullAdmin: false })).status, 400);
+      assert.equal((await save(full, limited, { fullAdmin: false, permissions: [] })).status, 400, 'the body says whether the person is an admin');
+    });
+
+    test('adding the address of a person who already has an account makes him an admin and leaves his accountant account', async () => {
+      const add = (body: Record<string, unknown>) => run([adminAccess.adminAddPerson], { realUserId: full, userId: full, method: 'POST', body });
+      const acc = await person('add-accountant');
+      await whitelist.add(acc.email, null, null);
+      const asFull = await add({ email: acc.email, fullAdmin: true, permissions: [] });
+      assert.equal(asFull.status, 409);
+      assert.equal(asFull.body?.code, 'accountant_account');
+      assert.deepEqual(await userPermissions.accessOfUser(acc.id), { isAdmin: false, isLimitedAdmin: false, permissions: [] }, 'a refused add changes nothing');
+
+      const made = await add({ email: acc.email.toUpperCase(), name: 'Another Name', fullAdmin: false, permissions: [] });
+      assert.equal(made.status, 200, 'the person was already known');
+      assert.equal((made.body as unknown as { userId: string }).userId, acc.id, 'his own row, so his page opens');
+      assert.deepEqual(await userPermissions.accessOfUser(acc.id), { isAdmin: false, isLimitedAdmin: true, permissions: [] });
+      assert.equal(await whitelist.isWhitelisted(acc.email), true);
+      assert.equal((await users.getById(acc.id))?.name, 'add-accountant', 'the name of a known person is not replaced');
+      assert.equal(locals(made)['auditSeverity'], 'warning');
+      assert.deepEqual((locals(made)['auditDetail'] as Record<string, unknown>)['adminAfter'], true);
+
+      const again = await add({ email: acc.email, fullAdmin: false, permissions: ['screen.usage'] });
+      assert.equal(again.status, 409);
+      assert.equal(again.body?.code, 'already_listed');
+      assert.deepEqual(await rowsOf(acc.id), [], 'a person who is already an admin is changed on his page only');
+
+      const known = await person('add-known');
+      const withRows = await add({ email: known.email, fullAdmin: false, permissions: ['screen.usage'] });
+      assert.equal(withRows.status, 200);
+      assert.deepEqual(await userPermissions.accessOfUser(known.id), { isAdmin: false, isLimitedAdmin: true, permissions: ['screen.usage'] });
+
+      const staffMember = await person('add-staff');
+      await accountantStaff.add(accountant, staffMember.email, accountant);
+      const staffAdd = await add({ email: staffMember.email, fullAdmin: false, permissions: [] });
+      assert.equal(staffAdd.status, 409);
+      assert.equal(staffAdd.body?.code, 'staff_address');
+      assert.deepEqual(await userPermissions.accessOfUser(staffMember.id), { isAdmin: false, isLimitedAdmin: false, permissions: [] });
+    });
+
+    test('an address that was added as an admin and never signed in is an admin at its first sign-in', async () => {
+      const email = fresh('invited-admin');
+      const add = await run([adminAccess.adminAddPerson], { realUserId: full, userId: full, method: 'POST', body: { email, fullAdmin: false, permissions: [] } });
+      assert.equal(add.status, 201);
+      const invited = await users.getByEmailAnyCase(email);
+      assert.ok(invited);
+      assert.equal(invited.google_sub, null);
+      const signed = await users.signInByEmail({ googleSub: `sub-invited-admin-${stamp}`, email, name: 'Invited', pictureUrl: null });
+      assert.equal(signed.id, invited.id, 'the sign-in joins the invited row');
+      assert.deepEqual(await userPermissions.accessOfUser(signed.id), { isAdmin: false, isLimitedAdmin: true, permissions: [] });
+      assert.equal((await run([guards.requireAnyAdmin], { realUserId: signed.id, userId: signed.id, method: 'GET', path: '/admin/x', query: {} })).passed, true);
     });
 
     test('adding a person by email: the invited row carries the rows, and never an accountant account', async () => {
@@ -630,7 +778,7 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
       assert.deepEqual(await rowsOf((await users.getByEmailAnyCase(rowsOnly))!.id), ['screen.usage']);
       assert.equal(await whitelist.isWhitelisted(rowsOnly), false);
 
-      // No access yet: the person is listed with nothing, and nobody is alerted.
+      // No permissions yet: the person is an admin who holds nothing, and nobody is alerted.
       const nothing = fresh('nothing');
       const bare = await add({ email: nothing, fullAdmin: false, permissions: [] });
       assert.equal(bare.status, 201);
@@ -638,7 +786,7 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
       assert.ok(bareRow);
       assert.equal((bare.body as unknown as { userId: string }).userId, bareRow.id, 'the reply names the row, so the page of the person opens');
       assert.equal(bareRow.is_admin, false);
-      assert.deepEqual(await rowsOf(bareRow.id), []);
+      assert.deepEqual(await userPermissions.accessOfUser(bareRow.id), { isAdmin: false, isLimitedAdmin: true, permissions: [] });
       assert.equal(await whitelist.isWhitelisted(nothing), false);
       assert.equal(locals(bare)['auditSeverity'], 'warning');
 
@@ -665,7 +813,7 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
         path: `/admin/users/${p.id}/permissions`,
         route: { path: '/admin/users/:userId/permissions' },
         params: { userId: p.id },
-        body: { fullAdmin: false, permissions: [] },
+        body: { admin: true, fullAdmin: false, permissions: [] },
         realUserId: full,
       } as unknown as Request;
       const res = {

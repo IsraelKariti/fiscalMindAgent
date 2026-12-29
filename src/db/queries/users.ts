@@ -21,6 +21,8 @@ export interface UserListRow {
   name: string | null;
   hebrew_name: string | null;
   is_admin: boolean;
+  /** A person a full admin made an admin (migration 119); never together with is_admin. */
+  is_limited_admin: boolean;
   created_at: string;
   mailbox_address: string | null;
   whitelisted: boolean;
@@ -36,7 +38,7 @@ export interface UserListRow {
  */
 export async function listAll(): Promise<UserListRow[]> {
   const { rows } = await pool.query<UserListRow>(
-    `SELECT u.id, u.email, u.name, w.hebrew_name, u.is_admin, u.created_at,
+    `SELECT u.id, u.email, u.name, w.hebrew_name, u.is_admin, u.is_limited_admin, u.created_at,
             m.email_address AS mailbox_address,
             (w.email IS NOT NULL) AS whitelisted,
             ${signedInSql('u')} AS signed_in,
@@ -61,12 +63,13 @@ export async function listAll(): Promise<UserListRow[]> {
  * Permanently deletes an account; FK cascades take its agent instances,
  * clients, messages, documents and tokens with it. The admin-access condition
  * is a second line of defense under the handler's own guard — the row of a
- * full admin or of a limited admin (a person with any permission, migration
- * 117) is never deletable here regardless of caller bugs.
+ * full admin or of a limited admin (a person who was made an admin, migration
+ * 119, or who still holds a permission row) is never deletable here regardless
+ * of caller bugs.
  */
 export async function deleteById(id: string): Promise<UserRow | null> {
   const { rows } = await pool.query<UserRow>(
-    `DELETE FROM users u WHERE u.id = $1 AND NOT u.is_admin
+    `DELETE FROM users u WHERE u.id = $1 AND NOT u.is_admin AND NOT u.is_limited_admin
        AND NOT EXISTS (SELECT 1 FROM user_permissions p WHERE p.user_id = u.id)
      RETURNING u.*`,
     [id],

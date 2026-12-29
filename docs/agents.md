@@ -1664,13 +1664,23 @@ three after `requireMondayUser`:
 ### Admin permissions (each person holds his own rows)
 
 A person is a full admin, a limited admin, or no admin (openspec
-`granular-permissions`). A full admin (`users.is_admin`) sees and changes
-everything and holds no rows. A limited admin holds at least one row of
-`user_permissions` (migration 117: one row per person per permission); the
-level is derived, never stored (`adminLevelOf` in `src/api/adminLevel.ts`,
-`loadAdminAccess` in `src/api/permissions/access.ts`). Alerts, the "last
-admin" count and the changes of a person's access stay with full admins
-(`users.countAdmins`, `listAdminEmails`, `requireFullAdmin`).
+`granular-permissions`, `explicit-admin-mark`). A full admin
+(`users.is_admin`) sees and changes everything and holds no rows. A limited
+admin is a person a full admin **made an admin** (`users.is_limited_admin`,
+migration 119; never together with `is_admin`). He holds zero or more rows of
+`user_permissions` (migration 117: one row per person per permission). The
+level comes from the two flags, never from the rows (`adminLevelOf` in
+`src/api/adminLevel.ts`, `loadAdminAccess` in
+`src/api/permissions/access.ts`): switching a row on or off does not make a
+person an admin and does not end it. So a person is in one of four states: not
+an admin (for example a plain accountant), an admin with no row yet, an admin
+with rows, a full admin. An admin with no row gets the admin panel at sign-in
+with the "no screen" page; he passes `requireAnyAdmin` and fails every
+`requirePermission`. A person who is not an admin holds no row: a stored row
+of his is ignored when read, and a save that gives him one is refused
+(`not_admin`). Alerts, the "last admin" count and the changes of a person's
+access stay with full admins (`users.countAdmins`, `listAdminEmails`,
+`requireFullAdmin`).
 
 - **The list of permissions is code**: `src/api/permissions/catalog.ts` (pure,
   `tests/permissionCatalog.test.ts`). Each row has a key, a group, the rows it
@@ -1752,27 +1762,39 @@ admin" count and the changes of a person's access stay with full admins
   (`web/src/api.ts`) turns `403 no_permission` into the Hebrew message
   `NO_PERMISSION_MESSAGE`, the net under a control a screen missed.
 - **The permissions screen** (`#/permissions`, `AdminPermissions.tsx`): one
-  card per person with a line per kind of access; `GET /api/admin/people`
-  (`peopleAdmin.ts`, list built by the pure `peopleList.ts`). A card opens
-  **the page of the person** (`#/permissions/<userId>`, `AdminPerson.tsx`):
-  three access level buttons ("no access", "sees everything, changes
-  nothing", "full admin"), each of which sets every row at once and none of
+  card per **admin** (full or limited, with rows or with none yet) with a line
+  per kind of access; an accountant, a staff member and a person with no
+  access are not listed. `GET /api/admin/people` (`peopleAdmin.ts`, list built
+  by the pure `peopleList.ts`, `adminsOnly`) returns the admins; with
+  `?userId=` it returns that one person, an admin or not. A card opens
+  **the page of the person** (`#/permissions/<userId>`, `AdminPerson.tsx`).
+  For a person who is not an admin the page shows one button, "make admin"
+  (not pressable for a staff address), and no row. For an admin it shows
+  three access level buttons ("no permissions": every row off, and he stays an
+  admin; "sees everything, changes
+  nothing"; "full admin"), each of which sets every row at once and none of
   which is drawn as chosen (the one that would change nothing is disabled),
-  and a switch per row, in a box per group that opens and closes (closed at first; its top
-  line says in words whether rows of it are on). The page holds permissions only: an accountant
+  a switch per row, in a box per group that opens and closes (closed at first; its top
+  line says in words whether rows of it are on), and a "remove admin" button,
+  which takes every row with it. The page holds permissions only: an accountant
   account is activated and deactivated on the accountants screen. The web app reads the list of rows from
   `GET /api/admin/permissions/catalog`. A switch follows `requires` on the
   client (`admin/permissionSwitches.ts`, pure,
   `tests/permissionSwitches.test.ts`). The page has no save button: every
   change is saved at once, and each save sends the whole set with
-  `PUT /api/admin/users/:userId/permissions { fullAdmin, permissions }`
-  (`adminAccess.ts`; the server refuses a set that misses a needed row). An
-  access level button, and a row whose switching off takes other rows
-  with it, ask first in a warning dialog; one row on or off does not. A
-  person is added by email with `POST /api/admin/people` (an invited users
-  row carries the rows until the first sign-in); the add card picks his
-  starting level with a switch of three choices (`AccessLevelSwitch.tsx`). He may be added with no
-  access at all, and adding never creates an accountant account: that is the
+  `PUT /api/admin/users/:userId/permissions { admin, fullAdmin, permissions }`
+  (`adminAccess.ts`; `admin: false` goes with no full level and no row; the
+  server refuses a set that misses a needed row). "Make admin", "remove
+  admin", an access level button, and a row whose switching off takes other
+  rows with it, ask first in a warning dialog; one row on or off does not. An
+  admin is added by email with `POST /api/admin/people`: the address may be
+  new (an invited users row carries the access until the first sign-in) or
+  belong to a person who already has an account, also an activated
+  accountant, whose accountant account stays as it is. It refuses a person
+  who is already an admin (`already_listed`), a staff address, and the full
+  level for an activated accountant. The add card picks the
+  starting access with a switch of three choices (`AccessLevelSwitch.tsx`); the first is an admin with no
+  permission yet. Adding never creates an accountant account: that is the
   activation, a step of its own on the accountants screen. Both routes are
   `requireFullAdmin`. A save that gives the full level, or after which the
   person holds every row of "sees everything", is audited as critical

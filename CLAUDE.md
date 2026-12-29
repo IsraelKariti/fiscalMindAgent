@@ -376,7 +376,9 @@ invariants:
   runs migrations during its deploy flow.
 - Admin access is a set of separate permissions per person (`user_permissions`,
   `docs/agents.md` "Admin permissions"); only a full admin (`users.is_admin`)
-  needs none. The list is `src/api/permissions/catalog.ts`; its keys are
+  needs none. A person holds permissions only after a full admin made him an
+  admin (`users.is_limited_admin`); the level comes from the two flags, never
+  from the rows, so an admin can hold no permission yet. The list is `src/api/permissions/catalog.ts`; its keys are
   stored, so never rename one. Every `/admin` route starts with
   `wrap(requirePermission('<key>'))`, `wrap(requireAnyAdmin)` or
   `wrap(requireFullAdmin)` (`src/api/requireAdmin.ts`). A new admin action

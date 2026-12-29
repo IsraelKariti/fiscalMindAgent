@@ -1776,11 +1776,11 @@ export interface TwilioNumber {
   assignment: { agentInstanceId: string; agentType: string; accountantEmail: string; accountantName: string } | null;
 }
 
-/** The admin level of a person: none, limited admin (holds at least one permission), full admin (openspec `granular-permissions`). */
+/** The admin level of a person: none, limited admin (a full admin made him an admin; he holds zero or more permissions), full admin (openspec `granular-permissions`, `explicit-admin-mark`). */
 export type AdminLevel = 'none' | 'limited' | 'full';
 
-/** The kinds of access the permissions screen filters by. */
-export type PersonKind = 'full' | 'limited' | 'accountant' | 'staff' | 'none';
+/** The kinds the permissions screen filters by: it lists admins only (openspec `explicit-admin-mark`). */
+export type PersonKind = 'full' | 'limited';
 
 /** One permission of the server's list, as the person page shows it. */
 export interface PermissionRow {
@@ -1803,8 +1803,13 @@ export interface PermissionCatalog {
   preset: string[];
 }
 
-/** The access a full admin chooses for a person: the full level, or a set of rows. */
+/**
+ * The access a full admin chooses for a person: not an admin (then no full
+ * level and no row), an admin with a set of rows that can be empty, or the
+ * full level.
+ */
 export interface ChosenAccess {
+  admin: boolean;
   fullAdmin: boolean;
   permissions: string[];
 }
@@ -2492,7 +2497,8 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(access),
     }),
-  adminAddPerson: (person: { email: string; name?: string } & ChosenAccess) =>
+  /** Makes an admin of an address, new or known (also an activated accountant), with the chosen rows or the full level. */
+  adminAddPerson: (person: { email: string; name?: string } & Omit<ChosenAccess, 'admin'>) =>
     request<{ userId: string; email: string } & ChosenAccess>('/admin/people', {
       method: 'POST',
       body: JSON.stringify(person),

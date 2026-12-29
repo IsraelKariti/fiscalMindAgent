@@ -14,8 +14,10 @@ interface Props {
   onOpenAccountant?: (email: string) => void;
 }
 
-/** The admin access of a person as the switches show it. A full admin holds no rows. */
+/** The admin access of a person as the page shows it. A person who is not an admin holds no rows, and neither does a full admin. */
 interface Access {
+  /** A full admin made this person an admin (openspec `explicit-admin-mark`); false = the page shows the "make admin" button only. */
+  admin: boolean;
   fullAdmin: boolean;
   held: ReadonlySet<string>;
 }
@@ -23,29 +25,36 @@ interface Access {
 /** A change that waits for a yes in the dialog. */
 interface PendingChange {
   to: Access;
-  /** The access level button that was pressed, or null for one row whose switching off takes other rows with it. */
+  /** "Make admin" or "remove admin", when that button was pressed. */
+  role?: 'make' | 'remove';
+  /** The access level button that was pressed, or null for the other changes. */
   level: AccessLevel | null;
   /** The rows the person loses, named in the dialog. */
   removed: string[];
   fromFull: boolean;
 }
 
-const NO_ACCESS: Access = { fullAdmin: false, held: new Set() };
+const NO_ACCESS: Access = { admin: false, fullAdmin: false, held: new Set() };
 
 /**
  * The page of one person (openspec `granular-permissions`, capability
- * `user-permissions`; openspec `access-level-buttons`): three access level
- * buttons, each of which sets every row at once and none of which is shown as
- * chosen, and every admin permission as a row of its own, in a box per group
- * that opens and closes (closed at first). The page holds
- * permissions only: an accountant account is activated and deactivated on the
- * accountants screen.
+ * `user-permissions`; openspec `access-level-buttons`, `explicit-admin-mark`).
+ *
+ * A person is an admin only when a full admin made him one. For a person who
+ * is not an admin the page shows one button, "make admin", and no permission.
+ * For an admin it shows three access level buttons, each of which sets every
+ * row at once and none of which is shown as chosen, every admin permission as
+ * a row of its own, in a box per group that opens and closes (closed at
+ * first), and the "remove admin" button, which takes every row with it. The
+ * page holds permissions only: an accountant account is activated and
+ * deactivated on the accountants screen.
  *
  * Every change is saved at once, and each save sends the whole set: there is no
  * "save" button. A row switches on the rows it needs and switches off the rows
- * that need it. An access level button, and a row whose switching off takes
- * other rows with it, ask first in a dialog. A person who only holds the
- * permissions screen sees every row with its state and no control.
+ * that need it. "Make admin", "remove admin", an access level button, and a
+ * row whose switching off takes other rows with it, ask first in a dialog. A
+ * person who only holds the permissions screen sees every row with its state
+ * and no control.
  */
 export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }: Props) {
   const { t } = useT();
@@ -69,7 +78,11 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
 
   /** Shows the stored access of the person on the switches. */
   const show = useCallback((p: Person | null) => {
-    const access: Access = { fullAdmin: p?.adminLevel === 'full', held: new Set(p?.adminLevel === 'full' ? [] : (p?.permissions ?? [])) };
+    const access: Access = {
+      admin: p != null && p.adminLevel !== 'none',
+      fullAdmin: p?.adminLevel === 'full',
+      held: new Set(p?.adminLevel === 'limited' ? p.permissions : []),
+    };
     viewRef.current = access;
     setPerson(p);
     setView(access);
@@ -116,7 +129,7 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
   // Only a full admin changes access; nobody changes his own; a staff address holds no admin access.
   const editable = !limited && !isSelf && !person.staffOf;
   const shownName = person.hebrewName ?? person.name ?? person.email;
-  const { fullAdmin, held } = view;
+  const { admin, fullAdmin, held } = view;
   // Which of the three buttons would change nothing: the access the person holds now, when it is one of them.
   const level = levelOf(fullAdmin, held, catalog.preset);
 
@@ -134,10 +147,14 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
     const forUser = userId;
     queueRef.current = queueRef.current.then(async () => {
       try {
-        const stored = await api.adminSetPermissions(forUser, { fullAdmin: to.fullAdmin, permissions: to.fullAdmin ? [] : inListOrder(rows, to.held) });
+        const stored = await api.adminSetPermissions(forUser, {
+          admin: to.admin,
+          fullAdmin: to.admin && to.fullAdmin,
+          permissions: to.admin && !to.fullAdmin ? inListOrder(rows, to.held) : [],
+        });
         if (shownUserRef.current !== forUser) return;
         setPerson((current) =>
-          current ? { ...current, adminLevel: stored.fullAdmin ? 'full' : stored.permissions.length > 0 ? 'limited' : 'none', permissions: stored.permissions } : current,
+          current ? { ...current, adminLevel: stored.fullAdmin ? 'full' : stored.admin ? 'limited' : 'none', permissions: stored.permissions } : current,
         );
       } catch (err) {
         if (shownUserRef.current !== forUser) return;
@@ -150,9 +167,10 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
 
   const toggle = (key: string) => {
     const now = viewRef.current;
-    if (now.fullAdmin) return;
+    // Only an admin holds rows, and a full admin holds all of them.
+    if (!now.admin || now.fullAdmin) return;
     const next = now.held.has(key) ? switchOff(rows, now.held, key) : switchOn(rows, now.held, key);
-    const to: Access = { fullAdmin: false, held: next };
+    const to: Access = { admin: true, fullAdmin: false, held: next };
     const { removed } = changedRows(rows, now.held, next);
     // Switching one row on or off is saved at once. When other rows go off with it, the dialog names them first.
     if (removed.length > 1) setPending({ to, level: null, removed, fromFull: false });
@@ -162,9 +180,19 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
   /** An access level button replaces every row at once, so it always asks first. */
   const chooseLevel = (chosen: AccessLevel) => {
     const now = viewRef.current;
-    const to: Access = chosen === 'full' ? { fullAdmin: true, held: new Set() } : { fullAdmin: false, held: new Set(chosen === 'preset' ? catalog.preset : []) };
+    const to: Access =
+      chosen === 'full' ? { admin: true, fullAdmin: true, held: new Set() } : { admin: true, fullAdmin: false, held: new Set(chosen === 'preset' ? catalog.preset : []) };
     const removed = chosen === 'preset' && !now.fullAdmin ? changedRows(rows, now.held, to.held).removed : [];
     setPending({ to, level: chosen, removed, fromFull: now.fullAdmin && chosen !== 'full' });
+  };
+
+  /** "Make admin": the person becomes an admin with no permission yet. It changes where he lands at sign-in, so it asks first. */
+  const makeAdmin = () => setPending({ to: { admin: true, fullAdmin: false, held: new Set() }, role: 'make', level: null, removed: [], fromFull: false });
+
+  /** "Remove admin": the person stops being an admin and loses every row. The dialog names the rows. */
+  const removeAdmin = () => {
+    const now = viewRef.current;
+    setPending({ to: NO_ACCESS, role: 'remove', level: null, removed: inListOrder(rows, now.held), fromFull: now.fullAdmin });
   };
 
   return (
@@ -202,35 +230,55 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
         )}
       </div>
 
-      <div className="card permission-card">
-        <h3>{t.personLevelTitle}</h3>
-        <p className="muted permission-hint">{t.personLevelDesc}</p>
-        {/* Three actions, not a state: no button is drawn as chosen. */}
-        <div className="person-level" role="group" aria-label={t.personLevelTitle}>
-          {ACCESS_LEVELS.map((key) => {
-            // A full admin cannot be an accountant.
-            const blocked = key === 'full' && person.accountant;
-            const changesNothing = key === level;
-            return (
-              <button
-                key={key}
-                type="button"
-                className="btn btn-ghost"
-                disabled={!editable || blocked || changesNothing}
-                title={!editable ? undefined : blocked ? t.personFullBlockedByAccountant : changesNothing ? t.personLevelNoChange : undefined}
-                onClick={() => chooseLevel(key)}
-              >
-                {t.personLevelOption[key]}
-              </button>
-            );
-          })}
+      {!admin && (
+        <div className="card permission-card">
+          <h3>{t.personNotAdmin}</h3>
+          <p className="muted permission-hint">{t.personMakeAdminHint}</p>
+          <div className="person-level">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!editable}
+              title={person.staffOf ? t.permissionsRefusal['staff_address'] : undefined}
+              onClick={makeAdmin}
+            >
+              {t.personMakeAdmin}
+            </button>
+          </div>
         </div>
-        {fullAdmin && <p className="muted permission-hint">{t.personFullRowsHint}</p>}
-        {editable && person.accountant && !fullAdmin && <p className="muted permission-hint">{t.personFullBlockedByAccountant}</p>}
-        {editable && !fullAdmin && <p className="muted permission-hint">{t.personRowsSaveHint}</p>}
-      </div>
+      )}
 
-      {catalog.sections.map((section) => {
+      {admin && (
+        <div className="card permission-card">
+          <h3>{t.personLevelTitle}</h3>
+          <p className="muted permission-hint">{t.personLevelDesc}</p>
+          {/* Three actions, not a state: no button is drawn as chosen. */}
+          <div className="person-level" role="group" aria-label={t.personLevelTitle}>
+            {ACCESS_LEVELS.map((key) => {
+              // A full admin cannot be an accountant.
+              const blocked = key === 'full' && person.accountant;
+              const changesNothing = key === level;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={!editable || blocked || changesNothing}
+                  title={!editable ? undefined : blocked ? t.personFullBlockedByAccountant : changesNothing ? t.personLevelNoChange : undefined}
+                  onClick={() => chooseLevel(key)}
+                >
+                  {t.personLevelOption[key]}
+                </button>
+              );
+            })}
+          </div>
+          {fullAdmin && <p className="muted permission-hint">{t.personFullRowsHint}</p>}
+          {editable && person.accountant && !fullAdmin && <p className="muted permission-hint">{t.personFullBlockedByAccountant}</p>}
+          {editable && !fullAdmin && <p className="muted permission-hint">{t.personRowsSaveHint}</p>}
+        </div>
+      )}
+
+      {admin && catalog.sections.map((section) => {
         const sectionRows = rows.filter((row) => row.section === section.id);
         if (sectionRows.length === 0) return null;
         const open = openSections.has(section.id);
@@ -276,6 +324,18 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
         );
       })}
 
+      {admin && (
+        <div className="card permission-card">
+          <h3>{t.personRemoveAdminTitle}</h3>
+          <p className="muted permission-hint">{t.personRemoveAdminHint}</p>
+          <div className="person-level">
+            <button type="button" className="btn btn-danger" disabled={!editable} onClick={removeAdmin}>
+              {t.personRemoveAdmin}
+            </button>
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="card person-error-bar" role="alert">
           <span>{error}</span>
@@ -291,11 +351,13 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
           note={
             <>
               <span className="person-confirm-line">{t.personConfirmIntro(person.email)}</span>
+              {pending.role === 'make' && <span className="person-confirm-line">{t.personMakeAdminConfirm}</span>}
+              {pending.role === 'remove' && <span className="person-confirm-line">{t.personRemoveAdminConfirm}</span>}
               {pending.level && <span className="person-confirm-line">{t.personConfirmLevel[pending.level]}</span>}
               {pending.fromFull && <span className="person-confirm-line">{t.personConfirmFromFull}</span>}
               {pending.removed.length > 0 && (
                 <>
-                  <span className="person-confirm-line">{pending.level ? t.personConfirmRemoved : t.personConfirmRemovedWith}</span>
+                  <span className="person-confirm-line">{pending.level || pending.role ? t.personConfirmRemoved : t.personConfirmRemovedWith}</span>
                   {/* The dialog draws its note inside one paragraph, so the lines are spans. */}
                   <span className="person-confirm-rows">
                     {pending.removed.map((key) => (
@@ -308,7 +370,7 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
           }
           confirmLabel={t.permissionsConfirm}
           warning
-          danger={pending.level !== 'preset' || pending.removed.length > 0 || pending.fromFull}
+          danger={pending.role !== 'make' && (pending.level !== 'preset' || pending.removed.length > 0 || pending.fromFull)}
           onConfirm={() => apply(pending.to)}
           onClose={() => setPending(null)}
         />

@@ -16,7 +16,9 @@ import { loadAdminAccess, NO_PERMISSION_ERROR } from './permissions/access.js';
  * - requirePermission(...keys): a full admin passes; a limited admin passes
  *   when he holds ANY ONE of the keys (a read that several screens share names
  *   each of them); everyone else is refused.
- * - requireAnyAdmin: a full admin or a limited admin, whatever he holds.
+ * - requireAnyAdmin: a full admin or a limited admin, whatever he holds, also
+ *   a limited admin with no permission yet (openspec `explicit-admin-mark`).
+ *   So a route behind it shows nothing that needs a permission.
  * - requireFullAdmin: a full admin only (changing a person's access).
  */
 async function admit(req: Request, res: Response): Promise<'full' | 'limited' | null> {

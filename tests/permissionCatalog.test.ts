@@ -171,11 +171,10 @@ describe('the shortcut "sees everything, changes nothing"', () => {
 });
 
 describe('the admin level of a person', () => {
-  it('is full for a full admin, limited with at least one row, none otherwise', () => {
-    assert.equal(adminLevelOf({ isAdmin: true, permissions: [] }), 'full');
-    assert.equal(adminLevelOf({ isAdmin: true, permissions: ['screen.usage'] }), 'full');
-    assert.equal(adminLevelOf({ isAdmin: false, permissions: ['screen.usage'] }), 'limited');
-    assert.equal(adminLevelOf({ isAdmin: false, permissions: [] }), 'none');
+  it('is full for a full admin, limited for a person who was made an admin, none otherwise', () => {
+    assert.equal(adminLevelOf({ isAdmin: true, isLimitedAdmin: false }), 'full');
+    assert.equal(adminLevelOf({ isAdmin: false, isLimitedAdmin: true }), 'limited', 'with rows or with none: the rows do not decide');
+    assert.equal(adminLevelOf({ isAdmin: false, isLimitedAdmin: false }), 'none');
     assert.equal(adminLevelOf(null), 'none');
   });
 });

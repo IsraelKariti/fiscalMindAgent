@@ -7,7 +7,10 @@ import { isPermissionKey } from './catalog.js';
  * The admin access of the REAL signed-in person, read from the database on
  * every request that needs it (openspec `granular-permissions`): so a change of
  * a person's permissions takes effect on his next request, with no new
- * sign-in. A key the catalog does not know is ignored.
+ * sign-in. A key the catalog does not know is ignored. The level comes from
+ * the two flags of the person, never from his rows (openspec
+ * `explicit-admin-mark`): a limited admin can hold no permission, and a person
+ * who is not an admin holds none, whatever rows are stored.
  */
 export interface AdminAccess {
   level: AdminLevel;
@@ -19,8 +22,9 @@ const NO_ACCESS: AdminAccess = { level: 'none', permissions: new Set() };
 export async function loadAdminAccess(userId: string | undefined): Promise<AdminAccess> {
   const stored = userId ? await userPermissions.accessOfUser(userId) : null;
   if (!stored) return NO_ACCESS;
-  const known = stored.permissions.filter(isPermissionKey);
-  return { level: adminLevelOf({ isAdmin: stored.isAdmin, permissions: known }), permissions: new Set(known) };
+  const level = adminLevelOf(stored);
+  if (level === 'none') return NO_ACCESS;
+  return { level, permissions: new Set(stored.permissions.filter(isPermissionKey)) };
 }
 
 /** The admin level of a person by his user id (none for an unknown id). */

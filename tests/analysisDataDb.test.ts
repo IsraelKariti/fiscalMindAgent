@@ -160,7 +160,7 @@ describe('the data pages for analysis (DB)', { skip: enabled ? false : 'run with
     emails.push(email);
     return (await users.signInByEmail({ googleSub: `sub-${tag}-${stamp}`, email, name, pictureUrl: null })).id;
   };
-  const grant = (id: string, keys: string[]): Promise<void> => userPermissions.replaceAccess(id, { fullAdmin: false, permissions: keys, grantedBy: null });
+  const grant = (id: string, keys: string[]): Promise<void> => userPermissions.replaceAccess(id, { admin: true, fullAdmin: false, permissions: keys, grantedBy: null });
   const one = async (sql: string, values: unknown[]): Promise<string> => (await pool.query<{ id: string }>(sql, values)).rows[0]!.id;
 
   /** One request of a data page by a signed-in person, behind the guard of its route. */
@@ -208,7 +208,7 @@ describe('the data pages for analysis (DB)', { skip: enabled ? false : 'run with
     usageAndDownloads = await person('ad-two');
     screenOnly = await person('ad-screen');
     plain = await person('ad-plain');
-    await userPermissions.replaceAccess(full, { fullAdmin: true, permissions: [], grantedBy: null });
+    await userPermissions.replaceAccess(full, { admin: true, fullAdmin: true, permissions: [], grantedBy: null });
     await grant(usageOnly, ['data.usage']);
     await grant(usageAndDownloads, ['data.usage', 'data.downloads']);
     await grant(screenOnly, ['screen.usage']);

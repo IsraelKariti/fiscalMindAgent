@@ -32,7 +32,7 @@ The sample SHALL take the height of its content: it SHALL have no scroll bar of 
 ### Requirement: A place of the sample is a permission that a bar above the sample gives and takes
 A place is a thing a person opens: a tab of the admin dashboard, the account of an accountant, a tab of a client, a tab of the account settings. A press on a place in the sample SHALL only open it.
 
-Above the tab row the page SHALL show a bar for the place that is open. The bar SHALL show the Hebrew name of the permission of that place, the sentence that says what it allows, whether the person holds it, and one button: "מתן גישה" when he does not hold it, "ביטול גישה" when he does. The bar SHALL never be between the tab row and the screen under it.
+Above the tab row the page SHALL show a bar for the place that is open. The bar SHALL show the Hebrew name of the permission of that place, whether the person holds it, and one button: "מתן גישה" when he does not hold it, "ביטול גישה" when he does. The bar SHALL NOT show the sentence of the permission: the line next to it shows it for the thing under the pointer. The bar and that line SHALL be one thin row, and the row SHALL stay at the top of the screen while the page scrolls down the sample. The bar SHALL never be between the tab row and the screen under it.
 
 A place the person holds SHALL keep its real look and get a frame in the purple of the app. A place he does not hold SHALL be grey with a broken line. The open place SHALL get a green frame in place of it: a full line when the person holds it, a broken line when he does not. The screen of an open place the person does not hold SHALL be shown grey. The two marks SHALL differ by more than color.
 
@@ -53,7 +53,7 @@ Every button, link, list, chip, card or tab content that a permission shows or h
 
 A part the person holds SHALL keep its real look and get the purple frame; a part he does not hold SHALL be grey with a broken line. When one permission decides several parts, every one of them SHALL carry the mark and switch it.
 
-The page SHALL show the Hebrew name and the sentence of the permission of the part under the pointer or under keyboard focus, and SHALL name the permissions that go on together with it. When the pointer and the keyboard focus are on no place and no part, the page SHALL name no permission there, also right after a press. Every control of the sample SHALL be reachable and pressable with the keyboard, and SHALL say its permission and its state to a screen reader.
+The page SHALL show, in one line next to the bar, the Hebrew name and the sentence of the permission of the part under the pointer or under keyboard focus, and SHALL name the permissions that go on together with it. A line too long for its room SHALL be cut, with the whole text in its tooltip, and the names of the permissions that go on together SHALL come before the part that is cut. When the pointer and the keyboard focus are on no place and no part, the page SHALL name no permission there, also right after a press. Every control of the sample SHALL be reachable and pressable with the keyboard, and SHALL say its permission and its state to a screen reader.
 
 #### Scenario: The add button
 - **WHEN** a full admin presses the "+ הוספה" button of the accountants screen in the sample, for a person who holds that screen and not the permission to add an accountant

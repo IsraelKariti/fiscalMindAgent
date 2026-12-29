@@ -9177,11 +9177,23 @@ div.llm-query-item > .llm-query-item-text {
   gap: 12px;
 }
 
-/* The bar and the line sit above the sample and scroll with the page: nothing covers the sample. */
+/*
+ * The bar and the line are one thin strip that stays at the top of the screen
+ * while the page scrolls, so the button and the name of the thing under the
+ * pointer are in reach on a long screen. It is one row, to cover as little of
+ * the sample as it can.
+ */
 .perm-sample-top {
+  position: sticky;
+  /* The scrolling area (`.admin-main`) has 20px of padding at its top, and "top" is counted from under it. */
+  top: -20px;
+  z-index: 3;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 0;
+  background: var(--surface-solid);
 }
 
 /*
@@ -9247,11 +9259,12 @@ div.llm-query-item > .llm-query-item-text {
 
 /* The bar speaks of the open tab, so it carries the same green line: full when the person holds it, broken when he does not. */
 .perm-sample-bar {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 14px;
+  gap: 10px;
+  padding-block: 3px;
+  padding-inline: 12px 4px;
   border-radius: 10px;
   border: 2px solid var(--success);
   background: var(--primary-soft);
@@ -9269,13 +9282,6 @@ div.llm-query-item > .llm-query-item-text {
   border-color: rgba(139, 92, 246, 0.45);
 }
 
-.perm-sample-bar-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
 .perm-sample-bar-name {
   display: flex;
   align-items: center;
@@ -9287,14 +9293,32 @@ div.llm-query-item > .llm-query-item-text {
   flex: none;
 }
 
+/* One line. Its last part (the sentence of the permission, or the hint) is cut with dots when there is no room; the tooltip holds all of it. */
 .perm-sample-line {
+  flex: 1 1 260px;
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  min-height: 2.9em;
+  gap: 8px;
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.perm-sample-line > * {
+  flex: none;
+}
+
+.perm-sample-line > :last-child {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.perm-sample-line-with {
+  color: var(--pending);
 }
 
 .perm-sample-frame {

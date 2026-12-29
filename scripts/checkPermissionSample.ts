@@ -231,11 +231,25 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   await page.locator('.perm-sample-line strong').waitFor({ timeout: 8000 });
   await page.locator('.perm-sample-sides').hover();
   await page.locator('.perm-sample-line strong').waitFor({ state: 'detached', timeout: 8000 }).catch(() => fail('person page: the line still names a permission after the pointer left the sample'));
-  // Measured lower down the page: the bar scrolls with the page and never covers the sample.
-  await page.locator('.admin-main').evaluate((el) => el.scrollTo(0, 500));
+  // At the top of the page the strip (the bar and the line) is above the sample. It is one thin row, and the bar holds no sentence.
+  await page.locator('.admin-main').evaluate((el) => el.scrollTo(0, 0));
   const barBottom = await page.locator('.perm-sample-bar').evaluate((el) => el.getBoundingClientRect().bottom);
   const frameTop = await page.locator('iframe.perm-sample-frame').evaluate((el) => el.getBoundingClientRect().top);
   if (barBottom > frameTop) fail('person page: the bar is not above the sample');
+  const stripHeight = await page.locator('.perm-sample-top').evaluate((el) => el.getBoundingClientRect().height);
+  if (stripHeight > 64) fail(`person page: the strip of the bar and the line is ${Math.round(stripHeight)}px high, more than one thin row`);
+  const barText = (await page.locator('.perm-sample-bar').innerText()).trim();
+  if (barText.includes(PERMISSIONS.find((row) => row.key === 'screen.accountants')!.doesHe)) fail('person page: the bar still holds the sentence of the permission');
+  // Lower down the page the strip stays at the top of the screen, in view.
+  await page.locator('.admin-main').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await page.waitForTimeout(300);
+  const topOf = (selector: string) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().top);
+  const mainTop = await topOf('.admin-main');
+  const stuck = { stripTop: (await topOf('.perm-sample-top')) - mainTop, frameTop: (await topOf('iframe.perm-sample-frame')) - mainTop };
+  if (stuck.frameTop < 0 && Math.abs(stuck.stripTop) > 2) fail(`person page: the strip of the bar did not stay at the top of the screen (it is at ${Math.round(stuck.stripTop)}px)`);
+  if (stuck.frameTop >= 0) fail('person page: the check could not scroll below the top of the sample');
+  if (shots) await page.screenshot({ path: join(shots, 'person-page-stuck.png') });
+  await page.locator('.admin-main').evaluate((el) => el.scrollTo(0, 500));
   await page.waitForTimeout(500);
   const scrolls = await frame.locator('html').evaluate((el) => el.scrollHeight > el.clientHeight + 1);
   if (scrolls) fail('person page: the sample is longer than its frame, so it would scroll inside');

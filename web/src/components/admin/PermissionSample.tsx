@@ -35,6 +35,7 @@ const ACCOUNT_DRAWN = Object.values(DRAWN_PERMISSIONS).some((drawn) => sideOfHas
 export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onToggle, rowsPane }: Props) {
   const { t } = useT();
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
   /** Goes up each time the frame says it is ready (also after it reloads), so the access is sent again. */
   const [readyCount, setReadyCount] = useState(0);
   const [place, setPlace] = useState<{ key: string; side: SampleSide } | null>(null);
@@ -101,7 +102,9 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
       const frame = frameRef.current;
       if (!frame) return;
       const rect = frame.getBoundingClientRect();
-      const top = Math.max(0, -rect.top);
+      // The strip with the bar stays at the top of the screen, over the top of the frame: the part in view starts under it.
+      const stripBottom = topRef.current?.getBoundingClientRect().bottom ?? 0;
+      const top = Math.max(0, stripBottom - rect.top);
       const bottom = Math.min(rect.height, window.innerHeight - rect.top);
       post({ type: 'fm-sample-view', top, height: Math.max(0, bottom - top) });
     };
@@ -172,16 +175,14 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
         )}
 
         <div className="perm-sample-panel" role="tabpanel">
-          <div className="perm-sample-top" hidden={showRows}>
-            {/* The bar of the open place. It is above the sample, never between its tab row and its screen. */}
-            <div className={`perm-sample-bar ${placeHeld ? 'perm-sample-bar-held' : 'perm-sample-bar-off'}`} hidden={showRows}>
-              <div className="perm-sample-bar-text">
-                <span className="perm-sample-bar-name">
-                  {placeRow?.nameHe ?? place?.key ?? '…'}
-                  {place && <span className={`badge ${placeHeld ? 'perm-sample-held' : 'badge-neutral'}`}>{placeHeld ? t.personSampleHeld : t.personSampleNotHeld}</span>}
-                </span>
-                {placeRow && <span className="muted">{placeRow.doesHe}</span>}
-              </div>
+          {/* One thin strip that stays at the top of the screen while the page scrolls: the bar of the open place, and next to it the line of the thing under the pointer. */}
+          <div ref={topRef} className="perm-sample-top" hidden={showRows}>
+            {/* The bar of the open place: its name, whether the person holds it, and the one button. It is above the sample, never between its tab row and its screen. */}
+            <div className={`perm-sample-bar ${placeHeld ? 'perm-sample-bar-held' : 'perm-sample-bar-off'}`} title={placeRow?.doesHe}>
+              <span className="perm-sample-bar-name">
+                {placeRow?.nameHe ?? place?.key ?? '…'}
+                {place && <span className={`badge ${placeHeld ? 'perm-sample-held' : 'badge-neutral'}`}>{placeHeld ? t.personSampleHeld : t.personSampleNotHeld}</span>}
+              </span>
               <button
                 type="button"
                 className={`btn btn-small ${placeHeld ? 'btn-ghost' : 'btn-primary'}`}
@@ -195,13 +196,18 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
               </button>
             </div>
 
-            <p className="perm-sample-line" aria-live="polite" hidden={showRows}>
+            {/* One line, cut with dots when it is long: the whole text is in its tooltip. What goes on or off together comes first, so it is not the part that is cut. */}
+            <p
+              className="perm-sample-line"
+              aria-live="polite"
+              title={lineRow ? `${lineRow.nameHe}: ${lineRow.doesHe}${together ? ` ${together.on ? t.personSampleGoesOffWith(together.names) : t.personSampleGoesOnWith(together.names)}` : ''}` : undefined}
+            >
               {lineRow ? (
                 <>
                   <strong>{lineRow.nameHe}</strong>
                   <span className={`badge ${has(lineRow.key) ? 'perm-sample-held' : 'badge-neutral'}`}>{has(lineRow.key) ? t.personSampleHeld : t.personSampleNotHeld}</span>
-                  <span>{lineRow.doesHe}</span>
-                  {together && <span className="muted">{together.on ? t.personSampleGoesOffWith(together.names) : t.personSampleGoesOnWith(together.names)}</span>}
+                  {together && <span className="perm-sample-line-with">{together.on ? t.personSampleGoesOffWith(together.names) : t.personSampleGoesOnWith(together.names)}</span>}
+                  <span className="perm-sample-line-does">{lineRow.doesHe}</span>
                 </>
               ) : (
                 <span className="muted">{t.personSampleLineEmpty}</span>

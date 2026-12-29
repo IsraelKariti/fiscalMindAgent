@@ -238,6 +238,10 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   if (barBottom > frameTop) fail('person page: the bar is not above the sample');
   const stripHeight = await page.locator('.perm-sample-top').evaluate((el) => el.getBoundingClientRect().height);
   if (stripHeight > 64) fail(`person page: the strip of the bar and the line is ${Math.round(stripHeight)}px high, more than one thin row`);
+  // The bar holds one switch: no state label next to an action button.
+  if ((await page.locator('.perm-sample-bar [role="switch"]').count()) !== 1) fail('person page: the bar does not hold exactly one switch');
+  if ((await page.locator('.perm-sample-bar .badge').count()) > 0) fail('person page: the bar still holds a state label next to its control');
+  if ((await page.locator('.perm-sample-bar [role="switch"]').getAttribute('aria-checked')) !== 'true') fail('person page: the switch of the bar is not on for a tab the person holds');
   const barText = (await page.locator('.perm-sample-bar').innerText()).trim();
   if (barText.includes(PERMISSIONS.find((row) => row.key === 'screen.accountants')!.doesHe)) fail('person page: the bar still holds the sentence of the permission');
   // Lower down the page the strip stays at the top of the screen, in view.

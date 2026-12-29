@@ -1810,7 +1810,7 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
 - **The sample of the app** (openspec `visual-permissions`, capability
   `permission-sample-app`): on the page of a person, the admin chooses the
   thing a permission opens by pressing it, in a copy of the real app with
-  fictional data, and gives or takes the permission with the one button of
+  fictional data, and gives or takes the permission with the switch of
   the bar above the copy. No press inside the copy changes a permission.
   - The copy is the web app itself, in a frame at `/permission-sample`
     (`main.tsx` → `web/src/sample/boot.tsx`, `SampleApp.tsx`). In that mode
@@ -1830,7 +1830,7 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
     goes around the element inside it.
   - The page (`PermissionSample.tsx`) draws, above the frame, the switch
     between the admin dashboard and the account of an accountant, the bar of
-    the open place with its one button ("מתן גישה" / "ביטול גישה"), and the
+    the open place or the chosen part with its one switch, and the
     sentence of the permission under the pointer. Page and frame talk in
     checked messages (`sampleMessages.ts`). The frame only shows the access
     and reports a press; the page keeps the access, follows `requires`, asks

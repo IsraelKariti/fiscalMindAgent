@@ -394,7 +394,7 @@ invariants:
   true. `tests/adminRoutesGuarded.test.ts` and
   `tests/viewAsPermissions.test.ts` fail until the route has its guard or row.
 - On the page of a person the admin chooses the thing a permission opens by a
-  press on it, in a copy of the app with fictional data, and one button above
+  press on it, in a copy of the app with fictional data, and one switch above
   the copy gives or takes it; no press inside the copy changes a permission
   (`docs/agents.md` "The sample of the app"). So a new control that a
   permission shows is wrapped in

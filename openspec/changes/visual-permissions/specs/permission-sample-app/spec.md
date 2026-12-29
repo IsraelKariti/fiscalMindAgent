@@ -1,6 +1,6 @@
 ## Purpose
 
-The sample of the app on the page of a person: a copy of the real admin dashboard and of an accountant's account, filled with fictional data, on which a full admin sees what each permission opens, chooses the thing by pressing it, and gives or takes its permission with the one button of the bar above the sample.
+The sample of the app on the page of a person: a copy of the real admin dashboard and of an accountant's account, filled with fictional data, on which a full admin sees what each permission opens, chooses the thing by pressing it, and gives or takes its permission with the switch of the bar above the sample.
 
 ## ADDED Requirements
 
@@ -30,9 +30,9 @@ The sample SHALL take the height of its content: it SHALL have no scroll bar of 
 - **THEN** the page scrolls as a whole, and the sample shows no scroll bar inside it
 
 ### Requirement: A place of the sample is a permission that a bar above the sample gives and takes
-A place is a thing a person opens: a tab of the admin dashboard, the account of an accountant, a tab of a client, a tab of the account settings. A press on a place in the sample SHALL only open it. No press inside the sample SHALL give or take a permission, on a place or on a part: the button of the bar is the only control of the page that changes a permission the sample draws.
+A place is a thing a person opens: a tab of the admin dashboard, the account of an accountant, a tab of a client, a tab of the account settings. A press on a place in the sample SHALL only open it. No press inside the sample SHALL give or take a permission, on a place or on a part: the switch of the bar is the only control of the page that changes a permission the sample draws.
 
-Above the tab row the page SHALL show one bar. The bar SHALL speak of the part that was pressed last on the open screen, and of the open place when no part was pressed since the place was opened. The bar SHALL show the Hebrew name of that permission, whether the person holds it, the names of the other permissions its button would switch together with it, and one button: "מתן גישה" when he does not hold it, "ביטול גישה" when he does. The bar SHALL NOT show the sentence of the permission: the line next to it shows it for the thing under the pointer. The bar and that line SHALL be one thin row, and the row SHALL stay at the top of the screen while the page scrolls down the sample. The bar SHALL never be between the tab row and the screen under it.
+Above the tab row the page SHALL show one bar. The bar SHALL speak of the part that was pressed last on the open screen, and of the open place when no part was pressed since the place was opened. The bar SHALL show the Hebrew name of that permission, the names of the other permissions its switch would switch together with it, and one switch, of the same kind as the switches of the rows: on when the person holds the permission, off when he does not, and a press changes it. The bar SHALL NOT show a state label next to an action button ("has access" next to "cancel access"): the switch is both. The bar SHALL NOT show the sentence of the permission: the line next to it shows it for the thing under the pointer. The bar and that line SHALL be one thin row, and the row SHALL stay at the top of the screen while the page scrolls down the sample. The bar SHALL never be between the tab row and the screen under it.
 
 A place the person holds SHALL keep its real look and get a frame in the purple of the app. A place he does not hold SHALL be grey with a broken line. The thing the bar speaks of (the open place, or the part that was pressed) SHALL get a green frame in place of it: a full line when the person holds it, a broken line when he does not. The screen of an open place the person does not hold SHALL be shown grey. The two marks SHALL differ by more than color.
 
@@ -41,8 +41,8 @@ A place the person holds SHALL keep its real look and get a frame in the purple 
 - **THEN** the tab opens and shows its screen in grey, the bar names the screen and says the person does not see it, and nothing is saved
 
 #### Scenario: Giving a screen
-- **WHEN** he presses "מתן גישה" in the bar
-- **THEN** the permission of the open screen is saved for the person, the green frame of the open tab becomes a full line, the screen is no longer grey, and the button says "ביטול גישה"
+- **WHEN** he presses the switch of the bar, which is off
+- **THEN** the permission of the open screen is saved for the person, the green frame of the open tab becomes a full line, the screen is no longer grey, and the switch is on
 
 #### Scenario: The bar is above the tab row
 - **WHEN** the sample is open on any place
@@ -57,8 +57,8 @@ The page SHALL show, in one line next to the bar, the Hebrew name and the senten
 
 #### Scenario: The add button
 - **WHEN** a full admin presses the "+ הוספה" button of the accountants screen in the sample, for a person who holds that screen and not the permission to add an accountant
-- **THEN** no add dialog opens, nothing is saved, the bar names the permission to add an accountant with the button "מתן גישה", and the add button gets the green broken frame
-- **WHEN** he then presses "מתן גישה" in the bar
+- **THEN** no add dialog opens, nothing is saved, the bar names the permission to add an accountant with its switch off, and the add button gets the green broken frame
+- **WHEN** he then presses the switch of the bar
 - **THEN** the permission to add an accountant is saved for the person, and the button shows its real look with a full frame
 
 #### Scenario: A press on a part of a tab that is not held
@@ -91,7 +91,7 @@ In the account the bar SHALL carry the "view as" permission while no narrower pl
 - **THEN** no conversation is paused, nothing is saved, and the bar names the permission to pause and resume a conversation, which its button gives
 
 ### Requirement: The sample follows the rules of the person page
-The button of the bar SHALL follow every rule of the person page (capability `user-permissions`): a permission switches on the permissions it needs and switches off the permissions that need it; every change is saved at once with no "save" control; switching off a permission that other held permissions need asks first in the warning dialog of the app, which lists them; a refused save shows a message that stays in view, and the sample shows the stored access again.
+The switch of the bar SHALL follow every rule of the person page (capability `user-permissions`): a permission switches on the permissions it needs and switches off the permissions that need it; every change is saved at once with no "save" control; switching off a permission that other held permissions need asks first in the warning dialog of the app, which lists them; a refused save shows a message that stays in view, and the sample shows the stored access again.
 
 For a full admin the sample SHALL show every place and part with the frame of a held permission, and no press SHALL change anything. For a viewer who may not change access (an admin who only holds the permissions screen, the person looking at his own page, a staff address) the sample SHALL show the marks, places SHALL still open, and no press SHALL change anything. After an access level button is pressed and confirmed, the sample SHALL show the new set.
 
@@ -100,12 +100,12 @@ For a full admin the sample SHALL show every place and part with the frame of a 
 - **THEN** the conversation, the client list, the "view as" permission and the accountants screen are saved at once, and all four carry the frame of a held permission where the sample draws them
 
 #### Scenario: Taking a screen that other permissions need
-- **WHEN** he presses "ביטול גישה" on the accountants screen for a person who also holds the "view as" permission and the client list
+- **WHEN** he switches off the bar on the accountants screen for a person who also holds the "view as" permission and the client list
 - **THEN** the warning dialog names the person and the three permissions, nothing changes until he confirms, and after it the three are grey with a broken line
 
 #### Scenario: A viewer who may not change access
 - **WHEN** an admin who only holds the permissions screen opens the page of another admin
-- **THEN** the sample shows what that admin holds, its tabs open, and no press on a part and no button of the bar changes anything
+- **THEN** the sample shows what that admin holds, its tabs open, and no press on a part and no switch of the bar changes anything
 
 #### Scenario: The sample of a full admin
 - **WHEN** a full admin opens the page of another full admin

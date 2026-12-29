@@ -8,7 +8,7 @@ The owner wants to see it: a copy of the real app with fictional data, where he 
 
 - The person page shows a **sample of the app**: the real admin dashboard, with its real tab row and its real screens, filled with fictional data (fictional accountants, clients, messages, costs). It replaces the boxes of switch rows.
 - A tab of the sample is the permission of that screen. A press on a tab only opens it, so the owner sees what the screen holds.
-- A bar **above** the tab row names the open screen, or the part that was pressed, says whether the person holds it, and has one button: "מתן גישה" or "ביטול גישה". This button is the only thing that gives or takes a permission the sample draws. The bar is never between the tab row and the screen.
+- A bar **above** the tab row names the open screen, or the part that was pressed, and has one switch: on when the person holds it. This switch is the only thing that gives or takes a permission the sample draws. The bar is never between the tab row and the screen.
 - Every button or part of a screen that a permission controls can be chosen: a press makes the bar speak of its permission, changes no permission, and does not run the action.
 - A permission the person holds keeps its real look and gets a frame in the purple of the app. A permission he does not hold is grey with a broken line (in the real app he would not see it). The open tab gets a green frame. The tabs use the same two marks.
 - A line shows the sentence of the permission under the pointer, and which permissions go on with it.

@@ -183,24 +183,25 @@ export function PermissionSample({ rows, catalog, held, fullAdmin, editable, onT
         <div className="perm-sample-panel" role="tabpanel">
           {/* One thin strip that stays at the top of the screen while the page scrolls: the bar, and next to it the line of the thing under the pointer. */}
           <div ref={topRef} className="perm-sample-top" hidden={showRows}>
-            {/* The bar speaks of the part that was pressed, else of the open place: its name, whether the person holds it, and the one button. It is above the sample, never between its tab row and its screen. */}
+            {/* The bar speaks of the part that was pressed, else of the open place: its name and one switch. The switch says whether the person holds it and changes it, so there is no state label next to an action button. It is above the sample, never between its tab row and its screen. */}
             <div className={`perm-sample-bar ${barHeld ? 'perm-sample-bar-held' : 'perm-sample-bar-off'}`} title={barRow?.doesHe}>
-              <span className="perm-sample-bar-name">
-                {barRow?.nameHe ?? barKey ?? '…'}
-                {barKey && <span className={`badge ${barHeld ? 'perm-sample-held' : 'badge-neutral'}`}>{barHeld ? t.personSampleHeld : t.personSampleNotHeld}</span>}
-              </span>
-              {/* Said before the press: the button also switches these. */}
+              <span className="perm-sample-bar-name">{barRow?.nameHe ?? barKey ?? '…'}</span>
+              {/* Said before the press: the switch also switches these. */}
               {barTogether && <span className="perm-sample-bar-with">{barTogether.on ? t.personSampleGoesOffWith(barTogether.names) : t.personSampleGoesOnWith(barTogether.names)}</span>}
               <button
                 type="button"
-                className={`btn btn-small ${barHeld ? 'btn-ghost' : 'btn-primary'}`}
+                role="switch"
+                className={`perm-switch ${barHeld ? 'perm-switch-on' : ''}`}
+                aria-checked={barHeld}
+                aria-label={t.personSwitchLabel(barRow?.nameHe ?? barKey ?? '')}
+                title={barHeld ? t.personSampleHeld : t.personSampleNotHeld}
                 disabled={!barKey || !editable || fullAdmin}
                 onClick={() => {
                   if (!barKey) return;
                   onToggle(barKey);
                 }}
               >
-                {barHeld ? t.personSampleTake : t.personSampleGive}
+                <span className="perm-switch-thumb" aria-hidden="true" />
               </button>
             </div>
 

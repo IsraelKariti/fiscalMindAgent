@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, type AnthropicKeySlot, type AnthropicKeyView, type AnthropicKeysState } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { formatTimestamp, formatUsd } from '../../format';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
@@ -164,7 +165,7 @@ function KeyRow({ userId, slot, view, otherSet, onState }: KeyRowProps) {
             )}
           </span>
         )}
-        {showField && !needsMain && canEdit && (
+        {showField && !needsMain && (<Gate permission="anthropic_keys.edit">
           <form className="anthropic-key-form" onSubmit={save}>
             <input
               type="password"
@@ -197,7 +198,7 @@ function KeyRow({ userId, slot, view, otherSet, onState }: KeyRowProps) {
               </button>
             )}
           </form>
-        )}
+        </Gate>)}
         {checkOk === true && <span className="doc-desc anthropic-key-ok">{t.anthropicKeyCheckOk}</span>}
         {error && (
           <span className="doc-desc anthropic-key-rejection" role="alert">
@@ -212,12 +213,12 @@ function KeyRow({ userId, slot, view, otherSet, onState }: KeyRowProps) {
       </span>
       {view && !editing && (canEdit || canCheck) && (
         <span className="btn-row admin-row-actions">
-          {canCheck && (
+          <Gate permission="anthropic_keys.check">
             <button className="btn btn-ghost btn-small" disabled={busy !== null} onClick={check}>
               {busy === 'check' ? t.outageProbing : t.anthropicKeyCheckAgain}
             </button>
-          )}
-          {canEdit && (
+          </Gate>
+          <Gate permission="anthropic_keys.edit">
             <button
               className="btn btn-ghost btn-small"
               disabled={busy !== null}
@@ -229,8 +230,8 @@ function KeyRow({ userId, slot, view, otherSet, onState }: KeyRowProps) {
             >
               {t.anthropicKeyReplace}
             </button>
-          )}
-          {canEdit && (
+          </Gate>
+          <Gate permission="anthropic_keys.edit">
             <button
               className="btn btn-ghost btn-small danger-action"
               disabled={busy !== null || (slot === 'main' && otherSet)}
@@ -239,7 +240,7 @@ function KeyRow({ userId, slot, view, otherSet, onState }: KeyRowProps) {
             >
               {t.anthropicKeyRemove}
             </button>
-          )}
+          </Gate>
         </span>
       )}
       {confirmingRemove && view && (

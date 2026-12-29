@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, type LlmOutageState, type LlmStage } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { getAgentUIIfKnown } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
@@ -291,13 +292,13 @@ function StageCard({ stage, onViewCalls, holds }: { stage: LlmStage; onViewCalls
           ))}
           {/* The stage-level answer: its tools, or its schema unless every variant showed its own. */}
           {stage.tools ? <ToolsBlock tools={stage.tools} continuation={stage.continuation} /> : stage.schema && stage.prompts.some((p) => !p.schema) && <SchemaBlock schema={stage.schema} />}
-          {can('screen.llm_calls') && (
+          <Gate permission="screen.llm_calls">
             <div style={{ marginTop: 8 }}>
               <button type="button" className="btn" onClick={onViewCalls}>
                 {t.llmStageViewCalls}
               </button>
             </div>
-          )}
+          </Gate>
         </div>
       )}
     </section>

@@ -8,6 +8,7 @@ import {
   type MessageTimingState,
 } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { formatTimestamp, humanizePurpose } from '../../format';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
@@ -160,7 +161,7 @@ export function AdminSettings() {
             ) : (
               <p className="muted">{t.killSwitchOffStatus}</p>
             )}
-            {can('settings.kill_switch') && (
+            <Gate permission="settings.kill_switch">
               <button
                 className={`btn ${killSwitch.on ? 'btn-primary' : 'btn-danger'}`}
                 disabled={killSaving}
@@ -168,7 +169,7 @@ export function AdminSettings() {
               >
                 {killSaving ? t.saving : killSwitch.on ? t.killSwitchTurnOff : t.killSwitchTurnOn}
               </button>
-            )}
+            </Gate>
             {killNotice === 'save_failed' && <div className="error-banner">{t.killSwitchSaveFailed}</div>}
           </>
         )}
@@ -212,13 +213,13 @@ export function AdminSettings() {
                 />
               </label>
             </div>
-            {can('settings.budget') && (
+            <Gate permission="settings.budget">
               <div style={{ marginTop: 8 }}>
                 <button className="btn btn-primary" disabled={budgetSaving} onClick={() => void saveBudget()}>
                   {budgetSaving ? t.saving : t.save}
                 </button>
               </div>
-            )}
+            </Gate>
             {budgetNotice === 'saved' && <div className="ok-banner">{t.llmBudgetSaved}</div>}
             {budgetNotice === 'save_failed' && <div className="error-banner">{t.llmBudgetSaveFailed}</div>}
           </>
@@ -257,13 +258,13 @@ export function AdminSettings() {
                 </label>
               ))}
             </div>
-            {can('settings.message_timing') && (
+            <Gate permission="settings.message_timing">
               <div style={{ marginTop: 8 }}>
                 <button className="btn btn-primary" disabled={timingSaving} onClick={() => void saveTiming()}>
                   {timingSaving ? t.saving : t.save}
                 </button>
               </div>
-            )}
+            </Gate>
             {timingNotice === 'saved' && <div className="ok-banner">{t.messageTimingSaved}</div>}
             {timingNotice === 'save_failed' && (
               <div className="error-banner">{timingError ? `${t.messageTimingSaveFailed} ${timingError}` : t.messageTimingSaveFailed}</div>
@@ -286,6 +287,7 @@ export function AdminSettings() {
           onRemove={() => void changeAppLogo(() => api.adminDeleteAppLogo())}
           notice={appLogoNotice}
           canEdit={can('settings.logo')}
+          permission="settings.logo"
         />
       )}
       {!appLogo && appLogoNotice && <div className="error-banner">{appLogoNotice.text}</div>}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { api, ApiError, type ReviewMessage } from '../../api';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
@@ -143,9 +144,9 @@ export function AdminReview({ onCountChanged }: Props) {
             )}
 
             {/* Each button has a permission of its own; the row is left out when the viewer holds none of them. */}
-            {canAny('review.approve', 'review.regenerate', 'review.pause_client') && (
+            <Gate anyOf={['review.approve', 'review.regenerate', 'review.pause_client']}>
               <div className="btn-row">
-                {can('review.approve') && (
+                <Gate permission="review.approve">
                   <button
                     className="btn btn-primary btn-small"
                     disabled={busy || m.clientAdminPaused}
@@ -153,8 +154,8 @@ export function AdminReview({ onCountChanged }: Props) {
                   >
                     {t.reviewApprove}
                   </button>
-                )}
-                {can('review.regenerate') && (
+                </Gate>
+                <Gate permission="review.regenerate">
                   <button
                     className="btn btn-ghost btn-small"
                     disabled={busy || m.clientAdminPaused}
@@ -162,8 +163,8 @@ export function AdminReview({ onCountChanged }: Props) {
                   >
                     {t.reviewRegenerate}
                   </button>
-                )}
-                {can('review.pause_client') && (
+                </Gate>
+                <Gate permission="review.pause_client">
                   <button
                     className={`btn btn-ghost btn-small ${m.clientAdminPaused ? '' : 'danger-action'}`}
                     disabled={busy}
@@ -171,9 +172,9 @@ export function AdminReview({ onCountChanged }: Props) {
                   >
                     {m.clientAdminPaused ? t.reviewResumeClient : t.reviewPauseClient}
                   </button>
-                )}
+                </Gate>
               </div>
-            )}
+            </Gate>
           </section>
         );
       })}

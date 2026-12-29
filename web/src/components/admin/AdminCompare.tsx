@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import {
   api,
   ApiError,
@@ -274,11 +275,11 @@ function CompareDetail({ callId, runId, onOpenCall }: { callId: string; runId: s
             {loaded.call.clientName && <span className="compare-detail-title">{displayClientName(loaded.call.clientName)}</span>}
             {shownNumber && shownNumber.total > 1 && <span className="compare-run-number">{t.adminCompareRunNumber(shownNumber.number, shownNumber.total)}</span>}
             {/* Only a call that is in the test set — it has a saved run — can leave it. */}
-            {loaded.runs.length > 0 && canRemove && (
+            {loaded.runs.length > 0 && (<Gate permission="model_testing.remove">
               <button className="btn btn-ghost btn-small compare-remove" type="button" disabled={removing || running} onClick={() => setRemoveOpen(true)}>
                 {t.adminCompareRemove}
               </button>
-            )}
+            </Gate>)}
           </>
         )}
       </div>
@@ -487,7 +488,7 @@ function AnswerCheckCells({
             <div className="compare-check-row">
               <span className="compare-check-name">{entry.name}</span>
               <ResultBadge result={entry.result} />
-              {reviewable && (
+              {reviewable && (<Gate permission="model_testing.judge" shownAlways>
                 <span className="compare-check-review" role="group" title={canReview ? undefined : t.limitedAccessMarkTitle}>
                   <button type="button" className={`btn btn-small ${entry.review?.right === true ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={entry.review?.right === true} disabled={!canReview} onClick={() => onReview(saved, entry, true)}>
                     {t.adminChecksReviewRight}
@@ -496,7 +497,7 @@ function AnswerCheckCells({
                     {t.adminChecksReviewWrong}
                   </button>
                 </span>
-              )}
+              </Gate>)}
             </div>
             {entry.review?.right === false && <span className="compare-check-flipped">{t.adminChecksReviewWrongNote}</span>}
             {entry.note && (
@@ -644,7 +645,7 @@ function LoadedCall({
               <p className="muted">{t.adminCompareRefusal[options.reason]}</p>
             ) : (
               <>
-                {canRerun && (
+                <Gate permission="model_testing.rerun">
                   <div className="compare-run-row">
                     <Dropdown
                       value={model}
@@ -659,7 +660,7 @@ function LoadedCall({
                     </button>
                     <span className="muted compare-paid-note">{t.adminComparePaidNote}</span>
                   </div>
-                )}
+                </Gate>
                 {running && <p className="compare-running">{t.adminCompareRunning}</p>}
                 {runError && (
                   <div className="error-banner compare-run-error">

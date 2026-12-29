@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { createPortal } from 'react-dom';
 import { api, ApiError, type AgentInstance, type AgentTypeEmailInfo } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { getAgentUI, getAllAgentUIs } from '../../agents/registry';
 import { formatTimestamp, formatUsd, LOCALE } from '../../format';
 import { useT } from '../../i18n';
@@ -170,16 +171,16 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
             <StatusBadge row={row} />
           </div>
           <span className="btn-row admin-row-actions">
-            {row.user && can('view_as.start') && (
+            {row.user && (<Gate permission="view_as.start">
               <button className="btn btn-primary btn-small" disabled={busy} onClick={impersonate}>
                 {busy ? t.justAMoment : t.enterAccount}
               </button>
-            )}
-            {!row.whitelisted && can('accountants.add') && (
+            </Gate>)}
+            {!row.whitelisted && (<Gate permission="accountants.add">
               <button className="btn btn-primary btn-small" disabled={busy} onClick={() => setNameModal('activate')}>
                 {t.activate}
               </button>
-            )}
+            </Gate>)}
           </span>
         </div>
         <dl className="detail-grid">
@@ -194,11 +195,11 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
             <dt>{t.hebrewNameLabel}</dt>
             <dd className="detail-copy-row">
               {row.hebrewName ?? <span className="muted">{t.hebrewNameNotSet}</span>}
-              {row.whitelisted && can('accountants.rename') && (
+              {row.whitelisted && (<Gate permission="accountants.rename">
                 <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setNameModal('edit')}>
                   {t.edit}
                 </button>
-              )}
+              </Gate>)}
             </dd>
           </div>
           <div>
@@ -250,11 +251,11 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
             <div>
               <h2>{t.adminAgentsTitle}</h2>
             </div>
-            {agentInfo && addableTypes.length > 0 && can('agents.enable') && (
+            {agentInfo && addableTypes.length > 0 && (<Gate permission="agents.enable">
               <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setAddingAgent(true)}>
                 {t.adminAddAgent}
               </button>
-            )}
+            </Gate>)}
           </div>
           {!agentInfo && <p className="muted">{t.loading}</p>}
           {agentInfo && agentRows.length === 0 && <p className="muted">{t.adminNoAgentsConfigured}</p>}
@@ -381,22 +382,22 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
       {(canRevoke || canDelete) && (
         <section className="card danger-zone">
           <h3>{t.adminDangerZone}</h3>
-          {canRevoke && (
+          {row.whitelisted && (<Gate permission="accountants.deactivate">
             <div className="danger-zone-row">
               <p className="muted">{t.adminRevokeDesc}</p>
               <button className="btn btn-ghost btn-small danger-action" disabled={busy} onClick={() => setConfirmingRevoke(true)}>
                 {t.revokeAccess}
               </button>
             </div>
-          )}
-          {canDelete && (
+          </Gate>)}
+          <Gate permission={row.user ? 'accountants.delete' : 'accountants.deactivate'}>
             <div className="danger-zone-row">
               <p className="muted">{t.adminDeleteDesc}</p>
               <button className="btn btn-ghost btn-small danger-action" disabled={busy} onClick={() => setConfirmingDelete(true)}>
                 {t.deleteAccountTitle}
               </button>
             </div>
-          )}
+          </Gate>
         </section>
       )}
 

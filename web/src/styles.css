@@ -9166,3 +9166,165 @@ div.llm-query-item > .llm-query-item-text {
 .link-button:hover {
   color: var(--text);
 }
+
+/* ---------------------------------------------------------------------------
+   The sample of the app on the page of a person (openspec `visual-permissions`).
+   The first block styles the page around the frame. The second block applies
+   only inside the frame (the `sample-root` class is set on its document), so
+   the normal app has none of it.
+   --------------------------------------------------------------------------- */
+.perm-sample {
+  gap: 12px;
+}
+
+/* The place switch, the bar and the line stay in view while the sample scrolls under them. */
+.perm-sample-top {
+  position: sticky;
+  top: -8px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+  background: var(--surface-solid);
+}
+
+.perm-sample-sides {
+  display: flex;
+  gap: 6px;
+}
+
+.perm-sample-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 2px solid var(--success);
+  background: var(--surface);
+}
+
+.perm-sample-bar-off {
+  border: 2px dashed var(--text-muted);
+}
+
+.perm-sample-bar-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.perm-sample-bar-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.perm-sample-bar .btn {
+  flex: none;
+}
+
+.perm-sample-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 2.9em;
+  margin: 0;
+  font-size: 14px;
+}
+
+.perm-sample-frame {
+  display: block;
+  /* The height set on the frame is the height of its content: the border is outside it. */
+  box-sizing: content-box;
+  width: calc(100% - 2px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.person-rows .person-box-hint {
+  padding-top: 10px;
+}
+
+/* Inside the frame. The document is as tall as its content, so the page scrolls as a whole and the frame shows no scroll bar. */
+html.sample-root,
+.sample-root body,
+.sample-root #root {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+.sample-root body {
+  overflow: hidden;
+}
+
+.sample-root .admin-shell {
+  height: auto;
+}
+
+.sample-root .admin-main {
+  overflow: visible;
+  flex: none;
+  min-height: 560px;
+}
+
+/* A part the person holds keeps its own look and gets a full green line. */
+.sample-root .perm-gate.perm-held > * {
+  outline: 2px solid var(--success);
+  outline-offset: 2px;
+}
+
+/* A part he does not hold is grey, with a broken line: the two differ by more than color. */
+.sample-root .perm-gate.perm-off > * {
+  outline: 2px dashed var(--text-muted);
+  outline-offset: 2px;
+  filter: saturate(0);
+  opacity: 0.6;
+}
+
+.sample-root .perm-gate.perm-part > * {
+  cursor: pointer;
+}
+
+/* A press on a control that is switched off in the sample still reaches its part. */
+.sample-root .perm-gate.perm-part :disabled {
+  pointer-events: none;
+}
+
+.sample-root .perm-gate.perm-part > *:focus-visible {
+  outline-width: 4px;
+}
+
+/* A tab sits in a row with no room around it: its line is drawn inside. */
+.sample-root .perm-gate.perm-place > * {
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+
+/* The tab row of the admin dashboard stays in one row inside the frame, which is narrower than a window. */
+.sample-root .admin-main > .client-tabs > .perm-gate > .client-tab {
+  padding-inline: 9px;
+}
+
+/* The screen of an open place the person does not hold is grey. The tab row and the red bar of a held provider are not part of the screen. */
+.sample-root.sample-place-off .admin-main > :not(.client-tabs):not(.outage-bar) {
+  filter: saturate(0);
+  opacity: 0.55;
+}
+
+/* A dialog of the sample opens in the part of the frame that is in view. */
+.sample-root .modal-backdrop {
+  top: var(--sample-view-top, 0);
+  bottom: auto;
+  height: var(--sample-view-height, 100vh);
+}
+
+.sample-root .modal {
+  max-height: calc(var(--sample-view-height, 100vh) - 40px);
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type TiedRowsRepairState } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { formatTimestamp } from '../../format';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
@@ -74,13 +75,13 @@ export function TiedRowsRepairCard() {
           ) : (
             <p>{nothing ? t.tiedRowsRepairNothing : t.tiedRowsRepairPreview(candidates.rows, candidates.clients)}</p>
           )}
-          {can('settings.tied_rows_repair') && (
+          <Gate permission="settings.tied_rows_repair">
             <div className="btn-row">
               <button className="btn btn-primary" type="button" disabled={running || starting || nothing} onClick={() => setConfirmOpen(true)}>
                 {t.tiedRowsRepairStart}
               </button>
             </div>
-          )}
+          </Gate>
         </>
       )}
       {notice && <div className="error-banner">{notice}</div>}

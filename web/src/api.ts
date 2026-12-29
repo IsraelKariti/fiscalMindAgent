@@ -352,6 +352,33 @@ export function configureApi(next: ApiTransport): void {
 }
 
 /**
+ * The sample of the app (openspec `visual-permissions`): the copy with
+ * fictional data that the page of a person shows in a frame. Once set, no
+ * request leaves the browser: a GET is answered by `reply` from fictional
+ * data, every other method is refused before it is sent, and the addresses
+ * that are built for an image, a file or a live stream lead nowhere.
+ */
+type SampleReplier = (path: string, method: string) => { status: 200; data: unknown } | { status: 404 } | { status: 405 };
+let sampleReplier: SampleReplier | null = null;
+
+export function configureSampleApi(reply: SampleReplier): void {
+  sampleReplier = reply;
+  transport = { basePath: 'about:blank#' };
+}
+
+/** The text of a change that was pressed in the sample and reached a request: the sample changes nothing. */
+export const SAMPLE_REFUSED_MESSAGE = 'זו דוגמה: שום דבר לא נשלח ולא משתנה';
+
+async function sampleRequest<T>(reply: SampleReplier, path: string, method: string): Promise<T> {
+  // An answer never comes in the same tick as its request, as with a real one.
+  await Promise.resolve();
+  const answer = reply(path, method);
+  if (answer.status === 200) return answer.data as T;
+  if (answer.status === 405) throw new ApiError(405, SAMPLE_REFUSED_MESSAGE, 'sample');
+  throw new ApiError(404, '', 'sample_not_found');
+}
+
+/**
  * Admin "view as accountant": every workspace request names the accountant the
  * SPA believes it is showing, and the server rejects it (409, code
  * impersonation_ended) when its own view-as session says otherwise — idled
@@ -398,6 +425,7 @@ async function tokenizedUrl(path: string): Promise<string> {
 }
 
 async function request<T>(path: string, init?: RequestInit, opts?: RequestOpts): Promise<T> {
+  if (sampleReplier) return sampleRequest<T>(sampleReplier, path, init?.method ?? 'GET');
   const auth = transport.getAuthHeaders ? await transport.getAuthHeaders() : undefined;
   const res = await fetch(transport.basePath + path, {
     ...init,
@@ -428,6 +456,7 @@ async function request<T>(path: string, init?: RequestInit, opts?: RequestOpts):
 
 /** PUT of one image file as the raw request body (request() would label it JSON). */
 async function uploadImage<T>(path: string, file: File): Promise<T> {
+  if (sampleReplier) return sampleRequest<T>(sampleReplier, path, 'PUT');
   const auth = transport.getAuthHeaders ? await transport.getAuthHeaders() : undefined;
   const res = await fetch(transport.basePath + path, {
     method: 'PUT',

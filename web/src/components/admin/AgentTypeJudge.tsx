@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { api, type AgentTypeJudge as AgentTypeJudgeData, type JudgeMode } from '../../api';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
@@ -103,6 +104,7 @@ export function AgentTypeJudge({ agentType, judgmentKey }: Props) {
 
       <section className="card agent-type-judge-mode" data-judge-mode={data.mode}>
         <h3>{t.agentTypeJudgeModeTitle}</h3>
+        <Gate permission="agent_types.judge_mode" shownAlways>
         <div className="agent-type-judge-modes" role="radiogroup" aria-label={t.agentTypeJudgeModeTitle} title={canChange ? undefined : t.limitedAccessMarkTitle}>
           {data.modes.map((mode) => (
             <label key={mode} className={`agent-type-judge-option ${mode === data.mode ? 'active' : ''}`} data-judge-option={mode}>
@@ -114,6 +116,7 @@ export function AgentTypeJudge({ agentType, judgmentKey }: Props) {
             </label>
           ))}
         </div>
+        </Gate>
         {saving && <span className="muted">{t.saving}</span>}
         {notice === 'saved' && (
           <div className="ok-banner" data-judge-saved>

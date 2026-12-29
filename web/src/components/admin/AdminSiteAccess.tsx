@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import {
   api,
   type FetchRoute,
@@ -108,6 +109,7 @@ function RouteCard({ route: r, saving, onChange }: { route: SiteRoute; saving: b
       <div className="site-access-card-head">
         <span className="site-access-card-title">{r.nameHe}</span>
       </div>
+      <Gate permission="site_access.route" shownAlways>
       <div
         className="seg-control site-route-switch"
         role="group"
@@ -129,6 +131,7 @@ function RouteCard({ route: r, saving, onChange }: { route: SiteRoute; saving: b
           </button>
         ))}
       </div>
+      </Gate>
       <div className="muted site-route-host">
         {!r.proxyAvailable ? (
           <span>{t.siteAccessRouteNoProxy}</span>

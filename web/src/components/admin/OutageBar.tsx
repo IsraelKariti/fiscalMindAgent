@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type AccountantKeyHold, type LlmOutageState, type OutageProbeOutcome, type ProviderHold } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { useT } from '../../i18n';
 import { formatTimestamp } from '../../format';
 
@@ -69,11 +70,11 @@ export function OutageBar() {
           <span> — {t.outageSince(formatTimestamp(hold.since))}</span>
           <span> — {t.outageClientsWaiting(hold.waitingClients)}</span>
           {/* The link opens the accountant's page: shown only to a viewer who may open the accountants screen. */}
-          {can('screen.accountants') && (
+          <Gate permission="screen.accountants">
             <a className="outage-bar-link" href={`#/accountants/${encodeURIComponent(hold.email)}`}>
               {t.outageAccountantKeysOpen}
             </a>
-          )}
+          </Gate>
           {hold.error && (
             <details className="outage-bar-error">
               <summary>{t.outageErrorDetails}</summary>
@@ -87,11 +88,11 @@ export function OutageBar() {
         <div className="outage-bar-row">
           <span>{t.outageClientsWaiting(state?.clientsWaiting ?? 0)}</span>
           <span> · {t.outageNothingLost}</span>
-          {can('outage.probe') && (
+          <Gate permission="outage.probe">
             <button type="button" className="btn btn-small" onClick={probe} disabled={probing}>
               {probing ? t.outageProbing : t.outageRetryNow}
             </button>
-          )}
+          </Gate>
           {outcomes && outcomes.length === 0 && <span>{t.outageProbeFailed}</span>}
           {outcomes &&
             outcomes.map((o) => (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { api, ApiError, type TwilioNumber } from '../../api';
 import { getAgentUIIfKnown } from '../../agents/registry';
 import { formatTimestamp } from '../../format';
@@ -108,7 +109,7 @@ export function AdminTwilio({ onOpenAgent }: Props) {
                   {n.dateCreated && t.adminTwilioBought(formatTimestamp(n.dateCreated))}
                   {!n.onTwilioAccount && t.adminTwilioNotOnAccount}
                 </span>
-                {n.status === 'available' && can('wa.release') && (
+                {n.status === 'available' && (<Gate permission="wa.release">
                   <button
                     className="btn btn-ghost btn-small"
                     disabled={releasing !== null}
@@ -124,7 +125,7 @@ export function AdminTwilio({ onOpenAgent }: Props) {
                       t.adminWaNumberRelease
                     )}
                   </button>
-                )}
+                </Gate>)}
               </div>
             </div>
           );

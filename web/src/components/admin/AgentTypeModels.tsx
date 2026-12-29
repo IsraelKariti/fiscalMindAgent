@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { api, ApiError, type AgentTypeModelsState, type CacheTtl, type LlmCallPurpose, type LlmOutageState } from '../../api';
 import { humanizePurpose } from '../../format';
 import { useT } from '../../i18n';
@@ -99,6 +100,7 @@ export function AgentTypeModels({ agentType }: Props) {
             <h3>
               {stageLabel} <HeldProviderChip provider={primaryProvider} holds={outage?.holds ?? null} />
             </h3>
+            <Gate permission="agent_types.models" shownAlways>
             <div className="agent-type-model-pickers" title={canChange ? undefined : t.limitedAccessMarkTitle}>
               <label>
                 <span>{t.agentTypeModelLabel}</span>
@@ -137,6 +139,7 @@ export function AgentTypeModels({ agentType }: Props) {
                 </div>
               </label>
             </div>
+            </Gate>
           </section>
         );
       })}
@@ -145,6 +148,7 @@ export function AgentTypeModels({ agentType }: Props) {
       {models.anthropicAvailable && (
         <section className="card" data-stage="cache-ttl">
           <h3>{t.llmCacheTtlLabel}</h3>
+          <Gate permission="agent_types.models" shownAlways>
           <div className="agent-type-model-pickers" title={canChange ? undefined : t.limitedAccessMarkTitle}>
             <label>
               <div className="model-picker model-picker--fill">
@@ -155,6 +159,7 @@ export function AgentTypeModels({ agentType }: Props) {
               </div>
             </label>
           </div>
+          </Gate>
           <p className="muted">{t.llmCacheTtlDesc}</p>
         </section>
       )}

@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, type PermissionCatalog, type PermissionRow, type Person } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
 import { useT } from '../../i18n';
+import { undrawnRows } from '../../sample/drawnPermissions';
+import { useSample } from '../../sample/sampleContext';
 import { ConfirmModal } from '../ConfirmModal';
+import { PermissionSample } from './PermissionSample';
 import { ACCESS_LEVELS, changedRows, inListOrder, levelOf, switchOff, switchOn, type AccessLevel } from './permissionSwitches';
 
 interface Props {
@@ -43,18 +46,20 @@ const NO_ACCESS: Access = { admin: false, fullAdmin: false, held: new Set() };
  * A person is an admin only when a full admin made him one. For a person who
  * is not an admin the page shows one button, "make admin", and no permission.
  * For an admin it shows three access level buttons, each of which sets every
- * row at once and none of which is shown as chosen, every admin permission as
- * a row of its own, in a box per group that opens and closes (closed at
- * first), and the "remove admin" button, which takes every row with it. The
- * page holds permissions only: an accountant account is activated and
- * deactivated on the accountants screen.
+ * permission at once and none of which is shown as chosen; a sample of the app
+ * with fictional data, on which a permission is given and taken by pressing
+ * the thing it opens (openspec `visual-permissions`, `PermissionSample`); one
+ * box that opens and closes (closed at first) with a row for every permission
+ * the sample does not draw; and the "remove admin" button, which takes every
+ * permission with it. The page holds permissions only: an accountant account
+ * is activated and deactivated on the accountants screen.
  *
  * Every change is saved at once, and each save sends the whole set: there is no
- * "save" button. A row switches on the rows it needs and switches off the rows
- * that need it. "Make admin", "remove admin", an access level button, and a
- * row whose switching off takes other rows with it, ask first in a dialog. A
- * person who only holds the permissions screen sees every row with its state
- * and no control.
+ * "save" button. A permission switches on the permissions it needs and
+ * switches off the permissions that need it. "Make admin", "remove admin", an
+ * access level button, and a permission whose switching off takes others with
+ * it, ask first in a dialog. A person who only holds the permissions screen
+ * sees what is held, and no press of his changes anything.
  */
 export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }: Props) {
   const { t } = useT();
@@ -66,8 +71,10 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
   const [view, setView] = useState<Access>(NO_ACCESS);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingChange | null>(null);
-  /** The groups that are open. Every group starts closed; a save does not close one. */
-  const [openSections, setOpenSections] = useState<ReadonlySet<string>>(new Set());
+  /** Whether the box of the permissions with no picture is open. It starts closed; a save does not close it. */
+  const [boxOpen, setBoxOpen] = useState(false);
+  // Inside the sample of the app this page is itself a fictional screen: it shows every permission as a row and no second sample.
+  const inSample = useSample() !== null;
   // The same as `view`, readable by a click that comes before the next render.
   const viewRef = useRef<Access>(NO_ACCESS);
   // Saves go out one after the other, in the order of the clicks; the last one decides.
@@ -93,7 +100,7 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
     setPerson(undefined);
     setError(null);
     setPending(null);
-    setOpenSections(new Set());
+    setBoxOpen(false);
     Promise.all([api.adminPermissionCatalog(), api.adminGetPerson(userId)])
       .then(([list, p]) => {
         if (cancelled) return;
@@ -113,6 +120,8 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
 
   const rows = useMemo<PermissionRow[]>(() => catalog?.permissions ?? [], [catalog]);
   const nameOf = useMemo(() => new Map(rows.map((row) => [row.key, row.nameHe])), [rows]);
+  // The rows of the box: every permission the sample does not draw (the analysis data permissions, and a new permission until its screen is drawn).
+  const boxRows = useMemo<PermissionRow[]>(() => (inSample ? rows : undrawnRows(rows)), [rows, inSample]);
 
   if (person === undefined && !error) return <div className="muted">{t.loading}</div>;
   if (!person || !catalog)
@@ -278,37 +287,26 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
         </div>
       )}
 
-      {admin && catalog.sections.map((section) => {
-        const sectionRows = rows.filter((row) => row.section === section.id);
-        if (sectionRows.length === 0) return null;
-        const open = openSections.has(section.id);
-        const onRows = fullAdmin ? sectionRows.length : sectionRows.filter((row) => held.has(row.key)).length;
+      {admin && !inSample && <PermissionSample rows={rows} held={held} fullAdmin={fullAdmin} editable={editable} onToggle={toggle} />}
+
+      {admin && boxRows.length > 0 && (() => {
+        const onRows = fullAdmin ? boxRows.length : boxRows.filter((row) => held.has(row.key)).length;
         return (
-          <div key={section.id} className={`card permission-card person-section ${open ? 'open' : ''}`}>
-            <button
-              type="button"
-              className="person-section-top"
-              aria-expanded={open}
-              onClick={() =>
-                setOpenSections((current) => {
-                  const next = new Set(current);
-                  if (!next.delete(section.id)) next.add(section.id);
-                  return next;
-                })
-              }
-            >
-              <h3>{section.titleHe}</h3>
+          <div className={`card permission-card person-section ${boxOpen ? 'open' : ''}`}>
+            <button type="button" className="person-section-top" aria-expanded={boxOpen} onClick={() => setBoxOpen((open) => !open)}>
+              <h3>{t.personBoxTitle}</h3>
               {/* Whether rows of the closed box are on, in words: the admin screens show no counts. */}
               <span className={`person-section-state ${onRows > 0 ? 'person-section-state-on' : 'muted'}`}>
-                {onRows === 0 ? t.personSectionNone : onRows === sectionRows.length ? t.personSectionAll : t.personSectionSome}
+                {onRows === 0 ? t.personSectionNone : onRows === boxRows.length ? t.personSectionAll : t.personSectionSome}
               </span>
               <svg className="person-section-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M6 9l6 6 6-6" />
               </svg>
             </button>
-            {open && (
+            {boxOpen && (
               <div className="person-rows">
-                {sectionRows.map((row) => (
+                {!inSample && <p className="muted permission-hint person-box-hint">{t.personBoxHint}</p>}
+                {boxRows.map((row) => (
                   <PermissionSwitchRow
                     key={row.key}
                     name={row.nameHe}
@@ -322,7 +320,7 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
             )}
           </div>
         );
-      })}
+      })()}
 
       {admin && (
         <div className="card permission-card">

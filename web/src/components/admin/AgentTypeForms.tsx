@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { api, ApiError, type QuestionForm } from '../../api';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
@@ -126,6 +127,7 @@ function FormAccount({
       </div>
       <label>
         <span>{t.questionFormIdLabel}</span>
+        <Gate permission="agent_types.forms" shownAlways>
         <span className="question-form-id" title={canChange ? undefined : t.limitedAccessMarkTitle}>
           <input type="text" inputMode="numeric" dir="ltr" value={value} disabled={saving || !canChange} onChange={(e) => setValue(e.target.value)} />
           {canChange && (
@@ -134,6 +136,7 @@ function FormAccount({
             </button>
           )}
         </span>
+        </Gate>
       </label>
       {error && <div className="error-banner">{error}</div>}
     </form>

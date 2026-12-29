@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { getAgentUI } from '../../agents/registry';
 import { useT } from '../../i18n';
 import { AddAccountantModal } from '../AddAccountantModal';
@@ -44,11 +45,11 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
           <h2>{t.accountantsLabel}</h2>
           <span className="badge badge-neutral">{rows.length === 1 ? t.oneAccount : t.nAccounts(rows.length)}</span>
         </div>
-        {can('accountants.add') && (
+        <Gate permission="accountants.add">
           <button className="btn btn-primary" onClick={() => setAdding(true)}>
             {t.addShort}
           </button>
-        )}
+        </Gate>
       </div>
 
       {rows.length === 0 ? (

@@ -10,6 +10,7 @@ import {
 } from '../../api';
 import { getAgentUI, getAgentUIIfKnown } from '../../agents/registry';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { useT } from '../../i18n';
 import { AgentConversationsCard } from './AgentConversationsCard';
 import { ConfirmModal } from '../ConfirmModal';
@@ -345,11 +346,11 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
             <h2>{instance?.name ?? t[ui.nameKey]}</h2>
             {instance?.enabled && <span className="badge badge-success">{t.activeBadge}</span>}
           </div>
-          {agentInfo && can(instance?.enabled ? 'agents.disable' : 'agents.enable') && (
+          {agentInfo && (<Gate permission={instance?.enabled ? 'agents.disable' : 'agents.enable'}>
             <button className="btn btn-ghost btn-small" disabled={busy} onClick={toggleEnabled}>
               {instance?.enabled ? t.adminAgentDisable : t.adminAgentEnable}
             </button>
-          )}
+          </Gate>)}
         </div>
         <p className="muted">{t[ui.descriptionKey]}</p>
         {agentInfo && !instance && (
@@ -373,7 +374,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
               </div>
             )}
 
-            {can('agents.email') && (
+            <Gate permission="agents.email">
               <div className="wa-action-row">
                 <span className="doc-text">
                   <span className="doc-name">
@@ -406,7 +407,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                   </button>
                 </span>
               </div>
-            )}
+            </Gate>
           </div>
         </section>
       )}
@@ -421,7 +422,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
               {instance.taxYear ?? agentInfo?.defaultTaxYear}
             </div>
 
-            {can('agents.tax_year') && (
+            <Gate permission="agents.tax_year">
               <div className="wa-action-row">
                 <span className="doc-text">
                   <span className="doc-name">{t.adminAgentTaxYearChange}</span>
@@ -450,7 +451,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                   </button>
                 </span>
               </div>
-            )}
+            </Gate>
           </div>
         </section>
       )}
@@ -465,7 +466,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
               {t.adminAgentWindowDays(instance.collectionWindowDays ?? 14)}
             </div>
 
-            {can('agents.collection_window') && (
+            <Gate permission="agents.collection_window">
               <div className="wa-action-row">
                 <span className="doc-text">
                   <span className="doc-name">{t.adminAgentWindowChange}</span>
@@ -491,7 +492,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                   </button>
                 </span>
               </div>
-            )}
+            </Gate>
           </div>
         </section>
       )}
@@ -509,6 +510,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
             onRemove={() => void changeIcon(() => api.adminDeleteAgentLogo(instance.id))}
             notice={iconNotice}
             canEdit={can('agents.logo')}
+            permission="agents.logo"
           />
         </section>
       )}
@@ -530,7 +532,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                   </span>
                   <span className="doc-desc muted">{t.adminFirstMessageApprovalDesc}</span>
                 </span>
-                {can('agents.first_message_approval') && (
+                <Gate permission="agents.first_message_approval">
                   <button
                     className="btn btn-ghost btn-small"
                     disabled={busy}
@@ -538,7 +540,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                   >
                     {instance.firstMessageApproval === false ? t.adminFirstMessageApprovalEnable : t.adminFirstMessageApprovalDisable}
                   </button>
-                )}
+                </Gate>
               </div>
             )}
 
@@ -550,7 +552,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                 </span>
                 <span className="doc-desc muted">{t.adminReviewModeDesc}</span>
               </span>
-              {can('agents.review_mode') && (
+              <Gate permission="agents.review_mode">
                 <button
                   className="btn btn-ghost btn-small"
                   disabled={busy}
@@ -558,7 +560,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                 >
                   {instance.reviewMode ? t.adminReviewModeDisable : t.adminReviewModeEnable}
                 </button>
-              )}
+              </Gate>
             </div>
 
             <div className="wa-action-row danger">
@@ -569,7 +571,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                 </span>
                 <span className="doc-desc muted">{t.adminAgentPauseDesc}</span>
               </span>
-              {can('agents.pause') && (
+              <Gate permission="agents.pause">
                 <button
                   className={`btn btn-ghost btn-small ${instance.adminPaused ? '' : 'danger-action'}`}
                   disabled={busy}
@@ -577,7 +579,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                 >
                   {instance.adminPaused ? t.adminAgentResume : t.adminAgentPause}
                 </button>
-              )}
+              </Gate>
             </div>
           </div>
         </section>
@@ -645,7 +647,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                     )}
                   </div>
                 )}
-                {can('wa.detach') && (
+                <Gate permission="wa.detach">
                   <div className="wa-action-row">
                     <span className="doc-text">
                       <span className="doc-name">{t.adminWaDetachAction}</span>
@@ -659,8 +661,8 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                       {t.adminWaDetachAction}
                     </button>
                   </div>
-                )}
-                {can('wa.release') && (
+                </Gate>
+                <Gate permission="wa.release">
                   <div className="wa-action-row danger">
                     <span className="doc-text">
                       <span className="doc-name">{t.adminWaNumberRelease}</span>
@@ -681,14 +683,14 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                       )}
                     </button>
                   </div>
-                )}
+                </Gate>
               </>
             ) : (
               <>
                 <p className="muted">{canAny('wa.assign', 'wa.buy') ? t.adminWaAssignLead : t.adminWaNumberNone}</p>
                 {orphansError && <div className="error-banner">{orphansError}</div>}
 
-                {can('wa.assign') && (
+                <Gate permission="wa.assign">
                   <div className="wa-action-row">
                     <span className="doc-text">
                       <span className="doc-name">{t.adminWaPoolButton}</span>
@@ -708,9 +710,9 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                       {t.adminWaPoolSelect}
                     </button>
                   </div>
-                )}
+                </Gate>
 
-                {can('wa.buy') && (
+                <Gate permission="wa.buy">
                   <div className="wa-action-row">
                     <span className="doc-text">
                       <span className="doc-name">{t.adminWaNumberBuy}</span>
@@ -727,9 +729,9 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                       )}
                     </button>
                   </div>
-                )}
+                </Gate>
 
-                {can('wa.assign') && (
+                <Gate permission="wa.assign">
                   <div className="wa-action-row">
                     <span className="doc-text">
                       <span className="doc-name">{t.adminWaOptionManualTitle}</span>
@@ -755,7 +757,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
                       </button>
                     </span>
                   </div>
-                )}
+                </Gate>
               </>
             )}
           </div>

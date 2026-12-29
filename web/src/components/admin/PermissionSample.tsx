@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PermissionRow } from '../../api';
+import { useT } from '../../i18n';
+import { DRAWN_PERMISSIONS } from '../../sample/drawnPermissions';
+import { readFrameMessage, SAMPLE_PATH, SIDE_HASH, sideOfHash, trustedSender, type PageMessage, type SampleSide } from '../../sample/sampleMessages';
+import { changedRows, switchOff, switchOn } from './permissionSwitches';
+
+interface Props {
+  /** Every permission of the server's list. */
+  rows: PermissionRow[];
+  /** What the person holds, as the page shows it now. */
+  held: ReadonlySet<string>;
+  fullAdmin: boolean;
+  /** Whether the viewer may change the access of this person. */
+  editable: boolean;
+  /** Switches one permission by the rules of the page: it saves, and asks first when other permissions go off with it. */
+  onToggle: (key: string) => void;
+}
+
+/** The account side is offered once the sample draws something of it. */
+const ACCOUNT_DRAWN = Object.values(DRAWN_PERMISSIONS).some((drawn) => sideOfHash(drawn.hash) === 'account');
+
+/**
+ * The sample of the app on the page of a person (openspec `visual-permissions`,
+ * capability `permission-sample-app`): the real screens with fictional data, in
+ * a frame. A tab of the sample is a place: a press opens it, and the bar above
+ * the sample gives or takes its permission. A button or a part of a screen
+ * that a permission decides is itself the control. The frame only shows and
+ * reports; the page keeps the access and saves it.
+ */
+export function PermissionSample({ rows, held, fullAdmin, editable, onToggle }: Props) {
+  const { t } = useT();
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  /** Goes up each time the frame says it is ready (also after it reloads), so the access is sent again. */
+  const [readyCount, setReadyCount] = useState(0);
+  const [place, setPlace] = useState<{ key: string; side: SampleSide } | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<string | null>(null);
+  const [height, setHeight] = useState(640);
+  const onToggleRef = useRef(onToggle);
+  onToggleRef.current = onToggle;
+  const lockedRef = useRef(false);
+  lockedRef.current = !editable || fullAdmin;
+
+  const byKey = useMemo(() => new Map(rows.map((row) => [row.key, row])), [rows]);
+  const names = useMemo(() => Object.fromEntries(rows.map((row) => [row.key, row.nameHe])), [rows]);
+
+  const post = useCallback((message: PageMessage) => {
+    frameRef.current?.contentWindow?.postMessage(message, window.location.origin);
+  }, []);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (!trustedSender(event, window.location.origin, frameRef.current?.contentWindow)) return;
+      const message = readFrameMessage(event.data);
+      if (!message) return;
+      switch (message.type) {
+        case 'fm-sample-ready':
+          setReadyCount((count) => count + 1);
+          break;
+        case 'fm-sample-toggle':
+          setPressed(message.key);
+          // A press changes nothing for a full admin, or for a viewer who may not change this person's access.
+          if (!lockedRef.current) onToggleRef.current(message.key);
+          break;
+        case 'fm-sample-place':
+          setPlace({ key: message.key, side: message.side });
+          break;
+        case 'fm-sample-hover':
+          setHovered(message.key);
+          break;
+        case 'fm-sample-height':
+          setHeight(message.height);
+          break;
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  // The frame shows what the page shows: after it loads, and after every change (also one the server refused).
+  useEffect(() => {
+    if (readyCount === 0) return;
+    post({ type: 'fm-sample-state', held: [...held], fullAdmin, editable, names });
+  }, [readyCount, held, fullAdmin, editable, names, post]);
+
+  // The frame is as tall as its content, so a dialog of the sample must open in the part of it that is in view.
+  useEffect(() => {
+    if (readyCount === 0) return;
+    let waiting = 0;
+    const report = () => {
+      waiting = 0;
+      const frame = frameRef.current;
+      if (!frame) return;
+      const rect = frame.getBoundingClientRect();
+      const top = Math.max(0, -rect.top);
+      const bottom = Math.min(rect.height, window.innerHeight - rect.top);
+      post({ type: 'fm-sample-view', top, height: Math.max(0, bottom - top) });
+    };
+    const schedule = () => {
+      if (!waiting) waiting = window.requestAnimationFrame(report);
+    };
+    report();
+    // The page scrolls inside the admin shell, not the window: listen in the capture phase.
+    window.addEventListener('scroll', schedule, true);
+    window.addEventListener('resize', schedule);
+    return () => {
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      if (waiting) window.cancelAnimationFrame(waiting);
+    };
+  }, [readyCount, height, post]);
+
+  const has = (key: string) => fullAdmin || held.has(key);
+  const placeRow = place ? byKey.get(place.key) : undefined;
+  const placeHeld = place ? has(place.key) : false;
+
+  // The line under the bar: the part under the pointer, or the one pressed last.
+  const lineKey = hovered ?? pressed;
+  const lineRow = lineKey ? byKey.get(lineKey) : undefined;
+  const together = useMemo(() => {
+    if (!lineRow || fullAdmin) return null;
+    const on = held.has(lineRow.key);
+    const next = on ? switchOff(rows, held, lineRow.key) : switchOn(rows, held, lineRow.key);
+    const { added, removed } = changedRows(rows, held, next);
+    const others = (on ? removed : added).filter((key) => key !== lineRow.key).map((key) => names[key] ?? key);
+    return others.length > 0 ? { on, names: others.join(', ') } : null;
+  }, [lineRow, held, fullAdmin, rows, names]);
+
+  return (
+    <div className="card permission-card perm-sample">
+      <h3>{t.personSampleTitle}</h3>
+      <p className="muted permission-hint">{t.personSampleNote}</p>
+
+      <div className="perm-sample-top">
+        {ACCOUNT_DRAWN && (
+          <div className="perm-sample-sides" role="group" aria-label={t.personSampleSideLabel}>
+            {(['admin', 'account'] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                className={`btn btn-small ${place?.side === side ? 'btn-primary' : 'btn-ghost'}`}
+                aria-pressed={place?.side === side}
+                onClick={() => post({ type: 'fm-sample-go', hash: SIDE_HASH[side] })}
+              >
+                {t.personSampleSide[side]}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* The bar of the open place. It is above the sample, never between its tab row and its screen. */}
+        <div className={`perm-sample-bar ${placeHeld ? 'perm-sample-bar-held' : 'perm-sample-bar-off'}`}>
+          <div className="perm-sample-bar-text">
+            <span className="perm-sample-bar-name">
+              {placeRow?.nameHe ?? place?.key ?? '…'}
+              {place && <span className={`badge ${placeHeld ? 'badge-success' : 'badge-neutral'}`}>{placeHeld ? t.personSampleHeld : t.personSampleNotHeld}</span>}
+            </span>
+            {placeRow && <span className="muted">{placeRow.doesHe}</span>}
+          </div>
+          <button
+            type="button"
+            className={`btn btn-small ${placeHeld ? 'btn-ghost' : 'btn-primary'}`}
+            disabled={!place || !editable || fullAdmin}
+            onClick={() => {
+              if (!place) return;
+              setPressed(place.key);
+              onToggle(place.key);
+            }}
+          >
+            {placeHeld ? t.personSampleTake : t.personSampleGive}
+          </button>
+        </div>
+
+        <p className="perm-sample-line" aria-live="polite">
+          {lineRow ? (
+            <>
+              <strong>{lineRow.nameHe}</strong>
+              <span className={`badge ${has(lineRow.key) ? 'badge-success' : 'badge-neutral'}`}>{has(lineRow.key) ? t.personSampleHeld : t.personSampleNotHeld}</span>
+              <span>{lineRow.doesHe}</span>
+              {together && <span className="muted">{together.on ? t.personSampleGoesOffWith(together.names) : t.personSampleGoesOnWith(together.names)}</span>}
+            </>
+          ) : (
+            <span className="muted">{t.personSampleLineEmpty}</span>
+          )}
+        </p>
+      </div>
+
+      <iframe ref={frameRef} className="perm-sample-frame" title={t.personSampleFrameTitle} src={`${SAMPLE_PATH}${SIDE_HASH.admin}`} scrolling="no" style={{ height }} />
+    </div>
+  );
+}

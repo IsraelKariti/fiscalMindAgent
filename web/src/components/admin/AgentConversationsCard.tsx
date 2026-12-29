@@ -11,6 +11,7 @@ import {
 import { displayClientName, formatTimestamp, formatUsd, LOCALE } from '../../format';
 import { useT } from '../../i18n';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { StepDetailModal, gateReasonOf, gateResultOf } from '../StepDetailModal';
 import { stepGlyph, stepKind, toolRefusalOf } from '../stepGlyph';
 import { placedSteps, stepOrderOf, summaryKeys } from '../timelineRows';
@@ -131,7 +132,7 @@ function ConversationModal({ clientId, onClose }: { clientId: string; onClose: (
                   {fullPriceInputTokens(c).toLocaleString(LOCALE)}/{c.outputTokens.toLocaleString(LOCALE)} tok · {c.cost === null ? '—' : formatUsd(c.cost)}
                   {c.status === 'error' && <span className="badge badge-danger">error</span>}{' '}
                   {/* The link opens the calls screen. */}
-                  {can('screen.llm_calls') && <a href={`#/llm-calls/${encodeURIComponent(c.id)}`}>{t.adminConversationOpenCall}</a>}
+                  <Gate permission="screen.llm_calls"><a href={`#/llm-calls/${encodeURIComponent(c.id)}`}>{t.adminConversationOpenCall}</a></Gate>
                 </p>
               );
             }

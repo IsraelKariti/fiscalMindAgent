@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type Accountant, type WhitelistEntry } from '../api';
 import { useT } from '../i18n';
 import { useViewer } from '../agents/ApiContext';
+import { Gate } from '../agents/Gate';
 import { hideLimitedNotice, isLimitedNoticeHidden } from './limitedNotice';
 import { AccountantPage } from './admin/AccountantPage';
 import { AccountantsTable } from './admin/AccountantsTable';
@@ -181,23 +182,25 @@ export function AdminDashboard({ userEmail, userId, onOpenMyWorkspace, onLogout 
         </div>
       </header>
 
-      {/* The agent type screen holds long prompt text, and the model comparison screen two answers side by side: both use the whole width (openspec `admin-agent-type-page`, `admin-model-comparison`). */}
-      <main className={`admin-main ${route.screen === 'agentType' || route.screen === 'compare' ? 'admin-main-wide' : ''}`}>
+      {/* The agent type screen holds long prompt text, the model comparison screen two answers side by side, and the page of a person a sample of the whole app: they use the whole width (openspec `admin-agent-type-page`, `admin-model-comparison`, `visual-permissions`). */}
+      <main className={`admin-main ${route.screen === 'agentType' || route.screen === 'compare' || route.screen === 'person' ? 'admin-main-wide' : ''}`}>
         {/* A held model provider (openspec `llm-provider-outage`): red bar on every admin page, hidden otherwise. */}
         <OutageBar />
         {tabs.length > 0 && (
           <nav className="client-tabs" role="tablist">
-            {tabs.map(({ tab }) => (
-              <button
-                key={tab}
-                className={`client-tab ${activeTab === tab ? 'active' : ''}`}
-                role="tab"
-                aria-selected={activeTab === tab}
-                onClick={() => navigate({ screen: tab })}
-              >
-                {tabLabel[tab]}
-                {(tabBadge[tab] ?? 0) > 0 && <span className="badge badge-danger">{tabBadge[tab]}</span>}
-              </button>
+            {tabs.map(({ tab, permission }) => (
+              // A tab is a place: in the sample of the app a press opens it, and the bar above the sample gives or takes it.
+              <Gate key={tab} permission={permission} kind="place">
+                <button
+                  className={`client-tab ${activeTab === tab ? 'active' : ''}`}
+                  role="tab"
+                  aria-selected={activeTab === tab}
+                  onClick={() => navigate({ screen: tab })}
+                >
+                  {tabLabel[tab]}
+                  {(tabBadge[tab] ?? 0) > 0 && <span className="badge badge-danger">{tabBadge[tab]}</span>}
+                </button>
+              </Gate>
             ))}
           </nav>
         )}

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { useT } from '../../i18n';
 import { Spinner } from '../Spinner';
 
@@ -26,6 +27,8 @@ interface Props {
    * no buttons.
    */
   canEdit?: boolean;
+  /** The permission behind `canEdit`, so the sample of the app (openspec `visual-permissions`) marks the buttons as its control. */
+  permission?: string;
 }
 
 /**
@@ -34,7 +37,7 @@ interface Props {
  * input is hidden behind a styled button; the type/size check here only gives
  * an instant message — the server checks the bytes itself.
  */
-export function PictureCard({ title, description, pictureUrl, levelLabel, hasOwn, busy, onUpload, onRemove, notice, canEdit }: Props) {
+export function PictureCard({ title, description, pictureUrl, levelLabel, hasOwn, busy, onUpload, onRemove, notice, canEdit, permission }: Props) {
   const { t } = useT();
   const { limited } = useViewer();
   const editable = canEdit ?? !limited;
@@ -61,7 +64,7 @@ export function PictureCard({ title, description, pictureUrl, levelLabel, hasOwn
           <span className="doc-name">{levelLabel}</span>
           <span className="doc-desc muted">{t.pictureRequirements}</span>
         </span>
-        {editable && (
+        {editable && (<Gate permission={permission}>
           <span className="picture-actions">
             <input
               ref={inputRef}
@@ -83,7 +86,7 @@ export function PictureCard({ title, description, pictureUrl, levelLabel, hasOwn
               </button>
             )}
           </span>
-        )}
+        </Gate>)}
       </div>
       {localError && <div className="error-banner">{localError}</div>}
       {notice && (notice.kind === 'error' ? <div className="error-banner">{notice.text}</div> : <p className="muted">{notice.text}</p>)}

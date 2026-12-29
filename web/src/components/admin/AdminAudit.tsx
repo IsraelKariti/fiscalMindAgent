@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useViewer } from '../../agents/ApiContext';
+import { Gate } from '../../agents/Gate';
 import { api, type AnomalyAlert, type AuditEvent } from '../../api';
 import { LOCALE } from '../../format';
 import { useT } from '../../i18n';
@@ -108,11 +109,11 @@ export function AdminAudit() {
             <span className="muted" dir="ltr">
               {formatWhen(a.createdAt)}
             </span>
-            {can('alerts.ack') && (
+            <Gate permission="alerts.ack">
               <button className="btn btn-small" disabled={ackingId === a.id} onClick={() => ack(a.id)}>
                 {ackingId === a.id ? t.auditAcking : t.auditAckButton}
               </button>
-            )}
+            </Gate>
           </div>
         ))}
         {ackedAlerts.length > 0 && (

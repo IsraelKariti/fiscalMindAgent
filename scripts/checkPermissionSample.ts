@@ -329,6 +329,9 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   await press(accountFrame.locator('[data-permission="see.client_details"].perm-place > *').first());
   await barNames('see.client_details').catch(() => fail('person page: the bar did not follow the client tab that was opened'));
   if ((await accountFrame.locator('html.sample-place-off').count()) !== 1) fail('person page: the screen of a client tab that is not held is not grey');
+  // The cards of a tab fade in: the picture waits for them.
+  await accountFrame.locator('.client-header, .card').first().waitFor({ timeout: 8000 }).catch(() => fail('person page: the client details tab of the account side shows nothing'));
+  await account.page.waitForTimeout(600);
   if (shots) await account.page.screenshot({ path: join(shots, 'person-page-account.png'), fullPage: true });
   // Back to the admin dashboard.
   await account.page.locator('.perm-sample-sides button').first().click();

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type Accountant, type WhitelistEntry } from '../api';
 import { useT } from '../i18n';
 import { useViewer } from '../agents/ApiContext';
+import { hideLimitedNotice, isLimitedNoticeHidden } from './limitedNotice';
 import { AccountantPage } from './admin/AccountantPage';
 import { AccountantsTable } from './admin/AccountantsTable';
 import { AdminAgents } from './admin/AdminAgents';
@@ -53,6 +54,11 @@ const NEEDS_ACCOUNTANTS = ['screen.accountants', 'screen.overview', 'screen.agen
 export function AdminDashboard({ userEmail, userId, onOpenMyWorkspace, onLogout }: Props) {
   const { t } = useT();
   const { can, canAny, limited } = useViewer();
+  // He can hide the "limited access" badge for good (openspec
+  // `dismiss-limited-access-notice`): one choice per person and browser, shared
+  // with the notice of a workspace under "view as".
+  const [limitedMarkHidden, setLimitedMarkHidden] = useState(() => isLimitedNoticeHidden(userEmail));
+  useEffect(() => setLimitedMarkHidden(isLimitedNoticeHidden(userEmail)), [userEmail]);
   const seesAccountants = canAny(...NEEDS_ACCOUNTANTS);
   const seesAlerts = can('screen.audit');
   const seesReview = can('screen.review');
@@ -142,9 +148,23 @@ export function AdminDashboard({ userEmail, userId, onOpenMyWorkspace, onLogout 
           <img className="brand-mark" src="/petal-seal.svg" alt={t.logoAlt} />
           <span>FiscalMind</span>
           <span className="badge badge-neutral">{t.adminBadge}</span>
-          {limited && (
+          {limited && !limitedMarkHidden && (
             <span className="badge badge-warning view-only-mark" role="status" title={t.limitedAccessMarkTitle}>
               {t.limitedAccessMark}
+              <button
+                type="button"
+                className="view-only-mark-close"
+                title={t.limitedNoticeDismiss}
+                aria-label={t.limitedNoticeDismiss}
+                onClick={() => {
+                  hideLimitedNotice(userEmail);
+                  setLimitedMarkHidden(true);
+                }}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
             </span>
           )}
         </div>

@@ -1758,7 +1758,10 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
   `screenPermission`, `firstAllowedTab` in `admin/routePaths.ts`), lands on
   the first, and shows a "no screen" page when he holds none. A client tab
   names its row (`ClientTab.permission`, `web/src/agents/types.ts`). The top
-  bar and the workspace show a fixed "גישה מוגבלת" mark. `request()`
+  bar shows a "גישה מוגבלת" badge and the workspace shows a notice with the
+  same words. Each has a button that hides both for good: one choice per
+  person and per browser, kept in `localStorage` and never sent to the
+  server (`web/src/components/limitedNotice.ts`). `request()`
   (`web/src/api.ts`) turns `403 no_permission` into the Hebrew message
   `NO_PERMISSION_MESSAGE`, the net under a control a screen missed.
 - **The permissions screen** (`#/permissions`, `AdminPermissions.tsx`): one

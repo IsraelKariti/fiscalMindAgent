@@ -346,6 +346,7 @@ const he = {
   // The read-only admin and the permissions screen (openspec `admin-viewer-permissions`)
   limitedAccessMark: 'גישה מוגבלת',
   limitedAccessMarkTitle: 'אתם רואים ומשנים רק את מה שההרשאות שלכם מתירות',
+  limitedNoticeDismiss: 'הבנתי, אל תציגו שוב',
   noPermissionToSee: 'אין לכם הרשאה לראות את החלק הזה.',
   adminNoScreenTitle: 'אין לכם מסך בלוח הניהול',
   adminNoScreenText: 'ההרשאות שלכם אינן כוללות אף מסך של לוח הניהול. מנהל מלא יכול להוסיף לכם מסך בעמוד ההרשאות.',

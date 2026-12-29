@@ -6197,6 +6197,44 @@ pre.doc-text {
   border: 1px solid rgba(251, 191, 36, 0.3);
 }
 
+/* The "limited access" notice of a limited admin: its text, then the button that hides it for good (openspec `dismiss-limited-access-notice`). */
+.viewer-notice-dismissable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+/* The same button inside the "limited access" badge of the admin top bar: a small cross that keeps the height of the badge. */
+.view-only-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-only-mark-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin-inline-end: -5px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.view-only-mark-close:hover,
+.view-only-mark-close:focus-visible {
+  opacity: 1;
+  background: rgba(251, 191, 36, 0.18);
+}
+
 .staff-add-form {
   display: flex;
   gap: 8px;

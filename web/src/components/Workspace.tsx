@@ -3,6 +3,7 @@ import { agentApi, api, type AgentInstance, type Client, type MailboxStatus, typ
 import { ClientsRefreshProvider, useViewer, WorkspaceApiProvider } from '../agents/ApiContext';
 import { getAgentUI } from '../agents/registry';
 import { AgentsHome } from './AgentsHome';
+import { hideLimitedNotice, isLimitedNoticeHidden } from './limitedNotice';
 import { Sidebar } from './Sidebar';
 import { TopLine, TopLineSlotProvider } from './AgentSwitcher';
 import { ClientView } from './ClientView';
@@ -67,6 +68,11 @@ export function Workspace({
   // `granular-permissions`): each item shows, and its request is sent, only
   // with its permission. For everybody else `can` is always true.
   const { can, canAny, limited } = useViewer();
+  // He can hide the "limited access" notice for good (openspec
+  // `dismiss-limited-access-notice`): one choice per person and browser, shared
+  // with the badge of the admin panel.
+  const [limitedNoticeHidden, setLimitedNoticeHidden] = useState(() => isLimitedNoticeHidden(userEmail));
+  useEffect(() => setLimitedNoticeHidden(isLimitedNoticeHidden(userEmail)), [userEmail]);
   const canSeeClients = can('see.clients');
   const canSeeConnections = can('see.settings_connections');
   // With no tab of the settings screen allowed, the screen has nothing to show.
@@ -295,9 +301,21 @@ export function Workspace({
               {t.viewerNotice(viewer.hebrewName ?? viewer.name ?? viewer.email)}
             </div>
           )}
-          {limited && (
-            <div className="viewer-notice" role="status">
-              {t.limitedAccessMark}: {t.limitedAccessMarkTitle}
+          {limited && !limitedNoticeHidden && (
+            <div className="viewer-notice viewer-notice-dismissable" role="status">
+              <span>
+                {t.limitedAccessMark}: {t.limitedAccessMarkTitle}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() => {
+                  hideLimitedNotice(userEmail);
+                  setLimitedNoticeHidden(true);
+                }}
+              >
+                {t.limitedNoticeDismiss}
+              </button>
             </div>
           )}
           {route.kind === 'client' && canSeeClients && (

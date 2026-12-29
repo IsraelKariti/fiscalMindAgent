@@ -1,0 +1,94 @@
+## MODIFIED Requirements
+
+### Requirement: A full admin changes a person's access on the person's page
+Every person SHALL have a page of his own. The page SHALL show the person's name, email address and whether he signed in, three access level buttons, and every admin permission as a row of its own. The page SHALL hold permissions only: it SHALL have no control that activates or deactivates an accountant account. The rows SHALL be in groups: the screens, "view as", what the person reads in a workspace under "view as", the actions in a workspace under "view as", and the actions of the admin dashboard, grouped by the screen they are on. Each row SHALL show the Hebrew name of the permission, one sentence that says what it allows, and a switch. Each group SHALL be a box that opens and closes: every box SHALL be closed when the page opens, its top line SHALL show the name of the group and say in words, without a number, whether all, some or none of its rows are on, and saving a switch SHALL NOT close its box.
+
+A full admin SHALL be able to switch each row on or off on its own. Every change SHALL be saved at once, without a "save" control: the page SHALL have no save bar, and a switch SHALL show its new state as soon as it is pressed. When the server refuses a save, the page SHALL show a message that stays in view and SHALL show the stored access again.
+
+The page SHALL have three access level buttons: "no access" (every row off), "sees everything, changes nothing" (every screen row, the "view as" row and every reading row), and "full admin". Each button SHALL be an action that sets every row of the page at once: pressing one SHALL replace the whole access of the person. A button SHALL NOT be a state: no button SHALL be shown as pressed or chosen, whatever the person holds. A button that would change nothing, because the person already holds exactly that access, SHALL NOT be pressable. The "full admin" button SHALL NOT be pressable for a person with an activated accountant account, and the page SHALL say why. For a full admin the rows SHALL be shown as all on and not changeable one by one, and the page SHALL say in words that the person is a full admin.
+
+On the same page a full admin SHALL be able to make the person a full admin, with the "full admin" button, or take that away, with one of the other two buttons. An accountant account, the agent types an accountant has, and the staff list of an accountant SHALL NOT be changed from this page: an accountant account is activated and deactivated on the accountants screen, as before this change.
+
+A full admin SHALL be able to add a person by email address and choose his access: no access yet (the choice the form starts with), every reading permission, or the full admin level. A person added this way who has not signed in yet SHALL get the chosen access at his first sign-in with that address. Adding a person SHALL NOT create an accountant account: the form has no control for it, and the account is activated only by its own step on the accountants screen. A limited admin who has an activated accountant account SHALL use his own workspace in full, whatever permissions he holds.
+
+A change SHALL take effect on the person's next request, without a new sign-in.
+
+Every press of an access level button SHALL ask first in a warning dialog of the app, not a browser popup, that names the person, says what he gets or loses, and lists the rows he loses when the button is "sees everything, changes nothing". Switching off a row that other rows need SHALL ask first in the same kind of dialog, which lists every row that goes off. Switching one row on, and switching off a row that no other held row needs, SHALL be saved without a dialog.
+
+Only a full admin SHALL be able to make these changes. The server SHALL refuse them from anyone else.
+
+#### Scenario: The owner's example
+- **WHEN** a full admin opens the page of a person and switches on "see the conversation"
+- **THEN** "see the client list", "view as an accountant" and "see the accountants screen" are switched on with it, the four rows are saved at once with no further click, and on his next request the person sees the accountants list, can enter an accountant's workspace, reads the client list and the conversations there, sees no file and no document, and can change nothing
+
+#### Scenario: One more row for one person
+- **WHEN** a full admin later switches on "pause and resume a conversation" for the same person
+- **THEN** that person can pause a conversation under "view as", and another person with the first rows only still cannot
+
+#### Scenario: The access level "sees everything, changes nothing"
+- **WHEN** a full admin presses "sees everything, changes nothing" on the page of a person who holds one action row, and confirms the dialog
+- **THEN** the dialog named the person and the action row he loses, the person holds every screen row, the "view as" row and every reading row, and no row of an action, and the rows of the page show that set
+
+#### Scenario: The button "no access"
+- **WHEN** a full admin presses "no access" on the page of a person who holds several rows, and confirms the dialog
+- **THEN** every row of the page is off and the person holds no admin permission
+
+#### Scenario: A choice of the access level is cancelled
+- **WHEN** a full admin presses "full admin" and closes the dialog without confirming
+- **THEN** nothing is saved and every row shows the state it showed before
+
+#### Scenario: No button is shown as chosen
+- **WHEN** a full admin opens the page of a person who holds exactly the rows of "sees everything, changes nothing"
+- **THEN** none of the three buttons is drawn as pressed or chosen, and the "sees everything, changes nothing" button is not pressable
+
+#### Scenario: The groups open and close
+- **WHEN** a full admin opens the page of a person who holds one screen row
+- **THEN** every group is closed, the top line of the screens group says some of its rows are on, and a click on it shows its rows with their switches
+
+#### Scenario: Rows chosen one by one
+- **WHEN** a person holds the four rows of the owner's example
+- **THEN** the three buttons look the same as for any other person, and each of them is pressable
+
+#### Scenario: The page of a full admin
+- **WHEN** a full admin opens the page of another full admin
+- **THEN** every row is shown as on and cannot be switched, the page says in words that the person is a full admin, the "full admin" button is not pressable, and the other two buttons are
+
+#### Scenario: The full admin button for an activated accountant
+- **WHEN** a full admin opens the page of a person who has an activated accountant account
+- **THEN** the "full admin" button is not pressable, the page says that the accountant account must be deactivated first, and the other two buttons and the rows work as for any other person
+
+#### Scenario: Taking a row away
+- **WHEN** a full admin switches off a row a person holds, which no other row of his needs
+- **THEN** it is saved at once with no dialog, and the person's next request of that action is refused
+
+#### Scenario: Taking away a row that other rows need
+- **WHEN** a full admin switches off "see the accountants screen" for a person who also holds "view as an accountant" and "see the client list"
+- **THEN** a dialog names the person and the three rows, nothing changes until the confirmation, and after it the three rows are off
+
+#### Scenario: A save is refused
+- **WHEN** the server refuses the save of a switch
+- **THEN** the page shows a message that stays in view, and the switch shows the stored state again
+
+#### Scenario: Adding a person who never signed in
+- **WHEN** a full admin adds an email address with two permissions, and later that person signs in with Google for the first time
+- **THEN** the person holds those two permissions from his first sign-in
+
+#### Scenario: Adding a person with no access yet
+- **WHEN** a full admin adds an email address with the starting point "no access yet", which is the one the form starts with
+- **THEN** the person is listed with no permission and no accountant account, and his page opens with every row switched off
+
+#### Scenario: Adding never creates an accountant account
+- **WHEN** a full admin adds a person with any starting point
+- **THEN** no accountant account is created for that address
+
+#### Scenario: The page of a person has no accountant account control
+- **WHEN** a full admin opens the page of a person who has no accountant account
+- **THEN** the page shows the three access level buttons and the permission rows, and no button that activates an accountant account
+
+#### Scenario: An admin who later gets an accountant account
+- **WHEN** a full admin adds the address of a limited admin who holds one permission only on the accountants screen
+- **THEN** that person works in his own workspace in full: he adds clients, changes his settings and pauses his conversations, and his admin permissions limit only what he does in the admin panel and under "view as"
+
+#### Scenario: A limited admin tries to change access
+- **WHEN** a limited admin sends the request that changes a person's permissions
+- **THEN** the server refuses and nothing changes

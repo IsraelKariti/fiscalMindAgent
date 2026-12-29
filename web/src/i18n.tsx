@@ -390,10 +390,10 @@ const he = {
   personRowOff: 'כבוי',
   personSwitchLabel: (row: string) => `הרשאה: ${row}`,
   personConfirmIntro: (person: string) => `לשמור את השינוי בגישה של ‎${person}‎?`,
-  personLevelTitle: 'רמת הגישה',
+  personLevelTitle: 'קביעת כל ההרשאות בבת אחת',
   personLevelDesc: 'בחירה כאן מחליפה את כל ההרשאות של האדם בבת אחת. היא נשמרת מיד אחרי האישור.',
   personLevelOption: { none: 'ללא גישה', preset: 'רואה הכול, לא משנה דבר', full: 'מנהל מלא' },
-  personLevelCustom: 'ההרשאות של האדם נבחרו אחת אחת, בשורות שלמטה.',
+  personLevelNoChange: 'זו כבר הגישה של האדם, ולכן אין מה לשנות.',
   personRowsSaveHint: 'כל מתג בשורות שלמטה נשמר מיד בלחיצה, וחל מהבקשה הבאה של האדם.',
   personConfirmLevel: {
     none: 'כל הרשאות הניהול של האדם יוסרו.',

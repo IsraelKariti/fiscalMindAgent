@@ -3,7 +3,6 @@ import { api, ApiError, type PermissionCatalog, type PermissionRow, type Person 
 import { useViewer } from '../../agents/ApiContext';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
-import { AccessLevelSwitch } from './AccessLevelSwitch';
 import { ACCESS_LEVELS, changedRows, inListOrder, levelOf, switchOff, switchOn, type AccessLevel } from './permissionSwitches';
 
 interface Props {
@@ -24,7 +23,7 @@ interface Access {
 /** A change that waits for a yes in the dialog. */
 interface PendingChange {
   to: Access;
-  /** The choice of the access level switch, or null for one row whose switching off takes other rows with it. */
+  /** The access level button that was pressed, or null for one row whose switching off takes other rows with it. */
   level: AccessLevel | null;
   /** The rows the person loses, named in the dialog. */
   removed: string[];
@@ -35,16 +34,17 @@ const NO_ACCESS: Access = { fullAdmin: false, held: new Set() };
 
 /**
  * The page of one person (openspec `granular-permissions`, capability
- * `user-permissions`): the access level as one switch of three choices, and
- * every admin permission as a row of its own, in a box per group that opens
- * and closes (closed at first). The page holds
+ * `user-permissions`; openspec `access-level-buttons`): three access level
+ * buttons, each of which sets every row at once and none of which is shown as
+ * chosen, and every admin permission as a row of its own, in a box per group
+ * that opens and closes (closed at first). The page holds
  * permissions only: an accountant account is activated and deactivated on the
  * accountants screen.
  *
  * Every change is saved at once, and each save sends the whole set: there is no
  * "save" button. A row switches on the rows it needs and switches off the rows
- * that need it. A choice of the access level, and a row whose switching off
- * takes other rows with it, ask first in a dialog. A person who only holds the
+ * that need it. An access level button, and a row whose switching off takes
+ * other rows with it, ask first in a dialog. A person who only holds the
  * permissions screen sees every row with its state and no control.
  */
 export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }: Props) {
@@ -117,6 +117,7 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
   const editable = !limited && !isSelf && !person.staffOf;
   const shownName = person.hebrewName ?? person.name ?? person.email;
   const { fullAdmin, held } = view;
+  // Which of the three buttons would change nothing: the access the person holds now, when it is one of them.
   const level = levelOf(fullAdmin, held, catalog.preset);
 
   const refusalText = (err: unknown): string => {
@@ -158,7 +159,7 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
     else apply(to);
   };
 
-  /** A choice of the access level replaces every row at once, so it always asks first. */
+  /** An access level button replaces every row at once, so it always asks first. */
   const chooseLevel = (chosen: AccessLevel) => {
     const now = viewRef.current;
     const to: Access = chosen === 'full' ? { fullAdmin: true, held: new Set() } : { fullAdmin: false, held: new Set(chosen === 'preset' ? catalog.preset : []) };
@@ -204,22 +205,26 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
       <div className="card permission-card">
         <h3>{t.personLevelTitle}</h3>
         <p className="muted permission-hint">{t.personLevelDesc}</p>
-        <div className="person-level">
-          <AccessLevelSwitch
-            label={t.personLevelTitle}
-            options={ACCESS_LEVELS.map((key) => ({
-              key,
-              label: t.personLevelOption[key],
-              // A full admin cannot be an accountant.
-              blocked: key === 'full' && person.accountant,
-              blockedTitle: t.personFullBlockedByAccountant,
-            }))}
-            value={level}
-            disabled={!editable}
-            onChange={chooseLevel}
-          />
+        {/* Three actions, not a state: no button is drawn as chosen. */}
+        <div className="person-level" role="group" aria-label={t.personLevelTitle}>
+          {ACCESS_LEVELS.map((key) => {
+            // A full admin cannot be an accountant.
+            const blocked = key === 'full' && person.accountant;
+            const changesNothing = key === level;
+            return (
+              <button
+                key={key}
+                type="button"
+                className="btn btn-ghost"
+                disabled={!editable || blocked || changesNothing}
+                title={!editable ? undefined : blocked ? t.personFullBlockedByAccountant : changesNothing ? t.personLevelNoChange : undefined}
+                onClick={() => chooseLevel(key)}
+              >
+                {t.personLevelOption[key]}
+              </button>
+            );
+          })}
         </div>
-        {level === null && <p className="muted permission-hint">{t.personLevelCustom}</p>}
         {fullAdmin && <p className="muted permission-hint">{t.personFullRowsHint}</p>}
         {editable && person.accountant && !fullAdmin && <p className="muted permission-hint">{t.personFullBlockedByAccountant}</p>}
         {editable && !fullAdmin && <p className="muted permission-hint">{t.personRowsSaveHint}</p>}

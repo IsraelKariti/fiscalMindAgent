@@ -56,14 +56,15 @@ export function switchOff(rows: readonly SwitchRow[], held: ReadonlySet<string>,
   return next;
 }
 
-/** The choices of the access level switch of the person page, in the order they are shown. */
+/** The access level buttons of the person page, in the order they are shown. */
 export const ACCESS_LEVELS = ['none', 'preset', 'full'] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
 /**
- * The choice of the access level switch that describes a person: the full
- * level, no row at all, or exactly the rows of "sees everything, changes
- * nothing". Null = none of them: his rows were chosen one by one.
+ * The access level button that describes a person, so pressing it would change
+ * nothing: the full level, no row at all, or exactly the rows of "sees
+ * everything, changes nothing". Null = none of them: his rows were chosen one
+ * by one.
  */
 export function levelOf(fullAdmin: boolean, held: ReadonlySet<string>, preset: readonly string[]): AccessLevel | null {
   if (fullAdmin) return 'full';

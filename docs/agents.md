@@ -1755,9 +1755,10 @@ admin" count and the changes of a person's access stay with full admins
   card per person with a line per kind of access; `GET /api/admin/people`
   (`peopleAdmin.ts`, list built by the pure `peopleList.ts`). A card opens
   **the page of the person** (`#/permissions/<userId>`, `AdminPerson.tsx`):
-  one access level switch of three choices ("no access", "sees everything,
-  changes nothing", "full admin"; `AccessLevelSwitch.tsx`) and a switch per
-  row, in a box per group that opens and closes (closed at first; its top
+  three access level buttons ("no access", "sees everything, changes
+  nothing", "full admin"), each of which sets every row at once and none of
+  which is drawn as chosen (the one that would change nothing is disabled),
+  and a switch per row, in a box per group that opens and closes (closed at first; its top
   line says in words whether rows of it are on). The page holds permissions only: an accountant
   account is activated and deactivated on the accountants screen. The web app reads the list of rows from
   `GET /api/admin/permissions/catalog`. A switch follows `requires` on the
@@ -1765,11 +1766,12 @@ admin" count and the changes of a person's access stay with full admins
   `tests/permissionSwitches.test.ts`). The page has no save button: every
   change is saved at once, and each save sends the whole set with
   `PUT /api/admin/users/:userId/permissions { fullAdmin, permissions }`
-  (`adminAccess.ts`; the server refuses a set that misses a needed row). A
-  choice of the access level, and a row whose switching off takes other rows
+  (`adminAccess.ts`; the server refuses a set that misses a needed row). An
+  access level button, and a row whose switching off takes other rows
   with it, ask first in a warning dialog; one row on or off does not. A
   person is added by email with `POST /api/admin/people` (an invited users
-  row carries the rows until the first sign-in). He may be added with no
+  row carries the rows until the first sign-in); the add card picks his
+  starting level with a switch of three choices (`AccessLevelSwitch.tsx`). He may be added with no
   access at all, and adding never creates an accountant account: that is the
   activation, a step of its own on the accountants screen. Both routes are
   `requireFullAdmin`. A save that gives the full level, or after which the

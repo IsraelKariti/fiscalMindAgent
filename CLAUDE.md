@@ -346,7 +346,9 @@ personal data. Keep them that way:
 
 - A data page changes only in its definition file
   (`src/api/analysisData/pages/`), together with the approved column list of
-  `tests/analysisDataDb.test.ts` and `docs/analysis-data.md`.
+  `tests/analysisDataDb.test.ts`, `docs/analysis-data.md`, and the plain
+  Hebrew lines of its permission on the page of a person (`personUndrawn` in
+  `web/src/i18n.tsx`), which say what the permission reveals.
 - A column is an id, a code of a fixed list, a yes/no, a date, a number or a
   cost. It is never a free text (a name, a message, an error text, a file
   name) and never a whole JSON value. A text column with no `CHECK` list in

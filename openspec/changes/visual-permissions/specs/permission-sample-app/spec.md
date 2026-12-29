@@ -114,11 +114,17 @@ For a full admin the sample SHALL show every place and part with the frame of a 
 ### Requirement: Every permission is a part of the sample or a row of the permissions with no picture
 Every permission of the list SHALL be reachable on the person page in exactly one of two forms: as a place or a part of the sample, or as a row of the view "הרשאות בלי תמונה" (the permissions the sample does not draw), which the third button of the sample card shows in place of the sample. The four analysis data permissions SHALL always be rows of that view, because they open no screen. A permission that is added to the list later and has no part in the sample SHALL appear as a row of that view without further work.
 
+The view SHALL show its rows in two groups. The first group, "נתונים לניתוח", holds the analysis data permissions. Above its rows it SHALL say in plain Hebrew that these permissions open no screen, that a person, or an AI assistant in his browser, reads tables of data from the server with them, that the tables hold ids, states, dates and numbers and never a name, a phone, an email address, the text of a message or a file name, that they are read-only, and that the data is not anonymous for a person who also holds a permission that shows names. The second group holds the other rows. Every row of the view SHALL say in plain Hebrew what the permission reveals or allows; a data row SHALL also say what it does not reveal, and a row of the second group SHALL also say why the sample has no button for it. A row with no such text (a permission added later) SHALL show the sentence of the list.
+
 For a permission that is a part of the sample, the fictional data SHALL be such that the part is shown: the full admin can reach it by opening places of the sample. The checks of the project SHALL fail when a permission is recorded as drawn and the sample does not show its part.
 
 #### Scenario: A permission the sample does not draw
 - **WHEN** a full admin presses the button of the permissions with no picture
 - **THEN** it holds the four analysis data permissions and every other permission the sample does not draw, each with its name, its sentence and a switch, and none of them is a part of the sample
+
+#### Scenario: The owner reads what a data permission reveals
+- **WHEN** a full admin opens the permissions with no picture
+- **THEN** the analysis data rows are a group of their own with a short text on what such a permission is, and each of them says what it reveals and what it does not reveal
 
 #### Scenario: A new permission
 - **WHEN** a permission is added to the list and no screen of the sample draws it

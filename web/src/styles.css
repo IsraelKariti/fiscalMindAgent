@@ -9359,8 +9359,37 @@ div.llm-query-item > .llm-query-item-text {
   display: none;
 }
 
-.perm-sample-rows .person-box-hint {
-  padding-top: 0;
+/* The tab of the permissions with no picture: two groups of rows, each with a title and a few plain lines. */
+.perm-sample-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.perm-sample-rows-group h4 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.perm-sample-rows-group .permission-hint {
+  margin: 0 0 6px;
+  max-width: 110ch;
+}
+
+.perm-sample-rows-warning {
+  color: var(--pending);
+}
+
+/* What a row reveals or allows, in plain words: a label and a sentence per line. */
+.person-row-note {
+  font-size: 13px;
+  color: var(--text-muted);
+  max-width: 110ch;
+}
+
+.person-row-note strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 /* Inside the frame. The document is as tall as its content, so the page scrolls as a whole and the frame shows no scroll bar. */

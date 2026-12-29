@@ -219,10 +219,18 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   if (await page.locator('.perm-sample-bar').isVisible()) fail('person page: the bar of the open tab is still shown next to the rows of the permissions with no picture');
   if ((await page.locator('.person-section-top').count()) > 0) fail('person page: the rows of the permissions with no picture are still a box of their own');
   const boxNames = await page.locator('.perm-sample-rows .person-row-name').allTextContents();
-  const wantNames = PERMISSIONS.filter((row) => !(row.key in DRAWN_PERMISSIONS)).map((row) => row.nameHe);
+  // The analysis data rows come first, as a group of their own, then the rest; inside a group the order is the order of the list.
+  const undrawn = PERMISSIONS.filter((row) => !(row.key in DRAWN_PERMISSIONS));
+  const wantNames = [...undrawn.filter((row) => row.key.startsWith('data.')), ...undrawn.filter((row) => !row.key.startsWith('data.'))].map((row) => row.nameHe);
+  // Every row says in plain words what it reveals or allows.
+  const rowCount = await page.locator('.perm-sample-rows .person-row').count();
+  const explained = await page.locator('.perm-sample-rows .person-row:has(.person-row-note)').count();
+  if (explained !== rowCount) fail(`person page: ${rowCount - explained} of the permissions with no picture have no plain explanation`);
+  if ((await page.locator('.perm-sample-rows-data .person-row').count()) !== undrawn.filter((row) => row.key.startsWith('data.')).length) fail('person page: the analysis data rows are not a group of their own');
   if (boxNames.length !== wantNames.length || wantNames.some((name, i) => boxNames[i] !== name)) fail(`person page: the box shows ${boxNames.length} rows, and ${wantNames.length} permissions are not drawn`);
   for (const key of Object.keys(DRAWN_PERMISSIONS)) if (key.startsWith('data.')) fail(`${key}: an analysis data permission is listed as drawn`);
-  if (shots) await page.screenshot({ path: join(shots, 'person-page-rows.png') });
+  // The picture is of the rows themselves: the tab is longer than one screen.
+  if (shots) await page.locator('.perm-sample-rows').screenshot({ path: join(shots, 'person-page-rows.png') });
   // Back to the sample: it is where it was, on the accountants tab.
   await page.locator('.perm-sample-sides button').first().click();
   await page.locator('iframe.perm-sample-frame').waitFor({ state: 'visible', timeout: 8000 });

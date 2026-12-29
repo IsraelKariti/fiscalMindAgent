@@ -298,18 +298,30 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
           onToggle={toggle}
           rowsPane={
             boxRows.length > 0 ? (
-              <div className="person-rows perm-sample-rows">
-                <p className="muted permission-hint person-box-hint">{t.personBoxHint}</p>
-                {boxRows.map((row) => (
-                  <PermissionSwitchRow
-                    key={row.key}
-                    name={row.nameHe}
-                    does={row.doesHe}
-                    on={fullAdmin || held.has(row.key)}
-                    disabled={!editable || fullAdmin}
-                    onToggle={() => toggle(row.key)}
-                  />
-                ))}
+              <div className="perm-sample-rows">
+                {/* Two groups: the analysis data (tables a person or his AI assistant reads from the server), then the rest. Each row says in plain words what it reveals or allows. */}
+                {(['data', 'other'] as const).map((group) => {
+                  const groupRows = boxRows.filter((row) => (row.key.startsWith('data.') ? 'data' : 'other') === group);
+                  if (groupRows.length === 0) return null;
+                  return (
+                    <section key={group} className={`person-rows perm-sample-rows-group perm-sample-rows-${group}`}>
+                      <h4>{group === 'data' ? t.personUndrawn.dataTitle : t.personUndrawn.otherTitle}</h4>
+                      <p className="muted permission-hint">{group === 'data' ? t.personUndrawn.dataIntro : t.personUndrawn.otherIntro}</p>
+                      {group === 'data' && <p className="permission-hint perm-sample-rows-warning">{t.personUndrawn.dataWarning}</p>}
+                      {groupRows.map((row) => (
+                        <PermissionSwitchRow
+                          key={row.key}
+                          name={row.nameHe}
+                          does={row.doesHe}
+                          note={t.personUndrawn.notes[row.key]}
+                          on={fullAdmin || held.has(row.key)}
+                          disabled={!editable || fullAdmin}
+                          onToggle={() => toggle(row.key)}
+                        />
+                      ))}
+                    </section>
+                  );
+                })}
               </div>
             ) : null
           }
@@ -405,13 +417,35 @@ export function AdminPerson({ userId, currentUserId, onBack, onOpenAccountant }:
 }
 
 /** One permission: its name, one sentence on what it allows, and its switch. */
-function PermissionSwitchRow({ name, does, on, disabled, onToggle }: { name: string; does: string; on: boolean; disabled: boolean; onToggle: () => void }) {
+function PermissionSwitchRow({
+  name,
+  does,
+  note,
+  on,
+  disabled,
+  onToggle,
+}: {
+  name: string;
+  does: string;
+  /** In plain words what the permission reveals or allows, for a row with no picture in the sample. */
+  note?: { shows?: string; hides?: string; allows?: string; why?: string };
+  on: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
   const { t } = useT();
+  const noteLines = note ? (['shows', 'hides', 'allows', 'why'] as const).filter((kind) => note[kind]) : [];
   return (
     <div className="person-row">
       <div className="person-row-text">
         <span className="person-row-name">{name}</span>
-        <span className="person-row-does">{does}</span>
+        {/* With a note the short sentence of the list is left out: the note says the same in more words. */}
+        {noteLines.length === 0 && <span className="person-row-does">{does}</span>}
+        {noteLines.map((kind) => (
+          <span key={kind} className={`person-row-note person-row-note-${kind}`}>
+            <strong>{t.personUndrawn.labels[kind]}:</strong> {note![kind]}
+          </span>
+        ))}
       </div>
       <button
         type="button"

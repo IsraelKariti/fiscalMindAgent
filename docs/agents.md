@@ -1840,7 +1840,10 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
     place or part is shown. A permission that is not listed is a row of the
     box: the four `data.*` rows, a control inside a dialog
     (`see.fetch_evidence`), a control no agent type shows (`ws.client.add`),
-    and every new permission until its screen is drawn.
+    and every new permission until its screen is drawn. The box shows the
+    `data.*` rows as a group of their own, and each row says in plain Hebrew
+    what it reveals or allows (`personUndrawn` in `web/src/i18n.tsx`); a
+    change of a column of a data page also changes its lines there.
   - Checks: `tests/gate.test.ts`, `tests/sampleTransport.test.ts`,
     `tests/sampleMessages.test.ts`, `tests/drawnPermissions.test.ts`, and the
     browser walk `npm run check:permission-sample` (builds the web app, opens

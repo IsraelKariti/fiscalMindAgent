@@ -357,6 +357,35 @@ personal data. Keep them that way:
 - A change of an address, a filter or a refusal code also changes
   `skills/fiscalmind-analysis-data/SKILL.md`.
 
+## Dashboards
+
+The dashboards of the admin panel (`#/dashboards`, openspec
+`admin-dashboards`, `docs/dashboards.md`) are HTML files the admins push. A
+file is data (table `dashboards`), never part of this repo.
+
+When the user pastes a dashboards link (`<site>/#/dashboards` or
+`<site>/#/dashboards/<id>`), or the request line the screen copies, the
+request is: build a dashboard and push it, or change that one. Follow
+`skills/fiscalmind-dashboards/SKILL.md`: the ticket comes from the user's
+signed-in Chrome, the file goes to the push address with `curl`. Never fetch
+the link over HTTP, and never write a dashboard file into this repo.
+
+Keep the feature closed:
+
+- The file of a dashboard runs only inside the sandboxed frame. Never serve it
+  from another route, never loosen `DASHBOARD_PAGE_CSP` or
+  `DASHBOARD_FRAME_CSP` (`src/api/dashboardsAdmin.ts`), and never add
+  `allow-same-origin` to a frame of a dashboard. After a change there, run
+  `npm run check:dashboard-isolation` (it needs the local stack running).
+- The screen gives a dashboard only rows of a data page for analysis, with a
+  GET, with the permissions of the person who is looking
+  (`web/src/components/admin/dashboardBridge.ts`). It never gives it another
+  address, and it reads each question once per opening: no timer.
+- A push ticket names a person and carries no permission. A push route reads
+  the permissions again and starts with `requirePushTicket('<key>')`.
+- A change of an address, a limit, a refusal code or a message of the screen
+  also changes the skill; `tests/dashboardsSkill.test.ts` fails until it does.
+
 ## Multi-agent architecture
 
 The app is a multi-agent platform (agent-type registries, per-instance

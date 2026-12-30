@@ -9565,3 +9565,106 @@ html.sample-root,
 .sample-root .modal {
   max-height: calc(var(--sample-view-height, 100vh) - 40px);
 }
+
+/* The dashboards tab and the screen of one dashboard (#/dashboards, openspec `admin-dashboards`). */
+.dashboards-page,
+.dashboard-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dashboards-head,
+.dashboard-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px 20px;
+}
+.dashboards-head h2,
+.dashboard-title {
+  margin: 0;
+}
+.dashboards-head-text,
+.dashboard-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.dashboards-head-text p,
+.dashboard-head-text p {
+  margin: 0;
+}
+.dashboards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+/* A card is one button: a big title, then the small data. */
+.dashboard-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.dashboard-card:hover {
+  transform: translateY(-2px);
+}
+.dashboard-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dashboard-card-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.dashboard-card-description {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.dashboard-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 13px;
+}
+.dashboard-card .dashboard-facts {
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+}
+.dashboard-fact {
+  display: inline-flex;
+  gap: 6px;
+}
+.dashboard-actions {
+  flex-wrap: wrap;
+}
+.dashboard-read-at {
+  margin: 0;
+  font-size: 13px;
+}
+/* The frame of the dashboard: the height of the window, with its own scroll. The page inside is another admin's file. */
+.dashboard-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 150px);
+  min-height: 480px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+/* The tab row of the admin panel holds many tabs and stays one row: tighter tabs, so the last one is not cut (openspec `admin-dashboards` added a tab). */
+.admin-main > .client-tabs {
+  gap: 2px;
+}
+.admin-main > .client-tabs .client-tab {
+  padding-inline: 8px;
+}

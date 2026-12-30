@@ -3,6 +3,8 @@
  * Admin navigation state, encoded in the URL hash so refresh, back/forward
  * and deep links all work without a router dependency:
  *   #/                                   platform overview
+ *   #/dashboards                         the dashboards the admins pushed: one card each
+ *   #/dashboards/:id                     one dashboard, shown in full (shareable)
  *   #/accountants                        roster table
  *   #/accountants/:email                 one accountant's page
  *   #/accountants/:email/agents/:type    one agent of that accountant
@@ -48,6 +50,8 @@
  */
 export type AdminRoute =
   | { screen: 'overview' }
+  | { screen: 'dashboards' }
+  | { screen: 'dashboard'; id: string }
   | { screen: 'accountants' }
   | { screen: 'accountant'; email: string }
   | { screen: 'agent'; email: string; agentType: string }
@@ -76,6 +80,7 @@ export type AdminRoute =
  */
 export const ADMIN_TABS = [
   { tab: 'overview', permission: 'screen.overview' },
+  { tab: 'dashboards', permission: 'screen.dashboards' },
   { tab: 'accountants', permission: 'screen.accountants' },
   { tab: 'agents', permission: 'screen.agent_types' },
   { tab: 'usage', permission: 'screen.usage' },
@@ -103,6 +108,8 @@ export function tabOf(route: AdminRoute): AdminTab {
       return 'agents';
     case 'fetchEvidence':
       return 'siteAccess';
+    case 'dashboard':
+      return 'dashboards';
     case 'person':
       return 'permissions';
     default:
@@ -190,10 +197,24 @@ export function toolHash(agentType: string, toolName: string): string {
   return `#/agents/${encodeURIComponent(agentType)}/tools/${encodeURIComponent(toolName)}`;
 }
 
+/**
+ * The address of the screen of one dashboard (openspec `admin-dashboards`, "A
+ * press on a card opens the screen of the dashboard"): the id of the dashboard.
+ * The server sends a tab opened on the stored page of a dashboard to the same
+ * address (`dashboardScreenPath` in src/api/dashboardsAdmin.ts).
+ */
+export function dashboardHash(id: string): string {
+  return `#/dashboards/${encodeURIComponent(id)}`;
+}
+
 export function routeHash(route: AdminRoute): string {
   switch (route.screen) {
     case 'overview':
       return '#/';
+    case 'dashboards':
+      return '#/dashboards';
+    case 'dashboard':
+      return dashboardHash(route.id);
     case 'accountants':
       return '#/accountants';
     case 'accountant':
@@ -256,6 +277,7 @@ export function parseHash(hash: string): AdminRoute {
     .map(decodeURIComponent);
   if (parts[0] === 'permissions') return parts[1] ? { screen: 'person', userId: parts[1] } : { screen: 'permissions' };
   if (parts[0] === 'settings') return { screen: 'settings' };
+  if (parts[0] === 'dashboards') return parts[1] ? { screen: 'dashboard', id: parts[1] } : { screen: 'dashboards' };
   if (parts[0] === 'usage') return { screen: 'usage' };
   if (parts[0] === 'site-access') {
     if (parts[1] === 'sessions' && parts[2]) return { screen: 'fetchEvidence', sessionId: parts[2] };

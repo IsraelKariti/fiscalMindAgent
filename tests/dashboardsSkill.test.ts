@@ -1,0 +1,170 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { DATA_PAGES, LIST_PATH } from '../src/api/analysisData/index.js';
+import { MAX_LIMIT } from '../src/api/analysisData/paging.js';
+import { NO_PERMISSION_ERROR } from '../src/api/permissions/access.js';
+import { MAX_TITLE_LENGTH } from '../src/dashboards/readHead.js';
+import { PUSH_TICKET_TTL_MS } from '../src/dashboards/pushTicket.js';
+import { BRIDGE_CODES, BRIDGE_VERSION, DATA_REPLY, DATA_REQUEST, FILTER_NAMES, MAX_READS } from '../web/src/components/admin/dashboardBridge.js';
+
+// The skill a person gives to Claude Code so it can build a dashboard and push
+// it (openspec `admin-dashboards`, "A skill teaches Claude Code to build and
+// push a dashboard"). One SKILL.md in the open Agent Skills format. This test
+// keeps it in step with the routes, the refusal codes and the messages of the
+// screen, and keeps tickets and keys out of it.
+//
+// The server files are read as text: importing dashboardPush.ts would open the database.
+
+const FOLDER = 'fiscalmind-dashboards';
+const SITE = 'https://agent.fiscalmind.app';
+const folderUrl = new URL(`../skills/${FOLDER}/`, import.meta.url);
+const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const text = read(`../skills/${FOLDER}/SKILL.md`);
+const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(text);
+const field = (name: string): string | undefined => new RegExp(`^${name}: (.*)$`, 'm').exec(frontmatter?.[1] ?? '')?.[1]?.trim();
+const body = frontmatter ? text.slice(frontmatter[0].length) : text;
+const router = read('../src/api/router.ts');
+const pushSource = read('../src/api/dashboardPush.ts');
+const adminSource = read('../src/api/dashboardsAdmin.ts');
+
+/** The script of the skill that a dashboard file holds: the first html block of the "Live numbers" section. */
+export function skillScript(): string {
+  const found = /```html\n<script>\n([\s\S]*?)<\/script>\n```/.exec(body);
+  assert.ok(found, 'the skill holds the script of the live numbers');
+  return found[1]!;
+}
+
+describe('the skill of the dashboards', () => {
+  it('is one instructions file in its folder, with no script file', () => {
+    assert.deepEqual(readdirSync(folderUrl), ['SKILL.md']);
+    assert.ok(frontmatter, 'SKILL.md starts with a YAML frontmatter between two --- lines');
+  });
+
+  it('has a name and a description of the open format', () => {
+    const name = field('name');
+    assert.equal(name, FOLDER);
+    assert.match(name!, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+    const description = field('description');
+    assert.ok(description && description.length >= 1 && description.length <= 1024, `${description?.length} characters`);
+    assert.match(description!, /Use when/);
+    const compatibility = field('compatibility');
+    assert.ok(compatibility === undefined || (compatibility.length >= 1 && compatibility.length <= 500));
+    const fields = [...(frontmatter?.[1] ?? '').matchAll(/^([a-z_-]+):/gm)].map((m) => m[1]!);
+    for (const one of fields) assert.ok(['name', 'description', 'license', 'compatibility', 'metadata', 'allowed-tools'].includes(one), one);
+  });
+
+  it('stays short: under 500 lines', () => {
+    assert.ok(text.split('\n').length < 500);
+  });
+
+  it('names only addresses the server has', () => {
+    // Behind the sign-in: the ticket, the cards, and the list of the data pages.
+    assert.ok(router.includes("apiRouter.post('/admin/dashboards/push-ticket', wrap(requirePermission('dashboards.create', 'dashboards.edit')), adminGiveDashboardPushTicket);"));
+    assert.ok(body.includes("fetch('/api/admin/dashboards/push-ticket', { method: 'POST', credentials: 'include' })"));
+    assert.ok(router.includes("apiRouter.get('/admin/dashboards', wrap(requirePermission('screen.dashboards')), wrap(adminListDashboards));"));
+    assert.ok(body.includes(`${SITE}/api/admin/dashboards\``));
+    assert.ok(router.includes(`apiRouter.get('${LIST_PATH}', wrap(requireAnyAdmin), adminListAnalysisData);`));
+    assert.ok(body.includes(`${SITE}/api${LIST_PATH}\n`));
+    // The screen of a dashboard, as the server and the app write it.
+    assert.ok(adminSource.includes('return `/#/dashboards/${id}`;'));
+    assert.ok(body.includes(`${SITE}/#/dashboards/DASHBOARD-ID`));
+    // Every `/api/...` path of the skill is one of these.
+    const paths = [...new Set([...body.matchAll(/\/api\/[A-Za-z/-]+/g)].map((m) => m[0]))].sort();
+    assert.deepEqual(paths, ['/api/admin/analysis-data', '/api/admin/dashboards', '/api/admin/dashboards/push-ticket']);
+  });
+
+  it('sends the file as the push routes take it', () => {
+    // The three push routes, and the reply fields the skill reads.
+    for (const route of ["dashboardPushRouter.post('/', requirePushTicket('dashboards.create')", "dashboardPushRouter.put('/:id', requirePushTicket('dashboards.edit')", "dashboardPushRouter.get('/:id', requirePushTicket('dashboards.edit')"]) {
+      assert.ok(pushSource.includes(route), route);
+    }
+    assert.ok(body.includes('curl -sS -X POST "PUSH-ADDRESS" -H "Authorization: Bearer TICKET" -H "Content-Type: text/html; charset=utf-8" --data-binary "@dashboard.html"'));
+    assert.ok(body.includes('curl -sS -X PUT "PUSH-ADDRESS/DASHBOARD-ID" -H "Authorization: Bearer TICKET" -H "Content-Type: text/html; charset=utf-8" --data-binary "@dashboard.html"'));
+    assert.ok(body.includes('curl -sS "PUSH-ADDRESS/DASHBOARD-ID" -H "Authorization: Bearer TICKET" -o dashboard.html'));
+    assert.ok(pushSource.includes("express.text({ type: 'text/html'"));
+    assert.ok(adminSource.includes('res.json({ ticket, expiresAt: new Date(expiresAt).toISOString(), pushAddress:'));
+    for (const word of ['`ticket`', '`expiresAt`', '`pushAddress`', '`id`', '`name`', '`address`']) assert.ok(body.includes(word), word);
+    assert.ok(pushSource.includes('return { id: row.id, name: row.name, address:'));
+  });
+
+  it('names the limits the server has', () => {
+    assert.equal(PUSH_TICKET_TTL_MS, 10 * 60 * 1000);
+    assert.ok(body.includes('10 minutes'));
+    assert.equal(MAX_TITLE_LENGTH, 120);
+    assert.ok(body.includes('1 to 120 characters'));
+    assert.ok(pushSource.includes('export const MAX_DASHBOARD_BYTES = 2 * 1024 * 1024;'));
+    assert.ok(body.includes('At most 2 MB'));
+    assert.ok(body.includes(`up to ${MAX_LIMIT}`));
+    assert.ok(body.includes(`more than ${MAX_READS} times`));
+  });
+
+  it('names every refusal code of the push routes and of the screen, and no other', () => {
+    const pushCodes = [...pushSource.slice(pushSource.indexOf('export const PUSH_REFUSALS'), pushSource.indexOf('} as const;')).matchAll(/^\s{2}([a-z_]+): \{ status: (\d+)/gm)].map((m) => ({ code: m[1]!, status: m[2]! }));
+    assert.deepEqual(pushCodes.map((c) => c.code).sort(), ['bad_ticket', 'no_title', 'not_found', 'not_html', 'too_large']);
+    for (const { code, status } of pushCodes) assert.ok(new RegExp(`Status \`${status}\` with code \`${code}\``).test(body), `${status} ${code}`);
+    assert.ok(body.includes(`Status \`403\` with code \`${NO_PERMISSION_ERROR.code}\``));
+
+    const named = new Set([...body.matchAll(/`([a-z]+_[a-z_]+)`/g)].map((m) => m[1]!));
+    const known = new Set<string>([...pushCodes.map((c) => c.code), ...BRIDGE_CODES]);
+    for (const code of named) assert.ok(known.has(code), `the skill names the code ${code}, which nothing sends`);
+    // `failed` has no underscore, so each code of the screen is looked for by its own name.
+    for (const code of BRIDGE_CODES) assert.ok(body.includes(`\`${code}\``), `the skill does not say what ${code} means`);
+  });
+
+  it('holds the script of the live numbers, and it speaks the messages of the screen', () => {
+    const script = skillScript();
+    assert.ok(script.includes(`type: '${DATA_REQUEST}', version: ${BRIDGE_VERSION}, id: id, page: page, filters: filters || {}`));
+    assert.ok(script.includes(`reply.type !== '${DATA_REPLY}'`));
+    assert.ok(script.includes('event.source !== window.top'), 'the dashboard reads a reply of its screen only');
+    assert.ok(script.includes('window.top.postMessage('));
+    for (const part of ['reply.ok', 'reply.rows', 'reply.next', 'reply.code', 'reply.parameter', 'window.FM_SAMPLE_ROWS']) assert.ok(script.includes(part), part);
+    // The script itself keeps the rules of a dashboard file: no network, no eval, no timer.
+    for (const banned of [/\bfetch\(/, /XMLHttpRequest/, /\beval\(/, /new Function/, /setInterval/, /setTimeout/, /localStorage/, /document\.cookie/]) assert.equal(banned.test(script), false, String(banned));
+    // It parses as JavaScript.
+    assert.doesNotThrow(() => new Function(script));
+  });
+
+  it('names the filters the screen passes on, and no data page and no column', () => {
+    for (const filter of FILTER_NAMES) assert.ok(body.includes(`\`${filter}\``), filter);
+    for (const page of DATA_PAGES) assert.equal(new RegExp(`['"\`/]${page.name}['"\`]`).test(body), false, `the skill names the data page ${page.name}`);
+    assert.ok(body.includes("'PAGE-NAME-FROM-THE-LIST'"));
+    const named = new Set<string>(['accountantId', 'agentInstanceId', 'clientId', 'isTest', 'deletedAt', 'timeColumn', 'rowIs', 'expiresAt', 'pushAddress']);
+    const columns = new Set(DATA_PAGES.flatMap((page) => page.columns.map((column) => column.name)).filter((name) => /[A-Z]/.test(name) && !named.has(name)));
+    assert.ok(columns.size > 50);
+    for (const column of columns) assert.equal(new RegExp(`\\b${column}\\b`).test(body), false, `the skill names the column ${column}`);
+  });
+
+  it('tells the rules of a dashboard file, of live numbers and of personal data', () => {
+    for (const rule of [
+      /Everything is inside the file/,
+      /No network/,
+      /No `eval`/,
+      /The `<title>` is the name of the dashboard/,
+      /Read once, when the dashboard loads/,
+      /Set no timer/,
+      /You have no permission for these numbers\./,
+      /Never guess the name of a data page or of a column/,
+      /No personal data/,
+      /Never write into the file a name, a phone number, an email address, an ID number, the text of a message or the name of a file/,
+      /Tell the user the `address`/,
+      /never ask for one/,
+      /Change only dashboards/,
+    ]) {
+      assert.match(body, rule);
+    }
+  });
+
+  it('holds nothing that looks like a ticket, a key, a password, an address of a person or an id of a row', () => {
+    assert.equal(/dp1\.[^\s<]/.test(text), false, 'a push ticket');
+    assert.equal(/sk-[A-Za-z0-9_-]{8,}/.test(text), false, 'an API key');
+    // The only bearer value is the placeholder of the commands.
+    assert.deepEqual([...new Set([...text.matchAll(/Bearer\s+(\S+)/g)].map((m) => m[1]!))], ['TICKET"']);
+    assert.equal(/(password|secret|api[_-]?key|cookie)\s*[:=]\s*\S+/i.test(text), false, 'a credential');
+    const noAddresses = text.replace(/https?:\/\/\S+/g, '').replace(/\/api\/[A-Za-z/-]+/g, '');
+    assert.equal(/[A-Za-z0-9+/_=-]{40,}/.test(noAddresses), false, 'a long opaque value');
+    assert.equal(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(text.replace('"@dashboard.html"', '')), false, 'an email address');
+    assert.equal(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(text), false, 'an id of a row');
+    assert.equal(/[\u0590-\u05FF]/.test(text), false, 'the instructions are English');
+  });
+});

@@ -10,6 +10,8 @@ import { AdminAgents } from './admin/AdminAgents';
 import { AdminAgentType } from './admin/AdminAgentType';
 import { AdminAudit } from './admin/AdminAudit';
 import { AdminCompare } from './admin/AdminCompare';
+import { AdminDashboards } from './admin/AdminDashboards';
+import { AdminDashboardView } from './admin/AdminDashboardView';
 import { AdminLlmCalls } from './admin/AdminLlmCalls';
 import { AdminLlmStages } from './admin/AdminLlmStages';
 import { AdminOverview } from './admin/AdminOverview';
@@ -122,6 +124,7 @@ export function AdminDashboard({ userEmail, userId, onOpenMyWorkspace, onLogout 
 
   const tabLabel: Record<AdminTab, string> = {
     overview: t.tabDashboard,
+    dashboards: t.adminDashboardsTab,
     accountants: t.accountantsLabel,
     agents: t.adminAgentsTitle,
     usage: t.adminUsageTab,
@@ -182,8 +185,8 @@ export function AdminDashboard({ userEmail, userId, onOpenMyWorkspace, onLogout 
         </div>
       </header>
 
-      {/* The agent type screen holds long prompt text, the model comparison screen two answers side by side, and the page of a person a sample of the whole app: they use the whole width (openspec `admin-agent-type-page`, `admin-model-comparison`, `visual-permissions`). */}
-      <main className={`admin-main ${route.screen === 'agentType' || route.screen === 'compare' || route.screen === 'person' ? 'admin-main-wide' : ''}`}>
+      {/* The agent type screen holds long prompt text, the model comparison screen two answers side by side, the page of a person a sample of the whole app, and the screen of a dashboard a whole page: they use the whole width (openspec `admin-agent-type-page`, `admin-model-comparison`, `visual-permissions`, `admin-dashboards`). */}
+      <main className={`admin-main ${route.screen === 'agentType' || route.screen === 'compare' || route.screen === 'person' || route.screen === 'dashboard' ? 'admin-main-wide' : ''}`}>
         {/* A held model provider (openspec `llm-provider-outage`): red bar on every admin page, hidden otherwise. */}
         <OutageBar />
         {tabs.length > 0 && (
@@ -219,6 +222,10 @@ export function AdminDashboard({ userEmail, userId, onOpenMyWorkspace, onLogout 
         {allowed && (
           <>
         {route.screen === 'overview' && accountants && <AdminOverview accountants={accountants} />}
+
+        {route.screen === 'dashboards' && <AdminDashboards onOpen={(id) => navigate({ screen: 'dashboard', id })} />}
+        {/* The key makes a new screen for another dashboard: its frame and its data bridge never serve two dashboards. */}
+        {route.screen === 'dashboard' && <AdminDashboardView key={route.id} id={route.id} onBack={() => navigate({ screen: 'dashboards' })} />}
 
         {route.screen === 'accountants' && rows && (
           <AccountantsTable

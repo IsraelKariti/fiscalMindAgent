@@ -26,6 +26,8 @@ export interface SampleState {
   hover: (key: string | null) => void;
   /** The permission under keyboard focus; null when the focus left it. */
   focus: (key: string | null) => void;
+  /** The fictional page the screen of a dashboard shows in the sample: the sample asks the server for no page (openspec `admin-dashboards`). */
+  dashboardPage?: string;
   /** A screen of the account says which of its tabs is open (the permission of the tab), or null when it closes. */
   openTab: (permission: string | null) => void;
 }

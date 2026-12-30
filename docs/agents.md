@@ -1708,6 +1708,19 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
   fails for a route behind a `data.*` key that is not a GET. The skill a
   person gives to his assistant is `skills/fiscalmind-analysis-data/`
   (`npm run pack:skill`).
+- **The dashboards** (openspec `admin-dashboards`, `docs/dashboards.md`):
+  HTML files the admins push, stored as data (`dashboards`, migration 120).
+  Four rows: `screen.dashboards` (the tab, the cards and every dashboard),
+  and the actions `dashboards.create` (push a new one), `dashboards.edit`
+  (replace the file of any dashboard and read its stored file) and
+  `dashboards.delete` (delete any dashboard); each action needs
+  `screen.dashboards`. No migration gives a row to anyone, so only full
+  admins see the tab until a row is switched on. The push routes
+  (`/api/dashboard-push`) are not `/admin` routes: they are guarded by a
+  short push ticket (`requirePushTicket('<key>')`, `src/api/dashboardPush.ts`),
+  which loads the person's rows on every request like the cookie guards.
+  A dashboard reads live numbers only from the data pages for analysis,
+  with the `data.*` rows of the person who is looking.
 - **Every admin route starts with a guard** of `src/api/requireAdmin.ts`:
   `requirePermission('<key>', ...)` (a full admin passes; a limited admin
   passes with any one of the keys), `requireAnyAdmin`, or `requireFullAdmin`.

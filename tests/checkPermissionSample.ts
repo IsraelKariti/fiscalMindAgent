@@ -414,6 +414,51 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
   await account.page.close();
 }
 
+/**
+ * The dashboards on the page of a person (openspec `admin-dashboards`): the tab,
+ * the copy control above the cards and the delete control above a dashboard are
+ * each a part the admin can press, and an action goes on with its tab.
+ */
+async function checkDashboardsOnPersonPage(browser: Browser, origin: string): Promise<void> {
+  console.log('person page: the dashboards');
+  const { page, saves } = await openPersonPage(browser, origin, 'full', []);
+  const frame = page.frameLocator('iframe.perm-sample-frame');
+  const nameOf = (key: string) => PERMISSIONS.find((row) => row.key === key)!.nameHe;
+  const barNames = (key: string) =>
+    page
+      .locator('.perm-sample-bar-name', { hasText: nameOf(key) })
+      .waitFor({ timeout: 8000 })
+      .catch(() => fail(`person page: the bar does not name ${key} after the press`));
+  const sameSet = (got: string[] | undefined, want: string[]) => got !== undefined && got.length === want.length && want.every((key) => got.includes(key));
+
+  // The tab is a place: a press opens it, and the bar names its permission.
+  await press(frame.locator('[data-permission="screen.dashboards"] > *').first());
+  await barNames('screen.dashboards');
+  await frame.locator('.dashboard-card').first().waitFor({ timeout: 8000 }).catch(() => fail('person page: the dashboards tab of the sample shows no card'));
+  if ((await frame.locator('.dashboard-card').count()) !== 3) fail('person page: the dashboards tab of the sample does not show its three fictional dashboards');
+
+  // The copy control of a new dashboard: the bar gives it together with the tab.
+  await press(frame.locator('[data-permission="dashboards.create"] > *').first());
+  await barNames('dashboards.create');
+  if (saves.length > 0) fail(`person page: a press on the copy control of the dashboards changed access: ${JSON.stringify(saves.at(-1))}`);
+  await page.locator('.perm-sample-bar button').click();
+  await page.waitForTimeout(400);
+  if (!sameSet(saves.at(-1)?.permissions, ['screen.dashboards', 'dashboards.create'])) fail(`person page: the bar button on "create a dashboard" saved ${JSON.stringify(saves.at(-1))}`);
+
+  // A card opens the fictional dashboard. Its delete control is a part, and a press deletes nothing.
+  await press(frame.locator('.dashboard-card').first());
+  await frame.locator('iframe.dashboard-frame').waitFor({ timeout: 8000 }).catch(() => fail('person page: a card of the sample does not open its dashboard'));
+  if ((await frame.locator('iframe.dashboard-frame').getAttribute('src')) !== null) fail('person page: the frame of the fictional dashboard asks the server for a page');
+  await press(frame.locator('[data-permission="dashboards.delete"] > *').first());
+  await barNames('dashboards.delete');
+  if ((await frame.locator('.modal').count()) > 0) fail('person page: pressing "delete" in the sample opened the dialog of the real button');
+  await press(frame.locator('[data-permission="dashboards.edit"] > *').first());
+  await barNames('dashboards.edit');
+  if (saves.length !== 1) fail(`person page: a press on a control of a dashboard changed access: ${JSON.stringify(saves.at(-1))}`);
+  if (shots) await page.screenshot({ path: join(shots, 'person-page-dashboards.png'), fullPage: true });
+  await page.close();
+}
+
 async function main(): Promise<void> {
   if (!flag('--no-build')) {
     console.log('building the web app');
@@ -431,6 +476,7 @@ async function main(): Promise<void> {
   try {
     if (!flag('--page-only')) await walkSample(browser, origin);
     if (!group) await checkPersonPage(browser, origin);
+    if (!group) await checkDashboardsOnPersonPage(browser, origin);
   } catch (error) {
     // A step that never came: with --shots, a picture of every open page says where it stopped.
     if (shots) {

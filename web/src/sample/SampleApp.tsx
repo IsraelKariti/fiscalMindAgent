@@ -6,6 +6,7 @@ import { setSampleCatalog } from './sampleCatalog';
 import { SampleContext, type SampleState } from './sampleContext';
 import { placeOf, readPageMessage, SAMPLE_ACCOUNT_EMAIL, sideOfHash, trustedSender, type FrameMessage } from './sampleMessages';
 import { SAMPLE_VIEWER } from './fixtures/people';
+import { SAMPLE_DASHBOARD_PAGE } from './fixtures/dashboards';
 
 /** A set that holds every permission: the sample shows the app as an admin who holds them all. */
 class EveryPermission extends Set<string> {
@@ -140,6 +141,7 @@ export function SampleApp() {
   const state = useMemo<SampleState>(() => {
     return {
       ...shown,
+      dashboardPage: SAMPLE_DASHBOARD_PAGE,
       pick: (key) => post({ type: 'fm-sample-pick', key }),
       hover: (key) => point({ pointer: key }),
       focus: (key) => point({ focus: key }),

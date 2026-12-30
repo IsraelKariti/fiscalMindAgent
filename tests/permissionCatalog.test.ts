@@ -28,11 +28,11 @@ const keysBetween = (file: string, from: string, to: string): string[] => {
 };
 
 describe('the permission catalog', () => {
-  it('has the 95 rows of the spec, each key once', () => {
-    assert.equal(PERMISSIONS.length, 95);
-    assert.equal(new Set(PERMISSION_KEYS).size, 95);
+  it('has the 99 rows of the spec, each key once', () => {
+    assert.equal(PERMISSIONS.length, 99);
+    assert.equal(new Set(PERMISSION_KEYS).size, 99);
     const count = (group: string): number => PERMISSIONS.filter((p) => p.group === group).length;
-    assert.deepEqual([count('screen'), count('view_as'), count('see'), count('data'), count('workspace'), count('action')], [15, 1, 21, 4, 17, 37]);
+    assert.deepEqual([count('screen'), count('view_as'), count('see'), count('data'), count('workspace'), count('action')], [16, 1, 21, 4, 17, 40]);
   });
 
   it('gives the analysis data rows no row they need: each stands alone, and opens no screen', () => {
@@ -148,18 +148,19 @@ describe('brokenRequires', () => {
 
 describe('the shortcut "sees everything, changes nothing"', () => {
   it('is every screen, "view as", every reading row and every analysis data row, and no action', () => {
-    assert.equal(PRESET_SEES_EVERYTHING.length, 41);
+    assert.equal(PRESET_SEES_EVERYTHING.length, 42);
     for (const key of PRESET_SEES_EVERYTHING) assert.ok(['screen', 'view_as', 'see', 'data'].includes(permissionRow(key)!.group), key);
     for (const p of PERMISSIONS.filter((row) => row.group === 'data')) assert.ok(PRESET_SEES_EVERYTHING.includes(p.key), p.key);
     assert.deepEqual(brokenRequires(PRESET_SEES_EVERYTHING), []);
   });
 
-  it('is what migrations 117 and 118 give: the read-only admin of 117, then the analysis data rows of 118', () => {
+  it('is what migrations 117 and 118 give, and the dashboards screen that came later and no migration gives', () => {
     const from117 = keysBetween('117_user_permissions.sql', 'unnest(ARRAY[', ']) AS p');
     const from118 = keysBetween('118_analysis_data_permissions.sql', 'unnest(ARRAY[', ']) AS p');
     assert.equal(from117.length, 37);
     assert.deepEqual(from118, ['data.usage', 'data.clients', 'data.documents', 'data.downloads']);
-    assert.deepEqual([...from117, ...from118], [...PRESET_SEES_EVERYTHING]);
+    // `screen.dashboards` (openspec `admin-dashboards`) is part of the shortcut, and no migration gave it to anyone.
+    assert.deepEqual([...from117, ...from118], PRESET_SEES_EVERYTHING.filter((key) => key !== 'screen.dashboards'));
   });
 
   it('migration 118 gives the new rows to a person who holds exactly the 37 rows of migration 117', () => {

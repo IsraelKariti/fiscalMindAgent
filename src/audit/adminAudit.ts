@@ -45,6 +45,12 @@ const KNOWN_ROUTES: Record<string, { action: `admin.${string}`; severity: AuditS
   'PUT /admin/accountants/:userId/anthropic-keys/:slot': { action: 'admin.anthropic_key_saved', severity: 'warning' },
   'DELETE /admin/accountants/:userId/anthropic-keys/:slot': { action: 'admin.anthropic_key_removed', severity: 'warning' },
   'POST /admin/accountants/:userId/anthropic-keys/:slot/check': { action: 'admin.anthropic_key_checked', severity: 'info' },
+  // The dashboards the admins push (openspec `admin-dashboards`). The handlers name the dashboard as the target and add
+  // its name and the size of its file; the file itself is never written here (dashboardPush.ts takes it out of the body).
+  'POST /dashboard-push': { action: 'admin.dashboard_created', severity: 'info' },
+  'PUT /dashboard-push/:id': { action: 'admin.dashboard_replaced', severity: 'info' },
+  'DELETE /admin/dashboards/:id': { action: 'admin.dashboard_deleted', severity: 'info' },
+  'POST /admin/dashboards/push-ticket': { action: 'admin.dashboard_push_ticket_given', severity: 'info' },
 };
 
 const AUDIT_SEVERITIES: ReadonlySet<unknown> = new Set<AuditSeverity>(['info', 'warning', 'critical']);
@@ -53,6 +59,18 @@ function auditTargetOf(value: unknown): { type: string; id: string } | null {
   if (typeof value !== 'object' || value === null) return null;
   const { type, id } = value as { type?: unknown; id?: unknown };
   return typeof type === 'string' && typeof id === 'string' ? { type, id } : null;
+}
+
+/**
+ * The route of a request as the list above names it: the Express pattern, with
+ * the path a router of its own is mounted at before it (`/dashboard-push`).
+ * The admin routes sit on the API router itself, so theirs is the pattern alone.
+ */
+function routePathOf(req: Request): string {
+  const pattern: string | undefined = req.route?.path;
+  if (pattern === undefined) return req.path;
+  const mount = (req.baseUrl ?? '').replace(/^\/api(?=\/|$)/, '');
+  return mount === '' ? pattern : `${mount}${pattern === '/' ? '' : pattern}`;
 }
 
 /**
@@ -67,7 +85,7 @@ function auditTargetOf(value: unknown): { type: string; id: string } | null {
 export function auditAdminMutation(req: Request, res: Response): void {
   if (!MUTATING_METHODS.has(req.method)) return;
   res.on('finish', () => {
-    const routePath = req.route?.path ?? req.path;
+    const routePath = routePathOf(req);
     const key = `${req.method} ${routePath}`;
     const known = KNOWN_ROUTES[key];
     const succeeded = res.statusCode < 400;

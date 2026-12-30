@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { ADMIN_TABS, AGENT_TYPE_TABS, checkHash, documentHash, firstAllowedTab, functionHash, judgmentHash, parseHash, routeHash, screenPermission, sectionHash, stageHash, tabOf, toolHash } from '../web/src/components/admin/routePaths.js';
+import { ADMIN_TABS, AGENT_TYPE_TABS, checkHash, dashboardHash, documentHash, firstAllowedTab, functionHash, judgmentHash, parseHash, routeHash, screenPermission, sectionHash, stageHash, tabOf, toolHash } from '../web/src/components/admin/routePaths.js';
 import { PERMISSIONS } from '../src/api/permissions/catalog.js';
 
 // openspec `agent-type-model-settings`: the open tab of the agent type screen is part of the address.
@@ -206,6 +206,29 @@ test('the page of one person has its own address, under the permissions tab', ()
   assert.deepEqual(parseHash(`#/permissions/${userId}`), { screen: 'person', userId });
   assert.equal(tabOf({ screen: 'person', userId }), 'permissions');
   assert.equal(screenPermission({ screen: 'person', userId }), 'screen.permissions');
+});
+
+// openspec `admin-dashboards`: the dashboards tab and the screen of one dashboard have their own addresses.
+
+test('the dashboards tab has its own address', () => {
+  assert.equal(routeHash({ screen: 'dashboards' }), '#/dashboards');
+  assert.deepEqual(parseHash('#/dashboards'), { screen: 'dashboards' });
+  assert.deepEqual(parseHash('#/dashboards/'), { screen: 'dashboards' });
+  assert.equal(screenPermission({ screen: 'dashboards' }), 'screen.dashboards');
+});
+
+test('the screen of one dashboard has its own address, under the dashboards tab', () => {
+  const id = '3f0c1c5e-6a0e-4c58-9d55-0b9d8c0f2a11';
+  assert.equal(routeHash({ screen: 'dashboard', id }), `#/dashboards/${id}`);
+  assert.equal(dashboardHash(id), `#/dashboards/${id}`);
+  assert.deepEqual(parseHash(`#/dashboards/${id}`), { screen: 'dashboard', id });
+  assert.equal(tabOf({ screen: 'dashboard', id }), 'dashboards');
+  assert.equal(screenPermission({ screen: 'dashboard', id }), 'screen.dashboards');
+});
+
+test('the dashboards tab is the second tab of the panel', () => {
+  assert.deepEqual(ADMIN_TABS.slice(0, 3).map((entry) => entry.tab), ['overview', 'dashboards', 'accountants']);
+  assert.equal(firstAllowedTab((key) => key === 'screen.dashboards' || key === 'screen.settings'), 'dashboards');
 });
 
 test('every screen permission of the list opens exactly one tab, and every tab has one', () => {

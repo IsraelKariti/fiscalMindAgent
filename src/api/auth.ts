@@ -15,6 +15,10 @@ import { viewAsPermissionFor } from './permissions/viewAsMap.js';
 import { evaluateImpersonationCookie, type ImpersonationCookieState } from './impersonationCookie.js';
 import { verifyMondayLinkToken } from './mondayAuth.js';
 import { READ_ONLY_ERROR, viewerMayRequest } from './viewerAccess.js';
+import { readSessionCookieValue, sessionCookieValue, sign, timingSafeEqual, SESSION_TTL_MS } from './sessionSignature.js';
+
+// The signed value of a session cookie for a user. Re-exported for the database tests of the access rules.
+export { sessionCookieValue };
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -54,7 +58,6 @@ declare global {
 const SESSION_COOKIE = 'fm_session';
 const STATE_COOKIE = 'fm_oauth_state';
 const IMPERSONATION_COOKIE = 'fm_impersonate';
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const STATE_TTL_MS = 10 * 60 * 1000;
 // Sliding idle timeout: user activity re-issues the cookie with a fresh expiry
 // (see requireAuth); it ends only after this long with none. Lower
@@ -65,17 +68,7 @@ const IMPERSONATION_IDLE_MS = env.IMPERSONATION_IDLE_MINUTES * 60 * 1000;
 // the workspace) rather than "never started".
 const IMPERSONATION_COOKIE_MAX_AGE_MS = IMPERSONATION_IDLE_MS + 7 * 24 * 60 * 60 * 1000;
 
-// Signs every auth cookie. Production must set it explicitly — a random
-// per-process fallback would silently log everyone out on each restart and
-// break the moment a second replica runs — so fail startup instead.
-const sessionSecret = ((): string => {
-  if (env.DASHBOARD_SESSION_SECRET) return env.DASHBOARD_SESSION_SECRET;
-  if (env.NODE_ENV === 'production') {
-    throw new Error('DASHBOARD_SESSION_SECRET must be set in production (random string, min 16 chars).');
-  }
-  logger.warn('DASHBOARD_SESSION_SECRET is not set — using a random per-process secret; sessions reset on every restart');
-  return crypto.randomBytes(32).toString('hex');
-})();
+// Every auth cookie is signed with the session secret of sessionSignature.ts.
 
 const IDENTITY_SCOPES = ['openid', 'email', 'profile'];
 
@@ -88,17 +81,6 @@ function createLoginOAuthClient(): OAuth2Client {
     throw new Error('Google sign-in is not configured (set GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET).');
   }
   return new OAuth2Client(env.GOOGLE_OAUTH_CLIENT_ID, env.GOOGLE_OAUTH_CLIENT_SECRET, loginRedirectUri());
-}
-
-function sign(payload: string): string {
-  return crypto.createHmac('sha256', sessionSecret).update(payload).digest('hex');
-}
-
-function timingSafeEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 /**
@@ -179,18 +161,7 @@ function readCookie(req: Request, name: string): string | null {
 /** Session cookie format: <userId>.<expiresAtMs>.<hmac of "userId.expiresAtMs">. */
 function sessionUserId(req: Request): string | null {
   const cookie = readCookie(req, SESSION_COOKIE);
-  if (!cookie) return null;
-  const [userId, expiresAt, signature] = cookie.split('.');
-  if (!userId || !expiresAt || !signature) return null;
-  if (!/^\d+$/.test(expiresAt) || Number(expiresAt) < Date.now()) return null;
-  if (!timingSafeEqual(signature, sign(`${userId}.${expiresAt}`))) return null;
-  return userId;
-}
-
-/** The signed value of a session cookie for a user. Exported for the database tests of the access rules. */
-export function sessionCookieValue(userId: string): string {
-  const expiresAt = String(Date.now() + SESSION_TTL_MS);
-  return `${userId}.${expiresAt}.${sign(`${userId}.${expiresAt}`)}`;
+  return cookie ? readSessionCookieValue(cookie) : null;
 }
 
 function setSessionCookie(res: Response, userId: string): void {

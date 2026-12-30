@@ -74,6 +74,15 @@ import {
 } from './admin.js';
 import { adminAddPerson, adminGetPermissionCatalog, adminSetPermissions } from './adminAccess.js';
 import { adminListAnalysisData, adminReadAnalysisData } from './analysisDataAdmin.js';
+import {
+  adminDeleteDashboard,
+  adminGetDashboard,
+  adminGiveDashboardPushTicket,
+  adminListDashboards,
+  adminServeDashboardFrame,
+  adminServeDashboardPage,
+} from './dashboardsAdmin.js';
+import { dashboardPushRouter } from './dashboardPush.js';
 import { filesRowWhenBySee, oneClientWhenBySee, requireAnyAdmin, requireFullAdmin, requirePermission } from './requireAdmin.js';
 import { adminListPeople } from './peopleAdmin.js';
 import { adminGetQuestionForms, adminSetQuestionForm } from './questionFormsAdmin.js';
@@ -164,6 +173,10 @@ apiRouter.get('/me', wrap(me));
 // sessionToken (Bearer header), not the session cookie, so they mount before
 // requireAuth.
 apiRouter.use('/monday', mondayRouter);
+// The push routes of the dashboards (openspec `admin-dashboards`): called by a command on an admin's machine with a
+// short push ticket, not the session cookie, so they mount before requireAuth too. Each has its own guard
+// (requirePushTicket), which checks the permission of the owner of the ticket on every request.
+apiRouter.use('/dashboard-push', dashboardPushRouter);
 
 apiRouter.use(requireAuth);
 // The limited admin under a view-as session (openspec `granular-permissions`):
@@ -232,6 +245,15 @@ apiRouter.get('/admin/analysis-data/documents', wrap(requirePermission('data.doc
 apiRouter.get('/admin/analysis-data/document-events', wrap(requirePermission('data.documents')), wrap(adminReadAnalysisData('document-events')));
 apiRouter.get('/admin/analysis-data/files', wrap(requirePermission('data.documents')), wrap(adminReadAnalysisData('files')));
 apiRouter.get('/admin/analysis-data/website-downloads', wrap(requirePermission('data.downloads')), wrap(adminReadAnalysisData('website-downloads')));
+// The dashboards the admins push (openspec `admin-dashboards`). A dashboard is an HTML file stored as data. The cards
+// and the page are behind the screen row; the page is served sandboxed and to a frame only (dashboardsAdmin.ts). The
+// file itself arrives through /dashboard-push above, with the ticket this route gives.
+apiRouter.get('/admin/dashboards', wrap(requirePermission('screen.dashboards')), wrap(adminListDashboards));
+apiRouter.post('/admin/dashboards/push-ticket', wrap(requirePermission('dashboards.create', 'dashboards.edit')), adminGiveDashboardPushTicket);
+apiRouter.get('/admin/dashboards/:id', wrap(requirePermission('screen.dashboards')), wrap(adminGetDashboard));
+apiRouter.get('/admin/dashboards/:id/frame', wrap(requirePermission('screen.dashboards')), adminServeDashboardFrame);
+apiRouter.get('/admin/dashboards/:id/page', wrap(requirePermission('screen.dashboards')), wrap(adminServeDashboardPage));
+apiRouter.delete('/admin/dashboards/:id', wrap(requirePermission('dashboards.delete')), wrap(adminDeleteDashboard));
 apiRouter.get('/admin/whitelist', wrap(requirePermission('screen.accountants', 'screen.overview', 'screen.agent_types', 'screen.usage', 'screen.llm_calls')), wrap(adminListWhitelist));
 apiRouter.post('/admin/whitelist', wrap(requirePermission('accountants.add')), wrap(adminAddToWhitelist));
 apiRouter.patch('/admin/whitelist/:email', wrap(requirePermission('accountants.rename')), wrap(adminSetWhitelistHebrewName));

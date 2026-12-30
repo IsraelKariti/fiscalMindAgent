@@ -423,7 +423,7 @@ const he = {
   personUndrawn: {
     dataTitle: 'הרשאות ניתוח',
     dataIntro:
-      'להרשאות האלה אין מסך. מי שמחזיק בהן יכול לבקש מהשרת טבלאות של נתונים, ישירות מהדפדפן שלו. כך עובד גם עוזר AI בדפדפן, כמו Claude: הוא שולח בקשות בשם האדם, ומקבל רק את מה שהאדם רשאי לקבל. הטבלאות מחזירות מזהים, מצבים, תאריכים ומספרים. הן אף פעם לא מחזירות שם, טלפון, אימייל, תוכן של הודעה או שם של קובץ. הן לקריאה בלבד: אי אפשר לשנות דרכן דבר.',
+      'להרשאות האלה אין מסך. מי שמחזיק בהן יכול לבקש מהשרת טבלאות של נתונים, ישירות מהדפדפן שלו. כך עובד גם עוזר AI בדפדפן, כמו Claude: הוא שולח בקשות בשם האדם, ומקבל רק את מה שהאדם רשאי לקבל. הטבלאות מחזירות מזהים, מצבים, תאריכים ומספרים. הן אף פעם לא מחזירות שם, טלפון, אימייל, תוכן של הודעה או שם של קובץ. הן לקריאה בלבד: אי אפשר לשנות דרכן דבר. ההרשאות האלה פותחות גם את המספרים החיים בדשבורדים: דשבורד מציג לאדם רק מספרים מטבלה שיש לו הרשאה אליה, ובשאר החלקים כתוב שאין לו הרשאה.',
     dataWarning:
       'שימו לב: גם בלי שמות, זה לא אנונימי. מזהה של לקוח יחד עם התאריכים והמסמכים שלו מתאר אדם אחד. מי שמחזיק גם בהרשאה שמראה שמות, למשל מסך רואי החשבון, יכול לדעת מי הלקוח.',
     otherTitle: 'הרשאות אחרות',
@@ -1554,6 +1554,26 @@ const he = {
   versionsLoadFailed: 'טעינת נתוני הגרסאות נכשלה.',
   versionsEmpty: 'אין עדיין קריאות LLM לסינון שנבחר.',
 
+  // Admin dashboards (#/dashboards, openspec `admin-dashboards`)
+  adminDashboardsTab: 'דשבורדים',
+  dashboardsTitle: 'דשבורדים',
+  dashboardsIntro: 'דשבורדים שמנהלים בנו עם Claude Code והעלו לפלטפורמה. לחיצה על כרטיס פותחת את הדשבורד.',
+  dashboardsEmpty: 'עדיין אין דשבורדים. דשבורד נבנה עם Claude Code במחשב של המנהל, ונשלח משם לפלטפורמה.',
+  dashboardsLoadFailed: 'טעינת הדשבורדים נכשלה.',
+  dashboardsCopyNew: 'העתקת בקשה ל-Claude Code: דשבורד חדש',
+  dashboardCreatedBy: 'יוצר',
+  dashboardCreatedAt: 'נוצר',
+  dashboardUpdatedAt: 'שונה לאחרונה',
+  dashboardBack: 'חזרה לדשבורדים',
+  dashboardNotFound: 'הדשבורד לא נמצא. ייתכן שנמחק.',
+  // The load failure of one dashboard uses `dashboardLoadFailed` above (the same words).
+  dashboardCopyEdit: 'העתקת בקשה ל-Claude Code: שינוי הדשבורד',
+  dashboardDelete: 'מחיקה',
+  dashboardDeleteTitle: 'למחוק את הדשבורד?',
+  dashboardDeleteNote: (name: string) => `הדשבורד "${name}" יימחק לכל המנהלים. אי אפשר לשחזר אותו מהפלטפורמה.`,
+  dashboardDeleteFailed: 'מחיקת הדשבורד נכשלה.',
+  dashboardNumbersReadAt: (time: string) => `המספרים נקראו ב-${time}. הם לא מתעדכנים מעצמם: רענון של הדף קורא אותם מחדש.`,
+  dashboardFrameTitle: 'הדשבורד',
   // AdminFallbacks (openspec `fallbacks-dashboard`)
   adminFallbacksTab: 'נפילות לגיבוי',
   fallbacksIntro: 'לכל מודל: כמה מהקריאות שכוונו אליו נכשלו ועברו למודל הגיבוי של השלב.',

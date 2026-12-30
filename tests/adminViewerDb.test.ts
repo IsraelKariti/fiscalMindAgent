@@ -800,8 +800,8 @@ describe('the admin permissions (DB)', { skip: enabled ? false : 'run with `npm 
     test('the list of permissions is served for the person page', async () => {
       const answer = await run([adminAccess.adminGetPermissionCatalog], { realUserId: full, userId: full, method: 'GET' });
       const body = answer.body as unknown as { permissions: unknown[]; sections: unknown[]; preset: string[] };
-      assert.equal(body.permissions.length, 95);
-      assert.equal(body.preset.length, 41);
+      assert.equal(body.permissions.length, 99);
+      assert.equal(body.preset.length, 42);
       assert.ok(body.sections.length > 10);
     });
 

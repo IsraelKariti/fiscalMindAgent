@@ -34,6 +34,9 @@ const QuerySchema = z
   })
   .strict();
 
+/** The parameters a data page accepts, by name. The dashboard screen passes on these and no other (web: dashboardBridge.ts). */
+export const PAGE_PARAMETERS: readonly string[] = Object.keys(QuerySchema.shape);
+
 /** Where the next reply starts: the exact date of the last row (with microseconds, as text) and the value that tells rows of the same moment apart. */
 export interface After {
   time: string;

@@ -105,6 +105,8 @@ test('the place of every admin address is the permission of its tab', () => {
     [{ screen: 'twilio' }, 'screen.twilio'],
     [{ screen: 'versions' }, 'screen.versions'],
     [{ screen: 'fallbacks' }, 'screen.fallbacks'],
+    [{ screen: 'dashboards' }, 'screen.dashboards'],
+    [{ screen: 'dashboard', id: 'd1' }, 'screen.dashboards'],
     [{ screen: 'audit' }, 'screen.audit'],
     [{ screen: 'review' }, 'screen.review'],
     [{ screen: 'llmCalls' }, 'screen.llm_calls'],

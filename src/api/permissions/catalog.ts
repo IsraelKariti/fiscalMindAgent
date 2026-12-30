@@ -45,6 +45,7 @@ export const PERMISSION_SECTIONS = [
   { id: 'ws_clients', titleHe: 'פעולות על לקוחות, בחשבון של רואה חשבון' },
   { id: 'ws_conversation', titleHe: 'פעולות בשיחה, בחשבון של רואה חשבון' },
   { id: 'ws_settings', titleHe: 'שינוי הגדרות, בחשבון של רואה חשבון' },
+  { id: 'act_dashboards', titleHe: 'פעולות במסך הדשבורדים' },
   { id: 'act_accountants', titleHe: 'פעולות במסך רואי החשבון' },
   { id: 'act_agents', titleHe: 'פעולות על סוכן של רואה חשבון' },
   { id: 'act_keys', titleHe: 'מפתחות Anthropic של רואה חשבון' },
@@ -59,6 +60,7 @@ export const PERMISSION_SECTIONS = [
 ] as const;
 
 const ACC = ['screen.accountants'] as const;
+const DASHBOARDS = ['screen.dashboards'] as const;
 const START = ['view_as.start'] as const;
 const CLIENTS = ['see.clients'] as const;
 const CONVERSATION = ['see.conversation'] as const;
@@ -78,6 +80,7 @@ function row(
 export const PERMISSIONS: readonly PermissionRow[] = [
   // ── The admin screens ──
   row('screen.overview', 'screen', 'screens', [], 'מסך הסקירה', 'רואה את מסך הסקירה: המספרים של כל הפלטפורמה.'),
+  row('screen.dashboards', 'screen', 'screens', [], 'מסך הדשבורדים', 'רואה את לשונית הדשבורדים ופותח כל דשבורד. רואה כל מה שיוצר הדשבורד כתב בו. מספרים חיים מוצגים לו רק אם יש לו גם הרשאת הניתוח המתאימה.'),
   row('screen.accountants', 'screen', 'screens', [], 'מסך רואי החשבון', 'רואה את רשימת רואי החשבון, את הדף של כל רואה חשבון ואת הדף של כל סוכן שלו.'),
   row('screen.agent_types', 'screen', 'screens', [], 'מסך סוגי הסוכנים', 'רואה את ההנחיות, המשתנים, הכלים, המסמכים, השלבים, בדיקות הקוד, השופט, המודלים והטפסים של כל סוג סוכן.'),
   row('screen.usage', 'screen', 'screens', [], 'מסך העלויות והשימוש', 'רואה את העלויות ואת השימוש במודלים.'),
@@ -145,6 +148,10 @@ export const PERMISSIONS: readonly PermissionRow[] = [
   row('ws.staff.edit', 'workspace', 'ws_settings', ['see.settings_staff'], 'הוספה והסרה של אנשי צוות', 'מוסיף ומסיר אנשי צוות של רואה החשבון.'),
 
   // ── Actions of the admin dashboard ──
+  // The dashboards the admins push (openspec `admin-dashboards`): each action covers every dashboard, whoever created it.
+  row('dashboards.create', 'action', 'act_dashboards', DASHBOARDS, 'העלאת דשבורד חדש', 'מעלה דשבורד חדש: קובץ HTML שנבנה עם Claude Code. הדשבורד מוצג לכל מי שרואה את מסך הדשבורדים.'),
+  row('dashboards.edit', 'action', 'act_dashboards', DASHBOARDS, 'החלפת דשבורד קיים', 'מחליף את הקובץ של כל דשבורד, גם של אדם אחר, ומוריד את הקובץ השמור שלו.'),
+  row('dashboards.delete', 'action', 'act_dashboards', DASHBOARDS, 'מחיקת דשבורד', 'מוחק כל דשבורד, גם של אדם אחר.'),
   row('accountants.add', 'action', 'act_accountants', ACC, 'הוספת רואה חשבון', 'מוסיף רואה חשבון לרשימה ומפעיל את החשבון שלו.'),
   row('accountants.rename', 'action', 'act_accountants', ACC, 'שינוי השם בעברית', 'משנה את השם בעברית של רואה חשבון.'),
   row('accountants.deactivate', 'action', 'act_accountants', ACC, 'ביטול גישה של רואה חשבון', 'מבטל את הגישה של רואה חשבון. הנתונים שלו נשארים.'),

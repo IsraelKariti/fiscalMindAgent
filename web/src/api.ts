@@ -910,6 +910,22 @@ export interface SiteAccessReply {
   routes: SiteRoute[];
 }
 
+/**
+ * One dashboard of the dashboards tab (openspec `admin-dashboards`): what its
+ * card shows. The file of a dashboard is never in a JSON reply: the screen
+ * shows it in a frame (`adminDashboardFrameUrl`).
+ */
+export interface DashboardCard {
+  id: string;
+  name: string;
+  description: string | null;
+  sizeBytes: number;
+  /** The original creator: his name, or his email address when he has none. */
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** The admin fallbacks page (GET /admin/llm-fallbacks, openspec `fallbacks-dashboard`). */
 export type FallbackDays = 7 | 30 | 90 | null;
 
@@ -2283,6 +2299,25 @@ export const api = {
     return request<VersionCostReply>(`/admin/version-cost${q ? `?${q}` : ''}`);
   },
   adminGetLlmFallbacks: (days: FallbackDays) => request<FallbacksReply>(`/admin/llm-fallbacks${days ? `?days=${days}` : ''}`),
+  // The dashboards the admins push (openspec `admin-dashboards`).
+  adminListDashboards: () => request<{ dashboards: DashboardCard[] }>('/admin/dashboards'),
+  adminGetDashboard: (id: string) => request<{ dashboard: DashboardCard }>(`/admin/dashboards/${encodeURIComponent(id)}`),
+  adminDeleteDashboard: (id: string) => request<{ ok: true }>(`/admin/dashboards/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** The wrapper page the screen of a dashboard puts in its frame; the wrapper holds the sandboxed page of the dashboard. */
+  adminDashboardFrameUrl: (id: string) => `${transport.basePath}/admin/dashboards/${encodeURIComponent(id)}/frame`,
+  /**
+   * One read of a data page for analysis for the dashboard on the screen
+   * (dashboardBridge.ts builds the address). A refusal of the server is an
+   * answer here, not an error: the dashboard gets its code.
+   */
+  adminReadDataPageForDashboard: async (address: string): Promise<{ status: number; body: unknown }> => {
+    try {
+      return { status: 200, body: await request<unknown>(address) };
+    } catch (err) {
+      if (err instanceof ApiError) return { status: err.status, body: err.data ?? { code: err.code } };
+      throw err;
+    }
+  },
   adminSiteAccess: () => request<SiteAccessReply>('/admin/site-access'),
   /** Sets one site's outbound route; applies from its next login. Refused (400) for "proxy" when the site has no proxy. */
   adminSetSiteRoute: (provider: string, route: FetchRoute) =>

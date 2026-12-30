@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { parseHash, routeHash, type AdminRoute } from './routePaths';
 
-export { ADMIN_TABS, firstAllowedTab, screenPermission, tabOf, AGENT_TYPE_TABS, checkHash, documentHash, functionHash, judgmentHash, parseHash, routeHash, sectionHash, stageHash, toolHash } from './routePaths';
+export { ADMIN_TABS, firstAllowedTab, screenPermission, tabOf, AGENT_TYPE_TABS, checkHash, dashboardHash, documentHash, functionHash, judgmentHash, parseHash, routeHash, sectionHash, stageHash, toolHash } from './routePaths';
 export type { AdminRoute, AdminTab, AgentTypeTab } from './routePaths';
 
 export function useAdminRoute(): [AdminRoute, (route: AdminRoute) => void] {

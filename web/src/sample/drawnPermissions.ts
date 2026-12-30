@@ -17,6 +17,7 @@
 // address).
 import { ACCOUNTANTS_DRAWN } from './drawn/accountants.js';
 import { OVERVIEW_DRAWN } from './drawn/overview.js';
+import { DASHBOARDS_DRAWN } from './drawn/dashboards.js';
 import { AGENT_TYPES_DRAWN } from './drawn/agentTypes.js';
 import { MONITORING_DRAWN } from './drawn/monitoring.js';
 import { LLM_DRAWN } from './drawn/llm.js';
@@ -32,6 +33,7 @@ export type { DrawnPermission } from './drawn/types.js';
 export const DRAWN_GROUPS: Readonly<Record<string, Readonly<Record<string, DrawnPermission>>>> = {
   accountants: ACCOUNTANTS_DRAWN,
   overview: OVERVIEW_DRAWN,
+  dashboards: DASHBOARDS_DRAWN,
   agentTypes: AGENT_TYPES_DRAWN,
   monitoring: MONITORING_DRAWN,
   llm: LLM_DRAWN,

@@ -6,6 +6,7 @@
 import type { Fixture } from '../sampleTransport';
 import { ACCOUNTANTS_FIXTURES } from './accountants';
 import { OVERVIEW_FIXTURES } from './overview';
+import { DASHBOARDS_FIXTURES } from './dashboards';
 import { AGENT_TYPES_FIXTURES } from './agentTypes';
 import { MONITORING_FIXTURES } from './monitoring';
 import { LLM_FIXTURES } from './llm';
@@ -18,6 +19,7 @@ import { SHELL_FIXTURES } from './shell';
 export const FIXTURES: Fixture[] = [
   ...ACCOUNTANTS_FIXTURES,
   ...OVERVIEW_FIXTURES,
+  ...DASHBOARDS_FIXTURES,
   ...AGENT_TYPES_FIXTURES,
   ...MONITORING_FIXTURES,
   ...LLM_FIXTURES,

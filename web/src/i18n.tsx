@@ -2144,6 +2144,8 @@ const he = {
     'document_fetch.file_split': 'Document Fetch: File Cut By Fund',
     // Which downloaded files hold the capital declaration certificate and were kept (openspec `document-fetch`).
     'document_fetch.files_filtered': 'Document Fetch: Files Kept By Content',
+    // What code read in one file downloaded from a fund site, and what it decided (openspec `document-fetch`).
+    classify_fetched_file: 'Classify Fetched File',
     // The admin's repair (openspec `tied-rows-repair`): no planner run follows it.
     'repair.tied_rows_checked': 'Repair: Attached Files Checked',
     'goal.completed': 'Goal Completed',
@@ -2215,6 +2217,14 @@ const he = {
     file_split_pages: 'המוצר שנקרא לכל עמוד',
     file_split_parts: 'החלקים והפריט של כל חלק',
     file_split_model_read: 'קריאת המודל',
+    // classify_fetched_file: what code read in one downloaded file and what it decided (openspec `document-fetch`).
+    fetched_class_file: 'הקובץ שהורד',
+    fetched_class_place: 'המקום באתר (מוצג בלבד — אינו קובע מהו הקובץ)',
+    fetched_class_result: 'מה הקוד קבע',
+    fetched_class_how: 'לפי מה נקבע',
+    fetched_class_item: 'הפריט ברשימה',
+    fetched_class_pages: 'המוצר שנקרא לכל עמוד',
+    fetched_class_parts: 'הקבצים שנחתכו והפריט של כל אחד',
     retired_documents: 'מסמכים שהוצאו מהרשימה',
     // validate_message counts what the decision proposed.
     decision: 'החלטה',
@@ -2378,6 +2388,16 @@ const he = {
     type_fields: 'השדות הייעודיים לסוג המסמך נקראו ותקינים',
     period_covers_valuation_date: 'תקופת הפוליסה כוללת את המועד הקובע',
     fund_kind_matches_item: 'סוג הקופה בקובץ הוא סוג הקופה של הפריט',
+    // classify_fetched_file: the marks of the rules of a fund site (documentFetch/classifiers/marks/siteMarks.ts).
+    // One label per mark key; tests/siteClassifiers.test.ts fails for a key with no label here.
+    tax_certificate_title: 'כותרת אישור מס: "אישור מס עבור <מוצר>"',
+    annual_report_title: 'כותרת דוח שנתי: "דוח שנתי לעמית ב<מוצר>"',
+    pension_fund_line: 'שורת שם קרן הפנסיה: "שם קרן הפנסיה"',
+    pension_report_title: 'כותרת דוח של קרן פנסיה: "דוח שנתי לעמית בקרן הפנסיה"',
+    insurance_company_line: 'שורת שם חברת הביטוח: "שם חברת הביטוח" (קובעת רק יחד עם "אישור מס להצהרת הון")',
+    savings_policy_words: 'המילים "ביטוח חיים הכוללות חיסכון"',
+    no_savings_words: 'המילים "ללא מרכיב חיסכון"',
+    premium_certificate_title: 'כותרת "אישור מס על תשלום פרמיה" (בלי "אישור מס להצהרת הון")',
   } as Record<string, string>,
   adminConversationOpenCall: 'פתח קריאה',
   adminLlmStagesTab: 'שלבי LLM',

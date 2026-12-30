@@ -82,3 +82,32 @@ describe('a split multi-document PDF in the planner transcript', () => {
     assert.ok(plain.includes('[file id: solo] scan.pdf (application/pdf, 5000 bytes)'), plain);
   });
 });
+
+// openspec `document-fetch`, "A downloaded file that code does not recognise is
+// kept and attached to no item": the agent's view of such a file.
+describe('a file the platform downloaded from a fund site in the planner transcript', () => {
+  const lineOf = (overrides: Partial<ClientFileRow>): string => {
+    const transcript = buildFilesSection(TOKEN, [inbound], [file({ id: 'fetched', filename: 'report.pdf', analysis_status: 'not_needed', ...overrides })]);
+    const line = transcript.split('\n').find((l) => l.includes('content analysis'));
+    assert.ok(line, transcript);
+    return line;
+  };
+
+  it('a file attached to its item keeps the line it had', () => {
+    const line = lineOf({ client_document_id: 'doc-pension' });
+    assert.ok(line.includes('fetched this file itself from the provider site and linked it to its document'), line);
+    assert.ok(line.includes('do not ask the client to send it'), line);
+    assert.ok(!line.includes('NEVER tie'), line);
+  });
+
+  it('a file with no item says so, and forbids tying it or calling it received', () => {
+    const line = lineOf({ client_document_id: null });
+    assert.ok(line.includes('downloaded this file itself from the provider site'), line);
+    assert.ok(line.includes('could not tell what document it is'), line);
+    assert.ok(line.includes('attached it to NO required document'), line);
+    assert.ok(line.includes('NEVER tie this file to a document'), line);
+    assert.ok(line.includes('NEVER tell the client that a document was received because of it'), line);
+    assert.ok(line.includes('the document the download was for is still missing'), line);
+    assert.ok(!line.includes('linked it to its document'), line);
+  });
+});

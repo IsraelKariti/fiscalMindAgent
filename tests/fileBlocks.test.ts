@@ -203,3 +203,26 @@ test('enclosingFileIds: the files a part was cut out of; none for a file the cli
   assert.deepEqual(enclosingFileIds(FILES.get(HAREL)!, FILES), []);
   assert.deepEqual(enclosingFileIds(file(uuid(7), GONE), FILES), []);
 });
+
+// openspec `document-fetch`: the step in which code classified a downloaded
+// file sits in the block of that file, before the file check; the step of a
+// file cut from another sits in the block of the cut file, inside its original.
+test('classify_fetched_file: in the block of its file, and for a cut file in the block of the cut file', () => {
+  const whole = groupByFile([step(1, 'classify_fetched_file', HAREL, { detail: { result: true } }), verify(2, 'verify_extraction', HAREL, true)], FILES);
+  assert.deepEqual(shape(whole), ['[02: step:classify_fetched_file, step:verify_extraction]']);
+
+  const cut = groupByFile(
+    [
+      step(1, 'classify_fetched_file', SCAN, { detail: { result: true, cut: true } }),
+      step(2, 'classify_fetched_file', PART_A, { detail: { result: true } }),
+      step(3, 'classify_fetched_file', PART_B, { detail: { result: true } }),
+      verify(4, 'verify_extraction', PART_A, true),
+    ],
+    FILES,
+  );
+  assert.deepEqual(shape(cut), ['[03: step:classify_fetched_file, [04: step:classify_fetched_file, step:verify_extraction], [05: step:classify_fetched_file]]']);
+
+  // A file that was not recognised: its warning step marks the block.
+  const [unknown] = groupByFile([step(1, 'classify_fetched_file', LEUMI, { severity: 'warning', detail: { result: false } })], FILES) as FileBlock[];
+  assert.equal(unknown!.failed, true);
+});

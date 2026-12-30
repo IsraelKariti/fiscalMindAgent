@@ -639,3 +639,131 @@ test('document_fetch.files_filtered: the lists the site showed follow the files,
     items: ['מוצר (דוח שנתי מקוצר): כל המוצרים · פנסיה · בריאות · השתלמות', 'שנה: כל השנים · 2025'],
   });
 });
+
+// classify_fetched_file (openspec `document-fetch`): what code read in one
+// downloaded file and what it decided. The marks are the step's `checks`,
+// which the modal draws; the summary shows the rest.
+test('classify_fetched_file: a file decided by its own marks and attached to an item', () => {
+  const rows = stepSummaryOf('classify_fetched_file', {
+    clientName: 'דני',
+    provider: 'menora_mivtachim',
+    filename: 'report.pdf',
+    place: 'גמל והשתלמות',
+    rowName: 'דוח שנתי מקוצר 2025',
+    result: true,
+    reason: 'decided provident_fund by the words "קופת הגמל"',
+    pageCount: 4,
+    pages: [],
+    product: 'provident_fund',
+    kind: 'pension_annual',
+    documentType: 'pension_provident',
+    decidedFrom: 'own_marks',
+    decidedBy: null,
+    outcome: 'classified',
+    leftOut: null,
+    notRecognised: null,
+    cut: false,
+    parts: [],
+    item: 'קופת גמל — מנורה מבטחים',
+    created: false,
+    checks: [{ key: 'annual_report_title', passed: true, observed: 'קופת הגמל', expected: 'דוח שנתי לעמית ב', note: 'provident_fund' }],
+  });
+  assert.deepEqual(rows, [
+    { key: 'fetched_class_file', value: 'report.pdf · 4 עמודים' },
+    { key: 'fetched_class_place', value: 'גמל והשתלמות · דוח שנתי מקוצר 2025' },
+    { key: 'fetched_class_result', value: 'קופת גמל' },
+    { key: 'fetched_class_how', value: 'בקוד, לפי הסימנים שנמצאו בקובץ (מפורטים בבדיקות)' },
+    { key: 'fetched_class_item', value: 'קופת גמל — מנורה מבטחים' },
+    { key: 'provider', value: 'menora_mivtachim' },
+  ]);
+});
+
+test('classify_fetched_file: a file that was not recognised, a file left out, and a file decided by its account', () => {
+  const base = { provider: 'harel', filename: 'a.pdf', place: null, rowName: null, pageCount: null, pages: [], parts: [], cut: false, item: null, created: false, kind: null, documentType: null, decidedBy: null, leftOut: null, notRecognised: null };
+  const unknown = stepSummaryOf('classify_fetched_file', { ...base, result: false, product: null, decidedFrom: null, outcome: 'not_recognised', notRecognised: 'no_mark' });
+  assert.deepEqual(unknown, [
+    { key: 'fetched_class_file', value: 'a.pdf' },
+    { key: 'fetched_class_result', value: 'לא זוהה — אין בקובץ אף סימן מהכללים של האתר הזה · הקובץ נשמר ואינו משויך לאף פריט' },
+    { key: 'provider', value: 'harel' },
+  ]);
+
+  const leftOut = stepSummaryOf('classify_fetched_file', { ...base, result: true, product: 'life_insurance_no_savings', decidedFrom: 'own_marks', outcome: 'left_out', leftOut: 'no_savings' });
+  assert.deepEqual(leftOut.slice(1, 3), [
+    { key: 'fetched_class_result', value: 'ביטוח חיים ללא מרכיב חיסכון · לא נמסר — ביטוח חיים ללא מרכיב חיסכון אינו מסמך של הרשימה' },
+    { key: 'fetched_class_how', value: 'בקוד, לפי הסימנים שנמצאו בקובץ (מפורטים בבדיקות)' },
+  ]);
+
+  const byAccount = stepSummaryOf('classify_fetched_file', { ...base, result: true, product: 'provident_fund', decidedFrom: 'account', decidedBy: 'certificate.pdf', outcome: 'classified', created: true, item: BANK });
+  assert.deepEqual(byAccount.slice(1, 4), [
+    { key: 'fetched_class_result', value: 'קופת גמל' },
+    { key: 'fetched_class_how', value: 'בקוד, לפי קובץ אחר של אותו חשבון: certificate.pdf' },
+    { key: 'fetched_class_item', value: `${BANK} (נוצר במסירה הזו)` },
+  ]);
+});
+
+test('classify_fetched_file: a cut file lists its pages and the files cut from it, and a cut file names its original', () => {
+  const original = stepSummaryOf('classify_fetched_file', {
+    provider: 'altshuler_shaham',
+    filename: 'gemel.pdf',
+    place: 'גמל',
+    rowName: null,
+    result: true,
+    pageCount: 3,
+    pages: [
+      { page: 1, product: 'study_fund', titleKind: 'annual_report', title: 'קרן השתלמות' },
+      { page: 2, product: 'investment_provident_fund', titleKind: 'tax_certificate', title: 'קופת גמל להשקעה' },
+      { page: 3, product: 'investment_provident_fund', titleKind: null, title: null },
+    ],
+    product: null,
+    decidedFrom: 'own_marks',
+    outcome: 'cut',
+    cut: true,
+    parts: [
+      { product: 'study_fund', pages: [1], filename: 'gemel-p1.pdf', item: BANK, created: false },
+      { product: 'investment_provident_fund', pages: [2, 3], filename: 'gemel-p2-3.pdf', item: null, created: false },
+    ],
+    item: null,
+    created: false,
+  });
+  assert.deepEqual(original, [
+    { key: 'fetched_class_file', value: 'gemel.pdf · 3 עמודים' },
+    { key: 'fetched_class_place', value: 'גמל' },
+    { key: 'fetched_class_result', value: 'נחתך ל-2 קבצים, אחד לכל מוצר' },
+    { key: 'fetched_class_how', value: 'בקוד, לפי הכותרת של כל עמוד בקובץ' },
+    {
+      key: 'fetched_class_pages',
+      items: [
+        'עמוד 1 — קרן השתלמות · כותרת דוח שנתי "קרן השתלמות"',
+        'עמוד 2 — קופת גמל להשקעה · כותרת אישור מס "קופת גמל להשקעה"',
+        'עמוד 3 — קופת גמל להשקעה · בלי כותרת — שייך לעמוד שלפניו',
+      ],
+    },
+    {
+      key: 'fetched_class_parts',
+      items: [`קרן השתלמות · עמודים 1 · פריט ברשימה: ${BANK}`, 'קופת גמל להשקעה · עמודים 2–3 · לא שויך לפריט ברשימה'],
+    },
+    { key: 'provider', value: 'altshuler_shaham' },
+  ]);
+
+  const child = stepSummaryOf('classify_fetched_file', {
+    provider: 'altshuler_shaham',
+    filename: 'gemel-p2-3.pdf',
+    place: 'גמל',
+    result: true,
+    pageCount: 2,
+    pages: [],
+    product: 'investment_provident_fund',
+    decidedFrom: 'cut',
+    outcome: 'classified',
+    cut: false,
+    parts: [],
+    item: BANK,
+    created: true,
+    cutFrom: { filename: 'gemel.pdf', pages: [2, 3] },
+  });
+  assert.deepEqual(child.slice(2, 5), [
+    { key: 'fetched_class_result', value: 'קופת גמל להשקעה' },
+    { key: 'fetched_class_how', value: 'נחתך מהקובץ gemel.pdf · עמודים 2–3 · לפי כותרות העמודים' },
+    { key: 'fetched_class_item', value: `${BANK} (נוצר במסירה הזו)` },
+  ]);
+});

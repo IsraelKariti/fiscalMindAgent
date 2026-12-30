@@ -468,6 +468,87 @@ MAPPINGS['document_fetch.product_read'] = (d) => {
   return { rows: list('product_read_accounts', items), consumed: ['accounts'] };
 };
 
+// classify_fetched_file: what code read in one file downloaded from a fund
+// site, and what it decided (openspec `document-fetch`). The marks of the
+// site's rules are the step's `checks`, drawn by the modal; here: the file, its
+// place on the site (shown only), the decision, how it was decided, the list
+// item, and for a cut file the product of each page and the files cut from it.
+const FETCHED_PRODUCT_HE: Record<string, string> = { ...TEXT_PRODUCT_HE, ...FUND_PRODUCT_HE };
+const FETCHED_LEFT_OUT_HE: Record<string, string> = {
+  no_savings: 'לא נמסר — ביטוח חיים ללא מרכיב חיסכון אינו מסמך של הרשימה',
+  not_a_list_document: 'לא נמסר — המוצר אינו מסמך של הרשימה של הלקוח באתר הזה',
+};
+const FETCHED_NOT_RECOGNISED_HE: Record<string, string> = {
+  no_text: 'אין בקובץ טקסט שניתן לקרוא',
+  no_mark: 'אין בקובץ אף סימן מהכללים של האתר הזה',
+  two_products: 'הסימנים בקובץ מצביעים על שני מוצרים',
+  two_products_on_a_page: 'עמוד אחד מדפיס כותרות של שני מוצרים',
+  too_many_pages: 'הקובץ ארוך מכדי לקרוא את כל עמודיו, ועמודיו מצביעים על כמה מוצרים',
+  cut_failed: 'הקובץ מחזיק כמה מוצרים, והחיתוך לקובץ לכל מוצר נכשל',
+};
+const fetchedProductHe = (v: unknown): string => {
+  const key = str(v);
+  return key ? (FETCHED_PRODUCT_HE[key] ?? key) : 'מוצר לא נקבע';
+};
+const numbers = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => typeof n === 'number') : []);
+MAPPINGS['classify_fetched_file'] = (d) => {
+  const pages = Array.isArray(d['pages']) ? d['pages'].filter(isRecord) : [];
+  const parts = Array.isArray(d['parts']) ? d['parts'].filter(isRecord) : [];
+  const pageCount = typeof d['pageCount'] === 'number' ? d['pageCount'] : null;
+  const outcome = str(d['outcome']);
+  const place = str(d['place']);
+  const rowName = str(d['rowName']);
+  const cutFrom = isRecord(d['cutFrom']) ? d['cutFrom'] : null;
+  const decidedFrom = str(d['decidedFrom']);
+
+  const result =
+    outcome === 'cut'
+      ? `נחתך ל-${parts.length} קבצים, אחד לכל מוצר`
+      : outcome === 'not_recognised'
+        ? `לא זוהה — ${FETCHED_NOT_RECOGNISED_HE[str(d['notRecognised']) ?? ''] ?? str(d['notRecognised']) ?? '?'} · הקובץ נשמר ואינו משויך לאף פריט`
+        : outcome === 'left_out'
+          ? `${fetchedProductHe(d['product'])} · ${FETCHED_LEFT_OUT_HE[str(d['leftOut']) ?? ''] ?? `לא נמסר — ${str(d['leftOut']) ?? '?'}`}`
+          : fetchedProductHe(d['product']);
+  const how =
+    decidedFrom === 'cut' && cutFrom
+      ? `נחתך מהקובץ ${str(cutFrom['filename']) ?? '?'} · עמודים ${pageRuns(numbers(cutFrom['pages']))} · לפי כותרות העמודים`
+      : decidedFrom === 'account'
+        ? `בקוד, לפי קובץ אחר של אותו חשבון: ${str(d['decidedBy']) ?? '?'}`
+        : decidedFrom === 'own_marks'
+          ? outcome === 'cut'
+            ? 'בקוד, לפי הכותרת של כל עמוד בקובץ'
+            : 'בקוד, לפי הסימנים שנמצאו בקובץ (מפורטים בבדיקות)'
+          : null;
+  const item = str(d['item']);
+  const pageItems = pages.map((p) => {
+    const titleKind = str(p['titleKind']);
+    const title = str(p['title']);
+    const by = titleKind ? `${FUND_TITLE_KIND_HE[titleKind] ?? titleKind} "${title ?? '?'}"` : p['product'] ? 'בלי כותרת — שייך לעמוד שלפניו' : 'לא נקבע';
+    return `עמוד ${String(p['page'] ?? '?')} — ${p['product'] ? fetchedProductHe(p['product']) : 'מוצר לא נקבע'} · ${by}`;
+  });
+  const partItems = parts.map((p) => {
+    const partItem = str(p['item']);
+    const filed = partItem ? `פריט ברשימה: ${partItem}${p['created'] === true ? ' (נוצר במסירה הזו)' : ''}` : 'לא שויך לפריט ברשימה';
+    return `${fetchedProductHe(p['product'])} · עמודים ${pageRuns(numbers(p['pages']))} · ${filed}`;
+  });
+  const rows: SummaryRow[] = [
+    { key: 'fetched_class_file', value: `${str(d['filename']) ?? '?'}${pageCount === null ? '' : ` · ${pageCount} עמודים`}` },
+    ...(place || rowName ? [{ key: 'fetched_class_place', value: [place, rowName].filter(Boolean).join(' · ') }] : []),
+    { key: 'fetched_class_result', value: result },
+    ...(how ? [{ key: 'fetched_class_how', value: how }] : []),
+    // A whole file that was decided, and a file cut from another, have an item of their own; the others have none to show.
+    ...(outcome === 'classified'
+      ? [{ key: 'fetched_class_item', value: item ? `${item}${d['created'] === true ? ' (נוצר במסירה הזו)' : ''}` : 'לא שויך לפריט ברשימה' }]
+      : []),
+    ...list('fetched_class_pages', pageItems),
+    ...list('fetched_class_parts', partItems),
+  ];
+  return {
+    rows,
+    consumed: ['filename', 'pageCount', 'place', 'rowName', 'pages', 'product', 'kind', 'documentType', 'decidedFrom', 'decidedBy', 'outcome', 'leftOut', 'notRecognised', 'cut', 'parts', 'item', 'created', 'cutFrom'],
+  };
+};
+
 // document_fetch.files_filtered: a site that keeps only capital declaration
 // files (openspec `document-fetch`) — every downloaded file, whether it was
 // kept, and why. A dropped file is not stored, so the line is all that stays.

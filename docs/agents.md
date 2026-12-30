@@ -2196,26 +2196,27 @@ capability** — there is no accountant button.
   "דוחות תקופתיים – פסגות" (`isPsagotAreaName`). It skips a tab that is not
   shown, does not offer the year or lists no such report (`downloadTabReports`
   in `altshulerShaham.ts`, `noDocumentsMessage` in `altshulerTabs.ts`). At
-  delivery code reads the
+  delivery the rules of Altshuler Shaham (`classifyAltshulerFiles` in
+  `documentFetch/classifiers/altshulerShaham.ts`, see "The classification of
+  a download" below) read the
   fund of every page from its printed title — "דוח שנתי לעמית ב<product>" and
   "אישור מס עבור <product>"; a page with no title belongs to the page before —
-  and cuts a file of several products into one part per product
-  (`readFundDelivery` in `deliver.ts` → `readFetchedFunds`,
-  `cutFetchedByFund` in `documentFetch/fundParts.ts`, `fundPartsOfPages` in
-  `documentFetch/fundPages.ts`, `cutPdfPages` in `pdfPages.ts`). The
-  original is stored with the status `split` and no list item; each part is
-  its child file (`parent_file_id`, `page_from`/`page_to`, and `page_list`
+  and a file of several products is cut into one part per product
+  (`fundPartsOfPages` in `documentFetch/classifiers/marks/fundTitles.ts`,
+  `cutPdfPages` in `pdfPages.ts`). The tab a file came from decides nothing.
+  The original is stored with the status `split` and no list item; each part
+  is its child file (`parent_file_id`, `page_from`/`page_to`, and `page_list`
   — migration 115 — when its pages are not one run, such as 1, 2 and 5) with
   the status `not_needed`. Each part goes to the item of its own product
   (`fundPartTargetRow` in `documentFetch/fetchedRows.ts`); a product the
   list lacks gets its own item (`planFundPartRows`, audit
-  `document_fetch.document_created`). Only a file with no title is read by
-  one `file_classification` call (`readUntitledByModel`). The step
-  `document_fetch.file_split`, one per downloaded file, shows the product of
-  each page, the parts and their items, with the part files as chips. The
-  email attaches the files as the site gave them. Tested in
-  `tests/fundProduct.test.ts`, `tests/fundPages.test.ts`,
-  `tests/fundParts.test.ts`, `tests/altshulerSpec.test.ts` and
+  `document_fetch.document_created`). A file with no title is read by no
+  model: it is stored with no list item and a warning step. The step
+  `classify_fetched_file` sits on the original (the product of each page,
+  the parts and their items, with the part files as chips) and on each part.
+  The email attaches the files as the site gave them. Tested in
+  `tests/fundProduct.test.ts`, `tests/fundTitles.test.ts`,
+  `tests/siteClassifiers.test.ts`, `tests/altshulerSpec.test.ts` and
   `tests/altshulerTabs.test.ts`), `harel` (study-fund + pension annual reports in
   one SMS-OTP login, openspec `harel-fetch`: three filter rounds on the
   reports app, תחום גמל והשתלמות, then פנסיה, then פוליסות חיים (where
@@ -2230,36 +2231,24 @@ capability** — there is no accountant button.
   documents"; Harel is a
   `takesAllDocuments` provider like Phoenix below, rows named " — הראל"; the
   group גמל והשתלמות holds provident funds too and the table names no product
-  per row, so the Harel study-fund type is flagged `productReadFromFile`:
-  at the start of `deliver`, `resolveFetchedKinds` in
-  `documentFetch/fetchedKinds.ts` reads the product of each account from its
-  files, grouped by the `accountNumber` the runner returns per document, in
-  two rounds. First code, with no model: `pdfText`
-  (`src/agents/shared/pdfText.ts`, the `pdfjs-dist` library) gives the text of
-  each file of the account and the type's `productFromText` rule — the shared
-  pure `fundProductOfTitle` in `documentFetch/fundProductTitle.ts` — looks for
-  the tax certificate title "אישור מס עבור <product>:" ("השתלמות" in the title
-  = study fund, "גמל" = provident fund; words outside the title never decide,
-  and two titles that disagree give no answer). Only one file of an account
-  holds the title (the tax certificate; the short report does not), so every
-  file of the account is tried before any model call. Second, only for an
-  account no file decided: one `file_classification` call per file until an
-  answer is a provident fund / pension or a study fund
-  (`documentFetch/fetchedProductReader.ts`). The kind is corrected before any
-  list item is chosen, so a provident fund is filed as `pension_annual`; an
-  account nothing could be read for keeps the round's kind. Each file of a
-  decided account carries what the read found (`productRead` on the
+  per row, so the group a file sat in says nothing about what it is. At
+  delivery the rules of Harel (`classifyHarelFiles` in
+  `documentFetch/classifiers/harel.ts`) decide each file from its text: the
+  tax certificate title "אישור מס עבור <product>" ("השתלמות" = study fund,
+  "גמל" = provident fund, "גמל להשקעה" = investment provident fund; words
+  outside the title never decide), the line "שם קרן הפנסיה", and the insurance
+  marks. Only one file of an account holds the title (the tax certificate;
+  the short report does not), so a file with no mark takes the product of the
+  other files of the same `accountNumber` when they name one product. No
+  model is called. A provident fund is filed as `pension_annual`. A file a
+  fund title decided carries the product words (`productRead` on the
   worker-side `FetchedDocument`), and `readNamedRow` in
-  `documentFetch/fetchedRows.ts` then picks the list item the read named —
-  the one live item of the site and kind whose name holds the words of the
-  title, or the item the model call matched — before the choice by kind
+  `documentFetch/fetchedRows.ts` then picks the one live item of the site and
+  kind whose name holds those words, before the choice by kind
   (`fetchedTargetRow`), so two items of one kind at the same site each get
-  their own file. The step `document_fetch.product_read` lists every account
-  with the product, how it was decided (code from the title, or the model
-  call), the deciding file and the item named; openspec
-  `harel-provident-fund-kind` and `phoenix-provident-fund-kind`, tested in
-  `tests/fetchedKinds.test.ts`, `tests/fundProductTitle.test.ts`,
-  `tests/pdfText.test.ts` and `tests/fetchedRows.test.ts`) and
+  their own file. Tested in `tests/siteClassifiers.test.ts`,
+  `tests/classifyFetchedFiles.test.ts`, `tests/pdfText.test.ts` and
+  `tests/fetchedRows.test.ts`) and
   `phoenix` (pension + study fund in one SMS-OTP login, openspec
   `phoenix-fetch`: on my.fnx.co.il/mails/reports it chooses the tax year in
   the site's year filter — that year only, after a click on "הצגת שנים
@@ -2288,14 +2277,14 @@ capability** — there is no accountant button.
   `browserRunner/phoenix.ts`, tested in
   `tests/phoenixSelect.test.ts`; the sector "גמל והשתלמות" holds provident
   funds too (קופת גמל, קופת גמל להשקעה) and the runner tags all its rows as a
-  study fund, so the Phoenix study-fund type is flagged `productReadFromFile`
-  with the same `productFromText` rule as Harel above — Phoenix returns no
-  account number, so each file is decided on its own — and the client texts
-  name "קופת הגמל" for a file read as a provident fund, "הפנסיה" only for a
-  file of the pension sector. A file of that sector ("חיים/פנסיה") is read
-  too, since the sector also holds managers insurance: `pensionSectorKindOfText`
-  decides between a pension fund and managers insurance only
-  (`productReadKinds`); openspec
+  study fund, so the sector says nothing about what a file is. At delivery
+  the rules of Phoenix (`classifyPhoenixFiles` in
+  `documentFetch/classifiers/phoenix.ts`) decide each file from its text,
+  with the same marks as Harel — Phoenix returns no account number, so each
+  file is decided on its own — and the client texts name "קופת הגמל" for a
+  provident fund or an investment provident fund file, "הפנסיה" for a pension
+  fund file. The sector "חיים/פנסיה" also holds managers insurance and risk
+  policies; the same rules tell them apart. Openspec
   `phoenix-provident-fund-kind`, tested in `tests/phoenixSpec.test.ts`; a
   worker-side spec in `documentFetch/providers.ts`
   mirrors each provider). Phoenix (and Harel) is a `takesAllDocuments` provider: the
@@ -2405,13 +2394,10 @@ capability** — there is no accountant button.
   `document_fetch.files_filtered` lists every downloaded file with its place
   and reason, and no line of a file. No file kept ends the session as "no
   documents on the site".
-  Then the product read (`resolveFetchedKinds`) decides a file of the kind
-  `other`: code first (`productOfText` in `productOfText.ts` — pension fund,
-  managers insurance, study fund, provident fund, or life insurance with no
-  savings), one `file_classification` call only when code cannot decide. A
-  file decided as life insurance with no savings, as no type of the site, or
-  not readable at all is left out (`isLeftOut`): not stored, not attached,
-  not counted in the texts.
+  Then every file that is left is classified, as "The classification of a
+  download" below describes. A file decided as life insurance with no
+  savings, or as a product the provider has no type for, is left out: not
+  stored, not attached, not counted in the texts.
   Managers insurance is a document type of Phoenix, Harel, Menora and Migdal
   (`managersInsuranceType`, key `life_insurance_annual`, list type
   `life_insurance_savings`; `namesManagersInsurance` says which list item
@@ -2423,10 +2409,52 @@ capability** — there is no accountant button.
   reads which fund a pension file is and `pensionFundTargetRow`
   (`fetchedRows.ts`) sends it to the item of its own fund.
   Tested in `tests/keepCapitalDeclarationFiles.test.ts`,
-  `tests/capitalDeclarationText.test.ts`, `tests/productOfText.test.ts`,
+  `tests/capitalDeclarationText.test.ts`, `tests/siteClassifiers.test.ts`,
   `tests/pensionFundOfText.test.ts`, `tests/reportNames.test.ts`,
   `tests/altshulerSelect.test.ts`, `tests/migdalSpec.test.ts`,
-  `tests/fetchedKinds.test.ts` and `tests/fetchedRows.test.ts`.
+  `tests/classifyFetchedFiles.test.ts` and `tests/fetchedRows.test.ts`.
+- **The classification of a download** (openspec `document-fetch`,
+  `classify-fetched-files-by-content`): a download from a fund site has two
+  stages, the same on the six sites. Stage one is the download code of the
+  site (the runner): it hands the files over, each with the place it came
+  from. Stage two is `classifyFetchedFiles`
+  (`documentFetch/classifyFetchedFiles.ts`), called by `deliver` after the
+  keep rule: code decides what every file is from its text, with the rules of
+  its own site. The rules differ per site and live one file per site in
+  `documentFetch/classifiers/` (`altshulerShaham.ts`, `harel.ts`,
+  `phoenix.ts`, `menoraMivtachim.ts`, `migdal.ts`, `meitav.ts`; the provider
+  names its rules in `classifyFiles`, the list is `SITE_CLASSIFIERS` in
+  `index.ts`). The marks they read are in `classifiers/marks/`
+  (`siteMarks.ts`, `fundTitles.ts`), one key per mark. A mark enters the
+  rules of a site only from a real file of that site: Menora prints no
+  "אישור מס עבור" title, so its rules read the annual report title instead.
+  The rules are given the text of the pages, the page count and the account
+  number only (`ClassifierFile`): the kind and the place the download code
+  wrote decide nothing, and no model is called.
+  Each file ends one of four ways. One product: the file is delivered under
+  the kind of that product (`kindOfProduct`). Several products (Altshuler
+  Shaham): the file is cut into one file per product. A product that is no
+  document of the list (life insurance with no savings; managers insurance
+  for a list with no such type): the file is left out. No answer (no text, no
+  mark, marks of two products, a failed cut): the file is not recognised — it
+  is stored with the status `not_needed`, attached to no item, left out of
+  the confirmation, the email and the file checks, and the planner is told
+  not to tie it (`formatFileAnalysis` in `prompt.ts`). When no file is
+  classified or cut, the session ends as "no documents on the site", and the
+  files that were not recognised are still stored.
+  Every file gets one step `classify_fetched_file`
+  (`documentFetch/fetchedClassificationDetail.ts`): the marks of the site's
+  rules as checks (found or not found), the product of each page, the
+  decision, how it was decided, the place on the site (shown only) and the
+  list item. It sits on the stored file, in the block of that file in the
+  trace; a file that is left out has its step on the session; a file that
+  was not recognised has a warning step. The older steps
+  `document_fetch.product_read` and `document_fetch.file_split` are no longer
+  written and stay readable.
+  To read one real file by hand: `npm run classify-fetched -- <site>
+  <file.pdf>` (`scripts/classifyFetchedPdf.ts`) prints the marks and the
+  answer with the same rules. What the real files of each site showed is in
+  the archived change folder (`real-files.md`).
 - **Credentials**: `client_portal_credentials` (migration 025, plaintext, same
   precedent as the OAuth token tables), imported from the accountant's
   boards/sheets via the shared client-import mapping (two optional columns:

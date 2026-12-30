@@ -292,8 +292,9 @@ function StepRow({ step: s, files }: { step: AdminConversationStep; files: StepF
   // The split step that cut a file lists the files it produced — they are the
   // step's result, not something the client sent. A run that cut nothing
   // (rejected answer, one document) shows no chips. The same for the step in
-  // which code cut a downloaded fund file by fund (openspec `altshuler-fetch`).
-  const cutsFile = s.action === 'validate_file_split' || s.action === 'document_fetch.file_split';
+  // which code cut a downloaded fund file by fund (openspec `file-splitting`):
+  // `classify_fetched_file`, and `document_fetch.file_split` on older downloads.
+  const cutsFile = s.action === 'validate_file_split' || s.action === 'document_fetch.file_split' || s.action === 'classify_fetched_file';
   const children = cutsFile && s.detail.cut === true && s.targetId ? (files.childrenByParent.get(s.targetId) ?? []) : [];
   return (
     <li

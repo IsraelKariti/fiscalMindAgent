@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { classifyAltshulerFiles } from '../src/agents/declarationOfCapital/documentFetch/classifiers/altshulerShaham.js';
 import { classifyHarelFiles } from '../src/agents/declarationOfCapital/documentFetch/classifiers/harel.js';
 import { SITE_CLASSIFIERS } from '../src/agents/declarationOfCapital/documentFetch/classifiers/index.js';
@@ -407,6 +410,18 @@ describe('the rules of the sites together', () => {
         assert.equal(given.length, 1, JSON.stringify(answer));
       }
     }
+  });
+
+  it('every mark key of every site has a Hebrew label in the step window', () => {
+    // The step `classify_fetched_file` shows each mark as a check; the window
+    // reads its label from `gateCheckLabels` (web/src/i18n.tsx) by the mark key.
+    const i18n = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'src', 'i18n.tsx'), 'utf8');
+    const start = i18n.indexOf('gateCheckLabels: {');
+    assert.ok(start > 0);
+    const labels = i18n.slice(start, i18n.indexOf('} as Record<string, string>', start));
+    const keys = new Set(Object.values(SITE_CLASSIFIERS).flatMap((classify) => classify([file('x')])[0]!.marks.map((m) => m.key)));
+    assert.ok(keys.size >= 8, [...keys].join(', '));
+    for (const key of keys) assert.match(labels, new RegExp(`\\n\\s+${key}: '`), `the mark ${key} has no label in gateCheckLabels`);
   });
 
   it('a classifier is given text only: no place, no row name and no kind', () => {

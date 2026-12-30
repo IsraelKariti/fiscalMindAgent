@@ -316,3 +316,33 @@ describe('decideCollectOrClaim', () => {
     assert.deepEqual(next, { newlyCollected: ['d-bank'], newlyClaimed: [], alreadyRejected: [] });
   });
 });
+
+// openspec `document-fetch`, "A downloaded file that code does not recognise is
+// kept and attached to no item": the platform stored the file with the status
+// `not_needed`, with no analysis and no item. The agent is told not to tie it;
+// when it tries, the existing attach rules already refuse.
+describe('a downloaded file that code did not recognise cannot be attached by the agent', () => {
+  const unrecognised = (): ClientFileRow => ({ ...file('f-fetched'), analysis_status: 'not_needed', analysis: null, client_document_id: null });
+
+  it('a new item named with the file does not take it', () => {
+    const f = unrecognised();
+    const row = { id: 'd-new', name: 'אישור להצהרת הון — קרן השתלמות בהראל', type_key: 'study_fund', status: 'pending' as const, paper_key: null };
+    const result = assignFilesToNewRows([{ row, fileIds: ['f-fetched'] }], new Map([[f.id, f]]), TABLE);
+    assert.deepEqual(result.pairs, []);
+    assert.deepEqual(result.refused, [{ file_id: 'f-fetched', document_id: 'd-new', reason: 'not_verified_legible' }]);
+  });
+
+  it('a tie of the file to a waiting item does not mark the item as received', () => {
+    const f = unrecognised();
+    const result = decideCollectOrClaim({
+      markedIds: [],
+      pendingIds: new Set(['d-harel']),
+      pairs: [{ file_id: 'f-fetched', document_id: 'd-harel' }],
+      refusedTies: [],
+      files: [f],
+      fileById: new Map([[f.id, f]]),
+      rejectedFileByDocument: new Map(),
+    });
+    assert.deepEqual(result, { newlyCollected: [], newlyClaimed: [], alreadyRejected: [] });
+  });
+});

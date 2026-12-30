@@ -9,49 +9,38 @@ import { siteListLine, type SiteList } from '../../../browserRunner/protocol.js'
 import type { FundProduct } from './fundProduct.js';
 
 /**
- * The kind of a downloaded file whose place on the site says nothing about
- * what it is (browserRunner/protocol.ts · OTHER_KIND). What such a file is, is
- * read from the file.
+ * The kind the download code gives a file whose place on the site holds no
+ * word it knows (browserRunner/protocol.ts · OTHER_KIND). The kind a download
+ * wrote is never read by the delivery of a fund site: what every file is, is
+ * decided from its text (classifyFetchedFiles.ts).
  */
 export const OTHER_KIND = 'other';
 /** The key of the managers insurance document type of the four insurance companies. */
 export const MANAGERS_INSURANCE_KIND = 'life_insurance_annual';
 
-/** Why the product read left a downloaded file out of the delivery (openspec `document-fetch`). */
+/** Why the classification left a downloaded file out of the delivery (openspec `document-fetch`). */
 export type LeftOutReason =
   /** The file is life insurance with no savings. */
   | 'no_savings'
-  /** The content of the file was read, and it is no document type the site's provider offers. */
-  | 'not_a_list_document'
-  /** Neither code nor the model call could read the file. */
-  | 'could_not_be_read';
+  /** The product of the file is no document type the site's provider has for this client's list. */
+  | 'not_a_list_document';
 
 /**
- * What the product read of a download found for a file (openspec
- * `phoenix-provident-fund-kind`, `pension-all-year-files`). Worker-side only:
- * the runner never sends it and the response schema of fetchClient.ts does not
- * carry it.
+ * What the classification of a download decided for a file that goes on
+ * through the delivery (classifyFetchedFiles.ts; openspec `document-fetch`).
+ * Worker-side only: the runner never sends it and the response schema of
+ * fetchClient.ts does not carry it.
  */
 export interface FetchedProductRead {
-  /** How the product was decided: by code from the text of the file, or by a `file_classification` call. */
-  source: 'file_text' | 'model';
-  /** The words of the file the code decided by (for example "קופת גמל להשקעה", "שם קרן הפנסיה"); null for a model read. */
+  /** The product code decided from the text of the file (classifiers/types.ts · FetchedProduct). */
+  product: string;
+  /**
+   * The product words of the fund title that decided ("קופת גמל להשקעה"), as
+   * an item name may hold them; null when another mark decided (a line naming
+   * a pension fund, the marks of managers insurance). Names the list item of
+   * the file when exactly one holds the words (fetchedRows.ts · readNamedRow).
+   */
   title: string | null;
-  /** The list item the model call matched the file to; null for a read from the text, or when the call matched none. */
-  matchedDocumentId: string | null;
-  /**
-   * The product the text rule named (productOfText.ts · TextProduct), when the
-   * rule names one; unset for the title rule of the shared fund group and for
-   * a model read.
-   */
-  product?: string | null;
-  /** The kind the runner gave the file, before the read corrected it. */
-  fromKind?: string | null;
-  /**
-   * Set when the read decided that the file is no document of the list: the
-   * delivery then leaves the file out (not stored, not attached, not counted).
-   */
-  leftOut?: LeftOutReason | null;
 }
 
 export interface FetchedDocument {
@@ -80,7 +69,8 @@ export interface FetchedDocument {
   /**
    * The place on the site the document came from, as the site prints it (a
    * section, a sector, a product, a card header, a tab). Shown in the trace
-   * only; it decides nothing (openspec `document-fetch`).
+   * only; it decides nothing, and the rules that classify a file are never
+   * given it (openspec `document-fetch`).
    */
   siteGroup?: string | null;
   /**
@@ -91,16 +81,17 @@ export interface FetchedDocument {
    */
   pensionFund?: 'comprehensive' | 'supplementary' | null;
   /**
-   * Set by the delivery (fetchedKinds.ts · resolveFetchedKinds) on a file whose
-   * product was read from its content; unset on every other file. The item
-   * choice (fetchedRows.ts · readNamedRow) and the client wording read it.
+   * Set by the classification of the download (classifyFetchedFiles.ts) on
+   * every file of a fund site that goes on through the delivery; unset on a
+   * file of a site that is not classified (the tax authority). The item choice
+   * (fetchedRows.ts · readNamedRow) reads it.
    */
   productRead?: FetchedProductRead | null;
   /**
-   * The fund product code read from the page titles of the file (openspec
-   * `altshuler-file-split-by-fund`). Set by the delivery on every part of a
-   * provider that cuts its files by fund (`fundPartsFromFile`); unset on a file
-   * in which code found no title, and on every file of the other providers.
+   * The fund product the classification decided for the file, on every fund
+   * site: a study fund, a provident fund, an investment provident fund or a
+   * pension fund. Null for managers insurance; unset on a file of a site that
+   * is not classified.
    */
   fundProduct?: FundProduct | null;
   /**

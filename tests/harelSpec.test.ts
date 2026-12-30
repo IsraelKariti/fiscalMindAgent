@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { getProviderSpec, listedDocumentTypes, listProviderSpecs } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
+import { SITE_CLASSIFIERS } from '../src/agents/declarationOfCapital/documentFetch/classifiers/index.js';
 import type { FetchedDocument } from '../src/agents/declarationOfCapital/documentFetch/types.js';
 
 // Harel worker-side spec (openspec `harel-otp-by-sms`): the one-time code goes
@@ -22,25 +23,32 @@ describe('harel provider spec', () => {
     }
   });
 
-  // The group "גמל והשתלמות" of Harel and of Phoenix holds provident funds
-  // too, so that kind of these two sites is read from the file (openspec
-  // `harel-provident-fund-kind`, `phoenix-provident-fund-kind`). So are the
-  // Phoenix sector "חיים/פנסיה" and the kind `other` of every site that gives
-  // one file per fund (openspec `pension-all-year-files`). Altshuler Shaham
-  // cuts its files by fund instead, so its `other` type asks for no read.
-  const READ_KINDS = ['harel:other', 'harel:study_fund_annual', 'meitav:other', 'menora_mivtachim:other', 'migdal:other', 'phoenix:other', 'phoenix:pension_annual', 'phoenix:study_fund_annual'];
-  it('the kinds read from the file: the shared fund group, the Phoenix pension sector, and every unmapped place', () => {
-    const flagged = listProviderSpecs().flatMap((s) => s.documents.filter((t) => t.productReadFromFile).map((t) => `${s.id}:${t.key}`));
-    assert.deepEqual(flagged.sort(), READ_KINDS);
+  // What a downloaded file is, is decided from its text by the rules of its
+  // site, on every fund site and for every file (openspec `document-fetch`).
+  // No document type carries a flag that asks for a read, and the tax
+  // authority, whose files are not classified, names no rules.
+  it('every fund site names its own classification rules, and the tax authority names none', () => {
+    const withRules = listProviderSpecs().filter((s) => s.classifyFiles).map((s) => s.id);
+    assert.deepEqual(withRules.sort(), ['altshuler_shaham', 'harel', 'meitav', 'menora_mivtachim', 'migdal', 'phoenix']);
+    for (const s of listProviderSpecs()) assert.equal(s.classifyFiles, SITE_CLASSIFIERS[s.id], s.id);
+    // Two sites never share one rules function.
+    assert.equal(new Set(Object.values(SITE_CLASSIFIERS)).size, 6);
   });
 
-  // Code reads first: both have the title rule, and no type has a rule without the flag.
-  it('every read kind has a text rule, and nothing else has one', () => {
-    const withRule = listProviderSpecs().flatMap((s) => s.documents.filter((t) => t.productFromText).map((t) => `${s.id}:${t.key}`));
-    assert.deepEqual(withRule.sort(), READ_KINDS);
-    const harelStudy = spec.documents.find((t) => t.key === 'study_fund_annual')!;
-    assert.deepEqual(harelStudy.productFromText?.('אישור מס עבור קופת גמל:'), { kind: 'pension_annual', title: 'קופת גמל' });
-    assert.equal(harelStudy.productFromText?.('דוח שנתי בקופת הגמל הראל קופת גמל לשנת 2025'), null);
+  it('no document type asks for a read of its own: the old flags are gone', () => {
+    for (const s of listProviderSpecs()) {
+      for (const type of s.documents) {
+        for (const flag of ['productReadFromFile', 'productFromText', 'productReadKinds', 'productReadForManagersInsurance']) {
+          assert.equal(flag in type, false, `${s.id}:${type.key} still has ${flag}`);
+        }
+      }
+    }
+  });
+
+  it('the rules of Harel read the title of the tax certificate, and not the heading of the short report', () => {
+    const one = (text: string) => spec.classifyFiles!([{ pages: [text], pageCount: 1, accountNumber: null }])[0]!;
+    assert.equal(one('אישור מס עבור קופת גמל:').product, 'provident_fund');
+    assert.equal(one('דוח שנתי בקופת הגמל הראל קופת גמל לשנת 2025').noAnswer, 'no_mark');
   });
 
   it('a provident-fund-only delivery names no study fund', () => {

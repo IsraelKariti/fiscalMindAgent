@@ -139,20 +139,21 @@ export function fetchedTargetRow<Row extends Pick<ClientDocumentRow, 'name' | 's
 const oneSpaced = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
 /**
- * The list item the product read of a downloaded file named (openspec
+ * The list item the classification of a downloaded file named (openspec
  * `document-fetch`, "A downloaded file whose product was read goes to the list
  * item the read named"). Two items of one kind can sit at the same site (a
  * pension fund and a קופת גמל להשקעה at Phoenix), and the kind alone cannot
- * choose between them; the read can.
+ * choose between them; the title of the file can.
  *
  * Only a live item (not replaced, not marked as not needed) that names the
  * site and is of the file's kind can be named — `type` is the provider's
- * document type that owns the file after its kind was corrected, and its
+ * document type of the kind the classification decided, and its
  * `matchesRequiredDocument` is that one test.
  *
- * - A read from the text of the file names the item whose name holds the
- *   product words of the title ("קופת גמל להשקעה"), when exactly one does.
- * - A read by a model call names the item the call matched.
+ * A file decided by a fund title names the item whose name holds the product
+ * words of the title ("קופת גמל להשקעה"), when exactly one does. A file
+ * decided by another mark (a line naming a pension fund, the marks of managers
+ * insurance) carries no title words and names no item.
  *
  * Null in every other case: the caller then chooses as without this rule
  * (`fetchedTargetRow`). Pure; never changes the list.
@@ -165,9 +166,6 @@ export function readNamedRow<Row extends Pick<ClientDocumentRow, 'id' | 'name' |
   const read = doc.productRead;
   if (!read) return null;
   const candidates = clientDocs.filter((row) => !DEAD.has(row.status) && type.matchesRequiredDocument(row));
-  if (read.source === 'model') {
-    return read.matchedDocumentId ? (candidates.find((row) => row.id === read.matchedDocumentId) ?? null) : null;
-  }
   const title = read.title ? oneSpaced(read.title) : '';
   if (!title) return null;
   const holding = candidates.filter((row) => oneSpaced(row.name).includes(title));
@@ -290,23 +288,6 @@ export function fundPartTargetRow<Row extends Pick<ClientDocumentRow, 'name' | '
   }
   if (product !== 'study_fund') return naming('general')[0] ?? null;
   return null;
-}
-
-/**
- * The list item the model read of a file named, for a file in which code found
- * no title (openspec `altshuler-fetch`, "A file that code cannot read…"): a
- * live fund item of the site, of the catalog type the call read. Null in every
- * other case — the caller then files the file by the site tab it came from.
- */
-export function modelNamedFundRow<Row extends Pick<ClientDocumentRow, 'id' | 'name' | 'status' | 'type_key'>>(
-  answer: { documentType: string | null; matchedDocumentId: string | null } | null,
-  clientDocs: readonly Row[],
-  itemProduct: FundItemProduct,
-): Row | null {
-  if (!answer?.matchedDocumentId || !answer.documentType) return null;
-  const row = clientDocs.find((r) => r.id === answer.matchedDocumentId);
-  if (!row || DEAD.has(row.status) || itemProduct(row.name) === null) return null;
-  return row.type_key === answer.documentType ? row : null;
 }
 
 /** One list item to create for a fund product the list lacked. */

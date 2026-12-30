@@ -27,8 +27,11 @@ export type AuditAction =
   // A checklist row created at delivery for a fetched kind the list lacked (openspec `phoenix-fetch`).
   | 'document_fetch.document_created'
   // The product of each account of a shared site group, read from its files before the delivery files them (openspec `harel-provident-fund-kind`).
+  // No longer written (openspec `classify-fetched-files-by-content`); kept for the steps of older downloads.
   | 'document_fetch.product_read'
   | 'document_fetch.file_split'
+  // What code read in one file downloaded from a fund site, and what it decided (openspec `document-fetch`).
+  | 'classify_fetched_file'
   | 'document_fetch.files_filtered'
   | 'document_fetch.failed'
   | 'document.collected'

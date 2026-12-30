@@ -22,12 +22,12 @@ describe('migdal provider spec — document types', () => {
     assert.equal(spec.keepsOnlyCapitalDeclarationFiles, true);
   });
 
-  it('the type of an unmapped place stands for no list item, and is read from the file', () => {
+  it('the type of an unmapped place stands for no list item; what a file is comes from the rules of Migdal', () => {
     const other = spec.documents.find((t) => t.key === 'other')!;
     assert.equal(other.matchesRequiredDocument({ name: 'ביטוח מנהלים — מגדל' }), false);
-    assert.equal(other.productReadFromFile, true);
-    assert.equal(other.productFromText?.('שם חברת הביטוח: מגדל חברה לביטוח\nאישור מס להצהרת הון:')?.kind, 'life_insurance_annual');
-    assert.equal(other.productFromText?.('שם קרן הפנסיה: מגדל מקפת אישית')?.kind, 'pension_annual');
+    const one = (text: string) => spec.classifyFiles!([{ pages: [text], pageCount: 1, accountNumber: null }])[0]!;
+    assert.equal(one('שם חברת הביטוח: מגדל חברה לביטוח\nאישור מס להצהרת הון:').product, 'managers_insurance');
+    assert.equal(one('שם קרן הפנסיה: מגדל מקפת אישית').product, 'pension_fund');
   });
 
   it('Altshuler Shaham and Meitav are no insurance companies: they have no managers insurance type', () => {

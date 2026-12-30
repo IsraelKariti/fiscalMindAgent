@@ -2,7 +2,7 @@
  * The text of a PDF, as lines, read in code (openspec
  * `phoenix-provident-fund-kind`). Used where a fixed rule must find a known
  * line in a document the platform downloaded itself, so no model is asked
- * (documentFetch/fundProductTitle.ts).
+ * (documentFetch/classifiers/).
  *
  * `fileText.ts` is the dependency-free reader of the injection regex step; it
  * returns glyph ids, not letters, for Hebrew in the fonts the fund sites use.
@@ -105,7 +105,7 @@ export async function pdfText(bytes: Buffer): Promise<string> {
 
 /**
  * The same read, kept page by page, for a rule that must know the page of a
- * line (documentFetch/fundPages.ts cuts a file by the title of each page).
+ * line (documentFetch/classifiers/marks/fundTitles.ts reads the title of each page).
  * `maxPages` is the page cap of the read; the default is the cap of `pdfText`.
  * Throws in the same cases as `pdfText`.
  */

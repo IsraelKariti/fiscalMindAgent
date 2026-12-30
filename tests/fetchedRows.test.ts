@@ -9,7 +9,7 @@ import {
   readNamedRow,
 } from '../src/agents/declarationOfCapital/documentFetch/fetchedRows.js';
 import { pensionFundOfText } from '../src/agents/declarationOfCapital/documentFetch/pensionFundOfText.js';
-import { resolveFetchedKinds, type FetchedProductAnswer } from '../src/agents/declarationOfCapital/documentFetch/fetchedKinds.js';
+import { classifyFetchedFiles } from '../src/agents/declarationOfCapital/documentFetch/classifyFetchedFiles.js';
 import { getProviderSpec } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
 import type { FetchedDocument, FetchedProductRead } from '../src/agents/declarationOfCapital/documentFetch/types.js';
 import type { ClientDocumentRow, DocumentStatus } from '../src/db/types.js';
@@ -18,6 +18,24 @@ import type { ClientDocumentRow, DocumentStatus } from '../src/db/types.js';
 // own row at delivery (openspec `phoenix-fetch`).
 const phoenix = getProviderSpec('phoenix');
 const altshuler = getProviderSpec('altshuler_shaham');
+
+/**
+ * The files of a download after the classification of the site (stage two of
+ * the delivery), with the text of each file given by its file name. No file of
+ * these tests is cut.
+ */
+const classifiedDocs = async (spec: ReturnType<typeof getProviderSpec>, docs: FetchedDocument[], texts: Record<string, string>): Promise<FetchedDocument[]> => {
+  const classified = await classifyFetchedFiles(
+    spec,
+    docs,
+    async (doc) => ({ texts: [texts[doc.filename] ?? ''], pageCount: 1 }),
+    async () => {
+      throw new Error('no file of these tests is cut');
+    },
+    () => '',
+  );
+  return classified.docs;
+};
 
 const pdf = (kind: string, title: string): FetchedDocument => ({
   buffer: Buffer.from('%PDF-'),
@@ -210,13 +228,14 @@ describe('harel provident fund account filed under the provident fund item', () 
   const harel = getProviderSpec('harel');
   const account = (title: string): FetchedDocument => ({ ...pdf('study_fund_annual', title), accountNumber: '167211295' });
   const GROUP_DOCS: FetchedDocument[] = [account('אישור מס דוח שנתי מקוצר'), account('דוח תקופתי מקוצר')];
-  const readsAsProvidentFund = async (): Promise<FetchedProductAnswer> => ({ documentType: 'pension_provident', matchedDocumentId: null });
+  // The tax certificate of the account names the product; the short report holds no mark and takes it from the account.
+  const GROUP_TEXTS = { 'אישור מס דוח שנתי מקוצר.pdf': 'אישור מס עבור קופת גמל\nאישור מס להצהרת הון', 'דוח תקופתי מקוצר.pdf': 'דוח שנתי בקופת הגמל הראל קופת גמל לשנת 2025' };
 
   it('the list holds a Harel provident fund item: the files go to it and no row is planned', async () => {
     const gemel = row('הראל קופת גמל (…1295)', 'pension_provident', 'pending');
     const studyNotNeeded = row('אישור יתרת קרן השתלמות ליום 31.12.2025', 'study_fund', 'not_required');
     const list = [gemel, studyNotNeeded];
-    const { docs } = await resolveFetchedKinds(harel, GROUP_DOCS, readsAsProvidentFund);
+    const docs = await classifiedDocs(harel, GROUP_DOCS, GROUP_TEXTS);
 
     // No row is created, so the "not needed" study fund item is left alone.
     assert.deepEqual(planFetchedRows(harel, docs, list, 2025), []);
@@ -237,7 +256,7 @@ describe('harel provident fund account filed under the provident fund item', () 
   it('the list holds no Harel provident fund item: one is settled as needed, named "— הראל"', async () => {
     const pensionOpen = row('אישור יתרות קופות גמל ופנסיה ליום 31.12.2025', 'pension_provident', 'unresolved');
     const studyNotNeeded = row('אישור יתרת קרן השתלמות ליום 31.12.2025', 'study_fund', 'not_required');
-    const { docs } = await resolveFetchedKinds(harel, GROUP_DOCS, readsAsProvidentFund);
+    const docs = await classifiedDocs(harel, GROUP_DOCS, GROUP_TEXTS);
     const plans = planFetchedRows(harel, docs, [pensionOpen, studyNotNeeded], 2025);
     assert.deepEqual(plans.map((p) => [p.kind, p.action, p.targetRowId, p.name]), [
       ['pension_annual', 'resolve', pensionOpen.id, 'אישור יתרות קופות גמל ופנסיה ליום 31.12.2025 — הראל'],
@@ -248,18 +267,14 @@ describe('harel provident fund account filed under the provident fund item', () 
 
 // Two items of one kind can sit at the same site (a pension fund and a קופת
 // גמל להשקעה at Phoenix), and the kind alone cannot choose between them. The
-// product read can: by the title code found in the file, or by the item the
-// model call matched (openspec `document-fetch`, "A downloaded file whose
-// product was read goes to the list item the read named").
+// title code found in the file can (openspec `document-fetch`, "A downloaded
+// file whose product was read goes to the list item the read named").
 describe('readNamedRow', () => {
   const harel = getProviderSpec('harel');
   const phoenixPensionType = phoenix.documents.find((t) => t.key === 'pension_annual')!;
   const phoenixStudyType = phoenix.documents.find((t) => t.key === 'study_fund_annual')!;
   const harelPensionType = harel.documents.find((t) => t.key === 'pension_annual')!;
-  const fromText = (title: string): Pick<FetchedDocument, 'productRead'> => ({ productRead: { source: 'file_text', title, matchedDocumentId: null } });
-  const fromModel = (matchedDocumentId: string | null): Pick<FetchedDocument, 'productRead'> => ({
-    productRead: { source: 'model', title: null, matchedDocumentId },
-  });
+  const fromText = (title: string): Pick<FetchedDocument, 'productRead'> => ({ productRead: { product: 'provident_fund', title } });
 
   const PENSION_FUND = () => row('אישור מס להצהרת הון — קרן פנסיה בהפניקס ליום 31.12.2025', 'pension_provident', 'pending');
   const GEMEL_INVEST = () => row('אישור מס להצהרת הון — קופת גמל להשקעה בהפניקס ליום 31.12.2025', 'pension_provident', 'pending');
@@ -299,40 +314,29 @@ describe('readNamedRow', () => {
     assert.equal(readNamedRow(phoenixPensionType, fromText('קופת גמל להשקעה'), [PENSION_FUND(), STUDY()]), null);
   });
 
-  it('the model names an item of the same site and kind: that item', () => {
-    const gemel = GEMEL_INVEST();
-    assert.equal(readNamedRow(phoenixPensionType, fromModel(gemel.id), [PENSION_FUND(), gemel])?.id, gemel.id);
+  it('a file decided by a mark that is no title names no item', () => {
+    assert.equal(readNamedRow(phoenixPensionType, { productRead: { product: 'pension_fund', title: null } }, [GEMEL_INVEST()]), null);
   });
 
-  it('the read names no item: none', () => {
-    assert.equal(readNamedRow(phoenixPensionType, fromModel(null), [PENSION_FUND(), GEMEL_INVEST()]), null);
-    assert.equal(readNamedRow(phoenixPensionType, { productRead: { source: 'file_text', title: null, matchedDocumentId: null } }, [GEMEL_INVEST()]), null);
-  });
-
-  it('the model names an item of another site: ignored', () => {
-    const harelGemel = row('הראל קופת גמל (…1295)', 'pension_provident', 'pending');
-    assert.equal(readNamedRow(phoenixPensionType, fromModel(harelGemel.id), [harelGemel, GEMEL_INVEST()]), null);
-  });
-
-  it('the model names an item of another kind: ignored', () => {
-    const study = STUDY();
-    assert.equal(readNamedRow(phoenixPensionType, fromModel(study.id), [study, GEMEL_INVEST()]), null);
+  it('the title names an item of another site, or of another kind: ignored', () => {
+    const harelGemel = row('הראל קופת גמל להשקעה (…1295)', 'pension_provident', 'pending');
+    assert.equal(readNamedRow(phoenixPensionType, fromText('קופת גמל להשקעה'), [harelGemel, PENSION_FUND()]), null);
+    assert.equal(readNamedRow(phoenixPensionType, fromText('קרן השתלמות'), [STUDY(), GEMEL_INVEST()]), null);
   });
 
   it('an item marked as not needed, or replaced, is never named', () => {
     const notNeeded = row('אישור מס להצהרת הון — קופת גמל להשקעה בהפניקס ליום 31.12.2025', 'pension_provident', 'not_required');
     const retired = row('אישור מס להצהרת הון — קופת גמל להשקעה בהפניקס ליום 31.12.2025', 'pension_provident', 'retired');
-    assert.equal(readNamedRow(phoenixPensionType, fromModel(notNeeded.id), [notNeeded]), null);
     assert.equal(readNamedRow(phoenixPensionType, fromText('קופת גמל להשקעה'), [notNeeded, retired]), null);
     // A dead item with the same words does not make the live one ambiguous.
     const live = GEMEL_INVEST();
     assert.equal(readNamedRow(phoenixPensionType, fromText('קופת גמל להשקעה'), [notNeeded, retired, live])?.id, live.id);
   });
 
-  it('a Harel account of three files: every file goes to the item the read of one of them named', () => {
+  it('a Harel account of three files: every file goes to the item the title of one of them named', () => {
     const pension = row('אישור מס להצהרת הון — קרן פנסיה בהראל ליום 31.12.2025', 'pension_provident', 'pending');
     const gemel = row('הראל קופת גמל (…1295)', 'pension_provident', 'pending');
-    const read: FetchedProductRead = { source: 'model', title: null, matchedDocumentId: gemel.id };
+    const read: FetchedProductRead = { product: 'provident_fund', title: 'קופת גמל' };
     const files: FetchedDocument[] = ['a', 'b', 'c'].map((n) => ({ ...pdf('pension_annual', n), accountNumber: '167211295', productRead: read }));
     for (const file of files) assert.equal(readNamedRow(harelPensionType, file, [pension, gemel])?.id, gemel.id);
   });
@@ -357,10 +361,6 @@ describe('phoenix provident fund file filed under its own item', () => {
     'one.pdf': 'הפניקס פנסיה וגמל בע"מ\nאישור מס עבור קרן השתלמות:',
     'two.pdf': 'הפניקס פנסיה וגמל בע"מ\nאישור מס עבור קופת גמל להשקעה:',
   };
-  const readText = async (doc: FetchedDocument): Promise<string> => TEXTS[doc.filename] ?? '';
-  const modelNeverAsked = async (): Promise<FetchedProductAnswer> => {
-    throw new Error('the model must not be asked for a file with a title line');
-  };
   const targetOf = (doc: FetchedDocument, list: ClientDocumentRow[]): string | undefined => {
     const type = owningType(phoenix, doc)!;
     return (readNamedRow(type, doc, list) ?? fetchedTargetRow(type, doc, list))?.id;
@@ -371,7 +371,7 @@ describe('phoenix provident fund file filed under its own item', () => {
     const pension = row('אישור מס להצהרת הון — קרן פנסיה בהפניקס ליום 31.12.2025', 'pension_provident', 'pending');
     const gemel = row('אישור מס להצהרת הון — קופת גמל להשקעה בהפניקס ליום 31.12.2025', 'pension_provident', 'pending');
     const list = [study, pension, gemel];
-    const { docs } = await resolveFetchedKinds(phoenix, SECTOR_DOCS(), modelNeverAsked, undefined, readText);
+    const { docs } = { docs: await classifiedDocs(phoenix, SECTOR_DOCS(), TEXTS) };
 
     assert.deepEqual(planFetchedRows(phoenix, docs, list, 2025), []);
     assert.deepEqual(docs.map((d) => targetOf(d, list)), [study.id, gemel.id]);
@@ -388,7 +388,7 @@ describe('phoenix provident fund file filed under its own item', () => {
   it('the list holds no Phoenix provident fund item: one is settled as needed, named "— הפניקס"', async () => {
     const study = row('אישור מס להצהרת הון — קרן השתלמות בהפניקס ליום 31.12.2025', 'study_fund', 'pending');
     const pensionOpen = row('אישור יתרות קופות גמל ופנסיה ליום 31.12.2025', 'pension_provident', 'unresolved');
-    const { docs } = await resolveFetchedKinds(phoenix, SECTOR_DOCS(), modelNeverAsked, undefined, readText);
+    const { docs } = { docs: await classifiedDocs(phoenix, SECTOR_DOCS(), TEXTS) };
     const plans = planFetchedRows(phoenix, docs, [study, pensionOpen], 2025);
     assert.deepEqual(plans.map((p) => [p.kind, p.action, p.targetRowId, p.catalogTypeKey]), [['pension_annual', 'resolve', pensionOpen.id, 'pension_provident']]);
     assert.match(plans[0]!.name, / — הפניקס$/);
@@ -400,7 +400,7 @@ describe('phoenix provident fund file filed under its own item', () => {
     const studyNotNeeded = row('אישור יתרת קרן השתלמות ליום 31.12.2025', 'study_fund', 'not_required');
     const gemel = row('אישור מס להצהרת הון — קופת גמל להשקעה בהפניקס ליום 31.12.2025', 'pension_provident', 'pending');
     const list = [studyNotNeeded, gemel];
-    const { docs } = await resolveFetchedKinds(phoenix, [SECTOR_DOCS()[1]!], modelNeverAsked, undefined, readText);
+    const { docs } = { docs: await classifiedDocs(phoenix, [SECTOR_DOCS()[1]!], TEXTS) };
     assert.deepEqual(planFetchedRows(phoenix, docs, list, 2025), []);
     assert.equal(targetOf(docs[0]!, list), gemel.id);
     // Without the read the same file would reopen the study fund item.
@@ -467,23 +467,21 @@ describe('managers insurance is a product of a download', () => {
 
 describe('a downloaded file that is no document of the list is left out', () => {
   const harelSpec = getProviderSpec('harel');
-  const leftOut = (reason: 'no_savings' | 'not_a_list_document' | 'could_not_be_read'): FetchedDocument => ({
-    ...pdf('other', 'אישור מס על תשלום פרמיה'),
-    productRead: { source: 'file_text', title: null, matchedDocumentId: null, fromKind: 'other', leftOut: reason },
-  });
+  const SAVINGS = { ...pdf('other', 'דוח תקופתי מקוצר'), filename: 'savings.pdf' };
+  const RISK = { ...pdf('other', 'אישור מס על תשלום פרמיה'), filename: 'risk.pdf' };
+  const TEXTS = { 'savings.pdf': 'שם חברת הביטוח: הראל חברה לביטוח\nאישור מס להצהרת הון', 'risk.pdf': 'אישור מס על תשלום פרמיה לשנת 2025' };
 
-  it('a file of an unmapped place plans no item and has no item of its own', () => {
+  it('a file of a kind no list item stands for plans no item and has no item of its own', () => {
     const pension = row('אישור יתרות קופות גמל ופנסיה ליום 31.12.2025 — הראל', 'pension_provident', 'pending');
     const open = row('אישור להצהרת הון — ביטוח מנהלים / פוליסת חיסכון ליום 31.12.2025', 'life_insurance_savings', 'unresolved');
-    for (const reason of ['no_savings', 'not_a_list_document', 'could_not_be_read'] as const) {
-      assert.deepEqual(planFetchedRows(harelSpec, [leftOut(reason)], [pension, open], 2025), []);
-      assert.equal(itemOf(harelSpec, leftOut(reason), [pension, open]), null);
-    }
+    assert.deepEqual(planFetchedRows(harelSpec, [RISK], [pension, open], 2025), []);
+    assert.equal(itemOf(harelSpec, RISK, [pension, open]), null);
   });
 
-  it('a savings policy and a risk policy: the first plans its item, the second plans nothing', () => {
+  it('a savings policy and a risk policy: the first plans its item, the second never reaches the plan', async () => {
     const open = row('אישור להצהרת הון — ביטוח מנהלים / פוליסת חיסכון ליום 31.12.2025', 'life_insurance_savings', 'unresolved');
-    const docs = [pdf('life_insurance_annual', 'דוח תקופתי מקוצר'), leftOut('no_savings')];
+    const docs = await classifiedDocs(harelSpec, [SAVINGS, RISK], TEXTS);
+    assert.deepEqual(docs.map((d) => d.kind), ['life_insurance_annual']);
     assert.deepEqual(planFetchedRows(harelSpec, docs, [open], 2025).map((p) => [p.kind, p.docIndexes]), [['life_insurance_annual', [0]]]);
   });
 });

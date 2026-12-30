@@ -29,7 +29,7 @@ import { mergeSpouse, readMaritalStatus, readSpouse, spouseToStored } from './sp
 import { maskId } from '../shared/gateChecks.js';
 import { extractionNoAttackText } from './checks/file_content_extraction/extractionNoAttackText.js';
 import { pdfPageTexts } from '../shared/pdfText.js';
-import { fundKindsOfPages } from './documentFetch/fundPages.js';
+import { fundKindsOfPages } from './documentFetch/classifiers/marks/fundTitles.js';
 import type { FundKind } from './documentFetch/fundProduct.js';
 import type { AgentInstanceRow, ClientRow, ClientDocumentRow } from '../../db/types.js';
 import type { Readable } from 'node:stream';

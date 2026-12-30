@@ -1,4 +1,4 @@
-import { fundKindOf, fundProductOfWords, type FundKind, type FundProduct } from './fundProduct.js';
+import { fundKindOf, fundProductOfWords, type FundKind, type FundProduct } from '../../fundProduct.js';
 
 /**
  * The fund product of every page of a downloaded fund file, read from the
@@ -15,12 +15,13 @@ import { fundKindOf, fundProductOfWords, type FundKind, type FundProduct } from 
  * Only the product words decide. The fund's own name in quotation marks
  * ("אלטשולר שחם גמל") and every other line of the page do not.
  *
- * `fundProductTitle.ts` (Phoenix, Harel) reads a whole file as one text and
- * answers nothing for two different titles; this reader works per page, so a
- * file of several funds can be cut.
+ * This file only finds titles. What a file is, is decided by the rules of its
+ * own site (classifiers/<site>.ts, openspec `document-fetch`): the rules of
+ * Altshuler Shaham cut a file of several funds by these titles, and the rules
+ * of the other sites read them as marks of one product.
  *
  * Pure: takes the text of each page (shared/pdfText.ts · pdfPageTexts), so the
- * tests need no PDF (tests/fundPages.test.ts).
+ * tests need no PDF (tests/fundTitles.test.ts).
  */
 
 export type FundTitleKind = 'annual_report' | 'tax_certificate';
@@ -77,28 +78,52 @@ function annualProductWords(rest: string): string {
   return yearAt >= 0 ? rest.slice(0, yearAt) : rest;
 }
 
+/** The words that name each product inside a title, with or without the article ("קרן פנסיה חדשה", "קופת הגמל להשקעה"). */
+const PRODUCT_WORDS: Record<FundProduct, RegExp> = {
+  study_fund: /(?:קרן\s+)?ה?השתלמות/,
+  investment_provident_fund: /(?:קופת\s+)?ה?גמל\s+להשקעה/,
+  provident_fund: /(?:קופת\s+)?ה?גמל/,
+  pension_fund: /(?:קרן\s+)?ה?פנסיה(?:\s+ה?חדשה)?/,
+};
+
+/**
+ * The product words of a title, and nothing after them. A title line can go on
+ * with the fund's name, a year or a person's name (a file with no quotation
+ * marks around the fund's name); only the product words are kept, so a title
+ * never carries a personal detail into the trace.
+ */
+function productWordsOf(words: string, product: FundProduct): string {
+  return PRODUCT_WORDS[product].exec(words)?.[0] ?? words;
+}
+
 /** The fund title one line holds, read in the order given; null when it holds none. */
 function titleOfLine(line: string): PageFundTitle | null {
   const tax = TAX_TITLE.exec(line);
   if (tax) {
-    const title = oneSpaced(tax[1]!);
-    const product = fundProductOfWords(title);
-    if (product) return { product, titleKind: 'tax_certificate', title };
+    const words = oneSpaced(tax[1]!);
+    const product = fundProductOfWords(words);
+    if (product) return { product, titleKind: 'tax_certificate', title: productWordsOf(words, product) };
   }
   const annual = ANNUAL_TITLE.exec(line);
   if (annual) {
-    const title = oneSpaced(annualProductWords(annual[1]!));
-    const product = fundProductOfWords(title);
-    if (product) return { product, titleKind: 'annual_report', title };
+    const words = oneSpaced(annualProductWords(annual[1]!));
+    const product = fundProductOfWords(words);
+    if (product) return { product, titleKind: 'annual_report', title: productWordsOf(words, product) };
   }
   return null;
 }
 
-/** Every fund title one page prints, in line order. */
-function fundTitlesOfPage(pageText: string): PageFundTitle[] {
+const wordsReversed = (line: string): string => line.trim().split(/\s+/).reverse().join(' ');
+
+/**
+ * Every fund title one page prints, in line order. Every line is tested three
+ * ways: as read, with its letters in the opposite order, and with its words in
+ * the opposite order (the Phoenix "חיים/פנסיה" files come that way).
+ */
+export function fundTitlesOfPage(pageText: string): PageFundTitle[] {
   const found: PageFundTitle[] = [];
   for (const raw of pageText.split(/\r?\n/)) {
-    const title = titleOfLine(raw) ?? titleOfLine(reversed(raw));
+    const title = titleOfLine(raw) ?? titleOfLine(reversed(raw)) ?? titleOfLine(wordsReversed(raw));
     if (title) found.push(title);
   }
   return found;

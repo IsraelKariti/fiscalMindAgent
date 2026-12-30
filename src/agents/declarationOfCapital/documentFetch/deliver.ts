@@ -26,30 +26,13 @@ import type { VerificationTarget } from '../../declarationOfCapital/verifyBatchR
 import { cutPdfPages } from '../pdfPages.js';
 import { isOneRun, pageRunsText } from '../pageRuns.js';
 import { DECLARATION_OF_CAPITAL } from '../agentType.js';
-import { isLeftOut, productReadDetail, resolveFetchedKinds, type FetchedProductReader } from './fetchedKinds.js';
-import { fetchedProductReader } from './fetchedProductReader.js';
-import {
-  fetchedTargetRow,
-  fundPartTargetRow,
-  modelNamedFundRow,
-  pensionFundTargetRow,
-  planFetchedRows,
-  planFundPartRows,
-  readNamedRow,
-} from './fetchedRows.js';
+import { CLASSIFY_MAX_PAGES } from './classifiers/index.js';
+import { classifyFetchedFiles, type ClassifiedFile } from './classifyFetchedFiles.js';
+import { classificationStepDetail, cutPartStepDetail, type StepItem } from './fetchedClassificationDetail.js';
+import { fetchedTargetRow, fundPartTargetRow, pensionFundTargetRow, planFetchedRows, planFundPartRows, readNamedRow } from './fetchedRows.js';
 import { filesFilteredDetail, keepCapitalDeclarationFiles } from './keepCapitalDeclarationFiles.js';
 import { pensionFundOfText } from './pensionFundOfText.js';
-import {
-  cutFetchedByFund,
-  fileSplitDetail,
-  fileSplitIsWarning,
-  FUND_READ_MAX_PAGES,
-  readFetchedFunds,
-  readUntitledByModel,
-  type FundDelivery,
-  type FundFileRead,
-} from './fundParts.js';
-import { getProviderSpec, MANAGERS_INSURANCE_KIND, OTHER_KIND, specForProfile, typeOwnsFetched } from './providers.js';
+import { getProviderSpec, MANAGERS_INSURANCE_KIND, specForProfile, typeOwnsFetched } from './providers.js';
 import {
   failedSearchesOf,
   NO_DOCUMENTS_ERROR_PREFIX,
@@ -77,12 +60,24 @@ import type { DocumentFetchSessionRow } from '../../../db/queries/documentFetchS
  * ride the independent email channel while only the confirmation text goes
  * to the WhatsApp conversation the fetch ran in.
  *
- * Not every downloaded file is delivered (openspec `document-fetch`): a site
- * that keeps only capital declaration files drops every file without the words
- * "אישור מס להצהרת הון" first (`keepCapitalDeclarationFiles`), and the product
- * read then leaves out a file that is no document of the list (`isLeftOut`).
- * Such a file is never stored. When no file remains, the delivery ends with
- * the "no documents on the site" outcome (NoDocumentsOnSiteError).
+ * A download from a fund site has two stages, the same on every site (openspec
+ * `document-fetch`). The download code of the site got the files; here code
+ * classifies every file from its text, with the rules of the site
+ * (`classifyFetchedFiles`). The kind and the place the download code wrote
+ * decide nothing, and no model is called. Each file ends one of four ways:
+ *
+ * - classified: one product → stored and attached to its list item;
+ * - cut: several products → stored as an original with one child file per
+ *   product, each attached to its own item;
+ * - left out: a product that is no document of the list → never stored;
+ * - not recognised: no mark of the site's rules → stored, attached to no item,
+ *   left out of the confirmation and of the email, with a warning step.
+ *
+ * Every file gets one trace step `classify_fetched_file`. Before all this, a
+ * site that keeps only capital declaration files drops every file without the
+ * words "אישור מס להצהרת הון" (`keepCapitalDeclarationFiles`). When no file is
+ * classified or cut, the delivery ends with the "no documents on the site"
+ * outcome (NoDocumentsOnSiteError).
  */
 export async function deliver(session: DocumentFetchSessionRow, client: ClientRow, downloaded: FetchedDocument[]): Promise<void> {
   if (downloaded.length === 0) throw new Error(`document fetch: nothing to deliver for session ${session.id}`);
@@ -109,7 +104,7 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   // type the provider is described without it.
   const spec = specForProfile(getProviderSpec(session.provider), profile);
 
-  /** The text of a downloaded file, read once: the filter, the product read and the fund read all ask for it. */
+  /** The text of a downloaded file, read once: the filter and the pension fund read both ask for it. */
   const texts = new Map<Buffer, Promise<string>>();
   const textOf = (doc: FetchedDocument): Promise<string> => {
     let text = texts.get(doc.buffer);
@@ -174,38 +169,27 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     fetched = filtered.kept;
   }
 
-  // The product read (openspec `harel-provident-fund-kind`,
-  // `phoenix-provident-fund-kind`): a site group that holds two products (the
-  // גמל והשתלמות group of Harel and of Phoenix) does not say which one a file
-  // is, so the product of each of its accounts is read from the files and the
-  // kinds corrected here — before any list item is chosen and before the
-  // confirmation names the products. Code reads first, from the text of the
-  // file; a model call reads only what code could not decide. A read that
-  // fails keeps the runner's kind. A file whose place on the site says nothing
-  // (the kind `other`) is decided the same way, and is left out when the read
-  // names no product of the provider (openspec `document-fetch`).
-  const productRead = await resolveFetchedKinds(
-    spec,
-    fetched,
-    fetchedProductReader(client, session.tax_year, clientDocs, profile),
-    profile.fetchTypeKey,
-    textOf,
-  );
-  // The files the read left out are in the trace step only: they are not
-  // stored, not attached, and not counted in the texts.
-  const readDocs = productRead.docs.filter((doc) => !isLeftOut(doc));
-  // The fund parts (openspec `altshuler-file-split-by-fund`): a site that gives
-  // one file for several funds (Altshuler Shaham) cannot say which funds a file
-  // holds, so each file is read page by page from its printed titles, and a
-  // file of several fund products is cut into one part per product — before any
-  // list item is chosen and before the confirmation names the products. `docs`
-  // are then the parts; the email still attaches `fetched`, the files as the
-  // site gave them.
-  const fundSpec = spec.fundPartsFromFile ?? null;
-  const fund = fundSpec
-    ? await readFundDelivery(fetched, fetchedProductReader(client, session.tax_year, clientDocs, profile))
+  // Stage two of the download (openspec `document-fetch`): code classifies
+  // every file from its text with the rules of the site — before any list item
+  // is chosen and before the confirmation names the products. `docs` are the
+  // files that go on: a whole file with its product, or the parts of a file
+  // that holds several products. A site with no rules (the tax authority) is
+  // not classified: its files go on as the download code handed them over.
+  const classified = spec.classifyFiles
+    ? await classifyFetchedFiles(
+        spec,
+        fetched,
+        (doc) => pdfPageTexts(doc.buffer, CLASSIFY_MAX_PAGES),
+        (doc, pageLists) => cutPdfPages(doc.buffer, pageLists),
+        (pages) => pageRunsText(pages, '_'),
+        profile.fetchTypeKey,
+      )
     : null;
-  const docs = fund ? fund.parts : readDocs;
+  const docs = classified ? classified.docs : [...fetched];
+  /** The files code did not recognise: stored below, attached to no item. */
+  const unrecognised = (classified?.files ?? []).filter((file) => file.outcome === 'not_recognised');
+  // The filing rule of the site: by fund product (Altshuler Shaham) or by the provider's document kinds.
+  const fundSpec = spec.fundPartsFromFile ?? null;
   // Which of the client's two pension funds a pension file is (openspec
   // `document-fetch`): read from the file, for a site that gives one file per
   // fund, and only when the list holds two pension items of the site to choose
@@ -240,27 +224,16 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   // marked collected independently. session.document_keys scopes which types are
   // in play; session.client_document_id is the legacy single-doc fallback.
   const activeKeys = session.document_keys ?? spec.documents.map((t) => t.key);
-  /** The read of the downloaded file each fund part came from. */
-  const fundFileOfPart = new Map<number, FundFileRead>();
-  for (const fileRead of fund?.files ?? []) for (const i of fileRead.partIndexes) fundFileOfPart.set(i, fileRead);
-  const liveDocs = clientDocs.filter((row) => row.status !== 'retired' && row.status !== 'not_required');
   const targetDocIdFor = (doc: FetchedDocument): string | null => {
     if (fundSpec) {
-      // A part whose product code read goes to the item of its own product, or
-      // to none: never to the session's fallback item, which may be another fund.
-      if (doc.fundProduct) return fundPartTargetRow(doc, liveParts(), clientDocs, fundSpec.itemProduct)?.id ?? null;
-      // A file code could not read: the item the model read named, else the
-      // first live item the file's site tab stands for.
-      const named = modelNamedFundRow(fundFileOfPart.get(docs.indexOf(doc))?.modelRead ?? null, clientDocs, fundSpec.itemProduct);
-      const tabType = spec.documents.find((t) => t.key === doc.kind);
-      const byTab = tabType ? fetchedTargetRow(tabType, doc, liveDocs) : null;
-      // A file of a tab nobody has seen never falls back to the session's item, which is a fund of a known tab.
-      return (named ?? byTab)?.id ?? (doc.kind === OTHER_KIND ? null : session.client_document_id);
+      // A file or a part goes to the item of its own fund product, or to none:
+      // never to the session's fallback item, which may be another fund.
+      return doc.fundProduct ? (fundPartTargetRow(doc, liveParts(), clientDocs, fundSpec.itemProduct)?.id ?? null) : null;
     }
-    // A kind the product read decided is a type of the provider also when the
+    // A kind the classification decided is a type of the provider also when the
     // session did not name its key (a session opened before the type existed).
     const type = spec.documents.find((t) => (activeKeys.includes(t.key) || Boolean(doc.productRead)) && typeOwnsFetched(t, doc));
-    // The item the product read named comes first (two items of one kind at
+    // The item the title of the file named comes first (two items of one kind at
     // the same site), then the item of the file's own pension fund (two pension
     // funds at the same site); otherwise the choice by kind, as for every other file.
     const match = type
@@ -270,32 +243,80 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     return match?.id ?? (doc.kind === MANAGERS_INSURANCE_KIND ? null : session.client_document_id);
   };
 
-  // The trace step of the product read: every account whose files were read,
-  // what was decided, and where the files go — the item chosen by the same
-  // function that files them, the item this delivery creates, or "left out".
-  const productReadStep = productReadDetail(spec.id, client.name, productRead.accounts, (account) => {
-    if (fundSpec) return null;
-    const doc = productRead.docs[account.docIndexes[0]!]!;
-    const plan = rowPlans.find((p) => p.docIndexes.includes(docs.indexOf(doc)));
-    if (plan) return { name: plan.name, created: true };
-    const itemId = targetDocIdFor(doc);
-    const item = itemId ? clientDocs.find((row) => row.id === itemId) : null;
-    return item ? { name: item.name, created: false } : null;
-  });
-  if (productReadStep) {
+  /** The list item each document of the delivery was attached to, for its trace step. */
+  const itemOfDoc = new Map<FetchedDocument, StepItem>();
+  const itemOf = (doc: FetchedDocument): StepItem | null => itemOfDoc.get(doc) ?? null;
+  /** Writes the step `classify_fetched_file` of one downloaded file: on its stored file, or on the session when it was not stored. */
+  const recordClassification = (file: ClassifiedFile, storedFileId: string | null): void => {
     recordAudit({
       actorType: 'system',
-      action: 'document_fetch.product_read',
+      action: 'classify_fetched_file',
+      severity: file.outcome === 'not_recognised' ? 'warning' : 'info',
       agentInstanceId: client.agent_instance_id,
       clientId: client.id,
-      targetType: 'document_fetch_session',
-      targetId: session.id,
-      detail: productReadStep,
+      targetType: storedFileId ? 'document_file' : 'document_fetch_session',
+      targetId: storedFileId ?? session.id,
+      detail: classificationStepDetail(
+        spec.id,
+        client.name,
+        file,
+        file.partIndexes.map((i) => docs[i]!),
+        itemOf,
+      ),
     });
+  };
+
+  const sessionKey = `documentfetch-${session.id}`;
+  /** The idempotency key of a downloaded file. Pre-multi-download sessions used the bare `documentfetch-<session>` id. */
+  const attachmentIdOf = (fileIndex: number): string => (fetched.length === 1 ? sessionKey : `${sessionKey}-${fileIndex + 1}`);
+  const usedNames = new Set<string>();
+  /** The filename originates on the external site — never let it shape the key path, and keep names unique within the session's blob directory. */
+  const blobKeyFor = (filename: string, n: number): string => {
+    let safeName = sanitizeFilename(filename);
+    if (usedNames.has(safeName)) safeName = `${n + 1}_${safeName}`;
+    usedNames.add(safeName);
+    return `clients/${client.id}/${sessionKey}/${safeName}`;
+  };
+  /**
+   * Stores a file code did not recognise (openspec `document-fetch`): kept as
+   * it was downloaded, attached to no item, with a warning step. It carries no
+   * label: the only label there is comes from the place on the site, which
+   * decides nothing. A file already stored by an earlier try is left as it is.
+   */
+  const storeUnrecognised = async (file: ClassifiedFile, messageId: string | null): Promise<void> => {
+    const row = await storeFetchedFile(
+      client.id,
+      messageId,
+      session.id,
+      file.doc,
+      { providerAttachmentId: attachmentIdOf(file.fileIndex), blobKey: blobKeyFor(file.doc.filename, file.fileIndex), label: null, analysisStatus: 'not_needed' },
+      'skip',
+    );
+    if (row) recordClassification(file, row.id);
+  };
+
+  // A file that is left out is never stored: its step sits on the session.
+  for (const file of classified?.files ?? []) {
+    if (file.outcome === 'left_out') recordClassification(file, null);
   }
   if (docs.length === 0) {
+    if (unrecognised.length === 0) {
+      throw new NoDocumentsOnSiteError(
+        `${NO_DOCUMENTS_ERROR_PREFIX}: none of the ${fetched.length} downloaded files is a document of the client's list`,
+      );
+    }
+    // No file was recognised: the files are kept for the owner, on no message
+    // (no confirmation is sent), and the download ends as "no documents".
+    for (const file of unrecognised) await storeUnrecognised(file, null);
+    logger.warn('document fetch: files were downloaded and code recognised none of them', {
+      clientId: client.id,
+      sessionId: session.id,
+      provider: spec.id,
+      files: fetched.length,
+      notRecognised: unrecognised.length,
+    });
     throw new NoDocumentsOnSiteError(
-      `${NO_DOCUMENTS_ERROR_PREFIX}: none of the ${fetched.length} downloaded files is a document of the client's list`,
+      `${NO_DOCUMENTS_ERROR_PREFIX}: ${fetched.length} file${fetched.length === 1 ? ' was' : 's were'} downloaded and code recognised none of them (${unrecognised.length} stored with no list item)`,
     );
   }
 
@@ -328,35 +349,36 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   const originals: { doc: FetchedDocument; file: ClientFileRow }[] = [];
   /** Parts that left the delivery because the cut of their file could not be stored. */
   const dropped = new Set<number>();
-  const sessionKey = `documentfetch-${session.id}`;
-  const usedNames = new Set<string>();
-  /** The filename originates on the external site — never let it shape the key path, and keep names unique within the session's blob directory. */
-  const blobKeyFor = (filename: string, n: number): string => {
-    let safeName = sanitizeFilename(filename);
-    if (usedNames.has(safeName)) safeName = `${n + 1}_${safeName}`;
-    usedNames.add(safeName);
-    return `clients/${client.id}/${sessionKey}/${safeName}`;
-  };
-  if (fund) {
-    // One row per file of the site; a file of several funds also gets one child
-    // row per fund, and stays itself unlinked with the status "split".
-    for (const fileRead of fund.files) {
-      const original = fetched[fileRead.fileIndex]!;
-      const partIndexes = [...fileRead.partIndexes];
-      const isCut = fileRead.outcome === 'cut';
+  /** The stored row of each classified or cut file, by its place in the download: its trace step is written on it. */
+  const rowOfFile = new Map<number, ClientFileRow>();
+  if (classified) {
+    // One row per downloaded file; a file of several products also gets one
+    // child row per product, and stays itself unlinked with the status "split".
+    for (const file of classified.files) {
+      if (file.outcome === 'left_out') continue;
+      if (file.outcome === 'not_recognised') {
+        await storeUnrecognised(file, message.id);
+        continue;
+      }
+      const original = file.doc;
+      const partIndexes = [...file.partIndexes];
+      const isCut = file.outcome === 'cut';
       // The original of a cut file is labelled with every product it holds.
       const whole: FetchedDocument = isCut
         ? { ...original, fundProducts: partIndexes.flatMap((i) => docs[i]!.fundProduct ?? []) }
         : docs[partIndexes[0]!]!;
-      const row = await storeFetchedFile(client.id, message.id, session.id, whole, {
-        providerAttachmentId: fetched.length === 1 ? sessionKey : `${sessionKey}-${fileRead.fileIndex + 1}`,
-        blobKey: blobKeyFor(original.filename, fileRead.fileIndex),
+      const row = (await storeFetchedFile(client.id, message.id, session.id, whole, {
+        providerAttachmentId: attachmentIdOf(file.fileIndex),
+        blobKey: blobKeyFor(original.filename, file.fileIndex),
         label: spec.delivery.fileLabel(whole, session.tax_year),
+        // The platform fetched this file and links it below; the inbound content
+        // analyzer (which matches a client-sent file to a document) never runs on it.
         analysisStatus: isCut ? 'split' : 'not_needed',
-      });
-      originals.push({ doc: original, file: row });
+      }))!;
+      rowOfFile.set(file.fileIndex, row);
       if (!isCut) {
         files[partIndexes[0]!] = row;
+        originals.push({ doc: original, file: row });
         continue;
       }
       const stored = await storeFundParts(
@@ -366,38 +388,44 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
       );
       if (stored) {
         for (const [n, i] of partIndexes.entries()) files[i] = stored[n]!;
+        originals.push({ doc: original, file: row });
         continue;
       }
-      // The parts could not be stored: none stays, and the file is delivered
-      // whole, by the site tab it came from (openspec `document-fetch`).
-      const [first, ...rest] = partIndexes;
-      docs[first!] = { ...original };
-      files[first!] = { ...row, analysis_status: 'not_needed' };
-      for (const i of rest) dropped.add(i);
-      for (const i of partIndexes) plannedDocIndexes.delete(i);
-      fileRead.partIndexes = [first!];
-      fileRead.outcome = 'cut_failed';
+      // The parts could not be stored: none stays, and the file is no longer a
+      // cut file. It is kept whole, attached to no item, as a file code did not
+      // recognise (openspec `document-fetch`); its step is a warning.
+      for (const i of partIndexes) {
+        dropped.add(i);
+        plannedDocIndexes.delete(i);
+      }
+      file.partIndexes = [];
+      file.outcome = 'not_recognised';
+      file.notRecognised = 'cut_failed';
+      file.decidedFrom = null;
     }
   } else {
     for (const [i, doc] of docs.entries()) {
-      const file = await storeFetchedFile(client.id, message.id, session.id, doc, {
-        // Pre-multi-download sessions used the bare `documentfetch-<session>` id; the
-        // `-<n>` suffix keeps each employer's form its own idempotency key.
-        providerAttachmentId: single ? sessionKey : `${sessionKey}-${i + 1}`,
+      const file = (await storeFetchedFile(client.id, message.id, session.id, doc, {
+        // The `-<n>` suffix keeps each employer's form its own idempotency key.
+        providerAttachmentId: attachmentIdOf(i),
         blobKey: blobKeyFor(doc.filename, i),
         label: spec.delivery.fileLabel(doc, session.tax_year),
-        // The platform fetched this file and links it below; the inbound content
-        // analyzer (which matches a client-sent file to a document) never runs on it.
         analysisStatus: 'not_needed',
-      });
+      }))!;
       files[i] = file;
       originals.push({ doc, file });
     }
   }
-  /** The parts still in the delivery: the near-product rule of `fundPartTargetRow` reads them. */
+  /** The documents still in the delivery: the wording and the near-product rule of `fundPartTargetRow` read them. */
   const liveParts = (): FetchedDocument[] => docs.filter((_, i) => !dropped.has(i));
-  /** The list item each document of the delivery was attached to, for the `document_fetch.file_split` step. */
-  const itemOfDoc = new Map<FetchedDocument, { name: string; created: boolean }>();
+  if (liveParts().length === 0) {
+    // Every file of the delivery was a cut file whose parts could not be stored.
+    for (const file of classified?.files ?? []) {
+      const row = rowOfFile.get(file.fileIndex);
+      if (row) recordClassification(file, row.id);
+    }
+    throw new Error(`document fetch: no file of session ${session.id} could be stored with its parts`);
+  }
 
   for (const [i, doc] of docs.entries()) {
     // A file of a kind that gets its own row is linked after that row exists.
@@ -480,36 +508,14 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
     }
   }
 
-  // How each downloaded file was cut and where each part went (openspec
-  // `altshuler-fetch`): one step per file of the site, on the file's own row,
-  // so the trace hangs the parts beneath it.
-  for (const fileRead of fund?.files ?? []) {
-    const modelItemId = fileRead.modelRead?.matchedDocumentId ?? null;
-    recordAudit({
-      actorType: 'system',
-      action: 'document_fetch.file_split',
-      severity: fileSplitIsWarning(fileRead.outcome) ? 'warning' : 'info',
-      agentInstanceId: client.agent_instance_id,
-      clientId: client.id,
-      targetType: 'document_file',
-      targetId: originals[fileRead.fileIndex]!.file.id,
-      detail: fileSplitDetail(
-        spec.id,
-        client.name,
-        fileRead,
-        fileRead.partIndexes.map((i) => docs[i]!),
-        (part) => itemOfDoc.get(part) ?? null,
-        modelItemId ? (clientDocs.find((row) => row.id === modelItemId)?.name ?? null) : null,
-      ),
-    });
-  }
-
   // Rows for the kinds the list lacked (openspec `phoenix-fetch`): created by
   // code with the fetch as evidence, then the kind's files are attached and
   // the row goes through the same verification as the rest. A lost race (the
   // target row changed under us) falls back to today's linking.
   for (const plan of rowPlans) {
-    const planFiles = plan.docIndexes.map((i) => files[i]!);
+    const planIndexes = plan.docIndexes.filter((i) => !dropped.has(i));
+    if (planIndexes.length === 0) continue;
+    const planFiles = planIndexes.map((i) => files[i]!);
     const evidence = {
       source: 'fetched_file' as const,
       file_id: planFiles[0]!.id,
@@ -531,18 +537,21 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
         action: plan.action,
         targetRowId: plan.targetRowId,
       });
-      for (const i of plan.docIndexes) {
+      for (const i of planIndexes) {
         const targetDocId = targetDocIdFor(docs[i]!);
         if (!targetDocId) continue;
         await clientFiles.linkToDocument(files[i]!.id, client.id, targetDocId);
         collectedDocIds.add(targetDocId);
         addVerifyFile(targetDocId, files[i]!.id);
+        const item = clientDocs.find((r) => r.id === targetDocId);
+        if (item) itemOfDoc.set(docs[i]!, { name: item.name, created: false });
       }
       continue;
     }
-    for (const file of planFiles) {
+    for (const [k, file] of planFiles.entries()) {
       await clientFiles.linkToDocument(file.id, client.id, row.id);
       addVerifyFile(row.id, file.id);
+      itemOfDoc.set(docs[planIndexes[k]!]!, { name: row.name, created: true });
     }
     collectedDocIds.add(row.id);
     logger.info('document fetch: checklist row created for a fetched kind', {
@@ -572,6 +581,29 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
       },
     });
   }
+  // What code read in each stored file and where the file went (openspec
+  // `document-fetch`): one step on the file's own row, so the trace shows it in
+  // the block of the file, before the file check. A cut file has one step on
+  // its original and one on each file cut from it. The steps of the files that
+  // were not recognised were written when those files were stored.
+  for (const file of classified?.files ?? []) {
+    const row = rowOfFile.get(file.fileIndex);
+    if (!row) continue;
+    recordClassification(file, row.id);
+    if (file.outcome !== 'cut') continue;
+    for (const i of file.partIndexes) {
+      recordAudit({
+        actorType: 'system',
+        action: 'classify_fetched_file',
+        agentInstanceId: client.agent_instance_id,
+        clientId: client.id,
+        targetType: 'document_file',
+        targetId: files[i]!.id,
+        detail: cutPartStepDetail(spec.id, client.name, file, docs[i]!, itemOf(docs[i]!)),
+      });
+    }
+  }
+
   if (collectedDocIds.size > 0) {
     await clientDocuments.markCollected(client.id, [...collectedDocIds]);
     // Verification pipeline (capital declaration): machine-fetched documents
@@ -680,32 +712,19 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
 }
 
 /**
- * The fund parts of a download: reads the fund of every page of every file
- * from its printed titles, cuts a file of several fund products into one part
- * per product, and asks the model only about a file with no title (openspec
- * `altshuler-fetch`). Nothing here throws: a file that cannot be read or cut
- * is delivered whole.
+ * Stores one file of a delivery: its blob and its `client_files` row. A row
+ * that already exists throws; with `existing: 'skip'` it answers null and the
+ * stored file is left as it is. `messageId` is null for a file kept when the
+ * delivery sends no confirmation.
  */
-async function readFundDelivery(fetched: FetchedDocument[], readDocumentType: FetchedProductReader): Promise<FundDelivery> {
-  const decisions = await readFetchedFunds(fetched, (doc) => pdfPageTexts(doc.buffer, FUND_READ_MAX_PAGES));
-  const delivery = await cutFetchedByFund(
-    fetched,
-    decisions,
-    (doc, pageLists) => cutPdfPages(doc.buffer, pageLists),
-    (pages) => pageRunsText(pages, '_'),
-  );
-  await readUntitledByModel(delivery, readDocumentType);
-  return delivery;
-}
-
-/** Stores one file of a delivery: its blob and its `client_files` row. Throws when the row already exists. */
 async function storeFetchedFile(
   clientId: string,
-  messageId: string,
+  messageId: string | null,
   sessionId: string,
   doc: FetchedDocument,
   row: { providerAttachmentId: string; blobKey: string; label: string | null; analysisStatus: 'not_needed' | 'split' },
-): Promise<ClientFileRow> {
+  existing: 'throw' | 'skip' = 'throw',
+): Promise<ClientFileRow | null> {
   await uploadBlob(row.blobKey, doc.buffer, doc.contentType);
   const file = await clientFiles.insertIfNew({
     clientId,
@@ -719,7 +738,7 @@ async function storeFetchedFile(
     sha256: createHash('sha256').update(doc.buffer).digest('hex'),
     analysisStatus: row.analysisStatus,
   });
-  if (!file) throw new Error(`document fetch: client_files insert returned no row for session ${sessionId}`);
+  if (!file && existing === 'throw') throw new Error(`document fetch: client_files insert returned no row for session ${sessionId}`);
   return file;
 }
 
@@ -728,7 +747,8 @@ async function storeFetchedFile(
  * row: same client, same message, the pages of the part, the status "not
  * needed" (openspec `document-fetch`). Returns the child rows in part order,
  * or null when a part could not be stored — then no part stays (rows and
- * blobs removed) and the original goes back to the status of a whole file.
+ * blobs removed) and the original goes back to the status of a whole file;
+ * the caller keeps it with no list item.
  */
 async function storeFundParts(
   original: ClientFileRow,
@@ -765,7 +785,7 @@ async function storeFundParts(
     }
     return children;
   } catch (err) {
-    logger.error('document fetch: storing the fund parts failed, the file is delivered whole', err, {
+    logger.error('document fetch: storing the parts of a cut file failed, the file is kept whole with no list item', err, {
       clientId: original.client_id,
       fileId: original.id,
     });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fundKindsOfPages, fundPartsOfPages, fundTitleOfPage } from '../src/agents/declarationOfCapital/documentFetch/fundPages.js';
+import { fundKindsOfPages, fundPartsOfPages, fundTitleOfPage } from '../src/agents/declarationOfCapital/documentFetch/classifiers/marks/fundTitles.js';
 import { pdfPageTexts } from '../src/agents/shared/pdfText.js';
 
 // The fund of every page of a downloaded Altshuler Shaham file, read in code
@@ -53,11 +53,35 @@ describe('fundTitleOfPage', () => {
     assert.deepEqual(fundTitleOfPage(page), { product: 'study_fund', titleKind: 'tax_certificate', title: 'קרן השתלמות' });
   });
 
-  it('an annual report title with no quotation mark ends before "לשנת"', () => {
+  // Changed by `classify-fetched-files-by-content`: the title kept is the
+  // product words only (it is shown in the trace step), not the fund's name.
+  it('an annual report title with no quotation mark keeps only the product words', () => {
     assert.deepEqual(fundTitleOfPage('דוח שנתי לעמית בקופת הגמל להשקעה אלטשולר שחם חיסכון פלוס לשנת 2025'), {
       product: 'investment_provident_fund',
       titleKind: 'annual_report',
-      title: 'קופת הגמל להשקעה אלטשולר שחם חיסכון פלוס',
+      title: 'קופת הגמל להשקעה',
+    });
+    // The Menora provident fund file (production, 2026-12-30): no quotation mark and no year.
+    assert.deepEqual(fundTitleOfPage('דוח שנתי לעמית בקופת הגמל מנורה מבטחים תגמולים ופיצויים'), {
+      product: 'provident_fund',
+      titleKind: 'annual_report',
+      title: 'קופת הגמל',
+    });
+  });
+
+  it('a title line that goes on with a year and a name keeps only the product words', () => {
+    assert.deepEqual(fundTitleOfPage('אישור מס עבור קרן השתלמות 2025 ישראל ישראלי'), {
+      product: 'study_fund',
+      titleKind: 'tax_certificate',
+      title: 'קרן השתלמות',
+    });
+  });
+
+  it('a title with the words of the line in the opposite order', () => {
+    assert.deepEqual(fundTitleOfPage('להשקעה גמל קופת עבור מס אישור'), {
+      product: 'investment_provident_fund',
+      titleKind: 'tax_certificate',
+      title: 'קופת גמל להשקעה',
     });
   });
 

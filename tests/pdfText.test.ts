@@ -4,9 +4,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAX_PDF_BYTES, linesOfItems, pdfPageTexts, pdfText, type PlacedText } from '../src/agents/shared/pdfText.js';
-import { fundProductOfTitle } from '../src/agents/declarationOfCapital/documentFetch/fundProductTitle.js';
+import { classifyHarelFiles } from '../src/agents/declarationOfCapital/documentFetch/classifiers/harel.js';
+import { classifyPhoenixFiles } from '../src/agents/declarationOfCapital/documentFetch/classifiers/phoenix.js';
+import type { FetchedClassifier } from '../src/agents/declarationOfCapital/documentFetch/classifiers/types.js';
 import { holdsCapitalDeclarationCertificate } from '../src/agents/declarationOfCapital/documentFetch/capitalDeclarationText.js';
-import { productOfText } from '../src/agents/declarationOfCapital/documentFetch/productOfText.js';
 import { pensionFundOfText } from '../src/agents/declarationOfCapital/documentFetch/pensionFundOfText.js';
 
 // The text of a PDF, read in code, so a fixed rule can find the title of a
@@ -16,6 +17,11 @@ const file = (name: string): Buffer => readFileSync(path.join(FILES, name));
 const reversed = (text: string): string => [...text].reverse().join('');
 /** True when the text holds the words in one of the two letter orders a PDF can give. */
 const holds = (text: string, words: string): boolean => text.includes(words) || text.includes(reversed(words));
+/** What the rules of a site answer for one PDF, read page by page as the delivery reads it. */
+const classify = async (rules: FetchedClassifier, name: string) => {
+  const pages = await pdfPageTexts(file(name));
+  return rules([{ pages: pages.texts, pageCount: pages.pageCount, accountNumber: null }])[0]!;
+};
 
 describe('linesOfItems', () => {
   const at = (str: string, x: number, y: number, width = 5): PlacedText => ({ str, x, y, width, height: 10 });
@@ -42,7 +48,8 @@ describe('linesOfItems', () => {
 describe('pdfText — a pension fund, managers insurance and a risk policy', () => {
   const read = async (name: string) => {
     const text = await pdfText(file(name));
-    return { product: productOfText(text)?.product ?? null, certificate: holdsCapitalDeclarationCertificate(text), fund: pensionFundOfText(text) };
+    const product = (await classify(classifyHarelFiles, name)).product ?? null;
+    return { product, certificate: holdsCapitalDeclarationCertificate(text), fund: pensionFundOfText(text) };
   };
 
   it('the pension fund short report', async () => {
@@ -65,13 +72,15 @@ describe('pdfText', () => {
     // The words that must not decide are in the file too, as in a real report.
     assert.ok(holds(text, 'הפניקס פנסיה וגמל'));
     assert.ok(holds(text, 'קופת הגמל'));
-    assert.deepEqual(fundProductOfTitle(text), { kind: 'pension_annual', title: 'קופת גמל להשקעה' });
+    const answer = await classify(classifyPhoenixFiles, 'phoenix_provident_fund_2025.pdf');
+    assert.deepEqual([answer.product, answer.words], ['investment_provident_fund', 'קופת גמל להשקעה']);
   });
 
   it('the synthetic Harel provident fund certificate: the title is in the text, and the rule reads it', async () => {
     const text = await pdfText(file('harel_provident_fund_2025.pdf'));
     assert.ok(holds(text, 'אישור מס עבור קופת גמל'));
-    assert.deepEqual(fundProductOfTitle(text), { kind: 'pension_annual', title: 'קופת גמל' });
+    const answer = await classify(classifyHarelFiles, 'harel_provident_fund_2025.pdf');
+    assert.deepEqual([answer.product, answer.words], ['provident_fund', 'קופת גמל']);
   });
 
   it('the caller keeps its buffer', async () => {

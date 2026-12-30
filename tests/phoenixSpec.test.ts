@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { getProviderSpec, listedDocumentTypes } from '../src/agents/declarationOfCapital/documentFetch/providers.js';
-import type { FetchedDocument, FetchedProductRead } from '../src/agents/declarationOfCapital/documentFetch/types.js';
+import type { FundProduct } from '../src/agents/declarationOfCapital/documentFetch/fundProduct.js';
+import type { FetchedDocument } from '../src/agents/declarationOfCapital/documentFetch/types.js';
 
 // Phoenix worker-side spec (openspec `phoenix-provident-fund-kind`): the
 // sector "גמל והשתלמות" holds provident funds too, so the client texts name the
@@ -9,20 +10,20 @@ import type { FetchedDocument, FetchedProductRead } from '../src/agents/declarat
 describe('phoenix provider spec — product words', () => {
   const spec = getProviderSpec('phoenix');
   const REPORT = 'דוח שנתי מקוצר ואישור מס 2025';
-  const doc = (kind: string, productRead?: FetchedProductRead): FetchedDocument => ({
+  const doc = (kind: string, fundProduct: FundProduct): FetchedDocument => ({
     buffer: Buffer.from('%PDF-'),
     filename: `${REPORT}.pdf`,
     contentType: 'application/pdf',
     title: REPORT,
     kind,
-    ...(productRead ? { productRead } : {}),
+    fundProduct,
+    productRead: { product: fundProduct, title: null },
   });
-  const fromText = (title: string): FetchedProductRead => ({ source: 'file_text', title, matchedDocumentId: null });
-  // After the product read: a study fund file, and a file of the same sector read as a provident fund.
-  const STUDY = (): FetchedDocument => doc('study_fund_annual', fromText('קרן השתלמות'));
-  const GEMEL = (): FetchedDocument => doc('pension_annual', fromText('קופת גמל להשקעה'));
-  // A file of the pension sector is never read.
-  const PENSION = (): FetchedDocument => ({ ...doc('pension_annual'), title: 'דוח מקוצר לשנת 2025' });
+  // After the classification: a study fund file, and a file of the same sector decided as an investment provident fund.
+  const STUDY = (): FetchedDocument => doc('study_fund_annual', 'study_fund');
+  const GEMEL = (): FetchedDocument => doc('pension_annual', 'investment_provident_fund');
+  // A pension fund file: the same kind as a provident fund, another product.
+  const PENSION = (): FetchedDocument => ({ ...doc('pension_annual', 'pension_fund'), title: 'דוח מקוצר לשנת 2025' });
 
   const textsOf = (docs: FetchedDocument[]): string[] => [
     spec.delivery.waConfirmation(docs, true),
@@ -31,19 +32,13 @@ describe('phoenix provider spec — product words', () => {
     ...spec.delivery.emailBodyLines(docs, 2025),
   ];
 
-  it('the study fund kind is read from the file, in code first', () => {
-    const type = spec.documents.find((t) => t.key === 'study_fund_annual')!;
-    assert.equal(type.productReadFromFile, true);
-    assert.deepEqual(type.productFromText?.('אישור מס עבור קופת גמל להשקעה:'), { kind: 'pension_annual', title: 'קופת גמל להשקעה' });
-    // The pension sector is read too, by its own rule: a pension fund, managers
-    // insurance or a risk policy, never a study fund (openspec `pension-all-year-files`).
-    const pension = spec.documents.find((t) => t.key === 'pension_annual')!;
-    assert.equal(pension.productReadFromFile, true);
-    assert.deepEqual(pension.productReadKinds, ['pension_annual', 'life_insurance_annual']);
-    assert.equal(pension.productFromText?.('אישור מס עבור קרן השתלמות:'), null);
-    assert.equal(pension.productFromText?.('שם קרן הפנסיה: הפניקס פנסיה מקיפה')?.kind, 'pension_annual');
-    assert.equal(pension.productFromText?.('שם חברת הביטוח: הפניקס\nאישור מס להצהרת הון:')?.kind, 'life_insurance_annual');
-    assert.equal(pension.productFromText?.('פוליסה ללא מרכיב חיסכון')?.leftOut, 'no_savings');
+  it('what a Phoenix file is comes from the rules of Phoenix, whatever its sector was', () => {
+    const one = (text: string) => spec.classifyFiles!([{ pages: [text], pageCount: 1, accountNumber: null }])[0]!;
+    assert.equal(one('אישור מס עבור קופת גמל להשקעה:').product, 'investment_provident_fund');
+    assert.equal(one('אישור מס עבור קרן השתלמות:').product, 'study_fund');
+    assert.equal(one('שם קרן הפנסיה: הפניקס פנסיה מקיפה').product, 'pension_fund');
+    assert.equal(one('שם חברת הביטוח: הפניקס\nאישור מס להצהרת הון:').product, 'managers_insurance');
+    assert.equal(one('פוליסה ללא מרכיב חיסכון').product, 'life_insurance_no_savings');
   });
 
   it('two study fund files: the study fund is named, and the email lists both names', () => {
@@ -73,9 +68,14 @@ describe('phoenix provider spec — product words', () => {
     }
   });
 
-  it('a file whose product could not be read is named as a study fund, as before', () => {
-    const docs = [doc('study_fund_annual')];
-    assert.match(spec.delivery.waConfirmation(docs, false), /את הדוח השנתי של קרן ההשתלמות שלך מהפניקס/);
+  it('a study fund file is named as a study fund', () => {
+    assert.match(spec.delivery.waConfirmation([STUDY()], false), /את הדוח השנתי של קרן ההשתלמות שלך מהפניקס/);
+  });
+
+  it('a provident fund file and an investment provident fund file are both named "קופת הגמל"', () => {
+    for (const product of ['provident_fund', 'investment_provident_fund'] as const) {
+      assert.match(spec.delivery.waConfirmation([doc('pension_annual', product)], false), /קופת הגמל שלך מהפניקס/);
+    }
   });
 
   it('a file of the pension sector keeps the word "הפנסיה"', () => {

@@ -33,6 +33,7 @@ Each admin screen SHALL have one permission. A person who holds it SHALL see the
 | Key | The screen |
 | --- | --- |
 | `screen.overview` | Dashboard (platform numbers) |
+| `screen.dashboards` | Dashboards: the cards of the dashboards the admins pushed, and the screen of each one |
 | `screen.accountants` | Accountants: the list, one accountant's page, one agent's page |
 | `screen.agent_types` | Agent types: prompt, variables, tools, documents, stages, code checks, judge, functions, models, forms |
 | `screen.usage` | Costs and usage |
@@ -57,6 +58,10 @@ A person who opens the address of a screen he has no permission for SHALL get th
 #### Scenario: A link to a screen he does not have
 - **WHEN** the same person opens the address of the settings screen
 - **THEN** the accountants screen opens
+
+#### Scenario: The dashboards screen only
+- **WHEN** a person holds only `screen.dashboards`
+- **THEN** his navigation shows the dashboards tab only, he can open every dashboard, and a request for the data of any other screen is refused
 
 ### Requirement: The "view as" permission
 Entering an accountant's workspace SHALL be one permission, `view_as.start`. A person who holds it SHALL be able to enter the workspace of any accountant and SHALL see there the accountant's agents and nothing else. Everything he reads inside the workspace SHALL need a reading permission of its own.
@@ -361,3 +366,36 @@ The person's page SHALL show the four rows in a group of their own, named for an
 #### Scenario: Only data rows, in the admin panel
 - **WHEN** a person who holds `data.usage` and `data.downloads` and no screen row opens the admin panel
 - **THEN** he sees the page that says he has no screen to open
+
+### Requirement: A dashboard permission allows one action on the dashboards
+Each action that changes the stored dashboards SHALL have one permission.
+
+| Key | The action | Screen it needs |
+| --- | --- | --- |
+| `dashboards.create` | Push a new dashboard | dashboards |
+| `dashboards.edit` | Replace the file of any dashboard, whoever created it, and read its stored file | dashboards |
+| `dashboards.delete` | Delete any dashboard, whoever created it | dashboards |
+
+Each of the three SHALL be granted only together with `screen.dashboards`, by the same rule as every action permission of the admin dashboard: switching one on SHALL switch on `screen.dashboards`, and switching `screen.dashboards` off SHALL switch off the three.
+
+A person who holds one of them SHALL NOT be able to do the action of another: creating SHALL NOT allow replacing, and replacing SHALL NOT allow deleting.
+
+A push ticket of the dashboards API SHALL be given only to a person who holds `dashboards.create` or `dashboards.edit`, or to a full admin.
+
+The person's page SHALL show the three rows in a group of their own, named for the dashboards, and the sample of the app SHALL show the place of each of the four dashboard permissions, so a full admin gives each one by a press on its place.
+
+#### Scenario: Switching an action on
+- **WHEN** a full admin switches on `dashboards.create` for a person who has no row
+- **THEN** `screen.dashboards` is switched on with it, and `dashboards.edit` and `dashboards.delete` stay off
+
+#### Scenario: Switching the screen off
+- **WHEN** a full admin switches off `screen.dashboards` for a person who holds `dashboards.edit` and `dashboards.delete`
+- **THEN** those two rows are switched off with it
+
+#### Scenario: A person who may only create
+- **WHEN** a person who holds `screen.dashboards` and `dashboards.create` sends a delete request for a dashboard he created himself
+- **THEN** the server refuses it, and the dashboard stays
+
+#### Scenario: The place of a permission in the sample
+- **WHEN** a full admin opens the page of a person and presses the delete control of the fictional dashboard in the sample of the app
+- **THEN** the bar above the sample names `dashboards.delete`, and its switch gives or takes that permission

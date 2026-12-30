@@ -73,6 +73,8 @@ For every file downloaded from Altshuler Shaham, code SHALL read the fund produc
 
 A page with no such title SHALL belong to the page before it. Pages with no title at the start of the file SHALL belong to the first page that has one. The read SHALL also record, for each page, whether its title is an annual report title or a tax certificate title.
 
+This read is the classification rule of Altshuler Shaham, as the `document-fetch` capability states it for every fund site ("What a downloaded file is, is decided from the file when its place does not say"). The tab a file came from SHALL NOT decide what the file is.
+
 #### Scenario: Annual report page of the investment provident fund
 - **WHEN** a page prints the title "דוח שנתי לעמית בקופת הגמל להשקעה "אלטשולר שחם חיסכון פלוס" לשנת 2025"
 - **THEN** the page is read as an annual report page of the investment provident fund
@@ -92,6 +94,10 @@ A page with no such title SHALL belong to the page before it. Pages with no titl
 #### Scenario: Page with no title
 - **WHEN** page 2 of a pension file prints the end of the annual report and no title
 - **THEN** page 2 belongs to the same part as page 1
+
+#### Scenario: A pension file from the tab "גמל"
+- **WHEN** a file that came from the tab "גמל" prints titles of the pension fund on all its pages
+- **THEN** the file is read as a pension fund file
 
 ### Requirement: A file that holds several fund products is cut into one file per product
 When the pages of a downloaded Altshuler file name two or more fund products, code SHALL cut the file into one child file per product. A child SHALL hold every page of its product, annual report pages and tax certificate pages, in the order of the original file. Two accounts of one product SHALL stay in the same child. The cut SHALL follow the titles and SHALL NOT assume fixed page numbers or a fixed order of the pages. A file whose pages name one product SHALL NOT be cut.
@@ -152,25 +158,6 @@ The new item SHALL be marked collected and its file SHALL go through the file ch
 - **WHEN** a study fund part finds no item and the client's list has no study fund row at all
 - **THEN** no item is created, and the study fund child stays unattached in the documents list
 
-### Requirement: A file that code cannot read is read by a model call or filed as before
-When code finds no fund title on any page of a downloaded Altshuler file, the platform SHALL read the file with one file classification call. When the call names a live Altshuler item of the catalog type it read, the file SHALL be attached whole to that item. In every other case (the call fails, names no item, or names an item of another company or type) the file SHALL be attached whole to the item chosen by the site tab it came from, as before this change.
-
-When a single page prints titles of two different fund products, the file SHALL NOT be cut and SHALL be attached whole to the item chosen by the site tab, as before this change.
-
-Neither case SHALL fail the delivery. No model call SHALL be made for a file in which code found a title.
-
-#### Scenario: A file with no text layer
-- **WHEN** the "פנסיה" file is a scanned PDF with no text, and the file classification call reads a pension document and names the client's Altshuler pension fund item
-- **THEN** the file is attached whole to that item
-
-#### Scenario: The model read gives no item
-- **WHEN** code finds no title in the "גמל" file and the file classification call fails
-- **THEN** the file is attached whole to the item chosen by the "גמל" tab as before, and the delivery completes
-
-#### Scenario: A file code could read
-- **WHEN** code finds a title on at least one page of a file
-- **THEN** no file classification call is made for that file
-
 ### Requirement: The client texts name the fund products that were found
 The WhatsApp confirmation of an Altshuler delivery SHALL name the fund products of the parts that were delivered, each product once, in the order found. For every product that got a new list item, the confirmation SHALL say that it was found on the site and added to the list. The email to the client SHALL attach the files exactly as the site gave them, not the child files, and its subject and body SHALL name the products found.
 
@@ -183,7 +170,9 @@ The WhatsApp confirmation of an Altshuler delivery SHALL name the fund products 
 - **THEN** the confirmation names the pension fund only
 
 ### Requirement: The trace shows how each downloaded Altshuler file was read and filed
-For every file of an Altshuler delivery the trace SHALL hold one step, `document_fetch.file_split`. The step SHALL show the file name, the number of pages, the product and the title kind read for each page, whether the file was cut, and for each part its product, its pages, the list item it was attached to and whether that item was created by this delivery. A file that was not cut SHALL show the reason: one product, no title found (and whether the model read named an item), or a page with titles of two products. A step for a file that could not be read by code, or that has a page with two products, SHALL be shown as a warning.
+Every file of an Altshuler delivery, and every file cut from it, SHALL have the trace step `classify_fetched_file`, as the `document-fetch` capability states it for every fund site ("The trace shows every downloaded file and what was decided for it"). The step of a downloaded file SHALL show the file name, the number of pages, the product and the title kind read for each page, whether the file was cut, and for each part its product, its pages, the list item it was attached to and whether that item was created by this delivery. A file that was not recognised SHALL show the reason: no title found, a page with titles of two products, too many pages, or a cut that failed; its step SHALL be shown as a warning.
+
+The step `document_fetch.file_split` SHALL NOT be written any more. Such steps of older downloads SHALL stay readable.
 
 #### Scenario: A file that was cut
 - **WHEN** an admin opens the step of the seven-page "גמל" file
@@ -191,8 +180,8 @@ For every file of an Altshuler delivery the trace SHALL hold one step, `document
 
 #### Scenario: A file of one product
 - **WHEN** an admin opens the step of the pension file
-- **THEN** the step shows that the file was not cut because it holds one product, and names the pension fund item it was attached to
+- **THEN** the step shows that the file is a pension fund file that was not cut, and names the pension fund item it was attached to
 
 #### Scenario: A file read by the model
-- **WHEN** code found no title in a file and a file classification call read it
-- **THEN** the step is shown as a warning and says that no title was found and which item the model read named
+- **WHEN** code found no title in a file, which a file classification call read before this change
+- **THEN** no model call is made, and the step is shown as a warning, says that no title was found, and says that the file was kept with no item

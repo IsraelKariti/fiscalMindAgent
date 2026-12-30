@@ -288,7 +288,7 @@ Only a cut made by code SHALL produce such a child. The page ranges the split st
 - **THEN** the gate rejects the answer because pages 3 and 4 belong to no range, as before
 
 ### Requirement: The files cut from a downloaded file are shown on the step that cut them
-The child files that code cut from a downloaded file SHALL be shown on the admin trace row of the step that cut it (`document_fetch.file_split`), as attachment chips in page order beneath the step's usual content, with the same labels and the same behavior as the chips of the split step of a file a client sent: opening a chip opens the child file, and the row still opens the step detail when clicked outside the chips. A step whose file was not cut SHALL show no chips.
+The child files that code cut from a downloaded file SHALL be shown on the admin trace row of the step that decided the cut (`classify_fetched_file` of the downloaded file; `document_fetch.file_split` for a download made before that step existed), as attachment chips in page order beneath the step's usual content, with the same labels and the same behavior as the chips of the split step of a file a client sent: opening a chip opens the child file, and the row still opens the step detail when clicked outside the chips. A step whose file was not cut SHALL show no chips, and so SHALL the `classify_fetched_file` step of a child file.
 
 The delivery message in the conversation SHALL show the downloaded files as the site gave them and SHALL NOT show a child cut from them. The "copy conversation" text SHALL list only the downloaded files under that message. An accountant's session SHALL NOT receive or show the chips, and SHALL see the child files only in the documents list.
 
@@ -307,3 +307,7 @@ The delivery message in the conversation SHALL show the downloaded files as the 
 #### Scenario: Accountant's view
 - **WHEN** an accountant opens the conversation of a client whose downloaded file was cut into three children
 - **THEN** the delivery message shows only the downloaded files, no trace rows are shown, and the three children are listed only on the Documents tab
+
+#### Scenario: An older download
+- **WHEN** an admin opens the conversation of a download that was cut before this change
+- **THEN** its `document_fetch.file_split` step still shows the chips of its children

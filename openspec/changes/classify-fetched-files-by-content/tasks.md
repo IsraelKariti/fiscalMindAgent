@@ -36,7 +36,7 @@
 ## 5. Docs
 
 - [x] 5.1 Update section F of `docs/pipeline.md`: replace the rows of the product read and of the Altshuler Shaham fund read (`resolveFetchedKinds`, `decideFromModel`, `fetchedProductReader`, the `other` kind, the Phoenix pension sector, `readFetchedFunds`, `readUntitledByModel`) by the rows of the two stages: the download code of the site, then `classifyFetchedFiles` and the classifier of each site (`DF/classifiers/<site>.ts`, one row per site with its marks), the cut, the file that is not recognised and the step. Verify: every function named in the section exists (grep).
-- [ ] 5.2 Update `docs/agents.md` where it describes the product read of a download and the fund parts of Altshuler Shaham, and the Notion pages of the fund sites (read `STYLE.md` first). Verify: no page says that a sector, a product label, a card header or a tab decides what a file is, or that a model reads a downloaded file to decide it.
+- [x] 5.2 Update `docs/agents.md` where it describes the product read of a download and the fund parts of Altshuler Shaham, and the Notion pages of the fund sites (read `STYLE.md` first). Verify: no page says that a sector, a product label, a card header or a tab decides what a file is, or that a model reads a downloaded file to decide it.
 
 ## 6. Checks before the owner's review
 

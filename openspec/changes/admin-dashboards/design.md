@@ -250,4 +250,4 @@ Rollback: revert the code. The table can stay; nothing else reads it. A later mi
 
 ## Open Questions
 
-- The Hebrew name of the tab. The first tab of the admin panel is already named "דשבורד" (the platform numbers), and the new tab would be "דשבורדים" next to it. The owner may prefer another name for one of the two. It is one text in `web/src/i18n.tsx` and changes nothing else.
+- The Hebrew name of the tab. The first tab of the admin panel is already named "דשבורד" (the platform numbers), and the new tab would be "דשבורדים" next to it. The owner may prefer another name for one of the two. It is one text in `web/src/i18n.tsx` and changes nothing else. **Answered by the owner on 2026-12-30: both names stay as they are.**

@@ -67,5 +67,5 @@
 ## 11. Finish
 
 - [x] 11.1 Run `npm run typecheck`, the whole test suite, `npm run test:db`, `npm run check:permission-sample` and `npm run check:dashboard-isolation`; all pass
-- [ ] 11.2 Ask the owner for the Hebrew name of the tab (open question of `design.md`), set it in `web/src/i18n.tsx`, and write the answer in `design.md`
+- [x] 11.2 Ask the owner for the Hebrew name of the tab (open question of `design.md`), set it in `web/src/i18n.tsx`, and write the answer in `design.md`
 - [ ] 11.3 Commit and push; after the sandbox deploy, verify in the sandbox worker log that migration 120 ran, then push one dashboard to the sandbox with the skill and open it

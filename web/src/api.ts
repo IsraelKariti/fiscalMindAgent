@@ -924,6 +924,12 @@ export interface DashboardCard {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Whether the person who is looking may replace and delete this dashboard:
+   * he created it and holds `dashboards.create`, or he is a full admin. The
+   * server decides (src/dashboards/mayChangeDashboard.ts).
+   */
+  canChange: boolean;
 }
 
 /** The admin fallbacks page (GET /admin/llm-fallbacks, openspec `fallbacks-dashboard`). */

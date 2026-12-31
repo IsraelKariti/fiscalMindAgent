@@ -18,22 +18,41 @@ of the code of the platform, and no deploy is needed for a new one.
   card names him even after he is gone.
 - A replace keeps no copy of the old file.
 
-## The four permissions
+## The two permissions
 
 | Key | What it allows |
 | --- | --- |
-| `screen.dashboards` | The tab, the cards, and opening every dashboard. |
-| `dashboards.create` | Pushing a new dashboard. |
-| `dashboards.edit` | Fetching the stored file of a dashboard and replacing it. Any dashboard, not only his own. |
-| `dashboards.delete` | Deleting a dashboard. Any dashboard. |
+| `screen.dashboards` | The tab, the cards, and opening every dashboard, whoever created it. |
+| `dashboards.create` | Pushing a new dashboard. Replacing the file of a dashboard the person created, and deleting it. Fetching the stored file of every dashboard. |
 
-The three actions need `screen.dashboards`. The owner gives them on the page
-of a person (`#/permissions/<userId>`), by a press on the tab, on the copy
-controls and on the delete button in the sample of the app. A full admin needs
-none of them.
+`dashboards.create` needs `screen.dashboards`. The owner gives the two on the
+page of a person (`#/permissions/<userId>`), by a press on the tab and on the
+copy control in the sample of the app. A full admin needs neither.
 
-There is no permission per dashboard: a person with `screen.dashboards` opens
-all of them. So a dashboard never holds personal data (the skill says so).
+### Who may change a dashboard
+
+A person changes only a dashboard he created (openspec `dashboards-own-only`):
+
+- its creator (`dashboards.created_by`), while he holds `dashboards.create`,
+  replaces its file and deletes it;
+- a full admin replaces and deletes every dashboard. The creator stays the
+  creator after a full admin replaced the file;
+- nobody else. No permission lets a limited admin change the dashboard of
+  another person. A dashboard whose creator's account was removed has no
+  creator, so only a full admin changes it.
+
+The rule is one function, `mayChangeDashboard`
+(`src/dashboards/mayChangeDashboard.ts`). The replace route, the delete route
+and the card reply all ask it. The card reply carries the answer for the person
+who is looking as `canChange`, and the screen of a dashboard shows the change
+control and the delete button only when it is true.
+
+A person who is refused can still fetch the file and push it as a new
+dashboard of his own: he sees every dashboard anyway.
+
+There is no permission per dashboard for reading: a person with
+`screen.dashboards` opens all of them. So a dashboard never holds personal
+data (the skill says so).
 
 ## The isolation: three layers
 
@@ -110,8 +129,8 @@ Behind the sign-in of the app (`src/api/router.ts`, handlers in
 | `GET /api/admin/dashboards/:id` | `screen.dashboards` | One card. No file. |
 | `GET /api/admin/dashboards/:id/frame` | `screen.dashboards` | The fixed wrapper page. |
 | `GET /api/admin/dashboards/:id/page` | `screen.dashboards` | The file, for a frame only. |
-| `DELETE /api/admin/dashboards/:id` | `dashboards.delete` | Deletes the dashboard. |
-| `POST /api/admin/dashboards/push-ticket` | `dashboards.create` or `dashboards.edit` | Gives a push ticket. |
+| `DELETE /api/admin/dashboards/:id` | `dashboards.create`, and the creator or a full admin | Deletes the dashboard. Anyone else gets `403 not_creator`. |
+| `POST /api/admin/dashboards/push-ticket` | `dashboards.create` | Gives a push ticket. |
 
 With a push ticket, and no cookie (`src/api/dashboardPush.ts`, mounted at
 `/api/dashboard-push` before the sign-in check):
@@ -119,8 +138,8 @@ With a push ticket, and no cookie (`src/api/dashboardPush.ts`, mounted at
 | Route | Permission of the ticket's person | What it does |
 | --- | --- | --- |
 | `POST /api/dashboard-push` | `dashboards.create` | Stores a new dashboard. The body is the file, `Content-Type: text/html`. Replies `201` with `id`, `name`, `address`. |
-| `PUT /api/dashboard-push/:id` | `dashboards.edit` | Replaces the file. The creator and the creation date stay. |
-| `GET /api/dashboard-push/:id` | `dashboards.edit` | Returns the stored file, to change it. |
+| `PUT /api/dashboard-push/:id` | `dashboards.create`, and the creator or a full admin | Replaces the file. The creator and the creation date stay. Anyone else gets `403 not_creator`. |
+| `GET /api/dashboard-push/:id` | `dashboards.create` | Returns the stored file of any dashboard, to change it or to copy it. |
 
 ### The push ticket
 
@@ -140,7 +159,10 @@ Claude Code sends the file with it (`src/dashboards/pushTicket.ts`).
 Each is JSON with a `code` (`PUSH_REFUSALS`):
 
 - `401 bad_ticket`: no ticket, a broken one, or one older than 10 minutes.
-- `403 no_permission`: the person does not hold the permission of the action.
+- `403 no_permission`: the person does not hold `dashboards.create`.
+- `403 not_creator`: a replace of a dashboard another person created. Only its
+  creator and a full admin can change it. The delete route answers the same
+  code.
 - `400 not_html`: the body is not sent as `text/html`.
 - `400 no_title`: no `<title>`, an empty one, or one longer than 120 characters.
 - `413 too_large`: the file is larger than 2 MB.
@@ -152,7 +174,10 @@ A new dashboard, a replace, a delete and a given ticket each write an audit
 row (`admin.dashboard_created`, `admin.dashboard_replaced`,
 `admin.dashboard_deleted`, `admin.dashboard_push_ticket_given`). The file is
 never in the row. A push that the server refuses for a person with a valid
-ticket is written too, with its refusal.
+ticket is written too, with its refusal. A replace or a delete that is refused
+with `not_creator` is written with the id and the name of the dashboard and
+the refusal in the detail of the row (a refused request has its route as the
+target).
 
 ## Giving a person the skill
 
@@ -165,8 +190,8 @@ codes and the messages of the screen.
 **The skill gives no access by itself.** The access is the person's sign-in
 and his permissions.
 
-1. Switch on his permissions on his page: `screen.dashboards`, and
-   `dashboards.create` or `dashboards.edit`. For live numbers he also needs the
+1. Switch on his permissions on his page: `screen.dashboards` and
+   `dashboards.create`. For live numbers he also needs the
    `data.*` rows of the data pages he will use.
 2. Run `npm run pack:skill`. It writes `dist/fiscalmind-dashboards.zip`, with
    the folder at the top level of the zip.
@@ -190,5 +215,7 @@ and his permissions.
 - A change of the headers of the page or of the wrapper is checked with
   `npm run check:dashboard-isolation` (it needs the local stack running).
 - The fictional dashboards of the sample of the app are
-  `web/src/sample/fixtures/dashboards.ts`; the places of the four permissions
-  there are `web/src/sample/drawn/dashboards.ts`.
+  `web/src/sample/fixtures/dashboards.ts`; the places of the two permissions
+  there are `web/src/sample/drawn/dashboards.ts`. Two of the fictional
+  dashboards are shown as the person's own, with the change control and the
+  delete button; the third is of another creator and shows neither.

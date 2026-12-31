@@ -45,9 +45,9 @@ describe('the push routes of src/api/dashboardPush.ts', () => {
     assert.deepEqual(unguarded(source), []);
   });
 
-  it('name the permission of their action: create for a new dashboard, edit for the file of an existing one', () => {
+  it('all name the one action permission of the dashboards: who created the dashboard decides the rest', () => {
     const keyOf = (verb: string): string => /^requirePushTicket\('([^']+)'\)/.exec(routesOf(source).find((r) => r.verb === verb)!.handlers)![1]!;
-    assert.deepEqual([keyOf('post'), keyOf('put'), keyOf('get')], ['dashboards.create', 'dashboards.edit', 'dashboards.edit']);
+    assert.deepEqual([keyOf('post'), keyOf('put'), keyOf('get')], ['dashboards.create', 'dashboards.create', 'dashboards.create']);
   });
 
   it('read the body only after the guard', () => {

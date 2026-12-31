@@ -249,11 +249,11 @@ apiRouter.get('/admin/analysis-data/website-downloads', wrap(requirePermission('
 // and the page are behind the screen row; the page is served sandboxed and to a frame only (dashboardsAdmin.ts). The
 // file itself arrives through /dashboard-push above, with the ticket this route gives.
 apiRouter.get('/admin/dashboards', wrap(requirePermission('screen.dashboards')), wrap(adminListDashboards));
-apiRouter.post('/admin/dashboards/push-ticket', wrap(requirePermission('dashboards.create', 'dashboards.edit')), adminGiveDashboardPushTicket);
+apiRouter.post('/admin/dashboards/push-ticket', wrap(requirePermission('dashboards.create')), adminGiveDashboardPushTicket);
 apiRouter.get('/admin/dashboards/:id', wrap(requirePermission('screen.dashboards')), wrap(adminGetDashboard));
 apiRouter.get('/admin/dashboards/:id/frame', wrap(requirePermission('screen.dashboards')), adminServeDashboardFrame);
 apiRouter.get('/admin/dashboards/:id/page', wrap(requirePermission('screen.dashboards')), wrap(adminServeDashboardPage));
-apiRouter.delete('/admin/dashboards/:id', wrap(requirePermission('dashboards.delete')), wrap(adminDeleteDashboard));
+apiRouter.delete('/admin/dashboards/:id', wrap(requirePermission('dashboards.create')), wrap(adminDeleteDashboard));
 apiRouter.get('/admin/whitelist', wrap(requirePermission('screen.accountants', 'screen.overview', 'screen.agent_types', 'screen.usage', 'screen.llm_calls')), wrap(adminListWhitelist));
 apiRouter.post('/admin/whitelist', wrap(requirePermission('accountants.add')), wrap(adminAddToWhitelist));
 apiRouter.patch('/admin/whitelist/:email', wrap(requirePermission('accountants.rename')), wrap(adminSetWhitelistHebrewName));

@@ -1,0 +1,12 @@
+-- A person changes only the dashboards he created (openspec
+-- `dashboards-own-only`). The right to replace or delete a dashboard now comes
+-- from having created it (`dashboards.created_by`) together with
+-- `dashboards.create`, and only a full admin changes the dashboard of another
+-- person. So the two rows "replace any dashboard" and "delete any dashboard"
+-- are gone from the list of the code (src/api/permissions/catalog.ts).
+--
+-- A key the code does not know is already ignored when a person's access is
+-- read. These rows are deleted so the table holds no key that means nothing.
+-- Nobody is given `dashboards.create` in their place: the owner gives it on
+-- the page of a person.
+DELETE FROM user_permissions WHERE permission IN ('dashboards.edit', 'dashboards.delete');

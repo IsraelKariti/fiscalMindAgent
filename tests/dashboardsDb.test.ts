@@ -1,9 +1,10 @@
 /**
  * The dashboards of the admin panel against a real database (openspec
- * `admin-dashboards`): the stored rows, who may read, push, replace and delete,
- * the push ticket, the refusals, the headers that isolate the page, and the
- * audit rows. Runs only through `npm run test:db` (or with DB_TESTS=1) against
- * the local stack's DATABASE_URL with migration 120 applied. Not part of
+ * `admin-dashboards`): the stored rows, who may read, push, replace and delete
+ * (a person changes only the dashboard he created; a full admin changes every
+ * one), the push ticket, the refusals, the headers that isolate the page, and
+ * the audit rows. Runs only through `npm run test:db` (or with DB_TESTS=1) against
+ * the local stack's DATABASE_URL with migrations 120 and 121 applied. Not part of
  * `npm test`, which never opens a database.
  *
  * The requests go over real HTTP to a small app that mounts the push router as
@@ -53,8 +54,10 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
   let full: string;
   let viewer: string;
   let creator: string;
-  let editor: string;
-  let deleter: string;
+  /** Another limited admin who creates dashboards: he never changes the ones of `creator`. */
+  let second: string;
+  /** A limited admin who holds the two rows that are gone from the list (`dashboards.edit`, `dashboards.delete`) and no create row. */
+  let stale: string;
   let plain: string;
 
   const person = async (tag: string): Promise<string> => {
@@ -115,14 +118,16 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
     full = await person('full');
     viewer = await person('viewer');
     creator = await person('creator');
-    editor = await person('editor');
-    deleter = await person('deleter');
+    second = await person('second');
+    stale = await person('stale');
     plain = await person('plain');
     await userPermissions.replaceAccess(full, { admin: true, fullAdmin: true, permissions: [], grantedBy: null });
     await grant(viewer, ['screen.dashboards']);
     await grant(creator, ['dashboards.create']);
-    await grant(editor, ['dashboards.edit']);
-    await grant(deleter, ['dashboards.delete']);
+    await grant(second, ['dashboards.create']);
+    await grant(stale, ['screen.dashboards']);
+    // Rows of the keys the list no longer holds, as a database that was not cleaned would have them.
+    await pool.query("INSERT INTO user_permissions (user_id, permission) VALUES ($1, 'dashboards.edit'), ($1, 'dashboards.delete')", [stale]);
 
     // The same order as src/webhook/app.ts and router.ts: the JSON reader, the push router before requireAuth, then the admin routes.
     const app = express();
@@ -131,11 +136,11 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
     api.use('/dashboard-push', dashboardPushRouter);
     api.use(auth.requireAuth);
     api.get('/admin/dashboards', requirePermission('screen.dashboards'), admin.adminListDashboards);
-    api.post('/admin/dashboards/push-ticket', requirePermission('dashboards.create', 'dashboards.edit'), admin.adminGiveDashboardPushTicket);
+    api.post('/admin/dashboards/push-ticket', requirePermission('dashboards.create'), admin.adminGiveDashboardPushTicket);
     api.get('/admin/dashboards/:id', requirePermission('screen.dashboards'), admin.adminGetDashboard);
     api.get('/admin/dashboards/:id/frame', requirePermission('screen.dashboards'), admin.adminServeDashboardFrame);
     api.get('/admin/dashboards/:id/page', requirePermission('screen.dashboards'), admin.adminServeDashboardPage);
-    api.delete('/admin/dashboards/:id', requirePermission('dashboards.delete'), admin.adminDeleteDashboard);
+    api.delete('/admin/dashboards/:id', requirePermission('dashboards.create'), admin.adminDeleteDashboard);
     // Any other admin route: it is here to show that a push ticket does not open it.
     api.get('/admin/people', requirePermission('screen.permissions'), (_req, res) => void res.json({ people: [] }));
     app.use('/api', api);
@@ -156,11 +161,11 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
     const source = readFileSync(new URL('../src/api/router.ts', import.meta.url), 'utf8');
     for (const line of [
       "apiRouter.get('/admin/dashboards', wrap(requirePermission('screen.dashboards')), wrap(adminListDashboards));",
-      "apiRouter.post('/admin/dashboards/push-ticket', wrap(requirePermission('dashboards.create', 'dashboards.edit')), adminGiveDashboardPushTicket);",
+      "apiRouter.post('/admin/dashboards/push-ticket', wrap(requirePermission('dashboards.create')), adminGiveDashboardPushTicket);",
       "apiRouter.get('/admin/dashboards/:id', wrap(requirePermission('screen.dashboards')), wrap(adminGetDashboard));",
       "apiRouter.get('/admin/dashboards/:id/frame', wrap(requirePermission('screen.dashboards')), adminServeDashboardFrame);",
       "apiRouter.get('/admin/dashboards/:id/page', wrap(requirePermission('screen.dashboards')), wrap(adminServeDashboardPage));",
-      "apiRouter.delete('/admin/dashboards/:id', wrap(requirePermission('dashboards.delete')), wrap(adminDeleteDashboard));",
+      "apiRouter.delete('/admin/dashboards/:id', wrap(requirePermission('dashboards.create')), wrap(adminDeleteDashboard));",
     ]) {
       assert.ok(source.includes(line), line);
     }
@@ -180,11 +185,11 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
     assert.equal(await queries.getDashboardHtml(made.id), file.html);
 
     await new Promise((resolve) => setTimeout(resolve, 20));
-    const replaced = (await queries.replaceDashboard(made.id, { name: 'Rows B', description: null, html: page('Rows B'), sizeBytes: 11 }, editor))!;
+    const replaced = (await queries.replaceDashboard(made.id, { name: 'Rows B', description: null, html: page('Rows B'), sizeBytes: 11 }, full))!;
     assert.deepEqual([replaced.name, replaced.description, replaced.created_by, replaced.created_by_label], ['Rows B', null, creator, 'The Creator']);
     assert.equal(replaced.created_at.getTime(), made.created_at.getTime());
     assert.ok(replaced.updated_at.getTime() > made.updated_at.getTime());
-    assert.equal(await queries.replaceDashboard('00000000-0000-4000-8000-000000000000', file, editor), null);
+    assert.equal(await queries.replaceDashboard('00000000-0000-4000-8000-000000000000', file, full), null);
 
     assert.equal((await queries.deleteDashboard(made.id))?.id, made.id);
     assert.equal(await queries.getDashboard(made.id), null);
@@ -229,7 +234,7 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
   test('the list shows the dashboard that changed last first', async () => {
     const first = await push(creator, 'Order first');
     const second = await push(creator, 'Order second');
-    await send('PUT', `/api/dashboard-push/${first}`, { ticket: await ticketOf(editor), html: page('Order first, changed') });
+    await send('PUT', `/api/dashboard-push/${first}`, { ticket: await ticketOf(creator), html: page('Order first, changed') });
     const ids = ((await send('GET', '/api/admin/dashboards', { cookieOf: full })).json!['dashboards'] as { id: string }[]).map((c) => c.id);
     assert.ok(ids.indexOf(first) < ids.indexOf(second));
   });
@@ -239,7 +244,7 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
     const before = ((await send('GET', `/api/admin/dashboards/${id}`, { cookieOf: viewer })).json!['dashboard'] as Record<string, string>);
     await new Promise((resolve) => setTimeout(resolve, 20));
     const html = page('After, December', '<meta name="description" content="new">');
-    const replaced = await send('PUT', `/api/dashboard-push/${id}`, { ticket: await ticketOf(editor), html });
+    const replaced = await send('PUT', `/api/dashboard-push/${id}`, { ticket: await ticketOf(creator), html });
     assert.equal(replaced.status, 200, replaced.text);
     assert.equal(replaced.json!['name'], 'After, December');
 
@@ -247,7 +252,7 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
     assert.deepEqual([now['name'], now['createdBy'], now['createdAt']], ['After, December', 'Dash creator', before['createdAt']]);
     assert.ok(new Date(now['updatedAt']!).getTime() > new Date(before['updatedAt']!).getTime());
 
-    const fetched = await send('GET', `/api/dashboard-push/${id}`, { ticket: await ticketOf(editor) });
+    const fetched = await send('GET', `/api/dashboard-push/${id}`, { ticket: await ticketOf(creator) });
     assert.equal(fetched.status, 200);
     assert.equal(fetched.text, html);
     assert.match(fetched.headers.get('content-disposition') ?? '', /^attachment/);
@@ -306,42 +311,124 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
     assert.ok(!wrapper.text.includes(MARKER) && !wrapper.text.includes('Wrapped'));
   });
 
-  test('a push ticket is given only with create or edit', async () => {
-    for (const id of [creator, editor, full]) {
+  test('a push ticket is given only with the create row, or to a full admin', async () => {
+    for (const id of [creator, second, full]) {
       const reply = await send('POST', '/api/admin/dashboards/push-ticket', { cookieOf: id });
       assert.equal(reply.status, 200);
       assert.equal(tickets.readPushTicket(reply.json!['ticket'] as string), id);
       assert.ok((reply.json!['pushAddress'] as string).endsWith('/api/dashboard-push'));
       assert.ok(new Date(reply.json!['expiresAt'] as string).getTime() > Date.now());
     }
-    for (const id of [viewer, deleter, plain]) {
+    // `stale` holds only the two rows that are gone from the list: they give him nothing.
+    for (const id of [viewer, stale, plain]) {
       const reply = await send('POST', '/api/admin/dashboards/push-ticket', { cookieOf: id });
       assert.equal(reply.status, 403);
       assert.ok(!('ticket' in (reply.json ?? {})));
     }
   });
 
-  test('each action needs its own permission', async () => {
+  const cardFor = async (userId: string, id: string): Promise<Record<string, unknown>> =>
+    (await send('GET', `/api/admin/dashboards/${id}`, { cookieOf: userId })).json!['dashboard'] as Record<string, unknown>;
+
+  test('a person changes only the dashboard he created', async () => {
     const id = await push(creator, 'Guarded');
     const rows = await countRows();
-    // Create only: no replace, no fetch, no delete.
-    const createTicket = await ticketOf(creator);
+    // Another person who creates dashboards: no replace and no delete of this one.
+    const secondTicket = await ticketOf(second);
     for (const reply of [
-      await send('PUT', `/api/dashboard-push/${id}`, { ticket: createTicket, html: page('Stolen') }),
-      await send('GET', `/api/dashboard-push/${id}`, { ticket: createTicket }),
-      await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: creator }),
+      await send('PUT', `/api/dashboard-push/${id}`, { ticket: secondTicket, html: page('Stolen') }),
+      await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: second }),
     ]) {
+      assert.deepEqual([reply.status, reply.json!['code']], [403, 'not_creator']);
+    }
+    // No create row: refused before the dashboard is looked at. The two rows that are gone from the list give nothing.
+    for (const userId of [viewer, stale]) {
+      const reply = await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: userId });
       assert.deepEqual([reply.status, reply.json!['code']], [403, 'no_permission']);
     }
-    // Edit only: no create, no delete.
-    const editTicket = await ticketOf(editor);
-    assert.equal((await send('POST', '/api/dashboard-push', { ticket: editTicket, html: page('New by editor') })).status, 403);
-    assert.equal((await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: editor })).status, 403);
-    // See only: no delete.
-    assert.equal((await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: viewer })).status, 403);
-
     assert.equal(await countRows(), rows);
-    assert.equal(((await send('GET', `/api/admin/dashboards/${id}`, { cookieOf: viewer })).json!['dashboard'] as Record<string, string>)['name'], 'Guarded');
+    assert.equal(await queries.getDashboardHtml(id), page('Guarded'));
+
+    // The card tells each viewer whether he may change it; the list says the same.
+    for (const [userId, expected] of [[creator, true], [second, false], [viewer, false], [stale, false], [full, true]] as const) {
+      assert.equal((await cardFor(userId, id))['canChange'], expected, userId);
+      const listed = ((await send('GET', '/api/admin/dashboards', { cookieOf: userId })).json!['dashboards'] as Record<string, unknown>[]).find((c) => c['id'] === id)!;
+      assert.equal(listed['canChange'], expected, userId);
+    }
+
+    // The creator replaces and deletes his own.
+    assert.equal((await send('PUT', `/api/dashboard-push/${id}`, { ticket: await ticketOf(creator), html: page('Guarded, changed') })).status, 200);
+    assert.equal((await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: creator })).status, 200);
+    assert.equal(await queries.getDashboard(id), null);
+  });
+
+  test('a full admin replaces and deletes the dashboard of another person, and the creator stays', async () => {
+    const id = await push(creator, 'Of the creator');
+    const replaced = await send('PUT', `/api/dashboard-push/${id}`, { ticket: await ticketOf(full), html: page('Fixed by the owner') });
+    assert.equal(replaced.status, 200, replaced.text);
+    const card = await cardFor(creator, id);
+    assert.deepEqual([card['name'], card['createdBy'], card['canChange']], ['Fixed by the owner', 'Dash creator', true]);
+    // The creator still changes it after the full admin did.
+    assert.equal((await send('PUT', `/api/dashboard-push/${id}`, { ticket: await ticketOf(creator), html: page('Mine again') })).status, 200);
+    assert.equal((await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: full })).status, 200);
+    assert.equal(await queries.getDashboard(id), null);
+  });
+
+  test('a dashboard whose creator is gone is changed by a full admin only', async () => {
+    const email = `dash-left-${stamp}@test.invalid`;
+    emails.push(email);
+    const left = (await users.signInByEmail({ googleSub: `sub-dash-left-${stamp}`, email, name: 'Left Person', pictureUrl: null })).id;
+    const made = await queries.createDashboard({ name: 'No creator', description: null, html: page('No creator'), sizeBytes: 5 }, { userId: left, label: 'Left Person' });
+    stored.push(made.id);
+    await pool.query('DELETE FROM users WHERE id = $1', [left]);
+
+    for (const reply of [
+      await send('PUT', `/api/dashboard-push/${made.id}`, { ticket: await ticketOf(second), html: page('Adopted') }),
+      await send('DELETE', `/api/admin/dashboards/${made.id}`, { cookieOf: second }),
+    ]) {
+      assert.deepEqual([reply.status, reply.json!['code']], [403, 'not_creator']);
+    }
+    assert.equal((await cardFor(second, made.id))['canChange'], false);
+    assert.equal((await cardFor(full, made.id))['canChange'], true);
+    assert.equal(await queries.getDashboardHtml(made.id), page('No creator'));
+
+    assert.equal((await send('PUT', `/api/dashboard-push/${made.id}`, { ticket: await ticketOf(full), html: page('Kept by the owner') })).status, 200);
+    assert.equal((await send('DELETE', `/api/admin/dashboards/${made.id}`, { cookieOf: full })).status, 200);
+  });
+
+  test('a creator who lost the create row no longer changes his dashboard', async () => {
+    const lost = await person('lost');
+    await grant(lost, ['dashboards.create']);
+    const id = await push(lost, 'Was mine');
+    const ticket = await ticketOf(lost);
+    await grant(lost, ['screen.dashboards']);
+
+    const replaced = await send('PUT', `/api/dashboard-push/${id}`, { ticket, html: page('Too late') });
+    assert.deepEqual([replaced.status, replaced.json!['code']], [403, 'no_permission']);
+    const removed = await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: lost });
+    assert.deepEqual([removed.status, removed.json!['code']], [403, 'no_permission']);
+    assert.equal((await cardFor(lost, id))['canChange'], false);
+    assert.equal(await queries.getDashboardHtml(id), page('Was mine'));
+  });
+
+  test('a person fetches the file of another person and pushes the copy as his own', async () => {
+    const id = await push(creator, 'Original');
+    const ticket = await ticketOf(second);
+    const fetched = await send('GET', `/api/dashboard-push/${id}`, { ticket });
+    assert.equal(fetched.status, 200);
+    assert.equal(fetched.text, page('Original'));
+
+    const copy = await send('POST', '/api/dashboard-push', { ticket, html: fetched.text.replace(/Original/g, 'Copy') });
+    assert.equal(copy.status, 201, copy.text);
+    const copyId = copy.json!['id'] as string;
+    stored.push(copyId);
+    assert.notEqual(copyId, id);
+    const mine = await cardFor(second, copyId);
+    assert.deepEqual([mine['name'], mine['createdBy'], mine['canChange']], ['Copy', 'Dash second', true]);
+    // The dashboard of the other person is as it was.
+    const theirs = await cardFor(second, id);
+    assert.deepEqual([theirs['name'], theirs['createdBy'], theirs['canChange']], ['Original', 'Dash creator', false]);
+    assert.equal(await queries.getDashboardHtml(id), page('Original'));
   });
 
   test('a bad ticket is refused: none, broken, old, or of a person who is no admin', async () => {
@@ -349,7 +436,7 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
     const rows = await countRows();
     const old = tickets.makePushTicket(creator, Date.now() - 11 * 60 * 1000).ticket;
     const good = await ticketOf(creator);
-    for (const ticket of [null, 'nonsense', old, `${good}0`, good.replace(creator, editor)]) {
+    for (const ticket of [null, 'nonsense', old, `${good}0`, good.replace(creator, second)]) {
       for (const reply of [
         await send('POST', '/api/dashboard-push', { ticket, html: page('Bad ticket') }),
         await send('PUT', `/api/dashboard-push/${id}`, { ticket, html: page('Bad ticket') }),
@@ -381,7 +468,6 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
   test('a bad file is refused and nothing is stored or changed', async () => {
     const id = await push(creator, 'Kept');
     const createTicket = await ticketOf(creator);
-    const editTicket = await ticketOf(editor);
     const cases: { html: string; headers?: Record<string, string>; status: number; code: string }[] = [
       { html: '<html><body>no title</body></html>', status: 400, code: 'no_title' },
       { html: page('   '), status: 400, code: 'no_title' },
@@ -394,14 +480,14 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
     for (const c of cases) {
       const created = await send('POST', '/api/dashboard-push', { ticket: createTicket, html: c.html, headers: c.headers });
       assert.deepEqual([created.status, created.json?.['code']], [c.status, c.code], `create: ${c.code}`);
-      const replaced = await send('PUT', `/api/dashboard-push/${id}`, { ticket: editTicket, html: c.html, headers: c.headers });
+      const replaced = await send('PUT', `/api/dashboard-push/${id}`, { ticket: createTicket, html: c.html, headers: c.headers });
       assert.deepEqual([replaced.status, replaced.json?.['code']], [c.status, c.code], `replace: ${c.code}`);
     }
     const missing = '00000000-0000-4000-8000-000000000000';
     for (const reply of [
-      await send('PUT', `/api/dashboard-push/${missing}`, { ticket: editTicket, html: page('Nowhere') }),
-      await send('PUT', '/api/dashboard-push/not-an-id', { ticket: editTicket, html: page('Nowhere') }),
-      await send('GET', `/api/dashboard-push/${missing}`, { ticket: editTicket }),
+      await send('PUT', `/api/dashboard-push/${missing}`, { ticket: createTicket, html: page('Nowhere') }),
+      await send('PUT', '/api/dashboard-push/not-an-id', { ticket: createTicket, html: page('Nowhere') }),
+      await send('GET', `/api/dashboard-push/${missing}`, { ticket: createTicket }),
     ]) {
       assert.deepEqual([reply.status, reply.json!['code']], [404, 'not_found']);
     }
@@ -419,13 +505,13 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
 
   test('a delete removes the dashboard for everyone', async () => {
     const id = await push(creator, 'To delete');
-    const removed = await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: deleter });
+    const removed = await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: creator });
     assert.equal(removed.status, 200, removed.text);
     assert.equal((await send('GET', `/api/admin/dashboards/${id}`, { cookieOf: viewer })).status, 404);
     assert.equal((await send('GET', `/api/admin/dashboards/${id}/page`, { cookieOf: viewer, headers: { 'sec-fetch-dest': 'iframe' } })).status, 404);
-    assert.equal((await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: deleter })).status, 404);
+    assert.equal((await send('DELETE', `/api/admin/dashboards/${id}`, { cookieOf: creator })).status, 404);
 
-    const audit = await auditOf(deleter, 'admin.dashboard_deleted');
+    const audit = await auditOf(creator, 'admin.dashboard_deleted');
     const row = audit.find((a) => a.target_id === id)!;
     assert.ok(row, 'the delete is in the audit trail');
     assert.deepEqual([row.detail['name'], row.detail['statusCode']], ['To delete', 200]);
@@ -433,7 +519,7 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
 
   test('a push and a replace are audited with the name and the size, and without the file', async () => {
     const auditor = await person('auditor');
-    await grant(auditor, ['dashboards.create', 'dashboards.edit']);
+    await grant(auditor, ['dashboards.create']);
     const ticket = await ticketOf(auditor);
     const html = page('Audited');
     const created = await send('POST', '/api/dashboard-push', { ticket, html });
@@ -451,6 +537,17 @@ describe('the dashboards (DB)', { skip: enabled ? false : 'run with `npm run tes
     const refused = createdRows.find((a) => a.detail['statusCode'] === 400)!;
     assert.ok(refused, 'the refused push is in the audit trail');
     for (const row of [...createdRows, ...replacedRows]) assert.ok(!JSON.stringify(row).includes(MARKER), 'the audit row holds no part of the file');
+    // A replace and a delete of the dashboard of another person are refused, and written with the dashboard and the refusal.
+    const foreign = await push(creator, 'Not of the auditor');
+    await send('PUT', `/api/dashboard-push/${foreign}`, { ticket, html: page('Taken over') });
+    await send('DELETE', `/api/admin/dashboards/${foreign}`, { cookieOf: auditor });
+    const refusedReplace = (await auditOf(auditor, 'admin.dashboard_replaced')).find((a) => a.detail['dashboardId'] === foreign)!;
+    assert.ok(refusedReplace, 'the refused replace is in the audit trail, with the dashboard');
+    assert.deepEqual([refusedReplace.detail['name'], refusedReplace.detail['refused'], refusedReplace.detail['statusCode']], ['Not of the auditor', 'not_creator', 403]);
+    assert.ok(!JSON.stringify(refusedReplace).includes(MARKER), 'the refused replace holds no part of the file');
+    const refusedDelete = (await auditOf(auditor, 'admin.dashboard_deleted')).find((a) => a.detail['dashboardId'] === foreign)!;
+    assert.ok(refusedDelete, 'the refused delete is in the audit trail, with the dashboard');
+    assert.deepEqual([refusedDelete.detail['refused'], refusedDelete.detail['statusCode']], ['not_creator', 403]);
     // The ticket is not in the audit row of the request that gave it.
     const given = await auditOf(auditor, 'admin.dashboard_push_ticket_given');
     assert.ok(given.length >= 1 && !JSON.stringify(given).includes(ticket));

@@ -9,7 +9,8 @@
  * push address.
  *
  * 1. The screens: the cards and their order, one dashboard, delete with the
- *    in-app confirm, and what a limited admin sees with and without the rows.
+ *    in-app confirm, what a limited admin sees with and without the rows, and
+ *    that a person changes only the dashboard he created (a full admin: every one).
  * 2. The live numbers: a dashboard that uses the script of the skill
  *    (skills/fiscalmind-dashboards/SKILL.md) draws rows of a data page; a
  *    question asked every second is read from the server once per opening;
@@ -21,9 +22,11 @@
  *    a small server of this script: one request to it is a failure.
  *
  * 4. The commands of the skill: the three `curl` lines are taken from the skill
- *    and run as they are written, by a second person: push a new file, fetch
- *    it, change its title, push it again. The card shows the new name, and
- *    keeps the first creator and the first creation date.
+ *    and run as they are written: push a new file, fetch it, change its title,
+ *    push it again. A second person fetches the file, is refused the replace
+ *    (he did not create the dashboard) and pushes it as a new dashboard of his
+ *    own. The creator replaces it: the card shows the new name, and keeps the
+ *    first creator and the first creation date.
  *
  * Every person it creates has a unique @test.invalid address and is deleted at
  * the end, with the dashboards it pushed. Its audit rows stay: `audit_events`
@@ -342,6 +345,46 @@ async function main(): Promise<void> {
     check((await viewerContext.request.delete(`${BASE}/api/admin/dashboards/${idA}`)).status() === 403, 'the server refuses his delete');
     check((await viewerContext.request.post(`${BASE}/api/admin/dashboards/push-ticket`)).status() === 403, 'the server gives him no push ticket');
 
+    // A limited admin who creates dashboards: he sees every dashboard, and changes only the ones he created.
+    const maker = await person('maker');
+    await grant(maker, ['dashboards.create']);
+    const makerContext = await contextOf(maker);
+    const makerTicket = (await ticketOf(makerContext)).ticket;
+    const pushAs = async (ofTicket: string, html: string): Promise<string> => {
+      const reply = await fetch(pushAddress, { method: 'POST', headers: { authorization: `Bearer ${ofTicket}`, 'content-type': 'text/html; charset=utf-8' }, body: html });
+      const body = (await reply.json()) as { id?: string };
+      if (!reply.ok || !body.id) throw new Error(`push refused: ${reply.status}`);
+      pushed.push(body.id);
+      return body.id;
+    };
+    const nameMine = `Check mine ${stamp}`;
+    const nameKept = `Check kept ${stamp}`;
+    const idMine = await pushAs(makerTicket, plainPage(nameMine));
+    const idKept = await pushAs(makerTicket, plainPage(nameKept));
+    const makerPage = await makerContext.newPage();
+    await open(makerPage, '#/dashboards');
+    await makerPage.waitForSelector('.dashboard-card');
+    check((await makerPage.locator('.dashboards-head button').count()) > 0, 'a person who creates dashboards sees the copy control of a new dashboard');
+    check((await makerPage.locator('.dashboard-card', { hasText: nameA }).count()) === 1, 'he sees the card of a dashboard another person created');
+    await makerPage.locator('.dashboard-card', { hasText: nameA }).click();
+    check((await (await dashboardFrame(makerPage)).locator('#heading').textContent()) === nameA, 'he opens the dashboard of another person');
+    check((await makerPage.locator('.dashboard-actions button').count()) === 0, 'on the dashboard of another person he sees no change control and no delete control');
+    const refusedDelete = await makerContext.request.delete(`${BASE}/api/admin/dashboards/${idA}`);
+    check(refusedDelete.status() === 403 && ((await refusedDelete.json()) as { code?: string }).code === 'not_creator', 'the server refuses his delete of the dashboard of another person', String(refusedDelete.status()));
+    check((await fullContext.request.get(`${BASE}/api/admin/dashboards/${idA}`)).status() === 200, 'the refused delete removes nothing');
+    await open(makerPage, `#/dashboards/${idMine}`);
+    await dashboardFrame(makerPage);
+    check((await makerPage.locator('.dashboard-actions button').count()) === 2, 'on a dashboard he created he sees the change control and the delete control');
+    await makerPage.locator('.dashboard-actions .btn-danger').click();
+    await makerPage.locator('.modal-confirm .btn-danger').click();
+    await makerPage.waitForSelector('.dashboard-card');
+    check((await makerPage.locator('.dashboard-card', { hasText: nameMine }).count()) === 0, 'he deletes a dashboard he created');
+    // A full admin changes the dashboard of another person.
+    await open(page, `#/dashboards/${idKept}`);
+    await dashboardFrame(page);
+    check((await page.locator('.dashboard-actions button').count()) === 2, 'a full admin sees both controls on the dashboard of another person');
+    check((await fullContext.request.delete(`${BASE}/api/admin/dashboards/${idKept}`)).status() === 200, 'a full admin deletes the dashboard of another person');
+
     // A limited admin without the screen row: no tab, no cards.
     const otherContext = await contextOf(other);
     const otherPage = await otherContext.newPage();
@@ -549,25 +592,33 @@ async function main(): Promise<void> {
         check(createdBody.address === `${new URL(pushAddress).origin}/#/dashboards/${createdBody.id}`, 'the reply of the push gives the address that opens the dashboard', createdBody.address ?? '');
         const firstCard = ((await (await fullContext.request.get(`${BASE}/api/admin/dashboards/${createdBody.id}`)).json()) as { dashboard: { createdAt: string; createdBy: string } }).dashboard;
 
-        // Another person, with the permission to edit, changes it.
-        const editor = await person('editor');
-        await grant(editor, ['dashboards.edit']);
-        const editorTicket = (await ticketOf(await contextOf(editor))).ticket;
+        // Another person, who creates dashboards too, fetches the file: he sees every dashboard. He may not replace it.
+        const second = await person('second');
+        await grant(second, ['dashboards.create']);
+        const secondTicket = (await ticketOf(await contextOf(second))).ticket;
         rmSync(join(folder, 'dashboard.html'));
-        const fetched = run(lineOf('curl -sS "PUSH-ADDRESS/DASHBOARD-ID"'), createdBody.id, editorTicket);
+        const fetched = run(lineOf('curl -sS "PUSH-ADDRESS/DASHBOARD-ID"'), createdBody.id, secondTicket);
         const stored = readFileSync(join(folder, 'dashboard.html'), 'utf8');
         check(fetched.status === 0 && stored === plainPage(firstName), 'the fetch command of the skill returns the stored file, unchanged');
         writeFileSync(join(folder, 'dashboard.html'), stored.replace(`<title>${firstName}</title>`, `<title>${secondName}</title>`));
+        const refused = run(lineOf('curl -sS -X PUT'), createdBody.id, secondTicket);
+        check((JSON.parse(refused.out || '{}') as { code?: string }).code === 'not_creator', 'a person who did not create the dashboard is refused the replace', refused.out.slice(0, 200));
+        const untouched = ((await (await fullContext.request.get(`${BASE}/api/admin/dashboards/${createdBody.id}`)).json()) as { dashboard: { name: string } }).dashboard;
+        check(untouched.name === firstName, 'the refused replace changes nothing', untouched.name);
+        // He pushes the changed file as a new dashboard of his own.
+        const copied = run(lineOf('curl -sS -X POST'), '', secondTicket);
+        const copiedBody = JSON.parse(copied.out || '{}') as { id?: string; name?: string };
+        check(Boolean(copiedBody.id) && copiedBody.id !== createdBody.id && copiedBody.name === secondName, 'the same file is stored as a new dashboard of the other person', copied.out.slice(0, 200));
+        if (copiedBody.id) pushed.push(copiedBody.id);
+
+        // The creator changes his own dashboard.
         await new Promise((done) => setTimeout(done, 1100));
-        const replaced = run(lineOf('curl -sS -X PUT'), createdBody.id, editorTicket);
+        const replaced = run(lineOf('curl -sS -X PUT'), createdBody.id, ticket);
         check((JSON.parse(replaced.out || '{}') as { name?: string }).name === secondName, 'the replace command of the skill stores the changed file', replaced.out.slice(0, 200));
         const secondCard = ((await (await fullContext.request.get(`${BASE}/api/admin/dashboards/${createdBody.id}`)).json()) as { dashboard: { name: string; createdAt: string; createdBy: string; updatedAt: string } }).dashboard;
         check(secondCard.name === secondName, 'the card shows the new name');
         check(secondCard.createdBy === 'Check full' && secondCard.createdBy === firstCard.createdBy, 'the card keeps the first creator', secondCard.createdBy);
         check(secondCard.createdAt === firstCard.createdAt && secondCard.updatedAt > secondCard.createdAt, 'the card keeps the first creation date, and the date of the last change moves');
-        // A person who may edit and not create is refused a new dashboard.
-        const refused = run(lineOf('curl -sS -X POST'), '', editorTicket);
-        check((JSON.parse(refused.out || '{}') as { code?: string }).code === 'no_permission', 'a person who may only edit is refused a new dashboard', refused.out.slice(0, 200));
       }
     } finally {
       rmSync(folder, { recursive: true, force: true });

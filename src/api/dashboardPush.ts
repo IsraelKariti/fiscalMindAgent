@@ -5,10 +5,11 @@ import * as dashboards from '../db/queries/dashboards.js';
 import type { DashboardCardRow, DashboardFile } from '../db/queries/dashboards.js';
 import * as users from '../db/queries/users.js';
 import { readPushTicket, ticketOfHeader } from '../dashboards/pushTicket.js';
+import { mayChangeDashboard } from '../dashboards/mayChangeDashboard.js';
 import { readDashboardHead } from '../dashboards/readHead.js';
 import { env } from '../config/env.js';
 import { logger } from '../util/logger.js';
-import { dashboardScreenPath } from './dashboardsAdmin.js';
+import { dashboardScreenPath, NOT_CREATOR_ERROR } from './dashboardsAdmin.js';
 import { loadAdminAccess, NO_PERMISSION_ERROR } from './permissions/access.js';
 
 /**
@@ -22,6 +23,12 @@ import { loadAdminAccess, NO_PERMISSION_ERROR } from './permissions/access.js';
  * only says who the person is. What he may do is read from the database on
  * every request, as the guards of the admin routes do, so a permission that
  * was taken away stops the next push.
+ *
+ * The one key is `dashboards.create`. With it a person pushes a new dashboard,
+ * fetches the stored file of every dashboard (he sees every dashboard anyway),
+ * and replaces the file of a dashboard HE created. The replace asks
+ * mayChangeDashboard: only a full admin replaces the dashboard of another
+ * person (openspec `dashboards-own-only`).
  */
 
 export const MAX_DASHBOARD_BYTES = 2 * 1024 * 1024;
@@ -33,6 +40,7 @@ export const PUSH_REFUSALS = {
   no_title: { status: 400, error: 'The file needs a <title> of 1 to 120 characters: it is the name of the dashboard.' },
   too_large: { status: 413, error: 'The file is larger than 2 MB.' },
   not_found: { status: 404, error: 'No such dashboard.' },
+  not_creator: { status: 403, error: NOT_CREATOR_ERROR.error },
 } as const;
 export type PushRefusal = keyof typeof PUSH_REFUSALS;
 
@@ -46,7 +54,7 @@ function refuse(res: Response, code: PushRefusal): void {
  * anyone else is refused. The person is known before the permission is
  * checked, so a refused push is in the audit trail too.
  */
-export function requirePushTicket(key: 'dashboards.create' | 'dashboards.edit'): RequestHandler {
+export function requirePushTicket(key: 'dashboards.create'): RequestHandler {
   return async (req, res, next) => {
     try {
       const userId = readPushTicket(ticketOfHeader(req.headers.authorization));
@@ -114,6 +122,11 @@ function noteForAudit(res: Response, row: DashboardCardRow): void {
   res.locals.auditDetail = { name: row.name, sizeBytes: row.size_bytes };
 }
 
+/** The person of this request, as mayChangeDashboard reads him (the guard put him on the request). */
+function viewerOf(req: Request): { userId: string | undefined; level: Request['adminLevel']; permissions: Request['adminPermissions'] } {
+  return { userId: req.realUserId, level: req.adminLevel, permissions: req.adminPermissions };
+}
+
 const idParam = z.string().uuid();
 
 /** POST /api/dashboard-push — stores the body as a new dashboard of the owner of the ticket. */
@@ -130,12 +143,27 @@ const pushNewDashboard: RequestHandler = async (req, res) => {
   res.status(201).json(replyOf(row));
 };
 
-/** PUT /api/dashboard-push/:id — replaces the file of a dashboard. Its creator and its creation date stay. */
+/**
+ * PUT /api/dashboard-push/:id — replaces the file of a dashboard. Its creator
+ * and its creation date stay, also when a full admin replaces it. A person who
+ * did not create the dashboard is refused. The audit trail gives a refused
+ * request its route as the target, so the dashboard is named in the detail.
+ */
 const pushDashboardFile: RequestHandler = async (req, res) => {
   const file = takeFile(req, res);
   if (!file) return;
   const id = idParam.safeParse(req.params.id);
-  const row = id.success ? await dashboards.replaceDashboard(id.data, file, req.realUserId!) : null;
+  const stored = id.success ? await dashboards.getDashboard(id.data) : null;
+  if (!stored) {
+    refuse(res, 'not_found');
+    return;
+  }
+  if (!mayChangeDashboard(viewerOf(req), stored)) {
+    res.locals.auditDetail = { dashboardId: stored.id, name: stored.name, refused: 'not_creator' };
+    refuse(res, 'not_creator');
+    return;
+  }
+  const row = await dashboards.replaceDashboard(stored.id, file, req.realUserId!);
   if (!row) {
     refuse(res, 'not_found');
     return;
@@ -144,7 +172,7 @@ const pushDashboardFile: RequestHandler = async (req, res) => {
   res.json(replyOf(row));
 };
 
-/** GET /api/dashboard-push/:id — the stored file, exactly as it was pushed, as a download. */
+/** GET /api/dashboard-push/:id — the stored file, exactly as it was pushed, as a download. Of every dashboard: a copy is no change. */
 const fetchDashboardFile: RequestHandler = async (req, res) => {
   const id = idParam.safeParse(req.params.id);
   const html = id.success ? await dashboards.getDashboardHtml(id.data) : null;
@@ -166,8 +194,8 @@ const fetchDashboardFile: RequestHandler = async (req, res) => {
 export const dashboardPushRouter = Router();
 
 dashboardPushRouter.post('/', requirePushTicket('dashboards.create'), htmlBody, wrap(pushNewDashboard));
-dashboardPushRouter.put('/:id', requirePushTicket('dashboards.edit'), htmlBody, wrap(pushDashboardFile));
-dashboardPushRouter.get('/:id', requirePushTicket('dashboards.edit'), wrap(fetchDashboardFile));
+dashboardPushRouter.put('/:id', requirePushTicket('dashboards.create'), htmlBody, wrap(pushDashboardFile));
+dashboardPushRouter.get('/:id', requirePushTicket('dashboards.create'), wrap(fetchDashboardFile));
 
 // A body past the limit is stopped by the body reader; everything else is a fault of the server.
 dashboardPushRouter.use(((err: unknown, req, res, _next) => {

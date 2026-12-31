@@ -60,7 +60,7 @@ describe('the skill of the dashboards', () => {
 
   it('names only addresses the server has', () => {
     // Behind the sign-in: the ticket, the cards, and the list of the data pages.
-    assert.ok(router.includes("apiRouter.post('/admin/dashboards/push-ticket', wrap(requirePermission('dashboards.create', 'dashboards.edit')), adminGiveDashboardPushTicket);"));
+    assert.ok(router.includes("apiRouter.post('/admin/dashboards/push-ticket', wrap(requirePermission('dashboards.create')), adminGiveDashboardPushTicket);"));
     assert.ok(body.includes("fetch('/api/admin/dashboards/push-ticket', { method: 'POST', credentials: 'include' })"));
     assert.ok(router.includes("apiRouter.get('/admin/dashboards', wrap(requirePermission('screen.dashboards')), wrap(adminListDashboards));"));
     assert.ok(body.includes(`${SITE}/api/admin/dashboards\``));
@@ -76,7 +76,7 @@ describe('the skill of the dashboards', () => {
 
   it('sends the file as the push routes take it', () => {
     // The three push routes, and the reply fields the skill reads.
-    for (const route of ["dashboardPushRouter.post('/', requirePushTicket('dashboards.create')", "dashboardPushRouter.put('/:id', requirePushTicket('dashboards.edit')", "dashboardPushRouter.get('/:id', requirePushTicket('dashboards.edit')"]) {
+    for (const route of ["dashboardPushRouter.post('/', requirePushTicket('dashboards.create')", "dashboardPushRouter.put('/:id', requirePushTicket('dashboards.create')", "dashboardPushRouter.get('/:id', requirePushTicket('dashboards.create')"]) {
       assert.ok(pushSource.includes(route), route);
     }
     assert.ok(body.includes('curl -sS -X POST "PUSH-ADDRESS" -H "Authorization: Bearer TICKET" -H "Content-Type: text/html; charset=utf-8" --data-binary "@dashboard.html"'));
@@ -101,7 +101,7 @@ describe('the skill of the dashboards', () => {
 
   it('names every refusal code of the push routes and of the screen, and no other', () => {
     const pushCodes = [...pushSource.slice(pushSource.indexOf('export const PUSH_REFUSALS'), pushSource.indexOf('} as const;')).matchAll(/^\s{2}([a-z_]+): \{ status: (\d+)/gm)].map((m) => ({ code: m[1]!, status: m[2]! }));
-    assert.deepEqual(pushCodes.map((c) => c.code).sort(), ['bad_ticket', 'no_title', 'not_found', 'not_html', 'too_large']);
+    assert.deepEqual(pushCodes.map((c) => c.code).sort(), ['bad_ticket', 'no_title', 'not_creator', 'not_found', 'not_html', 'too_large']);
     for (const { code, status } of pushCodes) assert.ok(new RegExp(`Status \`${status}\` with code \`${code}\``).test(body), `${status} ${code}`);
     assert.ok(body.includes(`Status \`403\` with code \`${NO_PERMISSION_ERROR.code}\``));
 
@@ -110,6 +110,21 @@ describe('the skill of the dashboards', () => {
     for (const code of named) assert.ok(known.has(code), `the skill names the code ${code}, which nothing sends`);
     // `failed` has no underscore, so each code of the screen is looked for by its own name.
     for (const code of BRIDGE_CODES) assert.ok(body.includes(`\`${code}\``), `the skill does not say what ${code} means`);
+  });
+
+  it('says that a person changes only a dashboard he created, and offers a copy for the dashboard of another person', () => {
+    // The card reply tells who may change a dashboard, and the skill reads it there.
+    assert.ok(adminSource.includes('    canChange,\n'));
+    assert.ok(body.includes('`canChange`'));
+    assert.match(body, /A user changes only a dashboard he created/);
+    assert.match(body, /only its creator and the owner of the platform can change it/);
+    assert.match(body, /as a new dashboard of his own/);
+    assert.match(body, /only after he agrees/);
+    // The refusal sends the same text as the delete route, written once.
+    assert.ok(pushSource.includes('not_creator: { status: 403, error: NOT_CREATOR_ERROR.error },'));
+    assert.ok(adminSource.includes("code: 'not_creator',"));
+    // No word of the two permissions that are gone.
+    assert.equal(/permission to edit|dashboards\.edit|dashboards\.delete/.test(text), false);
   });
 
   it('holds the script of the live numbers, and it speaks the messages of the screen', () => {

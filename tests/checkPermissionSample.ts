@@ -415,9 +415,11 @@ async function checkPersonPage(browser: Browser, origin: string): Promise<void> 
 }
 
 /**
- * The dashboards on the page of a person (openspec `admin-dashboards`): the tab,
- * the copy control above the cards and the delete control above a dashboard are
- * each a part the admin can press, and an action goes on with its tab.
+ * The dashboards on the page of a person (openspec `admin-dashboards`): the tab
+ * and the copy control above the cards are each a part the admin can press, and
+ * the action goes on with its tab. The two controls above a dashboard the
+ * person created (the change request, the delete button) are parts of the same
+ * action; the dashboard of another creator shows neither.
  */
 async function checkDashboardsOnPersonPage(browser: Browser, origin: string): Promise<void> {
   console.log('person page: the dashboards');
@@ -445,16 +447,37 @@ async function checkDashboardsOnPersonPage(browser: Browser, origin: string): Pr
   await page.waitForTimeout(400);
   if (!sameSet(saves.at(-1)?.permissions, ['screen.dashboards', 'dashboards.create'])) fail(`person page: the bar button on "create a dashboard" saved ${JSON.stringify(saves.at(-1))}`);
 
-  // A card opens the fictional dashboard. Its delete control is a part, and a press deletes nothing.
-  await press(frame.locator('.dashboard-card').first());
-  await frame.locator('iframe.dashboard-frame').waitFor({ timeout: 8000 }).catch(() => fail('person page: a card of the sample does not open its dashboard'));
+  // A card opens the fictional dashboard. It is a dashboard the person created, so its two controls are drawn: the change
+  // request and the delete button. Both are parts of the one permission that creates dashboards.
+  const tab = frame.locator('[data-permission="screen.dashboards"] > *').first();
+  const openCard = async (index: number, what: string): Promise<void> => {
+    await frame.locator('.dashboard-card').nth(index).waitFor({ timeout: 8000 }).catch(() => fail(`person page: the cards are not shown before ${what} is opened`));
+    await press(frame.locator('.dashboard-card').nth(index));
+    await frame.locator('iframe.dashboard-frame').waitFor({ timeout: 8000 }).catch(() => fail(`person page: the card of ${what} does not open its dashboard`));
+  };
+  await openCard(0, 'the dashboard of the person');
   if ((await frame.locator('iframe.dashboard-frame').getAttribute('src')) !== null) fail('person page: the frame of the fictional dashboard asks the server for a page');
-  await press(frame.locator('[data-permission="dashboards.delete"] > *').first());
-  await barNames('dashboards.delete');
+  if ((await frame.locator('[data-permission="dashboards.edit"], [data-permission="dashboards.delete"]').count()) > 0) fail('person page: the sample still draws a dashboard permission that is gone');
+  const controls = frame.locator('.dashboard-actions [data-permission="dashboards.create"] > *');
+  if ((await controls.count()) !== 2) fail(`person page: the fictional dashboard of the person shows ${await controls.count()} controls of "create dashboards", not the change request and the delete button`);
+
+  // The bar still names "create dashboards" from the press above. The tab moves it away, so the next press shows that the
+  // delete button names the permission by itself. A press deletes nothing.
+  await press(tab);
+  await barNames('screen.dashboards');
+  await openCard(0, 'the dashboard of the person');
+  await press(frame.locator('.dashboard-actions .btn-danger').first());
+  await barNames('dashboards.create');
   if ((await frame.locator('.modal').count()) > 0) fail('person page: pressing "delete" in the sample opened the dialog of the real button');
-  await press(frame.locator('[data-permission="dashboards.edit"] > *').first());
-  await barNames('dashboards.edit');
   if (saves.length !== 1) fail(`person page: a press on a control of a dashboard changed access: ${JSON.stringify(saves.at(-1))}`);
+
+  // The dashboard of another fictional creator: shown, with no control that changes it.
+  await press(tab);
+  await barNames('screen.dashboards');
+  await openCard(1, 'the dashboard of another creator');
+  if ((await frame.locator('.dashboard-actions').count()) > 0) fail('person page: the dashboard of another fictional creator shows a control that changes it');
+  await press(tab);
+  await openCard(0, 'the dashboard of the person');
   if (shots) await page.screenshot({ path: join(shots, 'person-page-dashboards.png'), fullPage: true });
   await page.close();
 }

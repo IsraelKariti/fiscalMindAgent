@@ -162,6 +162,8 @@ The reply is JSON with `id`, `name` and `address`.
 
 The user gives the address of the dashboard: `https://agent.fiscalmind.app/#/dashboards/DASHBOARD-ID`. The last part is its id. When he gives a name and no address, open a new tab on `https://agent.fiscalmind.app/api/admin/dashboards` and find the `id` by the `name`.
 
+**A user changes only a dashboard he created.** He sees every dashboard, also the ones of other people. In that list each dashboard has `canChange`: `true` means the user may replace it. When it is `false`, another person created the dashboard. Then do not send the replace. Tell the user that only its creator and the owner of the platform can change it, and offer a new dashboard of his own made from a copy: fetch the file (step 2), change it, and push it as a new dashboard (section 5). Push the copy only after he agrees.
+
 1. Get a ticket (section 5, step 1).
 2. Fetch the stored file, unless you have the same file on the disk:
    ```
@@ -182,7 +184,8 @@ This skill does not delete a dashboard. The user deletes one himself, with the d
 Every refusal is JSON with a `code`.
 
 - Status `401` on the ticket request: the user is not signed in. Ask him to sign in to the site in Chrome, then ask for the ticket again.
-- Status `403` with code `no_permission`: the user may not do this action. A new dashboard needs the permission to create dashboards; a change needs the permission to edit them. Tell him the owner of the platform can give it on his permissions page. Do not try another address.
+- Status `403` with code `no_permission`: the user may not do this action. A new dashboard, a fetch and a change all need the one permission to create dashboards. Tell him the owner of the platform can give it on his permissions page. Do not try another address.
+- Status `403` with code `not_creator`: another person created this dashboard, and the user may change only a dashboard he created. Nothing was changed. Tell him that only its creator and the owner of the platform can change it. Offer to push your changed file as a new dashboard of his own (section 5), and send it only after he agrees. Do not send the replace again and do not try another address.
 - Status `401` with code `bad_ticket`: the ticket is missing, mistyped or older than 10 minutes. Get a new one and send again.
 - Status `400` with code `no_title`: the file has no `<title>`, an empty one, or one longer than 120 characters. Fix the file and send again.
 - Status `400` with code `not_html`: the file was not sent as the body with `Content-Type: text/html`. Use the command as it is written here.

@@ -28,11 +28,11 @@ const keysBetween = (file: string, from: string, to: string): string[] => {
 };
 
 describe('the permission catalog', () => {
-  it('has the 99 rows of the spec, each key once', () => {
-    assert.equal(PERMISSIONS.length, 99);
-    assert.equal(new Set(PERMISSION_KEYS).size, 99);
+  it('has the 97 rows of the spec, each key once', () => {
+    assert.equal(PERMISSIONS.length, 97);
+    assert.equal(new Set(PERMISSION_KEYS).size, 97);
     const count = (group: string): number => PERMISSIONS.filter((p) => p.group === group).length;
-    assert.deepEqual([count('screen'), count('view_as'), count('see'), count('data'), count('workspace'), count('action')], [16, 1, 21, 4, 17, 40]);
+    assert.deepEqual([count('screen'), count('view_as'), count('see'), count('data'), count('workspace'), count('action')], [16, 1, 21, 4, 17, 38]);
   });
 
   it('gives the analysis data rows no row they need: each stands alone, and opens no screen', () => {
@@ -86,6 +86,15 @@ describe('the permission catalog', () => {
       assert.ok(needed.length > 0 && needed.every((key) => permissionRow(key)?.group === 'screen'), p.key);
     }
     assert.deepEqual(permissionRow('wa.release')?.requiresAny, ['screen.accountants', 'screen.twilio']);
+  });
+
+  it('holds one action row of the dashboards: a person changes only the dashboards he created (openspec `dashboards-own-only`)', () => {
+    const rows = PERMISSIONS.filter((row) => row.key.startsWith('dashboards.') || row.section === 'act_dashboards');
+    assert.deepEqual(rows.map((row) => row.key), ['dashboards.create']);
+    assert.deepEqual([rows[0]!.group, rows[0]!.requires], ['action', ['screen.dashboards']]);
+    // The two rows "replace any dashboard" and "delete any dashboard" are gone: a stored one gives nothing.
+    for (const key of ['dashboards.edit', 'dashboards.delete']) assert.equal(isPermissionKey(key), false, key);
+    assert.deepEqual(closeUnder(['dashboards.create', 'dashboards.edit', 'dashboards.delete']), ['screen.dashboards', 'dashboards.create']);
   });
 
   it('puts every reading row and every workspace row under "view as", and "view as" under the accountants screen', () => {

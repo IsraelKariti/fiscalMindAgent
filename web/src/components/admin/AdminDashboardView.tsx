@@ -14,6 +14,12 @@ import { routeHash } from './routePaths';
  * its name, its creator and its dates, then the dashboard itself in the full
  * width.
  *
+ * Everyone who holds the screen sees every dashboard. The two controls that
+ * change one (copy the change request, delete) are shown only to the person
+ * who may change it: its creator, or a full admin. The server says so in
+ * `card.canChange`; the gate around them marks them, in the sample of the app,
+ * as places of `dashboards.create`.
+ *
  * The dashboard is a file another admin wrote, so it never runs on the origin
  * of the app. The frame of this screen holds a wrapper page of the server, and
  * the wrapper holds the sandboxed page of the dashboard (see
@@ -109,16 +115,18 @@ export function AdminDashboardView({ id, onBack }: { id: string; onBack: () => v
               {card.description && <p className="muted">{card.description}</p>}
               <DashboardFacts card={card} />
             </div>
-            <div className="btn-row dashboard-actions">
-              <Gate permission="dashboards.edit">
-                <CopyButton text={`Change this FiscalMind dashboard with the fiscalmind-dashboards skill: ${address}`} label={t.dashboardCopyEdit} />
-              </Gate>
-              <Gate permission="dashboards.delete">
-                <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
-                  {t.dashboardDelete}
-                </button>
-              </Gate>
-            </div>
+            {card.canChange && (
+              <div className="btn-row dashboard-actions">
+                <Gate permission="dashboards.create">
+                  <CopyButton text={`Change this FiscalMind dashboard with the fiscalmind-dashboards skill: ${address}`} label={t.dashboardCopyEdit} />
+                </Gate>
+                <Gate permission="dashboards.create">
+                  <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
+                    {t.dashboardDelete}
+                  </button>
+                </Gate>
+              </div>
+            )}
           </section>
 
           {deleteFailed && <div className="error-banner">{t.dashboardDeleteFailed}</div>}

@@ -148,10 +148,9 @@ export const PERMISSIONS: readonly PermissionRow[] = [
   row('ws.staff.edit', 'workspace', 'ws_settings', ['see.settings_staff'], 'הוספה והסרה של אנשי צוות', 'מוסיף ומסיר אנשי צוות של רואה החשבון.'),
 
   // ── Actions of the admin dashboard ──
-  // The dashboards the admins push (openspec `admin-dashboards`): each action covers every dashboard, whoever created it.
-  row('dashboards.create', 'action', 'act_dashboards', DASHBOARDS, 'העלאת דשבורד חדש', 'מעלה דשבורד חדש: קובץ HTML שנבנה עם Claude Code. הדשבורד מוצג לכל מי שרואה את מסך הדשבורדים.'),
-  row('dashboards.edit', 'action', 'act_dashboards', DASHBOARDS, 'החלפת דשבורד קיים', 'מחליף את הקובץ של כל דשבורד, גם של אדם אחר, ומוריד את הקובץ השמור שלו.'),
-  row('dashboards.delete', 'action', 'act_dashboards', DASHBOARDS, 'מחיקת דשבורד', 'מוחק כל דשבורד, גם של אדם אחר.'),
+  // The dashboards the admins push (openspec `admin-dashboards`). One row: a person pushes new dashboards, and replaces and deletes
+  // only the ones he created (src/dashboards/mayChangeDashboard.ts). Only a full admin changes the dashboard of another person.
+  row('dashboards.create', 'action', 'act_dashboards', DASHBOARDS, 'יצירה ושינוי של דשבורדים משלו', 'מעלה דשבורד חדש: קובץ HTML שנבנה עם Claude Code. מחליף ומוחק רק דשבורדים שהוא עצמו יצר, ולא דשבורד של אדם אחר. הדשבורד מוצג לכל מי שרואה את מסך הדשבורדים.'),
   row('accountants.add', 'action', 'act_accountants', ACC, 'הוספת רואה חשבון', 'מוסיף רואה חשבון לרשימה ומפעיל את החשבון שלו.'),
   row('accountants.rename', 'action', 'act_accountants', ACC, 'שינוי השם בעברית', 'משנה את השם בעברית של רואה חשבון.'),
   row('accountants.deactivate', 'action', 'act_accountants', ACC, 'ביטול גישה של רואה חשבון', 'מבטל את הגישה של רואה חשבון. הנתונים שלו נשארים.'),

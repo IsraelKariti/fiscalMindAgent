@@ -1,7 +1,10 @@
 // Fictional data of one group of screens (openspec `visual-permissions`). See ./accountants.ts for the pattern.
 // The dashboards tab and the screen of one dashboard (openspec `admin-dashboards`).
 //
-// The names of the creators are invented. The page of a dashboard is a fixed
+// The names of the creators are invented. The dashboards of the first creator
+// are shown as the person's own (`canChange`), with the two controls that
+// change a dashboard; the one of the other creator is shown without them, as
+// every dashboard of another person is. The page of a dashboard is a fixed
 // fictional file: in the sample the screen gives it to its frame itself
 // (SampleState.dashboardPage), so no page is asked of the server, and the page
 // holds its own numbers, so it asks the screen for no data.
@@ -21,6 +24,7 @@ const DASHBOARDS: DashboardCard[] = [
     createdBy: 'נועה לביא',
     createdAt: daysAgo(21, 9, 30),
     updatedAt: daysAgo(1, 16, 5),
+    canChange: true,
   },
   {
     id: '00000000-0000-4000-8000-00000000d002',
@@ -30,6 +34,7 @@ const DASHBOARDS: DashboardCard[] = [
     createdBy: 'יואב כרמי',
     createdAt: daysAgo(12, 11, 0),
     updatedAt: daysAgo(4, 10, 40),
+    canChange: false,
   },
   {
     id: '00000000-0000-4000-8000-00000000d003',
@@ -39,6 +44,7 @@ const DASHBOARDS: DashboardCard[] = [
     createdBy: 'נועה לביא',
     createdAt: daysAgo(6, 14, 20),
     updatedAt: daysAgo(6, 14, 20),
+    canChange: true,
   },
 ];
 

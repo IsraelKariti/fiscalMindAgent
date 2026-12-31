@@ -1710,11 +1710,15 @@ access stay with full admins (`users.countAdmins`, `listAdminEmails`,
   (`npm run pack:skill`).
 - **The dashboards** (openspec `admin-dashboards`, `docs/dashboards.md`):
   HTML files the admins push, stored as data (`dashboards`, migration 120).
-  Four rows: `screen.dashboards` (the tab, the cards and every dashboard),
-  and the actions `dashboards.create` (push a new one), `dashboards.edit`
-  (replace the file of any dashboard and read its stored file) and
-  `dashboards.delete` (delete any dashboard); each action needs
-  `screen.dashboards`. No migration gives a row to anyone, so only full
+  Two rows: `screen.dashboards` (the tab, the cards and every dashboard,
+  whoever created it) and the action `dashboards.create`, which needs
+  `screen.dashboards`: push a new dashboard, replace and delete a dashboard
+  the person created, and read the stored file of every dashboard. Only a
+  full admin changes the dashboard of another person; the rule is
+  `mayChangeDashboard` (`src/dashboards/mayChangeDashboard.ts`, openspec
+  `dashboards-own-only`; migration 121 deleted the stored rows of the two
+  older action keys, "replace any dashboard" and "delete any dashboard").
+  No migration gives a row to anyone, so only full
   admins see the tab until a row is switched on. The push routes
   (`/api/dashboard-push`) are not `/admin` routes: they are guarded by a
   short push ticket (`requirePushTicket('<key>')`, `src/api/dashboardPush.ts`),

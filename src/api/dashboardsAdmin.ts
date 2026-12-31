@@ -1,8 +1,9 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import * as dashboards from '../db/queries/dashboards.js';
 import type { DashboardCardRow } from '../db/queries/dashboards.js';
+import { mayChangeDashboard } from '../dashboards/mayChangeDashboard.js';
 import { makePushTicket } from '../dashboards/pushTicket.js';
 
 /**
@@ -57,8 +58,23 @@ export const DASHBOARD_FRAME_HTML =
 
 const idParam = z.string().uuid();
 
-/** What the screens get of a dashboard: everything but its file. */
-export function cardOf(row: DashboardCardRow): Record<string, unknown> {
+/** What mayChangeDashboard says for the person of this request (the real one, also while he views as an accountant). */
+function mayChange(req: Request, row: DashboardCardRow): boolean {
+  return mayChangeDashboard({ userId: req.realUserId, level: req.adminLevel, permissions: req.adminPermissions }, row);
+}
+
+/** The refusal of a change of a dashboard another person created. The same code and text as the push routes (PUSH_REFUSALS.not_creator). */
+export const NOT_CREATOR_ERROR = {
+  error: 'Another person created this dashboard. Only its creator and the owner of the platform can change or delete it.',
+  code: 'not_creator',
+} as const;
+
+/**
+ * What the screens get of a dashboard: everything but its file. `canChange`
+ * says whether this person may replace and delete it, so the screen shows the
+ * two controls without knowing the rule.
+ */
+export function cardOf(row: DashboardCardRow, canChange: boolean): Record<string, unknown> {
   return {
     id: row.id,
     name: row.name,
@@ -67,12 +83,13 @@ export function cardOf(row: DashboardCardRow): Record<string, unknown> {
     createdBy: row.created_by_label,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    canChange,
   };
 }
 
 /** GET /api/admin/dashboards — the cards, the dashboard that changed last first. No file in the reply. */
-export const adminListDashboards: RequestHandler = async (_req, res) => {
-  res.json({ dashboards: (await dashboards.listDashboards()).map(cardOf) });
+export const adminListDashboards: RequestHandler = async (req, res) => {
+  res.json({ dashboards: (await dashboards.listDashboards()).map((row) => cardOf(row, mayChange(req, row))) });
 };
 
 /** GET /api/admin/dashboards/:id — the card of one dashboard. */
@@ -83,7 +100,7 @@ export const adminGetDashboard: RequestHandler = async (req, res) => {
     res.status(404).json({ error: 'No such dashboard.', code: 'not_found' });
     return;
   }
-  res.json({ dashboard: cardOf(row) });
+  res.json({ dashboard: cardOf(row, mayChange(req, row)) });
 };
 
 /** GET /api/admin/dashboards/:id/frame — the wrapper page the screen puts in its frame. */
@@ -137,10 +154,25 @@ export const adminServeDashboardPage: RequestHandler = async (req, res) => {
     .send(html);
 };
 
-/** DELETE /api/admin/dashboards/:id — removes the dashboard for everyone. */
+/**
+ * DELETE /api/admin/dashboards/:id — removes the dashboard for everyone. Only
+ * its creator and a full admin may: a person who did not create it is refused.
+ * The audit trail gives a refused request its route as the target, so the
+ * dashboard is named in the detail.
+ */
 export const adminDeleteDashboard: RequestHandler = async (req, res) => {
   const id = idParam.safeParse(req.params.id);
-  const removed = id.success ? await dashboards.deleteDashboard(id.data) : null;
+  const stored = id.success ? await dashboards.getDashboard(id.data) : null;
+  if (!stored) {
+    res.status(404).json({ error: 'No such dashboard.', code: 'not_found' });
+    return;
+  }
+  if (!mayChange(req, stored)) {
+    res.locals.auditDetail = { dashboardId: stored.id, name: stored.name, refused: NOT_CREATOR_ERROR.code };
+    res.status(403).json(NOT_CREATOR_ERROR);
+    return;
+  }
+  const removed = await dashboards.deleteDashboard(stored.id);
   if (!removed) {
     res.status(404).json({ error: 'No such dashboard.', code: 'not_found' });
     return;

@@ -1937,7 +1937,7 @@ const he = {
     planner: 'Planner',
     message_judge: 'Message Judge',
     questionnaire_schema_mapping: 'Questionnaire Schema Mapping',
-    injection_detection_llm: 'Injection Detection LLM',
+    injection_detection_llm: 'Injection Detection',
     file_content_extraction: 'File Content Extraction',
     file_classification: 'File Classification',
     file_splitting: 'File Splitting',

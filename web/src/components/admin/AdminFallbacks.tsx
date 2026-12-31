@@ -191,7 +191,7 @@ function ModelCard({ card }: { card: FallbackModelCard }) {
                 <tbody>
                   {p.byStage.map((s) => (
                     <tr key={s.purpose}>
-                      <td>{humanizePurpose(s.purpose)}</td>
+                      <td>{t.llmPurposeLabels[s.purpose] ?? humanizePurpose(s.purpose)}</td>
                       <td dir="ltr">{count(s.aimed)}</td>
                       <td dir="ltr">{count(s.fellBack)}</td>
                       <td dir="ltr">{percent(s.share)}</td>

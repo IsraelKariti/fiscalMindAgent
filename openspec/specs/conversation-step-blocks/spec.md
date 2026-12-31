@@ -13,7 +13,7 @@ A trace row of the conversation timeline SHALL belong to a client message when t
 A row SHALL belong to a message only when that message is a message the client sent and the timeline knows it. A step whose recorded target is a message the agent sent SHALL belong to no message. A message bubble and a discarded draft SHALL belong to no message. The timeline SHALL never guess the message of a row from its time or from the rows around it.
 
 #### Scenario: Screen rows of a message
-- **WHEN** a client message was screened, and the `injection_detection_regex` step, the `Injection Detection LLM` call and the `validate_injection_scan` step all recorded that message
+- **WHEN** a client message was screened, and the `injection_detection_regex` step, the `Injection Detection` call and the `validate_injection_scan` step all recorded that message
 - **THEN** the three rows belong to that message
 
 #### Scenario: Withheld message
@@ -25,7 +25,7 @@ A row SHALL belong to a message only when that message is a message the client s
 - **THEN** that step belongs to the message
 
 #### Scenario: Old screen call
-- **WHEN** an `Injection Detection LLM` call of a message was recorded before the call recorded its message
+- **WHEN** an `Injection Detection` call of a message was recorded before the call recorded its message
 - **THEN** the call belongs to no message, and the `injection_detection_regex` and `validate_injection_scan` steps of the same message still belong to it
 
 #### Scenario: Step about a sent message
@@ -60,7 +60,7 @@ A row that recorded no run SHALL belong to no run. A message bubble SHALL belong
 An adapter step (`translate_request`, `restore_answer`, `fallback_model`, `api_key_switch`) that recorded its LLM call, and whose call the timeline knows, SHALL belong to the same file, message or run as that call, whether or not the row of the call is shown. An adapter step that recorded no call, or a call the timeline does not know, SHALL be placed by what the step itself recorded, like any other code step.
 
 #### Scenario: Adapter steps of a message screen
-- **WHEN** the `Injection Detection LLM` call of a message has a `translate_request` step and a `restore_answer` step that recorded the call
+- **WHEN** the `Injection Detection` call of a message has a `translate_request` step and a `restore_answer` step that recorded the call
 - **THEN** both steps belong to that message
 
 #### Scenario: Adapter step of a planner call
@@ -98,7 +98,7 @@ A block SHALL hold only the rows the trace toggles show. A message whose rows ar
 
 #### Scenario: Two messages sent one after the other
 - **WHEN** a client sends two text messages within a few seconds, the screen rows of the two messages are recorded mixed in time, and the admin has the LLM calls, code steps and grouped toggles on
-- **THEN** the timeline shows the first bubble, directly under it one block with the `injection_detection_regex` row, the `Injection Detection LLM` call and the `validate_injection_scan` row of the first message, then the second bubble, and directly under it one block with the three rows of the second message
+- **THEN** the timeline shows the first bubble, directly under it one block with the `injection_detection_regex` row, the `Injection Detection` call and the `validate_injection_scan` row of the first message, then the second bubble, and directly under it one block with the three rows of the second message
 
 #### Scenario: Message with a file and no text
 - **WHEN** a client sends a file with no text, so no screen of a text ran
@@ -150,7 +150,7 @@ The control SHALL show a warning mark when one of its steps is of warning or cri
 When the row of the call is not shown (the LLM calls toggle is off), its adapter steps SHALL show as ordinary step rows in the block where they belong.
 
 #### Scenario: Screen call on a provider that translates
-- **WHEN** the `Injection Detection LLM` call of a message has a `translate_request` step and a `restore_answer` step, and the LLM calls, code steps and grouped toggles are on
+- **WHEN** the `Injection Detection` call of a message has a `translate_request` step and a `restore_answer` step, and the LLM calls, code steps and grouped toggles are on
 - **THEN** the message block shows three rows (`injection_detection_regex`, the call, `validate_injection_scan`), the call's row shows a control with the number 2, and no `translate_request` or `restore_answer` row shows in the block
 
 #### Scenario: Open the adapter steps

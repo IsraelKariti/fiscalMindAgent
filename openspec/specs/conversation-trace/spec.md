@@ -265,7 +265,7 @@ The file name adds no new audience: it is served only through the admin-only con
 
 #### Scenario: File screen call
 - **WHEN** a client sends "harel.pdf" and the injection-detection stage screens that file
-- **THEN** that call's chip reads "Injection Detection LLM · harel.pdf", and the call detail modal shows the file beside the details
+- **THEN** that call's chip reads "Injection Detection · harel.pdf", and the call detail modal shows the file beside the details
 
 #### Scenario: Message screen call
 - **WHEN** the injection-detection stage screens the text of a client's WhatsApp message

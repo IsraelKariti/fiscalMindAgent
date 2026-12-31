@@ -33,4 +33,4 @@
 
 ## 7. After the deploy (the owner's request)
 
-- [ ] 7.1 After the owner deploys to production and says to go: set client `883423f3-9d14-4721-adaf-d78d904492d8` to complete through the owner's Chrome, then read the client again and confirm the goal is complete, no message row was added, and the web and worker logs show no email and no monday write for that client
+- [x] 7.1 After the owner deploys to production and says to go: set client `883423f3-9d14-4721-adaf-d78d904492d8` to complete through the owner's Chrome, then read the client again and confirm the goal is complete, no message row was added, and the web and worker logs show no email and no monday write for that client

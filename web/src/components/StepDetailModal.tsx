@@ -353,12 +353,14 @@ export function StepDetailModal({ step, onClose }: { step: AdminConversationStep
                         <span className="gate-check-value">
                           {c.observed && (
                             <span>
-                              <span className="muted">{t.gateCheckObserved}</span> <span dir="auto">{c.observed}</span>
+                              <span className="muted">{t.gateCheckValueLabels[c.key]?.observed ?? t.gateCheckObserved}</span>{' '}
+                              <span dir="auto">{c.observed}</span>
                             </span>
                           )}
                           {c.expected && (
                             <span>
-                              <span className="muted">{t.gateCheckExpected}</span> <span dir="auto">{c.expected}</span>
+                              <span className="muted">{t.gateCheckValueLabels[c.key]?.expected ?? t.gateCheckExpected}</span>{' '}
+                              <span dir="auto">{c.expected}</span>
                             </span>
                           )}
                         </span>

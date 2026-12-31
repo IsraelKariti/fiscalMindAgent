@@ -84,6 +84,16 @@ describe('identifyInstitution', () => {
     assert.equal(identifyInstitution('מנורה מבטחים והסתדרות המהנדסים ניהול קופות גמל'), 'omega');
   });
 
+  it('Pepper is a company of its own, not Bank Leumi', () => {
+    // The issuer of a real file, and the name of the item it was sent for.
+    assert.equal(identifyInstitution('PEPPER.'), 'pepper');
+    assert.equal(identifyInstitution('אישור יתרות בנק פפר ליום 31.12.2025'), 'pepper');
+    assert.equal(compareCompanies('PEPPER.', 'אישור יתרות בנק פפר ליום 31.12.2025').verdict, 'same');
+    assert.equal(identifyInstitution('Pepper by Leumi'), 'pepper');
+    assert.equal(identifyInstitution('פפר מבית לאומי'), 'pepper');
+    assert.equal(compareCompanies('PEPPER.', 'אישור יתרות בנק לאומי').verdict, 'different');
+  });
+
   it('two different companies in one text are ambiguous', () => {
     assert.equal(identifyInstitution('העברה מהראל למגדל'), null);
     assert.equal(identifyInstitution('Harel / Migdal'), null);

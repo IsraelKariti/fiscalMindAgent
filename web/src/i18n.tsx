@@ -2334,6 +2334,14 @@ const he = {
   gateChecksCount: (ran: number, skipped: number) => `${ran} נבדקו · ${skipped} לא נבדקו`,
   gateCheckObserved: 'נבדק:',
   gateCheckExpected: 'צפוי:',
+  /**
+   * A check whose two values are not "found" against "expected" names them
+   * itself. `issuer_matches_item` compares two companies the code read: neither
+   * is a value the other had to equal.
+   */
+  gateCheckValueLabels: {
+    issuer_matches_item: { observed: 'הגוף שעל הקובץ:', expected: 'הגוף שבשם השורה:' },
+  } as Record<string, { observed: string; expected: string }>,
   // The gate step key, title-cased like llmPurposeLabels (kept in English on
   // purpose). Unknown keys fall back to humanizePurpose() at the call sites.
   codeGateLabels: {

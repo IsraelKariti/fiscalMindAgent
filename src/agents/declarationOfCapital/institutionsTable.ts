@@ -87,6 +87,11 @@ export const INSTITUTIONS: readonly Institution[] = [
     aliases: ['בנק מרכנתיל דיסקונט', 'מרכנתיל דיסקונט', 'בנק מרכנתיל', 'מרכנתיל', 'Mercantile Discount Bank', 'Mercantile Discount', 'Mercantile'],
   },
   { key: 'one_zero', name: 'One Zero', nameHe: 'וואן זירו', aliases: ['וואן זירו', 'One Zero'] },
+  // Not in the Bank of Israel list: Pepper is a brand of Bank Leumi, under Leumi's licence. Its
+  // documents print "PEPPER" and a client says "פפר", so it has a key of its own — a Pepper file
+  // is not a file of a Bank Leumi item. The forms that also say "Leumi" are aliases, so the
+  // longer alias wins and the text names one company.
+  { key: 'pepper', name: 'Pepper', nameHe: 'פפר', aliases: ['בנק פפר', 'פפר מבית לאומי', 'פפר', 'Pepper מבית לאומי', 'Pepper by Leumi', 'Pepper'] },
   { key: 'ubank', name: 'U-Bank', nameHe: 'יו בנק', aliases: ['יו בנק', 'U-Bank'] },
   { key: 'barclays', name: 'Barclays', aliases: ['Barclays Bank', 'Barclays'] },
   { key: 'citibank', name: 'Citibank', aliases: ['Citibank'] },

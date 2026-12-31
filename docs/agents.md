@@ -2744,7 +2744,9 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   evidence quotes, channel, scheduled time; labels in `i18n.stepFieldLabels`,
   unknown keys listed generically so nothing is hidden), then, for a gate
   row, its `checks` list (✓ / ✗ per check, "נבדק:" / "צפוי:" value lines,
-  the note under a failure; labels in `i18n.gateCheckLabels`), then the raw
+  the note under a failure; labels in `i18n.gateCheckLabels`; a check whose
+  two values are not "found" against "expected", like `issuer_matches_item`,
+  names them itself in `i18n.gateCheckValueLabels`), then the raw
   JSON collapsed.
   Every step has its own link, `<site>/#/steps/<audit row id>`
   (`stepLink.ts`). `App.tsx` handles that hash before the admin / workspace

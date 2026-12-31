@@ -39,6 +39,9 @@ otsar_hahayal | בנק אוצר החייל בע"מ (bank code 14) | אוצר ה�
 ubank | יו-בנק בע"מ (bank code 26) | יו-בנק | - | owner bank not shown in the data - branch register still lists 10 open branches under this bank code; not in the list of banking corporations; closed branches show merge target - (31 = First International) | bank | https://data.gov.il/dataset/branches | OFFICIAL
 pagi | בנק פועלי אגודת ישראל בע"מ (bank code 52) | פועלי אגודת ישראל | - | brand of: fibi (closed branches point to bank 31) - branch register still lists 17 open branches under this bank code; not in the list of banking corporations; closed branches show merge target 31001 (31 = First International) | bank | https://data.gov.il/dataset/branches | OFFICIAL
 
+### Bank brands that are not banking corporations (added 2026-12-31, after a client file whose issuer was "PEPPER.")
+pepper | - (no legal entity of its own; operates under the licence of בנק לאומי לישראל בע"מ, bank code 10) | פפר; בנק פפר | Pepper; PEPPER | brand of: bank_leumi - kept as a key of its own, because its documents print "PEPPER" and a client names it "פפר" | bank | https://en.wikipedia.org/wiki/Pepper_(payment_application) ; https://en.globes.co.il/en/article-leumi-launches-digital-bank-pepper-1001194207 | FALLBACK
+
 ### Foreign banks (Bank of Israel list, category "בנקי חוץ") - listed separately, normally not retail
 barclays | Barclays Bank PLC (bank code 27) | - | Barclays Bank PLC; Barclays | - | bank | https://data.gov.il/dataset/375 | OFFICIAL
 citibank | Citibank (bank code 22) | - | Citibank | - | bank | https://data.gov.il/dataset/375 | OFFICIAL

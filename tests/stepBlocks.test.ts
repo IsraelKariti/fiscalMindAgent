@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import type { AdminConversationMessage, AdminConversationStep, ClientFile, LlmCallSummary, Message } from '../web/src/api.js';
+import type { AdminConversation, AdminConversationMessage, AdminConversationStep, ClientFile, LlmCallSummary, Message } from '../web/src/api.js';
 import { groupByFile, traceFileIdOf, type FileBlock } from '../web/src/components/fileBlocks.js';
 import {
   groupByMessageAndRun,
@@ -15,7 +15,7 @@ import {
   type TraceLinks,
   type TurnLine,
 } from '../web/src/components/stepBlocks.js';
-import type { TimelineRow, TraceEntry } from '../web/src/components/timelineRows.js';
+import { mergeTrace, type TimelineRow, type TraceEntry } from '../web/src/components/timelineRows.js';
 
 // openspec `conversation-step-blocks`: the rows of a client message sit in one
 // block under its bubble, the rows of a planner run sit in one block, the
@@ -70,7 +70,7 @@ function linksOf(all: readonly TimelineRow[], inbound: string[] = [MSG_1, MSG_2]
   };
 }
 
-/** The whole pipeline of the timeline, as Timeline.tsx runs it with the grouped toggle on. */
+/** The whole pipeline of the timeline, as Timeline.tsx runs it. */
 function group(shown: readonly TimelineRow[], all: readonly TimelineRow[] = shown): { rows: BlockedRow[]; held: Map<string, StepRow[]> } {
   const links = linksOf(all);
   const sorted = [...shown].sort((a, b) => a.at - b.at);
@@ -382,4 +382,41 @@ test('the outcome of a run is read from its conclude step, also while the code s
 test('no linked rows: the list is returned as it was', () => {
   const rows = [bubble(1, MSG_1), step(2, 'admin.review_message_approved'), bubble(3, SENT, 'outbound')];
   assert.deepEqual(group(rows).rows, rows);
+});
+
+// The view picker on "planner calls" (openspec `conversation-step-blocks`,
+// "Message blocks and run blocks are always shown with their rows"): the rows
+// are the ones mergeTrace gives for the planner calls alone, and they pass
+// through the same grouping as every other view.
+test('the planner calls alone: each planner call in the block of its run, with the discarded draft and the outcome of the run', () => {
+  const t0 = Date.parse('2026-12-31T10:00:00Z');
+  const iso = (sec: number) => new Date(t0 + sec * 1000).toISOString();
+  const llmCall = (id: string, sec: number, purpose: string, extra: Partial<LlmCallSummary> = {}) =>
+    ({ id, purpose, createdAt: iso(sec), durationMs: 0, clientFileId: null, status: 'ok', ...extra }) as unknown as LlmCallSummary;
+  const auditStep = (id: string, sec: number, action: string, extra: Partial<AdminConversationStep> = {}) =>
+    ({ id, action, occurredAt: iso(sec), targetType: null, targetId: null, severity: 'info', detail: {}, ...extra }) as unknown as AdminConversationStep;
+  const trace = {
+    calls: [
+      llmCall('c-screen', 11, 'injection_detection_llm', { messageId: MSG_1 }),
+      llmCall('c-file', 15, 'file_content_extraction', { clientFileId: HAREL }),
+      llmCall('c-run', 20, 'planner', { planRunId: RUN_1 }),
+      llmCall('c-old', 40, 'planner'),
+    ],
+    steps: [
+      auditStep('s-screen', 12, 'validate_injection_scan', { targetType: 'email', targetId: MSG_1 }),
+      auditStep('s-tool', 22, 'mark_collected', { planRunId: RUN_1, detail: { tool: 'mark_collected', turn: 1 } }),
+      auditStep('s-end', 26, 'conclude', { planRunId: RUN_1, detail: { reason: 'message scheduled' } }),
+    ],
+    messages: [{ id: 'd-1', direction: 'outbound', createdAt: iso(21), planRunId: RUN_1, discarded: true } as unknown as AdminConversationMessage],
+  } as unknown as AdminConversation;
+  const inbound = { id: MSG_1, direction: 'inbound', created_at: iso(10), sent_at: null } as unknown as Message;
+
+  const merged = mergeTrace([inbound], trace, { calls: false, steps: false, plannerCalls: true });
+  const links: TraceLinks = { calls: new Map(trace.calls.map((c) => [c.id, c])), inboundMessageIds: new Set([MSG_1]), steps: trace.steps };
+  const { rows: heldRows, held } = holdAdapterSteps(merged);
+  const rows = groupByMessageAndRun(groupByFile(heldRows, FILES, links.calls, held), links, held);
+
+  // No row of the message or of the file is shown, so neither has a block. An old planner call recorded no run.
+  assert.deepEqual(shape(rows), ['bubble 101', '[run 201: call:planner, draft]', 'call:planner']);
+  assert.equal(blockOf(rows, 'runBlock').outcome, 'message scheduled');
 });

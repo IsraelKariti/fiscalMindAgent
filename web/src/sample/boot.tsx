@@ -59,12 +59,12 @@ function storedChoices(): Record<string, string> {
  * the browser stores with it: the sample would open on the agent, the client
  * and the settings tab the admin last looked at for real, and would write its
  * own fictional ones back. So the sample gets stores of its own, in memory. It
- * starts from the choices of the real app, with the LLM calls and the code
- * steps of a conversation switched on: their checkboxes are controls of
- * permissions in the sample, so they cannot be ticked there.
+ * starts from the choices of the real app, with the view picker of a
+ * conversation on the LLM calls and the code steps: its options are controls
+ * of permissions in the sample, so they cannot be chosen there.
  */
 function separateStores(): void {
-  const local = memoryStorage({ ...storedChoices(), 'fm.conversationTrace.calls': '1', 'fm.conversationTrace.steps': '1' });
+  const local = memoryStorage({ ...storedChoices(), 'fm.conversationTrace.view': 'steps' });
   const session = memoryStorage();
   Object.defineProperty(window, 'localStorage', { configurable: true, get: () => local });
   Object.defineProperty(window, 'sessionStorage', { configurable: true, get: () => session });

@@ -5300,6 +5300,39 @@ button.meta-chip:hover {
   cursor: pointer;
   white-space: nowrap;
 }
+/* The view picker of the trace (TraceViewPicker): a compact dropdown in the toolbar. */
+.timeline-trace-view {
+  display: inline-flex;
+  font-size: 0.8rem;
+}
+.timeline-trace-view .dropdown-trigger {
+  width: auto;
+  min-width: 132px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  color: var(--text-muted);
+}
+/* In the sample of the app the options are drawn side by side: each is the part of a permission. */
+.timeline-trace-view-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+}
+.timeline-trace-view-option {
+  font: inherit;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: transparent;
+  white-space: nowrap;
+}
+.timeline-trace-view-option.selected {
+  color: var(--primary);
+  font-weight: 600;
+}
 .timeline-trace {
   display: flex;
   flex-wrap: wrap;

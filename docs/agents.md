@@ -3431,11 +3431,28 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   returns `calls` + `steps`). The same trace is available inside the
   accountant workspace's conversation tab, but only to an admin who is
   impersonating: `ViewerProvider` (`web/src/agents/ApiContext.tsx`) carries
-  `isAdmin`, `Timeline` shows a "קריאות LLM ושלבי קוד" toggle (persisted in
-  localStorage) and fetches the admin endpoint, which `requireAdmin` gates on
+  `isAdmin`, `Timeline` shows the view picker of the trace and fetches the
+  admin endpoint, which `requireAdmin` gates on
   the REAL user — an accountant's session never gets the data, and the monday
-  embed has no provider so the toggle never renders there.
-  The two toggles (LLM calls / code steps) feed `mergeTrace`
+  embed has no provider so the picker never renders there.
+  The **view picker** (openspec `conversation-trace`, 2026-12-31;
+  `TraceViewPicker.tsx`, rules in `traceView.ts`, unit-tested in
+  `tests/traceView.test.ts`) is one dropdown that replaced the three
+  checkboxes "קריאות LLM", "קריאות מתכנן" and "שלבי קוד". Its four options
+  are levels, each adding rows to the one before it: "ללא" (`none`),
+  "קריאות מתכנן" (`planner`: the planner call rows), "כל קריאות ה-LLM"
+  (`calls`: every call row), "שלבי קוד" (`steps`: every call row and every
+  code step row). An option is offered only with the permission of the rows
+  it adds (`see.llm_calls`, `see.code_steps`); a viewer with the code steps
+  alone gets step rows only. The choice is stored in
+  `fm.conversationTrace.view`; a browser with no choice starts from its three
+  old checkbox keys. The "עלויות" checkbox (`fm.conversationTrace.costs`)
+  is separate and always shown beside the picker for a viewer who holds
+  `see.llm_calls`. Where the text below says "the LLM calls toggle is on"
+  read: the picker is on `calls` or `steps`; "the code steps toggle is on":
+  the picker is on `steps`. In the sample of the app the options are drawn
+  side by side, each the part of its permission.
+  The picker's choice feeds `mergeTrace`
   (`web/src/components/timelineRows.ts`, unit-tested in
   `tests/timelineRows.test.ts`). The endpoint flags every unsent outbound
   row other than the live job's draft as `discarded` (a re-plan — admin
@@ -3450,11 +3467,11 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   code steps toggle is on as well. Discarded drafts never enter
   `visibleMessages`, so the message count and the "no messages" notice ignore
   them; the channel filter applies to them like to messages.
-- **File blocks** (openspec `conversation-file-blocks`, 2026-12-23): with
-  the grouped toggle "מקובץ" on (named "לפי קובץ" until 2026-12-24; key
-  `fm.conversationTrace.byFile`, default on, shown while the LLM calls or
-  the code steps toggle is on; it is the one toggle of every kind of block,
-  see the next item), `Timeline` runs
+- **File blocks** (openspec `conversation-file-blocks`, 2026-12-23): the
+  trace rows always show in their blocks (the checkbox that turned the
+  blocks off was removed on 2026-12-31, and the flat list of trace rows
+  with it; this holds for every kind of block, see the next item).
+  `Timeline` runs
   the output of `mergeTrace` through `groupByFile`
   (`web/src/components/fileBlocks.ts`, unit-tested in
   `tests/fileBlocks.test.ts`): every trace row of one received file moves
@@ -3477,11 +3494,12 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   "show in conversation" jump opens the blocks around its target first
   (`enclosingFileIds`).
 - **Message blocks, run blocks, adapter steps under their call** (openspec
-  `conversation-step-blocks`, 2026-12-24): with the grouped toggle on, the
-  rows that are not about a file are grouped too. `Timeline` runs
+  `conversation-step-blocks`, 2026-12-24): the
+  rows that are not about a file are grouped too, always. `Timeline` runs
   `mergeTrace` → `holdAdapterSteps` → `groupByFile` →
   `groupByMessageAndRun` (`web/src/components/stepBlocks.ts`, unit-tested in
-  `tests/stepBlocks.test.ts`); with the toggle off only `mergeTrace` runs.
+  `tests/stepBlocks.test.ts`), for every option of the view picker: with
+  the planner calls alone, each `planner` call row sits in the block of its run.
   - A **message block** (`MessageBlockRow`, blue-grey card, "עיבוד ההודעה")
     sits directly under the bubble of a client message and holds the rows
     of that message's screen: `injection_detection_regex`, the
@@ -3500,9 +3518,9 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
     more than one.
   - The **adapter steps** of a call (`translate_request`, `restore_answer`,
     `fallback_model`, `api_key_switch`) are not rows: the call's row shows a
-    control with their count, and a click shows them under the call. With
-    the LLM calls toggle off they are rows of the block their call belongs
-    to.
+    control with their count, and a click shows them under the call. When
+    the call rows are not shown (a viewer with the code steps alone) they are
+    rows of the block their call belongs to.
   The rule is the same as for file blocks: **a row joins a block only by an
   id it recorded**, never by its time. Three links are recorded for this
   (migration 113): `llm_calls.message_id` (the screen call of a client

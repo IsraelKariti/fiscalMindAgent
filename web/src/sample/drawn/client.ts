@@ -22,7 +22,7 @@ export const CLIENT_DRAWN: Record<string, DrawnPermission> = {
   'ws.conversation.pause': { hash: CAPITAL_CLIENT },
   // The chip of a received file, inside the message it came with.
   'see.files': { hash: CAPITAL_CLIENT },
-  // The two kinds of trace rows: their checkboxes above the conversation.
+  // The two kinds of trace rows: the options of the view picker above the conversation.
   'see.llm_calls': { hash: CAPITAL_CLIENT },
   'see.code_steps': { hash: CAPITAL_CLIENT },
   'see.client_dashboard': { hash: CAPITAL_CLIENT, open: ['see.client_dashboard'] },

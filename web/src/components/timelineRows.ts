@@ -19,7 +19,7 @@ export type TimelineRow = { kind: 'message'; at: number; message: Message; index
 
 const ROW_RANK = { step: 0, call: 1, message: 2, draft: 2 } as const;
 
-/** The stage (`llm_calls.purpose`) of the planner's calls — the ones the planner calls toggle shows on their own. */
+/** The stage (`llm_calls.purpose`) of the planner's calls — the ones the view picker shows on their own (its "planner calls" option). */
 export const PLANNER_PURPOSE = 'planner';
 
 export interface TraceToggles {
@@ -162,7 +162,7 @@ export function placedSteps(steps: readonly AdminConversationStep[], calls: read
 export const stepOrderOf = (row: { kind: string; order?: number }): number => (row.kind === 'step' ? (row.order ?? 1) : 1);
 
 /**
- * Merges the thread with the trace rows the toggles ask for.
+ * Merges the thread with the trace rows the view picker asks for (traceView.ts turns its choice into these toggles).
  *
  * A planner call shows while the LLM calls toggle or the planner calls toggle
  * is on; a call of any other stage only while the LLM calls toggle is on.

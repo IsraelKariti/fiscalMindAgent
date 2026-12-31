@@ -31,6 +31,8 @@ import { isAccountantEmailStep } from './stepLink';
 import { StepDetailModal, gateReasonOf, gateResultOf } from './StepDetailModal';
 import { SendNowModal } from './SendNowModal';
 import { mergeTrace, summaryKeys, type TraceEntry } from './timelineRows';
+import { TRACE_VIEW_KEY, offeredViews, readTraceView, shownView, traceToggles, type TraceView } from './traceView';
+import { TraceViewPicker } from './TraceViewPicker';
 import { fullPriceInputTokens } from './tokens';
 import { childPagesShort } from './childPages';
 import { processingInputsOf, showHeaderPause, type TurnActivity } from './turnActivity';
@@ -62,33 +64,28 @@ function hasSyntheticName(file: ClientFile): boolean {
   return /^whatsapp-media-[\d-]+\./.test(file.filename);
 }
 
-// Five independent toggles (LLM calls / planner calls / code steps / costs /
-// by file), each remembered per browser. The costs toggle (openspec
-// `admin-llm-call-costs`) and the by file toggle (openspec
-// `conversation-file-blocks`) start ON; the others start off. The planner calls
-// toggle (openspec `trace-planner-calls-toggle`) shows the planner's call rows
-// on their own, with the LLM calls toggle off. The by file toggle is the
-// grouped toggle of every kind of block (openspec `conversation-step-blocks`;
-// it keeps its first storage key, so an earlier choice survives). It changes
-// only WHERE the trace rows show: in the blocks of their file, their client
-// message and their planner run, with the adapter steps of a call under the
-// call's row — or in the flat time order.
-const TRACE_KEYS = {
-  calls: 'fm.conversationTrace.calls',
-  plannerCalls: 'fm.conversationTrace.plannerCalls',
-  steps: 'fm.conversationTrace.steps',
-  costs: 'fm.conversationTrace.costs',
-  byFile: 'fm.conversationTrace.byFile',
-} as const;
-type TraceKind = keyof typeof TRACE_KEYS;
-const TRACE_DEFAULTS: Record<TraceKind, boolean> = { calls: false, plannerCalls: false, steps: false, costs: true, byFile: true };
+// The costs checkbox of the trace toolbar (openspec `conversation-trace`):
+// on the first time, remembered per browser. Which trace rows show is the
+// choice of the view picker (traceView.ts, TraceViewPicker.tsx), remembered
+// under its own key. The rows always show in their blocks (openspec
+// `conversation-file-blocks`, `conversation-step-blocks`): in the block of
+// their file, their client message and their planner run, with the adapter
+// steps of a call under the call's row.
+const TRACE_COSTS_KEY = 'fm.conversationTrace.costs';
 
-function readTraceToggle(kind: TraceKind): boolean {
+function readTraceCosts(): boolean {
   try {
-    const stored = localStorage.getItem(TRACE_KEYS[kind]);
-    return stored === null ? TRACE_DEFAULTS[kind] : stored === '1';
+    return localStorage.getItem(TRACE_COSTS_KEY) !== '0';
   } catch {
-    return TRACE_DEFAULTS[kind];
+    return true;
+  }
+}
+
+function readStoredTraceView(): TraceView {
+  try {
+    return readTraceView(localStorage);
+  } catch {
+    return 'none';
   }
 }
 
@@ -109,7 +106,7 @@ function CallChip({
   call: LlmCallSummary;
   files: StepFilesProps;
   showCost: boolean;
-  /** The adapter steps the call's row holds (openspec `conversation-step-blocks`); none with the grouped toggle off. */
+  /** The adapter steps the call's row holds (openspec `conversation-step-blocks`). */
   heldSteps: readonly StepTraceRow[];
 }) {
   const { t } = useT();
@@ -878,19 +875,17 @@ export function Timeline({
   // Approving a draft that waits for the admin is an action of the review screen.
   const canApprove = !readOnly && can('review.approve');
   // The LLM calls and the code steps each have their own permission. With
-  // neither, the toggles are not shown and the trace is not requested.
+  // neither, the view picker is not shown and the trace is not requested.
   const canCalls = can('see.llm_calls');
   const canSteps = can('see.code_steps');
   const traceAvailable = isAdmin && clientId !== undefined && (canCalls || canSteps);
-  const [callsOn, setShowCalls] = useState<boolean>(() => readTraceToggle('calls'));
-  const [plannerCallsOn, setShowPlannerCalls] = useState<boolean>(() => readTraceToggle('plannerCalls'));
-  const [stepsOn, setShowSteps] = useState<boolean>(() => readTraceToggle('steps'));
-  // A stored choice shows rows only with the permission of those rows.
-  const showCalls = callsOn && canCalls;
-  const showPlannerCalls = plannerCallsOn && canCalls;
-  const showSteps = stepsOn && canSteps;
-  const [showCosts, setShowCosts] = useState<boolean>(() => readTraceToggle('costs'));
-  const [showByFile, setShowByFile] = useState<boolean>(() => readTraceToggle('byFile'));
+  // The one choice of the view picker. A stored choice the viewer is not
+  // offered counts as none, and a view shows rows only with their permission.
+  const [storedView, setStoredView] = useState<TraceView>(readStoredTraceView);
+  const offeredTraceViews = useMemo(() => offeredViews(canCalls, canSteps), [canCalls, canSteps]);
+  const traceView = shownView(storedView, offeredTraceViews);
+  const { calls: showCalls, plannerCalls: showPlannerCalls, steps: showSteps } = traceToggles(traceView, canCalls, canSteps);
+  const [showCosts, setShowCosts] = useState<boolean>(readTraceCosts);
   // The blocks the admin closed (openspec `conversation-file-blocks`,
   // `conversation-step-blocks`), by key: a file's id, `message:<id>`, `run:<id>`.
   // View state only: every block is open again when the conversation is reopened.
@@ -990,17 +985,18 @@ export function Timeline({
   useEffect(() => {
     if (sentNowId && pendingReview && pendingReview.id !== sentNowId) setSentNowId(null);
   }, [sentNowId, pendingReview]);
-  const traceSetters: Record<TraceKind, (on: boolean) => void> = {
-    calls: setShowCalls,
-    plannerCalls: setShowPlannerCalls,
-    steps: setShowSteps,
-    costs: setShowCosts,
-    byFile: setShowByFile,
-  };
-  const toggleTrace = (kind: TraceKind, on: boolean) => {
-    traceSetters[kind](on);
+  const chooseTraceView = (view: TraceView) => {
+    setStoredView(view);
     try {
-      localStorage.setItem(TRACE_KEYS[kind], on ? '1' : '0');
+      localStorage.setItem(TRACE_VIEW_KEY, view);
+    } catch {
+      /* per-viewer convenience only */
+    }
+  };
+  const toggleCosts = (on: boolean) => {
+    setShowCosts(on);
+    try {
+      localStorage.setItem(TRACE_COSTS_KEY, on ? '1' : '0');
     } catch {
       /* per-viewer convenience only */
     }
@@ -1296,15 +1292,14 @@ export function Timeline({
     copyResetTimer.current = setTimeout(() => setCopied(false), 1600);
   };
 
-  // The rows of the list: the thread with the trace rows the toggles ask for,
-  // and — with the grouped toggle on — the adapter steps held under their
-  // call's row, the rows of each received file gathered in that file's block
+  // The rows of the list: the thread with the trace rows the view picker asks
+  // for, always in their blocks: the adapter steps held under their call's
+  // row, the rows of each received file gathered in that file's block
   // (openspec `conversation-file-blocks`), and the rows of each client message
   // and of each planner run gathered in theirs (openspec
-  // `conversation-step-blocks`). The toggle is offered only while the LLM calls
-  // or the code steps are shown; with the planner calls alone the list is flat.
+  // `conversation-step-blocks`). With no trace row the list is the thread.
   const mergedRows = mergeTrace(visibleMessages, traceOn ? visibleTrace : null, { calls: showCalls, steps: showSteps, plannerCalls: showPlannerCalls });
-  const grouped = traceOn && showByFile && (showCalls || showSteps) && trace !== null;
+  const grouped = traceOn && trace !== null;
   const heldRows = grouped ? holdAdapterSteps(mergedRows) : null;
   const heldSteps: HeldSteps = heldRows?.held ?? NO_HELD;
   const timelineRows: BlockedRow[] =
@@ -1345,42 +1340,11 @@ export function Timeline({
         <div className="panel-header-actions">
           {traceAvailable && (
             <>
+              <TraceViewPicker value={traceView} offered={offeredTraceViews} onChange={chooseTraceView} />
+              {/* Always beside the picker, whatever it shows: the cost belongs to the call rows, so it needs their permission. */}
               {canCalls && (
-                <Gate permission="see.llm_calls">
-                <label className="muted timeline-trace-toggle" title={t.conversationTraceTitle}>
-                  <input id="conversation-trace-calls" type="checkbox" checked={showCalls} onChange={(e) => toggleTrace('calls', e.target.checked)} />
-                  {t.conversationTraceCalls}
-                </label>
-                </Gate>
-              )}
-              {/* Always offered: with the LLM calls toggle off it shows the planner's calls alone. */}
-              {canCalls && (
-                <Gate permission="see.llm_calls">
-                <label className="muted timeline-trace-toggle" title={t.conversationTracePlannerCallsTitle}>
-                  <input id="conversation-trace-planner-calls" type="checkbox" checked={showPlannerCalls} onChange={(e) => toggleTrace('plannerCalls', e.target.checked)} />
-                  {t.conversationTracePlannerCalls}
-                </label>
-                </Gate>
-              )}
-              {canSteps && (
-                <Gate permission="see.code_steps">
-                <label className="muted timeline-trace-toggle" title={t.conversationTraceTitle}>
-                  <input id="conversation-trace-steps" type="checkbox" checked={showSteps} onChange={(e) => toggleTrace('steps', e.target.checked)} />
-                  {t.conversationTraceSteps}
-                </label>
-                </Gate>
-              )}
-              {/* Only the rows of the LLM calls and code steps toggles belong to a file; the stored choice survives while hidden. */}
-              {(showCalls || showSteps) && (
-                <label className="muted timeline-trace-toggle" title={t.conversationTraceByFileTitle}>
-                  <input id="conversation-trace-by-file" type="checkbox" checked={showByFile} onChange={(e) => toggleTrace('byFile', e.target.checked)} />
-                  {t.conversationTraceByFile}
-                </label>
-              )}
-              {/* Only meaningful while call rows are shown; the stored choice survives while hidden. */}
-              {showAnyCalls && (
                 <label className="muted timeline-trace-toggle" title={t.conversationTraceCostsTitle}>
-                  <input id="conversation-trace-costs" type="checkbox" checked={showCosts} onChange={(e) => toggleTrace('costs', e.target.checked)} />
+                  <input id="conversation-trace-costs" type="checkbox" checked={showCosts} onChange={(e) => toggleCosts(e.target.checked)} />
                   {t.conversationTraceCosts}
                 </label>
               )}

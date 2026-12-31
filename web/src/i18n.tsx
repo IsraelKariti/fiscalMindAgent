@@ -2027,12 +2027,13 @@ const he = {
   llmCacheTtlDesc: 'כתיבה למטמון עולה פי 1.25 ממחיר הקלט ל-5 דקות ופי 2 לשעה. קריאה מהמטמון עולה כעשירית ממחיר הקלט.',
   llmBackupSameProvider: 'מודל הגיבוי חייב להיות מספק אחר מזה של המודל הראשי.',
   adminConversationShowSteps: 'הצג קריאות LLM ושלבי קוד בציר הזמן',
-  conversationTraceCalls: 'קריאות LLM',
+  // The view picker of the trace (openspec `conversation-trace`): one choice, each option adds rows to the one before it.
+  conversationTraceViewLabel: 'תצוגת עבודת הסוכן',
+  conversationTraceViewNone: 'ללא',
+  conversationTraceViewCalls: 'כל קריאות ה-LLM',
+  conversationTraceViewTitle: 'למנהל בלבד: בוחר אילו שורות של עבודת הסוכן מוצגות בשיחה. כל אפשרות מוסיפה על קודמתה: קריאות המתכנן בלבד, כל קריאות המודל, ואז גם שלבי הקוד המבוקרים (שערים, קריאות הכלים של המתכנן — tie_file, mark_collected, conclude ועוד — ושלבי קוד). השורות מוצגות בבלוקים: בלוק לכל קובץ, לכל הודעה של הלקוח ולכל ריצה של המתכנן. רואה החשבון אינו רואה זאת.',
   conversationTracePlannerCalls: 'קריאות מתכנן',
-  conversationTracePlannerCallsTitle: 'למנהל בלבד: מציג את קריאות המתכנן בלבד, גם כשהתיבה "קריאות LLM" כבויה. כשהיא דולקת מוצגות כל הקריאות.',
   conversationTraceSteps: 'שלבי קוד',
-  conversationTraceByFile: 'מקובץ',
-  conversationTraceByFileTitle: 'למנהל בלבד: מקבץ את קריאות המודל ואת שלבי הקוד לבלוקים. בלוק לכל קובץ (קובץ שפוצל מקבל בלוק, ובתוכו בלוק לכל חלק), בלוק לכל הודעה של הלקוח ובלוק לכל ריצה של המתכנן. שלבי המתאם של קריאה מוצגים תחת הקריאה. כשהתיבה כבויה כל השורות מוצגות לפי סדר הזמן.',
   fileBlockFailed: 'שלב נכשל',
   fileBlockOpenFile: 'פתיחת הקובץ',
   // The blocks of a client message and of a planner run (openspec `conversation-step-blocks`).
@@ -2046,7 +2047,6 @@ const he = {
   timelineJumpToFirst: 'להודעה הראשונה',
   timelineJumpToLatest: 'להודעה האחרונה',
   conversationTraceCostUnpriced: 'אין מחיר לקריאה זו: למודל לא היה תעריף בזמן הקריאה',
-  conversationTraceTitle: 'למנהל בלבד: שוזר בשיחה את קריאות המודל ואת שלבי הקוד המבוקרים (שערים, קריאות הכלים של המתכנן — tie_file, mark_collected, conclude ועוד — ושלבי קוד). רואה החשבון אינו רואה זאת.',
   conversationTraceFailed: 'טעינת קריאות ה-LLM ושלבי הקוד נכשלה.',
   // Step drill-down (the detail modal opened from any trace row).
   gateModalReason: 'סיבה:',

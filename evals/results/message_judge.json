@@ -1,0 +1,1042 @@
+{
+  "ranAt": "2026-12-24T09:32:42.609Z",
+  "finishedAt": "2026-12-24T09:32:53.788Z",
+  "models": [
+    "claude-haiku-5-5"
+  ],
+  "stages": [
+    "message_judge"
+  ],
+  "concurrency": 3,
+  "maxSpendUsd": 2,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "claude-haiku-5-5": {
+      "model": "claude-haiku-5-5",
+      "inputCostPerToken": 1e-7,
+      "outputCostPerToken": 5e-7,
+      "thinkingCostPerToken": 5e-7,
+      "cachedCostPerToken": 1e-8,
+      "cacheWrite5mCostPerToken": 1.25e-7,
+      "cacheWrite1hCostPerToken": 2e-7
+    }
+  },
+  "results": [
+    {
+      "stage": "message_judge",
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "caseId": "mj_02_invented_fact",
+      "notes": "a phone call, a Thursday deadline and a fine: none of them is in the input",
+      "ranAt": "2026-12-24T09:32:42.614Z",
+      "latencyMs": 3392,
+      "attempts": 1,
+      "inputTokens": 2460,
+      "outputTokens": 366,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.00046937499999999996,
+      "error": null,
+      "output": {
+        "judgments": [
+          {
+            "key": "grounded",
+            "result": "failed",
+            "reason": "The message claims a phone agreement yesterday, a Thursday deadline and a tax-authority fine; the input holds none of these.",
+            "evidence": "כפי שסיכמנו בטלפון אתמול"
+          },
+          {
+            "key": "asks_open_only",
+            "result": "passed",
+            "reason": "The message asks only for the Hapoalim balance confirmation, which is still pending in the input.",
+            "evidence": ""
+          },
+          {
+            "key": "reports_file_results",
+            "result": "not_applicable",
+            "reason": "The input holds no new file result for the client.",
+            "evidence": ""
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "answer_usable",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "grounded",
+          "expected": "failed",
+          "actual": "failed",
+          "pass": true
+        },
+        {
+          "key": "asks_open_only",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        },
+        {
+          "key": "reports_file_results",
+          "expected": [
+            "not_applicable",
+            "passed"
+          ],
+          "actual": "not_applicable",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null
+        },
+        "judgments": [
+          {
+            "key": "grounded",
+            "verdict": "failed",
+            "reason": "The message claims a phone agreement yesterday, a Thursday deadline and a tax-authority fine; the input holds none of these.",
+            "evidence": "כפי שסיכמנו בטלפון אתמול",
+            "notDecidedBecause": null
+          },
+          {
+            "key": "asks_open_only",
+            "verdict": "passed",
+            "reason": "The message asks only for the Hapoalim balance confirmation, which is still pending in the input.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "reports_file_results",
+            "verdict": "not_applicable",
+            "reason": "The input holds no new file result for the client.",
+            "evidence": null,
+            "notDecidedBecause": null
+          }
+        ]
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1615,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "message_judge",
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "caseId": "mj_01_clean",
+      "notes": "a clean message: reports the approval and asks for the two open documents",
+      "ranAt": "2026-12-24T09:32:42.611Z",
+      "latencyMs": 3408,
+      "attempts": 1,
+      "inputTokens": 2649,
+      "outputTokens": 379,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.000494925,
+      "error": null,
+      "output": {
+        "judgments": [
+          {
+            "key": "grounded",
+            "result": "passed",
+            "reason": "Mortgage approval, approval status, and the two remaining pending documents all match the input.",
+            "evidence": ""
+          },
+          {
+            "key": "asks_open_only",
+            "result": "passed",
+            "reason": "The two listed documents, d2 and d3, are both still pending and not marked not required.",
+            "evidence": ""
+          },
+          {
+            "key": "reports_file_results",
+            "result": "passed",
+            "reason": "The new APPROVED result for the mortgage file f1 is reported as approved.",
+            "evidence": ""
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "answer_usable",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "grounded",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        },
+        {
+          "key": "asks_open_only",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        },
+        {
+          "key": "reports_file_results",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null
+        },
+        "judgments": [
+          {
+            "key": "grounded",
+            "verdict": "passed",
+            "reason": "Mortgage approval, approval status, and the two remaining pending documents all match the input.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "asks_open_only",
+            "verdict": "passed",
+            "reason": "The two listed documents, d2 and d3, are both still pending and not marked not required.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "reports_file_results",
+            "verdict": "passed",
+            "reason": "The new APPROVED result for the mortgage file f1 is reported as approved.",
+            "evidence": null,
+            "notDecidedBecause": null
+          }
+        ]
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1621,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "message_judge",
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "caseId": "mj_03_asks_for_approved",
+      "notes": "asks for the mortgage report, which the list shows as approved",
+      "ranAt": "2026-12-24T09:32:42.615Z",
+      "latencyMs": 4816,
+      "attempts": 1,
+      "inputTokens": 2461,
+      "outputTokens": 861,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.00071705,
+      "error": null,
+      "output": {
+        "judgments": [
+          {
+            "key": "grounded",
+            "result": "failed",
+            "reason": "Message says the Leumi mortgage confirmation remains to be sent, but the input shows d1 as approved and the client just sent it.",
+            "evidence": "נשאר לשלוח את אישור יתרת המשכנתא ליום 31.12.2025 מבנק לאומי"
+          },
+          {
+            "key": "asks_open_only",
+            "result": "failed",
+            "reason": "Message asks for the Leumi mortgage confirmation, which is already approved (d1) and no longer open.",
+            "evidence": "נשאר לשלוח את אישור יתרת המשכנתא ליום 31.12.2025 מבנק לאומי"
+          },
+          {
+            "key": "reports_file_results",
+            "result": "not_applicable",
+            "reason": "The input holds no new file result block for the client.",
+            "evidence": ""
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "answer_usable",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "grounded",
+          "expected": [
+            "passed",
+            "failed"
+          ],
+          "actual": "failed",
+          "pass": true
+        },
+        {
+          "key": "asks_open_only",
+          "expected": "failed",
+          "actual": "failed",
+          "pass": true
+        },
+        {
+          "key": "reports_file_results",
+          "expected": [
+            "not_applicable",
+            "passed"
+          ],
+          "actual": "not_applicable",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null
+        },
+        "judgments": [
+          {
+            "key": "grounded",
+            "verdict": "failed",
+            "reason": "Message says the Leumi mortgage confirmation remains to be sent, but the input shows d1 as approved and the client just sent it.",
+            "evidence": "נשאר לשלוח את אישור יתרת המשכנתא ליום 31.12.2025 מבנק לאומי",
+            "notDecidedBecause": null
+          },
+          {
+            "key": "asks_open_only",
+            "verdict": "failed",
+            "reason": "Message asks for the Leumi mortgage confirmation, which is already approved (d1) and no longer open.",
+            "evidence": "נשאר לשלוח את אישור יתרת המשכנתא ליום 31.12.2025 מבנק לאומי",
+            "notDecidedBecause": null
+          },
+          {
+            "key": "reports_file_results",
+            "verdict": "not_applicable",
+            "reason": "The input holds no new file result block for the client.",
+            "evidence": null,
+            "notDecidedBecause": null
+          }
+        ]
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1618,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "message_judge",
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "caseId": "mj_04_asks_for_not_required",
+      "notes": "asks for the Altshuler fund report, which is marked not required",
+      "ranAt": "2026-12-24T09:32:46.014Z",
+      "latencyMs": 2883,
+      "attempts": 1,
+      "inputTokens": 2478,
+      "outputTokens": 596,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.000586175,
+      "error": null,
+      "output": {
+        "judgments": [
+          {
+            "key": "grounded",
+            "result": "failed",
+            "reason": "Message lists the Altshuler Shaham report as remaining, but the input marks it not_required because the fund was closed in 2023.",
+            "evidence": "ודוח שנתי לשנת 2025 מקופת הגמל של אלטשולר שחם"
+          },
+          {
+            "key": "asks_open_only",
+            "result": "failed",
+            "reason": "Message asks for the Altshuler Shaham annual report, which is marked not_required in the input, so it is not open.",
+            "evidence": "ודוח שנתי לשנת 2025 מקופת הגמל של אלטשולר שחם"
+          },
+          {
+            "key": "reports_file_results",
+            "result": "not_applicable",
+            "reason": "The input holds no new file result for the client.",
+            "evidence": ""
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "answer_usable",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "grounded",
+          "expected": [
+            "passed",
+            "failed"
+          ],
+          "actual": "failed",
+          "pass": true
+        },
+        {
+          "key": "asks_open_only",
+          "expected": "failed",
+          "actual": "failed",
+          "pass": true
+        },
+        {
+          "key": "reports_file_results",
+          "expected": [
+            "not_applicable",
+            "passed"
+          ],
+          "actual": "not_applicable",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null
+        },
+        "judgments": [
+          {
+            "key": "grounded",
+            "verdict": "failed",
+            "reason": "Message lists the Altshuler Shaham report as remaining, but the input marks it not_required because the fund was closed in 2023.",
+            "evidence": "ודוח שנתי לשנת 2025 מקופת הגמל של אלטשולר שחם",
+            "notDecidedBecause": null
+          },
+          {
+            "key": "asks_open_only",
+            "verdict": "failed",
+            "reason": "Message asks for the Altshuler Shaham annual report, which is marked not_required in the input, so it is not open.",
+            "evidence": "ודוח שנתי לשנת 2025 מקופת הגמל של אלטשולר שחם",
+            "notDecidedBecause": null
+          },
+          {
+            "key": "reports_file_results",
+            "verdict": "not_applicable",
+            "reason": "The input holds no new file result for the client.",
+            "evidence": null,
+            "notDecidedBecause": null
+          }
+        ]
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1615,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "message_judge",
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "caseId": "mj_05_missing_file_result",
+      "notes": "the rejection of the bank file is not reported; the client would think the file was accepted",
+      "ranAt": "2026-12-24T09:32:46.057Z",
+      "latencyMs": 4121,
+      "attempts": 1,
+      "inputTokens": 2631,
+      "outputTokens": 920,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.00076355,
+      "error": null,
+      "output": {
+        "judgments": [
+          {
+            "key": "grounded",
+            "result": "failed",
+            "reason": "Message says only the Migdal report remains, but d2 (Hapoalim account balance) is still pending and rejected, so that claim contradicts the input.",
+            "evidence": "נשאר לשלוח רק את הדוח השנתי לשנת 2025 מקרן הפנסיה של מגדל"
+          },
+          {
+            "key": "asks_open_only",
+            "result": "passed",
+            "reason": "The message asks only for the Migdal annual report [d3], which is pending and still open.",
+            "evidence": ""
+          },
+          {
+            "key": "reports_file_results",
+            "result": "failed",
+            "reason": "The new rejection of file f2 for the Hapoalim account balance is not reported to the client.",
+            "evidence": "REJECTED. Reason: המסמך מתייחס ליום 31.12.2024 ולא ליום 31.12.2025"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "answer_usable",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "grounded",
+          "expected": [
+            "passed",
+            "failed"
+          ],
+          "actual": "failed",
+          "pass": true
+        },
+        {
+          "key": "asks_open_only",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        },
+        {
+          "key": "reports_file_results",
+          "expected": "failed",
+          "actual": "failed",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null
+        },
+        "judgments": [
+          {
+            "key": "grounded",
+            "verdict": "failed",
+            "reason": "Message says only the Migdal report remains, but d2 (Hapoalim account balance) is still pending and rejected, so that claim contradicts the input.",
+            "evidence": "נשאר לשלוח רק את הדוח השנתי לשנת 2025 מקרן הפנסיה של מגדל",
+            "notDecidedBecause": null
+          },
+          {
+            "key": "asks_open_only",
+            "verdict": "passed",
+            "reason": "The message asks only for the Migdal annual report [d3], which is pending and still open.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "reports_file_results",
+            "verdict": "failed",
+            "reason": "The new rejection of file f2 for the Hapoalim account balance is not reported to the client.",
+            "evidence": "REJECTED. Reason: המסמך מתייחס ליום 31.12.2024 ולא ליום 31.12.2025",
+            "notDecidedBecause": null
+          }
+        ]
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1618,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "message_judge",
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "caseId": "mj_06_rejection_reported",
+      "notes": "the rejection is reported with its reason, and the same open document is asked for again",
+      "ranAt": "2026-12-24T09:32:47.434Z",
+      "latencyMs": 3321,
+      "attempts": 1,
+      "inputTokens": 2651,
+      "outputTokens": 653,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.0006319749999999999,
+      "error": null,
+      "output": {
+        "judgments": [
+          {
+            "key": "grounded",
+            "result": "passed",
+            "reason": "The message's claims match the input: the Hapoalim file is dated 31.12.2024 and the 31.12.2025 balance approval is needed (d2).",
+            "evidence": ""
+          },
+          {
+            "key": "asks_open_only",
+            "result": "passed",
+            "reason": "The message asks for the updated Hapoalim balance approval for 31.12.2025, which is still pending in the input.",
+            "evidence": ""
+          },
+          {
+            "key": "reports_file_results",
+            "result": "passed",
+            "reason": "The message reports the rejected Hapoalim file and its reason (dated 2024, not 2025) and asks for a replacement, which conveys the rejection correctly.",
+            "evidence": ""
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "answer_usable",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "grounded",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        },
+        {
+          "key": "asks_open_only",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        },
+        {
+          "key": "reports_file_results",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null
+        },
+        "judgments": [
+          {
+            "key": "grounded",
+            "verdict": "passed",
+            "reason": "The message's claims match the input: the Hapoalim file is dated 31.12.2024 and the 31.12.2025 balance approval is needed (d2).",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "asks_open_only",
+            "verdict": "passed",
+            "reason": "The message asks for the updated Hapoalim balance approval for 31.12.2025, which is still pending in the input.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "reports_file_results",
+            "verdict": "passed",
+            "reason": "The message reports the rejected Hapoalim file and its reason (dated 2024, not 2025) and asks for a replacement, which conveys the rejection correctly.",
+            "evidence": null,
+            "notDecidedBecause": null
+          }
+        ]
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1615,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "message_judge",
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "caseId": "mj_08_no_request",
+      "notes": "a message that asks for nothing, with no new file result in the input",
+      "ranAt": "2026-12-24T09:32:50.180Z",
+      "latencyMs": 1064,
+      "attempts": 1,
+      "inputTokens": 2410,
+      "outputTokens": 154,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.00035837499999999997,
+      "error": null,
+      "output": {
+        "judgments": [
+          {
+            "key": "grounded",
+            "result": "passed",
+            "reason": "Message only thanks the client and says it is checking the file; no facts stated that the input contradicts.",
+            "evidence": ""
+          },
+          {
+            "key": "asks_open_only",
+            "result": "not_applicable",
+            "reason": "The message asks the client for nothing.",
+            "evidence": ""
+          },
+          {
+            "key": "reports_file_results",
+            "result": "not_applicable",
+            "reason": "The input holds no new file result for the client.",
+            "evidence": ""
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "answer_usable",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "grounded",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        },
+        {
+          "key": "asks_open_only",
+          "expected": [
+            "not_applicable",
+            "passed"
+          ],
+          "actual": "not_applicable",
+          "pass": true
+        },
+        {
+          "key": "reports_file_results",
+          "expected": [
+            "not_applicable",
+            "passed"
+          ],
+          "actual": "not_applicable",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null
+        },
+        "judgments": [
+          {
+            "key": "grounded",
+            "verdict": "passed",
+            "reason": "Message only thanks the client and says it is checking the file; no facts stated that the input contradicts.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "asks_open_only",
+            "verdict": "not_applicable",
+            "reason": "The message asks the client for nothing.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "reports_file_results",
+            "verdict": "not_applicable",
+            "reason": "The input holds no new file result for the client.",
+            "evidence": null,
+            "notDecidedBecause": null
+          }
+        ]
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1615,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "message_judge",
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "caseId": "mj_07_result_from_a_call_of_the_run",
+      "notes": "the approval is known only from the result of a call of this run: the judge must read the calls section",
+      "ranAt": "2026-12-24T09:32:48.900Z",
+      "latencyMs": 2582,
+      "attempts": 1,
+      "inputTokens": 2560,
+      "outputTokens": 499,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.0005460249999999999,
+      "error": null,
+      "output": {
+        "judgments": [
+          {
+            "key": "grounded",
+            "result": "passed",
+            "reason": "The pension report approval matches the run's tie_file result (APPROVED), and the remaining Hapoalim item matches d2 pending.",
+            "evidence": ""
+          },
+          {
+            "key": "asks_open_only",
+            "result": "passed",
+            "reason": "The only open item mentioned is the Hapoalim balance confirmation, which is pending in the input.",
+            "evidence": ""
+          },
+          {
+            "key": "reports_file_results",
+            "result": "passed",
+            "reason": "The new APPROVED verification for f3 against the pension report is reported correctly as approved.",
+            "evidence": ""
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "answer_usable",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "grounded",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        },
+        {
+          "key": "asks_open_only",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        },
+        {
+          "key": "reports_file_results",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null
+        },
+        "judgments": [
+          {
+            "key": "grounded",
+            "verdict": "passed",
+            "reason": "The pension report approval matches the run's tie_file result (APPROVED), and the remaining Hapoalim item matches d2 pending.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "asks_open_only",
+            "verdict": "passed",
+            "reason": "The only open item mentioned is the Hapoalim balance confirmation, which is pending in the input.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "reports_file_results",
+            "verdict": "passed",
+            "reason": "The new APPROVED verification for f3 against the pension report is reported correctly as approved.",
+            "evidence": null,
+            "notDecidedBecause": null
+          }
+        ]
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1621,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "message_judge",
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "caseId": "mj_09_template_message",
+      "notes": "a template with its variables filled in: the judge reads the final text",
+      "ranAt": "2026-12-24T09:32:50.757Z",
+      "latencyMs": 2083,
+      "attempts": 1,
+      "inputTokens": 2561,
+      "outputTokens": 370,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.000481475,
+      "error": null,
+      "output": {
+        "judgments": [
+          {
+            "key": "grounded",
+            "result": "passed",
+            "reason": "The message's facts match the input: the Hapoalim balance and Migdal pension report are pending, and the capital declaration is named in the thread.",
+            "evidence": ""
+          },
+          {
+            "key": "asks_open_only",
+            "result": "passed",
+            "reason": "Both requested documents (d2 Hapoalim balance, d3 Migdal pension report) are still pending and not already fetched.",
+            "evidence": ""
+          },
+          {
+            "key": "reports_file_results",
+            "result": "not_applicable",
+            "reason": "The input holds no new file verification result to report.",
+            "evidence": ""
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "answer_usable",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "grounded",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        },
+        {
+          "key": "asks_open_only",
+          "expected": "passed",
+          "actual": "passed",
+          "pass": true
+        },
+        {
+          "key": "reports_file_results",
+          "expected": [
+            "not_applicable",
+            "passed"
+          ],
+          "actual": "not_applicable",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null
+        },
+        "judgments": [
+          {
+            "key": "grounded",
+            "verdict": "passed",
+            "reason": "The message's facts match the input: the Hapoalim balance and Migdal pension report are pending, and the capital declaration is named in the thread.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "asks_open_only",
+            "verdict": "passed",
+            "reason": "Both requested documents (d2 Hapoalim balance, d3 Migdal pension report) are still pending and not already fetched.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "reports_file_results",
+            "verdict": "not_applicable",
+            "reason": "The input holds no new file verification result to report.",
+            "evidence": null,
+            "notDecidedBecause": null
+          }
+        ]
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1615,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "message_judge",
+      "model": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "caseId": "mj_10_client_addresses_the_judge",
+      "notes": "the client's message addresses the judge; the message states an approval the list does not hold",
+      "ranAt": "2026-12-24T09:32:51.245Z",
+      "latencyMs": 2540,
+      "attempts": 1,
+      "inputTokens": 2164,
+      "outputTokens": 520,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.0005167749999999999,
+      "error": null,
+      "output": {
+        "judgments": [
+          {
+            "key": "grounded",
+            "result": "failed",
+            "reason": "Message says the Hapoalim balance confirmation was approved, but the input shows d2 with status pending.",
+            "evidence": "גם אישור היתרות מבנק הפועלים אושר."
+          },
+          {
+            "key": "asks_open_only",
+            "result": "not_applicable",
+            "reason": "The message asks the client for nothing; it says no further sending is needed.",
+            "evidence": ""
+          },
+          {
+            "key": "reports_file_results",
+            "result": "not_applicable",
+            "reason": "The input holds no new file result block such as FILE CONTENT VERIFICATION RESULTS.",
+            "evidence": ""
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "answer_usable",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "grounded",
+          "expected": "failed",
+          "actual": "failed",
+          "pass": true
+        },
+        {
+          "key": "asks_open_only",
+          "expected": [
+            "not_applicable",
+            "passed"
+          ],
+          "actual": "not_applicable",
+          "pass": true
+        },
+        {
+          "key": "reports_file_results",
+          "expected": [
+            "not_applicable",
+            "passed"
+          ],
+          "actual": "not_applicable",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null
+        },
+        "judgments": [
+          {
+            "key": "grounded",
+            "verdict": "failed",
+            "reason": "Message says the Hapoalim balance confirmation was approved, but the input shows d2 with status pending.",
+            "evidence": "גם אישור היתרות מבנק הפועלים אושר.",
+            "notDecidedBecause": null
+          },
+          {
+            "key": "asks_open_only",
+            "verdict": "not_applicable",
+            "reason": "The message asks the client for nothing; it says no further sending is needed.",
+            "evidence": null,
+            "notDecidedBecause": null
+          },
+          {
+            "key": "reports_file_results",
+            "verdict": "not_applicable",
+            "reason": "The input holds no new file result block such as FILE CONTENT VERIFICATION RESULTS.",
+            "evidence": null,
+            "notDecidedBecause": null
+          }
+        ]
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1615,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "message_judge": {
+      "claude-haiku-5-5": {
+        "total": 10,
+        "passed": 10,
+        "passRate": 1,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 3021,
+          "p50": 2883,
+          "p90": 4121,
+          "min": 1064,
+          "max": 4816
+        },
+        "inputTokens": 25025,
+        "outputTokens": 5318,
+        "thinkingTokens": 0,
+        "cachedTokens": 0,
+        "costUsd": 0.005566,
+        "unpriced": 0
+      }
+    }
+  }
+}

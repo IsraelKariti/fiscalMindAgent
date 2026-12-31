@@ -2121,6 +2121,8 @@ const he = {
     send_questionnaire_message: 'Send Questionnaire Message',
     approve_questionnaire: 'Approve Questionnaire',
     'client.declined': 'Client Declined',
+    // A full admin set the status by hand, silently (openspec `manual-conversation-status`).
+    'client.status_set_by_hand': 'Status Set By Hand (admin, nothing sent)',
     'client.kickoff_refused': 'Kickoff Refused (no tax advisor)',
     withhold_reply: 'Reply deferred (awaiting verification)',
     // The client's work stopped on a provider outage hold (openspec `llm-provider-outage`).

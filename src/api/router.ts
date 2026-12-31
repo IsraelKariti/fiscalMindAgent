@@ -96,6 +96,8 @@ import {
   adminSetAgentReviewMode,
   adminSetClientAdminPause,
 } from './reviewAdmin.js';
+import { setClientStatusByHandWith } from './manualStatusAdmin.js';
+import { applyManualStatus } from '../agents/declarationOfCapital/manualStatus.js';
 import {
   adminGetAuditEvent,
   adminGetStepFile,
@@ -277,6 +279,8 @@ apiRouter.post('/admin/review/messages/:messageId/regenerate', wrap(requirePermi
 apiRouter.post('/admin/agent-review-mode', wrap(requirePermission('agents.review_mode')), wrap(adminSetAgentReviewMode));
 apiRouter.post('/admin/agent-admin-pause', wrap(requirePermission('agents.pause')), wrap(adminSetAgentAdminPause));
 apiRouter.post('/admin/clients/:clientId/admin-pause', wrap(requirePermission('review.pause_client')), wrap(adminSetClientAdminPause));
+// A status set by hand, silently (openspec `manual-conversation-status`): full admins only, and no permission row opens it.
+apiRouter.post('/admin/clients/:clientId/status', wrap(requireFullAdmin), wrap(setClientStatusByHandWith(applyManualStatus)));
 // Per-call LLM observability (049): admin-only conversation and call browsers.
 apiRouter.get('/admin/agents/:agentInstanceId/clients', wrap(requirePermission('screen.accountants')), wrap(adminListInstanceClients));
 apiRouter.get('/admin/agents/:agentInstanceId/message-analytics', wrap(requirePermission('see.message_analytics')), wrap(adminGetMessageAnalytics));

@@ -568,11 +568,15 @@ export async function markOverdueStopped(id: string): Promise<ClientRow | null> 
   return rows[0] ?? null;
 }
 
-/** The WHERE both handoff-notice queries share: still stopped by the window, not yet told. $1 = oldest stop time (ISO). */
+/**
+ * The WHERE both handoff-notice queries share: still stopped by the window, not yet told. $1 = oldest stop time (ISO).
+ * A stop an admin set by hand (openspec `manual-conversation-status`) is silent: it never gets the notice.
+ */
 const HANDOFF_NOTICE_DUE = `c.deleted_at IS NULL AND c.goal_status = 'pending' AND c.paused = true
        AND (c.agent_fields->>'overdue_stopped_at') IS NOT NULL
        AND (c.agent_fields->>'overdue_stopped_at') >= $1
-       AND (c.agent_fields->>'handoff_notice_sent_at') IS NULL`;
+       AND (c.agent_fields->>'handoff_notice_sent_at') IS NULL
+       AND (c.agent_fields->>'status_set_by_hand_at') IS NULL`;
 
 /**
  * Clients the agent stopped at the end of the collection window that have not
@@ -618,6 +622,7 @@ export async function releaseHandoffNotice(id: string): Promise<void> {
  * markers and the decline marker are dropped, so a changed date can notify
  * again when the new date passes and any "handed off" UI state is cleared.
  * The handoff-notice marker goes too: a second stop tells the client again.
+ * So does the mark of a status set by hand: the client is the agent's again.
  */
 export async function setDueDate(
   id: string,
@@ -627,8 +632,8 @@ export async function setDueDate(
   const { rows } = await pool.query<ClientRow>(
     `UPDATE clients
      SET agent_fields = CASE WHEN $3::text IS NULL
-           THEN agent_fields - 'due_date' - 'overdue_notified_at' - 'overdue_stopped_at' - 'declined_at' - 'handoff_notice_sent_at'
-           ELSE (agent_fields - 'overdue_notified_at' - 'overdue_stopped_at' - 'declined_at' - 'handoff_notice_sent_at') || jsonb_build_object('due_date', $3::text) END,
+           THEN agent_fields - 'due_date' - 'overdue_notified_at' - 'overdue_stopped_at' - 'declined_at' - 'handoff_notice_sent_at' - 'status_set_by_hand_at'
+           ELSE (agent_fields - 'overdue_notified_at' - 'overdue_stopped_at' - 'declined_at' - 'handoff_notice_sent_at' - 'status_set_by_hand_at') || jsonb_build_object('due_date', $3::text) END,
          updated_at = now()
      WHERE id = $1 AND agent_instance_id = $2
      RETURNING *`,
@@ -639,12 +644,42 @@ export async function setDueDate(
 
 /**
  * Clears the "handed off" UI markers on resume: the overdue stop and the
- * client's decline (openspec `client-decline`). The overdue_notified_at
+ * client's decline (openspec `client-decline`), and the mark of a status set
+ * by hand (openspec `manual-conversation-status`). The overdue_notified_at
  * idempotency key stays, so the accountant is not emailed again for the same
  * due date; a decline after a resume is a new event and emails again.
  */
 export async function clearHandedOff(id: string): Promise<void> {
-  await pool.query(`UPDATE clients SET agent_fields = agent_fields - 'overdue_stopped_at' - 'declined_at' WHERE id = $1`, [id]);
+  await pool.query(`UPDATE clients SET agent_fields = agent_fields - 'overdue_stopped_at' - 'declined_at' - 'status_set_by_hand_at' WHERE id = $1`, [id]);
+}
+
+/**
+ * The one write of a status set by hand (openspec `manual-conversation-status`;
+ * what to write is decided by manualStatusRules.ts). Stamps and removes the
+ * named `agent_fields` keys, sets the goal, pauses when asked, and removes a
+ * future reminder. Conditional: a deleted client, or one whose goal is already
+ * complete, returns null and nothing is written — so two requests at once
+ * cannot both win. Sends nothing and notifies no one.
+ */
+export async function setStatusByHand(
+  id: string,
+  write: { goalStatus: GoalStatus; pause: boolean; stamp: readonly string[]; remove: readonly string[] },
+  atIso: string,
+): Promise<ClientRow | null> {
+  const stamped = Object.fromEntries(write.stamp.map((key) => [key, atIso]));
+  const { rows } = await pool.query<ClientRow>(
+    `UPDATE clients
+     SET goal_status = $2,
+         paused = paused OR $3::boolean,
+         agent_fields = (agent_fields - $4::text[]) || $5::jsonb,
+         next_reminder_at = NULL,
+         next_reminder_reason = NULL,
+         updated_at = now()
+     WHERE id = $1 AND deleted_at IS NULL AND goal_status = 'pending'
+     RETURNING *`,
+    [id, write.goalStatus, write.pause, [...write.remove], JSON.stringify(stamped)],
+  );
+  return rows[0] ?? null;
 }
 
 /** Whether the client is paused because it was handed to the accountant (overdue stop or decline). */

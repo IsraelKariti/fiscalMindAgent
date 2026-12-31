@@ -186,6 +186,9 @@ export type AuditAction =
   // Soft delete (openspec `soft-delete-clients`): the client left the roster,
   // its record and data stay. Actor = the admin while viewing as.
   | 'client.deleted'
+  // A full admin set the client's status by hand, silently (openspec
+  // `manual-conversation-status`). detail.from / detail.to = the dot states.
+  | 'client.status_set_by_hand'
   | 'agent.auto_provisioned'
   | 'wa_business.connected'
   | 'wa_business.disconnected'

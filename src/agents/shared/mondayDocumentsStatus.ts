@@ -24,12 +24,27 @@ export interface DocumentsStatusInput {
   overdueStopped: boolean;
 }
 
+/** The four states of the client dot, by the names the web uses (web/src/format.ts `ClientDotState`). */
+export type DotState = 'in_progress' | 'done' | 'window_ended' | 'refused';
+
+/** The dot state of a client's stored facts — the server twin of the web's `clientDotState`, same precedence. */
+export function dotStateOf(client: DocumentsStatusInput): DotState {
+  if (client.declined && client.goal_status === 'pending') return 'refused';
+  if (client.goal_status === 'complete') return 'done';
+  if (client.overdueStopped) return 'window_ended';
+  return 'in_progress';
+}
+
+const LABEL_OF_STATE: Record<DotState, string> = {
+  refused: MONDAY_DOCS_REFUSED,
+  done: MONDAY_DOCS_COMPLETE,
+  window_ended: MONDAY_DOCS_WINDOW_ENDED,
+  in_progress: MONDAY_DOCS_IN_PROGRESS,
+};
+
 /** The label the documents status column shows for a client's state — same rule and precedence as the dot. */
 export function documentsStatusLabelOf(client: DocumentsStatusInput): string {
-  if (client.declined && client.goal_status === 'pending') return MONDAY_DOCS_REFUSED;
-  if (client.goal_status === 'complete') return MONDAY_DOCS_COMPLETE;
-  if (client.overdueStopped) return MONDAY_DOCS_WINDOW_ENDED;
-  return MONDAY_DOCS_IN_PROGRESS;
+  return LABEL_OF_STATE[dotStateOf(client)];
 }
 
 /** The stored facts behind the dot, read off a client row's `agent_fields`. */

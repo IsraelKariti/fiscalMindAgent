@@ -338,6 +338,35 @@ Not reachable: a direct connection to the production Postgres (firewall
 allows Azure IPs only) and the app-setting secrets (blocked by the permission
 filter). Do not try them.
 
+## Status by hand
+
+When the user names a client and a color for its dot (green, orange or red),
+the request is: set the status of that client by hand, silently (openspec
+`manual-conversation-status`, `docs/agents.md` "Status set by hand"). No
+screen has a control for it. Do it through the user's Chrome ("Production
+problems", route 3), one client per request, and only for a client the user
+named in this conversation:
+
+1. Read the client first: `/api/admin/clients/<clientId>/conversation`, and
+   its document rows. Tell the user what the client's state is now.
+2. Send the one request:
+   `fetch('/api/admin/clients/<clientId>/status', {method:'POST',
+   credentials:'include', headers:{'Content-Type':'application/json'},
+   body: JSON.stringify({status:'<status>'})})`, where `<status>` is
+   `complete` (green), `window_ended` (orange) or `refused` (red).
+3. Read the answer and report it: `changed`, `from`, `to`, or the refusal
+   code (`already_complete`, `list_not_settled` with `unsettledRows`,
+   `client_not_found`, `invalid_status`).
+
+The change sends nothing: no message to the client, no email to the
+accountant, no monday write. Green is accepted only when every row of the
+list is settled; for a client with open rows, say so and offer orange. Never
+settle rows to make green pass: a change of a row is not silent. The route is
+for full admins only and has no permission row; keep it that way, and keep
+`src/agents/declarationOfCapital/manualStatus.ts` free of every sender
+(`tests/manualStatusRules.test.ts` fails otherwise). A blue dot is not set by
+hand: that is a resume, and a resume starts the agent again.
+
 ## Analysis data
 
 The data pages for analysis (`/api/admin/analysis-data/...`, openspec

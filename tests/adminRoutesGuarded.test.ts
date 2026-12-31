@@ -74,9 +74,10 @@ describe('the admin routes of src/api/router.ts', () => {
     for (const key of inReplies) assert.ok(isPermissionKey(key), key);
   });
 
-  it('keep the three changes of a person access for a full admin only', () => {
+  it('keep the three changes of a person access, and the status set by hand, for a full admin only', () => {
     const fullOnly = adminRoutes.filter((r) => r.handlers.startsWith('wrap(requireFullAdmin)')).map((r) => `${r.verb.toUpperCase()} ${r.path}`);
-    assert.deepEqual(fullOnly.sort(), ['POST /admin/people', 'PUT /admin/users/:userId/permissions']);
+    // The status of a client set by hand is silent (openspec `manual-conversation-status`): no permission row opens it.
+    assert.deepEqual(fullOnly.sort(), ['POST /admin/clients/:clientId/status', 'POST /admin/people', 'PUT /admin/users/:userId/permissions']);
     const anyAdmin = adminRoutes.filter((r) => r.handlers.startsWith('wrap(requireAnyAdmin)')).map((r) => `${r.verb.toUpperCase()} ${r.path}`);
     // The list of the data pages for analysis is open to every admin: it holds only the pages the person may read.
     assert.deepEqual(anyAdmin.sort(), ['GET /admin/analysis-data', 'GET /admin/llm-outage', 'POST /admin/impersonate/stop']);

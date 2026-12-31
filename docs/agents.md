@@ -1955,6 +1955,29 @@ without them it is a card with a switch in the tab "הרשאות אחרות".
   UI state — cleared on resume or due-date edit). Resuming, or editing the due
   date (`PUT /clients/:id/due-date`, the agent router), puts the agent
   back to work; manually paused clients are never overdue-stopped.
+- **Status set by hand** (openspec `manual-conversation-status`): a full
+  admin moves one client to complete, window ended or refused with
+  `POST /api/admin/clients/:clientId/status`, body
+  `{ "status": "complete" | "window_ended" | "refused" }` (`requireFullAdmin`;
+  no permission row opens it and no screen has a control for it). It exists
+  for clients that were contacted before the collection window and never
+  stopped. The change is **silent**: no closing message, no acknowledgement,
+  no handoff notice, no email to the accountant, no monday write, no planner
+  run. It writes what the agent's own stops write (`goal_status`; or `paused`
+  with `overdue_stopped_at` + `overdue_notified_at`; or `paused` with
+  `declined_at`), removes the pending send and a future reminder, and stamps
+  `agent_fields.status_set_by_hand_at` — the mark that keeps the 09:00
+  handoff notice away. One audit row, `client.status_set_by_hand`, with
+  `from` and `to` (dot states). Refusals: `invalid_status` (400),
+  `client_not_found` (404, also a deleted client), `already_complete` (409),
+  `list_not_settled` with `unsettledRows` (409 — complete is accepted only
+  when every row is settled, so a later change of a row cannot reopen the
+  goal and wake the agent). The state the client already has answers
+  `changed: false`. The board is not written, so the documents status column
+  and the dot disagree until the client's next ordinary event. The client
+  returns to the agent as after a real stop: a resume or a new due date
+  (both remove the mark); a client completed by hand reopens when a row is
+  reopened. Rules in `manualStatusRules.ts`, the write in `manualStatus.ts`.
 - **Collection window** (openspec `collection-window`, migration 070):
   `agent_instances.collection_window_days` (integer 1..365; a new instance
   gets its type's default from `DEFAULT_COLLECTION_WINDOW_DAYS` in

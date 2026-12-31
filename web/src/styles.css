@@ -7256,6 +7256,14 @@ pre.doc-text {
 .llm-modal-section-body {
   padding: 0 24px 12px;
 }
+/* The id of the item a file_classification answer matched: label, id, copy button on one line. */
+.llm-matched-item-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 6px 10px;
+}
 .llm-modal-section-body .llm-pane-wrap,
 .llm-modal-section-body .llm-query-sections {
   margin: 6px 0;

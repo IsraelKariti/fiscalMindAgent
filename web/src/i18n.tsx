@@ -1923,6 +1923,12 @@ const he = {
   adminLlmCallResponse: 'תשובת המודל',
   adminLlmCallErrorLabel: 'שגיאה',
   adminLlmCallNoResponse: 'אין תשובה (הקריאה נכשלה).',
+  // The item a file_classification answer matched (openspec `conversation-trace`): what the call itself says, nothing of what the code did after it.
+  adminLlmCallMatchedItem: 'הפריט שהמודל התאים',
+  adminLlmCallMatchedItemId: 'מזהה הפריט',
+  adminLlmCallMatchedItemLine: 'הפריט כפי שנשלח למודל',
+  adminLlmCallMatchedItemNone: 'המודל לא ציין אף פריט מהרשימה.',
+  adminLlmCallMatchedItemUnknown: 'המזהה הזה לא נמצא ברשימת הפריטים שנשלחה למודל.',
   adminLlmCallStageKey: 'שם טכני של השלב',
   adminLlmCallFile: 'הקובץ שהקריאה קראה',
   // The stage key, title-cased (the sibling agent's names, kept in English on

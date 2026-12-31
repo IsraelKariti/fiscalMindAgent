@@ -20,6 +20,7 @@ import { answerItemsOf, callTurnsOf, type AnswerItem } from '../callTurns';
 import { DocumentPane, isTwoPane, useDocumentOf } from '../DocumentPane';
 import { Dropdown } from '../Dropdown';
 import { MarkdownPane } from '../MarkdownPane';
+import { matchedItemOf } from '../matchedItem';
 import { payloadLinesOf, payloadRunsOf, payloadSummaryOf, type PayloadMark } from '../sentPayload';
 import { querySectionsOf, sectionItemCountOf, sectionPartsOf, type SectionPart } from '../querySections';
 import { fullPriceInputTokens } from '../tokens';
@@ -548,6 +549,8 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
   const response = call?.response != null && call.response.trim() !== '' ? maybePrettyJson(call.response) : null;
   const answerItems = response ? answerItemsOf(response.text) : null;
   const toolCalls = answerItems;
+  // A file_classification call: the item of the client's list that its answer names by id, read from the call's own request.
+  const matchedItem = call ? matchedItemOf(call.purpose, call.request?.systemInstruction, call.response) : null;
   // A tool loop (every turn's calls answered with their results, until a terminal call): the rule in the request, the turn on every item.
   const continuation = continuationOf(call?.request?.continuation);
   // A call of several turns is shown turn by turn: what each turn received, then its answer (openspec `planner-answer-tools`). The prompt of turn 1 is drawn in the query box, not in the turn.
@@ -829,6 +832,33 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                 <CallPane tone="response" text={response.text} ltr={response.isJson} copyTitle={t.copyText} />
               )}
               </ModalSection>
+
+              {/* The item the answer of a file_classification call matched, as the request named it (openspec `conversation-trace`). */}
+              {matchedItem && (
+                <ModalSection title={t.adminLlmCallMatchedItem}>
+                  {matchedItem.kind === 'none' ? (
+                    <p className="muted">{t.adminLlmCallMatchedItemNone}</p>
+                  ) : (
+                    <>
+                      <div className="llm-matched-item-id">
+                        <span className="muted">{t.adminLlmCallMatchedItemId}</span>
+                        <span className="mono" dir="ltr">
+                          {matchedItem.id}
+                        </span>
+                        <CopyButton text={matchedItem.id} title={t.copyText} />
+                      </div>
+                      {matchedItem.kind === 'item' ? (
+                        <>
+                          <span className="muted">{t.adminLlmCallMatchedItemLine}</span>
+                          <CallPane tone="input" text={matchedItem.line} copyTitle={t.copyText} />
+                        </>
+                      ) : (
+                        <p className="muted">{t.adminLlmCallMatchedItemUnknown}</p>
+                      )}
+                    </>
+                  )}
+                </ModalSection>
+              )}
             </Fragment>
           )}
           <div className="btn-row modal-actions">

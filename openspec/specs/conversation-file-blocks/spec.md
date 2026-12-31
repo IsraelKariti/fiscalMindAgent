@@ -134,31 +134,6 @@ The top line SHALL also carry a control that opens the file in the file viewer t
 - **WHEN** the admin moves focus to the top line of a block and presses Enter
 - **THEN** the block closes or opens
 
-### Requirement: A grouped toggle turns the blocks on and off
-The trace toolbar of the workspace conversation tab SHALL show one toggle labelled "מקובץ", beside the other trace toggles, while the **LLM calls** toggle or the **code steps** toggle is on. It is the one toggle of every kind of block: the file blocks of this capability, and the message blocks, the run blocks and the held adapter steps of the capability `conversation-step-blocks`. It SHALL be on the first time an admin opens the trace in a browser, and its last position SHALL be remembered per browser, as the other trace toggles are. A browser that stored a position for the earlier "לפי קובץ" toggle SHALL keep that position for this toggle.
-
-With the toggle off, the timeline SHALL show no block of any kind and every trace row SHALL show in the main list in time order, exactly as before blocks existed. The toggle SHALL NOT change which rows are shown, only where they are shown.
-
-#### Scenario: First time on
-- **WHEN** an admin opens the trace in a browser that never stored a grouped choice, with the code steps toggle on
-- **THEN** the grouped toggle is shown and is on, and the rows of each file are in blocks
-
-#### Scenario: Turned off
-- **WHEN** the admin turns the grouped toggle off
-- **THEN** every trace row shows in the main list in time order, and no block is shown
-
-#### Scenario: Remembered position
-- **WHEN** the admin turns the grouped toggle off, reloads the page and reopens a client's conversation tab
-- **THEN** the grouped toggle is still off
-
-#### Scenario: Earlier choice kept
-- **WHEN** an admin turned the "לפי קובץ" toggle off before this change, and opens the trace after it
-- **THEN** the grouped toggle is off
-
-#### Scenario: Only planner calls shown
-- **WHEN** the planner calls toggle is on and the LLM calls and code steps toggles are off
-- **THEN** the grouped toggle is not shown
-
 ### Requirement: A jump to a file opens the blocks that hide it
 When "show in conversation" targets a file whose place in the timeline is inside a closed block (the chip of a cut-out part under the `validate_file_split` row), the timeline SHALL open that block, and every closed block around it, before it scrolls to the place and highlights it.
 
@@ -167,8 +142,31 @@ When "show in conversation" targets a file whose place in the timeline is inside
 - **THEN** the "scan.pdf" block opens, the timeline scrolls to the part's chip under the `validate_file_split` row, and the chip is highlighted for about two seconds
 
 ### Requirement: File blocks are shown to admins only
-File blocks and the grouped toggle SHALL exist only where the trace exists today: for an admin viewing the workspace conversation tab. An accountant's session, and a staff member's session of an accountant, SHALL never see a file block or the toggle, and SHALL receive no new data because of this capability.
+File blocks SHALL exist only where the trace exists today: for an admin viewing the workspace conversation tab. An accountant's session, and a staff member's session of an accountant, SHALL never see a file block, and SHALL receive no new data because of this capability.
 
 #### Scenario: Accountant
 - **WHEN** an accountant or one of their staff opens a client's conversation tab
-- **THEN** no file block and no grouped toggle are shown, and the conversation looks as it does today
+- **THEN** no file block is shown, and the conversation looks as it does today
+
+### Requirement: Blocks are always shown with the trace rows
+The timeline of an admin SHALL always show its trace rows in their blocks: the file blocks of this capability, and the message blocks, the run blocks and the held adapter steps of the capability `conversation-step-blocks`. There SHALL be no control that turns the blocks off, and no flat time-ordered list of trace rows. A stored position of the earlier "מקובץ" (or "לפי קובץ") checkbox SHALL be ignored.
+
+Where a requirement of this capability or of `conversation-step-blocks` says "while the grouped toggle is on", the condition SHALL always hold. Where one says "with the grouped toggle off", the state no longer exists.
+
+Blocks SHALL NOT change which rows are shown, only where they are shown: the view picker of the capability `conversation-trace` alone decides which rows are shown. A row that belongs to no block SHALL show in the main list at its time, as today.
+
+#### Scenario: Code stages chosen
+- **WHEN** an admin chooses "שלבי קוד" in the view picker
+- **THEN** the rows of each received file are in that file's block, and the toolbar shows no "מקובץ" checkbox
+
+#### Scenario: Earlier choice ignored
+- **WHEN** an admin turned the "מקובץ" checkbox off before this change, and opens the trace after it with "שלבי קוד" chosen
+- **THEN** the rows of each file are in blocks
+
+#### Scenario: None chosen
+- **WHEN** the view picker is on "ללא"
+- **THEN** no trace row shows, so no block shows
+
+#### Scenario: Row with no block
+- **WHEN** a code step recorded no file, no client message and no planner run
+- **THEN** it shows in the main list at its time

@@ -80,3 +80,18 @@ The documents card SHALL NOT show a form, a field or a button that adds an item 
 #### Scenario: Documents named when a client is added
 - **WHEN** an accountant opens the "add client" modal
 - **THEN** the modal still offers its own list of documents to collect, with its name field and its "הוספת מסמך" button
+
+### Requirement: The collected tab is the first tab
+The capital-declaration documents card SHALL show the "נאספו" tab (approved rows) as the first status tab — the rightmost one in the right-to-left layout — whenever it has at least one row. The other tabs SHALL follow in this order: "בבירור מול הלקוח", "נדרשים", "סופקו ישירות למשרד", "התקבלו — באימות", "הוצהרו בצ'אט", "קבצים ללא שיוך". No tab for "not required" rows SHALL be in the row of tabs. When the accountant has not chosen a tab, the first shown tab SHALL be the one in view.
+
+#### Scenario: Collected and required rows
+- **WHEN** a client has 17 approved rows and 3 pending rows
+- **THEN** the first tab is "נאספו" with count 17, the next is "נדרשים" with count 3, and the card opens on "נאספו"
+
+#### Scenario: No collected row yet
+- **WHEN** a client has 3 pending rows and no approved row
+- **THEN** no "נאספו" tab is shown and the card opens on "נדרשים"
+
+#### Scenario: Accountant chose another tab
+- **WHEN** the accountant clicks "נדרשים" and the list then refreshes
+- **THEN** "נדרשים" stays in view and "נאספו" stays first in the row of tabs

@@ -187,7 +187,7 @@ Each child file of a split SHALL show, wherever the file is listed (under a chec
 - **THEN** a three-page PDF opens, not the whole original file
 
 ### Requirement: Not-required rows are split by their source
-The capital-declaration documents card SHALL show only the "not required" rows the accountant marked by hand (no client words on the row), in the status tab "לא נדרשים — סומנו ידנית". "Not required" rows the intake questionnaire settled (the client answered the question or left it empty) and rows the client's words in the conversation settled SHALL NOT be shown on the card, in any tab; the tabs "לא נדרשים — לפי השאלון" and "לא נדרשים — לפי השיחה" SHALL NOT exist. The hand-marked tab SHALL appear only when it has at least one row and SHALL show its count, like the other status tabs. It SHALL sit after "הוצהרו בצ'אט" and before "קבצים ללא שיוך". The badge of a hand-marked row ("לא נדרש") and its actions (return to required, remove) SHALL be unchanged. The stored source of every "not required" decision SHALL be unchanged. The progress count SHALL be unchanged: "not required" rows of every source stay outside the goal.
+The capital-declaration documents card SHALL NOT show a "not required" row in any tab, whatever settled it: the intake questionnaire (the client answered the question or left it empty), the client's words in the conversation, or a mark by hand. The tabs "לא נדרשים — לפי השאלון", "לא נדרשים — לפי השיחה" and "לא נדרשים — סומנו ידנית" SHALL NOT exist. A row that is marked "not required" from its actions menu SHALL leave the card when the list refreshes. Because no "not required" row is shown, the card SHALL offer no control that returns such a row to required. A file linked to a "not required" row SHALL NOT be shown on the card, under any tab, and SHALL stay in the "download all" zip. The stored status and the stored source of every "not required" decision SHALL be unchanged. The progress count SHALL be unchanged: "not required" rows of every source stay outside the goal.
 
 #### Scenario: Settled by a written answer on the questionnaire
 - **WHEN** the intake questionnaire check settled "אישור יתרה — קרן השתלמות" as not required from the client's answer "אין לי קרן השתלמות"
@@ -206,27 +206,39 @@ The capital-declaration documents card SHALL show only the "not required" rows t
 - **THEN** the row is not shown on the documents card and no "לא נדרשים — לפי השיחה" tab exists
 
 #### Scenario: Marked by hand
-- **WHEN** the accountant chose "mark as not required" on a pending row
-- **THEN** the row appears under "לא נדרשים — סומנו ידנית" with no note
+- **WHEN** the accountant chose "mark as not required" on the pending row "נסח טאבו — הדירה בהר חומה"
+- **THEN** the row leaves the "נדרשים" tab, is shown in no other tab, and the card has no "לא נדרשים — סומנו ידנית" tab
 
 #### Scenario: All three on one client
 - **WHEN** a client has 10 rows settled by the questionnaire, 1 by the conversation and 1 by hand
-- **THEN** the card shows one "not required" tab, "לא נדרשים — סומנו ידנית", with count 1
+- **THEN** the card shows no "not required" tab and none of the 12 rows
+
+#### Scenario: Row marked by hand before this change
+- **WHEN** the card of a client that holds two rows marked by hand before this change is opened
+- **THEN** the two rows are not shown and the card has no "לא נדרשים — סומנו ידנית" tab
+
+#### Scenario: File linked to a hand-marked row
+- **WHEN** a row that holds the linked file "tabu.pdf" is marked "not required" by hand
+- **THEN** the card shows neither the row nor "tabu.pdf", the file is not listed under "קבצים ללא שיוך", and the "download all" zip still holds "tabu.pdf"
 
 #### Scenario: Progress count
 - **WHEN** a client has 18 of 22 in-goal rows done and 11 hidden "not required" rows
 - **THEN** the header badge still reads 18 / 22
 
+#### Scenario: Progress count after a mark by hand
+- **WHEN** a client has 9 of 12 in-goal rows done and the accountant marks one pending row "not required"
+- **THEN** the header badge reads 9 / 11
+
 ### Requirement: A manual not-required mark carries no client quote
-When the accountant marks a row "not required" by hand, the system SHALL drop any client quote stored on the row, so the row shows no note and is counted as marked by hand. The dropped quote SHALL remain in the audit trail of the earlier event that stored it.
+When the accountant marks a row "not required" by hand, the system SHALL drop any client quote stored on the row, so the row is counted as marked by hand in the admin documents and cost screens. The dropped quote SHALL remain in the audit trail of the earlier event that stored it.
 
 #### Scenario: Row created by the planner, then marked by hand
 - **WHEN** the planner created a pending row from the client's message "יש לי פנסיה במנורה" and the accountant then marks that row not required
-- **THEN** the row shows no quote and appears under "לא נדרשים — סומנו ידנית"
+- **THEN** the stored row holds no quote, is counted as marked by hand, and is not shown on the documents card
 
 #### Scenario: Row seeded by the catalog, then marked by hand
 - **WHEN** the accountant marks a catalog-seeded unresolved row not required
-- **THEN** the row appears under "לא נדרשים — סומנו ידנית" with no note
+- **THEN** the stored row holds no quote, is counted as marked by hand, and is not shown on the documents card
 
 ### Requirement: Retired rows are split by what replaced them
 The capital-declaration documents card SHALL NOT show retired rows — rows replaced by other documents or by the client's own declaration — in any tab. The tabs "הוחלפו במסמכים אחרים" and "הוחלפו בהצהרת הלקוח" SHALL NOT exist. The system SHALL keep recording on the row what replaced it, and the conversation trace SHALL keep naming it. The progress count SHALL be unchanged: retired rows of both kinds stay outside the goal.
@@ -339,7 +351,7 @@ When the stored bytes of a file cannot be read while the zip is built, the syste
 - **THEN** the zip holds no "קבצים חסרים.txt"
 
 ### Requirement: The collected tab is the first tab
-The capital-declaration documents card SHALL show the "נאספו" tab (approved rows) as the first status tab — the rightmost one in the right-to-left layout — whenever it has at least one row. The other tabs SHALL follow in this order: "בבירור מול הלקוח", "נדרשים", "סופקו ישירות למשרד", "התקבלו — באימות", "הוצהרו בצ'אט", "לא נדרשים — סומנו ידנית", "קבצים ללא שיוך". When the accountant has not chosen a tab, the first shown tab SHALL be the one in view.
+The capital-declaration documents card SHALL show the "נאספו" tab (approved rows) as the first status tab — the rightmost one in the right-to-left layout — whenever it has at least one row. The other tabs SHALL follow in this order: "בבירור מול הלקוח", "נדרשים", "סופקו ישירות למשרד", "התקבלו — באימות", "הוצהרו בצ'אט", "קבצים ללא שיוך". No tab for "not required" rows SHALL be in the row of tabs. When the accountant has not chosen a tab, the first shown tab SHALL be the one in view.
 
 #### Scenario: Collected and required rows
 - **WHEN** a client has 17 approved rows and 3 pending rows
@@ -442,7 +454,7 @@ The documents card SHALL NOT show a form, a field or a button that adds an item 
 
 #### Scenario: Row actions still work
 - **WHEN** the accountant opens the actions menu of a pending row and chooses "mark as not required"
-- **THEN** the row moves to the not-required group, as before this change
+- **THEN** the row becomes "not required" and leaves the card
 
 #### Scenario: Item without a catalog type
 - **WHEN** the documents tab of a client that already holds an item with no catalog type is opened

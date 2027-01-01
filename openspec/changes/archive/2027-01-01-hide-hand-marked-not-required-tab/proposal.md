@@ -18,7 +18,7 @@ None.
 
 ### Modified Capabilities
 
-- `workspace-documents`: the requirement "Not-required rows are split by their source" no longer keeps a tab for hand-marked rows; the requirements "A manual not-required mark carries no client quote" and "The documents tab offers no way to add an item by hand" have scenarios that name the removed tab.
+- `workspace-documents`: the requirement "Not-required rows are split by their source" no longer keeps a tab for hand-marked rows; the requirements "A manual not-required mark carries no client quote" and "The documents tab offers no way to add an item by hand" have scenarios that name the removed tab; the requirement "The collected tab is the first tab" lists the removed tab in the order of the tabs.
 
 ## Impact
 

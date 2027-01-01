@@ -37,5 +37,5 @@
 
 ## 7. After the deploy to production
 
-- [ ] 7.1 Confirm production runs this change: `<site>/#/clients/<an existing client id>` shows the client link page.
-- [ ] 7.2 With the `fiscalmind-dashboards` skill, change the flow dashboard (`#/dashboards/775c276d-8f34-42fd-b387-11af857956da`): a press on a node opens a table under the chart with the client id of each client of that node, and each row has a button that opens the conversation. Verify on the site: a press on "לא השלימו אף מסמך" lists its clients, and one press on a row opens a new tab that shows the conversation of that client.
+- [x] 7.1 Confirm production runs this change: `<site>/#/clients/<an existing client id>` shows the client link page.
+- [x] 7.2 With the `fiscalmind-dashboards` skill, change the flow dashboard (`#/dashboards/775c276d-8f34-42fd-b387-11af857956da`): a press on a node opens a table under the chart with the client id of each client of that node, and each row has a button that opens the conversation. Verify on the site: a press on "לא השלימו אף מסמך" lists its clients, and one press on a row opens a new tab that shows the conversation of that client.

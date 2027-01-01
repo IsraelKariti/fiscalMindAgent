@@ -775,7 +775,9 @@ Industry pattern followed: one app with an agent registry
   not_required by its `resolution_evidence`: source form/form_empty = closed
   from the questionnaire, any other evidence (+ stated + claimed) = closed in
   the chat, NULL = marked by hand (a manual PATCH to not_required clears the
-  evidence; openspec `split-not-required-by-source`);
+  evidence; openspec `split-not-required-by-source`; the documents card of
+  the workspace shows no not_required row of any source and has no tab for
+  one, openspec `hide-hand-marked-not-required-tab`);
   unresolved + pending + collected = open; retired counts nowhere), emails
   sent / received and first / last message time → the pure
   `src/analytics/documentCost.ts` `summarizeDocumentCost`,

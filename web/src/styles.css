@@ -2179,7 +2179,6 @@ textarea {
 }
 
 .doc-row.not_required,
-.doc-group-not_required_accountant,
 .doc-row.retired {
   --status-color: var(--text-muted);
 }

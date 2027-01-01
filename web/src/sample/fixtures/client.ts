@@ -242,7 +242,7 @@ const URI_DOCUMENTS: ClientDocument[] = [
   uriRow(7, 'contents_insurance', 'פוליסת ביטוח תכולה', 'claimed', { description: 'הלקוח מסר שהעביר את הפוליסה למשרד.' }),
   uriRow(8, 'prior_declaration', 'הצהרת הון קודמת', 'approved', { description: 'נמצאת בתיק המשרד.' }),
   uriRow(9, 'securities_portfolio', 'תיק ניירות ערך', 'unresolved'),
-  // Marked by hand, so the list shows it on its own tab, where the mark can be undone.
+  // Marked by hand: the list holds it, and the documents card shows no "not required" row.
   uriRow(10, 'loan_taken', 'אישור יתרת הלוואה', 'not_required'),
 ];
 

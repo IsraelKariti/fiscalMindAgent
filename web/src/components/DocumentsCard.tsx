@@ -4,7 +4,6 @@ import { useViewer, useWorkspaceApi } from '../agents/ApiContext';
 import type { MessageStringKey } from '../agents/types';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 import { FileViewModal } from './FileViewModal';
-import { notRequiredSource } from './notRequiredSource';
 import { childPagesOf, childPagesShort } from './childPages';
 import { useT, type Messages } from '../i18n';
 import { Gate } from '../agents/Gate';
@@ -224,17 +223,16 @@ const replacedByDeclaration = (doc: ClientDocument): boolean => doc.replaced_by 
 /**
  * Tab order + labels of the capital-declaration flow (openspec `documents-tabs-cleanup`):
  * the collected tab first, then one tab per status. Not shown on the card at all:
- * "not required" rows the questionnaire or the conversation settled, and retired rows.
+ * "not required" rows, whoever settled them (the questionnaire, the conversation or a mark
+ * by hand; openspec `hide-hand-marked-not-required-tab`), and retired rows.
  */
-const CAPITAL_GROUPS: { key: string; status: DocumentStatus; labelKey: keyof Messages; match?: (doc: ClientDocument) => boolean }[] = [
+const CAPITAL_GROUPS: { key: string; status: DocumentStatus; labelKey: keyof Messages }[] = [
   { key: 'approved', status: 'approved', labelKey: 'groupApproved' },
   { key: 'unresolved', status: 'unresolved', labelKey: 'groupUnresolved' },
   { key: 'pending', status: 'pending', labelKey: 'groupPending' },
   { key: 'claimed', status: 'claimed', labelKey: 'groupClaimed' },
   { key: 'collected', status: 'collected', labelKey: 'groupCollected' },
   { key: 'stated', status: 'stated', labelKey: 'groupStated' },
-  // Only the rows the accountant marked by hand: this tab is where the mark is undone.
-  { key: 'not_required_accountant', status: 'not_required', labelKey: 'groupNotRequiredAccountant', match: (doc) => notRequiredSource(doc) === 'accountant' },
 ];
 
 export function DocumentsCard({ clientId, documents, files: clientFiles, onChanged, titleKey, emptyTextKey, capital, onFocusMessage: focusMessage, onFocusFile: focusFile, readOnly: readOnlyClient = false }: Props) {
@@ -532,8 +530,8 @@ export function DocumentsCard({ clientId, documents, files: clientFiles, onChang
         ) : capital ? (
           (() => {
             // One tab per non-empty status group, then the unmatched files.
-            const tabs: { key: string; label: string; count: number; body: JSX.Element }[] = CAPITAL_GROUPS.flatMap(({ key, status, labelKey, match }) => {
-              const group = documents.filter((d) => d.status === status && (!match || match(d)));
+            const tabs: { key: string; label: string; count: number; body: JSX.Element }[] = CAPITAL_GROUPS.flatMap(({ key, status, labelKey }) => {
+              const group = documents.filter((d) => d.status === status);
               if (group.length === 0) return [];
               return [{ key, label: t[labelKey] as string, count: group.length, body: <ul className="doc-list">{group.map(capitalRow)}</ul> }];
             });

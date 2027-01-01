@@ -1076,7 +1076,6 @@ const he = {
   groupCollected: 'התקבלו — באימות',
   groupApproved: 'נאספו',
   groupStated: 'הוצהרו בצ\'אט',
-  groupNotRequiredAccountant: 'לא נדרשים — סומנו ידנית',
   groupUnmatchedFiles: 'קבצים ללא שיוך',
   // Row actions are verb phrases — a bare status word on a control reads as the row's status.
   rowActions: 'פעולות',

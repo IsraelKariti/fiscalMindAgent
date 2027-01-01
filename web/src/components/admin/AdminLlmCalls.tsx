@@ -549,8 +549,8 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
   const response = call?.response != null && call.response.trim() !== '' ? maybePrettyJson(call.response) : null;
   const answerItems = response ? answerItemsOf(response.text) : null;
   const toolCalls = answerItems;
-  // A file_classification call: the item of the client's list that its answer names by id, read from the call's own request.
-  const matchedItem = call ? matchedItemOf(call.purpose, call.request?.systemInstruction, call.response) : null;
+  // A file_classification call: the item of the client's list that its answer names by id, read from the call's own request; its name is the item's name today.
+  const matchedItem = call ? matchedItemOf(call.purpose, call.request?.systemInstruction, call.response, call.names?.documents) : null;
   // A tool loop (every turn's calls answered with their results, until a terminal call): the rule in the request, the turn on every item.
   const continuation = continuationOf(call?.request?.continuation);
   // A call of several turns is shown turn by turn: what each turn received, then its answer (openspec `planner-answer-tools`). The prompt of turn 1 is drawn in the query box, not in the turn.
@@ -833,7 +833,7 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
               )}
               </ModalSection>
 
-              {/* The item the answer of a file_classification call matched, as the request named it (openspec `conversation-trace`). */}
+              {/* The item the answer of a file_classification call matched: its name, and the line the request sent behind a toggle (openspec `conversation-trace`). */}
               {matchedItem && (
                 <ModalSection title={t.adminLlmCallMatchedItem}>
                   {matchedItem.kind === 'none' ? (
@@ -847,7 +847,23 @@ export function CallDetailModal({ callId, onClose }: { callId: string; onClose: 
                         </span>
                         <CopyButton text={matchedItem.id} title={t.copyText} />
                       </div>
-                      {matchedItem.kind === 'item' ? (
+                      {matchedItem.kind === 'item' && matchedItem.name !== null ? (
+                        <>
+                          <div className="llm-matched-item-id">
+                            <span className="muted">{t.adminLlmCallMatchedItemName}</span>
+                            <strong dir="auto">{matchedItem.name}</strong>
+                          </div>
+                          {/* The line starts with the name the model received: another name means the item was renamed since. */}
+                          {!matchedItem.nameAsSent && <p className="muted llm-sent-note">{t.adminLlmCallMatchedItemRenamed}</p>}
+                          <details className="llm-declared">
+                            <summary className="muted" style={{ cursor: 'pointer' }}>
+                              {t.adminLlmCallMatchedItemLine}
+                            </summary>
+                            <CallPane tone="input" text={matchedItem.line} copyTitle={t.copyText} />
+                          </details>
+                        </>
+                      ) : matchedItem.kind === 'item' ? (
+                        // No name known (the item no longer exists): the whole line, in view.
                         <>
                           <span className="muted">{t.adminLlmCallMatchedItemLine}</span>
                           <CallPane tone="input" text={matchedItem.line} copyTitle={t.copyText} />

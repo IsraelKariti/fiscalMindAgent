@@ -1924,9 +1924,12 @@ const he = {
   adminLlmCallErrorLabel: 'שגיאה',
   adminLlmCallNoResponse: 'אין תשובה (הקריאה נכשלה).',
   // The item a file_classification answer matched (openspec `conversation-trace`): what the call itself says, nothing of what the code did after it.
+  // The name is the item's name today, by its id; the whole line the model received sits behind a toggle.
   adminLlmCallMatchedItem: 'הפריט שהמודל התאים',
   adminLlmCallMatchedItemId: 'מזהה הפריט',
-  adminLlmCallMatchedItemLine: 'הפריט כפי שנשלח למודל',
+  adminLlmCallMatchedItemName: 'שם הפריט',
+  adminLlmCallMatchedItemRenamed: 'זה שם הפריט היום. בזמן הקריאה שמו היה אחר; השורה המלאה למטה מציגה את השם שהמודל קיבל.',
+  adminLlmCallMatchedItemLine: 'השורה המלאה של הפריט, כפי שנשלחה למודל',
   adminLlmCallMatchedItemNone: 'המודל לא ציין אף פריט מהרשימה.',
   adminLlmCallMatchedItemUnknown: 'המזהה הזה לא נמצא ברשימת הפריטים שנשלחה למודל.',
   adminLlmCallStageKey: 'שם טכני של השלב',

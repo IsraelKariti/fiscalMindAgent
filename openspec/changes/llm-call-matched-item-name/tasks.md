@@ -1,0 +1,15 @@
+## 1. The helper returns the name
+
+- [x] 1.1 In `web/src/components/matchedItem.ts`, give `matchedItemOf` a fourth, optional parameter: the id → name map of the call's items. On the `item` kind return also `name` (the name of that id, or null when the map is absent, holds no such id, or holds a blank text) and `nameAsSent` (true when the line text starts with that name; false when `name` is null). Keep `none` and `unknown` as they are. Update the file's head comment: the name is the one thing not read from the call itself. Verify: `npm run typecheck` passes.
+- [x] 1.2 Extend `tests/matchedItem.test.ts`: name found and the line starts with it (`nameAsSent` true); a name that holds " — " returned whole; the item renamed after the call (map name "… — הראל", line starts with the old name → `nameAsSent` false); no map, an id missing from the map, and a blank name (all `name` null); `none` and `unknown` unchanged when a map is passed. Verify: `node --import tsx --test tests/matchedItem.test.ts` passes.
+
+## 2. The section in the call modal
+
+- [x] 2.1 In `web/src/i18n.tsx` add the label of the name line ("שם הפריט") and the note of a rename (a plain Hebrew line: this is the item's name today; in the call its name was different; the whole line below shows it). Reword `adminLlmCallMatchedItemLine` so it reads as the whole line that was sent to the model. Verify: `npm run typecheck` passes.
+- [x] 2.2 In `LlmCallModal` (`web/src/components/admin/AdminLlmCalls.tsx`), pass `call.names?.documents` to `matchedItemOf`. For an `item` with a name: draw the id row as today, then the name (plain text in the writing direction of the text, not a pane), then the rename note when `nameAsSent` is false, then a closed `<details className="llm-declared">` whose summary is the reworded line text and whose body is the existing `CallPane` with the whole line. For an `item` with no name: draw the id, the label and the `CallPane` in view, as today. Leave `none` and `unknown` as they are. Add a rule to `web/src/styles.css` only if the name line needs one. Verify: `npm run typecheck` and `npm run build:gui` pass.
+
+## 3. Checks
+
+- [x] 3.1 Run `npm test` and confirm no test fails (the permission and sample tests included: the change adds no route, no permission and no fixture).
+- [x] 3.2 Check in the local app with a headless browser (memory note "Local UI browser check"): open a local `file_classification` call that matched an item. Confirm the section is last and closed; after a press it shows the id and the short name only, and a closed toggle; after a press on the toggle it shows the whole line. Open the call again with another name of that item in the reply of the call (changed inside the browser, so no row of the local database is written): confirm the new name and the rename note. Open it once more with no name of that item in the reply: confirm the whole line in view and no toggle. Open a call whose answer is null and a `planner` call: confirm they are unchanged. Take a screenshot of each for the user.
+- [x] 3.3 Run `openspec validate llm-call-matched-item-name --strict` and confirm it passes.

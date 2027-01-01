@@ -747,13 +747,14 @@ An address with a key that is not a document type of this agent type SHALL open 
 - **THEN** the documents tab of the annual report agent opens with every card closed, and a note says the document type was not found
 
 ### Requirement: The screen has a stages tab
-The screen SHALL have a tab named "שלבים" that shows every kind of request the agent type sends to a model (its LLM stages). The tab SHALL show one card per stage the agent type runs, each card visually separate from the next one. A stage the agent type never runs SHALL NOT be shown. The cards SHALL be in this order: `injection_detection_llm`, `questionnaire_schema_mapping`, `planner`, `file_splitting`, `file_classification`, `file_content_extraction`. The cards SHALL NOT be numbered.
+The screen SHALL have a tab named "שלבים" that shows every kind of request the agent type sends to a model (its LLM stages). The tab SHALL show one card per stage the agent type runs, each card visually separate from the next one. A stage the agent type never runs SHALL NOT be shown. The cards SHALL be in this order: `injection_detection_llm`, `questionnaire_schema_mapping`, `planner`, `page_orientation`, `file_splitting`, `file_classification`, `file_content_extraction`. The cards SHALL NOT be numbered.
 
 Every card SHALL have the same build as a block card of the prompt tab: a top that shows the Hebrew name of the stage, beside it its key as the code and the database write it, and under them one line in Hebrew that says what the stage does; and a body that is hidden until the card is opened. The Hebrew names SHALL be:
 
 - `injection_detection_llm`: "בדיקת אבטחה לטקסט ולקבצים";
 - `questionnaire_schema_mapping`: "מיפוי השאלון לרשימת המסמכים";
 - `planner`: "מתכנן השיחה";
+- `page_orientation`: "זיהוי כיוון העמודים הסרוקים";
 - `file_splitting`: "פיצול קובץ לכמה מסמכים";
 - `file_classification`: "זיהוי סוג הקובץ";
 - `file_content_extraction`: "בדיקת תוכן הקובץ".
@@ -766,11 +767,11 @@ The tab SHALL take its content from the same texts, answer forms and settings th
 
 #### Scenario: Cards of the declaration of capital
 - **WHEN** the admin opens the stages tab of the declaration of capital agent type
-- **THEN** the tab shows six closed cards in this order: `injection_detection_llm`, `questionnaire_schema_mapping`, `planner`, `file_splitting`, `file_classification`, `file_content_extraction`, and no card shows a number
+- **THEN** the tab shows seven closed cards in this order: `injection_detection_llm`, `questionnaire_schema_mapping`, `planner`, `page_orientation`, `file_splitting`, `file_classification`, `file_content_extraction`, and no card shows a number
 
 #### Scenario: Stage the agent type does not run
 - **WHEN** the admin opens the stages tab of the annual report agent type
-- **THEN** the tab shows five cards and no card of `questionnaire_schema_mapping`
+- **THEN** the tab shows six cards and no card of `questionnaire_schema_mapping`
 
 #### Scenario: Top of a card
 - **WHEN** the admin reads the closed card of the file classification stage
@@ -1140,11 +1141,11 @@ The tab SHALL be read-only: it SHALL NOT offer any control that changes a check.
 
 #### Scenario: Groups of the declaration of capital
 - **WHEN** the admin opens the code checks tab of the declaration of capital agent type
-- **THEN** the tab shows six closed groups in this order: `injection_detection_llm`, `questionnaire_schema_mapping`, `planner`, `file_splitting`, `file_classification`, `file_content_extraction`, each with the Hebrew name of its stage, the key of its code check and the number of its checks
+- **THEN** the tab shows seven closed groups in this order: `injection_detection_llm`, `questionnaire_schema_mapping`, `planner`, `page_orientation`, `file_splitting`, `file_classification`, `file_content_extraction`, each with the Hebrew name of its stage, the key of its code check and the number of its checks
 
 #### Scenario: Stage the agent type does not run
 - **WHEN** the admin opens the code checks tab of the annual report agent type
-- **THEN** the tab shows five groups and no group of `questionnaire_schema_mapping`
+- **THEN** the tab shows six groups and no group of `questionnaire_schema_mapping`
 
 #### Scenario: Open a group
 - **WHEN** the admin clicks the header of the file splitting group
@@ -1181,6 +1182,10 @@ The tab SHALL be read-only: it SHALL NOT offer any control that changes a check.
 #### Scenario: No edit control
 - **WHEN** an admin opens any card of the code checks tab
 - **THEN** nothing on the card can be changed
+
+#### Scenario: Open the page orientation group
+- **WHEN** the admin clicks the header of the page orientation group
+- **THEN** the group shows two cards, in this order: `turned_pages_inside_file`, `turned_pages_listed_once`, and the other groups stay closed
 
 ### Requirement: A code check card shows what the check does
 Every card of the code checks tab SHALL have the same build as a block card of the prompt tab: a top that shows the Hebrew name of the check, beside it its id as the code writes it (for example `set_company_in_quote`), and under them one line in Hebrew that says what the check checks; and a body that is hidden until the card is opened. A card SHALL open and close on a click anywhere on its top; it SHALL NOT have a separate button for this, and a click inside the open body SHALL NOT close it. Every card SHALL be closed when the tab opens, except a card the address names.

@@ -1,9 +1,10 @@
-import { PDFDocument } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 
 /**
- * The only module that touches the PDF library: reading a file's page count
- * and cutting it into one PDF per page range. Both throw on a PDF the library
- * cannot open (encrypted, damaged) — the caller treats a throw as "no split".
+ * Reading a file's page count and whether it holds text, and cutting it into
+ * one PDF per page range. All throw on a PDF the library cannot open
+ * (encrypted, damaged) — the caller treats a throw as "no split". The turn of
+ * pages is in uprightPdf.ts; no other module touches the PDF library.
  */
 
 /** A run of consecutive pages, 1-based and inclusive. */
@@ -15,6 +16,45 @@ export interface PageRange {
 export async function readPdfPageCount(bytes: Buffer): Promise<number> {
   const pdf = await PDFDocument.load(bytes);
   return pdf.getPageCount();
+}
+
+/** What code reads from a PDF before the page_orientation stage. */
+export interface PdfFacts {
+  pageCount: number;
+  /**
+   * true when the file holds a font. Text in a PDF is always drawn with a font,
+   * so a file with no font has no text layer: its pages are pictures (a scan).
+   * A scan with a hidden text layer from a scanner's text recognition has a
+   * font, and counts as a file with a text layer.
+   */
+  hasFonts: boolean;
+}
+
+const TYPE = PDFName.of('Type');
+const FONT = PDFName.of('Font');
+
+/**
+ * The page count of a PDF and whether it holds a font (openspec
+ * `upright-scanned-pages`: the stage runs only for a PDF with no text layer).
+ * A font is looked for in two places: an object of the file whose type is
+ * "Font", and the font list of each page.
+ */
+export async function readPdfFacts(bytes: Buffer): Promise<PdfFacts> {
+  const pdf = await PDFDocument.load(bytes);
+  let hasFonts = false;
+  for (const [, object] of pdf.context.enumerateIndirectObjects()) {
+    if (object instanceof PDFDict && object.get(TYPE) === FONT) {
+      hasFonts = true;
+      break;
+    }
+  }
+  if (!hasFonts) {
+    hasFonts = pdf.getPages().some((page) => {
+      const fonts = page.node.Resources()?.lookupMaybe(FONT, PDFDict);
+      return fonts !== undefined && fonts.keys().length > 0;
+    });
+  }
+  return { pageCount: pdf.getPageCount(), hasFonts };
 }
 
 /** One new PDF per range, holding exactly that range's pages in order. Ranges must lie inside the file. */

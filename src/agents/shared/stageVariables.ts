@@ -225,6 +225,13 @@ export const STAGE_VARIABLES: Readonly<Partial<Record<LlmCallPurpose, readonly S
   injection_detection_llm: [built('token', MAKE_FENCE_TOKEN)],
   message_judge: [built('token', MAKE_FENCE_TOKEN), built('judgments', JUDGMENT_QUESTION_LINES)],
   questionnaire_schema_mapping: [TAX_YEAR, built('catalog', CATALOG_LINES), built('token', MAKE_FENCE_TOKEN)],
+  page_orientation: [
+    {
+      name: 'page_count',
+      originHe: 'הקוד מעביר את הערך כמו שהוא: מספר העמודים שהקוד קרא מקובץ ה-PDF.',
+      example: () => '5',
+    },
+  ],
   file_splitting: [
     {
       name: 'page_count',

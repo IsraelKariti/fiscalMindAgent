@@ -58,6 +58,8 @@ export type AuditAction =
   // A file the client sent that could not be fetched/stored after every
   // attempt (openspec `inbound-files`); targets the inbound message row.
   | 'file.ingest_failed'
+  // The pages of a scanned PDF were turned upright, or the turn failed (openspec `upright-scanned-pages`).
+  | 'file.pages_turned'
   // Code gates — one row per run with detail.result true/false (the sibling
   // agent's doctrine: every LLM result is followed by a named code check that
   // is visible in the trail). See docs/agents.md "Code gates".
@@ -65,6 +67,7 @@ export type AuditAction =
   | 'validate_injection_scan'
   | 'validate_message_judge'
   | 'validate_form_resolutions'
+  | 'validate_page_orientation'
   | 'validate_file_split'
   | 'validate_classification'
   // The check of the calls of one planner turn, written before the steps of the calls (openspec `code-gates`).

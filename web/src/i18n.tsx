@@ -1941,6 +1941,7 @@ const he = {
     file_content_extraction: 'File Content Extraction',
     file_classification: 'File Classification',
     file_splitting: 'File Splitting',
+    page_orientation: 'Page Orientation',
   } as Record<string, string>,
 
   adminDangerZone: 'פעולות מסוכנות',
@@ -2150,6 +2151,8 @@ const he = {
     'document_fetch.product_read': 'Document Fetch: Product Read From File',
     // How code read and cut one downloaded fund file, one part per fund product (openspec `altshuler-fetch`).
     'document_fetch.file_split': 'Document Fetch: File Cut By Fund',
+    // The pages of a scanned PDF were turned upright, or the turn failed (openspec `upright-scanned-pages`).
+    'file.pages_turned': 'File Pages Turned',
     // Which downloaded files hold the capital declaration certificate and were kept (openspec `document-fetch`).
     'document_fetch.files_filtered': 'Document Fetch: Files Kept By Content',
     // What code read in one file downloaded from a fund site, and what it decided (openspec `document-fetch`).
@@ -2219,6 +2222,12 @@ const he = {
     failedSearches: 'חיפושים שנכשלו באתר',
     // document_fetch.files_filtered / document_delivered: every list of choices the reports page showed, with all its options (openspec `document-fetch`).
     siteLists: 'הרשימות שהאתר הציג, עם כל האפשרויות',
+    // validate_page_orientation / file.pages_turned: the pages of a scanned PDF that are not upright, and their turn (openspec `upright-scanned-pages`).
+    page_orientation_file: 'הקובץ שנבדק',
+    page_orientation_pages: 'העמודים שהמודל סימן כלא ישרים',
+    pages_turned_file: 'הקובץ',
+    pages_turned_result: 'מה הקוד עשה בקובץ',
+    pages_turned_pages: 'העמודים שסובבו והסיבוב של כל אחד',
     // document_fetch.file_split: one downloaded fund file, read page by page and cut by fund (openspec `altshuler-fetch`).
     file_split_file: 'הקובץ שהורד',
     file_split_result: 'מה הקוד עשה בקובץ',
@@ -2350,6 +2359,7 @@ const he = {
     injection_detection_regex: 'Injection Detection Regex',
     validate_injection_scan: 'Validate Injection Scan',
     validate_form_resolutions: 'Validate Form Resolutions',
+    validate_page_orientation: 'Validate Page Orientation',
     validate_file_split: 'Validate File Split',
     validate_classification: 'Validate Classification',
     validate_tool_calls: 'Validate Tool Calls',
@@ -2375,6 +2385,8 @@ const he = {
     clean_without_evidence: 'פסק "נקי" אינו מלווה בציטוט',
     hit_has_evidence: 'זיהוי מלווה בציטוט',
     evidence_verbatim: 'הציטוט מופיע מילה במילה בטקסט שנבדק',
+    turned_pages_inside_file: 'כל עמוד מסובב נמצא בתוך הקובץ',
+    turned_pages_listed_once: 'כל עמוד מסובב מופיע פעם אחת',
     document_count_within_cap: 'מספר המסמכים שזוהו בקובץ בגבול המותר',
     ranges_inside_file: 'כל טווח עמודים נמצא בתוך הקובץ',
     ranges_ordered_no_overlap: 'הטווחים בסדר עולה וללא חפיפה',

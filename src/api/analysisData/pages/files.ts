@@ -13,7 +13,7 @@ import type { DataPage } from '../types.js';
  * - From the JSON column `analysis`, two named single values: the document
  *   type and the paper the platform found. The column also holds the name on
  *   the file and a summary of its content: it is never returned whole.
- * - `filename`, `label`, `blob_key`, `sha256` and the JSON column `blocked`:
+ * - `filename`, `label`, `blob_key`, `original_blob_key`, `sha256` and the JSON column `blocked`:
  *   never returned.
  */
 const FROM_WEBSITE = (alias: string): string => `(${alias}.provider_attachment_id LIKE 'documentfetch-%' OR ${alias}.provider_attachment_id LIKE 'taxfetch-%')`;

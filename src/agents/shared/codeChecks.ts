@@ -3,6 +3,7 @@ import { INJECTION_SCAN_CHECKS } from './codeCheckEntries/injectionDetectionLlm.
 import { FORM_MAPPING_CHECKS } from './codeCheckEntries/questionnaireSchemaMapping.js';
 import { PLANNER_CHECKS } from './codeCheckEntries/planner.js';
 import { MESSAGE_JUDGE_CHECKS } from './codeCheckEntries/messageJudge.js';
+import { PAGE_ORIENTATION_CHECKS } from './codeCheckEntries/pageOrientation.js';
 import { FILE_SPLITTING_CHECKS } from './codeCheckEntries/fileSplitting.js';
 import { FILE_CLASSIFICATION_CHECKS } from './codeCheckEntries/fileClassification.js';
 import { FILE_CHECK_CHECKS } from './codeCheckEntries/fileContentExtraction.js';
@@ -59,6 +60,7 @@ export const CODE_CHECK_ENTRIES: readonly CodeCheckEntry[] = [
   ...FORM_MAPPING_CHECKS,
   ...PLANNER_CHECKS,
   ...MESSAGE_JUDGE_CHECKS,
+  ...PAGE_ORIENTATION_CHECKS,
   ...FILE_SPLITTING_CHECKS,
   ...FILE_CLASSIFICATION_CHECKS,
   ...FILE_CHECK_CHECKS,

@@ -767,3 +767,86 @@ test('classify_fetched_file: a cut file lists its pages and the files cut from i
     { key: 'fetched_class_item', value: `${BANK} (נוצר במסירה הזו)` },
   ]);
 });
+
+test('validate_page_orientation: the file, and the pages the model listed, one line per direction (openspec upright-scanned-pages)', () => {
+  const rows = stepSummaryOf('validate_page_orientation', {
+    clientName: 'דני',
+    filename: 'contract.pdf',
+    result: true,
+    reason: null,
+    pageCount: 5,
+    turnedPageCount: 4,
+    turnedPages: [
+      { page: 1, side: 'left' },
+      { page: 2, side: 'left' },
+      { page: 4, side: 'bottom' },
+      { page: 3, side: 'left' },
+    ],
+    checks: [],
+  });
+  assert.deepEqual(rows, [
+    { key: 'page_orientation_file', value: 'contract.pdf · 5 עמודים' },
+    { key: 'page_orientation_pages', items: ['עמודים 1–3 — ראש הטקסט בצד שמאל של העמוד', 'עמוד 4 — העמוד הפוך'] },
+  ]);
+
+  const upright = stepSummaryOf('validate_page_orientation', { clientName: 'דני', filename: 'scan.pdf', result: true, reason: null, pageCount: 2, turnedPageCount: 0, turnedPages: [], checks: [] });
+  assert.deepEqual(upright, [
+    { key: 'page_orientation_file', value: 'scan.pdf · 2 עמודים' },
+    { key: 'page_orientation_pages', value: 'אין — כל העמודים ישרים' },
+  ]);
+});
+
+test('file.pages_turned: which pages were turned and which way, or that they were not turned and why (openspec upright-scanned-pages)', () => {
+  const turned = stepSummaryOf('file.pages_turned', {
+    clientName: 'דני',
+    fileId: 'f1',
+    filename: 'contract.pdf',
+    result: true,
+    reason: null,
+    pageCount: 5,
+    turnedPageCount: 5,
+    pages: [1, 2, 3, 4, 5].map((page) => ({ page, degrees: 90 })),
+  });
+  assert.deepEqual(turned, [
+    { key: 'pages_turned_file', value: 'contract.pdf · 5 עמודים' },
+    { key: 'pages_turned_result', value: '5 עמודים סובבו; הקובץ כפי שהתקבל נשמר' },
+    { key: 'pages_turned_pages', items: ['עמודים 1–5 — רבע סיבוב עם כיוון השעון'] },
+  ]);
+
+  const mixed = stepSummaryOf('file.pages_turned', {
+    fileId: 'f1',
+    filename: 'scan.pdf',
+    result: true,
+    reason: null,
+    pageCount: 4,
+    turnedPageCount: 1,
+    pages: [{ page: 3, degrees: 180 }],
+  });
+  assert.deepEqual(mixed, [
+    { key: 'pages_turned_file', value: 'scan.pdf · 4 עמודים' },
+    { key: 'pages_turned_result', value: 'עמוד אחד סובב; הקובץ כפי שהתקבל נשמר' },
+    { key: 'pages_turned_pages', items: ['עמוד 3 — חצי סיבוב'] },
+  ]);
+
+  const failed = stepSummaryOf('file.pages_turned', {
+    fileId: 'f1',
+    filename: 'scan.pdf',
+    result: false,
+    reason: 'store_failed',
+    pageCount: 2,
+    turnedPageCount: 2,
+    pages: [
+      { page: 1, degrees: 270 },
+      { page: 2, degrees: 270 },
+    ],
+  });
+  assert.deepEqual(failed, [
+    { key: 'pages_turned_file', value: 'scan.pdf · 2 עמודים' },
+    { key: 'pages_turned_result', value: 'העמודים לא סובבו — שמירת העותק הישר נכשלה; הקובץ נשאר כפי שהתקבל' },
+    { key: 'pages_turned_pages', items: ['עמודים 1–2 — רבע סיבוב נגד כיוון השעון'] },
+  ]);
+  assert.equal(
+    (stepSummaryOf('file.pages_turned', { filename: 'scan.pdf', result: false, reason: 'cannot_turn', pageCount: 2, turnedPageCount: 2, pages: [] })[1] as { value: string }).value,
+    'העמודים לא סובבו — הקוד לא הצליח לסובב את העמודים בקובץ; הקובץ נשאר כפי שהתקבל',
+  );
+});

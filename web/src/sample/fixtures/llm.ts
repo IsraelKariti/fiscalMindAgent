@@ -953,6 +953,18 @@ const STAGES: LlmStage[] = [
     schema: sampleSchema({ grounded: { type: 'string', description: 'passed / failed / not_applicable' }, one_request: { type: 'string', description: 'passed / failed / not_applicable' } }),
   },
   {
+    purpose: 'page_orientation',
+    title: 'Page orientation (scanned PDFs)',
+    file: 'src/agents/declarationOfCapital/pageOrientation.ts',
+    gate: 'validate_page_orientation',
+    models: stageModels(BOTH_TYPES, 'gemini-3.5-flash', null),
+    temperature: 0,
+    placeholders: ['page_count'],
+    prompts: [{ variant: 'default', systemPrompt: samplePrompt('השלב קובע אילו עמודים בקובץ PDF סרוק מונחים על הצד או הפוכים.\nמספר העמודים: {{page_count}}') }],
+    query: [{ variant: 'default', parts: FILE_PARTS }],
+    schema: sampleSchema({ turned_pages: { type: 'array', description: 'העמודים שאינם ישרים, והצד שבו ראש הטקסט' } }),
+  },
+  {
     purpose: 'file_splitting',
     title: 'File splitting (multi-document PDFs)',
     file: 'src/agents/declarationOfCapital/splitFile.ts',

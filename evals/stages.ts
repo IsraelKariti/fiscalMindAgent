@@ -28,6 +28,8 @@ import { CapitalFileAnalysisSchema, fileAnalysisSchemaFor, validateClassificatio
 import { identifyInstitution } from '../src/agents/declarationOfCapital/institutions.js';
 import { cleanEmployer } from '../src/agents/declarationOfCapital/splitChildNames.js';
 import { buildFileSplitCall } from '../src/agents/declarationOfCapital/splitFile.js';
+import { buildPageOrientationCall } from '../src/agents/declarationOfCapital/pageOrientation.js';
+import { PageOrientationSchema, turnedPagesText, validatePageOrientation, type PageOrientation } from '../src/agents/declarationOfCapital/pageOrientationRules.js';
 import { FileSplitSchema, validateFileSplit, type FileSplit } from '../src/agents/declarationOfCapital/splitFileRules.js';
 import { readPdfPageCount } from '../src/agents/declarationOfCapital/pdfPages.js';
 import { buildExtractionCall, documentTypeSpec } from '../src/agents/declarationOfCapital/extractionCall.js';
@@ -363,6 +365,64 @@ const formIntake: StageAdapter<FormIntakeCase, FormIntakeCtx> = {
           resolution: v.resolution,
           ...(v.resolution === 'required' ? { instances: v.instances.map((i) => i.name) } : { evidence: v.evidence }),
         })),
+      },
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// page_orientation
+
+interface PageOrientationCase {
+  id: string;
+  file: string;
+  filename: string;
+  expected: {
+    /** The pages that are not upright, in page order, as text ("1 left, 2 left"), or "none" when every page is upright. */
+    turned: string;
+  };
+  notes?: string;
+}
+
+/** Like the split stage: the page count is read by code from the PDF in `prepare()`, never taken from the case file. */
+const orientationPageCounts = new Map<string, number>();
+function orientationPageCount(name: string): number {
+  const count = orientationPageCounts.get(name);
+  if (count === undefined) throw new Error(`page count of ${name} is unknown — the stage's prepare() did not run`);
+  return count;
+}
+
+const pageOrientationStage: StageAdapter<PageOrientationCase, Record<string, never>> = {
+  purpose: 'page_orientation',
+  load: () => readCases('page_orientation'),
+  async prepare() {
+    const { cases } = readCases<{ cases: PageOrientationCase[] }>('page_orientation');
+    for (const c of cases) {
+      if (!orientationPageCounts.has(c.file)) orientationPageCounts.set(c.file, await readPdfPageCount(readFile(c.file)));
+    }
+  },
+  build(c) {
+    const spec = buildPageOrientationCall({ bytes: readFile(c.file), filename: c.filename, pageCount: orientationPageCount(c.file) });
+    return { spec, parse: (res) => PageOrientationSchema.parse(JSON.parse(res.text)) };
+  },
+  judge(c, output) {
+    const raw = output as PageOrientation;
+    const pageCount = orientationPageCount(c.file);
+    const gate = validatePageOrientation(raw, pageCount);
+    // In page order, so the order of the answer does not matter.
+    const turned = turnedPagesText([...gate.proposed].sort((a, b) => a.page - b.page));
+    const checks: Check[] = [
+      // Every case is a well-formed file: a rejected answer is a model failure.
+      eq('gate_result', true, gate.result),
+      eq('turned', c.expected.turned, gate.result ? turned : null),
+    ];
+    return {
+      checks,
+      info: {
+        gate: { result: gate.result, reason: gate.reason, failed: gate.checks.filter((k) => k.passed === false).map((k) => k.key) },
+        pageCount,
+        proposed: turnedPagesText(gate.proposed),
+        turns: gate.turns.map((t) => `${t.page}: ${t.degrees}`).join(', '),
       },
     };
   },
@@ -1615,6 +1675,7 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
 export const STAGES: Record<string, StageAdapter<never, never>> = {
   injection_detection_llm: injectionScreen as StageAdapter<never, never>,
   questionnaire_schema_mapping: formIntake as StageAdapter<never, never>,
+  page_orientation: pageOrientationStage as StageAdapter<never, never>,
   file_splitting: splitFileStage as StageAdapter<never, never>,
   file_classification: analyzeFile as StageAdapter<never, never>,
   file_content_extraction: verifyDocument as StageAdapter<never, never>,

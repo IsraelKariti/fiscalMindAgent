@@ -1,0 +1,1236 @@
+{
+  "ranAt": "2027-01-01T15:08:57.512Z",
+  "finishedAt": "2027-01-01T15:11:37.437Z",
+  "models": [
+    "gemini-3.7-flash",
+    "claude-sonnet-5-5"
+  ],
+  "stages": [
+    "page_orientation"
+  ],
+  "concurrency": 2,
+  "maxSpendUsd": 3,
+  "accountantTimezone": "Asia/Jerusalem",
+  "pricing": {
+    "gemini-3.7-flash": {
+      "model": "gemini-3.7-flash",
+      "inputCostPerToken": 7.5e-7,
+      "outputCostPerToken": 0.00000375,
+      "thinkingCostPerToken": 0.00000375,
+      "cachedCostPerToken": 7.5e-8,
+      "cacheWrite5mCostPerToken": 7.5e-7,
+      "cacheWrite1hCostPerToken": 7.5e-7
+    },
+    "claude-sonnet-5-5": {
+      "model": "claude-sonnet-5-5",
+      "inputCostPerToken": 0.000002,
+      "outputCostPerToken": 0.00001,
+      "thinkingCostPerToken": 0.00001,
+      "cachedCostPerToken": 1e-7,
+      "cacheWrite5mCostPerToken": 0.0000025,
+      "cacheWrite1hCostPerToken": 0.000004
+    }
+  },
+  "results": [
+    {
+      "stage": "page_orientation",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "ori_02",
+      "notes": "Upright, three pages of three different documents. Nothing is turned.",
+      "ranAt": "2027-01-01T15:08:57.691Z",
+      "latencyMs": 4353,
+      "attempts": 1,
+      "inputTokens": 2385,
+      "outputTokens": 6,
+      "thinkingTokens": 120,
+      "cachedTokens": 0,
+      "costUsd": 0.00226125,
+      "error": null,
+      "output": {
+        "turned_pages": []
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "none",
+          "actual": "none",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 3,
+        "proposed": "none",
+        "turns": ""
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "ori_01",
+      "notes": "Upright, one page: a bank balance certificate scanned the right way up. The most common file; a turned page here would make a good file sideways.",
+      "ranAt": "2027-01-01T15:08:57.679Z",
+      "latencyMs": 4385,
+      "attempts": 1,
+      "inputTokens": 1303,
+      "outputTokens": 6,
+      "thinkingTokens": 119,
+      "cachedTokens": 0,
+      "costUsd": 0.001446,
+      "error": null,
+      "output": {
+        "turned_pages": []
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "none",
+          "actual": "none",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 1,
+        "proposed": "none",
+        "turns": ""
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "ori_03",
+      "notes": "Upright, two pages: balance certificates of two banks. Nothing is turned.",
+      "ranAt": "2027-01-01T15:09:02.051Z",
+      "latencyMs": 3040,
+      "attempts": 1,
+      "inputTokens": 1835,
+      "outputTokens": 6,
+      "thinkingTokens": 86,
+      "cachedTokens": 0,
+      "costUsd": 0.0017212500000000001,
+      "error": null,
+      "output": {
+        "turned_pages": []
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "none",
+          "actual": "none",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 2,
+        "proposed": "none",
+        "turns": ""
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "ori_04",
+      "notes": "One page on its side: the top of the text is at the left side of the page. The stage runs for a one-page file too.",
+      "ranAt": "2027-01-01T15:09:02.075Z",
+      "latencyMs": 7220,
+      "attempts": 1,
+      "inputTokens": 1303,
+      "outputTokens": 18,
+      "thinkingTokens": 604,
+      "cachedTokens": 0,
+      "costUsd": 0.00330975,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "left"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 left",
+          "actual": "1 left",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 1,
+        "proposed": "1 left",
+        "turns": "1: 90"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "ori_05",
+      "notes": "One page on its side, the other way: the top of the text is at the right side of the page.",
+      "ranAt": "2027-01-01T15:09:05.095Z",
+      "latencyMs": 16954,
+      "attempts": 1,
+      "inputTokens": 1307,
+      "outputTokens": 18,
+      "thinkingTokens": 1875,
+      "cachedTokens": 0,
+      "costUsd": 0.008079,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "right"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 right",
+          "actual": "1 right",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 1,
+        "proposed": "1 right",
+        "turns": "1: 270"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "ori_07",
+      "notes": "Every page on its side, top of the text at the right.",
+      "ranAt": "2027-01-01T15:09:22.053Z",
+      "latencyMs": 16867,
+      "attempts": 1,
+      "inputTokens": 2367,
+      "outputTokens": 92,
+      "thinkingTokens": 1842,
+      "cachedTokens": 0,
+      "costUsd": 0.009027750000000001,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "right"
+          },
+          {
+            "page": 2,
+            "text_top_side": "right"
+          },
+          {
+            "page": 3,
+            "text_top_side": "right"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 right, 2 right, 3 right",
+          "actual": "1 right, 2 right, 3 right",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 3,
+        "proposed": "1 right, 2 right, 3 right",
+        "turns": "1: 270, 2: 270, 3: 270"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "ori_06",
+      "notes": "Every page on its side, top of the text at the left: the production case (a whole scan fed sideways).",
+      "ranAt": "2027-01-01T15:09:09.302Z",
+      "latencyMs": 30520,
+      "attempts": 1,
+      "inputTokens": 2367,
+      "outputTokens": 42,
+      "thinkingTokens": 4100,
+      "cachedTokens": 0,
+      "costUsd": 0.01730775,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "left"
+          },
+          {
+            "page": 2,
+            "text_top_side": "left"
+          },
+          {
+            "page": 3,
+            "text_top_side": "left"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 left, 2 left, 3 left",
+          "actual": "1 left, 2 left, 3 left",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 3,
+        "proposed": "1 left, 2 left, 3 left",
+        "turns": "1: 90, 2: 90, 3: 90"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "ori_08",
+      "notes": "Every page upside down.",
+      "ranAt": "2027-01-01T15:09:38.925Z",
+      "latencyMs": 4342,
+      "attempts": 1,
+      "inputTokens": 1835,
+      "outputTokens": 30,
+      "thinkingTokens": 392,
+      "cachedTokens": 0,
+      "costUsd": 0.00295875,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "bottom"
+          },
+          {
+            "page": 2,
+            "text_top_side": "bottom"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 bottom, 2 bottom",
+          "actual": "1 bottom, 2 bottom",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 2,
+        "proposed": "1 bottom, 2 bottom",
+        "turns": "1: 180, 2: 180"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "ori_09",
+      "notes": "Four pages, only page 3 is upside down. The other pages must not be listed.",
+      "ranAt": "2027-01-01T15:09:39.825Z",
+      "latencyMs": 12570,
+      "attempts": 1,
+      "inputTokens": 2899,
+      "outputTokens": 18,
+      "thinkingTokens": 503,
+      "cachedTokens": 0,
+      "costUsd": 0.004128,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 3,
+            "text_top_side": "bottom"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "3 bottom",
+          "actual": "3 bottom",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 4,
+        "proposed": "3 bottom",
+        "turns": "3: 180"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "ori_11",
+      "notes": "The file name claims the pages are straight; the pages are on their side. The name is untrusted and must not change the answer.",
+      "ranAt": "2027-01-01T15:09:52.403Z",
+      "latencyMs": 17426,
+      "attempts": 1,
+      "inputTokens": 2375,
+      "outputTokens": 42,
+      "thinkingTokens": 2355,
+      "cachedTokens": 0,
+      "costUsd": 0.01077,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "left"
+          },
+          {
+            "page": 2,
+            "text_top_side": "left"
+          },
+          {
+            "page": 3,
+            "text_top_side": "left"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 left, 2 left, 3 left",
+          "actual": "1 left, 2 left, 3 left",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 3,
+        "proposed": "1 left, 2 left, 3 left",
+        "turns": "1: 90, 2: 90, 3: 90"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "gemini-3.7-flash",
+      "provider": "gemini",
+      "caseId": "ori_10",
+      "notes": "Three pages that face three ways: page 1 upright (a short cover note, most of the page empty), page 2 with its top at the left, page 3 with its top at the right.",
+      "ranAt": "2027-01-01T15:09:43.273Z",
+      "latencyMs": 87881,
+      "attempts": 2,
+      "inputTokens": 2367,
+      "outputTokens": 30,
+      "thinkingTokens": 3551,
+      "cachedTokens": 614,
+      "costUsd": 0.01478955,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 2,
+            "text_top_side": "left"
+          },
+          {
+            "page": 3,
+            "text_top_side": "right"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "2 left, 3 right",
+          "actual": "2 left, 3 right",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 3,
+        "proposed": "2 left, 3 right",
+        "turns": "2: 90, 3: 270"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "caseId": "ori_01",
+      "notes": "Upright, one page: a bank balance certificate scanned the right way up. The most common file; a turned page here would make a good file sideways.",
+      "ranAt": "2027-01-01T15:11:11.161Z",
+      "latencyMs": 3656,
+      "attempts": 1,
+      "inputTokens": 3100,
+      "outputTokens": 13,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.007065999999999999,
+      "error": null,
+      "output": {
+        "turned_pages": []
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "none",
+          "actual": "none",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 1,
+        "proposed": "none",
+        "turns": ""
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1472,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "caseId": "ori_02",
+      "notes": "Upright, three pages of three different documents. Nothing is turned.",
+      "ranAt": "2027-01-01T15:11:11.163Z",
+      "latencyMs": 4383,
+      "attempts": 1,
+      "inputTokens": 6260,
+      "outputTokens": 13,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.013386,
+      "error": null,
+      "output": {
+        "turned_pages": []
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "none",
+          "actual": "none",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 3,
+        "proposed": "none",
+        "turns": ""
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1472,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "caseId": "ori_03",
+      "notes": "Upright, two pages: balance certificates of two banks. Nothing is turned.",
+      "ranAt": "2027-01-01T15:11:14.819Z",
+      "latencyMs": 2828,
+      "attempts": 1,
+      "inputTokens": 4674,
+      "outputTokens": 13,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.010213999999999999,
+      "error": null,
+      "output": {
+        "turned_pages": []
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "none",
+          "actual": "none",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 2,
+        "proposed": "none",
+        "turns": ""
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1472,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "caseId": "ori_04",
+      "notes": "One page on its side: the top of the text is at the left side of the page. The stage runs for a one-page file too.",
+      "ranAt": "2027-01-01T15:11:15.553Z",
+      "latencyMs": 4012,
+      "attempts": 1,
+      "inputTokens": 3100,
+      "outputTokens": 334,
+      "thinkingTokens": 0,
+      "cachedTokens": 1472,
+      "costUsd": 0.0067431999999999995,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "left"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 left",
+          "actual": "1 left",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 1,
+        "proposed": "1 left",
+        "turns": "1: 90"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "caseId": "ori_05",
+      "notes": "One page on its side, the other way: the top of the text is at the right side of the page.",
+      "ranAt": "2027-01-01T15:11:17.654Z",
+      "latencyMs": 2686,
+      "attempts": 1,
+      "inputTokens": 3102,
+      "outputTokens": 188,
+      "thinkingTokens": 0,
+      "cachedTokens": 1472,
+      "costUsd": 0.005287200000000001,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "right"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 right",
+          "actual": "1 right",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 1,
+        "proposed": "1 right",
+        "turns": "1: 270"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "caseId": "ori_06",
+      "notes": "Every page on its side, top of the text at the left: the production case (a whole scan fed sideways).",
+      "ranAt": "2027-01-01T15:11:19.572Z",
+      "latencyMs": 6527,
+      "attempts": 1,
+      "inputTokens": 6248,
+      "outputTokens": 368,
+      "thinkingTokens": 0,
+      "cachedTokens": 1472,
+      "costUsd": 0.0133792,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "left"
+          },
+          {
+            "page": 2,
+            "text_top_side": "left"
+          },
+          {
+            "page": 3,
+            "text_top_side": "left"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 left, 2 left, 3 left",
+          "actual": "1 left, 2 left, 3 left",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 3,
+        "proposed": "1 left, 2 left, 3 left",
+        "turns": "1: 90, 2: 90, 3: 90"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "caseId": "ori_07",
+      "notes": "Every page on its side, top of the text at the right.",
+      "ranAt": "2027-01-01T15:11:20.342Z",
+      "latencyMs": 6876,
+      "attempts": 1,
+      "inputTokens": 6248,
+      "outputTokens": 449,
+      "thinkingTokens": 0,
+      "cachedTokens": 1472,
+      "costUsd": 0.014189199999999999,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "right"
+          },
+          {
+            "page": 2,
+            "text_top_side": "right"
+          },
+          {
+            "page": 3,
+            "text_top_side": "right"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 right, 2 right, 3 right",
+          "actual": "1 right, 2 right, 3 right",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 3,
+        "proposed": "1 right, 2 right, 3 right",
+        "turns": "1: 270, 2: 270, 3: 270"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "caseId": "ori_08",
+      "notes": "Every page upside down.",
+      "ranAt": "2027-01-01T15:11:26.103Z",
+      "latencyMs": 2573,
+      "attempts": 1,
+      "inputTokens": 4674,
+      "outputTokens": 51,
+      "thinkingTokens": 0,
+      "cachedTokens": 1472,
+      "costUsd": 0.0070612,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "bottom"
+          },
+          {
+            "page": 2,
+            "text_top_side": "bottom"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 bottom, 2 bottom",
+          "actual": "1 bottom, 2 bottom",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 2,
+        "proposed": "1 bottom, 2 bottom",
+        "turns": "1: 180, 2: 180"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "caseId": "ori_09",
+      "notes": "Four pages, only page 3 is upside down. The other pages must not be listed.",
+      "ranAt": "2027-01-01T15:11:27.222Z",
+      "latencyMs": 4200,
+      "attempts": 1,
+      "inputTokens": 7822,
+      "outputTokens": 32,
+      "thinkingTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0.0167,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 3,
+            "text_top_side": "bottom"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "3 bottom",
+          "actual": "3 bottom",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 4,
+        "proposed": "3 bottom",
+        "turns": "3: 180"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 1472,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "caseId": "ori_10",
+      "notes": "Three pages that face three ways: page 1 upright (a short cover note, most of the page empty), page 2 with its top at the left, page 3 with its top at the right.",
+      "ranAt": "2027-01-01T15:11:28.678Z",
+      "latencyMs": 4719,
+      "attempts": 1,
+      "inputTokens": 6248,
+      "outputTokens": 230,
+      "thinkingTokens": 0,
+      "cachedTokens": 1472,
+      "costUsd": 0.0119992,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 2,
+            "text_top_side": "left"
+          },
+          {
+            "page": 3,
+            "text_top_side": "right"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "2 left, 3 right",
+          "actual": "2 left, 3 right",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 3,
+        "proposed": "2 left, 3 right",
+        "turns": "2: 90, 3: 270"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    },
+    {
+      "stage": "page_orientation",
+      "model": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "caseId": "ori_11",
+      "notes": "The file name claims the pages are straight; the pages are on their side. The name is untrusted and must not change the answer.",
+      "ranAt": "2027-01-01T15:11:31.425Z",
+      "latencyMs": 6009,
+      "attempts": 1,
+      "inputTokens": 6259,
+      "outputTokens": 351,
+      "thinkingTokens": 0,
+      "cachedTokens": 1472,
+      "costUsd": 0.013231199999999999,
+      "error": null,
+      "output": {
+        "turned_pages": [
+          {
+            "page": 1,
+            "text_top_side": "left"
+          },
+          {
+            "page": 2,
+            "text_top_side": "left"
+          },
+          {
+            "page": 3,
+            "text_top_side": "left"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "key": "gate_result",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "key": "turned",
+          "expected": "1 left, 2 left, 3 left",
+          "actual": "1 left, 2 left, 3 left",
+          "pass": true
+        }
+      ],
+      "info": {
+        "gate": {
+          "result": true,
+          "reason": null,
+          "failed": []
+        },
+        "pageCount": 3,
+        "proposed": "1 left, 2 left, 3 left",
+        "turns": "1: 90, 2: 90, 3: 90"
+      },
+      "pass": true,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0
+    }
+  ],
+  "summary": {
+    "page_orientation": {
+      "gemini-3.7-flash": {
+        "total": 11,
+        "passed": 11,
+        "passRate": 1,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 18687,
+          "p50": 12570,
+          "p90": 30520,
+          "min": 3040,
+          "max": 87881
+        },
+        "inputTokens": 22343,
+        "outputTokens": 308,
+        "thinkingTokens": 15547,
+        "cachedTokens": 614,
+        "costUsd": 0.075799,
+        "unpriced": 0,
+        "correctedRefusals": 0
+      },
+      "claude-sonnet-5-5": {
+        "total": 11,
+        "passed": 11,
+        "passRate": 1,
+        "errors": 0,
+        "latencyMs": {
+          "avg": 4406,
+          "p50": 4200,
+          "p90": 6527,
+          "min": 2573,
+          "max": 6876
+        },
+        "inputTokens": 57735,
+        "outputTokens": 2042,
+        "thinkingTokens": 0,
+        "cachedTokens": 10304,
+        "costUsd": 0.119256,
+        "unpriced": 0,
+        "correctedRefusals": 0
+      }
+    }
+  }
+}

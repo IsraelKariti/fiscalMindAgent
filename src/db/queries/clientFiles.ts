@@ -104,6 +104,23 @@ export async function deleteChildren(parentFileId: string): Promise<string[]> {
   return rows.map((r) => r.blob_key);
 }
 
+/**
+ * The upright copy of a file becomes the file the system uses (122, openspec
+ * `upright-scanned-pages`): `blob_key`, `size_bytes` and `sha256` now describe
+ * the copy, and `original_blob_key` keeps where the received file is. Changes
+ * a row only while it has no original yet, so a file is turned at most once.
+ * Returns true when the row changed.
+ */
+export async function setUprightCopy(id: string, copy: { blobKey: string; sizeBytes: number; sha256: string }): Promise<boolean> {
+  const { rowCount } = await pool.query(
+    `UPDATE client_files
+        SET original_blob_key = blob_key, blob_key = $2, size_bytes = $3, sha256 = $4
+      WHERE id = $1 AND original_blob_key IS NULL`,
+    [id, copy.blobKey, copy.sizeBytes, copy.sha256],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
 /** The file was cut into one child per document (058): it is never classified itself. */
 export async function setSplit(id: string): Promise<void> {
   await pool.query(`UPDATE client_files SET analysis_status = 'split', analysis = NULL, analyzed_at = now(), outage_held_at = NULL WHERE id = $1`, [id]);

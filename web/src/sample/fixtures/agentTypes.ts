@@ -46,8 +46,8 @@ const providerOf = (model: string): string => (model.startsWith('gpt-') ? 'opena
 
 /** The stages each agent type runs, in the order of the stage list. */
 const STAGES_OF: Record<string, LlmCallPurpose[]> = {
-  [CAPITAL]: ['injection_detection_llm', 'questionnaire_schema_mapping', 'planner', 'message_judge', 'file_splitting', 'file_classification', 'file_content_extraction'],
-  [ANNUAL]: ['injection_detection_llm', 'planner', 'message_judge', 'file_splitting', 'file_classification', 'file_content_extraction'],
+  [CAPITAL]: ['injection_detection_llm', 'questionnaire_schema_mapping', 'planner', 'message_judge', 'page_orientation', 'file_splitting', 'file_classification', 'file_content_extraction'],
+  [ANNUAL]: ['injection_detection_llm', 'planner', 'message_judge', 'page_orientation', 'file_splitting', 'file_classification', 'file_content_extraction'],
 };
 
 /** The picks of an admin: a stage that is not listed follows the platform-wide model and has no backup. */
@@ -354,6 +354,13 @@ const STAGE_INFO: Record<LlmCallPurpose, { name: string; note: string; runsWhen:
     gate: 'validate_message_judge',
     temperature: 0,
   },
+  page_orientation: {
+    name: 'זיהוי כיוון העמודים הסרוקים',
+    note: 'קובע אילו עמודים בקובץ PDF סרוק מונחים על הצד או הפוכים.',
+    runsWhen: 'על כל קובץ PDF סרוק, לפני פיצול הקובץ.',
+    gate: 'validate_page_orientation',
+    temperature: 0,
+  },
   file_splitting: {
     name: 'פיצול קובץ לכמה מסמכים',
     note: 'קובע כמה מסמכים נפרדים יש בקובץ PDF אחד.',
@@ -471,6 +478,23 @@ function stageOf(agentType: string, purpose: LlmCallPurpose): AgentTypeStage {
         ],
         variables: [builtBy('token', 'קוד אקראי שמסמן את חלקי הקלט.', 'makeFenceToken', true), builtBy('judgments', 'שורה אחת לכל שיפוט: המפתח והשאלה.', 'judgmentQuestionLines')],
         schema: schemaOf({ judgments: 'array' }, ['judgments']),
+      };
+    case 'page_orientation':
+      return {
+        ...base,
+        texts: [
+          {
+            id: 'default',
+            systemPrompt: stagePrompt('זיהוי כיוון העמודים', ['page_count']),
+            query: [
+              { kind: 'binary', body: 'the file bytes (PDF with no text layer)' },
+              { kind: 'text', body: 'שם הקובץ כפי שנשלח: <filename>' },
+            ],
+            examples: { page_count: '5' },
+          },
+        ],
+        variables: [passed('page_count', 'מספר העמודים שהקוד קרא מהקובץ.')],
+        schema: schemaOf({ turned_pages: 'array' }, ['turned_pages']),
       };
     case 'file_splitting':
       return {
@@ -704,6 +728,10 @@ const STAGE_CHECKS: Partial<Record<LlmCallPurpose, SampleCheck[]>> = {
     sampleCheck('judgments_complete', 'השופט ענה על כל שאלה פעם אחת', 'answer_not_used', 'trace', 'shared'),
     sampleCheck('judgment_evidence_given', 'כישלון מלווה בסיבה ובציטוט', 'drop', 'trace', 'shared', { traceKey: '<judgment_key>' }),
     sampleCheck('judgment_evidence_verbatim', 'הציטוט של השופט מופיע מילה במילה', 'drop', 'trace', 'shared', { traceKey: '<judgment_key>' }),
+  ],
+  page_orientation: [
+    sampleCheck('turned_pages_inside_file', 'כל עמוד מסובב נמצא בתוך הקובץ', 'answer_not_used', 'trace', 'engine'),
+    sampleCheck('turned_pages_listed_once', 'כל עמוד מסובב מופיע פעם אחת', 'answer_not_used', 'trace', 'engine'),
   ],
   file_splitting: [
     sampleCheck('document_count_within_cap', 'מספר המסמכים שזוהו בקובץ בגבול המותר', 'answer_not_used', 'trace', 'engine'),

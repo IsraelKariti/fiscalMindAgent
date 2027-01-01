@@ -322,6 +322,13 @@ export interface ClientFileRow {
   client_document_id: string | null;
   provider_attachment_id: string;
   blob_key: string;
+  /**
+   * Set on a file whose scanned pages were turned upright (122, openspec
+   * `upright-scanned-pages`): where the file as it was received is stored.
+   * `blob_key`, `size_bytes` and `sha256` then describe the upright copy.
+   * NULL for every file that was not turned.
+   */
+  original_blob_key: string | null;
   filename: string;
   /** Display label when the filename isn't descriptive (e.g. "טופס 106 — <employer>" for document-fetched forms). */
   label: string | null;

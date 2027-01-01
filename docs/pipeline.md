@@ -54,7 +54,12 @@ entry in `SH/codeCheckEntries/`.
 | Keep the "processing" stamp fresh before each slow step | `DOC/analyzeInboundFile.ts` · `keepProcessing` |
 | The three injection layers over the file (filename + text layer, then the bytes) | `DOC/analyzeInboundFile.ts` · `screenFileForAttackText` → `SH/injectionScreen.ts` · `runInjectionScreen` (`screenFileForInjection`) |
 | Attack found: quarantine the file | `DOC/analyzeInboundFile.ts` · `quarantineFile` |
-| Provider held at any model step (screen, split, classify): the file stays pending, marked held, client marked held | `DOC/analyzeInboundFile.ts` · `holdFile` → `orchestration/outageHold.ts` · `holdClientForOutage` |
+| Provider held at any model step (screen, page orientation, split, classify): the file stays pending, marked held, client marked held | `DOC/analyzeInboundFile.ts` · `holdFile` → `orchestration/outageHold.ts` · `holdClientForOutage` |
+| Turn the pages of a scanned PDF upright, or keep the file as received on any trouble (openspec `upright-scanned-pages`) | `DOC/analyzeInboundFile.ts` · `uprightOrKeepAsReceived` → `DOC/uprightFileCore.ts` · `uprightOrKeepAsReceivedWith` |
+| Does the file go to the stage: a PDF that holds no font (a scan), not a part, not turned before | `DOC/pageOrientationRules.ts` · `pageOrientationSkip`; `DOC/pdfPages.ts` · `readPdfFacts` |
+| `page_orientation` LLM call | `DOC/pageOrientation.ts` · `readPageOrientation`, `buildPageOrientationCall` |
+| `validate_page_orientation` gate + step row | `DOC/pageOrientationRules.ts` · `validatePageOrientation`; `DOC/uprightFileCore.ts` · `uprightOrKeepAsReceivedWith` |
+| Turn the listed pages, store the upright copy, point the row to it and keep the received file (`file.pages_turned` step row) | `DOC/uprightFileCore.ts` · `turnPagesUprightWith` (`DOC/uprightPdf.ts` · `uprightPdf`, `turnOf`; `db/queries/clientFiles.ts` · `setUprightCopy`) |
 | Split a multi-document PDF, or keep the whole file on any trouble | `DOC/analyzeInboundFile.ts` · `splitOrKeepWhole` → `splitIntoChildren` |
 | `file_splitting` LLM call | `DOC/splitFile.ts` · `splitFile`, `buildFileSplitCall` |
 | `validate_file_split` gate + step row | `DOC/splitFileRules.ts` · `validateFileSplit`; `DOC/analyzeInboundFile.ts` · `recordFileSplitGate` |

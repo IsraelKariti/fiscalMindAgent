@@ -84,6 +84,7 @@ export const LLM_CALL_PURPOSES = [
   'message_judge',
   'questionnaire_schema_mapping',
   'injection_detection_llm',
+  'page_orientation',
   'file_splitting',
   'file_classification',
   'file_content_extraction',

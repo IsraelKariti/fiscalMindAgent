@@ -17,6 +17,7 @@ function fileWith(analysis: Partial<FileAnalysis> | null, status: ClientFileRow[
     client_document_id: null,
     provider_attachment_id: 'att-1',
     blob_key: 'blob',
+    original_blob_key: null,
     filename: 'doc.pdf',
     label: null,
     content_type: 'application/pdf',

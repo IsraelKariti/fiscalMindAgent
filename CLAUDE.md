@@ -162,6 +162,9 @@ files directly; never fetch the link over HTTP (the site needs a login):
 - `questionnaire_schema_mapping` →
   `src/agents/declarationOfCapital/formIntakeCall.ts` (`FORM_INTAKE_PROMPT`).
   The annual report agent does not run this stage.
+- `page_orientation` → `src/agents/declarationOfCapital/pageOrientation.ts`
+  (`PAGE_ORIENTATION_PROMPT`). It runs only for a PDF that holds no font (a
+  scan); the turn of the pages is code (`uprightFileCore.ts`, `uprightPdf.ts`).
 - `file_splitting` → `src/agents/declarationOfCapital/splitFile.ts`
   (`FILE_SPLIT_PROMPT`).
 - `file_classification` → `src/agents/declarationOfCapital/analyzeFile.ts`

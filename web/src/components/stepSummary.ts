@@ -345,6 +345,70 @@ MAPPINGS['team_question.closed'] = (d) => ({
   consumed: ['how'],
 });
 
+// validate_page_orientation and file.pages_turned (openspec
+// `upright-scanned-pages`): the pages of a scanned PDF that the model listed
+// as not upright, and the turn code gave each of them. Pages with the same
+// direction share one line: "עמודים 1–5 — …".
+const TEXT_TOP_SIDE_HE: Record<string, string> = {
+  left: 'ראש הטקסט בצד שמאל של העמוד',
+  right: 'ראש הטקסט בצד ימין של העמוד',
+  bottom: 'העמוד הפוך',
+};
+const PAGE_TURN_HE: Record<string, string> = {
+  '90': 'רבע סיבוב עם כיוון השעון',
+  '180': 'חצי סיבוב',
+  '270': 'רבע סיבוב נגד כיוון השעון',
+};
+const PAGES_NOT_TURNED_HE: Record<string, string> = {
+  cannot_turn: 'העמודים לא סובבו — הקוד לא הצליח לסובב את העמודים בקובץ; הקובץ נשאר כפי שהתקבל',
+  store_failed: 'העמודים לא סובבו — שמירת העותק הישר נכשלה; הקובץ נשאר כפי שהתקבל',
+};
+/** One line per direction, in the order the directions first appear: the pages that share it, then its words. */
+function pagesByDirection(entries: readonly Detail[], field: string, words: Record<string, string>): string[] {
+  const groups = new Map<string, number[]>();
+  for (const entry of entries) {
+    const page = entry['page'];
+    if (typeof page !== 'number') continue;
+    const direction = String(entry[field] ?? '?');
+    groups.set(direction, [...(groups.get(direction) ?? []), page]);
+  }
+  return [...groups].map(([direction, pages]) => `${pages.length === 1 ? 'עמוד' : 'עמודים'} ${pageRuns([...pages].sort((a, b) => a - b))} — ${words[direction] ?? direction}`);
+}
+const fileWithPages = (d: Detail): string => {
+  const pageCount = typeof d['pageCount'] === 'number' ? d['pageCount'] : null;
+  return `${str(d['filename']) ?? '?'}${pageCount === null ? '' : ` · ${pageCount} עמודים`}`;
+};
+MAPPINGS['validate_page_orientation'] = (d) => {
+  const pages = Array.isArray(d['turnedPages']) ? d['turnedPages'].filter(isRecord) : [];
+  const items = pagesByDirection(pages, 'side', TEXT_TOP_SIDE_HE);
+  return {
+    rows: [
+      { key: 'page_orientation_file', value: fileWithPages(d) },
+      items.length > 0 ? { key: 'page_orientation_pages', items } : { key: 'page_orientation_pages', value: 'אין — כל העמודים ישרים' },
+    ],
+    consumed: ['filename', 'pageCount', 'turnedPageCount', 'turnedPages'],
+  };
+};
+MAPPINGS['file.pages_turned'] = (d) => {
+  const pages = Array.isArray(d['pages']) ? d['pages'].filter(isRecord) : [];
+  const count = typeof d['turnedPageCount'] === 'number' ? d['turnedPageCount'] : pages.length;
+  const reason = str(d['reason']);
+  const turned = d['result'] === true;
+  return {
+    rows: [
+      { key: 'pages_turned_file', value: fileWithPages(d) },
+      {
+        key: 'pages_turned_result',
+        value: turned
+          ? `${count === 1 ? 'עמוד אחד סובב' : `${count} עמודים סובבו`}; הקובץ כפי שהתקבל נשמר`
+          : ((reason && PAGES_NOT_TURNED_HE[reason]) ?? `העמודים לא סובבו${reason ? ` — ${reason}` : ''}`),
+      },
+      ...list('pages_turned_pages', pagesByDirection(pages, 'degrees', PAGE_TURN_HE)),
+    ],
+    consumed: ['fileId', 'filename', 'pageCount', 'turnedPageCount', 'pages'],
+  };
+};
+
 // The product read of a website download (openspec `harel-provident-fund-kind`,
 // `phoenix-provident-fund-kind`, `pension-all-year-files`): one line per
 // account whose files were read — the place on the site, the product decided,

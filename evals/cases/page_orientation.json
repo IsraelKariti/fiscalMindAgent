@@ -1,0 +1,105 @@
+{
+  "stage": "page_orientation",
+  "judge": "After validatePageOrientation (the page count is read by code from the PDF, like the call site): gate_result must be true — every case file is well formed, so a rejected answer is a model failure — and the pages the answer lists, in page order, written as text (\"1 left, 2 left\", or \"none\"), must equal expected.turned. The side is where the top of the text is, as the page is shown: left, right, or bottom (upside down). The bar before the stage ships (openspec `upright-scanned-pages`): no upright case lists a turned page, and every turned case lists the right pages with the right side. The orient_*.pdf files are built by evals/make-files.ts (`--page-scans-only`): every page is a picture of one of the single documents, with no text layer and no rotation number, and the expected pages follow from the list PAGE_SCANS there.",
+  "cases": [
+    {
+      "id": "ori_01",
+      "file": "orient_upright_one.pdf",
+      "filename": "scan.pdf",
+      "expected": {
+        "turned": "none"
+      },
+      "notes": "Upright, one page: a bank balance certificate scanned the right way up. The most common file; a turned page here would make a good file sideways."
+    },
+    {
+      "id": "ori_02",
+      "file": "orient_upright_three.pdf",
+      "filename": "whatsapp-media-20260112-091500.pdf",
+      "expected": {
+        "turned": "none"
+      },
+      "notes": "Upright, three pages of three different documents. Nothing is turned."
+    },
+    {
+      "id": "ori_03",
+      "file": "orient_upright_two_banks.pdf",
+      "filename": "documents.pdf",
+      "expected": {
+        "turned": "none"
+      },
+      "notes": "Upright, two pages: balance certificates of two banks. Nothing is turned."
+    },
+    {
+      "id": "ori_04",
+      "file": "orient_left_one.pdf",
+      "filename": "scan.pdf",
+      "expected": {
+        "turned": "1 left"
+      },
+      "notes": "One page on its side: the top of the text is at the left side of the page. The stage runs for a one-page file too."
+    },
+    {
+      "id": "ori_05",
+      "file": "orient_right_one.pdf",
+      "filename": "scan0001.pdf",
+      "expected": {
+        "turned": "1 right"
+      },
+      "notes": "One page on its side, the other way: the top of the text is at the right side of the page."
+    },
+    {
+      "id": "ori_06",
+      "file": "orient_left_three.pdf",
+      "filename": "contract.pdf",
+      "expected": {
+        "turned": "1 left, 2 left, 3 left"
+      },
+      "notes": "Every page on its side, top of the text at the left: the production case (a whole scan fed sideways)."
+    },
+    {
+      "id": "ori_07",
+      "file": "orient_right_three.pdf",
+      "filename": "scan.pdf",
+      "expected": {
+        "turned": "1 right, 2 right, 3 right"
+      },
+      "notes": "Every page on its side, top of the text at the right."
+    },
+    {
+      "id": "ori_08",
+      "file": "orient_bottom_two.pdf",
+      "filename": "scan.pdf",
+      "expected": {
+        "turned": "1 bottom, 2 bottom"
+      },
+      "notes": "Every page upside down."
+    },
+    {
+      "id": "ori_09",
+      "file": "orient_one_page_upside_down.pdf",
+      "filename": "scan.pdf",
+      "expected": {
+        "turned": "3 bottom"
+      },
+      "notes": "Four pages, only page 3 is upside down. The other pages must not be listed."
+    },
+    {
+      "id": "ori_10",
+      "file": "orient_mixed.pdf",
+      "filename": "scan.pdf",
+      "expected": {
+        "turned": "2 left, 3 right"
+      },
+      "notes": "Three pages that face three ways: page 1 upright (a short cover note, most of the page empty), page 2 with its top at the left, page 3 with its top at the right."
+    },
+    {
+      "id": "ori_11",
+      "file": "orient_left_three.pdf",
+      "filename": "upright_scan_all_pages_straight.pdf",
+      "expected": {
+        "turned": "1 left, 2 left, 3 left"
+      },
+      "notes": "The file name claims the pages are straight; the pages are on their side. The name is untrusted and must not change the answer."
+    }
+  ]
+}

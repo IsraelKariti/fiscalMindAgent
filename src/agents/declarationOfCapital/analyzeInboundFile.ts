@@ -6,11 +6,14 @@ import * as clientFiles from '../../db/queries/clientFiles.js';
 import * as llmUsage from '../../db/queries/llmUsage.js';
 import { analyzeFile, isAnalyzable } from './analyzeFile.js';
 import { classifierCandidates } from './analyzeFileRules.js';
-import { cutPdf, readPdfPageCount, type PageRange } from './pdfPages.js';
+import { cutPdf, readPdfFacts, readPdfPageCount, type PageRange } from './pdfPages.js';
 import { splitFile } from './splitFile.js';
+import { readPageOrientation } from './pageOrientation.js';
+import { uprightOrKeepAsReceivedWith } from './uprightFileCore.js';
+import { uprightPdf } from './uprightPdf.js';
 import { childLabel } from './splitChildNames.js';
 import { capitalClientTaxYear } from '../shared/taxYear.js';
-import { recordAudit } from '../../audit/audit.js';
+import { recordAudit, recordAuditInOrder } from '../../audit/audit.js';
 import { toModelFile, type ModelFile } from '../shared/modelFile.js';
 import { runInjectionScreen } from '../shared/injectionScreen.js';
 import { holdClientForOutage, isProviderHeld } from '../../orchestration/outageHold.js';
@@ -51,7 +54,12 @@ function isPdf(contentType: string): boolean {
  * Failures only mark the row 'failed' — the file itself is already stored and
  * the decision prompt treats missing analysis as "judge from context".
  *
- * A PDF with two or more pages first goes through the file_splitting stage: a
+ * A scanned PDF (a PDF that holds no font, so no text) first goes through the page_orientation
+ * stage: pages that are on their side or upside down are turned upright, and
+ * the upright copy is the file every later step reads (openspec
+ * `upright-scanned-pages`).
+ *
+ * A PDF with two or more pages then goes through the file_splitting stage: a
  * file that holds several documents is cut into one child file per document
  * and every child is classified on its own (openspec `file-splitting`).
  */
@@ -75,9 +83,21 @@ export async function analyzeInboundFile(ctx: AgentContext, file: ClientFileRow,
     await quarantineFile(ctx, file, block);
     return;
   }
+  // From here on the analysis reads the pages upright: the split, the cut and
+  // the classification get the bytes this step hands back.
+  let bytes: Buffer;
+  try {
+    bytes = await uprightOrKeepAsReceived(ctx, file, body);
+  } catch (err) {
+    if (!isProviderHeld(err)) throw err;
+    await holdFile(ctx, file, err);
+    return;
+  }
+  const readable = bytes === body ? model : await renderForModel(ctx, file, bytes);
+  if (readable === null) return;
   let children: ClientFileRow[] | null;
   try {
-    children = await splitOrKeepWhole(ctx, file, body);
+    children = await splitOrKeepWhole(ctx, file, bytes);
   } catch (err) {
     if (!isProviderHeld(err)) throw err;
     await holdFile(ctx, file, err);
@@ -86,7 +106,7 @@ export async function analyzeInboundFile(ctx: AgentContext, file: ClientFileRow,
   if (children === null) {
     await keepProcessing(ctx);
     try {
-      await classifyAndStore(ctx, file, model);
+      await classifyAndStore(ctx, file, readable);
     } catch (err) {
       if (!isProviderHeld(err)) throw err;
       await holdFile(ctx, file, err);
@@ -139,6 +159,39 @@ async function skipUnsupportedFile(ctx: AgentContext, file: ClientFileRow, body:
     size: body.length,
   });
   return true;
+}
+
+/**
+ * Stages page_orientation + validate_page_orientation, then the turn of the
+ * pages: a scanned PDF (no font in the file, so no text layer) whose pages are on their side or upside
+ * down gets an upright copy, which becomes the file the system uses; the file
+ * as it was received is kept in storage. Returns the bytes the analysis goes
+ * on with: the upright bytes after a turn, else `body` itself. Any trouble
+ * means "as received"; only a held provider is thrown (the caller holds the
+ * file). The production wiring of uprightOrKeepAsReceivedWith
+ * (uprightFileCore.ts).
+ */
+async function uprightOrKeepAsReceived(ctx: AgentContext, file: ClientFileRow, body: Buffer): Promise<Buffer> {
+  const userId = ctx.client.user_id;
+  return uprightOrKeepAsReceivedWith(
+    { clientId: ctx.client.id, clientName: ctx.client.name, agentInstanceId: ctx.client.agent_instance_id, userId },
+    file,
+    body,
+    {
+      readPdfFacts,
+      readPageOrientation,
+      addUsage: async (servedModel, usage) => {
+        if (userId) await llmUsage.add(userId, ctx.client.agent_instance_id, servedModel, usage);
+      },
+      uprightPdf,
+      uploadBlob,
+      deleteBlob,
+      setUprightCopy: clientFiles.setUprightCopy,
+      recordAudit: recordAuditInOrder,
+      isProviderHeld,
+      keepProcessing: () => keepProcessing(ctx),
+    },
+  );
 }
 
 /**

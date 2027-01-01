@@ -11,6 +11,8 @@ import { CAPITAL_PROFILE } from '../agents/declarationOfCapital/profile.js';
 import { FILE_SCREEN_PROMPT, InjectionScreenSchema, SCREEN_PROMPT } from '../agents/shared/injectionScreen.js';
 import { ANALYSIS_PROMPT, YEAR_CONTEXT } from '../agents/declarationOfCapital/analyzeFile.js';
 import { CapitalFileAnalysisSchema } from '../agents/declarationOfCapital/analyzeFileRules.js';
+import { PAGE_ORIENTATION_PROMPT, PAGE_ORIENTATION_TEMPERATURE } from '../agents/declarationOfCapital/pageOrientation.js';
+import { PageOrientationSchema } from '../agents/declarationOfCapital/pageOrientationRules.js';
 import { FILE_SPLIT_PROMPT, FILE_SPLIT_TEMPERATURE } from '../agents/declarationOfCapital/splitFile.js';
 import { FileSplitSchema } from '../agents/declarationOfCapital/splitFileRules.js';
 import { terminalToolNames, toolJsonSchemas, type DecisionToolJson } from '../agents/declarationOfCapital/decisionTools.js';
@@ -102,6 +104,7 @@ const TEMPERATURES: Record<LlmCallPurpose, number> = {
   message_judge: 0,
   questionnaire_schema_mapping: 0,
   injection_detection_llm: 0,
+  page_orientation: PAGE_ORIENTATION_TEMPERATURE,
   file_splitting: FILE_SPLIT_TEMPERATURE,
   file_classification: 0.1,
   file_content_extraction: 0,
@@ -237,6 +240,18 @@ const STAGES: StageStatic[] = [
       },
     ],
     schema: MESSAGE_JUDGE_JSON_SCHEMA,
+  },
+  {
+    purpose: 'page_orientation',
+    title: 'Page orientation (scanned PDFs)',
+    nameHe: 'זיהוי כיוון העמודים הסרוקים',
+    noteHe: 'קובע אילו עמודים בקובץ PDF סרוק מונחים על הצד או הפוכים, כדי שהקוד יישר אותם לפני שהקובץ נקרא.',
+    runsWhenHe: 'על כל קובץ PDF סרוק (בלי שכבת טקסט) שהלקוח שלח, גם קובץ של עמוד אחד, אחרי בדיקת האבטחה ולפני פיצול הקובץ.',
+    file: 'src/agents/declarationOfCapital/pageOrientation.ts · readPageOrientation (called from analyzeInboundFile.ts for a PDF with no text layer)',
+    gate: 'validate_page_orientation',
+    prompts: [{ variant: 'default', systemPrompt: PAGE_ORIENTATION_PROMPT }],
+    query: [{ variant: 'default', parts: [{ kind: 'binary', body: 'the file bytes (PDF with no text layer)' }, { kind: 'text', body: 'שם הקובץ כפי שנשלח: <filename>' }] }],
+    schema: jsonSchema(PageOrientationSchema),
   },
   {
     purpose: 'file_splitting',

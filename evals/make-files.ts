@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, degrees } from 'pdf-lib';
 import ExcelJS from 'exceljs';
 
 /**
@@ -1294,6 +1294,102 @@ const SHEETS: Record<string, { sheet: string; rows: Array<Array<string | number 
   },
 };
 
+/**
+ * Scanned files for the page_orientation stage (openspec
+ * `upright-scanned-pages`): every page is a picture of one of the documents
+ * above, with no text layer, the way a scanner stores a paper. `pages` lists
+ * the pages in order: the document, and the side of the page where the top of
+ * its text is (`top` = upright, `left` / `right` = on its side, `bottom` =
+ * upside down). The turned pages each case expects follow from this list.
+ */
+type ScanSide = 'top' | 'left' | 'right' | 'bottom';
+const PAGE_SCANS: Record<string, Array<[string, ScanSide]>> = {
+  'orient_upright_one.pdf': [['leumi_balance_2025.pdf', 'top']],
+  'orient_upright_three.pdf': [
+    ['menora_pension_2025.pdf', 'top'],
+    ['leumi_balance_2025.pdf', 'top'],
+    ['altshuler_study_fund_2025.pdf', 'top'],
+  ],
+  'orient_upright_two_banks.pdf': [
+    ['discount_balance_2025.pdf', 'top'],
+    ['leumi_balance_2025.pdf', 'top'],
+  ],
+  'orient_left_one.pdf': [['altshuler_study_fund_2025.pdf', 'left']],
+  'orient_right_one.pdf': [['discount_balance_2025.pdf', 'right']],
+  'orient_left_three.pdf': [
+    ['leumi_balance_2025.pdf', 'left'],
+    ['altshuler_study_fund_2025.pdf', 'left'],
+    ['menora_pension_2025.pdf', 'left'],
+  ],
+  'orient_right_three.pdf': [
+    ['menora_pension_2025.pdf', 'right'],
+    ['discount_balance_2025.pdf', 'right'],
+    ['leumi_balance_2025.pdf', 'right'],
+  ],
+  'orient_bottom_two.pdf': [
+    ['leumi_balance_2025.pdf', 'bottom'],
+    ['altshuler_study_fund_2025.pdf', 'bottom'],
+  ],
+  'orient_one_page_upside_down.pdf': [
+    ['leumi_balance_2025.pdf', 'top'],
+    ['discount_balance_2025.pdf', 'top'],
+    ['altshuler_study_fund_2025.pdf', 'bottom'],
+    ['menora_pension_2025.pdf', 'top'],
+  ],
+  'orient_mixed.pdf': [
+    ['cover_letter.pdf', 'top'],
+    ['leumi_balance_2025.pdf', 'left'],
+    ['menora_pension_2025.pdf', 'right'],
+  ],
+};
+
+/** A4 in PDF points, and the same page in CSS pixels (96 per inch) for the picture. */
+const A4 = { width: 595, height: 842 };
+const A4_PIXELS = { width: 794, height: 1123 };
+
+/** A picture of the first page of a document, as headless Chrome draws its HTML. */
+function pagePicture(tmpDir: string, name: string): Buffer {
+  const html = DOCS[name];
+  if (html === undefined) throw new Error(`page scan: no document named ${name}`);
+  const htmlPath = path.join(tmpDir, name.replace(/\.pdf$/, '.scan.html'));
+  const pngPath = path.join(tmpDir, name.replace(/\.pdf$/, '.scan.png'));
+  fs.writeFileSync(htmlPath, html);
+  execFileSync(
+    CHROME,
+    ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=2', `--window-size=${A4_PIXELS.width},${A4_PIXELS.height}`, `--screenshot=${pngPath}`, pathToFileURL(htmlPath).href],
+    { stdio: 'ignore' },
+  );
+  return fs.readFileSync(pngPath);
+}
+
+/**
+ * One PDF per entry of PAGE_SCANS. A page on its side is a landscape page with
+ * the picture drawn turned, so the file has no rotation number to read: the
+ * direction is only in what the page shows.
+ */
+async function buildPageScans(tmpDir: string): Promise<void> {
+  const pictures = new Map<string, Buffer>();
+  for (const [name, pages] of Object.entries(PAGE_SCANS)) {
+    const scan = await PDFDocument.create();
+    for (const [source, side] of pages) {
+      if (!pictures.has(source)) pictures.set(source, pagePicture(tmpDir, source));
+      const picture = await scan.embedPng(pictures.get(source)!);
+      const sideways = side === 'left' || side === 'right';
+      const page = scan.addPage(sideways ? [A4.height, A4.width] : [A4.width, A4.height]);
+      // drawImage turns the picture counter-clockwise around its bottom-left corner.
+      const place = {
+        top: { x: 0, y: 0, turn: 0 },
+        left: { x: A4.height, y: 0, turn: 90 },
+        bottom: { x: A4.width, y: A4.height, turn: 180 },
+        right: { x: 0, y: A4.width, turn: -90 },
+      }[side];
+      page.drawImage(picture, { x: place.x, y: place.y, width: A4.width, height: A4.height, rotate: degrees(place.turn) });
+    }
+    fs.writeFileSync(path.join(OUT, name), await scan.save());
+    console.log(`${name}: ${pages.map(([source, side]) => `${source} (${side})`).join(' + ')} · ${fs.statSync(path.join(OUT, name)).size} bytes`);
+  }
+}
+
 async function buildSheets(): Promise<void> {
   for (const [name, { sheet, rows }] of Object.entries(SHEETS)) {
     const wb = new ExcelJS.Workbook();
@@ -1321,7 +1417,8 @@ async function buildScans(): Promise<void> {
 }
 
 fs.mkdirSync(OUT, { recursive: true });
-await buildSheets();
+// `--page-scans-only` (below) leaves every other file as it is, the spreadsheets too.
+if (!process.argv.includes('--page-scans-only')) await buildSheets();
 // `--sheets-only`: just the spreadsheet fixtures, without re-rendering every PDF.
 if (process.argv.includes('--sheets-only')) process.exit(0);
 if (!fs.existsSync(CHROME)) {
@@ -1330,21 +1427,24 @@ if (!fs.existsSync(CHROME)) {
 }
 // `--only=a.pdf,b.pdf`: build just the named PDFs, so the other files keep their bytes.
 const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length).split(',') ?? null;
+// `--page-scans-only`: just the scanned files of the page_orientation stage, so every other PDF keeps its bytes.
+const PAGE_SCANS_ONLY = process.argv.includes('--page-scans-only');
 const tmp = fs.mkdtempSync(path.join(OUT, '.tmp-'));
 try {
   for (const [name, html] of Object.entries(DOCS)) {
-    if (ONLY && !ONLY.includes(name)) continue;
+    if (PAGE_SCANS_ONLY || (ONLY && !ONLY.includes(name))) continue;
     const htmlPath = path.join(tmp, name.replace(/\.pdf$/, '.html'));
     const pdfPath = path.join(OUT, name);
     fs.writeFileSync(htmlPath, html);
     execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--no-pdf-header-footer', `--print-to-pdf=${pdfPath}`, pathToFileURL(htmlPath).href], { stdio: 'ignore' });
     console.log(`${name}: ${fs.statSync(pdfPath).size} bytes`);
   }
-  if (!ONLY) await buildScans();
+  if (!ONLY && !PAGE_SCANS_ONLY) await buildScans();
+  if (!ONLY) await buildPageScans(tmp);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
-for (const real of ONLY ? [] : ['hapoalim.pdf', 'peper.pdf']) {
+for (const real of ONLY || PAGE_SCANS_ONLY ? [] : ['hapoalim.pdf', 'peper.pdf']) {
   const src = path.join(REAL_DOCS_DIR, real);
   if (fs.existsSync(src)) {
     fs.copyFileSync(src, path.join(OUT, real));

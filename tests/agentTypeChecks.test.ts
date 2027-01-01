@@ -36,6 +36,7 @@ describe('describeAgentTypeChecks', () => {
         ['questionnaire_schema_mapping', 'validate_form_resolutions'],
         ['planner', 'validate_message'],
         ['message_judge', 'validate_message_judge'],
+        ['page_orientation', 'validate_page_orientation'],
         ['file_splitting', 'validate_file_split'],
         ['file_classification', 'validate_classification'],
         ['file_content_extraction', 'verify_extraction'],
@@ -44,7 +45,7 @@ describe('describeAgentTypeChecks', () => {
     // The annual report agent does not run the questionnaire mapping stage.
     assert.deepEqual(
       annual.groups.map((g) => g.stage),
-      ['injection_detection_llm', 'planner', 'message_judge', 'file_splitting', 'file_classification', 'file_content_extraction'],
+      ['injection_detection_llm', 'planner', 'message_judge', 'page_orientation', 'file_splitting', 'file_classification', 'file_content_extraction'],
     );
     for (const g of [...capital.groups, ...annual.groups]) {
       assert.match(g.stageName, /[\u0590-\u05FF]/, g.stage);

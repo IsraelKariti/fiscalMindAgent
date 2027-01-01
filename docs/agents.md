@@ -2638,7 +2638,7 @@ Tests for the pure helpers live in `tests/` (`npm test`, node:test via tsx).
   `LlmCallLogContext` (fire-and-forget; logging never fails the call). **Every
   new LLM call site should pass a `LlmCallLogContext` to `generateWithRetry`**
   alongside the existing `llmUsage.add` obligation (today wired: the
-  the agent's seven sites — `planner`, `message_judge`, `questionnaire_schema_mapping`, `injection_detection_llm`, `file_splitting`, `file_classification`, `file_content_extraction`).
+  the agent's eight sites — `planner`, `message_judge`, `questionnaire_schema_mapping`, `injection_detection_llm`, `page_orientation`, `file_splitting`, `file_classification`, `file_content_extraction`).
   Like `audit_events`, `llm_calls` has no FKs — call history outlives clients.
 - **Audit trail + anomaly detection** (migrations 031-032): `audit_events` is
   the per-action forensic record — one row per outbound email/WhatsApp,
@@ -2716,7 +2716,9 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   note), `validate_injection_scan` (`clean_without_evidence` |
   `hit_has_evidence` + `evidence_verbatim` when the text was readable),
   `validate_form_resolutions` (one check per proposed catalog type key, drop
-  reason as note), `validate_file_split` (`document_count_within_cap`, then
+  reason as note), `validate_page_orientation` (`turned_pages_inside_file`,
+  then `turned_pages_listed_once` — a failed check ends the list),
+  `validate_file_split` (`document_count_within_cap`, then
   `ranges_inside_file`, `ranges_ordered_no_overlap`, `all_pages_covered` — a
   failed check ends the list), `validate_classification` (`matched_id_known`,
   `matched_type_agrees`, then `not_injection_suspected` / `legible` — the
@@ -2785,7 +2787,8 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   local database). Locally, `npm run step -- "<link-or-id>"`
   (`scripts/showStep.ts`) prints the row as JSON.
   A step about a received file (audit target `document_file`:
-  `validate_classification`, `validate_file_split`,
+  `validate_classification`, `validate_page_orientation`, `file.pages_turned`,
+  `validate_file_split`,
   `injection.cycle_suppressed`, `email.document_sent`; or audit target
   `client_document` with the file in `detail.fileId`: `verify_extraction`,
   `document.verified`, `document.verification_failed` after a failed check,
@@ -2868,8 +2871,28 @@ Ported from the standalone sibling DoC agent (`projects/salesforce-agent`):
   or CSV rendered to tab-separated text by `shared/spreadsheetText.ts`,
   openspec `spreadsheet-files`; an unreadable spreadsheet is marked
   `failed`) → the three injection layers on
-  the whole file → for a PDF whose page count (read by code,
-  `pdfPages.ts` — the only module importing `pdf-lib`) is 2 or more, the
+  the whole file → for a scanned PDF (a PDF that holds no font, so it has no
+  text layer: `pdfPages.ts` · `readPdfFacts`), whatever its number of pages,
+  the `page_orientation` stage (`pageOrientation.ts`: "which pages are not
+  upright, and on which side of the page is the top of the text" — `left`,
+  `right` or `bottom`; the answer is page numbers and values of that list) →
+  the `validate_page_orientation` gate (`pageOrientationRules.ts`: every
+  listed page is a page of the file, and no page is listed twice; audited on
+  the file) → when the accepted list is not empty, code turns those pages
+  (`uprightPdf.ts`: the rotation number of the page, so the content keeps its
+  quality), stores the upright copy next to the received file
+  (`<blob key>.upright.pdf`) and points the row to it: `blob_key`,
+  `size_bytes` and `sha256` describe the copy, and `original_blob_key`
+  (migration 122) keeps where the file as the client sent it is stored. One
+  `file.pages_turned` step row says which pages were turned and how far, or
+  that the turn failed (`cannot_turn`, `store_failed`). Every later reader —
+  the split, the classifier, the document check, the file viewers, the
+  downloads — follows `blob_key`, so it gets upright pages with no code of its
+  own. A file is turned at most once (a row with `original_blob_key` skips the
+  stage), any failure of the stage leaves the file as received, and only a
+  held provider makes the file wait (openspec `upright-scanned-pages`; the
+  flow with its side effects injected is `uprightFileCore.ts`) → for a PDF
+  whose page count (read by code, `pdfPages.ts`) is 2 or more, the
   `file_splitting` stage (`splitFile.ts`: "which pages form each document";
   the answer is page numbers plus an audit-only `kind`) → the
   `validate_file_split` gate (`splitFileRules.ts`: 1..20 documents, every

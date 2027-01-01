@@ -151,6 +151,25 @@ test('a split file: the original holds its own rows and one block per part', () 
   ]);
 });
 
+test('a turned scan: the call of the page orientation stage, its check and the turn step sit in the block of the file, in order', () => {
+  // openspec `upright-scanned-pages`: the three rows recorded the file, so they join its block like the rows of every other stage.
+  const rows = [
+    step(1, 'injection_detection_regex', SCAN),
+    call(2, 'page_orientation', SCAN),
+    step(3, 'validate_page_orientation', SCAN),
+    step(4, 'file.pages_turned', SCAN),
+    call(5, 'file_splitting', SCAN),
+    step(6, 'validate_file_split', SCAN),
+    call(7, 'file_classification', PART_A),
+    step(8, 'validate_classification', PART_A),
+  ];
+  assert.deepEqual(shape(groupByFile(rows, FILES)), [
+    '[03: step:injection_detection_regex, call:page_orientation, step:validate_page_orientation, step:file.pages_turned, ' +
+      'call:file_splitting, step:validate_file_split, ' +
+      '[04: call:file_classification, step:validate_classification]]',
+  ]);
+});
+
 test('an original with no shown row still gets a block that holds its parts', () => {
   const grouped = groupByFile([message(0, 'm1'), call(4, 'file_classification', PART_B)], FILES);
   assert.deepEqual(shape(grouped), ['message', '[03: [05: call:file_classification]]']);

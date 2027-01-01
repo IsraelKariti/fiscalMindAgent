@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { PDFDocument } from 'pdf-lib';
-import { cutPdf, cutPdfPages, readPdfPageCount } from '../src/agents/declarationOfCapital/pdfPages.js';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { cutPdf, cutPdfPages, readPdfFacts, readPdfPageCount } from '../src/agents/declarationOfCapital/pdfPages.js';
 import { isOneRun, pageRunsText } from '../src/agents/declarationOfCapital/pageRuns.js';
 
 /** A PDF whose page N is (100 + N) points wide, so a cut page can be told apart by its width. */
@@ -15,6 +15,21 @@ async function pageWidths(bytes: Buffer): Promise<number[]> {
   const pdf = await PDFDocument.load(bytes);
   return pdf.getPages().map((p) => p.getWidth());
 }
+
+test('a PDF with no font is a scan: its page count, and no text layer', async () => {
+  assert.deepEqual(await readPdfFacts(await pdfWithPages(3)), { pageCount: 3, hasFonts: false });
+});
+
+test('a PDF that draws text holds a font, also when only one page has text', async () => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage([595, 842]);
+  pdf.addPage([595, 842]).drawText('Balance certificate', { x: 50, y: 780, size: 14, font: await pdf.embedFont(StandardFonts.Helvetica) });
+  assert.deepEqual(await readPdfFacts(Buffer.from(await pdf.save())), { pageCount: 2, hasFonts: true });
+});
+
+test('a PDF that cannot be opened throws', async () => {
+  await assert.rejects(readPdfFacts(Buffer.from('%PDF-1.7 damaged')));
+});
 
 test('reads the page count of a PDF', async () => {
   assert.equal(await readPdfPageCount(await pdfWithPages(5)), 5);

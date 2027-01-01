@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Client } from '../api';
 import { advisorKeyOf, advisorOptionsOf, clientDotClass, clientDotState, clientMatchesQuery, contactLabel, countByDotColor, displayClientName, dotColorOf, formatTimestamp, formatUsd, isAdvisedBy, isAssignedTo, isDeclined, isOverdueStopped, type AdvisorChoice, type DotFilter } from '../format';
 import { dotTitle, useT } from '../i18n';
 import { useViewer } from '../agents/ApiContext';
 import { Gate } from '../agents/Gate';
 import { Dropdown } from './Dropdown';
+import { scrollTopToShowRow } from './rowIntoView';
 
 /**
  * Admin roster cost (openspec `admin-roster-cost`): the shared formatter prints
@@ -211,6 +212,34 @@ export function Sidebar({
       (client) => (statusFilter === 'all' || dotColorOf(dotStateOf(client)) === statusFilter) && clientMatchesQuery(client, clientQuery),
     );
   }, [baseClients, clientQuery, statusFilter]);
+  // The row of the open client is shown when the client is opened (openspec
+  // `client-list-order`): a press on a row, a client link, a pasted address, a
+  // refresh. The list moves once per opened client, at the moment its row is
+  // in the shown list; `shownForRef` holds the client it last moved for. So a
+  // new order of the list, and a scroll of the person, leave the list in place.
+  const listRef = useRef<HTMLUListElement>(null);
+  const openRowRef = useRef<HTMLLIElement>(null);
+  const shownForRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!selectedClientId) {
+      shownForRef.current = null;
+      return;
+    }
+    if (shownForRef.current === selectedClientId) return;
+    const list = listRef.current;
+    const row = openRowRef.current;
+    // No row: a filter removed it, or the list is not loaded yet. Wait for it.
+    if (!list || !row || list.clientHeight === 0) return;
+    const listBox = list.getBoundingClientRect();
+    const rowBox = row.getBoundingClientRect();
+    const target = scrollTopToShowRow(
+      { scrollTop: list.scrollTop, height: list.clientHeight },
+      { top: rowBox.top - listBox.top - list.clientTop + list.scrollTop, height: rowBox.height },
+    );
+    // Only the list moves: `scrollIntoView` would also scroll what is around the app (the monday embed).
+    if (target !== null) list.scrollTop = target;
+    shownForRef.current = selectedClientId;
+  }, [selectedClientId, visibleClients]);
   const STATUS_BUTTONS: { key: DotFilter; dot: string | null }[] = [
     { key: 'all', dot: null },
     { key: 'blue', dot: 'in-progress' },
@@ -316,11 +345,11 @@ export function Sidebar({
           </Gate>
         )}
         <Gate permission="see.clients" kind="place" shownAlways>
-        <ul className="client-list">
+        <ul className="client-list" ref={listRef}>
           {visibleClients.map((client) => {
             const dot = dotFor(client);
             return (
-              <li key={client.id} className="client-row">
+              <li key={client.id} className="client-row" ref={client.id === selectedClientId ? openRowRef : undefined}>
                 <button
                   className={`client-item ${client.id === selectedClientId ? 'selected' : ''}${client.isTest ? ' client-item-test' : ''}`}
                   onClick={() => onSelectClient(client.id)}

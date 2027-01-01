@@ -165,6 +165,10 @@ export function App() {
   // by itself and moves to the conversation; the workspace router would rewrite
   // the hash, so it is handled before it. Anyone else falls through: for him the
   // address is one the app does not know.
+  // The page is drawn in place of the workspace, so the workspace is built anew
+  // after a client link and the filters of its client list start cleared
+  // (openspec `client-list-order`: a client link opens the list with no filter).
+  // Do not keep the workspace on the screen under this page.
   if (anyAdmin && !ownSide && isClientHash(hash))
     return (
       <>

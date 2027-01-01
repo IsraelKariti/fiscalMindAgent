@@ -1641,6 +1641,18 @@ the person, like every view-as start. So nothing in the app opens a client link
 by itself: it is opened by a press of the person (a dashboard row,
 `docs/dashboards.md` "Opening a conversation"), or pasted by him.
 
+The sidebar list shows the row of the open client when a client is opened
+(openspec `client-list-order`): a press on a row, a client link, a pasted
+address, a refresh. `Sidebar.tsx` sets the `scrollTop` of the list once per
+opened client, from `scrollTopToShowRow` (`web/src/components/rowIntoView.ts`):
+a row that is not fully visible goes to the middle, a fully visible row moves
+nothing. A new order of the list and a scroll of the person do not move it.
+After a client link the list has no filter: `App.tsx` draws `ClientLinkPage`
+in place of the workspace, so `Workspace` and `Sidebar` are built anew and
+their filters (search, color button, tax advisor picker, questions button,
+deleted-clients switch) start cleared. Keep it that way: the workspace never
+stays on the screen under the client link page.
+
 ### Staff viewers (employees who may drive conversations)
 
 An accountant lists employee email addresses in Settings → "צוות"

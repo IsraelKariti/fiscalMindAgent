@@ -6,7 +6,8 @@ import { useSample } from '../../sample/sampleContext';
 import { ConfirmModal } from '../ConfirmModal';
 import { CopyButton } from '../CopyButton';
 import { DashboardFacts } from './AdminDashboards';
-import { createDashboardBridge } from './dashboardBridge';
+import { clientLinkOf } from '../clientLink';
+import { createDashboardBridge, mayOpenClientNow, openClientReply, openClientRequest } from './dashboardBridge';
 import { routeHash } from './routePaths';
 
 /**
@@ -24,14 +25,23 @@ import { routeHash } from './routePaths';
  * of the app. The frame of this screen holds a wrapper page of the server, and
  * the wrapper holds the sandboxed page of the dashboard (see
  * src/api/dashboardsAdmin.ts). The page has no network. The one thing it can
- * ask of this screen is the rows of a data page for analysis: a message, which
+ * get of this screen is the rows of a data page for analysis: a message, which
  * the bridge below answers with the permissions of the person who is looking.
+ *
+ * The one other thing it can ask is to open the conversation of a client, by
+ * the client id. This screen then opens the client link (clientLink.ts) in a
+ * new tab, only right after a press of the person inside the dashboard, and
+ * tells the dashboard nothing about the client. The tab is a page of the app:
+ * what the person sees there is decided there, by his own permissions.
  *
  * One bridge lives as long as one mounting of the screen. It reads each
  * question from the server once, so the numbers of an open dashboard never
  * change by themselves: a refresh of the page, or opening the dashboard again,
  * reads them again.
  */
+/** The events after which the browser says "the person pressed a moment ago". Heard on this screen only, never from inside the dashboard. */
+const SCREEN_PRESS_EVENTS = ['keydown', 'mousedown', 'pointerdown', 'pointerup', 'touchend'] as const;
+
 export function AdminDashboardView({ id, onBack }: { id: string; onBack: () => void }) {
   const { t } = useT();
   const sample = useSample();
@@ -62,6 +72,16 @@ export function AdminDashboardView({ id, onBack }: { id: string; onBack: () => v
     if (sample) return;
     setReadAt(null);
     const bridge = createDashboardBridge(api.adminReadDataPageForDashboard, () => setReadAt(new Date()));
+    // When this screen last opened a tab for the dashboard: one press opens at most one.
+    let lastOpenAt: number | null = null;
+    // When the person last pressed on this screen itself. A press inside the dashboard never reaches these
+    // listeners (it is another page), so it is told apart from a press here. The press that opened the
+    // dashboard counts: a dashboard cannot open a tab when it loads.
+    let screenPressAt: number | null = navigator.userActivation?.isActive === true ? Date.now() : null;
+    const onScreenPress = () => {
+      screenPressAt = Date.now();
+    };
+    for (const name of SCREEN_PRESS_EVENTS) window.addEventListener(name, onScreenPress, true);
     const onMessage = (event: MessageEvent) => {
       // Only the dashboard this screen shows is answered: the page inside the wrapper of the frame.
       // The origin of that page is opaque ("null"), so the window is the check, not the origin.
@@ -74,12 +94,37 @@ export function AdminDashboardView({ id, onBack }: { id: string; onBack: () => v
         page = null;
       }
       if (!page || event.source !== page) return;
+      const target = page;
+      const open = openClientRequest(event.data);
+      if (open) {
+        if ('code' in open) {
+          target.postMessage(openClientReply(open.id, { ok: false, code: open.code }), '*');
+          return;
+        }
+        // A press inside the dashboard makes the browser report a press to the pages that hold it, so this
+        // window sees it. A browser that cannot say whether the person pressed opens nothing.
+        const pressed = navigator.userActivation?.isActive === true;
+        const now = Date.now();
+        const since = (at: number | null): number | null => (at === null ? null : now - at);
+        if (!mayOpenClientNow({ pressed, sinceScreenPressMs: since(screenPressAt), sinceLastOpenMs: since(lastOpenAt) })) {
+          target.postMessage(openClientReply(open.id, { ok: false, code: 'no_press' }), '*');
+          return;
+        }
+        lastOpenAt = now;
+        // No handle to the new tab is kept, and the new tab gets none to this one.
+        window.open(clientLinkOf(open.clientId, window.location.origin), '_blank', 'noopener,noreferrer');
+        target.postMessage(openClientReply(open.id, { ok: true }), '*');
+        return;
+      }
       const pending = bridge.answer(event.data);
       if (!pending) return;
-      void pending.then((reply) => page.postMessage(reply, '*'));
+      void pending.then((reply) => target.postMessage(reply, '*'));
     };
     window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      for (const name of SCREEN_PRESS_EVENTS) window.removeEventListener(name, onScreenPress, true);
+    };
   }, [id, sample]);
 
   const remove = () => {

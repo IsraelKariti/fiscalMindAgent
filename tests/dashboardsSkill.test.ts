@@ -6,7 +6,19 @@ import { MAX_LIMIT } from '../src/api/analysisData/paging.js';
 import { NO_PERMISSION_ERROR } from '../src/api/permissions/access.js';
 import { MAX_TITLE_LENGTH } from '../src/dashboards/readHead.js';
 import { PUSH_TICKET_TTL_MS } from '../src/dashboards/pushTicket.js';
-import { BRIDGE_CODES, BRIDGE_VERSION, DATA_REPLY, DATA_REQUEST, FILTER_NAMES, MAX_READS } from '../web/src/components/admin/dashboardBridge.js';
+import {
+  BRIDGE_CODES,
+  BRIDGE_VERSION,
+  DATA_REPLY,
+  DATA_REQUEST,
+  FILTER_NAMES,
+  MAX_READS,
+  OPEN_CLIENT_CODES,
+  OPEN_CLIENT_REPLY,
+  OPEN_CLIENT_REQUEST,
+  openClientReply,
+  openClientRequest,
+} from '../web/src/components/admin/dashboardBridge.js';
 
 // The skill a person gives to Claude Code so it can build a dashboard and push
 // it (openspec `admin-dashboards`, "A skill teaches Claude Code to build and
@@ -33,6 +45,45 @@ export function skillScript(): string {
   const found = /```html\n<script>\n([\s\S]*?)<\/script>\n```/.exec(body);
   assert.ok(found, 'the skill holds the script of the live numbers');
   return found[1]!;
+}
+
+/** The second script of the skill: the one that asks the screen to open the conversation of a client. */
+export function skillOpenScript(): string {
+  const found = [...body.matchAll(/```html\n<script>\n([\s\S]*?)<\/script>\n```/g)].map((m) => m[1]!).find((block) => block.includes('function fmOpenClient('));
+  assert.ok(found, 'the skill holds the script that opens the conversation of a client');
+  return found;
+}
+
+/**
+ * Runs the open script of the skill against a stub of the screen. `screen` is
+ * what the stub does with a request of the dashboard: the reply it sends back
+ * (`answer`), or nothing. `atDisk` = the file is opened from the disk, so it has no screen.
+ */
+function runOpenScript(options: { atDisk?: boolean } = {}) {
+  const sent: unknown[] = [];
+  const timers: (() => void)[] = [];
+  let cleared = 0;
+  const listeners = new Set<(event: { source: unknown; data: unknown }) => void>();
+  const top = { postMessage: (message: unknown) => void sent.push(message) };
+  const fakeWindow: Record<string, unknown> = {
+    addEventListener: (_name: string, listener: (event: { source: unknown; data: unknown }) => void) => void listeners.add(listener),
+    removeEventListener: (_name: string, listener: (event: { source: unknown; data: unknown }) => void) => void listeners.delete(listener),
+  };
+  fakeWindow.top = options.atDisk ? fakeWindow : top;
+  const setTimer = (run: () => void) => timers.push(run);
+  const clearTimer = () => void (cleared += 1);
+  const fmOpenClient = new Function('window', 'setTimeout', 'clearTimeout', `${skillOpenScript()}\nreturn fmOpenClient;`)(fakeWindow, setTimer, clearTimer) as (clientId: unknown) => Promise<boolean>;
+  return {
+    fmOpenClient,
+    sent,
+    top,
+    listening: () => listeners.size,
+    cleared: () => cleared,
+    /** The screen, or another window, sends a message to the dashboard. */
+    deliver: (source: unknown, data: unknown) => [...listeners].forEach((listener) => listener({ source, data })),
+    /** The wait of the helper ends with no answer. */
+    endWait: () => timers.forEach((run) => run()),
+  };
 }
 
 describe('the skill of the dashboards', () => {
@@ -106,10 +157,11 @@ describe('the skill of the dashboards', () => {
     assert.ok(body.includes(`Status \`403\` with code \`${NO_PERMISSION_ERROR.code}\``));
 
     const named = new Set([...body.matchAll(/`([a-z]+_[a-z_]+)`/g)].map((m) => m[1]!));
-    const known = new Set<string>([...pushCodes.map((c) => c.code), ...BRIDGE_CODES]);
+    const known = new Set<string>([...pushCodes.map((c) => c.code), ...BRIDGE_CODES, ...OPEN_CLIENT_CODES]);
     for (const code of named) assert.ok(known.has(code), `the skill names the code ${code}, which nothing sends`);
     // `failed` has no underscore, so each code of the screen is looked for by its own name.
     for (const code of BRIDGE_CODES) assert.ok(body.includes(`\`${code}\``), `the skill does not say what ${code} means`);
+    for (const code of OPEN_CLIENT_CODES) assert.ok(body.includes(`For the code \`${code}\``) || body.includes(`For \`${code}\``), `the skill does not say what ${code} means for an open request`);
   });
 
   it('says that a person changes only a dashboard he created, and offers a copy for the dashboard of another person', () => {
@@ -138,6 +190,78 @@ describe('the skill of the dashboards', () => {
     for (const banned of [/\bfetch\(/, /XMLHttpRequest/, /\beval\(/, /new Function/, /setInterval/, /setTimeout/, /localStorage/, /document\.cookie/]) assert.equal(banned.test(script), false, String(banned));
     // It parses as JavaScript.
     assert.doesNotThrow(() => new Function(script));
+  });
+
+  it('holds the script that opens the conversation of a client, and it speaks the messages of the screen', () => {
+    const script = skillOpenScript();
+    assert.notEqual(script, skillScript());
+    assert.ok(body.indexOf('function fmOpenClient(') > body.indexOf('function fmAllRows('), 'the open script comes after the script of the live numbers');
+    assert.ok(script.includes(`type: '${OPEN_CLIENT_REQUEST}', version: ${BRIDGE_VERSION}, id: id, clientId: clientId`));
+    assert.ok(script.includes(`reply.type !== '${OPEN_CLIENT_REPLY}'`));
+    assert.ok(script.includes('event.source !== window.top'), 'the dashboard reads a reply of its screen only');
+    // It opens nothing itself and reads nothing: the screen opens the tab.
+    for (const banned of [/\bfetch\(/, /XMLHttpRequest/, /\beval\(/, /new Function/, /setInterval/, /localStorage/, /document\.cookie/, /window\.open/, /location/, /href/]) assert.equal(banned.test(script), false, String(banned));
+    // One timer: the wait for the answer. It sends nothing again.
+    assert.equal([...script.matchAll(/setTimeout/g)].length, 1);
+    assert.equal([...script.matchAll(/postMessage\(/g)].length, 1);
+    assert.doesNotThrow(() => new Function(script));
+  });
+
+  it('sends a request the screen takes, and gives the answer of the screen', async () => {
+    const clientId = ['3fc3a3c6', '0c0b', '4721', 'ba3b', '45126f978a9d'].join('-');
+    // The screen opened the tab.
+    const opened = runOpenScript();
+    const first = opened.fmOpenClient(clientId);
+    assert.equal(opened.sent.length, 1);
+    const asked = openClientRequest(opened.sent[0]);
+    assert.ok(asked && 'clientId' in asked, 'the screen takes the request of the skill');
+    assert.equal(asked.clientId, clientId);
+    // A message of another window, and a reply to another request, are not the answer.
+    opened.deliver({}, openClientReply(asked.id, { ok: true }));
+    opened.deliver(opened.top, openClientReply('another', { ok: true }));
+    assert.equal(opened.listening(), 1);
+    opened.deliver(opened.top, openClientReply(asked.id, { ok: true }));
+    assert.equal(await first, true);
+    assert.equal(opened.listening(), 0);
+    assert.equal(opened.cleared(), 1);
+
+    // The screen refused: the code reaches the dashboard.
+    for (const code of OPEN_CLIENT_CODES) {
+      const refused = runOpenScript();
+      const pending = refused.fmOpenClient(code === 'bad_parameter' ? 'not-an-id' : clientId);
+      const request = refused.sent[0] as { id: string };
+      refused.deliver(refused.top, openClientReply(request.id, { ok: false, code }));
+      await assert.rejects(pending, (refusal: { code: string }) => refusal.code === code);
+    }
+  });
+
+  it('gives up when the screen does not answer, and does nothing when the file is opened from the disk', async () => {
+    const silent = runOpenScript();
+    const pending = silent.fmOpenClient('any');
+    silent.endWait();
+    await assert.rejects(pending, (refusal: { code: string }) => refusal.code === 'failed');
+    assert.equal(silent.listening(), 0);
+    // A late answer changes nothing, and the wait ends once.
+    silent.endWait();
+
+    const atDisk = runOpenScript({ atDisk: true });
+    assert.equal(await atDisk.fmOpenClient('any'), false);
+    assert.equal(atDisk.sent.length, 0);
+    assert.equal(atDisk.listening(), 0);
+  });
+
+  it('tells the rules of a list of clients', () => {
+    for (const rule of [
+      /Client ids only/,
+      /A real `<button>` per row/,
+      /Call the helper directly in the click handler/,
+      /a link inside a dashboard opens nothing/,
+      /only right after a press inside the dashboard/,
+      /not even whether the client exists/,
+      /Opened from the disk, the helper opens nothing/,
+    ]) {
+      assert.match(body, rule);
+    }
   });
 
   it('names the filters the screen passes on, and no data page and no column', () => {

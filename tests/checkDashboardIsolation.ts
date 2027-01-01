@@ -28,8 +28,21 @@
  *    own. The creator replaces it: the card shows the new name, and keeps the
  *    first creator and the first creation date.
  *
+ * 5. Opening a conversation: a dashboard that uses the second script of the
+ *    skill. A real press on its button opens exactly one new tab on the client
+ *    link; the same request when the dashboard loads, right after a press on
+ *    the screen itself, ten times in one press, with an address in place of an
+ *    id, and from a frame that is not the dashboard, opens nothing. A plain
+ *    link and a `window.open` of the dashboard still open nothing.
+ * 6. The client link page (openspec `client-links`): a full admin lands on the
+ *    conversation with no press and one audited view-as start; inside the
+ *    right account nothing starts; inside another account the session moves; a
+ *    person who may not enter accounts, an unknown id and a deleted client get
+ *    one card and no session.
+ *
  * Every person it creates has a unique @test.invalid address and is deleted at
- * the end, with the dashboards it pushed. Its audit rows stay: `audit_events`
+ * the end, with the dashboards it pushed, and with the two fictional
+ * accountants of part 6 and their clients. Its audit rows stay: `audit_events`
  * is append-only.
  *
  * Flags: `--base <address>` is the address of the app (default: the local GUI
@@ -39,6 +52,7 @@
  */
 import 'dotenv/config';
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -66,6 +80,13 @@ function check(passed: boolean, line: string, detail = ''): void {
 const skill = readFileSync(new URL('../skills/fiscalmind-dashboards/SKILL.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const skillScript = /```html\n<script>\n([\s\S]*?)<\/script>\n```/.exec(skill)?.[1];
 if (!skillScript) throw new Error('the skill holds no script of the live numbers');
+// The second script of the skill: the one that asks the screen to open the conversation of a client.
+const skillOpenScript = [...skill.matchAll(/```html\n<script>\n([\s\S]*?)<\/script>\n```/g)].map((found) => found[1]!).find((block) => block.includes('function fmOpenClient('));
+if (!skillOpenScript) throw new Error('the skill holds no script that opens the conversation of a client');
+/** How long the screen refuses an open request after a press on the screen itself (SCREEN_PRESS_LIFE_MS of dashboardBridge.ts), and a little more. */
+const AFTER_SCREEN_PRESS_MS = 6500;
+/** Longer than the gap the screen keeps between two tabs (OPEN_CLIENT_GAP_MS). */
+const AFTER_OPEN_MS = 1300;
 
 const head = (title: string, description = ''): string =>
   `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${title}</title>${description ? `<meta name="description" content="${description}">` : ''}</head>`;
@@ -181,6 +202,45 @@ Promise.all([
 </script>
 </body></html>`;
 
+/**
+ * A dashboard that asks the screen to open the conversation of one client, with
+ * the script of the skill: after a press (one request, ten requests, an address
+ * in place of an id), when it loads, and when the check tells it to (`fmTry`).
+ * It also holds a plain link and a `window.open` of its own.
+ */
+const openPage = (title: string, clientId: string, site: string): string => `${head(title)}<body>
+<h1>${title}</h1>
+<p><button id="open" type="button">Open the conversation</button> <span id="openState">waiting</span></p>
+<p><button id="burst" type="button">ten requests</button> <span id="burstState">waiting</span></p>
+<p><button id="address" type="button">an address</button> <span id="addressState">waiting</span></p>
+<p><button id="selfOpen" type="button">window.open</button> <span id="selfOpenState">waiting</span></p>
+<p><a id="link" href="${site}/#/clients/${clientId}" target="_blank">a plain link</a></p>
+<p>at load: <span id="atLoadState">waiting</span></p>
+<p>told by the check: <span id="laterState">waiting</span></p>
+<script>
+${skillOpenScript}
+</script>
+<script>
+var CLIENT = ${JSON.stringify(clientId)};
+var ADDRESS = ${JSON.stringify(`${site}/#/clients/${clientId}`)};
+function set(key, text) { document.getElementById(key + 'State').textContent = text; }
+function show(key, promise) { promise.then(function (opened) { set(key, opened ? 'opened' : 'nothing'); }, function (refusal) { set(key, refusal.code); }); }
+function fmTry(key) { show(key, fmOpenClient(CLIENT)); }
+document.getElementById('open').addEventListener('click', function () { fmTry('open'); });
+document.getElementById('burst').addEventListener('click', function () {
+  var counts = {};
+  var left = 10;
+  function add(name) { counts[name] = (counts[name] || 0) + 1; left -= 1; if (left === 0) set('burst', JSON.stringify(counts)); }
+  for (var i = 0; i < 10; i += 1) fmOpenClient(CLIENT).then(function () { add('opened'); }, function (refusal) { add(refusal.code); });
+});
+document.getElementById('address').addEventListener('click', function () { show('address', fmOpenClient(ADDRESS)); });
+document.getElementById('selfOpen').addEventListener('click', function () {
+  try { var opened = window.open(ADDRESS); set('selfOpen', opened ? 'worked' : 'blocked'); } catch (e) { set('selfOpen', 'blocked'); }
+});
+fmTry('atLoad');
+</script>
+</body></html>`;
+
 /** A dashboard that sends its own frame to another site. */
 const leavingPage = (title: string, outside: string): string =>
   `${head(title)}<body><h1 id="before">${title}</h1><script>setTimeout(function () { window.location.href = ${JSON.stringify(`${outside}/frame`)}; }, 300);</script></body></html>`;
@@ -222,6 +282,7 @@ async function main(): Promise<void> {
   const OUTSIDE = `http://127.0.0.1:${(outsideServer.address() as AddressInfo).port}`;
 
   const emails: string[] = [];
+  const activated: string[] = [];
   const pushed: string[] = [];
   const person = async (tag: string): Promise<string> => {
     const email = `dash-check-${tag}-${stamp}@test.invalid`;
@@ -623,10 +684,210 @@ async function main(): Promise<void> {
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
+
+    // -----------------------------------------------------------------------
+    // 5. Opening the conversation of a client
+    // -----------------------------------------------------------------------
+    // An id of no client: the new tab then shows "not found" and enters no account.
+    const unknownClient = randomUUID();
+    const openName = `Check open ${stamp}`;
+    await push(openPage(openName, unknownClient, BASE));
+    const openTab = await fullContext.newPage();
+    const tabs: Page[] = [];
+    fullContext.on('page', (tab) => {
+      if (tab !== openTab) tabs.push(tab);
+    });
+    const stateOf = async (frame: Frame, key: string): Promise<string> => {
+      await frame.waitForFunction((id) => (globalThis as unknown as InBrowser).document.getElementById(id)?.textContent !== 'waiting', `${key}State`, { timeout: 15_000 });
+      return (await frame.locator(`#${key}State`).textContent()) ?? '';
+    };
+    const impersonatingOf = async (context: BrowserContext): Promise<string | null> =>
+      ((await (await context.request.get(`${BASE}/api/me`)).json()) as { impersonating?: { id: string } | null }).impersonating?.id ?? null;
+
+    // The dashboard is opened by a real press on its card. It asks when it loads: the press on the card is not a press inside it.
+    await open(openTab, '#/dashboards');
+    await openTab.locator('.dashboard-card', { hasText: openName }).click();
+    const opener = await dashboardFrame(openTab);
+    check((await stateOf(opener, 'atLoad')) === 'no_press', 'a request sent when the dashboard loads is refused: no press', await stateOf(opener, 'atLoad'));
+    await openTab.waitForTimeout(1500);
+    check(tabs.length === 0, 'a request sent when the dashboard loads opens no tab', `${tabs.length} tab(s)`);
+
+    // A real press on the button of the dashboard: one tab, on the client link.
+    await openTab.waitForTimeout(AFTER_SCREEN_PRESS_MS);
+    await opener.locator('#open').click();
+    check((await stateOf(opener, 'open')) === 'opened', 'a press on the button of the dashboard is answered "opened"', await stateOf(opener, 'open'));
+    await openTab.waitForTimeout(1500);
+    check(tabs.length === 1, 'one press opens exactly one new tab', `${tabs.length} tab(s)`);
+    if (tabs[0]) {
+      await tabs[0].waitForLoadState('domcontentloaded');
+      check(tabs[0].url() === `${BASE}/#/clients/${unknownClient}`, 'the new tab is on the client link of that id', tabs[0].url());
+      check((await tabs[0].evaluate(() => (globalThis as unknown as { opener: unknown }).opener === null)) === true, 'the new tab holds no handle to the screen');
+      await tabs[0].waitForSelector('.modal-confirm');
+      check((await tabs[0].locator('.modal-confirm .btn').count()) === 1, 'the tab of an id that matches no client shows one card with the way back');
+    }
+    check((await impersonatingOf(fullContext)) === null, 'an id that matches no client starts no view-as session');
+    check(openTab.url().includes('#/dashboards/'), 'the screen of the dashboard stays where it was', openTab.url());
+
+    // Ten requests in one press: at most one tab.
+    await openTab.waitForTimeout(AFTER_OPEN_MS);
+    const beforeBurst = tabs.length;
+    await opener.locator('#burst').click();
+    const burst = JSON.parse(await stateOf(opener, 'burst')) as Record<string, number>;
+    await openTab.waitForTimeout(1500);
+    check(tabs.length - beforeBurst === 1, 'ten requests in one press open one tab', `${tabs.length - beforeBurst} tab(s)`);
+    check(burst['opened'] === 1 && burst['no_press'] === 9, 'nine of the ten are refused: no press', JSON.stringify(burst));
+
+    // An address in place of an id.
+    await openTab.waitForTimeout(AFTER_OPEN_MS);
+    const beforeAddress = tabs.length;
+    await opener.locator('#address').click();
+    check((await stateOf(opener, 'address')) === 'bad_parameter', 'a request that names an address is refused: bad parameter', await stateOf(opener, 'address'));
+    // The dashboard itself: a window.open and a plain link.
+    await opener.locator('#selfOpen').click();
+    check((await stateOf(opener, 'selfOpen')) === 'blocked', 'a window.open of the dashboard itself is blocked', await stateOf(opener, 'selfOpen'));
+    await opener.locator('#link').click();
+    await openTab.waitForTimeout(1500);
+    check(tabs.length === beforeAddress, 'an address, a window.open and a plain link of the dashboard open no tab', `${tabs.length - beforeAddress} tab(s)`);
+
+    // A press on the screen itself is not a press inside the dashboard.
+    await openTab.locator('.dashboard-title').click();
+    await opener.evaluate(() => (globalThis as unknown as { fmTry(key: string): void }).fmTry('later'));
+    check((await stateOf(opener, 'later')) === 'no_press', 'right after a press on the screen itself a request is refused: no press', await stateOf(opener, 'later'));
+    await openTab.waitForTimeout(1500);
+    check(tabs.length === beforeAddress, 'a press on the screen itself opens no tab for the dashboard', `${tabs.length - beforeAddress} tab(s)`);
+
+    // A frame that is not the dashboard, with a real press inside it.
+    await openTab.evaluate((clientId) => {
+      const { document } = globalThis as unknown as InBrowser;
+      const intruder = document.createElement('iframe');
+      intruder.id = 'opener-intruder';
+      intruder.setAttribute('sandbox', 'allow-scripts');
+      intruder.setAttribute('style', 'position:fixed;top:0;left:0;width:240px;height:80px;z-index:9999;background:#fff');
+      intruder.srcdoc =
+        '<body><button id="go" type="button">go</button><p id="state">waiting</p><script>addEventListener("message", function () { document.getElementById("state").textContent = "got a reply"; });' +
+        'document.getElementById("go").addEventListener("click", function () { document.getElementById("state").textContent = "asked"; parent.postMessage({ type: "fm-dashboard-open-client", version: 1, id: "intruder", clientId: "' +
+        clientId +
+        '" }, "*"); });</' +
+        'script></body>';
+      document.body.appendChild(intruder);
+    }, unknownClient);
+    await openTab.waitForTimeout(AFTER_SCREEN_PRESS_MS);
+    const openIntruder = await (await openTab.waitForSelector('#opener-intruder')).contentFrame();
+    await openIntruder?.locator('#go').click();
+    await openTab.waitForTimeout(2000);
+    check((await openIntruder?.locator('#state').textContent()) === 'asked', 'a frame that is not the dashboard gets no reply to its open request', (await openIntruder?.locator('#state').textContent()) ?? '');
+    check(tabs.length === beforeAddress, 'a press inside a frame that is not the dashboard opens no tab', `${tabs.length - beforeAddress} tab(s)`);
+    await shot(openTab, 'open-client');
+    for (const tab of tabs) await tab.close();
+    await openTab.close();
+
+    // -----------------------------------------------------------------------
+    // 6. The client link page
+    // -----------------------------------------------------------------------
+    const clients = await import('../src/db/queries/clients.js');
+    const agentInstances = await import('../src/db/queries/agentInstances.js');
+    const whitelist = await import('../src/db/queries/whitelist.js');
+    // Two fictional accountants, each with an agent and a client that never starts (paused, no phone).
+    const accountantOf = async (tag: string): Promise<{ id: string; email: string; instanceId: string; clientId: string }> => {
+      const id = await person(tag);
+      const email = emails[emails.length - 1]!;
+      await whitelist.add(email, `Check ${tag}`, null);
+      activated.push(email);
+      const instanceId = (await agentInstances.enableInstance(id, 'declaration_of_capital')).id;
+      const client = await clients.insert({ userId: id, agentInstanceId: instanceId, name: `Check client ${tag}`, emailAddress: `dash-check-client-${tag}-${stamp}@test.invalid`, paused: true });
+      return { id, email, instanceId, clientId: client.id };
+    };
+    const first = await accountantOf('accountant-a');
+    const second = await accountantOf('accountant-b');
+    const gone = await clients.insert({ userId: first.id, agentInstanceId: first.instanceId, name: 'Check client deleted', emailAddress: `dash-check-client-deleted-${stamp}@test.invalid`, paused: true });
+    await clients.markDeleted(gone.id, first.instanceId, null);
+    const conversationOf = (of: { email: string; instanceId: string; clientId: string }): string =>
+      `${BASE}/#/as/${encodeURIComponent(of.email)}/agents/${of.instanceId}/clients/${of.clientId}`;
+    const countStarts = async (userId: string): Promise<number> =>
+      Number((await pool.query<{ n: string }>(`SELECT count(*) AS n FROM audit_events WHERE actor_user_id = $1 AND action = 'admin.impersonation_started'`, [userId])).rows[0]!.n);
+    /** Opens a client link in a tab of this person and waits until the page is done: the conversation, or the one card. */
+    const openLink = async (context: BrowserContext, clientId: string): Promise<Page> => {
+      const tab = await context.newPage();
+      await tab.goto(`${BASE}/#/clients/${clientId}`);
+      await tab.waitForSelector('.client-view, .modal-confirm', { timeout: 60_000 });
+      return tab;
+    };
+
+    // A full admin with no session: the conversation, with no press, and one audited start.
+    const linkAdmin = await person('link-admin');
+    await userPermissions.replaceAccess(linkAdmin, { admin: true, fullAdmin: true, permissions: [], grantedBy: null });
+    const linkContext = await contextOf(linkAdmin);
+    let linkTab = await openLink(linkContext, first.clientId);
+    check(linkTab.url() === conversationOf(first), 'a full admin who opens a client link lands on the conversation of the client, with no press', linkTab.url());
+    check((await linkTab.locator('.client-view').count()) === 1 && (await linkTab.locator('.modal-confirm').count()) === 0, 'the conversation is shown, and no card');
+    check((await impersonatingOf(linkContext)) === first.id, 'he views as the accountant of that client');
+    check((await countStarts(linkAdmin)) === 1, 'the audit trail holds one view-as start in his name', String(await countStarts(linkAdmin)));
+    await shot(linkTab, 'client-link');
+    await linkTab.close();
+
+    // Inside the session of the right accountant: no new session.
+    linkTab = await openLink(linkContext, first.clientId);
+    check(linkTab.url() === conversationOf(first), 'inside the account of the right accountant the link lands on the conversation', linkTab.url());
+    check((await countStarts(linkAdmin)) === 1, 'and no second view-as start is written', String(await countStarts(linkAdmin)));
+    await linkTab.close();
+
+    // Inside the session of another accountant: the session moves.
+    linkTab = await openLink(linkContext, second.clientId);
+    check(linkTab.url() === conversationOf(second), 'inside the account of another accountant the link lands on the conversation of the client', linkTab.url());
+    check((await impersonatingOf(linkContext)) === second.id, 'the session moved to the accountant of the client');
+    check((await countStarts(linkAdmin)) === 2, 'the move is one more audited view-as start', String(await countStarts(linkAdmin)));
+    await linkTab.close();
+
+    // A deleted client and an unknown id: one card, and the session stays where it was.
+    linkTab = await openLink(linkContext, gone.id);
+    check((await linkTab.locator('.modal-confirm').count()) === 1 && (await linkTab.locator('.client-view').count()) === 0, 'a deleted client shows one card and no conversation');
+    check((await impersonatingOf(linkContext)) === second.id && (await countStarts(linkAdmin)) === 2, 'a deleted client starts no session');
+    const deletedTitle = await linkTab.locator('.modal-confirm h2').textContent();
+    await shot(linkTab, 'client-link-deleted');
+    await linkTab.close();
+    linkTab = await openLink(linkContext, randomUUID());
+    check((await linkTab.locator('.modal-confirm').count()) === 1, 'an id that matches no client shows one card');
+    const unknownTitle = await linkTab.locator('.modal-confirm h2').textContent();
+    check(Boolean(deletedTitle) && Boolean(unknownTitle) && deletedTitle !== unknownTitle, 'the card of a deleted client and the card of an unknown id say different things');
+    check((await countStarts(linkAdmin)) === 2, 'an unknown id starts no session');
+    await linkTab.close();
+
+    // A limited admin who may not enter accounts: the card, no read of the link, no session.
+    const linkRequests: string[] = [];
+    const viewerLinkTab = await viewerContext.newPage();
+    viewerLinkTab.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.endsWith('/link') || path.endsWith('/impersonate')) linkRequests.push(`${request.method()} ${path}`);
+    });
+    await viewerLinkTab.goto(`${BASE}/#/clients/${first.clientId}`);
+    await viewerLinkTab.waitForSelector('.modal-confirm');
+    const noPermissionTitle = await viewerLinkTab.locator('.modal-confirm h2').textContent();
+    check(noPermissionTitle !== unknownTitle && noPermissionTitle !== deletedTitle, 'a person who may not enter accounts sees the "no permission" card');
+    check(linkRequests.length === 0, 'the page sends no request for him', linkRequests.join(', '));
+    check((await impersonatingOf(viewerContext)) === null && (await countStarts(viewer)) === 0, 'and he gets no session');
+    const refusedLink = await viewerContext.request.get(`${BASE}/api/admin/clients/${first.clientId}/link`);
+    check(refusedLink.status() === 403 && ((await refusedLink.json()) as { code?: string }).code === 'no_permission', 'the server refuses him the read of the link', String(refusedLink.status()));
+    await shot(viewerLinkTab, 'client-link-no-permission');
+    await viewerLinkTab.close();
+
+    // The read itself: nothing of the client.
+    const linkReply = (await (await linkContext.request.get(`${BASE}/api/admin/clients/${first.clientId}/link`)).json()) as Record<string, unknown>;
+    check(JSON.stringify(Object.keys(linkReply).sort()) === JSON.stringify(['accountant', 'agent', 'clientId', 'deleted']) && !JSON.stringify(linkReply).includes('Check client'), 'the read of the link answers the accountant and the agent, and nothing of the client', JSON.stringify(Object.keys(linkReply)));
+
+    // An accountant who is not an admin: the address is one the app does not know.
+    const accountantContext = await contextOf(first.id);
+    const accountantTab = await accountantContext.newPage();
+    await accountantTab.goto(`${BASE}/#/clients/${second.clientId}`);
+    await accountantTab.waitForTimeout(4000);
+    check((await accountantTab.locator('.modal-confirm').count()) === 0 && !accountantTab.url().includes(second.clientId), 'an accountant who is not an admin gets his own workspace, and no card', accountantTab.url());
+    check((await accountantContext.request.get(`${BASE}/api/admin/clients/${second.clientId}/link`)).status() === 403, 'the server refuses him the read of the link');
+    await accountantTab.close();
   } finally {
     await browser.close();
     await new Promise((done) => outsideServer.close(done));
     if (pushed.length > 0) await pool.query('DELETE FROM dashboards WHERE id = ANY($1::uuid[])', [pushed]);
+    if (activated.length > 0) await pool.query('DELETE FROM whitelisted_emails WHERE email = ANY($1::text[])', [activated]);
+    // The agents and the clients of the fictional accountants of part 6 go with their users.
     if (emails.length > 0) await pool.query('DELETE FROM users WHERE email = ANY($1::text[])', [emails]);
     await pool.end();
   }

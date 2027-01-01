@@ -2084,6 +2084,16 @@ const he = {
   stepNotFound: 'השלב לא נמצא',
   stepNotFoundHint: 'הקישור שגוי, או שהשלב לא קיים בסביבה הזו.',
   stepBackToApp: 'חזרה למערכת',
+  // The client link (#/clients/:id, openspec client-links): it enters the account of the accountant by itself.
+  clientLinkEntering: 'נכנס לחשבון של רואה החשבון ופותח את השיחה…',
+  clientLinkNotFound: 'הלקוח לא נמצא',
+  clientLinkNotFoundHint: 'הקישור שגוי, או שהלקוח לא קיים בסביבה הזו.',
+  clientLinkNoPermission: 'אין לך הרשאה לפתוח את השיחה',
+  clientLinkNoPermissionHint: 'פתיחת שיחה של לקוח דורשת הרשאה להיכנס לחשבון של רואה חשבון.',
+  clientLinkDeleted: 'הלקוח נמחק מהרשימה',
+  clientLinkDeletedHint: 'הקישור לא פותח שיחה של לקוח שנמחק.',
+  clientLinkEnterFailed: 'הכניסה לחשבון נכשלה',
+  clientLinkEnterFailedHint: 'לא ניתן היה להיכנס לחשבון של רואה החשבון של הלקוח הזה.',
   // The LLM call modal's copy buttons and the call-link "not found" card (mirror the step ones).
   callCopyLink: 'העתקת קישור',
   callCopyDetails: 'העתקת פרטים',

@@ -68,6 +68,28 @@ LLM call links (`<site>/#/llm-calls/<id>`) work the same way: read a local
 one with `npm run call -- "<link>"` (prints the call: prompt, response,
 model, file).
 
+## Client links
+
+When the user pastes a client link (`<site>/#/clients/<clientId>`), it names
+one client by its id, and nothing else (openspec `client-links`,
+`web/src/components/clientLink.ts`). For an admin who holds `view_as.start`
+the page enters the account of the accountant of that client by itself and
+shows the conversation (`ClientLinkPage.tsx`). So never open the link in the
+user's Chrome and never fetch it over HTTP: opening it starts a view-as
+session in every tab of the user, and the start is audited in his name.
+
+To read that client, use the id: on production, "Production problems" route 3
+(`/api/admin/clients/<clientId>/conversation`). Which accountant and which
+agent the client belongs to:
+`fetch('/api/admin/clients/<clientId>/link', {credentials:'include'})`. That
+read changes nothing and returns nothing of the client itself; it is behind
+`view_as.start`, and it stays a read with no other guard key.
+
+The address of a client inside an account
+(`.../#/as/<email>/agents/<instanceId>/clients/<clientId>`) is not a client
+link: it holds the email of the accountant, so it never goes into a dashboard
+or a data page.
+
 ## Comparison links
 
 When the user pastes a comparison link
@@ -409,10 +431,19 @@ Keep the feature closed:
   `DASHBOARD_FRAME_CSP` (`src/api/dashboardsAdmin.ts`), and never add
   `allow-same-origin` to a frame of a dashboard. After a change there, run
   `npm run check:dashboard-isolation` (it needs the local stack running).
-- The screen gives a dashboard only rows of a data page for analysis, with a
-  GET, with the permissions of the person who is looking
-  (`web/src/components/admin/dashboardBridge.ts`). It never gives it another
-  address, and it reads each question once per opening: no timer.
+- The screen gives a dashboard two things only
+  (`web/src/components/admin/dashboardBridge.ts`). The first: rows of a data
+  page for analysis, with a GET, with the permissions of the person who is
+  looking. It never gives it another address, and it reads each question once
+  per opening: no timer.
+- The second: a new tab on the client link of one client (see "Client
+  links"). The request carries a client id and nothing else; the screen builds
+  the address. It opens the tab only right after a press of the person inside
+  the dashboard, at most one tab per press, and it returns no data, not even
+  whether the client exists. Never give this request another target (an
+  address, another screen), never open a tab without the press check
+  (`mayOpenClientNow`), and never add a third request without a change of the
+  spec `admin-dashboards`.
 - A push ticket names a person and carries no permission. A push route reads
   the permissions again and starts with `requirePushTicket('<key>')`.
 - A change of an address, a limit, a refusal code or a message of the screen

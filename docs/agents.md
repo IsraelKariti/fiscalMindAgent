@@ -1603,6 +1603,44 @@ that honest:
 Idle expiry is audited as `admin.impersonation_expired` (start/stop come from
 the admin route map); extensions are not audited.
 
+### The client link
+
+Every client has an address that holds its id and nothing else:
+`<site>/#/clients/<clients row id>` (`web/src/components/clientLink.ts`,
+openspec `client-links`). It is the way from a place that knows a client by
+id alone (a dashboard, a data page for analysis, a log line) to the
+conversation. It sits next to the step link (`#/steps/<id>`) and the call
+link (`#/llm-calls/<id>`): `App.tsx` handles the hash before the admin /
+workspace split, for an admin only (not on his own side), also while he views
+as an accountant, and mounts `ClientLinkPage`.
+
+The page reads `GET /api/admin/clients/:clientId/link`
+(`src/api/clientLinkAdmin.ts`, behind `requirePermission('view_as.start')`):
+`{ clientId, deleted, accountant: { id, email, name }, agent: { instanceId,
+agentType } }`, or 404 for an id that is malformed or matches no client. The
+answer holds nothing of the client itself, and the read changes nothing. It
+has no permission key of its own: it answers "which account do I enter for
+this client", which is of use only to a person who may enter accounts.
+
+Then, with no press of the person:
+
+- He already views as that accountant: the address moves to
+  `#/as/<email>/agents/<instanceId>/clients/<clientId>` and no session starts.
+- He has no session, or views as another accountant: the page calls
+  `POST /api/admin/impersonate` for the accountant of the client (the same
+  request as the "view as" button, with the same audit row), sets that
+  address and reloads. After the reload the address is the workspace address,
+  so the page cannot start a second session.
+- It shows one card and starts nothing for: an id that matches no client, a
+  person without `view_as.start` (no request is sent), a deleted client, and a
+  start the server refused (the target is the person himself or a full admin).
+
+A non-admin who opens the address gets his workspace: for him it is an address
+the app does not know. Opening the link enters the account in **every** tab of
+the person, like every view-as start. So nothing in the app opens a client link
+by itself: it is opened by a press of the person (a dashboard row,
+`docs/dashboards.md` "Opening a conversation"), or pasted by him.
+
 ### Staff viewers (employees who may drive conversations)
 
 An accountant lists employee email addresses in Settings → "צוות"

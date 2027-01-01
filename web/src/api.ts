@@ -916,6 +916,15 @@ export interface SiteAccessReply {
  * card shows. The file of a dashboard is never in a JSON reply: the screen
  * shows it in a frame (`adminDashboardFrameUrl`).
  */
+/** What the client link needs to reach the conversation of a client (src/api/clientLinkAdmin.ts). Nothing of the client itself. */
+export interface ClientLink {
+  clientId: string;
+  /** The client was deleted from the list: the link says so and enters nothing. */
+  deleted: boolean;
+  accountant: { id: string; email: string; name: string | null };
+  agent: { instanceId: string; agentType: string };
+}
+
 export interface DashboardCard {
   id: string;
   name: string;
@@ -2411,6 +2420,8 @@ export const api = {
     const qs = new URLSearchParams({ clients: filters.clients, completed: filters.completed ? '1' : '0' });
     return request<DocumentCost>(`/admin/agents/${agentInstanceId}/document-cost?${qs.toString()}`);
   },
+  /** The accountant and the agent of one client — the client link (#/clients/:id, openspec `client-links`). Behind `view_as.start`. */
+  adminGetClientLink: (clientId: string) => request<ClientLink>(`/admin/clients/${clientId}/link`),
   /** One code step by id — the step link (#/steps/:id). */
   adminGetStep: (stepId: string) => request<{ step: AdminConversationStep }>(`/admin/audit-events/${stepId}`),
   /** The received file a step checked (404 when the step is not about a file, or the file is gone). */

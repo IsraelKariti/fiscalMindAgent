@@ -56,6 +56,7 @@ import { startTiedRowsRepair, tiedRowsRepairStatus } from '../agents/declaration
 import type { RepairStartRefusal } from '../agents/declarationOfCapital/tiedRowsRepairRules.js';
 import { markNumberAsPooled } from '../twilio/provision.js';
 import { getAppLogoKey } from '../storage/agentPicture.js';
+import { adminGetClientLinkWith } from './clientLinkAdmin.js';
 import { effectivePictureUrl, logoUrl } from '../storage/logos.js';
 import { logger } from '../util/logger.js';
 import { clearImpersonationCookie, setImpersonationCookie } from './auth.js';
@@ -697,6 +698,16 @@ export const startImpersonation: RequestHandler = async (req, res) => {
   logger.info('impersonation started', { adminUserId: req.realUserId, targetUserId: target.id, targetEmail: target.email });
   res.json({ ok: true });
 };
+
+/**
+ * GET /api/admin/clients/:clientId/link — the accountant and the agent of one client, for the client link
+ * (openspec `client-links`). The handler and its answers are in clientLinkAdmin.ts; this is its wiring to the database.
+ */
+export const adminGetClientLink: RequestHandler = adminGetClientLinkWith({
+  getClient: clients.getAnyById,
+  getUser: users.getById,
+  getInstance: agentInstances.getById,
+});
 
 /** POST /api/admin/impersonate/stop — return to the admin's own dashboard. */
 export const stopImpersonation: RequestHandler = async (req, res) => {

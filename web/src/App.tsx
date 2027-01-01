@@ -11,6 +11,8 @@ import { StepLinkPage } from './components/StepLinkPage';
 import { isStepHash } from './components/stepLink';
 import { CallLinkPage } from './components/CallLinkPage';
 import { isCallHash } from './components/callLink';
+import { ClientLinkPage } from './components/ClientLinkPage';
+import { isClientHash } from './components/clientLink';
 import { useT } from './i18n';
 
 export function App() {
@@ -155,6 +157,26 @@ export function App() {
             }}
           />
         </ViewerProvider>
+      </>
+    );
+
+  // A client link (#/clients/:id, openspec `client-links`): an admin, viewing as
+  // an accountant or not. The page enters the account of the client's accountant
+  // by itself and moves to the conversation; the workspace router would rewrite
+  // the hash, so it is handled before it. Anyone else falls through: for him the
+  // address is one the app does not know.
+  if (anyAdmin && !ownSide && isClientHash(hash))
+    return (
+      <>
+        {envBanner}
+        <ClientLinkPage
+          hash={hash}
+          viewingAsId={impersonating?.id ?? null}
+          mayEnter={can('view_as.start')}
+          onClose={() => {
+            window.location.hash = '#/';
+          }}
+        />
       </>
     );
 

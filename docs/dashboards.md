@@ -78,6 +78,12 @@ a real browser.
    `frame-src 'self'`. So a dashboard that sends its own frame to another site
    is stopped by the browser.
 
+The dashboard gets two things of the screen around it, and both are messages:
+the rows of a data page ("Live numbers"), and a tab on the conversation of a
+client ("Opening a conversation"). Neither needed a change of the headers or of
+the `sandbox`: the dashboard itself still opens nothing and reaches no address.
+The screen does the work, with the session of the person who is looking.
+
 ## Live numbers
 
 A dashboard does not hold its numbers. When it loads, it asks **the screen
@@ -117,6 +123,55 @@ dashboard that asks the same question again gets the same rows and the server
 is not asked again. A refresh of the page, or opening the dashboard again,
 reads the numbers again. The screen shows when they were read. The skill tells
 Claude Code to set no timer.
+
+## Opening a conversation
+
+A dashboard can show a list of clients by their ids, and lead the person to
+the conversation with one of them. A link inside a dashboard opens nothing, and
+the address of a conversation holds the email of the accountant, which a
+dashboard never gets. So the dashboard **asks the screen** to open the
+conversation, with the client id and nothing else.
+
+The rules are in `dashboardBridge.ts` (`openClientRequest`,
+`mayOpenClientNow`, `openClientReply`; `tests/dashboardBridge.test.ts`), wired
+in the same message handler of `AdminDashboardView.tsx`.
+
+- The dashboard sends to `window.top`:
+  `{ type: 'fm-dashboard-open-client', version: 1, id, clientId }`.
+- The screen answers the window of the dashboard only:
+  `{ type: 'fm-dashboard-open-client-reply', version: 1, id, ok: true }`, or
+  `{ ..., ok: false, code }`.
+- `clientId` is the id of a client and nothing else. An address, a path, a
+  text or another version is `bad_parameter`, and nothing opens. The dashboard
+  cannot name an address, a screen or another target.
+- The screen builds the address itself: the client link
+  `<site>/#/clients/<clientId>` (`web/src/components/clientLink.ts`), opened
+  with `window.open(address, '_blank', 'noopener,noreferrer')`. The new tab
+  and the screen hold no handle to each other.
+- **Only right after a press inside the dashboard.** The screen opens the tab
+  only when the browser says the person pressed a moment ago
+  (`navigator.userActivation.isActive`), and he did not press on the screen
+  itself in the last 6 seconds (`SCREEN_PRESS_LIFE_MS`). The screen hears its
+  own presses and never those inside the dashboard, so what is left is a press
+  inside the dashboard. The press that opened the dashboard counts as a press
+  on the screen: a dashboard cannot open a tab when it loads. A browser that
+  cannot say whether the person pressed opens nothing. Otherwise the code is
+  `no_press`.
+- **One press, at most one tab.** Opening a tab uses the press up in the
+  browser, and the screen also refuses a second request within one second
+  (`OPEN_CLIENT_GAP_MS`) with `no_press`.
+- **No data goes back.** The reply says only that the tab was asked for, or the
+  code. The screen never asks the server about the client, so the reply is the
+  same for a client that exists and for one that does not. The dashboard learns
+  no name, no email and no address.
+
+What the person sees in the new tab is decided there, by his own permissions:
+the client link enters the account of the accountant of that client by itself
+for a person who holds `view_as.start`, and shows one line to anyone else
+(`docs/agents.md`, "The client link"). A press in a dashboard that another
+admin wrote can therefore move the person into the account of an accountant,
+in all his tabs. The skill tells Claude Code to open a conversation only from a
+button whose words say so.
 
 ## The routes
 
@@ -214,6 +269,12 @@ and his permissions.
   `tests/dashboardBridge.test.ts` fails until it is.
 - A change of the headers of the page or of the wrapper is checked with
   `npm run check:dashboard-isolation` (it needs the local stack running).
+- The screen gives a dashboard two things only: rows of a data page, and a tab
+  on the client link of a client id after a press. A new request of a
+  dashboard is a change of the spec `admin-dashboards`, never a quiet addition
+  to the message handler. The open request never gets a second target (an
+  address, another screen) and never returns data; the same check proves it in
+  a real browser.
 - The fictional dashboards of the sample of the app are
   `web/src/sample/fixtures/dashboards.ts`; the places of the two permissions
   there are `web/src/sample/drawn/dashboards.ts`. Two of the fictional

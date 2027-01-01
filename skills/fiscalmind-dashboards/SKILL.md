@@ -27,7 +27,7 @@ One file, `dashboard.html`. When the platform shows it, the file is closed off f
 - **Everything is inside the file.** Scripts and styles are inline (`<script>...</script>`, `<style>...</style>`). A picture is inline SVG or a `data:` address. A chart library is pasted into the file whole.
 - **No network.** A `<script src>`, a `<link href>`, a web font, a picture from an address, `fetch` and `XMLHttpRequest` do not work. They fail silently.
 - **No `eval`** and no `new Function`. A library that builds code from text does not work. Drawing a chart with plain SVG or `<canvas>` always works.
-- **No cookies, no `localStorage`**, no popup, no form that is sent, no link that leaves the page.
+- **No cookies, no `localStorage`**, no popup, no form that is sent, no link that leaves the page. The one way to lead the person somewhere is the button of section 4.1, which opens the conversation of a client.
 - **The `<title>` is the name of the dashboard.** It is required, 1 to 120 characters. To rename a dashboard, change the title and push again.
 - **`<meta name="description" content="...">`** is the description on the card. It is optional. Keep it to one sentence.
 - At most 2 MB.
@@ -134,6 +134,70 @@ Open the file from the disk in the browser and check that it draws. The sample r
 
 A dashboard is seen by every admin who may open the dashboards tab. Never write into the file a name, a phone number, an email address, an ID number, the text of a message or the name of a file of a client or of an accountant. The data pages hold none of these: they name people by id. Show ids, and do not try to find out who an id is.
 
+### 4.1 A list of clients that opens their conversations
+
+A dashboard can show a list of clients, each by its client id, and lead the person to the conversation with one of them. It cannot link there: a link inside a dashboard opens nothing. It **asks the screen around it** to open the conversation, with the client id and nothing else. The screen opens it in a new tab.
+
+Paste this second script into the file as it is, after the script of section 3:
+
+```html
+<script>
+// Asks the screen around the dashboard to open the conversation of one client, in a new tab.
+// Call it directly inside the click handler of a button: the screen opens a tab only right after a press.
+function fmOpenClient(clientId) {
+  return new Promise(function (resolve, reject) {
+    // Opened from the disk, there is no screen: nothing opens.
+    if (window.top === window) {
+      resolve(false);
+      return;
+    }
+    var id = 'o' + Math.random().toString(36).slice(2);
+    var done = false;
+    function finish(run) {
+      if (done) return;
+      done = true;
+      window.removeEventListener('message', onReply);
+      clearTimeout(wait);
+      run();
+    }
+    function onReply(event) {
+      var reply = event.data;
+      if (event.source !== window.top || !reply || reply.type !== 'fm-dashboard-open-client-reply' || reply.id !== id) return;
+      finish(function () {
+        if (reply.ok) resolve(true);
+        else reject({ code: reply.code });
+      });
+    }
+    // A screen that does not know this request never answers: give up, so the row does not wait for ever.
+    var wait = setTimeout(function () {
+      finish(function () {
+        reject({ code: 'failed' });
+      });
+    }, 3000);
+    window.addEventListener('message', onReply);
+    window.top.postMessage({ type: 'fm-dashboard-open-client', version: 1, id: id, clientId: clientId }, '*');
+  });
+}
+</script>
+```
+
+Use it like this, one button per row:
+
+```js
+button.addEventListener('click', function () {
+  fmOpenClient(row.id).catch(function (refusal) { /* show one line next to the button */ });
+});
+```
+
+The rules of this request:
+
+- **Client ids only.** Take the id from a row of a data page. The row of the list shows the id, and no name: the dashboard does not know who the client is, and the reply tells it nothing, not even whether the client exists.
+- **A real `<button>` per row, with words that say what it does** ("Open the conversation"). The press moves the person into the account of the accountant of that client, in all his tabs. So never call the helper from a press on something else: a part of a chart, a row, a filter.
+- **Call the helper directly in the click handler.** Not after an `await`, not from a timer, not when the dashboard loads. The screen opens a tab only right after a press inside the dashboard, and one press opens one tab.
+- **The new tab belongs to the person.** It shows the conversation only to a person who may enter the account of an accountant. Another person sees one line there that says so. The dashboard cannot know which happened.
+- For the code `no_press` show "Press the button again." next to the button. For `bad_parameter` the value was not a client id: fix the file. For `failed` the screen did not answer: show "The conversation could not be opened."
+- Opened from the disk, the helper opens nothing. Check there only that the list draws.
+
 ## 5. Push a new dashboard
 
 **Step 1. Get a push ticket.** In a tab that is on the site (the tab of section 3.1 is fine), run:
@@ -197,5 +261,6 @@ Every refusal is JSON with a `code`.
 - **Change only dashboards.** Send no other request that changes something, on these addresses or on any other address of the site.
 - **One file, nothing from the network, no personal data.** Sections 2 and 4.
 - **Read once at load, no timer.** Section 3.3.
+- **A conversation opens only from a button the person pressed, by a client id.** Section 4.1.
 - **Do not invent.** Take page names and column names from the list. When a value is empty in the data, the dashboard says that it is not recorded.
 - **Say what you did.** Tell the user the name and the address of the dashboard, which data pages it reads, and the period it shows.

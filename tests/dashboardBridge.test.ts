@@ -9,6 +9,14 @@ import {
   dataPageAddress,
   FILTER_NAMES,
   MAX_READS,
+  mayOpenClientNow,
+  OPEN_CLIENT_CODES,
+  OPEN_CLIENT_GAP_MS,
+  OPEN_CLIENT_REPLY,
+  OPEN_CLIENT_REQUEST,
+  SCREEN_PRESS_LIFE_MS,
+  openClientReply,
+  openClientRequest,
   outcomeOf,
   type BridgeReply,
   type ServerAnswer,
@@ -247,5 +255,99 @@ describe('the bridge of one opening of a dashboard', () => {
     await createDashboardBridge(read).answer(request('llm-calls'));
     await createDashboardBridge(read).answer(request('llm-calls'));
     assert.equal(asked.length, 2);
+  });
+});
+
+// openspec `admin-dashboards`, "A dashboard asks its screen to open the conversation of a client".
+describe('the request of a dashboard to open the conversation of a client', () => {
+  const CLIENT = '3fc3a3c6-0c0b-4721-ba3b-45126f978a9d';
+  const open = (clientId: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    type: OPEN_CLIENT_REQUEST,
+    version: BRIDGE_VERSION,
+    id: 'o1',
+    clientId,
+    ...extra,
+  });
+
+  it('has its own message names, apart from the data request', () => {
+    assert.equal(OPEN_CLIENT_REQUEST, 'fm-dashboard-open-client');
+    assert.equal(OPEN_CLIENT_REPLY, 'fm-dashboard-open-client-reply');
+    assert.notEqual(OPEN_CLIENT_REQUEST, DATA_REQUEST);
+    assert.deepEqual([...OPEN_CLIENT_CODES], ['bad_parameter', 'no_press']);
+  });
+
+  it('takes a client id and nothing else', () => {
+    assert.deepEqual(openClientRequest(open(CLIENT)), { id: 'o1', clientId: CLIENT });
+    assert.deepEqual(openClientRequest(open(CLIENT, { id: 7 })), { id: 7, clientId: CLIENT });
+  });
+
+  it('refuses a text that is not an id, an address, and anything that is not a text', () => {
+    const wrong: unknown[] = [
+      'not-an-id',
+      '',
+      `https://agent.fiscalmind.app/#/clients/${CLIENT}`,
+      `#/clients/${CLIENT}`,
+      `${CLIENT}/../../admin`,
+      ` ${CLIENT}`,
+      'javascript:alert(1)',
+      undefined,
+      null,
+      42,
+      { id: CLIENT },
+      [CLIENT],
+    ];
+    for (const clientId of wrong) assert.deepEqual(openClientRequest(open(clientId)), { id: 'o1', code: 'bad_parameter' }, String(clientId));
+  });
+
+  it('refuses another version', () => {
+    assert.deepEqual(openClientRequest(open(CLIENT, { version: 2 })), { id: 'o1', code: 'bad_parameter' });
+    assert.deepEqual(openClientRequest(open(CLIENT, { version: undefined })), { id: 'o1', code: 'bad_parameter' });
+  });
+
+  it('ignores a message of another type, and one with no id to answer to', () => {
+    assert.equal(openClientRequest(request('clients')), null);
+    assert.equal(openClientRequest(open(CLIENT, { type: OPEN_CLIENT_REPLY })), null);
+    assert.equal(openClientRequest(open(CLIENT, { id: undefined })), null);
+    assert.equal(openClientRequest(open(CLIENT, { id: { a: 1 } })), null);
+    assert.equal(openClientRequest(null), null);
+    assert.equal(openClientRequest('fm-dashboard-open-client'), null);
+  });
+
+  it('is not answered by the data bridge: an open request reads nothing from the server', () => {
+    let reads = 0;
+    const bridge = createDashboardBridge(async (address) => {
+      reads += 1;
+      return rowsOf(address);
+    });
+    assert.equal(bridge.answer(open(CLIENT)), null);
+    assert.equal(reads, 0);
+  });
+
+  it('opens a tab only right after a press, and at most one per press', () => {
+    const moment = (pressed: boolean, sinceLastOpenMs: number | null) => ({ pressed, sinceScreenPressMs: null, sinceLastOpenMs });
+    assert.equal(mayOpenClientNow(moment(true, null)), true);
+    assert.equal(mayOpenClientNow(moment(false, null)), false);
+    assert.equal(mayOpenClientNow(moment(false, 60_000)), false);
+    // The press is still "active" for the browser: a second request of the same press is refused.
+    assert.equal(mayOpenClientNow(moment(true, 0)), false);
+    assert.equal(mayOpenClientNow(moment(true, OPEN_CLIENT_GAP_MS - 1)), false);
+    assert.equal(mayOpenClientNow(moment(true, OPEN_CLIENT_GAP_MS)), true);
+  });
+
+  it('does not take a press on the screen itself for a press inside the dashboard', () => {
+    const moment = (sinceScreenPressMs: number | null) => ({ pressed: true, sinceScreenPressMs, sinceLastOpenMs: null });
+    // The press that opened the dashboard: a request sent when the dashboard loads opens nothing.
+    assert.equal(mayOpenClientNow(moment(0)), false);
+    assert.equal(mayOpenClientNow(moment(SCREEN_PRESS_LIFE_MS - 1)), false);
+    // The browser has forgotten the press on the screen: a press it reports now was inside the dashboard.
+    assert.equal(mayOpenClientNow(moment(SCREEN_PRESS_LIFE_MS)), true);
+    assert.equal(mayOpenClientNow(moment(null)), true);
+    // Longer than the 5 seconds the browsers keep a press.
+    assert.ok(SCREEN_PRESS_LIFE_MS > 5000);
+  });
+
+  it('answers with no data: only that the tab was asked for, or the code', () => {
+    assert.deepEqual(openClientReply('o1', { ok: true }), { type: OPEN_CLIENT_REPLY, version: BRIDGE_VERSION, id: 'o1', ok: true });
+    assert.deepEqual(openClientReply('o1', { ok: false, code: 'no_press' }), { type: OPEN_CLIENT_REPLY, version: BRIDGE_VERSION, id: 'o1', ok: false, code: 'no_press' });
   });
 });

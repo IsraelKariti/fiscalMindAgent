@@ -12,6 +12,15 @@
 // The numbers are read when the dashboard is loaded and never again while it
 // stays open: within one bridge (one opening of a dashboard) each question is
 // read from the server once, and the same question again gets the kept reply.
+//
+// One more request exists, and it gives the dashboard no data: open the
+// conversation of one client ("A dashboard asks its screen to open the
+// conversation of a client"). It carries a client id and nothing else. The
+// screen builds the address itself (the client link, clientLink.ts) and opens
+// it in a new tab, only right after a press of the person inside the dashboard.
+// The rules of that request are at the end of this file.
+
+import { isClientId } from '../clientLink.js';
 
 /** The message a dashboard sends. The skill writes the same names into the dashboard file (tests/dashboardsSkill.test.ts). */
 export const DATA_REQUEST = 'fm-dashboard-data';
@@ -138,4 +147,72 @@ export function createDashboardBridge(read: (address: string) => Promise<ServerA
     },
     reads: () => reads,
   };
+}
+
+// ── Opening the conversation of a client ──
+
+/** The message a dashboard sends to open the conversation of one client. The skill writes the same names into the dashboard file (tests/dashboardsSkill.test.ts). */
+export const OPEN_CLIENT_REQUEST = 'fm-dashboard-open-client';
+/** The message the screen answers with. It holds no data: only that the tab was asked for, or why not. */
+export const OPEN_CLIENT_REPLY = 'fm-dashboard-open-client-reply';
+
+/** `bad_parameter`: the id is not a client id, or the version is wrong. `no_press`: the request did not come right after a press of the person. */
+export const OPEN_CLIENT_CODES = ['bad_parameter', 'no_press'] as const;
+export type OpenClientCode = (typeof OPEN_CLIENT_CODES)[number];
+
+export type OpenClientReply =
+  | { type: typeof OPEN_CLIENT_REPLY; version: 1; id: string | number; ok: true }
+  | { type: typeof OPEN_CLIENT_REPLY; version: 1; id: string | number; ok: false; code: OpenClientCode };
+
+/** One press opens at most one tab: a second request this soon after a tab was opened is refused, whatever the browser says about the press. */
+export const OPEN_CLIENT_GAP_MS = 1000;
+
+/**
+ * What a message of the dashboard asks to open: the client id, or the refusal
+ * for a request that names something else (an address, a text, another
+ * version). Null when the message is not this request, so the screen goes on
+ * to the data request. A dashboard names a client by its id only: it can give
+ * no address, no screen and no other target.
+ */
+export function openClientRequest(message: unknown): { id: string | number; clientId: string } | { id: string | number; code: 'bad_parameter' } | null {
+  if (typeof message !== 'object' || message === null) return null;
+  const { type, version, id, clientId } = message as Record<string, unknown>;
+  if (type !== OPEN_CLIENT_REQUEST || (typeof id !== 'string' && typeof id !== 'number')) return null;
+  if (version !== BRIDGE_VERSION || !isClientId(clientId)) return { id, code: 'bad_parameter' };
+  return { id, clientId };
+}
+
+/**
+ * How long the browser keeps saying "the person pressed a moment ago" after a
+ * press (5 seconds in the browsers, plus a margin). For this long after a press
+ * on the screen itself, the screen cannot tell that press from a press inside
+ * the dashboard, so it opens nothing.
+ */
+export const SCREEN_PRESS_LIFE_MS = 6000;
+
+/**
+ * Whether the screen opens the tab now: only right after a press of the person
+ * inside the dashboard, and once per press.
+ *
+ * - `pressed` = the browser says the person pressed a moment ago, in the screen
+ *   or in a page it holds (`navigator.userActivation.isActive`; false when the
+ *   browser cannot say).
+ * - `sinceScreenPressMs` = how long ago the person pressed on the screen itself
+ *   (the press that opened the dashboard counts), null when he did not. The
+ *   screen hears its own presses and never those inside the dashboard, so a
+ *   press the browser reports with no recent press of the screen was inside
+ *   the dashboard. Without this, a dashboard could open a tab when it loads,
+ *   on the press that opened it.
+ * - `sinceLastOpenMs` = how long ago this screen opened a tab for the
+ *   dashboard, null when it never did.
+ */
+export function mayOpenClientNow(moment: { pressed: boolean; sinceScreenPressMs: number | null; sinceLastOpenMs: number | null }): boolean {
+  if (!moment.pressed) return false;
+  if (moment.sinceScreenPressMs !== null && moment.sinceScreenPressMs < SCREEN_PRESS_LIFE_MS) return false;
+  return moment.sinceLastOpenMs === null || moment.sinceLastOpenMs >= OPEN_CLIENT_GAP_MS;
+}
+
+/** The reply to an open request. The same for a client that exists and for one that does not: the screen never asks the server. */
+export function openClientReply(id: string | number, outcome: { ok: true } | { ok: false; code: OpenClientCode }): OpenClientReply {
+  return { type: OPEN_CLIENT_REPLY, version: BRIDGE_VERSION, id, ...outcome };
 }

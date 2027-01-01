@@ -70,6 +70,7 @@ import {
   adminSetAgentTypePurposeModel,
   adminSetWhitelistHebrewName,
   startImpersonation,
+  adminGetClientLink,
   stopImpersonation,
 } from './admin.js';
 import { adminAddPerson, adminGetPermissionCatalog, adminSetPermissions } from './adminAccess.js';
@@ -285,6 +286,8 @@ apiRouter.post('/admin/clients/:clientId/status', wrap(requireFullAdmin), wrap(s
 apiRouter.get('/admin/agents/:agentInstanceId/clients', wrap(requirePermission('screen.accountants')), wrap(adminListInstanceClients));
 apiRouter.get('/admin/agents/:agentInstanceId/message-analytics', wrap(requirePermission('see.message_analytics')), wrap(adminGetMessageAnalytics));
 apiRouter.get('/admin/agents/:agentInstanceId/document-cost', wrap(requirePermission('see.document_cost')), wrap(adminGetDocumentCost));
+// The client link (openspec `client-links`): which account to enter for one client. A read behind the key that enters accounts.
+apiRouter.get('/admin/clients/:clientId/link', wrap(requirePermission('view_as.start')), wrap(adminGetClientLink));
 apiRouter.get('/admin/clients/:clientId/conversation', wrap(requirePermission('see.llm_calls', 'see.code_steps')), wrap(adminGetClientConversation));
 apiRouter.get('/admin/clients/:clientId/llm-calls', wrap(requirePermission('see.llm_calls', 'see.cost')), wrap(adminGetClientLlmCalls));
 apiRouter.get('/admin/audit-events/:id', wrap(requirePermission('screen.audit', 'screen.review', 'screen.llm_calls', 'see.code_steps')), wrap(adminGetAuditEvent));

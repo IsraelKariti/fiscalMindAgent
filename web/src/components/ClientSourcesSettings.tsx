@@ -667,7 +667,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
               <Gate permission="ws.kickoff_link.see">
               <SettingsRow
                 title={t.sourcesKickoffTitle}
-                description={withDeclarationColumns ? t.sourcesKickoffDescDeclaration : t.sourcesKickoffDesc}
+                description={!withDeclarationColumns ? t.sourcesKickoffDesc : withFormLink ? t.sourcesKickoffDescDeclaration : t.sourcesKickoffDescNoForm}
                 stack
               >
                 <div className="settings-kickoff-url">
@@ -816,7 +816,7 @@ export function ClientSourcesSettings({ api: panelApi, boardsDescKey, sheetsDesc
         <BoardMappingModal
           key={mappingBoards[0].id}
           board={mappingBoards[0]}
-          description={withDeclarationColumns ? t.sourcesBoardMappingDescDeclaration : t[boardMappingDescKey]}
+          description={!withDeclarationColumns ? t[boardMappingDescKey] : withFormLink ? t.sourcesBoardMappingDescDeclaration : t.sourcesBoardMappingDescNoForm}
           keyKind={keyKind}
           withPortalCredentials={withPortalCredentials}
           withDocumentsColumn={withDocuments}
@@ -875,7 +875,7 @@ export function ClientImportSettings({
     <>
       <ClientSourcesSettings
         api={panelApi}
-        boardsDescKey={withImportScan ? 'sourcesBoardsDesc' : 'sourcesBoardsDescKickoff'}
+        boardsDescKey={withImportScan ? 'sourcesBoardsDesc' : withFormLink ? 'sourcesBoardsDescKickoff' : 'sourcesBoardsDescKickoffNoForm'}
         sheetsDescKey="sourcesSheetsDesc"
         sheetMappingDescKey="sourcesSheetMappingDesc"
         boardMappingDescKey="sourcesBoardMappingDesc"

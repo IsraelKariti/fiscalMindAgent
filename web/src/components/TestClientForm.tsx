@@ -83,7 +83,7 @@ export function TestClientForm({ onCreated, withQuestionnaire = true }: Props) {
   return (
     <Gate permission="ws.test_client.add">
     <form className="test-client-form" onSubmit={submit}>
-      <p className="muted test-client-lead">{t.testClientLead}</p>
+      <p className="muted test-client-lead">{withQuestionnaire ? t.testClientLead : t.testClientLeadNoForm}</p>
 
       <SettingsGroup title={t.testClientGroupIdentity}>
         <div className="test-client-fields">

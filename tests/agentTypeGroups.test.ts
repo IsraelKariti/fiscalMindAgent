@@ -188,3 +188,37 @@ describe('the flavour is shown on admin screens only', () => {
     assert.ok(home.includes('groupDescription(ui, t)'));
   });
 });
+
+describe('the settings of an agent whose clients fill no form', () => {
+  /** A string written on the line after its key. */
+  function longStr(key: string): string {
+    const found = new RegExp(`^  ${key}:\\r?\\n    '((?:[^'\\\\]|\\\\.)*)',`, 'm').exec(I18N);
+    assert.ok(found, `i18n.tsx holds no string ${key}`);
+    return found[1]!;
+  }
+
+  it('its texts of the boards, the board mapping, the kickoff and the test client name no questionnaire', () => {
+    for (const key of ['sourcesBoardsDescKickoffNoForm', 'sourcesBoardMappingDescNoForm', 'sourcesKickoffDescNoForm', 'testClientLeadNoForm']) {
+      assert.ok(!longStr(key).includes('שאלון'), `${key} speaks of a questionnaire`);
+    }
+    // The texts of the agent with the form do speak of it: the two sets are not one text.
+    assert.ok(longStr('sourcesBoardsDescKickoff').includes('שאלון'));
+  });
+
+  it('the settings screen shows these texts when the agent has no form link', () => {
+    const sources = readFileSync(join(WEB_SRC, 'components/ClientSourcesSettings.tsx'), 'utf8');
+    assert.ok(sources.includes("withFormLink ? 'sourcesBoardsDescKickoff' : 'sourcesBoardsDescKickoffNoForm'"));
+    assert.ok(sources.includes('withFormLink ? t.sourcesKickoffDescDeclaration : t.sourcesKickoffDescNoForm'));
+    assert.ok(sources.includes('withFormLink ? t.sourcesBoardMappingDescDeclaration : t.sourcesBoardMappingDescNoForm'));
+    const testClient = readFileSync(join(WEB_SRC, 'components/TestClientForm.tsx'), 'utf8');
+    assert.ok(testClient.includes('withQuestionnaire ? t.testClientLead : t.testClientLeadNoForm'));
+  });
+
+  it('the formless capital declaration and the annual report are set with no form link and no questionnaire block', () => {
+    for (const file of ['agents/capitalDeclarationFormless.tsx', 'agents/annualReport.tsx']) {
+      const ui = readFileSync(join(WEB_SRC, file), 'utf8');
+      assert.ok(ui.includes('withFormLink={false}'), `${file} offers the form link`);
+      assert.ok(ui.includes('withQuestionnaire={false}'), `${file} shows the questionnaire block`);
+    }
+  });
+});

@@ -11,6 +11,7 @@ import { paperContext } from '../declarationOfCapital/promptValues/paperContext.
 import type { CollectorProfile } from './collectorProfileTypes.js';
 import { loadValueSource } from './promptFile.js';
 import { makeFenceToken } from './promptValues/makeFenceToken.js';
+import { DEFAULT_SCREEN_TYPED_CONTENT } from './screenTypedContent.js';
 import { judgmentQuestionLines } from './promptValues/judgmentQuestionLines.js';
 import { MESSAGE_JUDGMENTS } from './messageJudgments.js';
 
@@ -222,7 +223,14 @@ const TAX_YEAR: StageVariableSource = {
  * of a shown text with no entry here stops describeAgentTypeStagesStatic.
  */
 export const STAGE_VARIABLES: Readonly<Partial<Record<LlmCallPurpose, readonly StageVariableSource[]>>> = {
-  injection_detection_llm: [built('token', MAKE_FENCE_TOKEN)],
+  injection_detection_llm: [
+    {
+      name: 'typed_content',
+      originHe: 'הקוד מעביר את הערך כמו שהוא: איזה תוכן שהלקוח הקליד נבדק בסוג הסוכן הזה. לסוג סוכן בלי שאלון הערך הוא הודעת צ\'אט בלבד.',
+      example: (ctx) => ctx.profile.screenTypedContentHe ?? DEFAULT_SCREEN_TYPED_CONTENT,
+    },
+    built('token', MAKE_FENCE_TOKEN),
+  ],
   message_judge: [built('token', MAKE_FENCE_TOKEN), built('judgments', JUDGMENT_QUESTION_LINES)],
   questionnaire_schema_mapping: [TAX_YEAR, built('catalog', CATALOG_LINES), built('token', MAKE_FENCE_TOKEN)],
   page_orientation: [

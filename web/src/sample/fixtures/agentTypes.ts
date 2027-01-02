@@ -438,7 +438,7 @@ function stageOf(agentType: string, purpose: LlmCallPurpose): AgentTypeStage {
         texts: [
           {
             id: 'text',
-            title: 'לטקסט: תשובות השאלון או הודעה של הלקוח',
+            title: 'לטקסט שהלקוח הקליד',
             systemPrompt: stagePrompt('בדיקת אבטחה לטקסט', []),
             query: [{ kind: 'text', body: '--- TEXT UNDER REVIEW [{{token}}] ---\n<the text>\n--- END [{{token}}] ---' }],
             examples: { token: SAMPLE_TOKEN },

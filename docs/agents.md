@@ -1060,7 +1060,8 @@ report is alone in its group and has no flavour name.
 `capital_declaration_formless`; the flavour "ללא שאלון" of the capital
 declaration group, so its agents are named "הצהרת הון"). It is the
 capital declaration for a client who filled no form: the same 17 document
-types, tools, code checks, file checks, downloads and ending. Every line of a
+types, tools (but for one own description), code checks, file checks,
+downloads and ending. Every line of a
 new client starts `unresolved`, and the planner settles the list by asking.
 
 - **No form anywhere.** `shared/collectorProfile.ts` · `clientFillsForm(type)`
@@ -1090,6 +1091,36 @@ new client starts `unresolved`, and the planner settles the list by asking.
   No section of the type may hold the word "שאלון": a shared section that gains
   it gets an own copy (`tests/capitalDeclarationFormless.test.ts` fails until
   then). The pinned text is `tests/fixtures/systemPrompt/capital_declaration_formless.txt`.
+- **A text that names the questionnaire is not shared.** The rule covers every
+  platform text a model receives in a call for a client of the type, not only
+  the sections: the type words such a text itself, and the other agent types
+  keep theirs, character for character. Today:
+  - the input-safety rule: `prompt/conversation_input_safety.md`, the type's
+    own text for the `input_safety` block (`FORMLESS_OWN_BLOCKS`, through
+    `ownBlocks` of the profile, like the annual report's two own blocks). It is
+    `shared/prompt/input_safety.md` without the questionnaire answers;
+  - the vehicle tool: `capitalDeclarationFormless/tools.ts` ·
+    `FORMLESS_OWN_DESCRIPTIONS` holds the type's description of `state_vehicle`,
+    and `FORMLESS_TOOLS` is `CAPITAL_TOOLS` with that description. Every other
+    tool is the capital declaration's tool object itself;
+  - the marital status of CLIENT IDENTITY: `maritalStatusSourceEn: 'CRM card'`
+    of the profile, read by `prompt.ts` · `maritalStatusText` ("married (CRM
+    card)"); a spouse the admin typed for a test client of a type with no form
+    is stored with the source `crm` (`testClientSchema.ts` ·
+    `testClientSpouseSource`);
+  - the text security screen: its instructions stay one text for every type
+    (a security text must not exist in two copies), with the variable
+    `{{typed_content}}`. The profile's `screenTypedContentHe` fills it
+    ("הודעת צ'אט"); every other type gets `shared/screenTypedContent.ts` ·
+    `DEFAULT_SCREEN_TYPED_CONTENT`, the phrase that names form answers too.
+  **A change of `shared/prompt/input_safety.md`, or of the capital
+  declaration's description of a tool that has an own description, is made in
+  the own text too.** `tests/formlessModelTexts.test.ts` builds every such text
+  (system instructions, tools, client identity, the screens, every stage, the
+  document types, the texts of the code checks listed for the type) and fails
+  for "שאלון", "questionnaire" or "תשובות טופס", for an own text that differs
+  from its original in more than the questionnaire, and for another agent type
+  whose text moved.
 - **Templates.** The type has its own `intro` template
   (`capital_declaration_formless_intro`; it must not say that a questionnaire
   was filled). Its `reopen` and `handoff` templates are the capital

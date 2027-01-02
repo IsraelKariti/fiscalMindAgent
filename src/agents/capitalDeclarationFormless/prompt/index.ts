@@ -66,3 +66,19 @@ function sectionOf(id: string): PromptSection {
 }
 
 export const FORMLESS_PROMPT_SECTIONS: PromptSection[] = FORMLESS_PROMPT_SECTION_IDS.map(sectionOf);
+
+/**
+ * The type's own text for a block of the system instructions that is otherwise
+ * shared (shared/prompt/), openspec `capital-declaration-formless`, "The type
+ * has its own instructions, and they never speak of a form": the input-safety
+ * rule, whose shared text lists questionnaire answers among the kinds of client
+ * content. The own text is the shared text without them, and nothing else
+ * differs: a change of shared/prompt/input_safety.md is made here too
+ * (tests/formlessModelTexts.test.ts fails otherwise). Not a section of the
+ * template, so it is not in FORMLESS_OWN_SECTION_IDS.
+ */
+export const FORMLESS_OWN_BLOCK_IDS = ['conversation_input_safety'] as const;
+
+const [conversationInputSafety] = loadPromptSections(new URL('./', import.meta.url), FORMLESS_OWN_BLOCK_IDS);
+
+export const FORMLESS_OWN_BLOCKS = { input_safety: conversationInputSafety! };

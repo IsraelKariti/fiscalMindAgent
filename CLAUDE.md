@@ -144,6 +144,11 @@ file directly; never fetch the link over HTTP (the site needs a login):
 - `reply_contract` and `reminder_calendar` of `annual_report_assistant` are its
   own texts for the `scheduling_contract` and `calendar` blocks, so for this
   type those two are `src/agents/annualReport/prompt/<sectionId>.md`.
+- `conversation_input_safety` of `capital_declaration_formless` is its own text
+  for the `input_safety` block:
+  `src/agents/capitalDeclarationFormless/prompt/conversation_input_safety.md`.
+  It is the shared `input_safety.md` without the questionnaire answers, so a
+  change of the shared file is made in it too.
 - any other `<sectionId>` → `src/agents/<folder>/prompt/<sectionId>.md`, where
   `<folder>` is `declarationOfCapital` for `declaration_of_capital` and
   `annualReport` for `annual_report_assistant`.
@@ -154,7 +159,11 @@ file directly; never fetch the link over HTTP (the site needs a login):
   `src/agents/declarationOfCapital/prompt/<sectionId>.md`, and a change of it
   changes both agent types. A change of a capital declaration section that has
   a formless copy is made in both files. No section of this type may hold the
-  word "שאלון": a shared section that needs it gets an own copy first.
+  word "שאלון": a shared section that needs it gets an own copy first. The same
+  holds for every text a model receives for this type (a tool description, a
+  value of the input, the instructions of a stage):
+  `tests/formlessModelTexts.test.ts` fails for one that names a questionnaire
+  (`docs/agents.md`, "A text that names the questionnaire is not shared").
 
 The same id (for example `goal`) exists in several agent types with different
 text, so always take the folder from the link. The order of the sections is
@@ -190,7 +199,11 @@ an agent type, as the stages tab of the agent type screen shows it. Read its
 files directly; never fetch the link over HTTP (the site needs a login):
 
 - `injection_detection_llm` → `src/agents/shared/injectionScreen.ts`
-  (`SCREEN_PROMPT` for a text, `FILE_SCREEN_PROMPT` for a file).
+  (`SCREEN_PROMPT` for a text, `FILE_SCREEN_PROMPT` for a file). The text
+  instructions are one text for every agent type; `{{typed_content}}` (what
+  kind of typed content the screen reads) is `screenTypedContentHe` of the
+  profile of the agent type, else `DEFAULT_SCREEN_TYPED_CONTENT`
+  (`src/agents/shared/screenTypedContent.ts`).
 - `questionnaire_schema_mapping` →
   `src/agents/declarationOfCapital/formIntakeCall.ts` (`FORM_INTAKE_PROMPT`).
   Only `declaration_of_capital` runs this stage: the annual report agent and
@@ -321,8 +334,13 @@ site needs a login):
   one file). The description the model receives is that text with every
   shared name replaced by its long name (`capitalTools.ts`). A link made
   before 2026-12-24 names the tool by its shared name.
-- `capital_declaration_formless` → the same tools as `declaration_of_capital`
-  (the same list object, `CAPITAL_TOOLS`): read them by the rule above.
+- `capital_declaration_formless` → the tools of `declaration_of_capital`: read
+  them by the rule above. Its list (`FORMLESS_TOOLS`,
+  `src/agents/capitalDeclarationFormless/tools.ts`) is `CAPITAL_TOOLS`, where a
+  tool named in `FORMLESS_OWN_DESCRIPTIONS` of that file carries the type's own
+  description (today `state_vehicle`: the capital declaration's description
+  without the questionnaire). A change of the capital declaration's description
+  of such a tool is made in both files.
 - `annual_report_assistant` → the tool with that `name` in the files of
   `src/agents/annualReport/tools/` (the list is `index.ts`; `names.ts` gives
   the shared tool each name stands for). The file name is not the tool name:

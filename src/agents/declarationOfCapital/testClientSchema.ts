@@ -44,3 +44,14 @@ export type TestClientInput = z.infer<typeof TestClientSchema>;
 export function testClientFormAnswers<T>(fillsForm: boolean, sent: readonly T[] | null | undefined): T[] {
   return fillsForm ? [...(sent ?? [])] : [];
 }
+
+/**
+ * Where a spouse the admin typed for a test client is stored as coming from.
+ * The test client form stands for what the kickoff reads from monday: the
+ * questionnaire for a type whose clients fill one, the CRM card for every other
+ * type (openspec `capital-declaration-formless`, "No text the model of the type
+ * receives names a questionnaire").
+ */
+export function testClientSpouseSource(fillsForm: boolean): 'questionnaire' | 'crm' {
+  return fillsForm ? 'questionnaire' : 'crm';
+}

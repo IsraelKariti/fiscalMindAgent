@@ -33,8 +33,9 @@ const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
 const TOOLS_AS_SENT: Record<string, string> = {
   declaration_of_capital: 'f2b925fa07b44962d43d641340c07d2863f1c106fcd22349dc2dcd9a8f796d54',
   annual_report_assistant: '9fb6101768db0a0fcdb8094348999fc790ae7285d78a0015a44296e7de048366',
-  // The formless capital declaration agent sends the capital declaration's tool list, character for character (openspec `capital-declaration-formless`).
-  capital_declaration_formless: 'f2b925fa07b44962d43d641340c07d2863f1c106fcd22349dc2dcd9a8f796d54',
+  // The formless capital declaration agent sends the capital declaration's tool list with its own description of the
+  // vehicle tool, which names no questionnaire (openspec `capital-declaration-formless`, 2027-01-02).
+  capital_declaration_formless: '4c713cde33b3a4905d0aaee87ad0de54cf3f803713f9f1813885d76054f85b9b',
 };
 
 describe('the tools as the request carries them', () => {

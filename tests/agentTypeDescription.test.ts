@@ -107,7 +107,8 @@ describe('describeAgentType', () => {
   it('a variable with a closed set of texts carries them as the model receives them', () => {
     const values = (name: string) => capital.variables.find((v) => v.name === name)!.values;
     assert.deepEqual(values('client_id_on_file'), ['yes', 'no']);
-    assert.deepEqual(values('marital_status'), ['married (questionnaire)', 'not married (questionnaire)', 'unknown']);
+    // The two CRM card texts are the ones of a type whose clients fill no questionnaire (openspec `capital-declaration-formless`).
+    assert.deepEqual(values('marital_status'), ['married (questionnaire)', 'not married (questionnaire)', 'married (CRM card)', 'not married (CRM card)', 'unknown']);
     assert.deepEqual(values('due_distance'), ['<N> day(s) from now', 'TODAY', '<N> day(s) OVERDUE']);
     assert.equal(values('list_state')!.length, 4);
     assert.equal(values('list_state')![0], 'שאלות קבועות שטרם נענו (מקטע INTAKE QUESTIONS AND ANSWERS): <N> — עדיין אין להשלים את היעד.');

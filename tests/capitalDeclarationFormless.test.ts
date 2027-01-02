@@ -24,7 +24,7 @@ const { profileFor, isCollectorType, llmStagesOfAgentType, clientFillsForm } = a
 const { CAPITAL_DOCUMENT_CATALOG, catalogSeedRows } = await import('../src/agents/declarationOfCapital/catalog.js');
 const { CAPITAL_TOOLS } = await import('../src/agents/declarationOfCapital/capitalTools.js');
 const { CAPITAL_PROMPT_SECTIONS } = await import('../src/agents/declarationOfCapital/prompt/index.js');
-const { FORMLESS_OWN_SECTION_IDS, FORMLESS_PROMPT_SECTION_IDS } = await import('../src/agents/capitalDeclarationFormless/prompt/index.js');
+const { FORMLESS_OWN_BLOCK_IDS, FORMLESS_OWN_SECTION_IDS, FORMLESS_PROMPT_SECTION_IDS } = await import('../src/agents/capitalDeclarationFormless/prompt/index.js');
 const { buildSystemPrompt, platformSectionNames, plannerInputSectionsFor, QUESTIONNAIRE_SECTION, TYPE_REQUIREMENTS_SECTION } = await import('../src/agents/declarationOfCapital/prompt.js');
 const { toolJsonSchemas } = await import('../src/agents/declarationOfCapital/decisionTools.js');
 const { promptSectionTitle } = await import('../src/agents/shared/promptFile.js');
@@ -61,7 +61,8 @@ describe('the formless capital declaration agent type', () => {
     assert.equal(FORMLESS.intake, 'conversation');
     assert.deepEqual(FORMLESS.questions, []);
     assert.equal(FORMLESS.catalog, CAPITAL_DOCUMENT_CATALOG);
-    assert.equal(FORMLESS.tools, CAPITAL_TOOLS);
+    // The capital declaration's tools: the same fifteen, by the same names and in the same order (tests/formlessModelTexts.test.ts holds the rest).
+    assert.deepEqual(FORMLESS.tools.map((t) => t.name), CAPITAL_TOOLS.map((t) => t.name));
     assert.equal(FORMLESS.stepRunner, CAPITAL.stepRunner);
     assert.equal(FORMLESS.maxSteps, CAPITAL.maxSteps);
     assert.equal(FORMLESS.followUps, 'planner');
@@ -70,7 +71,8 @@ describe('the formless capital declaration agent type', () => {
     assert.equal(FORMLESS.yearContextHe, CAPITAL.yearContextHe);
     assert.equal(FORMLESS.dateRuleHe, CAPITAL.dateRuleHe);
     assert.equal(FORMLESS.fetchTypeKey('study_fund'), 'study_fund');
-    assert.equal(FORMLESS.ownBlocks, undefined);
+    // One block of the system instructions is the type's own: the input-safety rule.
+    assert.deepEqual(Object.keys(FORMLESS.ownBlocks ?? {}), ['input_safety']);
   });
 
   it('what a type collects for: both capital declaration types, not the annual report', () => {
@@ -162,17 +164,17 @@ describe('the instructions of the type', () => {
       .filter((name) => name.endsWith('.md'))
       .map((name) => name.slice(0, -3))
       .sort();
-    assert.deepEqual(files, [...FORMLESS_OWN_SECTION_IDS].sort());
+    assert.deepEqual(files, [...FORMLESS_OWN_SECTION_IDS, ...FORMLESS_OWN_BLOCK_IDS].sort());
     assert.equal(FORMLESS_OWN_SECTION_IDS.length, 9);
+    assert.deepEqual([...FORMLESS_OWN_BLOCK_IDS], ['conversation_input_safety']);
   });
 
   it('no section speaks of a questionnaire, and the instructions name no submitted questionnaire section', () => {
     // A shared capital declaration section that gains the word must get an own copy here.
     for (const section of FORMLESS.promptSections) assert.ok(!section.text.includes('שאלון'), section.id);
     const text = buildSystemPrompt(2025, NOW, FORMLESS);
-    // The shared input-safety rule lists "questionnaire answers" among the kinds of client content, for every type; nothing else may.
-    const withoutSafetyRule = text.replace('תשובות השאלון, ', '');
-    assert.ok(!withoutSafetyRule.includes('שאלון'));
+    // The whole text, the input-safety rule included: the type words that rule itself (prompt/conversation_input_safety.md).
+    assert.ok(!text.includes('שאלון'));
     assert.ok(!text.includes(QUESTIONNAIRE_SECTION));
     assert.ok(!platformSectionNames(FORMLESS).includes(QUESTIONNAIRE_SECTION));
     assert.ok(!text.includes('{{'));
@@ -193,8 +195,9 @@ describe('the instructions of the type', () => {
     assert.ok(!FORMLESS.promptSections.find((s) => s.id === 'message_wording')!.text.includes('2-3 שאלות'));
   });
 
-  it('the tool list is the capital declaration tool list, and the capital declaration instructions do not hold the interview', () => {
-    assert.equal(toolJsonSchemas(FORMLESS.tools), toolJsonSchemas(CAPITAL.tools));
+  it('the tool list is the capital declaration tool list but for an own description, and the capital declaration instructions do not hold the interview', () => {
+    const sent = (profile: typeof CAPITAL) => toolJsonSchemas(profile.tools).map((t) => ({ ...t, description: '' }));
+    assert.deepEqual(sent(FORMLESS), sent(CAPITAL));
     assert.ok(!buildSystemPrompt(2025, NOW, CAPITAL).includes('ניהול הבירור בשיחה'));
     assert.notEqual(buildSystemPrompt(2025, NOW, FORMLESS), buildSystemPrompt(2025, NOW, CAPITAL));
   });

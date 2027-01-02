@@ -144,7 +144,7 @@ const STAGES: StageStatic[] = [
     file: 'src/agents/shared/injectionScreen.ts · screenForInjection / screenFileForInjection',
     gate: 'validate_injection_scan',
     prompts: [
-      { variant: 'text — form answers, inbound message', id: 'text', titleHe: 'לטקסט: תשובות השאלון או הודעה של הלקוח', systemPrompt: SCREEN_PROMPT },
+      { variant: 'text — form answers, inbound message', id: 'text', titleHe: 'לטקסט שהלקוח הקליד', systemPrompt: SCREEN_PROMPT },
       { variant: 'file — PDF or image bytes', id: 'file', titleHe: 'לקובץ: PDF או תמונה', systemPrompt: FILE_SCREEN_PROMPT },
     ],
     query: [
@@ -204,7 +204,7 @@ const STAGES: StageStatic[] = [
       // document type in the conversation, one subject per message, and mixes its questions with its document requests.
       {
         variant: 'formless capital declaration agent: no form — the planner settles every line by asking in the conversation; its own template + untrusted-data doctrine + the send_at calendar of the coming 42 days',
-        systemPrompt: FORMLESS_PROFILE.promptTemplate + '\n\n' + buildUntrustedDataDoctrine(platformSectionNames(FORMLESS_PROFILE)),
+        systemPrompt: FORMLESS_PROFILE.promptTemplate + '\n\n' + buildUntrustedDataDoctrine(platformSectionNames(FORMLESS_PROFILE), FORMLESS_PROFILE.ownBlocks?.input_safety?.text),
       },
     ],
     query: [
@@ -312,6 +312,7 @@ const STAGES: StageStatic[] = [
 export const STAGE_PLACEHOLDER_MEANINGS: Readonly<Record<string, string>> = {
   token: 'קוד אקראי שהקוד יוצר לכל קריאה. הוא מסמן איפה מתחיל ואיפה נגמר הטקסט שהגיע מהלקוח, כדי שהמודל יתייחס אליו כנתונים ולא כהוראות.',
   tax_year: 'שנת המס של הסוכן של רואה החשבון.',
+  typed_content: 'איזה תוכן שהלקוח הקליד הבדיקה קוראת בסוג הסוכן הזה: תשובות טופס או הודעת צ\'אט, ובסוג סוכן שאין לו טופס הודעת צ\'אט בלבד.',
   judgments: 'רשימת השאלות שהשופט עונה עליהן: שורה אחת לכל שיפוט, עם המפתח שלו והשאלה המדויקת. הקוד בונה אותה מרשימת השיפוטים.',
   catalog: 'רשימת סוגי המסמכים שעדיין פתוחים אצל הלקוח: המפתח, השם והתיאור של כל סוג.',
   page_count: 'מספר העמודים בקובץ. הקוד קורא אותו מהקובץ עצמו.',

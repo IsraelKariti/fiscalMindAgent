@@ -144,7 +144,11 @@ export function describeAgentType(agentType: string, now: Date, cacheTtl: CacheT
   if (!profile) return undefined;
   const terminal = new Set<string>(terminalToolNames(profile.tools));
   const blocks = systemPromptBlocks(undefined, now, profile);
-  const ownBlocks: Partial<Record<SystemBlockKey, string>> = { scheduling_contract: profile.ownBlocks?.scheduling_contract?.id, calendar: profile.ownBlocks?.calendar?.id };
+  const ownBlocks: Partial<Record<SystemBlockKey, string>> = {
+    scheduling_contract: profile.ownBlocks?.scheduling_contract?.id,
+    input_safety: profile.ownBlocks?.input_safety?.id,
+    calendar: profile.ownBlocks?.calendar?.id,
+  };
   // The instructions carry one mark, at their end.
   const systemBlocks = blocks.map((block, i) => ({
     key: block.key,

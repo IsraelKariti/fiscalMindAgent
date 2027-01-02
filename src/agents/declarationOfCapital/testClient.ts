@@ -9,7 +9,7 @@ import { maskId } from '../shared/gateChecks.js';
 import { applyFormIntake } from './formIntake.js';
 import { enrollDeclarationClient, spouseAuditDetail, storableFormAnswers } from './kickoff.js';
 import type { SpouseOnFile } from './spouseIdentity.js';
-import { testClientFormAnswers, type TestClientInput } from './testClientSchema.js';
+import { testClientFormAnswers, testClientSpouseSource, type TestClientInput } from './testClientSchema.js';
 import type { AgentInstanceRow, ClientRow } from '../../db/types.js';
 
 /**
@@ -44,14 +44,16 @@ export async function createTestClient(
     return { ok: false, status: 409, error: 'A client with this phone number already exists.' };
   }
 
+  const fillsForm = clientFillsForm(instance.agent_type);
+  const spouseSource = testClientSpouseSource(fillsForm);
   const spouse: SpouseOnFile = {
     name: input.spouseName ?? null,
     idNumber: input.spouseIdNumber ?? null,
-    nameSource: input.spouseName ? 'questionnaire' : null,
-    idSource: input.spouseIdNumber ? 'questionnaire' : null,
+    nameSource: input.spouseName ? spouseSource : null,
+    idSource: input.spouseIdNumber ? spouseSource : null,
   };
   // A type that asks in the chat has no questionnaire (openspec `annual-report-agent`, `capital-declaration-formless`): answers sent for it are ignored.
-  const formAnswers = testClientFormAnswers(clientFillsForm(instance.agent_type), input.formAnswers);
+  const formAnswers = testClientFormAnswers(fillsForm, input.formAnswers);
   const client = await enrollDeclarationClient(
     instance,
     {

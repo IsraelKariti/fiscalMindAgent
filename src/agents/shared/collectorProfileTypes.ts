@@ -60,7 +60,7 @@ export interface CollectorProfile {
    * otherwise shared (shared/prompt/): the section `id` is the name of its
    * file in the type's prompt/ folder. Absent = the shared text.
    */
-  ownBlocks?: Partial<Record<'scheduling_contract' | 'calendar', PromptSection>>;
+  ownBlocks?: Partial<Record<'scheduling_contract' | 'input_safety' | 'calendar', PromptSection>>;
   /** The planner's tools: the same list in the same order on every request of this type. */
   tools: readonly DecisionTool[];
   /**
@@ -114,6 +114,19 @@ export interface CollectorProfile {
   yearContextHe: string;
   /** What the file-reading prompt says of a date-dependent list item; {{tax_year}} is rendered by the caller. */
   dateRuleHe: string;
+  /**
+   * Where the marital status of a client of the type comes from, as CLIENT
+   * IDENTITY names it in brackets after the status ("married (CRM card)").
+   * Absent = "questionnaire": the text of a type whose clients fill a form.
+   */
+  maritalStatusSourceEn?: string;
+  /**
+   * What kind of typed content the text security screen reads for a client of
+   * the type: the value of {{typed_content}} in its instructions
+   * (shared/injectionScreen.ts). Absent = the shared phrase, which names form
+   * answers too.
+   */
+  screenTypedContentHe?: string;
   features: {
     /** Website downloads (WEBSITE DOWNLOADS section, `document_fetch`, the one-time-code routing). */
     documentFetch: boolean;

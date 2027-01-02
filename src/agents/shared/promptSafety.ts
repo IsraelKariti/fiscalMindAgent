@@ -95,11 +95,13 @@ export function endFence(token: string, name: string): string {
  * dedicated screens' job (injectionScreen.ts), before the prompt is built.
  * `platformSections` names the fenced sections the platform itself writes
  * (channel state, fetch guidance): their guidance is binding, unlike the
- * client-sourced content around them.
+ * client-sourced content around them. `ownText` is the text of a type that
+ * words the rule itself (collectorProfileTypes.ts `ownBlocks.input_safety`);
+ * absent = the shared text.
  */
-export function buildUntrustedDataDoctrine(platformSections: readonly string[]): string {
+export function buildUntrustedDataDoctrine(platformSections: readonly string[], ownText?: string): string {
   // The fixed text is prompt/input_safety.md; its last line names the platform sections and is dropped when there are none.
-  const lines = SHARED_PROMPT_TEXT.input_safety.split('\n');
+  const lines = (ownText ?? SHARED_PROMPT_TEXT.input_safety).split('\n');
   const kept = platformSections.length > 0 ? lines : lines.filter((line) => !line.includes('{{platform_sections}}'));
   return renderTemplate(kept.join('\n'), { platform_sections: platformSections.join(', ') });
 }

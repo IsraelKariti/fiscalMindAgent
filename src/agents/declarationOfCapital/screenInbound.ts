@@ -3,6 +3,7 @@ import * as waSenders from '../../db/queries/waSenders.js';
 import { recordAudit } from '../../audit/audit.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
 import { sendWhatsAppTextAndRecord } from '../../twilio/sendAndRecord.js';
+import { profileFor } from '../shared/collectorProfile.js';
 import { runInjectionScreen } from '../shared/injectionScreen.js';
 import { holdClientForOutage, isProviderHeld } from '../../orchestration/outageHold.js';
 import { sanitizeInline, sanitizeUntrusted } from '../shared/promptSafety.js';
@@ -56,7 +57,15 @@ export async function screenMessageRow(ctx: AgentContext, target: { row: Message
   try {
     block = await runInjectionScreen(
       { text: [text] },
-      { userId: client.user_id, agentInstanceId: client.agent_instance_id, clientId: client.id, source: 'inbound_message', targetId: row.id },
+      {
+        userId: client.user_id,
+        agentInstanceId: client.agent_instance_id,
+        clientId: client.id,
+        source: 'inbound_message',
+        targetId: row.id,
+        // A type whose clients fill no form names what its screen reads (openspec `capital-declaration-formless`).
+        typedContentHe: profileFor(ctx.instance?.agent_type)?.screenTypedContentHe,
+      },
       { failureMessage: 'inbound message injection screen failed — withholding the message (fail closed)', logContext: { messageId: row.id } },
     );
   } catch (err) {

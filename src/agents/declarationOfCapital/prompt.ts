@@ -170,6 +170,18 @@ const ID_ON_FILE_TEXT = { yes: 'yes', no: 'no' } as const;
 /** The texts the marital status value can be. */
 const MARITAL_STATUS_TEXT = { married: 'married (questionnaire)', not_married: 'not married (questionnaire)', unknown: 'unknown' } as const;
 
+/**
+ * The marital status value of a client of this profile: the status, with its
+ * source in brackets. A type that names its own source (collectorProfileTypes.ts
+ * `maritalStatusSourceEn`: the formless capital declaration, whose clients fill
+ * no questionnaire) gets that one; every other type gets the fixed texts above.
+ */
+export function maritalStatusText(status: 'married' | 'not_married' | null, sourceEn?: string): string {
+  if (status === null) return MARITAL_STATUS_TEXT.unknown;
+  if (sourceEn === undefined) return status === 'married' ? MARITAL_STATUS_TEXT.married : MARITAL_STATUS_TEXT.not_married;
+  return `${status === 'married' ? 'married' : 'not married'} (${sourceEn})`;
+}
+
 /** The spouse value when no spouse is on file. */
 const NO_SPOUSE_TEXT = 'none on file';
 
@@ -205,9 +217,9 @@ export const INPUT_TEXT_VARIABLE_INFO: Record<InputTextVariable, { meaning: stri
     values: [ID_ON_FILE_TEXT.yes, ID_ON_FILE_TEXT.no],
   },
   marital_status: {
-    meaning: 'המצב המשפחתי של הלקוח, כפי שנקבע מהשאלון.',
+    meaning: 'המצב המשפחתי של הלקוח, ובסוגריים מאיפה הוא נלקח: מהשאלון, או מכרטיס ה-CRM בסוג סוכן שאין לו שאלון.',
     changes: 'שונה מלקוח ללקוח. משתנה כשהמצב המשפחתי מתעדכן בתיק.',
-    values: [MARITAL_STATUS_TEXT.married, MARITAL_STATUS_TEXT.not_married, MARITAL_STATUS_TEXT.unknown],
+    values: [MARITAL_STATUS_TEXT.married, MARITAL_STATUS_TEXT.not_married, maritalStatusText('married', 'CRM card'), maritalStatusText('not_married', 'CRM card'), MARITAL_STATUS_TEXT.unknown],
   },
   spouse_on_file: {
     meaning: 'בן או בת הזוג שבתיק: השם ומאיפה הוא נלקח (שאלון, כרטיס CRM או מסמך שהלקוח שלח), והאם מספר הזהות ידוע. הספרות עצמן לא נשלחות למודל.',
@@ -359,7 +371,7 @@ export function systemPromptBlocks(taxYear: number | undefined, now: Date, profi
   return [
     { key: 'template', text: rendered },
     { key: 'scheduling_contract', text: profile.ownBlocks?.scheduling_contract?.text ?? KEEPALIVE_CONTRACT },
-    { key: 'input_safety', text: buildUntrustedDataDoctrine(platformSectionNames(profile)) },
+    { key: 'input_safety', text: buildUntrustedDataDoctrine(platformSectionNames(profile), profile.ownBlocks?.input_safety?.text) },
     { key: 'calendar', text: buildUpcomingDatesBlock(now, profile.ownBlocks?.calendar?.text) },
   ];
 }
@@ -782,7 +794,7 @@ export function buildFormAnswersSection(token: string, client: ClientRow): strin
  * The wording is the CLIENT IDENTITY text file (shared/prompt/client_identity.md);
  * this function computes the values and fills its variables.
  */
-export function buildClientIdentitySection(token: string, client: ClientRow, clientIdOnFile: boolean | null): string {
+export function buildClientIdentitySection(token: string, client: ClientRow, clientIdOnFile: boolean | null, profile?: Pick<CollectorProfile, 'maritalStatusSourceEn'>): string {
   const name = PLATFORM_SECTIONS.identity;
   const spouse = readSpouse(client.agent_fields);
   const marital = readMaritalStatus(client.agent_fields);
@@ -793,7 +805,7 @@ export function buildClientIdentitySection(token: string, client: ClientRow, cli
   const values: Record<ClientIdentityVariable, string> = {
     client_name: sanitizeInline(client.name, 120),
     client_id_on_file: idOnFile ? ID_ON_FILE_TEXT.yes : ID_ON_FILE_TEXT.no,
-    marital_status: marital === 'married' ? MARITAL_STATUS_TEXT.married : marital === 'not_married' ? MARITAL_STATUS_TEXT.not_married : MARITAL_STATUS_TEXT.unknown,
+    marital_status: maritalStatusText(marital === 'married' || marital === 'not_married' ? marital : null, profile?.maritalStatusSourceEn),
     spouse_on_file:
       spouse.name || spouse.idNumber
         ? `${spouse.name ? sanitizeInline(spouse.name, 120) : 'name unknown'}${spouse.name ? ` (name from ${source(spouse.nameSource)})` : ''}; national id: ${spouse.idNumber ? `known (from ${source(spouse.idSource)})` : 'not known'}`
@@ -1492,7 +1504,7 @@ export function buildPrompt(
     [QUESTIONNAIRE_SECTION, profile.intake === 'form' ? buildFormAnswersSection(token, client) : ''],
     [TYPE_REQUIREMENTS_SECTION, buildTypeRequirementsSection(token, taxYear, profile.catalog)],
     [PLATFORM_SECTIONS.whatsappTemplates, buildWhatsAppTemplatesSection(token, waState)],
-    [PLATFORM_SECTIONS.identity, buildClientIdentitySection(token, client, clientIdOnFile)],
+    [PLATFORM_SECTIONS.identity, buildClientIdentitySection(token, client, clientIdOnFile, profile)],
     [PLATFORM_SECTIONS.intake, buildIntakeSection(token, intake, profile.tools)],
     [PLATFORM_SECTIONS.teamQuestions, buildTeamQuestionsSection(token, teamQuestions)],
     [DOCUMENTS_SECTION, buildDocumentsSection(token, documents, taxYear, companySites, profile.tools)],

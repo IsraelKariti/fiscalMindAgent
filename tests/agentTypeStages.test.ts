@@ -31,7 +31,7 @@ const { buildAnalysisCall } = await import('../src/agents/declarationOfCapital/a
 const { buildFileSplitCall } = await import('../src/agents/declarationOfCapital/splitFile.js');
 const { buildFileScreenCall, buildInjectionScreenCall } = await import('../src/agents/shared/injectionScreen.js');
 
-const AGENT_TYPES = ['declaration_of_capital', 'annual_report_assistant'] as const;
+const AGENT_TYPES = ['declaration_of_capital', 'annual_report_assistant', 'capital_declaration_formless'] as const;
 // The examples are built for the last tax year that ended: 2025 at this date.
 const NOW = new Date('2026-06-01T09:00:00Z');
 const capital = describeAgentTypeStagesStatic('declaration_of_capital', NOW);

@@ -25,12 +25,11 @@ import { verifyBatchAndReplan } from '../../declarationOfCapital/verifyDocument.
 import type { VerificationTarget } from '../../declarationOfCapital/verifyBatchRules.js';
 import { cutPdfPages } from '../pdfPages.js';
 import { isOneRun, pageRunsText } from '../pageRuns.js';
-import { DECLARATION_OF_CAPITAL } from '../agentType.js';
 import { CLASSIFY_MAX_PAGES } from './classifiers/index.js';
 import { classifyFetchedFiles, type ClassifiedFile } from './classifyFetchedFiles.js';
 import { classificationStepDetail, cutPartStepDetail, type StepItem } from './fetchedClassificationDetail.js';
 import { fetchedTargetRow, fundPartTargetRow, pensionFundTargetRow, planFetchedRows, planFundPartRows, readNamedRow } from './fetchedRows.js';
-import { filesFilteredDetail, keepCapitalDeclarationFiles } from './keepCapitalDeclarationFiles.js';
+import { filesFilteredDetail, keepCapitalDeclarationFiles, keepsOnlyCapitalFilesFor } from './keepCapitalDeclarationFiles.js';
 import { pensionFundOfText } from './pensionFundOfText.js';
 import { getProviderSpec, MANAGERS_INSURANCE_KIND, specForProfile, typeOwnsFetched } from './providers.js';
 import {
@@ -141,9 +140,10 @@ export async function deliver(session: DocumentFetchSessionRow, client: ClientRo
   // code reads the text of every downloaded file first, and a file without the
   // words "אישור מס להצהרת הון" leaves the delivery here — before any model
   // reads it and before anything is stored. The words name the certificate of
-  // the capital declaration, so the rule runs for a client of that agent only.
+  // the capital declaration, so the rule runs for a client whose documents are
+  // collected for one (both capital declaration agent types), never for another work.
   let fetched = downloaded;
-  if (spec.keepsOnlyCapitalDeclarationFiles && profile.agentType === DECLARATION_OF_CAPITAL) {
+  if (keepsOnlyCapitalFilesFor(spec, profile)) {
     const filtered = await keepCapitalDeclarationFiles(downloaded, textOf);
     recordAudit({
       actorType: 'system',

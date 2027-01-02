@@ -52,7 +52,8 @@ describe('collector profiles', () => {
   });
 
   it('the id list and the profiles name the same types', () => {
-    assert.deepEqual([...COLLECTOR_AGENT_TYPES], ['declaration_of_capital', 'annual_report_assistant']);
+    // The third type, the formless capital declaration, has its own file: tests/capitalDeclarationFormless.test.ts.
+    assert.deepEqual([...COLLECTOR_AGENT_TYPES], ['declaration_of_capital', 'annual_report_assistant', 'capital_declaration_formless']);
     for (const id of COLLECTOR_AGENT_TYPES) assert.ok(profileFor(id), id);
   });
 

@@ -76,9 +76,24 @@ export interface CollectorProfile {
   /**
    * How the document list is first settled: `form` = a questionnaire the client
    * filled before the conversation pre-resolves it (declaration of capital);
-   * `questions` = the agent asks the type's intake questions in the chat.
+   * `questions` = the agent asks the type's intake questions in the chat;
+   * `conversation` = no form and no fixed question list: every line starts
+   * open and the planner settles it by asking the client in its own words
+   * (openspec `capital-declaration-formless`).
    */
-  intake: 'form' | 'questions';
+  intake: 'form' | 'questions' | 'conversation';
+  /**
+   * What the documents are collected for. Rules that belong to the work and not
+   * to one agent type read this (a download site that keeps only capital
+   * declaration files, documentFetch/deliver.ts).
+   */
+  work: 'capital_declaration' | 'annual_report';
+  /**
+   * Templates of another agent type this type uses as its own (openspec
+   * `whatsapp-templates`, "A template belongs to one agent type"): the rows of
+   * `agentType` whose purpose is listed. Absent = only the type's own templates.
+   */
+  templatesFrom?: { agentType: string; purposes: readonly ('reopen' | 'handoff')[] };
   /**
    * Who writes the follow-ups to a silent client (openspec `weekly-reminder`):
    * `planner` = the planner writes each one and picks its time (declaration of

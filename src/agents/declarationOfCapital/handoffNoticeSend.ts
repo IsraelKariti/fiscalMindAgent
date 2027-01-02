@@ -3,7 +3,7 @@ import { profileOfClient } from '../shared/clientWork.js';
 import * as clients from '../../db/queries/clients.js';
 import * as users from '../../db/queries/users.js';
 import * as waSenders from '../../db/queries/waSenders.js';
-import * as waTemplates from '../../db/queries/waTemplates.js';
+import { loadTemplatesOfType } from './profileTemplates.js';
 import { withClientLock } from '../../db/withClientLock.js';
 import { adminCommsPaused } from '../../orchestration/adminPause.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
@@ -27,7 +27,7 @@ import {
 
 /** The registered handoff template of the agent type (the first one, should several exist). */
 export async function handoffTemplate(agentType: string): Promise<WaTemplateRow | null> {
-  return (await waTemplates.listForAgentType(agentType)).find((t) => t.purpose === 'handoff') ?? null;
+  return (await loadTemplatesOfType(agentType)).find((t) => t.purpose === 'handoff') ?? null;
 }
 
 /** Resolves the sender, the accountant and the template, then asks the rules whether the notice can go out. */

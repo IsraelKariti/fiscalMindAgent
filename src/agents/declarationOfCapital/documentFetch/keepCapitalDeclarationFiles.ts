@@ -53,6 +53,17 @@ const isPdf = (doc: Pick<FetchedDocument, 'contentType' | 'buffer'>): boolean =>
 const readPdfText: KeepTextReader = async (doc) => (isPdf(doc) ? pdfText(doc.buffer) : '');
 
 /**
+ * keeps_only_capital_files_for: does the rule run for this delivery? Only for a
+ * site that holds other files too (`keepsOnlyCapitalDeclarationFiles`), and
+ * only for a client whose documents are collected for a capital declaration:
+ * both capital declaration agent types, never the annual report (openspec
+ * `capital-declaration-formless`).
+ */
+export function keepsOnlyCapitalFilesFor(spec: { keepsOnlyCapitalDeclarationFiles?: boolean }, profile: { work: 'capital_declaration' | 'annual_report' }): boolean {
+  return spec.keepsOnlyCapitalDeclarationFiles === true && profile.work === 'capital_declaration';
+}
+
+/**
  * Splits the files of a download into the ones that hold the capital
  * declaration certificate and the rest. A file whose bytes equal an earlier
  * file of the same download is a copy: it is dropped, with the reason `copy`

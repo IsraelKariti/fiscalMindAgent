@@ -5,6 +5,7 @@ import type { AgentInstanceRow } from '../types.js';
 export const DEFAULT_INSTANCE_NAMES: Record<string, string> = {
   declaration_of_capital: 'הצהרת הון',
   annual_report_assistant: 'דוח שנתי',
+  capital_declaration_formless: 'הצהרת הון ללא שאלון',
 };
 
 /**
@@ -14,6 +15,7 @@ export const DEFAULT_INSTANCE_NAMES: Record<string, string> = {
 const DEFAULT_COLLECTION_WINDOW_DAYS: Record<string, number> = {
   declaration_of_capital: 14,
   annual_report_assistant: 120,
+  capital_declaration_formless: 14,
 };
 /** The window of a type that is not in the map: the column's own default (070). */
 const FALLBACK_COLLECTION_WINDOW_DAYS = 14;

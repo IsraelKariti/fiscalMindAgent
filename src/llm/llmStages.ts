@@ -7,6 +7,7 @@ import { CAPITAL_DOCUMENT_CATALOG } from '../agents/declarationOfCapital/catalog
 import { DOCUMENT_TYPES, GENERIC_DOCUMENT_TYPE } from '../agents/declarationOfCapital/documentTypes/index.js';
 import { PLANNER_INPUT_LAYOUT, PLATFORM_SECTIONS, PROMPT_TEMPLATE, platformSectionNames } from '../agents/declarationOfCapital/prompt.js';
 import { ANNUAL_REPORT_PROFILE } from '../agents/annualReport/profile.js';
+import { FORMLESS_PROFILE } from '../agents/capitalDeclarationFormless/profile.js';
 import { CAPITAL_PROFILE } from '../agents/declarationOfCapital/profile.js';
 import { FILE_SCREEN_PROMPT, InjectionScreenSchema, SCREEN_PROMPT } from '../agents/shared/injectionScreen.js';
 import { ANALYSIS_PROMPT, YEAR_CONTEXT } from '../agents/declarationOfCapital/analyzeFile.js';
@@ -197,6 +198,13 @@ const STAGES: StageStatic[] = [
         systemPrompt: ANNUAL_REPORT_PROFILE.promptTemplate + '\n\n' + buildUntrustedDataDoctrine(platformSectionNames(ANNUAL_REPORT_PROFILE)),
         tools: toolJsonSchemas(ANNUAL_REPORT_PROFILE.tools),
         continuation: { terminalTools: terminalToolNames(ANNUAL_REPORT_PROFILE.tools), maxTurns: ANNUAL_REPORT_PROFILE.maxSteps },
+      },
+      // The formless capital declaration agent runs the same stage with the capital declaration's tools and loop rule and its
+      // own template (openspec `capital-declaration-formless`): no form settles the list, so the planner asks about every
+      // document type in the conversation, one subject per message, and mixes its questions with its document requests.
+      {
+        variant: 'formless capital declaration agent: no form — the planner settles every line by asking in the conversation; its own template + untrusted-data doctrine + the send_at calendar of the coming 42 days',
+        systemPrompt: FORMLESS_PROFILE.promptTemplate + '\n\n' + buildUntrustedDataDoctrine(platformSectionNames(FORMLESS_PROFILE)),
       },
     ],
     query: [

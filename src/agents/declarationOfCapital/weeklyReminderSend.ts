@@ -4,7 +4,7 @@ import * as clients from '../../db/queries/clients.js';
 import * as messages from '../../db/queries/messages.js';
 import * as teamQuestions from '../../db/queries/teamQuestions.js';
 import * as waSenders from '../../db/queries/waSenders.js';
-import * as waTemplates from '../../db/queries/waTemplates.js';
+import { loadTemplatesOfType } from './profileTemplates.js';
 import { env } from '../../config/env.js';
 import { publishClientUpdated } from '../../events/clientEvents.js';
 import { FixedMessageError } from '../../orchestration/fixedMessageError.js';
@@ -140,7 +140,7 @@ async function scheduleFixedMessage(ctx: AgentContext, profile: CollectorProfile
   const now = new Date();
   const [sender, templates] = await Promise.all([
     client.agent_instance_id ? waSenders.getByInstanceId(client.agent_instance_id) : null,
-    waTemplates.listForAgentType(profile.agentType),
+    loadTemplatesOfType(profile.agentType),
   ]);
   const message = fixedMessage(kind, client, ctx.accountant, sender, fixedMessageTemplate(templates, profile.agentType, kind), capitalClientTaxYear(client, now));
   if (!message.send) throw new FixedMessageError(message.reason);

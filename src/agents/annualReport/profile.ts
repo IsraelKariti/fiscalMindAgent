@@ -29,6 +29,7 @@ export const ANNUAL_REPORT_PROFILE: CollectorProfile = {
   // One call per step is normal, so a run needs room for every question (21), every document type (26) and some steps for files, corrections and the message (tests/annualReportTools.test.ts).
   maxSteps: 60,
   intake: 'questions',
+  work: 'annual_report',
   followUps: { everyDays: 7 },
   questions: ANNUAL_REPORT_QUESTIONS,
   forWorkHe: (taxYear) => `לדוח השנתי לשנת ${taxYear}`,

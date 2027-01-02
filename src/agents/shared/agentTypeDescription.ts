@@ -47,8 +47,8 @@ export interface AgentTypeDescription {
   inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null; id?: string; text?: string; list?: InputBlockList; oneBlockPer?: 'message' }[];
   /** The planner's tools in the order every request carries them; `terminal` = an accepted call ends the run. */
   tools: (DecisionToolJson & { terminal: boolean })[];
-  /** How the document list is first settled: a questionnaire, or questions asked in the chat. */
-  intake: 'form' | 'questions';
+  /** How the document list is first settled: a questionnaire, fixed questions asked in the chat, or the planner's own questions in the conversation. */
+  intake: 'form' | 'questions' | 'conversation';
   questions: { key: string; textHe: string; decides: string[] }[];
   /** Some questions are sent as a WhatsApp form, so the screen has the forms tab (openspec `whatsapp-question-forms`). */
   hasQuestionForms: boolean;

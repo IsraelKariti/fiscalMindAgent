@@ -1,10 +1,12 @@
 import { annualReportAgent } from './annualReport/index.js';
+import { capitalDeclarationFormlessAgent } from './capitalDeclarationFormless/index.js';
 import { declarationOfCapitalAgent } from './declarationOfCapital/index.js';
 import type { AgentTypeDefinition } from './types.js';
 
 const registry: Record<string, AgentTypeDefinition> = {
   [declarationOfCapitalAgent.id]: declarationOfCapitalAgent,
   [annualReportAgent.id]: annualReportAgent,
+  [capitalDeclarationFormlessAgent.id]: capitalDeclarationFormlessAgent,
 };
 
 export function getAgentType(id: string): AgentTypeDefinition {

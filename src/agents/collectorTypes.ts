@@ -1,4 +1,5 @@
 import { ANNUAL_REPORT } from './annualReport/agentType.js';
+import { CAPITAL_DECLARATION_FORMLESS } from './capitalDeclarationFormless/agentType.js';
 import { DECLARATION_OF_CAPITAL } from './declarationOfCapital/agentType.js';
 
 /**
@@ -9,7 +10,7 @@ import { DECLARATION_OF_CAPITAL } from './declarationOfCapital/agentType.js';
  * profiles; shared/collectorProfile.ts holds the profile of each id
  * (tests/collectorProfile.test.ts keeps the two lists equal).
  */
-export const COLLECTOR_AGENT_TYPES: readonly string[] = [DECLARATION_OF_CAPITAL, ANNUAL_REPORT];
+export const COLLECTOR_AGENT_TYPES: readonly string[] = [DECLARATION_OF_CAPITAL, ANNUAL_REPORT, CAPITAL_DECLARATION_FORMLESS];
 
 /** Whether the agent type runs on the collector engine. */
 export function isCollectorType(agentType: string | null | undefined): boolean {

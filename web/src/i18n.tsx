@@ -73,6 +73,8 @@ const he = {
   agentAnnualReportName: 'דוח שנתי',
   agentAnnualReportDesc: 'שואל את הלקוח בוואטסאפ את שאלות המשרד לדוח השנתי, ואוסף ממנו את המסמכים הנדרשים לפי תשובותיו, עם תזכורות אוטומטיות.',
   agentDeclarationOfCapitalDesc: 'אוסף מהלקוחות את המסמכים הנדרשים להכנת הצהרת ההון באימייל ובוואטסאפ, עם תזכורות אוטומטיות.',
+  agentCapitalDeclarationFormlessName: 'הצהרת הון ללא שאלון',
+  agentCapitalDeclarationFormlessDesc: 'מברר עם הלקוח בוואטסאפ, בשיחה ובלי שאלון מוקדם, אילו נכסים והתחייבויות יש לו, ואוסף ממנו את המסמכים הנדרשים להצהרת ההון, עם תזכורות אוטומטיות.',
   // Client-import sources (settings panel)
   // (keys keep their historical cs*/dc* prefixes — shared by ClientSourcesSettings + the mapping/picker modals)
   csAdd: 'הוספה',

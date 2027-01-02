@@ -1,7 +1,7 @@
 import type { CheckAgentType, CodeCheckEntry } from '../codeCheckTypes.js';
 
 /** A rule only the capital declaration path reaches (`normalizeChanges`, and a file cited for an addition or a retirement). */
-const CAPITAL_ONLY: readonly CheckAgentType[] = ['declaration_of_capital'];
+const CAPITAL_ONLY: readonly CheckAgentType[] = ['declaration_of_capital', 'capital_declaration_formless'];
 
 /** A rule that refuses the call; the conversation trace lists it under `business_rules`. */
 const RULE = { stage: 'planner', home: 'engine', outcome: 'refuse_call', traceKey: 'business_rules' } as const;

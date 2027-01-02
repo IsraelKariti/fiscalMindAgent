@@ -1520,7 +1520,7 @@ export interface AgentTypeDetails {
   inputBlocks: { name: string; group: PlannerInputGroup; holds: string; presentWhen: string; cacheMark: CacheMarkKind | null; id?: string; text?: string; list?: 'questions' | 'documentTypes'; oneBlockPer?: 'message' }[];
   /** `terminal` = an accepted call of the tool ends the run. */
   tools: (LlmStageTool & { terminal: boolean })[];
-  intake: 'form' | 'questions';
+  intake: 'form' | 'questions' | 'conversation';
   questions: { key: string; textHe: string; decides: string[] }[];
   /** Some questions are sent as a WhatsApp form: the screen has the forms tab. */
   hasQuestionForms: boolean;

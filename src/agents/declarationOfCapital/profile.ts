@@ -21,6 +21,7 @@ export const CAPITAL_PROFILE: CollectorProfile = {
   stepRunner: 'grouped',
   maxSteps: MAX_TOOL_TURNS,
   intake: 'form',
+  work: 'capital_declaration',
   followUps: 'planner',
   questions: [],
   forWorkHe: () => 'להצהרת ההון',

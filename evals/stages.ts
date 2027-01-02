@@ -498,7 +498,7 @@ interface AnalyzeFileCase {
    * The agent type the file is read for (openspec `annual-report-agent`); default the capital declaration. It picks
    * the document types and the year rule of the request. A case of another agent type brings its own `checklist`.
    */
-  agent_type?: 'declaration_of_capital' | 'annual_report_assistant';
+  agent_type?: 'declaration_of_capital' | 'annual_report_assistant' | 'capital_declaration_formless';
   /** The list items of this case, instead of the file's shared checklist. */
   checklist?: ChecklistRow[];
   file: string;
@@ -822,7 +822,7 @@ interface DecideCase {
    * The agent type the client belongs to (openspec `annual-report-agent`); default the capital declaration. It picks
    * the catalog the checklist is seeded from, the system prompt, the tool list and the intake questions.
    */
-  agent_type?: 'declaration_of_capital' | 'annual_report_assistant';
+  agent_type?: 'declaration_of_capital' | 'annual_report_assistant' | 'capital_declaration_formless';
   /** Questions answered before this run (openspec `intake-questions`): question key -> the ids of the chosen options, or the text of a free-text question. */
   answers?: Record<string, string[] | string>;
   /** Whether the client approved the summary of the answers before this run; absent = the questionnaire is open. */
@@ -1487,8 +1487,8 @@ const conversationDecide: StageAdapter<DecideCase, DecideCtx> = {
       const body = message.kind === 'freeform' ? message.body : message.renderedBody;
       info.message = body;
       info.send_at = run.message.sendAt;
-      // The valuation date belongs to the capital declaration; an agent type with intake questions has none.
-      if (e.mentions_valuation_date !== false && profile.intake === 'form') {
+      // The valuation date belongs to the capital declaration (both of its agent types); the annual report has none.
+      if (e.mentions_valuation_date !== false && profile.work === 'capital_declaration') {
         const wanted = `31.12.${taxYear}`;
         checks.push({ key: 'mentions_valuation_date', expected: wanted, actual: body.includes(wanted), pass: body.includes(wanted) });
       }

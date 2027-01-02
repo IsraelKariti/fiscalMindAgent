@@ -130,9 +130,11 @@ describe('the list of code checks', () => {
         assert.equal(c.tools, undefined, `${c.id}: tools on a check that is not of the planner`);
         continue;
       }
-      const types = c.home === 'annual' ? ['annual_report_assistant'] : (c.agentTypes ?? ['declaration_of_capital', 'annual_report_assistant']);
+      // The formless capital declaration agent offers the capital declaration's tools (openspec `capital-declaration-formless`).
+      const types = c.home === 'annual' ? ['annual_report_assistant'] : (c.agentTypes ?? ['declaration_of_capital', 'annual_report_assistant', 'capital_declaration_formless']);
       for (const tool of c.tools ?? []) {
-        const offered = (types.includes('declaration_of_capital') && capital.has(tool)) || (types.includes('annual_report_assistant') && annual.has(tool));
+        const offersCapitalTools = types.includes('declaration_of_capital') || types.includes('capital_declaration_formless');
+        const offered = (offersCapitalTools && capital.has(tool)) || (types.includes('annual_report_assistant') && annual.has(tool));
         assert.ok(offered, `${c.id}: no agent type it applies to offers the tool ${tool}`);
       }
     }

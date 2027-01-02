@@ -86,6 +86,38 @@ describe('models per agent type (DB)', { skip: enabled ? false : 'run with `npm 
     }
   });
 
+  // openspec `capital-declaration-formless`: the third agent type starts with the settings of the capital declaration.
+  test('migration 124 gave the formless capital declaration type the settings of the capital declaration, without the questionnaire mapping', async () => {
+    const { rows } = await pool.query<{ key: string; value: string }>(
+      "SELECT key, value FROM app_settings WHERE key LIKE 'llm\\_model:%' OR key LIKE 'llm\\_backup\\_model:%' OR key LIKE 'anthropic\\_cache\\_ttl:%' OR key LIKE 'message\\_judge\\_mode:%'",
+    );
+    const byKey = new Map(rows.map((r) => [r.key, r.value]));
+    const CAPITAL = 'declaration_of_capital';
+    const FORMLESS = 'capital_declaration_formless';
+    let copied = 0;
+    for (const [key] of byKey) {
+      for (const prefix of ['llm_model:', 'llm_backup_model:', 'anthropic_cache_ttl:']) {
+        if (!key.startsWith(`${prefix}${CAPITAL}`)) continue;
+        const own = `${prefix}${FORMLESS}${key.slice(`${prefix}${CAPITAL}`.length)}`;
+        // The row exists; its value is the capital declaration's unless an admin changed one of the two since.
+        if (key.endsWith(':questionnaire_schema_mapping')) assert.equal(byKey.has(own), false, own);
+        else (assert.ok(byKey.has(own), own), copied++);
+      }
+    }
+    assert.ok(copied > 0, 'the capital declaration has saved settings to copy');
+    assert.ok(['off', 'record_only', 'blocking'].includes(byKey.get(`message_judge_mode:${FORMLESS}`) ?? ''));
+    // The type is in the registry and gets its own default name and window.
+    const { getAgentTypeIfKnown, listAgentTypes } = await import('../src/agents/registry.js');
+    const { DEFAULT_INSTANCE_NAMES } = await import('../src/db/queries/agentInstances.js');
+    assert.deepEqual(listAgentTypes().map((t) => t.id), [CAPITAL, 'annual_report_assistant', FORMLESS]);
+    assert.equal(getAgentTypeIfKnown(FORMLESS)?.whatsappOnly, true);
+    assert.equal(getAgentTypeIfKnown(FORMLESS)?.manualKickoff, true);
+    assert.equal(DEFAULT_INSTANCE_NAMES[FORMLESS], 'הצהרת הון ללא שאלון');
+    // Every stage the type runs reads a model, as the models tab shows it.
+    const { llmStagesOfAgentType } = await import('../src/agents/shared/collectorProfile.js');
+    for (const stage of llmStagesOfAgentType(FORMLESS)) assert.ok(await settings.getPurposeModel(FORMLESS, stage), stage);
+  });
+
   test('the judge routes: an admin reads the tab and saves a mode; a bad mode and an unknown agent type are refused', async () => {
     const admin = await import('../src/api/admin.js');
     const send = async (handler: unknown, agentType: string, body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {

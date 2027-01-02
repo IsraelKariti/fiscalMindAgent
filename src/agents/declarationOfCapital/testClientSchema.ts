@@ -34,3 +34,13 @@ export const TestClientSchema = z
   .strict();
 
 export type TestClientInput = z.infer<typeof TestClientSchema>;
+
+/**
+ * The questionnaire answers a test client is stored with: the ones of the
+ * request when a client of the agent type fills a form before the conversation
+ * (shared/collectorProfile.ts · clientFillsForm), none for every other type,
+ * also when the request carries some (openspec `capital-declaration-formless`).
+ */
+export function testClientFormAnswers<T>(fillsForm: boolean, sent: readonly T[] | null | undefined): T[] {
+  return fillsForm ? [...(sent ?? [])] : [];
+}

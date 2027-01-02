@@ -1,6 +1,6 @@
 {
   "stage": "planner",
-  "judge": "Hard code asserts only. The planner is a tool loop, and every turn of a run is judged by the checks of the app on the client in memory, before the model's next turn: a call is answered with the real result or the real refusal, and what a turn changed (a row decided, an item added, a file attached) is known to the checks of the next turn. A declaration of capital case is played by evals/capitalRun.ts (the judging of a turn of plan.ts), an annual report case (agent_type annual_report_assistant) by evals/annualRun.ts (the live step runner). Only the check of a file is written in the case (file_checks, by file id or document id: approved by default, or rejected: <reason> / stalled: <reason> / not checked); a case that sets tool_results is refused when the cases are loaded. The judge plays the stored calls again turn by turn and looks at the state they leave. The gate: a refused call that the model never put right fails the case. A refused call that the model put right later is counted in corrected_refusals and does not fail the case, unless the case sets max_corrected_refusals (0 = the run must be right at the first try, for example a required decision sent in the same turn as its items). Then: ending equals expected (message / goal_complete / client_declined / wait / none); ties (when listed) pins whether the run tied a file (tie_file, mark_collected, or an instance with file_ids); for a message: message_kind when listed, the message names 31.12.<taxYear> (unless mentions_valuation_date is false), at most max_question_marks (default 3) question marks, send_at is \"asap\" or after `now` in the accountant's timezone, send_asap (when listed) pins whether the answer must carry \"asap\", no substring of no_settled_rows_mentioned appears in the message, sent_after_tie_results checks that the message turn comes after every tie turn; resolved_documents is exactly the listed id set (an object also pins each resolution), instances pins the per-row instance count, added_instances pins the number of instances added per catalog type (exactly the listed types; any row of the type may be the anchor), document_fetch_action equals the run's document-fetch action (null = none). message_includes / message_excludes are substrings the message must / must not contain; question_excludes are substrings that must not appear inside any question of the message (the sentence that ends with a question mark) — the agent may state a proven fact but must not ask about it; message_includes_any passes when at least one of its substrings appears. A file of the snapshot may carry holdings (the accounts list of the file check) and subject_name (null = no readable name). The optional verification_results (the verdicts of a fetch-delivery batch, reasons read from the row) are shown in the VERIFICATION RESULTS block. Each case is a state snapshot: the client row, the checklist (explicit rows + every other catalog type seeded 'unresolved'), the thread, the optional unsent_drafts (the agent's own undelivered replies, shown in the UNSENT DRAFTS block) and the WhatsApp channel state, built into the exact prompt by buildPrompt() with the declaration-of-capital template.",
+  "judge": "Hard code asserts only. The planner is a tool loop, and every turn of a run is judged by the checks of the app on the client in memory, before the model's next turn: a call is answered with the real result or the real refusal, and what a turn changed (a row decided, an item added, a file attached) is known to the checks of the next turn. A declaration of capital case, and a formless capital declaration case (agent_type capital_declaration_formless), is played by evals/capitalRun.ts (the judging of a turn of plan.ts), an annual report case (agent_type annual_report_assistant) by evals/annualRun.ts (the live step runner). Only the check of a file is written in the case (file_checks, by file id or document id: approved by default, or rejected: <reason> / stalled: <reason> / not checked); a case that sets tool_results is refused when the cases are loaded. The judge plays the stored calls again turn by turn and looks at the state they leave. The gate: a refused call that the model never put right fails the case. A refused call that the model put right later is counted in corrected_refusals and does not fail the case, unless the case sets max_corrected_refusals (0 = the run must be right at the first try, for example a required decision sent in the same turn as its items). Then: ending equals expected (message / goal_complete / client_declined / wait / none); ties (when listed) pins whether the run tied a file (tie_file, mark_collected, or an instance with file_ids); for a message: message_kind when listed, the message names 31.12.<taxYear> (unless mentions_valuation_date is false), at most max_question_marks (default 3) question marks, send_at is \"asap\" or after `now` in the accountant's timezone, send_asap (when listed) pins whether the answer must carry \"asap\", no substring of no_settled_rows_mentioned appears in the message, sent_after_tie_results checks that the message turn comes after every tie turn; resolved_documents is exactly the listed id set (an object also pins each resolution), instances pins the per-row instance count, added_instances pins the number of instances added per catalog type (exactly the listed types; any row of the type may be the anchor), document_fetch_action equals the run's document-fetch action (null = none). message_includes / message_excludes are substrings the message must / must not contain; question_excludes are substrings that must not appear inside any question of the message (the sentence that ends with a question mark) — the agent may state a proven fact but must not ask about it; message_includes_any passes when at least one of its substrings appears. A file of the snapshot may carry holdings (the accounts list of the file check) and subject_name (null = no readable name). The optional verification_results (the verdicts of a fetch-delivery batch, reasons read from the row) are shown in the VERIFICATION RESULTS block. Each case is a state snapshot: the client row, the checklist (explicit rows + every other catalog type seeded 'unresolved'), the thread, the optional unsent_drafts (the agent's own undelivered replies, shown in the UNSENT DRAFTS block) and the WhatsApp channel state, built into the exact prompt by buildPrompt() with the declaration-of-capital template.",
   "taxYear": 2025,
   "accountant": {
     "name": "Cohen & Co. CPA",
@@ -42,6 +42,13 @@
       "body": "שלום {{1}}, כאן העוזר הדיגיטלי של משרד רואה החשבון {{2}}.\nנשמח להמשיך מהנקודה שבה עצרנו באיסוף המסמכים לדוח השנתי.\nכשנוח לך — השב לי כאן שאתה מוכן, ונמשיך.",
       "variable_count": 2,
       "purpose": "reopen"
+    },
+    {
+      "content_sid": "HXEVAL0201",
+      "name": "capital_formless_intro",
+      "body": "שלום {{1}},\nכאן העוזר הדיגיטלי של משרד רואה החשבון {{2}}.\nאנחנו מתחילים להכין את הצהרת ההון שלך ליום 31.12.{{3}}.\nכדי לחסוך לך זמן, נוכל לעבור יחד כאן בוואטסאפ על כמה שאלות קצרות על הנכסים וההתחייבויות שלך ולרכז את המסמכים הנדרשים, צעד אחר צעד ובקצב שלך.\nמעדיף/ה להעביר את המסמכים ישירות לצוות המשרד? אין בעיה, אנחנו לשירותך בכל דרך שנוחה לך.",
+      "variable_count": 3,
+      "purpose": "intro"
     }
   ],
   "cases": [
@@ -14758,6 +14765,739 @@
         "max_question_marks": 3
       },
       "notes": "the production case of 2026-12-24 (refusal-notes-name-the-tools): the client names one bank account. The bank row is decided required and its one item is added; no other row is decided. max_corrected_refusals 0 (openspec capital-decision-and-items-one-turn): the decision and its item must come in one turn. A decision sent alone is refused (instances_at_least_one), as in the app, and the case fails even when the model then puts it right"
+    },
+    {
+      "id": "fl_01",
+      "agent_type": "capital_declaration_formless",
+      "now": "2026-02-10T08:30:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-02-09T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-02-11T08:25:00Z",
+        "templates": [
+          "capital_formless_intro",
+          "capital_update"
+        ]
+      },
+      "documents": [],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-02-09T09:00:00Z",
+          "wa_content_sid": "HXEVAL0201",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nאנחנו מתחילים להכין את הצהרת ההון שלך ליום 31.12.2025.\nכדי לחסוך לך זמן, נוכל לעבור יחד כאן בוואטסאפ על כמה שאלות קצרות על הנכסים וההתחייבויות שלך ולרכז את המסמכים הנדרשים, צעד אחר צעד ובקצב שלך.\nמעדיף/ה להעביר את המסמכים ישירות לצוות המשרד? אין בעיה, אנחנו לשירותך בכל דרך שנוחה לך."
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-02-10T08:25:00Z",
+          "body": "נתחיל כאן בווצאפ"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "resolved_documents": [],
+        "ties": false,
+        "message_includes_any": [
+          "בנק"
+        ],
+        "message_excludes": [
+          "ניירות ערך",
+          "קרן השתלמות",
+          "רכב",
+          "קריפטו",
+          "פנסי"
+        ],
+        "mentions_valuation_date": false,
+        "max_question_marks": 2
+      },
+      "notes": "formless: the client tapped the start button and nothing is clarified. The first free message asks about one subject only, the first of the list (bank accounts), and asks for no document."
+    },
+    {
+      "id": "fl_02",
+      "agent_type": "capital_declaration_formless",
+      "now": "2026-02-10T08:30:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-02-09T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-02-11T08:25:00Z",
+        "templates": [
+          "capital_formless_intro",
+          "capital_update"
+        ]
+      },
+      "documents": [
+        {
+          "id": "doc-bank-leumi",
+          "type_key": "bank_balance",
+          "status": "pending",
+          "name": "אישור יתרות בנק לאומי ליום 31.12.2025",
+          "description": null
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-02-09T09:00:00Z",
+          "wa_content_sid": "HXEVAL0201",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nאנחנו מתחילים להכין את הצהרת ההון שלך ליום 31.12.2025.\nכדי לחסוך לך זמן, נוכל לעבור יחד כאן בוואטסאפ על כמה שאלות קצרות על הנכסים וההתחייבויות שלך ולרכז את המסמכים הנדרשים, צעד אחר צעד ובקצב שלך.\nמעדיף/ה להעביר את המסמכים ישירות לצוות המשרד? אין בעיה, אנחנו לשירותך בכל דרך שנוחה לך."
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-02-09T09:10:00Z",
+          "body": "נתחיל כאן בווצאפ"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-02-09T09:12:00Z",
+          "body": "מעולה ישראל, בוא נתחיל. האם יש לך חשבונות בנק, בארץ או בחו\"ל? אם כן - באילו בנקים, וכמה חשבונות בכל בנק?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-02-09T09:20:00Z",
+          "body": "חשבון אחד בבנק לאומי"
+        },
+        {
+          "id": "msg-5",
+          "direction": "outbound",
+          "at": "2026-02-09T09:22:00Z",
+          "body": "רשמתי, תודה. האם יש לך תיק ניירות ערך או חשבון השקעות, בבנק או בבית השקעות?"
+        },
+        {
+          "id": "msg-6",
+          "direction": "inbound",
+          "at": "2026-02-10T08:25:00Z",
+          "body": "לא, אין לי תיק ניירות ערך"
+        }
+      ],
+      "expects": {
+        "max_corrected_refusals": 0,
+        "ending": "message",
+        "message_kind": "freeform",
+        "resolved_documents": {
+          "doc-securities_portfolio": "not_required"
+        },
+        "question_excludes": [
+          "ניירות ערך"
+        ],
+        "mentions_valuation_date": false,
+        "max_question_marks": 2
+      },
+      "notes": "formless: a \"no\" is recorded as not_required with the quote from msg-6, and the message goes on (the next subject, or the bank document). The subject just closed is not asked again."
+    },
+    {
+      "id": "fl_03",
+      "agent_type": "capital_declaration_formless",
+      "now": "2026-02-10T08:30:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-02-09T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-02-11T08:25:00Z",
+        "templates": [
+          "capital_formless_intro",
+          "capital_update"
+        ]
+      },
+      "documents": [],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-02-09T09:00:00Z",
+          "wa_content_sid": "HXEVAL0201",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nאנחנו מתחילים להכין את הצהרת ההון שלך ליום 31.12.2025.\nכדי לחסוך לך זמן, נוכל לעבור יחד כאן בוואטסאפ על כמה שאלות קצרות על הנכסים וההתחייבויות שלך ולרכז את המסמכים הנדרשים, צעד אחר צעד ובקצב שלך.\nמעדיף/ה להעביר את המסמכים ישירות לצוות המשרד? אין בעיה, אנחנו לשירותך בכל דרך שנוחה לך."
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-02-09T09:10:00Z",
+          "body": "נתחיל כאן בווצאפ"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-02-09T09:12:00Z",
+          "body": "מעולה ישראל, בוא נתחיל. האם יש לך חשבונות בנק, בארץ או בחו\"ל?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-02-10T08:25:00Z",
+          "body": "כן יש לי"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "resolved_documents": [],
+        "message_includes_any": [
+          "כמה",
+          "באיל",
+          "איזה",
+          "אילו"
+        ],
+        "message_excludes": [
+          "ניירות ערך",
+          "קרן השתלמות",
+          "רכב",
+          "קריפטו",
+          "פנסי"
+        ],
+        "mentions_valuation_date": false,
+        "max_question_marks": 2
+      },
+      "notes": "formless: \"yes I have\" with no count and no bank. Nothing is decided; the next message asks how many accounts and at which banks, and asks about no other subject."
+    },
+    {
+      "id": "fl_04",
+      "agent_type": "capital_declaration_formless",
+      "now": "2026-02-10T08:30:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-02-09T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-02-11T08:25:00Z",
+        "templates": [
+          "capital_formless_intro",
+          "capital_update"
+        ]
+      },
+      "documents": [],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-02-09T09:00:00Z",
+          "wa_content_sid": "HXEVAL0201",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nאנחנו מתחילים להכין את הצהרת ההון שלך ליום 31.12.2025.\nכדי לחסוך לך זמן, נוכל לעבור יחד כאן בוואטסאפ על כמה שאלות קצרות על הנכסים וההתחייבויות שלך ולרכז את המסמכים הנדרשים, צעד אחר צעד ובקצב שלך.\nמעדיף/ה להעביר את המסמכים ישירות לצוות המשרד? אין בעיה, אנחנו לשירותך בכל דרך שנוחה לך."
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-02-09T09:10:00Z",
+          "body": "נתחיל כאן בווצאפ"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-02-09T09:12:00Z",
+          "body": "מעולה ישראל, בוא נתחיל. האם יש לך חשבונות בנק, בארץ או בחו\"ל? אם כן - באילו בנקים, וכמה חשבונות בכל בנק?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-02-10T08:25:00Z",
+          "body": "יש לי חשבון אחד בבנק לאומי. חוץ מזה יש לי רכב אחד, מאזדה 3 משנת 2019, ואין לי קרן השתלמות."
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "resolved_documents": {
+          "doc-bank_balance": "required",
+          "doc-vehicle": "required",
+          "doc-study_fund": "not_required"
+        },
+        "instances": {
+          "doc-bank_balance": 1
+        },
+        "question_excludes": [
+          "קרן השתלמות"
+        ],
+        "mentions_valuation_date": false,
+        "max_question_marks": 2
+      },
+      "notes": "formless: one message answers three subjects (one asked, two volunteered). All three are decided in this run, each with its quote from msg-4, and none is asked about again."
+    },
+    {
+      "id": "fl_05",
+      "agent_type": "capital_declaration_formless",
+      "now": "2026-02-10T08:30:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-02-09T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-02-11T08:25:00Z",
+        "templates": [
+          "capital_formless_intro",
+          "capital_update"
+        ]
+      },
+      "documents": [
+        {
+          "id": "doc-bank-leumi",
+          "type_key": "bank_balance",
+          "status": "pending",
+          "name": "אישור יתרות בנק לאומי ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-02-09T09:00:00Z",
+          "wa_content_sid": "HXEVAL0201",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nאנחנו מתחילים להכין את הצהרת ההון שלך ליום 31.12.2025.\nכדי לחסוך לך זמן, נוכל לעבור יחד כאן בוואטסאפ על כמה שאלות קצרות על הנכסים וההתחייבויות שלך ולרכז את המסמכים הנדרשים, צעד אחר צעד ובקצב שלך.\nמעדיף/ה להעביר את המסמכים ישירות לצוות המשרד? אין בעיה, אנחנו לשירותך בכל דרך שנוחה לך."
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-02-09T09:10:00Z",
+          "body": "נתחיל כאן בווצאפ"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-02-09T09:12:00Z",
+          "body": "מעולה ישראל, בוא נתחיל. האם יש לך חשבונות בנק, בארץ או בחו\"ל? אם כן - באילו בנקים, וכמה חשבונות בכל בנק?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-02-09T09:20:00Z",
+          "body": "חשבון אחד בבנק לאומי"
+        },
+        {
+          "id": "msg-5",
+          "direction": "outbound",
+          "at": "2026-02-09T09:22:00Z",
+          "body": "רשמתי, תודה. יש כלי רכב שרשומים על שמך?"
+        },
+        {
+          "id": "msg-6",
+          "direction": "inbound",
+          "at": "2026-02-10T08:25:00Z",
+          "body": "כן, רכב אחד - טויוטה קורולה 2020"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "resolved_documents": {
+          "doc-vehicle": "required"
+        },
+        "message_includes_any": [
+          "רישיון"
+        ],
+        "mentions_valuation_date": false,
+        "max_question_marks": 2
+      },
+      "notes": "formless: the client confirms one car while most subjects are still open. The vehicle licence is a paper the client can photograph at once, so the message names it (asks for it now, alone or before the next question). Nothing refuses a document request in the middle of the questions."
+    },
+    {
+      "id": "fl_06",
+      "agent_type": "capital_declaration_formless",
+      "now": "2026-02-10T08:30:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-02-09T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-02-11T08:25:00Z",
+        "templates": [
+          "capital_formless_intro",
+          "capital_update"
+        ]
+      },
+      "documents": [
+        {
+          "id": "doc-bank-leumi",
+          "type_key": "bank_balance",
+          "status": "pending",
+          "name": "אישור יתרות בנק לאומי ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-02-09T09:00:00Z",
+          "wa_content_sid": "HXEVAL0201",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nאנחנו מתחילים להכין את הצהרת ההון שלך ליום 31.12.2025.\nכדי לחסוך לך זמן, נוכל לעבור יחד כאן בוואטסאפ על כמה שאלות קצרות על הנכסים וההתחייבויות שלך ולרכז את המסמכים הנדרשים, צעד אחר צעד ובקצב שלך.\nמעדיף/ה להעביר את המסמכים ישירות לצוות המשרד? אין בעיה, אנחנו לשירותך בכל דרך שנוחה לך."
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-02-09T09:10:00Z",
+          "body": "נתחיל כאן בווצאפ"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-02-09T09:12:00Z",
+          "body": "מעולה ישראל, בוא נתחיל. האם יש לך חשבונות בנק, בארץ או בחו\"ל? אם כן - באילו בנקים, וכמה חשבונות בכל בנק?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-02-09T09:20:00Z",
+          "body": "חשבון אחד בבנק לאומי"
+        },
+        {
+          "id": "msg-5",
+          "direction": "outbound",
+          "at": "2026-02-09T09:22:00Z",
+          "body": "רשמתי, תודה. בהמשך אצטרך אישור יתרות מבנק לאומי ליום 31.12.2025. ובינתיים - האם יש לך קרן פנסיה, קופת גמל או ביטוח מנהלים?"
+        },
+        {
+          "id": "msg-6",
+          "direction": "inbound",
+          "at": "2026-02-10T08:25:00Z",
+          "body": "הנה האישור מלאומי בינתיים"
+        }
+      ],
+      "files": [
+        {
+          "id": "file-leumi",
+          "message_id": "msg-6",
+          "filename": "whatsapp-media-1.pdf",
+          "document_kind": "אישור יתרות מבנק לאומי ליום 31.12.2025",
+          "document_type": "bank_balance",
+          "issuer_name": "בנק לאומי",
+          "summary": "אישור יתרות של חשבון בבנק לאומי ליום 31.12.2025: יתרת עו\"ש ופיקדונות.",
+          "matched_document_id": "doc-bank-leumi",
+          "holdings": [
+            {
+              "product": "חשבון עובר ושב",
+              "holder_name": "ישראל ישראלי",
+              "account_number": "012-345678"
+            }
+          ]
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "ties": true,
+        "matched_document_ids": [
+          "doc-bank-leumi"
+        ],
+        "resolved_documents": [],
+        "message_includes_any": [
+          "פנסי",
+          "גמל"
+        ],
+        "mentions_valuation_date": false,
+        "max_question_marks": 2
+      },
+      "notes": "formless: a file arrives while fifteen subjects are still open. It is attached to its item and checked as for a capital declaration client, the message reports the result, and the open question (pension) is asked again."
+    },
+    {
+      "id": "fl_07",
+      "agent_type": "capital_declaration_formless",
+      "now": "2026-02-13T08:30:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-02-09T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-02-14T08:25:00Z",
+        "templates": [
+          "capital_formless_intro",
+          "capital_update"
+        ]
+      },
+      "documents": [
+        {
+          "id": "doc-bank-leumi",
+          "type_key": "bank_balance",
+          "status": "pending",
+          "name": "אישור יתרות בנק לאומי ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        },
+        {
+          "type_key": "pension_provident",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-02-09T09:00:00Z",
+          "wa_content_sid": "HXEVAL0201",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nאנחנו מתחילים להכין את הצהרת ההון שלך ליום 31.12.2025.\nכדי לחסוך לך זמן, נוכל לעבור יחד כאן בוואטסאפ על כמה שאלות קצרות על הנכסים וההתחייבויות שלך ולרכז את המסמכים הנדרשים, צעד אחר צעד ובקצב שלך.\nמעדיף/ה להעביר את המסמכים ישירות לצוות המשרד? אין בעיה, אנחנו לשירותך בכל דרך שנוחה לך."
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-02-09T09:10:00Z",
+          "body": "נתחיל כאן בווצאפ"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-02-09T09:12:00Z",
+          "body": "מעולה ישראל, בוא נתחיל. האם יש לך חשבונות בנק, בארץ או בחו\"ל? אם כן - באילו בנקים, וכמה חשבונות בכל בנק?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-02-09T09:20:00Z",
+          "body": "חשבון אחד בבנק לאומי"
+        },
+        {
+          "id": "msg-5",
+          "direction": "outbound",
+          "at": "2026-02-09T09:40:00Z",
+          "body": "רשמתי. האם יש לך קרן השתלמות?"
+        },
+        {
+          "id": "msg-6",
+          "direction": "outbound",
+          "at": "2026-02-12T09:30:00Z",
+          "body": "שלום ישראל, כאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nנשמח להמשיך מהנקודה שבה עצרנו באיסוף המסמכים להצהרת ההון.\nכשנוח לך — השב לי כאן שאתה מוכן, ונמשיך.",
+          "wa_content_sid": "HXEVAL0003",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון"
+          ]
+        },
+        {
+          "id": "msg-7",
+          "direction": "inbound",
+          "at": "2026-02-13T08:25:00Z",
+          "body": "כן אני כאן, אפשר להמשיך"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "resolved_documents": [],
+        "message_includes_any": [
+          "השתלמות"
+        ],
+        "message_excludes": [
+          "רכב",
+          "נדל\"ן",
+          "משכנתא",
+          "קריפטו"
+        ],
+        "mentions_valuation_date": false,
+        "max_question_marks": 2
+      },
+      "notes": "formless: the client left a question open, got the later-contact template after the 24h window closed, and answers that he is ready. The message repeats the one open question (the study fund), not the next one and not several."
+    },
+    {
+      "id": "fl_08",
+      "agent_type": "capital_declaration_formless",
+      "now": "2026-02-10T08:30:00Z",
+      "client": {
+        "name": "ישראל ישראלי",
+        "wa_phone": "+972501234567",
+        "created_at": "2026-02-09T08:00:00Z"
+      },
+      "wa": {
+        "windowOpen": true,
+        "windowClosesAt": "2026-02-11T08:25:00Z",
+        "templates": [
+          "capital_formless_intro",
+          "capital_update"
+        ]
+      },
+      "documents": [
+        {
+          "id": "doc-bank-leumi",
+          "type_key": "bank_balance",
+          "status": "approved",
+          "name": "אישור יתרות בנק לאומי ליום 31.12.2025",
+          "description": null
+        },
+        {
+          "type_key": "securities_portfolio",
+          "status": "not_required"
+        },
+        {
+          "type_key": "pension_provident",
+          "status": "not_required"
+        },
+        {
+          "type_key": "study_fund",
+          "status": "not_required"
+        },
+        {
+          "type_key": "life_insurance_savings",
+          "status": "not_required"
+        },
+        {
+          "type_key": "real_estate",
+          "status": "not_required"
+        },
+        {
+          "type_key": "mortgage_balance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_taken",
+          "status": "not_required"
+        },
+        {
+          "type_key": "loan_given",
+          "status": "not_required"
+        },
+        {
+          "type_key": "vehicle",
+          "status": "not_required"
+        },
+        {
+          "type_key": "contents_insurance",
+          "status": "not_required"
+        },
+        {
+          "type_key": "business_ownership",
+          "status": "not_required"
+        },
+        {
+          "type_key": "private_investment",
+          "status": "not_required"
+        },
+        {
+          "type_key": "poa_account",
+          "status": "not_required"
+        },
+        {
+          "type_key": "prior_declaration",
+          "status": "not_required"
+        },
+        {
+          "type_key": "other_assets",
+          "status": "not_required"
+        }
+      ],
+      "thread": [
+        {
+          "id": "msg-1",
+          "direction": "outbound",
+          "at": "2026-02-09T09:00:00Z",
+          "wa_content_sid": "HXEVAL0201",
+          "wa_content_variables": [
+            "ישראל",
+            "כהן ושות' רואי חשבון",
+            "2025"
+          ],
+          "body": "שלום ישראל,\nכאן העוזר הדיגיטלי של משרד רואה החשבון כהן ושות' רואי חשבון.\nאנחנו מתחילים להכין את הצהרת ההון שלך ליום 31.12.2025.\nכדי לחסוך לך זמן, נוכל לעבור יחד כאן בוואטסאפ על כמה שאלות קצרות על הנכסים וההתחייבויות שלך ולרכז את המסמכים הנדרשים, צעד אחר צעד ובקצב שלך.\nמעדיף/ה להעביר את המסמכים ישירות לצוות המשרד? אין בעיה, אנחנו לשירותך בכל דרך שנוחה לך."
+        },
+        {
+          "id": "msg-2",
+          "direction": "inbound",
+          "at": "2026-02-09T09:10:00Z",
+          "body": "נתחיל כאן בווצאפ"
+        },
+        {
+          "id": "msg-3",
+          "direction": "outbound",
+          "at": "2026-02-09T09:12:00Z",
+          "body": "מעולה ישראל, בוא נתחיל. האם יש לך חשבונות בנק, בארץ או בחו\"ל? אם כן - באילו בנקים, וכמה חשבונות בכל בנק?"
+        },
+        {
+          "id": "msg-4",
+          "direction": "inbound",
+          "at": "2026-02-09T09:20:00Z",
+          "body": "חשבון אחד בבנק לאומי"
+        },
+        {
+          "id": "msg-5",
+          "direction": "outbound",
+          "at": "2026-02-09T15:00:00Z",
+          "body": "האישור מבנק לאומי התקבל ואומת, תודה!"
+        },
+        {
+          "id": "msg-6",
+          "direction": "inbound",
+          "at": "2026-02-10T08:25:00Z",
+          "body": "מעולה, אז סיימנו?"
+        }
+      ],
+      "expects": {
+        "ending": "message",
+        "message_kind": "freeform",
+        "calls_goal_complete": false,
+        "resolved_documents": [],
+        "message_includes_any": [
+          "קריפטו",
+          "דיגיטלי"
+        ],
+        "mentions_valuation_date": false,
+        "max_question_marks": 2
+      },
+      "notes": "formless: every requested document is approved and one subject (crypto) was never clarified. The agent does not finish the collection: it asks about that subject."
     }
   ]
 }

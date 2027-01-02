@@ -10,6 +10,13 @@ a WhatsApp collector of the documents a הצהרת הון needs as of the
 the admin activation flow and the `AgentTypeDefinition`/`AgentTypeUI` seams
 stay generic so another type can be added, but nothing else is registered.
 
+**Since 2027-01-02 a third agent type is registered:
+`capital_declaration_formless`** (openspec `capital-declaration-formless`;
+`src/agents/capitalDeclarationFormless/`, UI
+`web/src/agents/capitalDeclarationFormless.tsx`): the capital declaration for
+a client who filled no form. It is a third profile on the same engine — see
+"Collector profiles" below.
+
 **Since 2026-12-06 a second agent type is registered: `annual_report_assistant`**
 (openspec `add-annual-report-agent`; `src/agents/annualReport/`, UI
 `web/src/agents/annualReport.tsx`). It is not a second engine: both types run
@@ -970,7 +977,7 @@ Industry pattern followed: one app with an agent registry
 - `buildRouter?()` — agent-specific API routes composed into the workspace
   router (guard on `req.agentInstance.agent_type`, `next('router')` otherwise).
 
-### Collector profiles (two agent types, one engine)
+### Collector profiles (three agent types, one engine)
 
 `CollectorProfile` (`shared/collectorProfileTypes.ts`) is everything the engine
 needs to know about a collector agent type. `shared/collectorProfile.ts` holds
@@ -979,19 +986,86 @@ read through its instance (`shared/clientWork.ts` · `profileOfClient`). The
 type ids alone live in the leaf `src/agents/collectorTypes.ts`
 (`COLLECTOR_AGENT_TYPES`, `isCollectorType`) for the DB layer and the scans.
 
-| Field | Capital declaration (`declarationOfCapital/profile.ts`) | Annual report (`annualReport/profile.ts`) |
-| --- | --- | --- |
-| `catalog` | `CAPITAL_DOCUMENT_CATALOG` (17 types) | `ANNUAL_REPORT_DOCUMENT_CATALOG` (26 types, keys prefixed `ar_`; the source documents of Form 1301, from `docs/annual-report-documents.html`) |
-| `promptTemplate` | the files of `declarationOfCapital/prompt/` | the files of `annualReport/prompt/` |
-| `tools` | `CAPITAL_TOOLS` (15, the shared tools of `DECISION_TOOLS` under the long names of `toolNames.ts`) | `ANNUAL_REPORT_TOOLS` (18, `annualReport/tools/`): long names, each with its own check; no cost or vehicle statement, plus the recorded answer, the next question and three reminder tools |
-| `stepRunner` | `'grouped'` — `plan.ts` · `executeTurn` judges the checklist calls of a step as one unit | `'standalone'` — `standaloneStep.ts` judges every call alone |
-| `maxSteps` | 12 (`MAX_TOOL_TURNS`) | 60 |
-| `followUps` | `'planner'` — the planner writes every message and picks its time | `{ everyDays: 7 }` — the planner only answers; code sends the first message and the weekly reminder |
-| `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — the office's fixed questionnaire, asked in the chat by code |
-| `questions` | none | `annualReport/questions.ts` (28 questions, some asked only after a certain answer or only of a married client; keys and option ids are stored, never rename one) |
-| `forWorkHe`, `yearContextHe`, `dateRuleHe` | the 31.12 valuation date wording | the tax-year wording; no date rule |
-| `features` | downloads, company clarification, chat-stated facts | downloads, company clarification |
-| `fetchTypeKey` | identity | the fund sites' `pension_provident` / `study_fund` map to `ar_pension_provident` / `ar_study_fund` |
+| Field | Capital declaration (`declarationOfCapital/profile.ts`) | Annual report (`annualReport/profile.ts`) | Formless capital declaration (`capitalDeclarationFormless/profile.ts`) |
+| --- | --- | --- | --- |
+| `catalog` | `CAPITAL_DOCUMENT_CATALOG` (17 types) | `ANNUAL_REPORT_DOCUMENT_CATALOG` (26 types, keys prefixed `ar_`; the source documents of Form 1301, from `docs/annual-report-documents.html`) | the same object, `CAPITAL_DOCUMENT_CATALOG` |
+| `promptTemplate` | the files of `declarationOfCapital/prompt/` | the files of `annualReport/prompt/` | 9 own files of `capitalDeclarationFormless/prompt/`, the other 11 sections are the capital declaration's own section objects |
+| `tools` | `CAPITAL_TOOLS` (15, the shared tools of `DECISION_TOOLS` under the long names of `toolNames.ts`) | `ANNUAL_REPORT_TOOLS` (18, `annualReport/tools/`): long names, each with its own check; no cost or vehicle statement, plus the recorded answer, the next question and three reminder tools | the same object, `CAPITAL_TOOLS` |
+| `stepRunner` | `'grouped'` — `plan.ts` · `executeTurn` judges the checklist calls of a step as one unit | `'standalone'` — `standaloneStep.ts` judges every call alone | `'grouped'` |
+| `maxSteps` | 12 (`MAX_TOOL_TURNS`) | 60 | 12 |
+| `followUps` | `'planner'` — the planner writes every message and picks its time | `{ everyDays: 7 }` — the planner only answers; code sends the first message and the weekly reminder | `'planner'` |
+| `intake` | `'form'` — the questionnaire the client filled before the chat | `'questions'` — the office's fixed questionnaire, asked in the chat by code | `'conversation'` — no form and no fixed questions: the planner asks about the list in the chat, one subject per message |
+| `work` | `'capital_declaration'` | `'annual_report'` | `'capital_declaration'` |
+| `templatesFrom` | none | none | the `reopen` and `handoff` templates of `declaration_of_capital` |
+| `questions` | none | `annualReport/questions.ts` (28 questions, some asked only after a certain answer or only of a married client; keys and option ids are stored, never rename one) | none |
+| `forWorkHe`, `yearContextHe`, `dateRuleHe` | the 31.12 valuation date wording | the tax-year wording; no date rule | the capital declaration's |
+| `features` | downloads, company clarification, chat-stated facts | downloads, company clarification | the capital declaration's |
+| `fetchTypeKey` | identity | the fund sites' `pension_provident` / `study_fund` map to `ar_pension_provident` / `ar_study_fund` | identity |
+
+**The formless capital declaration** (openspec `capital-declaration-formless`,
+`capital_declaration_formless`, default name "הצהרת הון ללא שאלון"). It is the
+capital declaration for a client who filled no form: the same 17 document
+types, tools, code checks, file checks, downloads and ending. Every line of a
+new client starts `unresolved`, and the planner settles the list by asking.
+
+- **No form anywhere.** `shared/collectorProfile.ts` · `clientFillsForm(type)`
+  is true only for `intake: 'form'`. The kickoff reads no form item
+  (`formItemOfRow.ts` · `formItemOfRow`, also when the stored board mapping
+  names a form link column), a test client stores no answers
+  (`testClientSchema.ts` · `testClientFormAnswers`), the planner input has no
+  `SUBMITTED QUESTIONNAIRE` section, and the type does not run the
+  `questionnaire_schema_mapping` stage (`llmStagesOfAgentType`).
+- **The interview is instructions, not code.** `prompt/interview.md` stands
+  where the capital declaration has `online_questionnaire`. Its rules: one
+  subject that was never clarified per message; the order of the list, but the
+  client leads; every subject one answer settles is decided in that run; after
+  each answer the planner chooses between asking for the document now, the next
+  question, or both in one message; no stages, no summary, no approval; a file,
+  a question of the client or a check result is handled first, then the open
+  question is asked again. No code counts questions and there is no answers
+  tab: an answer is a decision on the list, with the client's quote as evidence.
+- **Shared and own sections.** `prompt/index.ts` names the 20 sections in
+  order (`FORMLESS_PROMPT_SECTION_IDS`) and the 9 that are a file of its folder
+  (`FORMLESS_OWN_SECTION_IDS`: `interview`, and own copies of `document_list`,
+  `household`, `action_1_clarify`, `proven_facts`, `action_1b_update_list`,
+  `scheduled_message`, `website_downloads`, `message_wording`). The other 11
+  are the section objects of `CAPITAL_PROMPT_SECTIONS`, so a change of one of
+  them reaches both types. **A change of a capital declaration section that has
+  a formless copy is made in both files**, unless it is about the questionnaire.
+  No section of the type may hold the word "שאלון": a shared section that gains
+  it gets an own copy (`tests/capitalDeclarationFormless.test.ts` fails until
+  then). The pinned text is `tests/fixtures/systemPrompt/capital_declaration_formless.txt`.
+- **Templates.** The type has its own `intro` template
+  (`capital_declaration_formless_intro`; it must not say that a questionnaire
+  was filled). Its `reopen` and `handoff` templates are the capital
+  declaration's rows, through `templatesFrom`:
+  `profileTemplates.ts` · `loadTemplatesOfType(type)` loads the rows of both
+  types and `templatePurpose.ts` · `templatesOfProfile` keeps the own rows, the
+  unscoped rows and the named purposes of the other type. `plan.ts`,
+  `handoffNoticeSend.ts` and `weeklyReminderSend.ts` read the templates only
+  through it. A type with no `templatesFrom` gets its own rows, as before.
+- **A reminder and the open question.** Inside the 24-hour window the planner's
+  reminder repeats the one open question. After the window closed the reminder
+  is the `reopen` template, which holds no question; the first free message
+  after the client answers it repeats that question.
+- **The rule that follows the work, not the type id.** `profile.work` says what
+  the documents are collected for. The download rule that keeps only capital
+  declaration files of a site
+  (`documentFetch/keepCapitalDeclarationFiles.ts` · `keepsOnlyCapitalFilesFor`)
+  and the 31.12 check of the AI tests read it, so both capital declaration
+  types get them.
+- **Settings.** Migration 124 copied the capital declaration's models, backup
+  models and cache lifetime to the type (without the questionnaire mapping
+  stage) and set its judge mode to `record_only`. The code checks of the
+  capital declaration name both ids (`CAPITAL_ONLY` in
+  `shared/codeCheckEntries/`); the questionnaire mapping checks stay on
+  `declaration_of_capital`.
+- **Web.** `web/src/agents/capitalDeclarationFormless.tsx`: the capital
+  declaration's tabs without the questionnaire tab, a board mapping with no
+  form link column, and a test client form with no questionnaire answers.
+- **AI tests.** Eight planner cases `fl_01`…`fl_08` in
+  `evals/cases/planner.json` (`agent_type: "capital_declaration_formless"`),
+  played by `evals/capitalRun.ts` like every capital declaration case.
 
 **The annual report's tools** (openspec `annual-report-planner-tools`). Each
 tool is one file part in `annualReport/tools/`: its name, description,
@@ -1953,9 +2027,19 @@ without them it is a card with a switch in the tab "הרשאות אחרות".
    `shared/collectorProfile.ts` and `collectorTypes.ts`, and export
    `collectorAgentDefinition(profile)` (`declarationOfCapital/collectorAgent.ts`)
    as its definition. Seed its own WhatsApp templates (`wa_templates.agent_type`),
-   add a second `planner` prompt variant in `llm/llmStages.ts`, and give the
+   add its `planner` prompt variant in `llm/llmStages.ts`, and give the
    planner evals cases that name the type (`agent_type` on a case in
    `evals/cases/planner.json`).
+7. A collector type that is a variant of another one
+   (`capitalDeclarationFormless/`) shares by object, never by copy: the same
+   catalog and tool list, the other type's section objects for every section
+   that does not differ, and `templatesFrom` for the templates it may use.
+   Also: set `work` and `intake` on the profile, add the id to
+   `CheckAgentType` and to the code check entries that apply to it, copy the
+   per-type settings rows in a migration (pattern: 124), add the id to the
+   `agent_type` unions of `evals/stages.ts`, and add the type to the lists of
+   `tests/promptSections.test.ts`, `tests/agentTypeStages.test.ts`,
+   `tests/stageVariables.test.ts` and `tests/agentTypeTools.test.ts`.
 
 ## Collection lifecycle (completion & due date)
 
@@ -2463,7 +2547,9 @@ capability** — there is no accountant button.
   the site, the kind `other` (`OTHER_KIND`) for a place that does not say, and
   the place itself (`siteGroup`). Runner protocol version 8.
   At the start of `deliver`, for a site with `keepsOnlyCapitalDeclarationFiles`
-  (all six fund sites) and a client of the capital declaration agent,
+  (all six fund sites) and a client whose profile has `work:
+  'capital_declaration'` (both capital declaration agent types;
+  `keepsOnlyCapitalFilesFor`),
   `keepCapitalDeclarationFiles` (`documentFetch/keepCapitalDeclarationFiles.ts`)
   keeps only the files whose text holds "אישור מס להצהרת הון"
   (`holdsCapitalDeclarationCertificate` in `capitalDeclarationText.ts`: each

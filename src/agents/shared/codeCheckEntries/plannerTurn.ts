@@ -3,7 +3,7 @@ import type { CheckAgentType, CodeCheckEntry } from '../codeCheckTypes.js';
 /** A check only the annual report agent reaches: its tools each work alone, and it has a questionnaire and fixed reminders. */
 const ANNUAL_ONLY: readonly CheckAgentType[] = ['annual_report_assistant'];
 /** A check only the capital declaration path reaches: the calls of one checklist unit put together (assembleCalls). */
-const CAPITAL_ONLY: readonly CheckAgentType[] = ['declaration_of_capital'];
+const CAPITAL_ONLY: readonly CheckAgentType[] = ['declaration_of_capital', 'capital_declaration_formless'];
 
 const TURN = { stage: 'planner', home: 'engine', outcome: 'refuse_call' } as const;
 /** A file tie the code refused: the file is not attached, the rest of the call stands, and the step of the call shows the code. */

@@ -1,4 +1,4 @@
-import { profileOrCapital } from '../shared/collectorProfile.js';
+import { clientFillsForm } from '../shared/collectorProfile.js';
 import * as clients from '../../db/queries/clients.js';
 import { recordAudit } from '../../audit/audit.js';
 import { draftFirstMessage } from '../../api/draftFirstMessage.js';
@@ -9,7 +9,7 @@ import { maskId } from '../shared/gateChecks.js';
 import { applyFormIntake } from './formIntake.js';
 import { enrollDeclarationClient, spouseAuditDetail, storableFormAnswers } from './kickoff.js';
 import type { SpouseOnFile } from './spouseIdentity.js';
-import type { TestClientInput } from './testClientSchema.js';
+import { testClientFormAnswers, type TestClientInput } from './testClientSchema.js';
 import type { AgentInstanceRow, ClientRow } from '../../db/types.js';
 
 /**
@@ -50,8 +50,8 @@ export async function createTestClient(
     nameSource: input.spouseName ? 'questionnaire' : null,
     idSource: input.spouseIdNumber ? 'questionnaire' : null,
   };
-  // A type that asks its questions in the chat has no questionnaire (openspec `annual-report-agent`): answers sent for it are ignored.
-  const formAnswers = profileOrCapital(instance.agent_type).intake === 'form' ? (input.formAnswers ?? []) : [];
+  // A type that asks in the chat has no questionnaire (openspec `annual-report-agent`, `capital-declaration-formless`): answers sent for it are ignored.
+  const formAnswers = testClientFormAnswers(clientFillsForm(instance.agent_type), input.formAnswers);
   const client = await enrollDeclarationClient(
     instance,
     {

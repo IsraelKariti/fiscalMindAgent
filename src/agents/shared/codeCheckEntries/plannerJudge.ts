@@ -3,7 +3,7 @@ import type { CheckAgentType, CodeCheckEntry } from '../codeCheckTypes.js';
 /** A rule of a tool only the annual report agent is offered: the answers of the questionnaire, its next question, the reminder tools. */
 const ANNUAL_ONLY: readonly CheckAgentType[] = ['annual_report_assistant'];
 /** A rule only the capital declaration path reaches. */
-const CAPITAL_ONLY: readonly CheckAgentType[] = ['declaration_of_capital'];
+const CAPITAL_ONLY: readonly CheckAgentType[] = ['declaration_of_capital', 'capital_declaration_formless'];
 
 const RULE = { stage: 'planner', home: 'engine', outcome: 'refuse_call', traceKey: 'business_rules' } as const;
 

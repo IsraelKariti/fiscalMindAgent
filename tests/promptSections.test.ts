@@ -27,11 +27,15 @@ const { profileFor } = await import('../src/agents/shared/collectorProfile.js');
 const { joinPromptSections, loadPromptSections, promptSectionShortTitle, promptSectionTitle } = await import('../src/agents/shared/promptFile.js');
 const { INPUT_BLOCK_TEXT_IDS, INPUT_BLOCK_TEXTS, RUN_CONTEXT_TEXT_ID, SHARED_PROMPT_SECTION_IDS } = await import('../src/agents/shared/prompt/index.js');
 const { buildUntrustedDataDoctrine } = await import('../src/agents/shared/promptSafety.js');
+const { FORMLESS_OWN_SECTION_IDS } = await import('../src/agents/capitalDeclarationFormless/prompt/index.js');
 
 const NOW = new Date('2026-03-01T10:00:00Z');
-const TYPES = [
+// `own`: the sections that are a file of the folder, for a type that takes its other sections from
+// another type (the formless capital declaration, openspec `capital-declaration-formless`); absent = every section.
+const TYPES: { agentType: string; folder: string; own?: readonly string[] }[] = [
   { agentType: 'declaration_of_capital', folder: 'src/agents/declarationOfCapital/prompt' },
   { agentType: 'annual_report_assistant', folder: 'src/agents/annualReport/prompt' },
+  { agentType: 'capital_declaration_formless', folder: 'src/agents/capitalDeclarationFormless/prompt', own: FORMLESS_OWN_SECTION_IDS },
 ];
 
 const mdFilesOf = (folder: string) =>
@@ -40,7 +44,7 @@ const mdFilesOf = (folder: string) =>
     .map((name) => name.slice(0, -3))
     .sort();
 
-for (const { agentType, folder } of TYPES) {
+for (const { agentType, folder, own } of TYPES) {
   const profile = profileFor(agentType)!;
   const ids = profile.promptSections.map((s) => s.id);
 
@@ -54,7 +58,8 @@ for (const { agentType, folder } of TYPES) {
 
   test(`${agentType}: the folder holds exactly the files the list names`, () => {
     const ownBlocks = Object.values(profile.ownBlocks ?? {}).map((s) => s.id);
-    assert.deepEqual(mdFilesOf(folder), [...ids, ...ownBlocks].sort());
+    assert.deepEqual(mdFilesOf(folder), [...(own ?? ids), ...ownBlocks].sort());
+    for (const id of own ?? []) assert.ok(ids.includes(id), `${id} is a file of the folder and no section of the list`);
   });
 
   test(`${agentType}: every id is lower case with underscores and unique, the block keys included`, () => {

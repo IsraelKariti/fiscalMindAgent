@@ -1,10 +1,12 @@
 import { annualReportUI } from './annualReport';
+import { capitalDeclarationFormlessUI } from './capitalDeclarationFormless';
 import { declarationOfCapitalUI } from './declarationOfCapital';
 import type { AgentTypeUI } from './types';
 
 const registry: Record<string, AgentTypeUI> = {
   [declarationOfCapitalUI.agentType]: declarationOfCapitalUI,
   [annualReportUI.agentType]: annualReportUI,
+  [capitalDeclarationFormlessUI.agentType]: capitalDeclarationFormlessUI,
 };
 
 /** Unknown types fall back to the declaration-of-capital collector. */

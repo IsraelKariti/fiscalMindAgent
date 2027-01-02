@@ -147,8 +147,16 @@ file directly; never fetch the link over HTTP (the site needs a login):
 - any other `<sectionId>` → `src/agents/<folder>/prompt/<sectionId>.md`, where
   `<folder>` is `declarationOfCapital` for `declaration_of_capital` and
   `annualReport` for `annual_report_assistant`.
+- `capital_declaration_formless` → the file
+  `src/agents/capitalDeclarationFormless/prompt/<sectionId>.md` when it exists
+  there (`FORMLESS_OWN_SECTION_IDS` in that folder's `index.ts`); any other
+  section of this type is the capital declaration's own file,
+  `src/agents/declarationOfCapital/prompt/<sectionId>.md`, and a change of it
+  changes both agent types. A change of a capital declaration section that has
+  a formless copy is made in both files. No section of this type may hold the
+  word "שאלון": a shared section that needs it gets an own copy first.
 
-The same id (for example `goal`) exists in both agent types with different
+The same id (for example `goal`) exists in several agent types with different
 text, so always take the folder from the link. The order of the sections is
 the list in `src/agents/<folder>/prompt/index.ts`. Section ids are stable:
 do not rename a section file unless the user asks.
@@ -171,6 +179,8 @@ login):
   `src/agents/annualReport/catalog.ts`, and it has no file of its own in
   `documentTypes/`. Its file check uses the shared instructions.
 - `generic` is the shared instructions → `documentTypes/generic.ts`.
+- `capital_declaration_formless` has the document types of
+  `declaration_of_capital`: the same files, so a change reaches both.
 
 ## Stage links
 
@@ -183,7 +193,8 @@ files directly; never fetch the link over HTTP (the site needs a login):
   (`SCREEN_PROMPT` for a text, `FILE_SCREEN_PROMPT` for a file).
 - `questionnaire_schema_mapping` →
   `src/agents/declarationOfCapital/formIntakeCall.ts` (`FORM_INTAKE_PROMPT`).
-  The annual report agent does not run this stage.
+  Only `declaration_of_capital` runs this stage: the annual report agent and
+  the formless capital declaration agent have no form.
 - `page_orientation` → `src/agents/declarationOfCapital/pageOrientation.ts`
   (`PAGE_ORIENTATION_PROMPT`). It runs only for a PDF that holds no font (a
   scan); the turn of the pages is code (`uprightFileCore.ts`, `uprightPdf.ts`).
@@ -193,7 +204,8 @@ files directly; never fetch the link over HTTP (the site needs a login):
   (`ANALYSIS_PROMPT`). Its tax year sentence differs per agent type: it is
   `yearContextHe` in the profile of the agent type
   (`src/agents/declarationOfCapital/profile.ts`,
-  `src/agents/annualReport/profile.ts`).
+  `src/agents/annualReport/profile.ts`; `capital_declaration_formless` uses
+  the capital declaration's).
 - `planner` → the section files of the agent type (see "Section links").
 - `file_content_extraction` → the document type files (see "Document type
   links").
@@ -239,8 +251,11 @@ directly; never fetch the link over HTTP (the site needs a login):
 - The file is `checks/<stageKey>/<checkId in camelCase>.ts` in the folder of
   the home: `engine` → `src/agents/declarationOfCapital/`, `annual` →
   `src/agents/annualReport/`, `shared` → `src/agents/shared/`.
-- The annual report agent runs on the same engine, so most checks of both
-  agent types are `engine` files. A check of home `annual` belongs to the
+- The annual report agent and the formless capital declaration agent run on
+  the same engine, so most checks of every agent type are `engine` files. A
+  check that lists `agentTypes` applies to those only; the checks of
+  `capital_declaration_formless` are the capital declaration's, without the
+  `questionnaire_schema_mapping` ones. A check of home `annual` belongs to the
   annual report agent only.
 - When the id in the link is the key of a stage (for example
   `file_classification`), the link names every check of that stage.
@@ -306,6 +321,8 @@ site needs a login):
   one file). The description the model receives is that text with every
   shared name replaced by its long name (`capitalTools.ts`). A link made
   before 2026-12-24 names the tool by its shared name.
+- `capital_declaration_formless` → the same tools as `declaration_of_capital`
+  (the same list object, `CAPITAL_TOOLS`): read them by the rule above.
 - `annual_report_assistant` → the tool with that `name` in the files of
   `src/agents/annualReport/tools/` (the list is `index.ts`; `names.ts` gives
   the shared tool each name stands for). The file name is not the tool name:
@@ -452,8 +469,11 @@ Keep the feature closed:
 ## Multi-agent architecture
 
 The app is a multi-agent platform (agent-type registries, per-instance
-clients) that currently hosts a single agent type, `declaration_of_capital`
-(`src/agents/declarationOfCapital/`) — **read `docs/agents.md` before
+clients). It hosts three agent types on one engine
+(`src/agents/declarationOfCapital/`): `declaration_of_capital`,
+`annual_report_assistant` (`src/agents/annualReport/`) and
+`capital_declaration_formless` (`src/agents/capitalDeclarationFormless/`, the
+capital declaration for a client who filled no form) — **read `docs/agents.md` before
 touching agent behavior, the workspace API, or the workspace UI**.
 `docs/pipeline.md` maps every step and decision of the conversation to its
 named function: every junction of a flow chart is one function, keep it that

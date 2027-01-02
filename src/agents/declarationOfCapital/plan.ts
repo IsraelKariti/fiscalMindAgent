@@ -6,7 +6,7 @@ import * as clientFiles from '../../db/queries/clientFiles.js';
 import * as messages from '../../db/queries/messages.js';
 import * as auditEvents from '../../db/queries/auditEvents.js';
 import * as waSenders from '../../db/queries/waSenders.js';
-import * as waTemplates from '../../db/queries/waTemplates.js';
+import { loadTemplatesOfType } from './profileTemplates.js';
 import * as users from '../../db/queries/users.js';
 import * as teamQuestions from '../../db/queries/teamQuestions.js';
 import * as clientAnswers from '../../db/queries/clientAnswers.js';
@@ -137,7 +137,7 @@ export async function getWaChannelState(client: ClientRow, now: Date, agentType:
   const [lastInboundAt, firstContactDone, allTemplates] = await Promise.all([
     messages.lastInboundWhatsAppAt(client.id),
     messages.hasDeliveredOutbound(client.id),
-    waTemplates.listForAgentType(agentType),
+    loadTemplatesOfType(agentType),
   ]);
   const windowClosesAt = windowCloseTime(lastInboundAt);
   const windowOpen = windowClosesAt !== null && now < windowClosesAt;

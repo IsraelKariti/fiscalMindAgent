@@ -15,6 +15,19 @@ export async function listForAgentType(agentType: string): Promise<WaTemplateRow
   return rows;
 }
 
+/**
+ * The templates scoped to one of these agent types, plus the unscoped ones.
+ * For a type that also uses templates of another type (openspec
+ * `whatsapp-templates`): the caller keeps the rows it may use (templatePurpose.ts · templatesOfProfile).
+ */
+export async function listForAgentTypes(agentTypes: readonly string[]): Promise<WaTemplateRow[]> {
+  const { rows } = await pool.query<WaTemplateRow>(
+    'SELECT * FROM wa_templates WHERE agent_type IS NULL OR agent_type = ANY($1::text[]) ORDER BY created_at',
+    [[...agentTypes]],
+  );
+  return rows;
+}
+
 export async function getByContentSid(contentSid: string): Promise<WaTemplateRow | null> {
   const { rows } = await pool.query<WaTemplateRow>('SELECT * FROM wa_templates WHERE content_sid = $1', [contentSid]);
   return rows[0] ?? null;

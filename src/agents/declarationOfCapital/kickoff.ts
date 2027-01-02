@@ -1,4 +1,5 @@
 import { profileOrCapital } from '../shared/collectorProfile.js';
+import { formItemOfRow } from './formItemOfRow.js';
 import * as clients from '../../db/queries/clients.js';
 import * as clientDocuments from '../../db/queries/clientDocuments.js';
 import { fetchItemDetails, fetchUsers, type ItemDetails } from '../shared/mondayData.js';
@@ -252,10 +253,10 @@ export async function resolveDeclarationClient(
   // The submitted questionnaire: every answerable column of the linked
   // responses-board item, as question (column title) / answer (cell text).
   // Only a type whose intake is a questionnaire has one (openspec
-  // `annual-report-agent`): a type that asks its questions in the chat reads
-  // no form item and is not warned about a missing link.
-  const hasForm = profileOrCapital(instance.agent_type).intake === 'form';
-  const formItemId = hasForm ? column(board.formLinkColumnId)?.linkedItemIds[0] : undefined;
+  // `annual-report-agent`, `capital-declaration-formless`): a type that asks
+  // in the chat reads no form item, also when the stored board mapping still
+  // names a form link column, and is not warned about a missing link.
+  const { formItemId, missingLink } = formItemOfRow(instance.agent_type, column(board.formLinkColumnId)?.linkedItemIds);
   let formAnswers: FormAnswer[] = [];
   let formColumns: ItemColumnDetail[] = [];
   if (formItemId) {
@@ -270,7 +271,7 @@ export async function resolveDeclarationClient(
         .filter((c) => !NON_ANSWER_TYPES.has(c.type))
         .map((c) => ({ question: c.title, answer: c.text }));
     }
-  } else if (hasForm) {
+  } else if (missingLink) {
     logger.warn('declaration kickoff: row has no linked questionnaire item', log);
   }
 

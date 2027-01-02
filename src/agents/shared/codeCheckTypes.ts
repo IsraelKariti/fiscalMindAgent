@@ -30,7 +30,7 @@ export type CodeCheckHome =
   | 'shared';
 
 /** The agent types a check can apply to. */
-export type CheckAgentType = 'declaration_of_capital' | 'annual_report_assistant';
+export type CheckAgentType = 'declaration_of_capital' | 'annual_report_assistant' | 'capital_declaration_formless';
 
 /** The key the conversation trace lists a check under when a gate reports one entry per document type. */
 export const TRACE_KEY_DOCUMENT_TYPE = '<type_key>';

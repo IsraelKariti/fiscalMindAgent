@@ -46,7 +46,7 @@ const { paperContext } = await import('../src/agents/declarationOfCapital/prompt
 type Profile = NonNullable<ReturnType<typeof profileFor>>;
 type CatalogSource = (typeof CATALOG_TEXT_SOURCES)[number];
 
-const AGENT_TYPES = ['declaration_of_capital', 'annual_report_assistant'] as const;
+const AGENT_TYPES = ['declaration_of_capital', 'annual_report_assistant', 'capital_declaration_formless'] as const;
 const YEAR = 2025;
 const NOW = new Date('2026-06-01T09:00:00Z');
 const profiles: Profile[] = AGENT_TYPES.map((agentType) => profileFor(agentType)!);

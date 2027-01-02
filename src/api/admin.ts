@@ -254,6 +254,8 @@ export const adminListAccountantAgents: RequestHandler = async (req, res) => {
   const emailByInstance = new Map(instanceMailboxes.map((m) => [m.agent_instance_id, m.email_address]));
   const accountMailbox = await agentMailboxes.getByUserId(userId.data);
   const appLogoKey = await getAppLogoKey();
+  // How many clients each agent holds: the screen says how many stay with a turned-off flavour (openspec `agent-type-groups`).
+  const clientCounts = await agentInstances.clientCountsForUser(userId.data);
   res.json({
     agents: instances.map((i) => {
       // The derived default shown in the admin's address input for agents
@@ -266,6 +268,7 @@ export const adminListAccountantAgents: RequestHandler = async (req, res) => {
         agentType: i.agent_type,
         name: i.name,
         enabled: i.enabled,
+        clientCount: clientCounts.get(i.id) ?? 0,
         waPhoneNumber: senderByInstance.get(i.id)?.phone_number ?? null,
         // The display name submitted at purchase (065); null for a hand-assigned number.
         waDisplayName: senderByInstance.get(i.id)?.display_name ?? null,
@@ -414,6 +417,11 @@ export const adminGetAgentTypeTools: RequestHandler = (req, res) => {
   res.json(tools);
 };
 
+/** The answer to a request that would give an accountant a second turned-on flavour of one group: nothing was changed. */
+function refuseSecondFlavour(res: Parameters<RequestHandler>[1], onAgentType: string): void {
+  res.status(409).json({ error: 'Another agent of the same group is turned on for this accountant.', code: 'group_flavour_on', onAgentType });
+}
+
 export const adminEnableAgent: RequestHandler = async (req, res) => {
   const userId = z.string().uuid().safeParse(req.params.userId);
   const parsed = AgentEnableSchema.safeParse(req.body);
@@ -427,6 +435,12 @@ export const adminEnableAgent: RequestHandler = async (req, res) => {
   }
 
   const agentType = parsed.data.agentType;
+  // One turned-on flavour of a group per accountant (openspec `agent-type-groups`): asked first, so a refused request checks and writes nothing else.
+  const flavourOn = await agentInstances.turnedOnFlavourOfGroup(userId.data, agentType);
+  if (flavourOn) {
+    refuseSecondFlavour(res, flavourOn.agent_type);
+    return;
+  }
   const existing = await agentInstances.getByTypeForUser(userId.data, agentType);
   const typeDef = getAgentType(agentType);
   const emailCapable = Boolean(typeDef.emailSuffix);
@@ -454,7 +468,13 @@ export const adminEnableAgent: RequestHandler = async (req, res) => {
     localPart = result.localPart;
   }
 
-  const instance = await agentInstances.enableInstance(userId.data, agentType);
+  // The same rule again inside the statement that turns the agent on: two requests at once cannot both pass.
+  const enabled = await agentInstances.tryEnableInstance(userId.data, agentType);
+  if ('refused' in enabled) {
+    refuseSecondFlavour(res, enabled.onAgentType);
+    return;
+  }
+  const { instance } = enabled;
   if (typeDef.collectsTaxYear && parsed.data.taxYear != null && parsed.data.taxYear !== instance.tax_year) {
     await agentInstances.setTaxYear(instance.id, parsed.data.taxYear);
   }

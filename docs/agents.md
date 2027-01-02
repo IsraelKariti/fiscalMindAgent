@@ -1002,8 +1002,63 @@ type ids alone live in the leaf `src/agents/collectorTypes.ts`
 | `features` | downloads, company clarification, chat-stated facts | downloads, company clarification | the capital declaration's |
 | `fetchTypeKey` | identity | the fund sites' `pension_provident` / `study_fund` map to `ar_pension_provident` / `ar_study_fund` | identity |
 
+**Groups and flavours** (openspec `agent-type-groups`). Every agent type is
+in one group: the work the agent does for the office. The group of a collector
+type is the `work` of its profile; `src/agents/collectorTypes.ts` holds the
+same map for the database layer (`AGENT_TYPE_GROUPS`, `groupOfAgentType`,
+`agentTypesOfGroup`, `otherFlavoursOf`), and the definition of a type carries
+it as `group`. A type of a group with more than one type is a flavour of the
+group: today the capital declaration group holds `declaration_of_capital`
+("עם שאלון") and `capital_declaration_formless` ("ללא שאלון"); the annual
+report is alone in its group and has no flavour name.
+
+- **The accountant sees the group only.** An agent is stored with the name of
+  its group when it is first turned on (`GROUP_INSTANCE_NAMES`,
+  `defaultInstanceName` in `src/db/queries/agentInstances.ts`): "הצהרת הון"
+  for both flavours. The home screen, the agent picker and the emails to the
+  office show that stored name. The description on the home screen is the
+  description of the group (`web/src/agents/groups.ts` · `groupDescription`).
+  No screen of the accountant names a flavour or explains how two flavours
+  differ; a flavour's screen may only offer different things (no
+  questionnaire tab).
+- **The admin sees the flavour.** `web/src/agents/groups.ts` ·
+  `adminAgentTypeName(ui, t)` gives "הצהרת הון · ללא שאלון" for a type, and
+  `adminAgentName(storedName, ui, t)` the stored name with the flavour name
+  for an agent of an accountant. Every admin screen that names a type or an
+  agent calls one of them; the list of accountants shows every turned-on
+  agent with its flavour in the row. These functions, `flavourName` and the
+  strings `agentFlavour…` / `adminFlavour…` are for `web/src/components/admin/`
+  only: `tests/agentTypeGroups.test.ts` fails when another screen uses one, or
+  reads the own `nameKey` / `descriptionKey` of a type. The workspace under
+  "view as" is the accountant's screen and shows no flavour.
+- **One turned-on flavour per group per accountant.**
+  `agentInstances.tryEnableInstance(userId, agentType)` turns an agent on in
+  one statement that runs only while no other type of the group is turned on
+  for the user, behind an advisory lock on the user and the group, so two
+  requests at once cannot both pass. A refusal writes nothing and returns
+  `{ refused: 'group_flavour_on', onAgentType }`; the admin route answers
+  `409` with `code: 'group_flavour_on'`. `enableInstance` is the same call for
+  scripts and tests: it throws on a refusal. The dialog that turns an agent on
+  does not offer a blocked type, and the admin page of a turned-off agent
+  disables the control and says which flavour is on
+  (`groups.ts` · `flavourThatBlocks`, `components/admin/FlavourNotes.tsx`).
+  The rule is checked when an agent is turned on; it turns nothing off by
+  itself.
+- **Switching a flavour moves no client.** The admin turns one flavour off and
+  the other on. The clients stay with the agent that was turned off and are
+  with it again when it is turned on. Where the admin turns a flavour on, the
+  screen says how many clients stay with a turned-off flavour of the group
+  (`flavoursLeftBehind`; the client count comes with
+  `GET /api/admin/accountants/:userId/agents`).
+- **A new flavour** is a new agent type of the group: its profile's `work`,
+  its row in both group maps, and its flavour name
+  (`web/src/agents/groups.ts`, a string in `web/src/i18n.tsx`). A group of
+  several types where one has no flavour name, or two share one, fails
+  `tests/agentTypeGroups.test.ts`.
+
 **The formless capital declaration** (openspec `capital-declaration-formless`,
-`capital_declaration_formless`, default name "הצהרת הון ללא שאלון"). It is the
+`capital_declaration_formless`; the flavour "ללא שאלון" of the capital
+declaration group, so its agents are named "הצהרת הון"). It is the
 capital declaration for a client who filled no form: the same 17 document
 types, tools, code checks, file checks, downloads and ending. Every line of a
 new client starts `unresolved`, and the planner settles the list by asking.
@@ -2012,11 +2067,15 @@ without them it is a card with a switch in the tab "הרשאות אחרות".
 
 1. `src/agents/<type>/index.ts` — the `AgentTypeDefinition` (see
    `declarationOfCapital/` for the full shape).
-2. Register in `src/agents/registry.ts` + add a Hebrew default name in
-   `DEFAULT_INSTANCE_NAMES` (`src/db/queries/agentInstances.ts`).
+2. Register in `src/agents/registry.ts` and give the type its group (see
+   "Groups and flavours"): `AGENT_TYPE_GROUPS` in `src/agents/collectorTypes.ts`,
+   and for a new group its Hebrew name in `GROUP_INSTANCE_NAMES`
+   (`src/db/queries/agentInstances.ts`). The name of the group is the name a
+   new agent is stored with.
 3. `web/src/agents/<type>.tsx` — `AgentTypeUI` with tabs; register in
-   `web/src/agents/registry.ts`; add `agent<Type>Name/Desc` strings to all
-   three locales in `web/src/i18n.tsx`.
+   `web/src/agents/registry.ts`; add `agent<Type>Name/Desc` strings to
+   `web/src/i18n.tsx` (the texts of the type on admin screens), and the type
+   to `AGENT_TYPE_GROUP` in `web/src/agents/groups.ts`.
 4. Per-client scalar fields → `agent_fields` JSONB; relational data → new
    tables keyed by `client_id` (own migration).
 5. No migration needed for the type itself (`agent_type` is TEXT, validated in

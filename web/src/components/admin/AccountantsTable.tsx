@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useViewer } from '../../agents/ApiContext';
 import { Gate } from '../../agents/Gate';
 import { getAgentUI } from '../../agents/registry';
+import { adminAgentName } from '../../agents/groups';
 import { useT } from '../../i18n';
 import { AddAccountantModal } from '../AddAccountantModal';
 import { StatusBadge, matchingStaff, rowStatus, type AccountantRow, type RowStatus } from './shared';
@@ -117,13 +118,13 @@ export function AccountantsTable({ rows, onOpen, onChanged }: Props) {
                       </td>
                       <td>
                         {row.user && row.user.agents.some((a) => a.enabled) ? (
-                          <span
-                            title={row.user.agents
+                          // Every turned-on agent by the name the accountant sees, with its flavour: the admin reads here what each accountant has (openspec `agent-type-groups`).
+                          <span className="admin-agent-names">
+                            {row.user.agents
                               .filter((a) => a.enabled)
-                              .map((a) => a.name ?? t[getAgentUI(a.agentType).nameKey])
-                              .join(' · ')}
-                          >
-                            {row.user.agents.filter((a) => a.enabled).length}
+                              .map((a) => (
+                                <span key={a.id}>{adminAgentName(a.name, getAgentUI(a.agentType), t)}</span>
+                              ))}
                           </span>
                         ) : (
                           <span className="muted">—</span>

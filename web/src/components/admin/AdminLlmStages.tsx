@@ -3,6 +3,7 @@ import { api, type LlmOutageState, type LlmStage } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
 import { Gate } from '../../agents/Gate';
 import { getAgentUIIfKnown } from '../../agents/registry';
+import { adminAgentTypeName } from '../../agents/groups';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
@@ -241,7 +242,7 @@ function StageCard({ stage, onViewCalls, holds }: { stage: LlmStage; onViewCalls
             return (
               <span key={m.agentType} className="llm-stage-models" data-agent-type={m.agentType}>
                 <span className="badge badge-neutral">
-                  <span dir="rtl">{ui ? t[ui.nameKey] : m.agentType}</span> · {t.llmStageModel}: {MODEL_LABELS[m.model] ?? m.model} ({m.provider})
+                  <span dir="rtl">{ui ? adminAgentTypeName(ui, t) : m.agentType}</span> · {t.llmStageModel}: {MODEL_LABELS[m.model] ?? m.model} ({m.provider})
                 </span>
                 {/* A held provider (openspec `llm-provider-outage`). */}
                 <HeldProviderChip provider={m.provider} holds={holds} />

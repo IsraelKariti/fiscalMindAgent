@@ -108,11 +108,13 @@ describe('models per agent type (DB)', { skip: enabled ? false : 'run with `npm 
     assert.ok(['off', 'record_only', 'blocking'].includes(byKey.get(`message_judge_mode:${FORMLESS}`) ?? ''));
     // The type is in the registry and gets its own default name and window.
     const { getAgentTypeIfKnown, listAgentTypes } = await import('../src/agents/registry.js');
-    const { DEFAULT_INSTANCE_NAMES } = await import('../src/db/queries/agentInstances.js');
+    const { defaultInstanceName } = await import('../src/db/queries/agentInstances.js');
     assert.deepEqual(listAgentTypes().map((t) => t.id), [CAPITAL, 'annual_report_assistant', FORMLESS]);
     assert.equal(getAgentTypeIfKnown(FORMLESS)?.whatsappOnly, true);
     assert.equal(getAgentTypeIfKnown(FORMLESS)?.manualKickoff, true);
-    assert.equal(DEFAULT_INSTANCE_NAMES[FORMLESS], 'הצהרת הון ללא שאלון');
+    // The name the accountant sees is the name of the group, for both flavours (openspec `agent-type-groups`).
+    assert.equal(defaultInstanceName(FORMLESS), 'הצהרת הון');
+    assert.equal(defaultInstanceName(CAPITAL), 'הצהרת הון');
     // Every stage the type runs reads a model, as the models tab shows it.
     const { llmStagesOfAgentType } = await import('../src/agents/shared/collectorProfile.js');
     for (const stage of llmStagesOfAgentType(FORMLESS)) assert.ok(await settings.getPurposeModel(FORMLESS, stage), stage);

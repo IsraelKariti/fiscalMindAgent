@@ -484,6 +484,14 @@ invariants:
   both registries); which accountant has which type enabled lives in the
   `agent_instances` table. Clients belong to one instance
   (`clients.agent_instance_id`).
+- Agent types are in groups (openspec `agent-type-groups`, `docs/agents.md`
+  "Groups and flavours"): the two capital declaration types are two flavours
+  of one group. The accountant sees the name of the group only ("הצהרת הון"),
+  never which flavour he has: a flavour name is shown on admin screens only
+  (`web/src/components/admin/`, through `web/src/agents/groups.ts`), and no
+  text an accountant reads explains how two flavours differ. An accountant has
+  at most one turned-on flavour of a group; the server refuses a second one,
+  and switching a flavour moves no client.
 - Never DELETE an `agent_instances` row — clients cascade off it. Disable =
   `enabled=false` (admin panel or `/api/admin/accountants/:userId/agents`).
 - After pulling a migration, run `npm run db:migrate` locally; production

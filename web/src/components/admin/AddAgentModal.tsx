@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { api, ApiError, type AgentTypeEmailInfo, type OrphanedWaNumber } from '../../api';
+import { api, ApiError, type AgentInstance, type AgentTypeEmailInfo, type OrphanedWaNumber } from '../../api';
 import { getAgentUI } from '../../agents/registry';
+import { adminAgentTypeName } from '../../agents/groups';
+import { FlavourClientsNote, flavourOnMessage } from './FlavourNotes';
 import { useT } from '../../i18n';
 import { useViewer } from '../../agents/ApiContext';
 import { Dropdown } from '../Dropdown';
@@ -15,6 +17,8 @@ interface Props {
   userId: string;
   /** Agent types the accountant may still get (no instance yet), registry-ordered. */
   addableTypes: string[];
+  /** Every agent of the accountant, turned on or off, with its client count: the dialog says which clients stay with a turned-off flavour. */
+  agents: AgentInstance[];
   emailInfoByType: Record<string, AgentTypeEmailInfo>;
   emailDomain: string;
   defaultTaxYear: number;
@@ -30,7 +34,7 @@ interface Props {
  * and tax year where the type requires them, and optionally a WhatsApp number
  * (from the unassigned Twilio pool or entered manually).
  */
-export function AddAgentModal({ userId, addableTypes, emailInfoByType, emailDomain, defaultTaxYear, onAdded, onClose }: Props) {
+export function AddAgentModal({ userId, addableTypes, agents, emailInfoByType, emailDomain, defaultTaxYear, onAdded, onClose }: Props) {
   const { t } = useT();
   // Giving the new agent a number is a permission of its own (`wa.assign`); without it the agent is created with no number.
   const canAssignNumber = useViewer().can('wa.assign');
@@ -44,7 +48,7 @@ export function AddAgentModal({ userId, addableTypes, emailInfoByType, emailDoma
   const [error, setError] = useState<string | null>(null);
 
   const typeOptions = useMemo(
-    () => addableTypes.map((type) => ({ value: type, label: t[getAgentUI(type).nameKey] })),
+    () => addableTypes.map((type) => ({ value: type, label: adminAgentTypeName(getAgentUI(type), t) })),
     [addableTypes, t],
   );
 
@@ -99,7 +103,8 @@ export function AddAgentModal({ userId, addableTypes, emailInfoByType, emailDoma
       await onAdded();
       onClose();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setError(t.adminAgentEmailConflict);
+      if (err instanceof ApiError && err.code === 'group_flavour_on') setError(flavourOnMessage(err, t));
+      else if (err instanceof ApiError && err.status === 409) setError(t.adminAgentEmailConflict);
       else setError(err instanceof ApiError ? err.message : t.adminAddAgentFailed);
       setBusy(false);
     }
@@ -116,6 +121,7 @@ export function AddAgentModal({ userId, addableTypes, emailInfoByType, emailDoma
           <span>{t.adminAddAgentTypeLabel}</span>
           <Dropdown value={agentType} options={typeOptions} onChange={setAgentType} />
         </label>
+        <FlavourClientsNote agentType={agentType} agents={agents} />
 
         {emailCapable && (
           <>

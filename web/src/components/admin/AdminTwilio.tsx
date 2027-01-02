@@ -3,6 +3,7 @@ import { useViewer } from '../../agents/ApiContext';
 import { Gate } from '../../agents/Gate';
 import { api, ApiError, type TwilioNumber } from '../../api';
 import { getAgentUIIfKnown } from '../../agents/registry';
+import { adminAgentTypeName } from '../../agents/groups';
 import { formatTimestamp } from '../../format';
 import { useT } from '../../i18n';
 import { ConfirmModal } from '../ConfirmModal';
@@ -76,7 +77,7 @@ export function AdminTwilio({ onOpenAgent }: Props) {
       <div className="twilio-list">
         {(numbers ?? []).map((n) => {
           const agentUi = n.assignment ? getAgentUIIfKnown(n.assignment.agentType) : undefined;
-          const agentName = agentUi ? t[agentUi.nameKey] : n.assignment?.agentType;
+          const agentName = agentUi ? adminAgentTypeName(agentUi, t) : n.assignment?.agentType;
           return (
             <div key={n.phoneNumber} className={`card twilio-card twilio-card-${n.status}`}>
               <div className="twilio-card-head">

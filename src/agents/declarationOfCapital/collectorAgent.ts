@@ -28,6 +28,8 @@ import type { CollectorProfile } from '../shared/collectorProfileTypes.js';
 export function collectorAgentDefinition(profile: CollectorProfile): AgentTypeDefinition {
   return {
     id: profile.agentType,
+    // What the agent collects for is its group (openspec `agent-type-groups`).
+    group: profile.work,
     conversationModel: 'scheduled_follow_up',
     // A הצהרת הון demand is accountant-initiated: imported clients wait paused
     // until the accountant fires the monday kickoff webhook (form submission on

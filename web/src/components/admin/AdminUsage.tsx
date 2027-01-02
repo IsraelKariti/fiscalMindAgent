@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Accountant, type LlmDailyUsage } from '../../api';
 import { getAgentUIIfKnown } from '../../agents/registry';
+import { adminAgentTypeName } from '../../agents/groups';
 import { formatCompact, formatUsd, LOCALE } from '../../format';
 import { useT } from '../../i18n';
 import { ChartCard, ChartEmpty, NEUTRAL, Seg, SERIES } from '../charts/common';
@@ -71,7 +72,7 @@ export function AdminUsage({ accountants }: { accountants: Accountant[] }) {
   // Usage history outlives agent types — label retired types by their raw id.
   const agentTypeLabel = (type: string) => {
     const ui = getAgentUIIfKnown(type);
-    return ui ? t[ui.nameKey] : type;
+    return ui ? adminAgentTypeName(ui, t) : type;
   };
   const groupLabelOf = (key: string) => (groupBy === 'accountant' ? accountantLabel(key) : agentTypeLabel(key));
 

@@ -1,12 +1,23 @@
 import { pool } from '../pool.js';
+import { groupOfAgentType, otherFlavoursOf, type AgentTypeGroup } from '../../agents/collectorTypes.js';
 import type { AgentInstanceRow } from '../types.js';
 
-/** Hebrew display name used when an instance of this type is provisioned. */
-export const DEFAULT_INSTANCE_NAMES: Record<string, string> = {
-  declaration_of_capital: 'הצהרת הון',
-  annual_report_assistant: 'דוח שנתי',
-  capital_declaration_formless: 'הצהרת הון ללא שאלון',
+/**
+ * The Hebrew name an agent gets when it is first turned on: the name of its
+ * group (openspec `agent-type-groups`). It is the name the accountant sees, so
+ * every flavour of a group gets the same one, and it never says which flavour
+ * the agent is.
+ */
+export const GROUP_INSTANCE_NAMES: Readonly<Record<AgentTypeGroup, string>> = {
+  capital_declaration: 'הצהרת הון',
+  annual_report: 'דוח שנתי',
 };
+
+/** The name a new agent of this type is created with; the type id for a type with no group. */
+export function defaultInstanceName(agentType: string): string {
+  const group = groupOfAgentType(agentType);
+  return group ? GROUP_INSTANCE_NAMES[group] : agentType;
+}
 
 /**
  * The collection window (days) an instance of this type is created with
@@ -92,6 +103,19 @@ export async function listAllWithClientCounts(): Promise<AgentInstanceWithClient
   return rows;
 }
 
+/** The number of clients of every instance of one user (test clients and deleted clients left out, as in the admin roster). */
+export async function clientCountsForUser(userId: string): Promise<Map<string, number>> {
+  const { rows } = await pool.query<{ id: string; client_count: number }>(
+    `SELECT i.id, COUNT(c.id)::int AS client_count
+     FROM agent_instances i
+     LEFT JOIN clients c ON c.agent_instance_id = i.id AND c.deleted_at IS NULL AND c.is_test = false
+     WHERE i.user_id = $1
+     GROUP BY i.id`,
+    [userId],
+  );
+  return new Map(rows.map((r) => [r.id, r.client_count]));
+}
+
 /** All instances including disabled ones — admin panel only. */
 export async function listAllForUser(userId: string): Promise<AgentInstanceRow[]> {
   const { rows } = await pool.query<AgentInstanceRow>(
@@ -101,23 +125,81 @@ export async function listAllForUser(userId: string): Promise<AgentInstanceRow[]
   return rows;
 }
 
-/** Admin enablement: creates the instance on first enable (with its type's default window), re-enables a disabled one as it was. */
-export async function enableInstance(userId: string, agentType: string): Promise<AgentInstanceRow> {
+/**
+ * The turned-on agent of this user that is another flavour of the group of
+ * `agentType` (openspec `agent-type-groups`): while it is on, `agentType`
+ * cannot be turned on for the user. Null when there is none.
+ */
+export async function turnedOnFlavourOfGroup(userId: string, agentType: string): Promise<AgentInstanceRow | null> {
+  const others = otherFlavoursOf(agentType);
+  if (others.length === 0) return null;
   const { rows } = await pool.query<AgentInstanceRow>(
-    `INSERT INTO agent_instances (user_id, agent_type, name, collection_window_days)
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT (user_id, agent_type) DO UPDATE SET enabled = true, updated_at = now()
-     RETURNING *`,
-    [
-      userId,
-      agentType,
-      DEFAULT_INSTANCE_NAMES[agentType] ?? agentType,
-      DEFAULT_COLLECTION_WINDOW_DAYS[agentType] ?? FALLBACK_COLLECTION_WINDOW_DAYS,
-    ],
+    'SELECT * FROM agent_instances WHERE user_id = $1 AND enabled AND agent_type = ANY($2::text[]) ORDER BY created_at ASC LIMIT 1',
+    [userId, others],
   );
-  const row = rows[0];
-  if (!row) throw new Error('enableInstance: no row returned');
-  return row;
+  return rows[0] ?? null;
+}
+
+/** What turning an agent on gave: the agent, or the refusal with the flavour of the same group that is turned on. */
+export type EnableInstanceResult = { instance: AgentInstanceRow } | { refused: 'group_flavour_on'; onAgentType: string };
+
+/**
+ * Admin enablement: creates the instance on first enable (with its group's
+ * name and its type's default window), re-enables a disabled one as it was.
+ *
+ * An accountant has at most one turned-on flavour of a group (openspec
+ * `agent-type-groups`): the statement turns the agent on only while no other
+ * type of its group is on for the user, and it runs behind a lock on the user
+ * and the group, so two requests at once cannot leave two flavours on. A
+ * refused call writes nothing.
+ */
+export async function tryEnableInstance(userId: string, agentType: string): Promise<EnableInstanceResult> {
+  const others = otherFlavoursOf(agentType);
+  const conn = await pool.connect();
+  try {
+    await conn.query('BEGIN');
+    await conn.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`agent-group:${userId}:${groupOfAgentType(agentType) ?? agentType}`]);
+    const { rows } = await conn.query<AgentInstanceRow>(
+      `INSERT INTO agent_instances (user_id, agent_type, name, collection_window_days)
+       SELECT $1::uuid, $2::text, $3::text, $4::int
+       WHERE NOT EXISTS (
+         SELECT 1 FROM agent_instances o
+         WHERE o.user_id = $1::uuid AND o.enabled AND o.agent_type = ANY($5::text[])
+       )
+       ON CONFLICT (user_id, agent_type) DO UPDATE SET enabled = true, updated_at = now()
+       RETURNING *`,
+      [userId, agentType, defaultInstanceName(agentType), DEFAULT_COLLECTION_WINDOW_DAYS[agentType] ?? FALLBACK_COLLECTION_WINDOW_DAYS, others],
+    );
+    const row = rows[0];
+    if (row) {
+      await conn.query('COMMIT');
+      return { instance: row };
+    }
+    const on = await conn.query<{ agent_type: string }>(
+      'SELECT agent_type FROM agent_instances WHERE user_id = $1 AND enabled AND agent_type = ANY($2::text[]) ORDER BY created_at ASC LIMIT 1',
+      [userId, others],
+    );
+    await conn.query('ROLLBACK');
+    const onAgentType = on.rows[0]?.agent_type;
+    if (!onAgentType) throw new Error('enableInstance: no row returned');
+    return { refused: 'group_flavour_on', onAgentType };
+  } catch (err) {
+    await conn.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+/**
+ * `tryEnableInstance` for a caller that has no answer to give for a refusal (a
+ * seed script, a test): the agent, or an error that names the flavour that is
+ * turned on. The admin route calls `tryEnableInstance` and answers 409.
+ */
+export async function enableInstance(userId: string, agentType: string): Promise<AgentInstanceRow> {
+  const result = await tryEnableInstance(userId, agentType);
+  if ('refused' in result) throw new Error(`enableInstance: ${agentType} was not turned on, ${result.onAgentType} of the same group is turned on for this user`);
+  return result.instance;
 }
 
 /** Admin-owned tax year (agent types with collectsTaxYear); NULL falls back to the last concluded year. */

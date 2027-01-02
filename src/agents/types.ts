@@ -91,6 +91,12 @@ export interface InboundEvent {
 export interface AgentTypeDefinition {
   /** Registry id, matches agent_instances.agent_type. */
   id: string;
+  /**
+   * The group of the type (openspec `agent-type-groups`): the work the agent
+   * does for the office. The accountant sees the group name only; an
+   * accountant has at most one turned-on type of a group.
+   */
+  group: string;
   conversationModel: ConversationModel;
   /**
    * Local-part suffix of this type's per-instance sender address

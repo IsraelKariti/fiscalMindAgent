@@ -4,6 +4,7 @@ import { api, ApiError, type AgentInstance, type AgentTypeEmailInfo } from '../.
 import { useViewer } from '../../agents/ApiContext';
 import { Gate } from '../../agents/Gate';
 import { getAgentUI, getAllAgentUIs } from '../../agents/registry';
+import { adminAgentName, flavourName, flavourThatBlocks, groupName } from '../../agents/groups';
 import { formatTimestamp, formatUsd, LOCALE } from '../../format';
 import { useT } from '../../i18n';
 import { AddAgentModal } from './AddAgentModal';
@@ -70,8 +71,9 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
   const addableTypes = useMemo(() => {
     if (!agentInfo) return [];
     const instantiated = new Set(agentInfo.agents.map((a) => a.agentType));
+    // A type is offered only when no other flavour of its group is turned on for the accountant: the server refuses it (openspec `agent-type-groups`).
     return agentInfo.availableTypes
-      .filter((type) => !instantiated.has(type))
+      .filter((type) => !instantiated.has(type) && !flavourThatBlocks(type, agentInfo.agents))
       .sort((a, b) => (registryOrder.get(a) ?? Infinity) - (registryOrder.get(b) ?? Infinity));
   }, [agentInfo, registryOrder]);
 
@@ -227,7 +229,7 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
             <span className="stat-context">
               {enabledAgents.length === 0
                 ? t.adminNoActiveAgents
-                : enabledAgents.map((a) => a.name ?? t[getAgentUI(a.agentType).nameKey]).join(' · ')}
+                : enabledAgents.map((a) => adminAgentName(a.name, getAgentUI(a.agentType), t)).join(' · ')}
             </span>
           </div>
           <div className="card stat-tile">
@@ -264,7 +266,11 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
               {agentRows.map((agent) => (
                 <li key={agent.id} className="doc-row admin-agent-summary">
                   <span className="doc-text">
-                    <span className="doc-name">{agent.name ?? t[getAgentUI(agent.agentType).nameKey]}</span>
+                    <span className="doc-name">
+                      {agent.name ?? groupName(getAgentUI(agent.agentType), t)}
+                      {/* Which flavour the accountant has: admin screens only (openspec `agent-type-groups`). */}
+                      {flavourName(agent.agentType, t) && <span className="badge badge-neutral agent-flavour-badge">{t.adminFlavourLabel(flavourName(agent.agentType, t)!)}</span>}
+                    </span>
                     <span className="doc-desc muted">{t[getAgentUI(agent.agentType).descriptionKey]}</span>
                   </span>
                   <span className="admin-agent-summary-meta">
@@ -430,6 +436,7 @@ export function AccountantPage({ row, onBack, onOpenAgent, onChanged }: Props) {
         <AddAgentModal
           userId={userId}
           addableTypes={addableTypes}
+          agents={agentInfo?.agents ?? []}
           emailInfoByType={agentInfo.emailInfoByType}
           emailDomain={agentInfo.emailDomain}
           defaultTaxYear={agentInfo.defaultTaxYear}

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, type AgentTypeDetails, type AgentTypeSection, type AgentTypeVariable, type CacheMarkKind } from '../../api';
 import { getAgentUIIfKnown } from '../../agents/registry';
+import { adminAgentTypeName } from '../../agents/groups';
 import { useT } from '../../i18n';
 import { CopyButton } from '../CopyButton';
 import { MarkdownPane } from '../MarkdownPane';
@@ -435,7 +436,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
         {t.adminAgentsTitle}
       </button>
       <span className="breadcrumb-sep">/</span>
-      <span className="breadcrumb-current">{ui ? t[ui.nameKey] : agentType}</span>
+      <span className="breadcrumb-current">{ui ? adminAgentTypeName(ui, t) : agentType}</span>
     </nav>
   );
 
@@ -459,7 +460,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
       <section className="card">
         <div className="card-title-row">
           <h2>
-            {ui && <span className="admin-agent-cell-icon">{ui.icon}</span>} {ui ? t[ui.nameKey] : agentType}
+            {ui && <span className="admin-agent-cell-icon">{ui.icon}</span>} {ui ? adminAgentTypeName(ui, t) : agentType}
           </h2>
           <span className="badge badge-neutral">
             {t.agentTypeIdLabel}:{' '}
@@ -472,7 +473,7 @@ export function AdminAgentType({ agentType, tab, onTab, section, onBack }: Props
       </section>
 
       {/* The tabs: the prompt as it is sent, the variables of its fixed texts, the tools of its planner, its document types, its LLM stages, the functions that build the values of the stage variables, the models of this agent type, and the WhatsApp forms of its questions when it has any. */}
-      <div className="client-tabs" role="tablist" aria-label={ui ? t[ui.nameKey] : agentType}>
+      <div className="client-tabs" role="tablist" aria-label={ui ? adminAgentTypeName(ui, t) : agentType}>
         {AGENT_TYPE_TABS.filter((key) => key !== 'forms' || details?.hasQuestionForms || tab === 'forms').map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={`client-tab ${tab === key ? 'active' : ''}`} onClick={() => onTab(key)}>
             {t.agentTypeTabs[key]}

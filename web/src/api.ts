@@ -2045,6 +2045,8 @@ export interface AgentInstance {
   agentType: string;
   name: string;
   enabled: boolean;
+  /** Admin listing only: how many clients the agent holds (test clients left out). */
+  clientCount?: number;
   /** Only populated by the admin listing (GET /admin/accountants/:userId/agents). */
   waPhoneNumber?: string | null;
   /** Admin listing only: the WhatsApp display name submitted when the platform bought the number; null for a hand-assigned one. */

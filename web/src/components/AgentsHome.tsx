@@ -1,5 +1,6 @@
 import type { AgentInstance } from '../api';
 import { getAgentUI } from '../agents/registry';
+import { groupDescription } from '../agents/groups';
 import { useT } from '../i18n';
 
 interface Props {
@@ -41,7 +42,8 @@ export function AgentsHome({ agents, onSelectAgent, userEmail, onOpenAdminPanel,
                 <span className="agent-card-icon">{ui.icon}</span>
                 <span className="agent-card-text">
                   <span className="agent-card-name">{agent.name}</span>
-                  <span className="agent-card-desc muted">{t[ui.descriptionKey]}</span>
+                  {/* The description of the group, the same for every flavour: the accountant never sees which flavour he has (openspec `agent-type-groups`). */}
+                  <span className="agent-card-desc muted">{groupDescription(ui, t)}</span>
                 </span>
               </button>
             );

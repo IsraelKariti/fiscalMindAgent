@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Accountant } from '../../api';
 import { getAllAgentUIs } from '../../agents/registry';
+import { adminAgentTypeName } from '../../agents/groups';
 import { useT } from '../../i18n';
 
 interface Props {
@@ -70,7 +71,7 @@ export function AdminAgents({ accountants, onOpen }: Props) {
                     <span className="admin-agent-cell">
                       <span className="admin-agent-cell-title">
                         <span className="admin-agent-cell-icon">{ui.icon}</span>
-                        {t[ui.nameKey]}
+                        {adminAgentTypeName(ui, t)}
                       </span>
                       <span className="muted admin-agent-cell-desc">{t[ui.descriptionKey]}</span>
                     </span>

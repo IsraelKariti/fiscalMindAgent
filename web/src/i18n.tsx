@@ -74,6 +74,12 @@ const he = {
   agentAnnualReportDesc: 'שואל את הלקוח בוואטסאפ את שאלות המשרד לדוח השנתי, ואוסף ממנו את המסמכים הנדרשים לפי תשובותיו, עם תזכורות אוטומטיות.',
   agentDeclarationOfCapitalDesc: 'אוסף מהלקוחות את המסמכים הנדרשים להכנת הצהרת ההון באימייל ובוואטסאפ, עם תזכורות אוטומטיות.',
   agentCapitalDeclarationFormlessName: 'הצהרת הון ללא שאלון',
+  // The flavour names of an agent type (openspec `agent-type-groups`): admin screens only. The accountant sees the group name and never one of these.
+  agentFlavourWithForm: 'עם שאלון',
+  agentFlavourFormless: 'ללא שאלון',
+  adminFlavourLabel: (flavour: string) => `גרסה: ${flavour}`,
+  adminFlavourOn: (name: string) => `לרואה החשבון הזה כבר מופעל ${name}. רואה חשבון מקבל גרסה אחת בלבד של אותו סוכן: כדי להפעיל גרסה אחרת, כבו קודם את הגרסה הפעילה.`,
+  adminFlavourClientsStay: (count: number, name: string) => `${count} לקוחות שייכים ל${name}, שכבוי כעת. הם נשארים אצלו ולא עוברים לגרסה שתופעל. הם יחזרו כשהגרסה ההיא תופעל שוב.`,
   agentCapitalDeclarationFormlessDesc: 'מברר עם הלקוח בוואטסאפ, בשיחה ובלי שאלון מוקדם, אילו נכסים והתחייבויות יש לו, ואוסף ממנו את המסמכים הנדרשים להצהרת ההון, עם תזכורות אוטומטיות.',
   // Client-import sources (settings panel)
   // (keys keep their historical cs*/dc* prefixes — shared by ClientSourcesSettings + the mapping/picker modals)

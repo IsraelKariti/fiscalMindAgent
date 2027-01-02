@@ -777,6 +777,21 @@ code {
   flex-shrink: 0;
 }
 
+/* The agents of an accountant in the list of accountants: one line each, name and flavour. */
+.admin-agent-names {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+/* The flavour of an agent, beside its name: admin screens only (openspec `agent-type-groups`). */
+.doc-name .agent-flavour-badge {
+  margin-inline-start: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .badge-success {
   background: var(--success-bg);
   color: var(--success);

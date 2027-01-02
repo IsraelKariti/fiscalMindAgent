@@ -1,7 +1,12 @@
 import { annualReportUI } from './annualReport';
 import { capitalDeclarationFormlessUI } from './capitalDeclarationFormless';
 import { declarationOfCapitalUI } from './declarationOfCapital';
-import type { AgentTypeUI } from './types';
+import type { AgentGroupStringKey } from './groups';
+import type { AgentTypeUI, MessageStringKey } from './types';
+
+// The names of the groups and of the flavours (groups.ts) are plain strings of the screens: a key that is none fails here.
+const groupKeysAreStrings: AgentGroupStringKey extends MessageStringKey ? true : never = true;
+void groupKeysAreStrings;
 
 const registry: Record<string, AgentTypeUI> = {
   [declarationOfCapitalUI.agentType]: declarationOfCapitalUI,

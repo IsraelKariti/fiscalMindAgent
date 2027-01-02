@@ -9,6 +9,8 @@ import {
   type OrphanedWaNumber,
 } from '../../api';
 import { getAgentUI, getAgentUIIfKnown } from '../../agents/registry';
+import { adminAgentName, flavourName, flavourThatBlocks, groupName } from '../../agents/groups';
+import { FlavourClientsNote, flavourOnMessage } from './FlavourNotes';
 import { useViewer } from '../../agents/ApiContext';
 import { Gate } from '../../agents/Gate';
 import { useT } from '../../i18n';
@@ -255,7 +257,8 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
       await loadAgents();
       void loadOrphans();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setError(conflictMessage ?? t.adminWaNumberConflict);
+      if (err instanceof ApiError && err.code === 'group_flavour_on') setError(flavourOnMessage(err, t));
+      else if (err instanceof ApiError && err.status === 409) setError(conflictMessage ?? t.adminWaNumberConflict);
       else setError(err instanceof ApiError ? err.message : failMessage);
     } finally {
       setBusy(false);
@@ -282,6 +285,9 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
       t.adminAgentEmailSaveFailed,
       t.adminAgentEmailConflict,
     );
+
+  // While another flavour of the group is on for the accountant, this one cannot be turned on: the server refuses it (openspec `agent-type-groups`).
+  const blockingFlavour = instance?.enabled ? undefined : flavourThatBlocks(agentType, agentInfo?.agents ?? []);
 
   const toggleEnabled = async () => {
     if (!userId) return;
@@ -317,7 +323,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
         {row ? (row.name ?? row.email) : '…'}
       </button>
       <span className="breadcrumb-sep">/</span>
-      <span className="breadcrumb-current">{instance?.name ?? t[ui.nameKey]}</span>
+      <span className="breadcrumb-current">{adminAgentName(instance?.name, ui, t)}</span>
     </nav>
   );
 
@@ -343,16 +349,20 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
       <section className="card">
         <div className="card-header">
           <div className="card-title-row">
-            <h2>{instance?.name ?? t[ui.nameKey]}</h2>
+            <h2>{instance?.name ?? groupName(ui, t)}</h2>
+            {/* Which flavour the accountant has: admin screens only (openspec `agent-type-groups`). */}
+            {flavourName(agentType, t) && <span className="badge badge-neutral agent-flavour-badge">{t.adminFlavourLabel(flavourName(agentType, t)!)}</span>}
             {instance?.enabled && <span className="badge badge-success">{t.activeBadge}</span>}
           </div>
           {agentInfo && (<Gate permission={instance?.enabled ? 'agents.disable' : 'agents.enable'}>
-            <button className="btn btn-ghost btn-small" disabled={busy} onClick={toggleEnabled}>
+            <button className="btn btn-ghost btn-small" disabled={busy || Boolean(blockingFlavour)} onClick={toggleEnabled}>
               {instance?.enabled ? t.adminAgentDisable : t.adminAgentEnable}
             </button>
           </Gate>)}
         </div>
         <p className="muted">{t[ui.descriptionKey]}</p>
+        {blockingFlavour && <p className="muted">{t.adminFlavourOn(adminAgentName(blockingFlavour.name, getAgentUI(blockingFlavour.agentType), t))}</p>}
+        {!instance?.enabled && !blockingFlavour && <FlavourClientsNote agentType={agentType} agents={agentInfo?.agents ?? []} />}
         {agentInfo && !instance && (
           <p className="muted">
             {t.adminAgentNotInstantiated}
@@ -778,7 +788,7 @@ export function AgentPage({ row, agentType, onBackToList, onBackToAccountant }: 
 
       {activating && userId && (
         <ActivateAgentModal
-          agentName={instance?.name ?? t[ui.nameKey]}
+          agentName={adminAgentName(instance?.name, ui, t)}
           existingEmail={instance?.emailAddress ?? null}
           suggestedLocalPart={suggestedLocalPart}
           emailDomain={agentInfo?.emailDomain ?? ''}

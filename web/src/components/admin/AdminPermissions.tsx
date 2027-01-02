@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, type PermissionCatalog, type Person, type PersonKind } from '../../api';
 import { useViewer } from '../../agents/ApiContext';
 import { getAgentUI } from '../../agents/registry';
+import { adminAgentTypeName } from '../../agents/groups';
 import { useT } from '../../i18n';
 import { AccessLevelSwitch } from './AccessLevelSwitch';
 
@@ -141,7 +142,7 @@ export function AdminPermissions({ currentUserId, onOpenPerson, onOpenAccountant
   const agentNames = (p: Person): string =>
     p.agents
       .filter((a) => a.enabled)
-      .map((a) => t[getAgentUI(a.agentType).nameKey])
+      .map((a) => adminAgentTypeName(getAgentUI(a.agentType), t))
       .join(', ');
 
   return (
